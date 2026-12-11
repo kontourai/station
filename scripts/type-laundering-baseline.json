@@ -1395,12 +1395,6 @@
       "reason": "legacy-cast"
     },
     {
-      "file": "src-server/runtime/routes/runtime-routes.ts",
-      "rule": "as-unknown",
-      "fingerprint": "4ddc02ffb15c72f020c43e58b7127c483fc176e6f15fcb34e1cdb24ce0545a8b",
-      "reason": "legacy-cast"
-    },
-    {
       "file": "src-server/runtime/streaming/handlers/ToolCallHandler.ts",
       "rule": "as-unknown",
       "fingerprint": "38968e6d6b355c5ebd6ad2294f8cf6671d2014f979af24d53f1c1b85dae6b901",
@@ -2343,12 +2337,6 @@
       "reason": "legacy-cast"
     },
     {
-      "file": "src-ui/src/components/chat/ToolCallBatch.tsx",
-      "rule": "as-unknown",
-      "fingerprint": "91d91e7e4e6ceac554059985b2800ec316f1308dd322e46fc93194ce5353f947",
-      "reason": "legacy-cast"
-    },
-    {
       "file": "src-ui/src/components/chat/ToolCallBatchBoundary.tsx",
       "rule": "as-unknown",
       "fingerprint": "e4850452aefd7e2aef3c4260b5265606df6ef7549953d397a90a30b236b06399",
@@ -2364,12 +2352,6 @@
       "file": "src-ui/src/components/chat/markdownLinkTarget.ts",
       "rule": "as-unknown",
       "fingerprint": "039086ac9c2f360b72f6fb9bb94c946a5fb9eaf29ef5d0f99003fc7de8da61fd",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/components/chat/message-bubble/MessageContent.tsx",
-      "rule": "as-any",
-      "fingerprint": "566a1479175d10228a29927084ad57fe83fb3628ad587d4140d1459ee7249592",
       "reason": "legacy-cast"
     },
     {

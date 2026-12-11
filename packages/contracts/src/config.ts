@@ -126,6 +126,13 @@ export interface AppConfig {
   providerAllowanceReceipts?: Record<string, string | null>;
   /** Opt-in local DNS-SD publication; absent is disabled. */
   lanDiscoveryEnabled?: boolean;
+  /**
+   * Opt-in plain-HTTP listener on this computer's private IPv4 address on
+   * the network it was turned on for, beside a loopback-only API listener
+   * (the `lan-listener` Feature Preview). Absent is disabled. Turning it on
+   * and `POST /config/lan-listener/network` need the local operator.
+   */
+  lanListenerEnabled?: boolean;
   /** What this Station is called on every device; absent reads as the computer's name. */
   stationName?: string;
   trustedConsentOrigin?: string;
@@ -629,16 +636,54 @@ export function templateVariableFormatError(
 
 /** Runtime observation, never persisted as configuration or used as identity. */
 export interface LanDiscoveryStatus {
+  /**
+   * `published-app-origin`: the listener accepts only local connections, so
+   * the advertisement names this Station's one owned HTTPS app address
+   * (`appOrigin`) instead of a LAN address. A client must connect there.
+   */
   state:
     | 'disabled'
     | 'starting'
     | 'published'
+    | 'published-app-origin'
     | 'loopback-only'
     | 'unavailable';
   message: string;
   serviceName?: string;
   port?: number;
   addresses?: string[];
+  /** The HTTPS app address advertised in `published-app-origin`. */
+  appOrigin?: string;
+  /**
+   * True while the API listener accepts only connections from this computer,
+   * whatever the discovery choice. Absent when no listener is running.
+   */
+  localOnly?: boolean;
+}
+
+/**
+ * Runtime observation of the Wi-Fi listener (`lanListenerEnabled`), never
+ * persisted. Reported only while the `lan-listener` Feature Preview is on.
+ *
+ * - `disabled`: the setting is off, or the managed policy refuses it.
+ * - `listening`: a plain-HTTP listener on `addresses` (the default route's
+ *   private address on the confirmed network), on `port`.
+ * - `paused`: on, but this computer is on a network the local operator has
+ *   not confirmed. `POST /config/lan-listener/network` ("Use this network")
+ *   confirms it.
+ * - `unavailable`: on, but there is no usable network (none, a VPN or virtual
+ *   default route, an unidentified gateway) or the address could not be
+ *   listened on yet.
+ * - `not-needed`: the API listener already accepts network connections, so
+ *   the setting changes nothing.
+ */
+export interface LanListenerStatus {
+  state: 'disabled' | 'listening' | 'paused' | 'unavailable' | 'not-needed';
+  message: string;
+  port?: number;
+  addresses?: string[];
+  /** Set when the managed policy refuses the setting. */
+  managedPolicy?: true;
 }
 
 // ---------------------------------------------------------------------------

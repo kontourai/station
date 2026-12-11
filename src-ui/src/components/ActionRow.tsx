@@ -32,6 +32,7 @@ export function ActionRow({
   label,
   className,
   primaryFirst = false,
+  status,
 }: {
   /** The action this row exists for. One element. */
   primary?: ReactNode;
@@ -57,6 +58,12 @@ export function ActionRow({
   className?: string;
   /** Primary, then secondary: the order of a page's own steps. */
   primaryFirst?: boolean;
+  /**
+   * How the last action ended (a `WriteOutcome` chip). It is the row's first
+   * item, beside the control that was used; where the header stacks it takes
+   * its own line under the buttons.
+   */
+  status?: ReactNode;
 }) {
   if (!primary && !secondary && overflow.length === 0) return null;
   return (
@@ -64,6 +71,7 @@ export function ActionRow({
       className={className ? `action-row ${className}` : 'action-row'}
       {...(label ? { role: 'group', 'aria-label': label } : {})}
     >
+      {status && <span className="action-row__status">{status}</span>}
       {primaryFirst ? primary : secondary}
       {primaryFirst ? secondary : primary}
       <ActionOverflowMenu

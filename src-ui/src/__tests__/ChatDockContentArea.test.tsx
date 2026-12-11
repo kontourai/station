@@ -87,7 +87,6 @@ describe('ChatDockContentArea', () => {
         projects={[]}
         chatFontSize={14}
         dockHeight={400}
-        showStatsPanel={false}
         showReasoning={false}
         showToolDetails={false}
         modelSupportsAttachments={false}
@@ -146,7 +145,7 @@ describe('ChatDockContentArea', () => {
     expect(failure.getAttribute('data-lazy-surface')).toBe(
       'conversation-history',
     );
-    expect(failure.textContent).toContain('Unable to load History.');
+    expect(failure.textContent).toContain("Couldn't load History.");
     expect(screen.getByText('No chat open')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Close history' }));
     expect(onCloseHistory).toHaveBeenCalledOnce();
@@ -178,7 +177,6 @@ function renderContentArea(
       projects={[]}
       chatFontSize={14}
       dockHeight={400}
-      showStatsPanel={false}
       showReasoning={false}
       showToolDetails={false}
       modelSupportsAttachments={false}

@@ -1,0 +1,7 @@
+{
+  "revision": "f5c56c7051bf599a695764e6101c1a4bf702c6e2",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"Rewrote the Device entry: scanned QR code, Devices with access in the tray, Scan a QR code and Enter a pairing code as the phone's two labels from PAIRING_LABELS, and Revoke kept only for outside apps' MCP access and phone OS permissions. Checked connect.md's QR description matches.","inputs":["docs/glossary.md","docs/reference/connect.md"]}
+  ]
+}

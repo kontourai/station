@@ -99,7 +99,7 @@ function SourceNotes({
       ) : history.isError ? (
         <ErrorState
           variant="compact"
-          title="Could not load release history."
+          title="Couldn't load release history."
           action={
             <Button onClick={() => void history.refetch()}>
               Retry release history

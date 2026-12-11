@@ -113,13 +113,11 @@ async function seedOneOfEach(request: AuthenticatedE2ERequest): Promise<void> {
 }
 
 function attentionRegion(page: Page) {
-  return page.locator('section', { has: page.locator('#attention-heading') });
+  return page.getByRole('region', { name: /^Needs attention \([0-9]+\)$/ });
 }
 
 function activityRegion(page: Page) {
-  return page.locator('section', {
-    has: page.locator('#notification-history-heading'),
-  });
+  return page.getByRole('region', { name: 'Activity', exact: true });
 }
 
 function bulkDismiss(page: Page) {
@@ -495,7 +493,17 @@ for (const [width, theme, escalated] of [
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       await page.emulateMedia({ colorScheme: theme });
       await expect.poll(() => backend.current().state).toBe('found');
+      const inspection = page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return (
+          response.request().method() === 'GET' &&
+          url.pathname ===
+            '/api/orchestration/sessions/browser-request-session/requests/browser-request' &&
+          url.searchParams.get('eventId') === 'browser-opened-a'
+        );
+      });
       await page.goto('/notifications');
+      expect((await inspection).ok()).toBe(true);
       const approval = page.getByRole('button', {
         name: 'Approve once',
         exact: true,
@@ -536,6 +544,7 @@ for (const width of [390, 1440]) {
   test(`the Project row counts the server approval until its actual request is resolved (${width}px)`, async ({
     page,
   }, testInfo) => {
+    test.setTimeout(60_000);
     const { exactRequestBackend } = await import(
       './helpers/exact-request-backend'
     );

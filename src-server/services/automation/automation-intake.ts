@@ -38,6 +38,7 @@ export function automationMatcherMatches(
   return entries.every(([field, expected]) => {
     if (!Object.hasOwn(event.fields, field)) return false;
     const actual = event.fields[field];
+    // GitHub repository names ignore case; every other field is exact.
     if (field === 'repository')
       return typeof expected === 'string'
         ? sameGitHubRepository(actual, expected)

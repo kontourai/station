@@ -1,4 +1,8 @@
 import { layoutUsesRepositoryWorkspace } from './layout.js';
+import {
+  isWorkspacePaneAppScreen,
+  parseWorkspacePaneDescriptor,
+} from './workspace-pane.js';
 
 export interface SkillSourceContext {
   kind: 'agent' | 'plugin' | 'user' | 'asset';
@@ -248,8 +252,12 @@ export type RegistryAppFacts =
       /** Agents the package brings. */
       readonly agents: number;
       /**
-       * One label per distinct prompt its screens, panes and package actions
-       * send. Two actions that send the same plugin prompt are one prompt.
+       * One label per distinct prompt its actions send (#5462). A package
+       * action sends its prompt; a pane action sends its prompt text. A tab
+       * action of a plugin layout sends only through the package action its
+       * `data` names (`<plugin>:<action id>`), so it adds no prompt of its
+       * own, and Station refuses any other tab action at runtime. An action
+       * with no prompt to send is not counted.
        */
       readonly promptActions: readonly string[];
       /** Labels of the knowledge collections it brings. */
@@ -395,33 +403,20 @@ interface PromptAction {
 }
 
 /**
- * The prompt actions of a tab or pane. A layout action whose `data` is
- * `<plugin>:<prompt id>` sends that plugin prompt, the same identity a
- * package action's `plugin-prompt` intent names; any other `data` is the
- * prompt text itself.
+ * The prompts a pane's actions send: each `prompt` or `inline-prompt` action
+ * sends its `data` as the prompt text. An action with no text sends nothing.
  */
-function layoutPromptActions(
-  actions: unknown,
-  pluginName: string | undefined,
-): PromptAction[] | null {
+function panePromptActions(actions: unknown): PromptAction[] | null {
   if (actions === undefined) return [];
   if (!Array.isArray(actions)) return null;
-  return actions
-    .filter(
-      (action) =>
-        isAppRecord(action) && PROMPT_ACTION_TYPES.has(String(action.type)),
-    )
-    .map((action) => {
-      const { data, label } = action as Record<string, unknown>;
-      const prefix = pluginName ? `${pluginName}:` : undefined;
-      const key =
-        typeof data !== 'string'
-          ? `label:${String(label)}`
-          : prefix && data.startsWith(prefix)
-            ? `plugin:${data.slice(prefix.length)}`
-            : `text:${data}`;
-      return { key, label };
-    });
+  return actions.flatMap((action) => {
+    if (!isAppRecord(action) || !PROMPT_ACTION_TYPES.has(String(action.type)))
+      return [];
+    const { data, label } = action;
+    return typeof data === 'string' && data.trim().length > 0
+      ? [{ key: `text:${data}`, label }]
+      : [];
+  });
 }
 
 /**
@@ -446,7 +441,7 @@ export function deriveRegistryAppFacts(input: {
   const opensAs = new Set<RegistryAppPlacement>();
   const worksWith = new Set<RegistryAppWorksWith>();
   const screenLabels: unknown[] = [];
-  const layoutActions: PromptAction[] = [];
+  const paneActions: PromptAction[] = [];
   let sandboxedToolView = false;
 
   for (const layout of layouts) {
@@ -468,9 +463,9 @@ export function deriveRegistryAppFacts(input: {
       screenLabels.push(tab.label);
       if (isAppRecord(tab.component) && tab.component.kind === 'mcp-tool-ui')
         sandboxedToolView = true;
-      const actions = layoutPromptActions(tab.actions, manifest.name);
-      if (!actions) return null;
-      layoutActions.push(...actions);
+      // A plugin layout's tab action sends only through the package action
+      // its `data` names, so it adds no prompt of its own (#5462).
+      if (tab.actions !== undefined && !Array.isArray(tab.actions)) return null;
     }
   }
 
@@ -493,19 +488,23 @@ export function deriveRegistryAppFacts(input: {
       if (requirement.session === true || requirement.run === true)
         worksWith.add('chats-and-agents');
     }
-    const needsProject =
-      requirements.length > 0 &&
-      requirements.every((requirement) => requirement.project === true);
+    // A pane opens as a screen of its own exactly when Library offers Add to
+    // my apps for it: the one rule the server's add route also applies.
+    const descriptor = parseWorkspacePaneDescriptor(pane);
+    const appScreen =
+      descriptor !== null &&
+      descriptor.provenance.pluginId === manifest.name &&
+      isWorkspacePaneAppScreen(descriptor);
     const regions = Array.isArray(pane.placement.supportedRegions)
       ? pane.placement.supportedRegions
       : [];
     if (regions.includes('primary') || regions.includes('standalone'))
-      opensAs.add(needsProject ? 'project-view' : 'screen');
+      opensAs.add(appScreen ? 'screen' : 'project-view');
     if (regions.includes('secondary') || regions.includes('docked'))
       opensAs.add('pane');
-    const actions = layoutPromptActions(pane.actions, manifest.name);
+    const actions = panePromptActions(pane.actions);
     if (!actions) return null;
-    layoutActions.push(...actions);
+    paneActions.push(...actions);
   }
 
   const hostActions = manifest.workspacePaneHost?.actions ?? [];
@@ -520,17 +519,18 @@ export function deriveRegistryAppFacts(input: {
       !HOST_PROMPT_INTENT_KINDS.has(String(intent.kind))
     )
       continue;
+    const prompt =
+      intent.kind === 'plugin-prompt' ? intent.promptId : intent.prompt;
+    if (typeof prompt !== 'string' || prompt.trim().length === 0) continue;
     packageActions.push({
       key:
-        intent.kind === 'plugin-prompt'
-          ? `plugin:${String(intent.promptId)}`
-          : `text:${String(intent.prompt)}`,
+        intent.kind === 'plugin-prompt' ? `plugin:${prompt}` : `text:${prompt}`,
       label: action.label,
     });
   }
   // One label per distinct prompt; a package action's label is preferred.
   const promptsByKey = new Map<string, unknown>();
-  for (const action of [...packageActions, ...layoutActions])
+  for (const action of [...packageActions, ...paneActions])
     if (!promptsByKey.has(action.key))
       promptsByKey.set(action.key, action.label);
   const actionLabels = [...promptsByKey.values()];

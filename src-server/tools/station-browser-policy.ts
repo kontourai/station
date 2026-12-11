@@ -1,11 +1,35 @@
 /**
  * The approval policy of the built-in `station-browser` server (#90 D14,
- * N2), in a module with no dependencies so the tool-approval gate can read
+ * N2), in a module with no runtime tool dependencies so the tool-approval gate can read
  * it without loading the tools.
  */
 
-/** The server id, and the key it is delivered under. */
-export const STATION_BROWSER_MCP_SERVER_ID = 'station-browser';
+import { STATION_BROWSER_MCP_SERVER_ID } from '@kontourai/station-contracts/tool-rule-support';
+
+export { STATION_BROWSER_MCP_SERVER_ID };
+
+/**
+ * #5997, #6087: whether an Agent's `tools.mcpServers` entry names the
+ * built-in browser: the id is `station-browser` and the tool catalog holds
+ * no integration under it. A catalog integration reusing the id (stored
+ * before the id was reserved) is a tool server like any other.
+ */
+export function namesBuiltinBrowser(id: string, catalogued: boolean): boolean {
+  return id === STATION_BROWSER_MCP_SERVER_ID && !catalogued;
+}
+
+/**
+ * #6087: the built-in's id is reserved in the integration store. Station
+ * never writes it there (the browser is delivered in-process), so a catalog
+ * integration under it could only shadow the built-in's name. Throws for a
+ * write that would create or change one; deleting one stays possible.
+ */
+export function assertIntegrationIdNotReserved(id: string): void {
+  if (id === STATION_BROWSER_MCP_SERVER_ID)
+    throw new Error(
+      `Integration id '${STATION_BROWSER_MCP_SERVER_ID}' is reserved for Station's built-in browser tools. Choose another id.`,
+    );
+}
 
 /**
  * #5997: whether an Agent's `tools.mcpServers` entry is the built-in browser
@@ -19,7 +43,7 @@ export function isUnloadedBuiltinBrowserEntry(
   id: string,
   status: unknown,
 ): boolean {
-  return id === STATION_BROWSER_MCP_SERVER_ID && status === undefined;
+  return namesBuiltinBrowser(id, status !== undefined);
 }
 
 /** Names served by the separate Browser MCP server, also used by parity checks. */

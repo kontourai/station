@@ -135,7 +135,7 @@ export function AgentFeedbackDefaultsSection({ slug }: { slug: string }) {
       ) : defaults.isError || !data ? (
         <ErrorState
           variant="compact"
-          title="Could not load agent feedback defaults"
+          title="Couldn't load agent feedback defaults"
           description={
             defaults.error ? userFacingErrorMessage(defaults.error) : undefined
           }

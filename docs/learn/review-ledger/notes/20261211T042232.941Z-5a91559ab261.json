@@ -1,0 +1,9 @@
+{
+  "revision": "531fac0cfef520e2bead7d336767d52b209438e6",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the reply picker provider option against the mounted dialog. This fixture has no Station qualifier in the option name.","inputs":["tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the reply picker provider option against the mounted dialog. This fixture has no Station qualifier in the option name.","inputs":["tests/task-first-home.spec.ts"]}
+  ]
+}

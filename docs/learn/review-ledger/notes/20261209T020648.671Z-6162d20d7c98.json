@@ -1,0 +1,39 @@
+{
+  "revision": "0a75ea880aa8c2a9ebb475ca90785b6bc8537fe8",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the mounted dock test against the workspace routing and authority boundaries. The test now drives the real phone header and observes browser Back. The module owners and route access are unchanged.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Traced the lightweight section push through layer cleanup and the store's guarded traversal. The new entry borrows its index until cleanup gives the changed URL an index of its own. Browser history remains the route authority.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Updated the phone Inbox description for the retained linked fragment. Exercised Back to Chats, then Back to the linked chat and Back to the source chat in the mounted dock and isolated app. Other chat selection and message anchor paths retain their existing owners.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the phone header and child reader routing. Back to Chats only clears the active chat on an adopted transcript-link fragment. The child trail still owns parent returns and keeps its distinct Back steps.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Updated the indexed reader close and lightweight section-push contracts. The mounted provider proves the guard and Back Forward Back round trip. The real header test and the isolated 390 by 844 app prove that Back to Chats leaves a visitable Chats entry and that Back reopens each chat in order.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/dialog-history.ts","src-ui/src/contexts/__tests__/RegionModelContext-phone-layer.test.tsx","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed Settings, Project Settings and Developer section selection against the helper. Settings still uses canonical navigation for intentional selections. The lightweight push now discards entry-specific dialog stamps while retaining its ordinary query and focus behavior.","inputs":["docs/design/settings-architecture.md","src-ui/src/hooks/useSectionNavigation.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the changed mounted dock test and the paired Station routing claims. Its new phone header test exercises browser state and saved chats through the existing reader. The changes add no Station authority, playback or request path.","inputs":["docs/design/station-connection.md","src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed phone header, reader and stacked dialog behavior against the updated placement contract. The Chats control writes a close only on a linked fragment. The dialog above a reader continues to own its own fragment.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the chat dock orchestration entry points against the updated mobile Inbox callback. The callback changes local history and chat selection only. The documented request and event behavior is unchanged.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the changed phone Inbox callback and section-navigation history write against attachment retry and settings ownership. Neither change adds configuration or changes the attachment and retry call sites.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Reviewed section selection, guard and highlight handling in the shared hook. The guarded Settings and consumed-highlight branch is unchanged. The lightweight branch strips per-entry dialog stamps without changing the shareable section URL.","inputs":["docs/reference/settings-deep-links.md","src-ui/src/hooks/useSectionNavigation.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the pin to section navigation against the local history write. Lightweight navigation preserves the section URL and focus path and adds no telemetry event or request field.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/hooks/useSectionNavigation.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the phone reader change against the terms for chats, Sessions and turns. Back to Chats changes a view and browser history. It does not start work or remove the saved chat.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed phone chat and parent navigation against the new Back to Chats behavior on a linked fragment. Existing parent, setup return and first-run actions keep their current owners. The detailed exception is in placement and the composer design.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Compared browser history cleanup with the Board editor and its confirmations. The new close entry is limited to the linked phone reader. Board navigation and mutation guards keep their existing path.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the Settings section picker and guarded Back behavior against the shared hook. Settings keeps the canonical writer and shareable routes. The lightweight branch change only affects copied dialog metadata.","inputs":["docs/user/settings.md","src-ui/src/hooks/useSectionNavigation.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the canonical navigation and single-guard rules. The lightweight section copy no longer claims its borrowed index is its own. Dialog cleanup assigns the copy an index so Back reaches the existing guard.","inputs":["src-ui/AGENTS.md","src-ui/src/contexts/navigation-store.ts"]}
+  ]
+}

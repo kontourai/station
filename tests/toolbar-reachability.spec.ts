@@ -21,9 +21,9 @@
  * trigger no toolbar change reaches, so on #1384's broken commit those three
  * did not merely lack power — they never executed.
  *
- * The fixture uses a long saved Station name and 101 pending approvals.
- * Both can grow the row: the saved name fills its cap where room permits,
- * and the bell renders the widest badge (9+) while announcing the real count.
+ * The fixture uses a long Station name and 101 pending approvals. The phone
+ * chip announces the full name while the bell renders its widest badge (9+)
+ * and announces the real count.
  * Each case confirms the connection state and the complete control inventory
  * before hit-testing every center and the toolbar's right gutter.
  *
@@ -139,6 +139,23 @@ async function driveWideToolbar(page: Page): Promise<void> {
     localStorage.setItem(key, JSON.stringify(connections));
   }, STATION_NAME);
 
+  await page.route('**/api/system/status', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const response = await route.fetch();
+    if (!response.ok()) return route.fulfill({ response });
+    const status = await response.json();
+    return route.fulfill({
+      response,
+      json: {
+        ...status,
+        devicePresentation: {
+          ...status.devicePresentation,
+          stationName: STATION_NAME,
+        },
+      },
+    });
+  });
+
   const date = '2026-01-01T00:00:00.000Z';
   const data: AttentionProjection = {
     pendingCount: PENDING_COUNT,
@@ -191,14 +208,13 @@ async function applyProductName(page: Page, name: string): Promise<void> {
 }
 
 const CHIP_MIN_WIDTH = 44;
-const chipNameCap = (viewportWidth: number) =>
-  Math.min(0.28 * viewportWidth, 120);
 
 /** Each drive exercises the health coordinator and asserts its exact state. */
 const NEWS_STATES: ReadonlyArray<{
   id: string;
   /** The `app-toolbar__conn--*` modifier this drive must produce, exactly. */
   modifier: string;
+  accessibleName: string;
   drive: (page: Page) => Promise<void>;
 }> = [
   {
@@ -206,6 +222,7 @@ const NEWS_STATES: ReadonlyArray<{
     // handshake. The chip is the same width as in the failure states.
     id: 'connected',
     modifier: 'app-toolbar__conn--connected',
+    accessibleName: `${STATION_NAME}, Station menu`,
     drive: async () => {},
   },
   {
@@ -219,6 +236,7 @@ const NEWS_STATES: ReadonlyArray<{
     // still reading `Connected` 12s later.
     id: 'error (unreachable host)',
     modifier: 'app-toolbar__conn--error',
+    accessibleName: `${STATION_NAME}, Can't connect, Station menu`,
     drive: async (page) => {
       await page.route(`**${PUBLIC_STATION_HANDSHAKE_PATH}*`, (route) =>
         route.abort('connectionrefused'),
@@ -228,6 +246,7 @@ const NEWS_STATES: ReadonlyArray<{
   {
     id: 'needs-repair (identity mismatch)',
     modifier: 'app-toolbar__conn--needs-repair',
+    accessibleName: `${STATION_NAME}, Station changed, Station menu`,
     // The REAL handshake, with only the identity field removed, so every other
     // check in `probeServerConnection` passes on the server's own live answer
     // (schema version, auth scheme, transports, and the compatibility verdict,
@@ -489,9 +508,8 @@ async function measureToolbarControls(page: Page): Promise<ToolbarMeasurement> {
           ?.querySelector<HTMLElement>('.app-toolbar__conn-label')
           ?.getBoundingClientRect().width ?? 0,
       notificationBadgeWidth:
-        toolbar
-          ?.querySelector('.app-toolbar__notification-badge')
-          ?.getBoundingClientRect().width ?? 0,
+        toolbar?.querySelector('.count-pill--danger')?.getBoundingClientRect()
+          .width ?? 0,
       homeLinks: Array.from(
         toolbar?.querySelectorAll<HTMLElement>('[role="link"]') ?? [],
       )
@@ -586,7 +604,8 @@ function assertToolbarPreconditions(
       `an unchosen state\n${context}`,
   ).toContain(expectedModifier);
 
-  // (b) The compact chip shows the Station name and keeps its touch target.
+  // (b) The phone chip retains its touch target after #5862 moved the
+  // visible Station name into a tooltip shown on hold.
   expect(
     measurement.connectionStateWidth ?? 0,
     `the ${expectedModifier} chip lays out state text on a phone - the ` +
@@ -598,14 +617,7 @@ function assertToolbarPreconditions(
     `the ${expectedModifier} chip must meet the ${CHIP_MIN_WIDTH}px touch ` +
       `floor at ${measurement.viewportWidth}px\n${context}`,
   ).toBeGreaterThanOrEqual(CHIP_MIN_WIDTH);
-  const nameCap = chipNameCap(measurement.viewportWidth);
-  expect(measurement.connectionLabelWidth, context).toBeGreaterThan(0);
-  expect(measurement.connectionLabelWidth, context).toBeLessThanOrEqual(
-    nameCap,
-  );
-  if (measurement.viewportWidth === 600) {
-    expect(measurement.connectionLabelWidth, context).toBeCloseTo(nameCap, 1);
-  }
+  expect(measurement.connectionLabelWidth, context).toBe(0);
 
   // (c) The app name: whole or absent, never a stub. A text-overflow ellipsis
   //     is the "S…" defect, and the name must be whole wherever it can fit.
@@ -789,9 +801,7 @@ for (const width of TOOLBAR_WIDTHS) {
             page.getByRole('dialog', { name: 'Starting Station', exact: true }),
           ).toBeHidden();
 
-          await expect(
-            connection.locator('.app-toolbar__conn-label'),
-          ).toHaveText(STATION_NAME);
+          await expect(connection).toHaveAccessibleName(state.accessibleName);
           const notifications = toolbar.getByRole('button', {
             name: new RegExp(
               `^Notifications, ${PENDING_COUNT} need attention$`,
@@ -807,8 +817,23 @@ for (const width of TOOLBAR_WIDTHS) {
             body: JSON.stringify(measurement),
             contentType: 'application/json',
           });
+          expect(measurement.notificationBadgeWidth).toBeGreaterThan(0);
           assertToolbarPreconditions(measurement, state.modifier);
           assertReachability(measurement);
+          if (
+            width === 600 &&
+            productName === 'Station' &&
+            state.id === 'connected'
+          ) {
+            await connection.hover();
+            await page.mouse.down();
+            try {
+              await expect(page.getByRole('tooltip')).toHaveText(STATION_NAME);
+            } finally {
+              await page.mouse.up();
+            }
+            await expect(connection).toHaveAttribute('aria-expanded', 'false');
+          }
         });
       }
   });

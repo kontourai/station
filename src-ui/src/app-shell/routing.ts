@@ -292,6 +292,11 @@ export function getLegacyPathRedirect(path: string): string | null {
   }
   const exactRedirect = exactRedirects[pathname];
   if (exactRedirect) return preserveSearch(exactRedirect);
+  const legacyUsage = pathname.match(/^\/stats(?:\/([^/]+))?\/?$/);
+  if (legacyUsage)
+    return preserveSearch(
+      legacyUsage[1] ? `/usage/${legacyUsage[1]}` : '/usage',
+    );
   return null;
 }
 
@@ -342,6 +347,15 @@ export function resolveViewFromPath(
     const chatId = decodeUrlSelection(chats[1]);
     if (chatId) return { type: 'chats', chatId };
     if (!chats[1]) return { type: 'chats' };
+  }
+
+  const usage = path.match(/^\/usage(?:\/([^/]+))?\/?$/);
+  if (usage) {
+    const chatId = usage[1]
+      ? decodeUrlSelection(usage[1])
+      : new URLSearchParams(search).get('chat');
+    if (!usage[1] || chatId)
+      return { type: 'chats', usage: true, ...(chatId ? { chatId } : {}) };
   }
 
   if (path.startsWith('/agents/')) {
@@ -640,10 +654,10 @@ export function getPathForView(view: NavigationView): string | null {
   switch (view.type) {
     case 'home':
       return '/';
-    case 'chats':
-      return view.chatId
-        ? `/chats/${encodeURIComponent(view.chatId)}`
-        : '/chats';
+    case 'chats': {
+      const base = view.usage ? '/usage' : '/chats';
+      return view.chatId ? `${base}/${encodeURIComponent(view.chatId)}` : base;
+    }
     case 'agents':
       return '/agents';
     case 'guidance':
@@ -686,6 +700,8 @@ export function getPathForView(view: NavigationView): string | null {
       return '/appearance';
     case 'developer':
       return view.tab ? `/developer/${view.tab}` : '/developer';
+    case 'standing-agents':
+      return '/standing-agents';
     case 'schedule':
       return '/automations';
     case 'automation':

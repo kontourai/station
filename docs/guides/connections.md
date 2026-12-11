@@ -7,8 +7,8 @@ An **Engine** is an agent app such as Codex or Claude Code that runs its own loo
 next action. Tools and Knowledge are Customize items too. Connections is no longer a page of
 its own; its old addresses open the matching Customize item. The **Station** page (`/station`) holds
 the devices with access, the people who use the Station, other Stations and the Stations this
-browser saved; it is opened from the Customize landing, from **Settings → Devices** and from the
-command palette. Computers is not listed in Customize, the palette or Settings (SSH computers and
+browser saved; it is opened from the Customize landing, from **Settings → Pairing → Open the
+Station page**, from the Station menu's **Manage Station** and from the command palette. Computers is not listed in Customize, the palette or Settings (SSH computers and
 broker routes are hidden for the first release), but two screens still link to its address,
 `/connections/computers`: the Project page's relay sign-in prompt and an open remote chat. The
 address also opens for the relay invites that name it. The Customize landing also links to Apps (`/apps`),
@@ -80,9 +80,9 @@ run, Station's own engine as "Station ready" among them once a provider passed i
 The banner is "N things need you", naming each problem and saying the sidebar
 dot clears when it is fixed (one problem) or when these are fixed (several); or "Ready to go. Nothing needs you." with
 **Start a chat**, naming the engines Station found signed in; or, when nothing needs you but nothing
-can start a chat either, "Nothing can start a chat yet." with **Open Engines** and **Add a provider**
-(once a provider is added it says Station's own engine runs once a provider passes its check, and the
-link is **Open Providers**).
+can start a chat either, "Nothing can start a chat yet." with one link, **Open Engines**
+(once a provider is added it says Station's own engine runs once a provider passes its check; the
+Providers card keeps its own **Add a provider** link, so the banner does not repeat it).
 Station's own engine counts as a place to chat only when it can run, by the same rule the card and the
 Engines list use, so a provider that was added but never checked does not turn the banner to "Ready to go".
 That last one is not a problem and raises no dot. If a read behind the dots failed, the banner shows
@@ -92,7 +92,7 @@ it records one), why (signed in first, or chosen), and **Change**, which stays o
 sentence's last word. A remembered or recent Agent can
 still outrank it in a chat's composer. A card with a problem shows it with its fix. **Retry check**
 (an added engine), **Check connection** (a tool server) and **Reconnect** (a provider) run on the card
-and show "Checking…". A fix that needs a key or a sign-in opens that connection's own page.
+and show "Checking…". A fix that needs a key, sign-in or program path opens the connection's own page.
 **Turn off** beside an engine's fix moves that engine to **Off** and clears its attention mark.
 The **Elsewhere** cards open **Apps** and **Station**. The other cards
 without a problem show **Open** and one next step. Every card has a pin in its top-right corner
@@ -250,10 +250,12 @@ access. Refused starts retain their reason; after a transport failure, check
 status before starting again because the server may still be running the login.
 
 **Allowance** shows limits reported by the Codex or Muse engine for the
-selected account, or **Limits unknown** if the engine supplies no quota windows
-or Station has no official reading. Selecting the default account leaves the
-active profile in use for runs. Existing allowance history is shown where
-available. See
+selected account. If a refresh fails, Station can show the last available
+reading with its age. When no reading is available, the account page shows
+**Not visible to Station**. Turning off a private provider reading also stops
+the account card from substituting readings from its allowance history.
+Selecting the default account leaves the active profile in use for runs.
+See
 [Provider honesty](../decisions/provider-honesty.md).
 
 The operator can turn on **Show allowance from Anthropic** for a Claude
@@ -422,7 +424,9 @@ Choose either or both access requests:
 - **Let the current Station send work to the destination** requests a separate,
   server-held delegation grant.
 
-Each request needs its own receiver approval. Peer enrollment also requires an
+Each request has its own six-digit number. Give the receiver’s approver the
+number shown for the access they are reviewing. A different number turns that
+request down. Peer enrollment also requires an
 operator-authorized session on the controlling Station; ordinary paired-device
 access cannot manage peer credentials. If that authority is unavailable, the
 dialog explains the limitation instead of asking for an operator key. Existing
@@ -455,8 +459,9 @@ default picker.
 
 Once the sending Station confirms a peer request, **Check approval** completes
 that existing enrollment. Before confirmation, **Retry this same request** keeps
-its retained identity and destination. Each state offers cancellation separately;
-retry does not create a replacement automatically. If an exchange outcome is unknown, inspect or
+its retained identity and destination. The live request offers cancellation.
+If the number didn’t match, **Ask again** creates a new request for the same
+Station and shows its new number. If an exchange outcome is unknown, inspect or
 revoke the receiver's grant before starting again. Cancelling a local pending
 request does not revoke an already approved receiver grant. After confirmed
 cancellation, **Choose another Station** returns to destination selection.
@@ -493,7 +498,7 @@ previous one, so the shortcut and Enter flip back. With five or more saved
 Stations a filter (**Find a Station**) appears: type to filter, and Enter
 switches to the first match. Stations that do not match fold into one line,
 "n more don't match", with a link to the Station page. **Connect a device**
-opens the **Connect a phone or computer** step. **Manage Station** opens the
+opens the [Connect a device](#the-connect-a-device-screen) dialog. **Manage Station** opens the
 Station page. On a phone that is itself a paired device the header reads **This
 phone’s access: Standard** (its own level, as the Devices page words it) in
 place of how it is reached, or **Can't connect · This phone’s access:
@@ -507,6 +512,16 @@ phone's access line in the header; an unanswered check says nothing about the
 level. The same browser sees the same menu at any width. Holding the phone's
 chip shows the full name without opening the menu. Forgetting a Station and
 a Station's details live on the Station page, not in the menu.
+
+Each Station keeps its own place. Switching remembers where you were on the
+Station you leave (the page, the open chat, the last Project and the dock's
+Project) and returns you to where you left the Station you switch to, or to
+Home the first time. The chats open in the dock belong to the Station they
+were opened on: switching puts them away, not closed, with any text you had
+not sent, and they come back when you switch back. Each tab keeps its own. A
+notification that switches Station opens its own conversation instead of the
+remembered place. Pages you visited before a switch stay in the browser's
+history, so Back can return to one of them on the Station you switched to.
 
 For the current Station, one or two missed health checks show yellow
 **Reconnecting…**. A third consecutive timeout or unreachable check turns the
@@ -568,7 +583,7 @@ even when this device is already paired, so you can request fresh approval.
 It is not offered for an inactive Station or a connection managed by the
 native host. Completing reauthorization still requires Station approval.
 A row with an open access request reads **Waiting for approval** rather than
-**Can't connect**, shows the request's countdown, and offers **Stop waiting**;
+**Can't connect**, shows the request's number and countdown, and offers **Stop waiting**;
 the request keeps polling while the manager is open and connects on approval.
 The manager uses the current Station's live status; inactive rows show
 **Not checked** until checked there. Connections with valid saved access do
@@ -943,7 +958,9 @@ newer profile fields may still require an updated reader.
   whole row. A subscription whose engine goes through a proxy says which proxy, and a person who
   cannot manage sign-ins is told they can't see the accounts.
 
-Each provider has a page of its own. A subscription's page lists each account with both
+Each provider has a page of its own. Opening a provider row moves focus to the
+**Providers** breadcrumb. Browser Back returns focus to the row you opened.
+A subscription's page lists each account with both
 provider-reported windows and their reset times, one bar per window and never a total, tags the
 account the engine is using, and offers **Use for <engine>** on another one after a
 confirmation that it changes every chat on that engine. **When an account runs out** is **Ask me**
@@ -1215,7 +1232,8 @@ An engine's page names the engine once, in the page header, and the eyebrow is t
 The main column holds **Runs through**, the account and its **Activity**, **Sign-in**,
 installation, **Models**, **Station tools**, **About** and **Advanced**, where applicable.
 The aside shows **Details**, including **Used by**, and what happens when an account runs out. **About**, **Advanced**, **Allowance history**, its **View observations**, **What the installer printed** and
-the recovery details open and close with one toggle, closed until pressed. **Details** names the computer the
+the recovery details open and close with one toggle. A broken program path opens
+**Advanced** by default. **Details** names the computer the
 sign-in is on by its own name; with no name it says "this computer" only on that computer itself. An engine that
 is off adds no account and polls no sign-in.
 A configured command-backed engine that is not ready offers **Retry check** in the page header, except one the managed
@@ -1300,7 +1318,9 @@ installed on your machine and the Claude Code bundled with the Claude Agent SDK:
 - The installed executable runs when Station cannot read the bundled version, so an unreadable
   Agent SDK never silently downgrades a working installation.
 - On a machine whose [managed policy](managed-policy.md#pinned-launch-fields) pins `binaryPath`
-  for Claude, Station runs that program and never the bundled copy; if it cannot, chats are refused.
+  for Claude with `locked: true`, Station runs that program and never the bundled copy; if it
+  cannot, chats are refused. An unlocked pin is used only when the connection sets no program of
+  its own.
 
 The Engine's readiness detail names the executable Station will launch and whichever versions it
 was able to read.
@@ -1680,11 +1700,12 @@ config (`agentConnections.<engine>.config` in `config/app.json`):
   which overrides a value set here.
   Connection and Settings reads report the saved names in `envConfigured`.
   A save retains the names still listed there and removes a variable omitted
-  from both fields. While using any saved value, you can keep unchanged entries
-  or remove entries. To add or change any entry, change engine type, or change
-  the proxy, configuration home, effective app-home selection, or a sign-in
-  home selector in the environment, re-enter every value you want to keep. Changing the sign-in namespace also
-  requires engine sign-in permission.
+  from both fields. Adding or replacing a credential such as `ANTHROPIC_API_KEY`
+  or `OPENAI_API_KEY` keeps the other saved values. To add or replace
+  other variables, remove a routing or execution variable, or change the
+  engine type, proxy, configuration home, app home, or program, re-enter the
+  values you want to keep. Changing the sign-in namespace also requires engine
+  sign-in permission.
 - `configHome` — an explicit engine config home (`~` allowed), applied as
   `CLAUDE_CONFIG_DIR` (Claude Code) or `CODEX_HOME` (Codex). It wins over the
   station-managed app-home opt-in (`useAppHome`); a selected credential
@@ -1697,6 +1718,47 @@ config (`agentConnections.<engine>.config` in `config/app.json`):
 On a machine whose [managed policy](managed-policy.md#pinned-launch-fields)
 locks the engine's environment, `env`, `configHome` and **Runs through** are
 not applied.
+
+### Choose the program and manage environment values
+
+The **Program** field and the **Environment** editor are a Feature Preview,
+**Engine program and environment** (`engine-launch-settings`), off by default.
+Turn it on in **Settings → Advanced → Feature previews**. Off, the engine page
+does not show them, and changing an engine's program through the API or CLI is
+refused with 404 `feature_preview_disabled`. A program or variable that was
+already saved stays in force, sending a saved program back unchanged is not a
+change, and environment writes keep their own rules. Changing a program or a
+code-affecting variable needs permission to run commands with the preview on or
+off. A missing saved program still shows **Program not found**, with install
+steps and a line pointing to the preview.
+
+On the engine page for Claude Code, Codex, Muse Code or GitHub Copilot SDK, open
+**Advanced → Program** and enter the full path to the executable on the
+computer running Station, starting with `/`, a drive letter or `~/` (on
+Windows `~\` also works). A locked organization pin takes precedence over your
+choice; an unlocked pin only supplies a program when you have set none. Clear
+the field to return to automatic discovery. On Windows, choose `claude.exe` or
+the CLI's `.js` entry, not a `.cmd` launcher: Station cannot start one and says
+so. Claude uses a
+runnable program you select regardless of its version. If the chosen program
+is missing or cannot run, Station shows **Program not found** and offers
+**Change program path**. Changing or clearing the path from the page removes
+the engine's saved environment values after confirmation.
+
+Claude Code and Codex have an **Environment** editor under **Runs through**
+when they use their own settings. You can add, replace or remove a variable.
+Station shows its name after saving and keeps its value private. A credential
+name can change which credential the engine uses while keeping the rest of
+the saved values. Routing or execution settings such as `HTTPS_PROXY` and
+`NODE_OPTIONS` can change where credentials go or what code runs. When
+required, **Re-enter values** asks for the other values you want to keep.
+The Station operator or a device allowed to run commands can set the program
+and add or change variables that do more than supply credentials. Removing a
+routing or execution variable takes the same permission.
+
+Muse Code and GitHub Copilot SDK use their own environment and account
+configuration. For an ACP engine, use **Edit setup** to manage its command
+and environment.
 
 For example, if your local proxy expects a placeholder token:
 
@@ -2872,7 +2934,9 @@ is from an isolated Station with a local fake authorization server; the
 [tool assignment capture](../learn/media/oauth-mcp-picker-comparison.png) shows
 mounted browser components with synthetic API responses. Neither shows a live
 remote-server sign-in or tool call. Both were taken before the visual refresh,
-so buttons, status words and corners look different now.
+so buttons, status words and corners look different now. The sign-in capture
+also predates the tool server's single action row: its Reconnect and Save show,
+and Disable and Delete sit in a **More tool server actions** menu.
 
 ## Developer services and computers
 
@@ -2913,6 +2977,28 @@ Each relationship has one clear home:
   global background/scheduled Project credential context is not established by
   this path. Disconnect is checked again by subsequent retained-tool calls.
 
+## Invite a device from a terminal
+
+`station environment offer` (`station-nightly environment offer` for Nightly)
+prints a one-time pairing code, QR and link for the Station running on this
+computer, whether `station start` or the desktop app started it: both leave a
+record in the Station home that the command reads, and remove it when that
+Station stops. Run it with the same home and channel as that Station.
+
+A plain offer carries a loopback address, which a phone cannot reach. With
+`--tailscale` the command publishes this Station on your tailnet through
+Tailscale Serve, using the Tailscale app on macOS even when `tailscale` is not
+on PATH. It reuses an HTTPS address that already serves this Station;
+otherwise it takes HTTPS port 443, or, when another app holds 443, the first
+free port of 8443, 8444, 8445 and 10000, and prints which one it chose. It never
+replaces a mapping that serves something else. `--tailscale-serve-port=<port>`
+asks for exactly one port and refuses when that port is taken. The address it
+publishes serves only this Station, so Station accepts it as its own origin
+without an `--allowed-origin` setting
+([peer enrollment](#saved-station-addresses) uses the same rule). Remove the
+mapping with the `tailscale serve --https=<port> off` command the offer prints.
+See the [CLI reference](../reference/cli.md#environment) for every flag.
+
 ## Pairing scopes on this computer
 
 Device-pairing scopes apply to protected HTTP requests even when a desktop app
@@ -2926,14 +3012,13 @@ the Station host with `station environment access scope`; `access:manage` is
 never granted this way. A phone or browser that uses Station's **Request
 access** screen asks for full device access: Standard plus **Run commands**
 and **Skip approval prompts**. Whoever approves sees "asks for full device
-access" and approves it as asked, or opens **Limit access** to untick
-permissions first; only the operator (including one of the owner's own devices
+access" and enters the six digits from the device. **Limit access** lets them
+untick permissions before approving; only the operator (including one of the owner's own devices
 with [owner-device standing](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02))
 can approve the two elevated ones. In
 **Needs attention** the request is one line with **Review**, which opens the
 details. A paired browser can sign in with an enrolled operator passkey and
-confirm an ordinary pairing request on the consent origin; the request remains
-pending until confirmation. See [operator passkeys](operator-passkeys.md) for
+enter the number and confirm an ordinary pairing request on the consent origin. See [operator passkeys](operator-passkeys.md) for
 setup and availability. (The share prompt's **Request pairing for this browser** still
 asks for the full default grant; it says so on screen.) The requesting
 screen says the same level, and a grant approved as asked is listed as
@@ -2998,7 +3083,7 @@ The Customize, Guidance and Tool-server URLs have a single canonical route per c
 | Skills | `/guidance?tab=skills` | `/skills`, and the retired `/playbooks`, `/prompts`, `/manage/prompts` |
 | Tool servers | `/customize/tools` | `/connections/tools`, `/integrations`, `/tools`, `/manage/integrations` |
 | Apps | `/apps/discover`, `/apps/library` | `/registry`, `/registry/plugins` and any other `/registry/<segment>…` that is not a catalogue page (Discover), `/plugins`, `/manage/plugins` (Library), each in one step |
-| Catalogue pages | `/registry/:tab` for `skills`\|`integrations`\|`layouts`\|`kits`: Browse skills (from Skills), Browse tool servers (from Tools), Browse layouts (from a project's Add Layout), Browse kits (no entry) | `/registry/agents` (Agents) |
+| Catalogue pages | `/registry/:tab` for `skills`\|`integrations`\|`layouts`\|`kits`: Browse skills (from Skills), Browse tool servers (from Tools), Browse layouts (from a project's Add layout), Browse kits (no entry) | `/registry/agents` (Agents) |
 
 The connection section registry and `getPathForView` emit canonical routes.
 Navigation ingestion also normalizes the listed aliases, including old deep
@@ -3055,23 +3140,123 @@ implicit service picker is not used while a foreground scan is owned; its
 Activity would pause Station and correctly cancel that scan. See Android's
 [local-network permission contract](https://developer.android.com/reference/android/net/nsd/NsdManager).
 
-On the host, open **Settings → Pairing → Discover this Station nearby**.
+On the host, open the Station page and, under **Devices with access**, turn on
+**Let nearby devices find this Station** (Settings → Pairing links there).
 This saved Station setting (`lanDiscoveryEnabled`) defaults to off. Only the
 Station's local operator may change it. Enabling it exposes the Station service
-name and local API address to nearby devices. The status below the switch is a
-runtime observation: a saved enabled choice does not prove publication. A
-loopback-only listener needs an explicitly configured LAN listener; discovery
-never changes the listener binding or firewall. Failed publication reports an
-unavailable state without stopping Station. Check network permissions and toggle
-off and on to retry. Private IPv4 LAN interfaces are supported; IPv6 listeners (including `::`, whose dual-stack reachability is not assumed)
+name and local API address to nearby devices. On a
+[loopback-only host](#loopback-only-hosts) it may instead share this computer's
+tailnet address (its MagicDNS name and HTTPS port) with the local network, on
+any Wi-Fi the computer joins, and the switch's description says so. The status below the switch is a
+runtime observation: a saved enabled choice does not prove publication.
+Discovery never changes the listener binding or firewall. Failed publication
+reports an unavailable state without stopping Station. Check network permissions
+and toggle off and on to retry. Private IPv4 LAN interfaces are supported; IPv6 listeners (including `::`, whose dual-stack reachability is not assumed)
 and public-only listeners report unavailable.
+
+<a id="loopback-only-hosts"></a>
+A Station whose API listens only on loopback (`127.x` or `::1`), as the desktop
+app does, cannot be reached from another device at a LAN address. Its Devices
+with access section says so whether the switch is on or off ("This computer only
+accepts local connections, so nearby devices can't reach it directly") and offers
+**Connect a device**. With the switch on, such a Station advertises only when the
+`dynamic-route-publications` preview finds exactly one HTTPS app address this
+Station owns: a Tailscale Serve mapping on this node's MagicDNS name whose every
+handler proxies to this Station's API or UI port, with Funnel off. It then
+publishes `_station._tcp` on every eligible private IPv4 interface with TXT
+`v=1`, `transport=https` and `appOrigin=<that address>`, and the status reads
+`published-app-origin` ("Nearby devices are pointed to https://… (they must be
+on your tailnet)"). The SRV port is that address's own port, and the address
+records are the LAN interfaces; neither is a listener, so clients connect only to
+`appOrigin`. Without such an address the state stays `loopback-only` and nothing
+is published. While advertised, the address is rechecked every five seconds;
+while there is none (no mapping, or no usable Tailscale), every 30 seconds. When
+Tailscale answers that the address changed, the advertisement is replaced, and
+when it answers that the address is gone (mapping removed, Funnel turned on,
+several addresses, or the preview turned off), the advertisement is withdrawn. A
+check that cannot answer (the CLI fails or times out, or Tailscale is offline,
+as just after waking) keeps the current advertisement until one can. The advertisement makes this node's MagicDNS name visible on the
+local network; devices that are not on the tailnet see it but cannot connect.
+
+<a id="accept-connections-from-this-wi-fi"></a>
+### Accept connections from this Wi-Fi
+
+A loopback-only host can instead be reached on plain Wi-Fi, without Tailscale,
+behind the default-off **Wi-Fi connections** Feature Preview (`lan-listener`)
+in **Settings → Advanced → Feature previews**. With the preview on, Devices
+with access on such a host shows **Accept connections from this Wi-Fi** above
+**Let nearby devices find this Station**. It is a separate saved Station
+setting (`lanListenerEnabled`, default off). Only the operator in person on
+this computer (a home-possession credential, such as the desktop app's local
+grant) may turn it on, never an agent and never a paired device, even one of
+the owner's own over a tailnet, the relay or this Wi-Fi. Any owner may turn it
+off. A [managed policy](managed-policy.md#network-exposure) without `remote`
+clients refuses it. Turning it on is refused with the typed preview refusal
+while the preview is off; turning it off never is.
+
+Turning it on records the network it was turned on for: the interface that
+carries this computer's default route, its private subnet, and the MAC address
+of that network's default gateway, read from the routing and ARP or neighbour
+tables. It is kept in `config/lan-listener-network.json` in the Station home,
+readable only by its owner, never sent anywhere, and removed when the setting
+is turned off. The Wi-Fi name is not part of it: macOS withholds it from
+processes without Location Services permission.
+
+With both on, Station keeps its `127.0.0.1` API listener and adds one listener
+on the default route interface's private IPv4 address (`10/8`, `172.16/12`,
+`192.168/16`), on the same port, while this computer is on the recorded
+network. It never binds a wildcard address, never another interface, and never
+a tunnel, VPN, bridge or virtual adapter (`utun`, `ppp`, `ipsec`, `tun`, `tap`,
+`wg`, `docker`, `br-`, `bridge`, `vmnet`, `veth`, `vboxnet` and similar,
+and Windows adapters named for Hyper-V, WSL, VMware, VirtualBox, TAP,
+WireGuard, Tailscale, ZeroTier or OpenVPN). A default route through one of them
+(a full-tunnel VPN) leaves the listener closed. The desktop app still starts
+its server with `STATION_HOST=127.0.0.1`: the server reads the saved setting
+itself. The Wi-Fi listener serves the same app, so the same authentication
+middleware applies, and it gets the same terminal capacity once it listens.
+
+The network is checked every five seconds, as are the setting's preview and
+policy. On a different network (another subnet or interface, or the same
+subnet behind another gateway) the listener closes, ends its connections and
+the status reads "Paused: this computer is on a different network." with **Use
+this network**, which records the current network and opens the listener
+there. It needs the same local operator as turning the setting on
+(`POST /config/lan-listener/network`). Back on the recorded network, it opens
+again by itself. Losing the address, turning the setting off or turning the
+preview off also closes it. A port taken on that address is reported ("Port …
+is in use. Station will try again.") and retried at the next check. The status
+line under the switch names the address ("Devices on this network can connect
+over unencrypted HTTP at 192.168.1.20:…"); `GET /config/app` reports it as
+`lanListenerStatus`, only while the preview is on.
+
+Traffic on these listeners is **unencrypted HTTP**: anyone on the same network
+can observe it. A device on a Wi-Fi listener is a network peer, never this
+computer: the desktop's local grant is refused there
+(`local_grant_forbidden`), Station's own proxy attestation is honored only from
+a loopback socket, and a browser sign-in made there never gets this computer's
+home-possession standing. Connecting still needs a pairing code, an approved
+access request, or a saved device credential. Selecting such a Station from Nearby on a
+phone still asks for **Allow unencrypted** consent for that exact `http://`
+origin. A supervised restart (`station start` handoff) does not carry these
+listeners to the next generation: the old one closes them while draining and
+the new one binds them at its first check, so Wi-Fi connections can be refused
+for a few seconds.
+
+With nearby discovery also on, `_station._tcp` is published on the address
+that has the Wi-Fi listener, with that listener's port and TXT `v=1`,
+`transport=http` (plus an `appOrigin` hint when the host also owns one HTTPS app
+address), and the status reads `published`. When the Wi-Fi listener closes,
+paused on another network included, the advertisement falls back to the
+loopback-only behavior above.
 
 The Node API publishes `_station._tcp.local` only after its listener binds,
 using that listener's actual port. TXT contains `v=1` and `transport=http`.
 The default-off `dynamic-route-publications` preview can also publish an
 `appOrigin` hint: an exact canonical HTTPS DNS origin for this Station's app.
 The native adapter still requires a resolved private LAN endpoint, prefers a
-valid HTTPS hint, and otherwise retains the legacy LAN URL.
+valid HTTPS hint, and otherwise retains the legacy LAN URL. A `transport=https`
+advertisement (a [loopback-only host](#loopback-only-hosts)) yields a candidate
+only with a valid `appOrigin` and never falls back to the LAN address and port.
 The adapter restricts address records and multicast sockets to private IPv4
 interfaces reachable through the actual listener binding. A specific bind does
 not advertise another interface. Disable, listener stop, port restart, and
@@ -3091,7 +3276,11 @@ QR flow remains available for remote access; LAN discovery does not enumerate
 another app's tailnet inventory or change Tailscale settings.
 
 The producer is owned by the [API listener lifecycle](../../src-server/runtime/frameworks/voltagent-hono-runtime.ts)
-and [LAN discovery controller](../../src-server/services/connections/lan-discovery.ts).
+and [LAN discovery controller](../../src-server/services/connections/lan-discovery.ts);
+the [Wi-Fi listener controller](../../src-server/services/connections/lan-listener.ts)
+owns the listeners [above](#accept-connections-from-this-wi-fi), and
+[its network identity](../../src-server/services/connections/lan-network.ts)
+decides where they may open.
 Its saved intent and observed status are read through the authorized config API.
 
 
@@ -3114,21 +3303,165 @@ or DNS record overrides are used. Interface changes are checked every five
 seconds; publication is rebuilt using the current eligible addresses.
 
 <a id="suggested-tailscale-endpoints"></a>
-When creating a pairing code, the host can suggest an existing HTTPS Tailscale
-Serve mapping. `GET /api/pairing/endpoint-suggestions` requires the existing
-pairing-management authority and revalidates the principal after lookup. It
-returns at most eight canonical endpoints, or an empty list if the daemon cannot
-establish a mapping. The existing resolver caches reads for 30 seconds and
-checks this node's MagicDNS name and Serve mappings to the Station's configured
-API or UI-proxy port. This proves daemon configuration, not reachability from a
-phone. `ALLOWED_ORIGINS` is not used as mapping evidence. Which Serve origin is
-trusted as this Station's own (see [Saved Station addresses](#saved-station-addresses))
-does not use this 30-second cache: that admission has its own single-flight
-daemon read, trusted for at most 1 second from when it started, and refused
-when a reply comes later than that, when the daemon fails, or when it
-takes more than 3 seconds. The selected address
-stays visible and an explicit edit takes precedence over a suggestion. No
-Tailscale configuration or listener binding is changed.
+Connect a device offers an existing HTTPS Tailscale Serve mapping as a route
+only when this Station owns it: every handler on that listener proxies to this
+Station's API or UI-proxy port, Funnel is off, and no raw TCP forward or
+foreground session can replace it. A listener shared with another app (for
+example `/` to Station and `/other/` to something else on port 443) is left
+out, because a page served there is refused as `Origin` and the offered
+address would then be turned away. The same rule decides what
+`GET /api/system/routes` reports as `tailscale-https`, what
+`GET /api/pairing/endpoint-suggestions` returns, and which addresses the
+**Allowed addresses** list shows as Station's own. A shared origin can still be
+allowed explicitly under **Station › Devices with access › Allowed
+addresses**. `GET /api/pairing/endpoint-suggestions` requires the existing
+pairing-management authority, revalidates the principal after lookup, and
+returns at most eight canonical endpoints, or an empty list if the daemon
+cannot establish one. The resolver caches reads for 30 seconds and checks this
+node's MagicDNS name and Serve mappings. This proves daemon configuration, not
+reachability from a phone. `ALLOWED_ORIGINS` is not used as mapping evidence.
+Which Serve origin is trusted as this Station's own (see
+[Saved Station addresses](#saved-station-addresses)) does not use this
+30-second cache: that admission has its own single-flight daemon read, trusted
+for at most 1 second from when it started, and refused when a reply comes
+later than that, when the daemon fails, or when it takes more than 3 seconds.
+No Tailscale configuration or listener binding is changed.
+
+<a id="check-a-typed-address"></a>
+An address typed into **Use another address** (or the address form) is checked
+before it goes into a code. **Create pairing code** first calls
+`POST /api/pairing/endpoint-check` with `{ "endpoint": "<https origin>" }`. The
+host, not the browser, reads `<address>/.well-known/station/v1` (no
+credentials, no redirects, 5 seconds for the whole read, 64 KiB) and compares
+the environment id with its own. A loopback or unspecified address (127/8,
+`localhost`, `0.0.0.0`, `::`, `::1` or an IPv4-mapped form) is refused before
+any check, by the same rule on both sides. An answer that arrives after the
+address was edited is dropped: nothing is shown and no code is made for it. For this node's own MagicDNS name it dials the node's Tailscale
+address, as publishing does. When a different Station answers, or nothing
+answers from this computer, the panel says so and offers **Create anyway**,
+because a phone can sometimes reach an address its host cannot. An address the
+Station already reported as a route is not checked again. A host without the
+check (an older Station's `404`) or any other refusal makes the code unchecked,
+as before. The route has the authority of creating the code and refuses agents
+([route](../../src-server/runtime/routes/pairing-endpoint-check-route.ts)).
+
+<a id="the-connect-a-device-screen"></a>
+## The Connect a device screen
+
+**Connect a device** (the Station menu, the Station page's **Devices with
+access**, the Overview, the Computers chooser and the command palette all open
+it) takes its pairing address from `GET /api/system/routes`, the addresses this
+Station reports it is reached on, and opens straight to a code on the best one
+([routes](../../packages/connect/src/core/pairingRoutes.ts)). The screen shows,
+top to bottom:
+
+- **Reach this Station through**, only when there are several HTTPS addresses,
+  each with a short hint. With one, its address is shown under the code.
+- The QR code. Under it, **Scan it with your phone’s Camera app. Opens
+  Station** (or **Station Nightly**), with **Change**, which opens **More
+  options** at the app choice. The QR code is a link for that app; a phone with
+  only the other one installed opens nothing. The desktop app starts on its own
+  channel. A browser page asks the Station it is connected to
+  (`build.channel` in `GET /api/system/status`) and starts on Station Nightly
+  for a Nightly Station, on Station otherwise
+  ([`pairingAppChannel`](../../src-ui/src/components/OnboardingGate.tsx)).
+- The pairing code, how long it lasts, **Copy link** and **Copy code**.
+- **More options**: the access the code grants, **Scan with** (**Phone’s
+  Camera app**, or **Station app: Scan a QR code**, which shows the raw payload
+  for Station's own scanner) and **Station app on your phone** (Station or
+  Station Nightly, with that channel's download links).
+
+On the phone, the Camera app opens the Station app, which shows the offer and
+asks to confirm. A phone already in Station chooses **Scan a QR code**; one
+without a camera chooses **Enter a pairing code** and types the code and the
+address under the QR code. A new phone's welcome leads with the Camera app
+steps, then the inline code card, then **Scan a QR code**, **Find nearby
+Stations** and the sample workspace
+([welcome](../../src-ui/src/components/MobileWelcomeBoundary.tsx)). The words
+come from `PAIRING_LABELS` in
+[`pairing-copy.ts`](../../packages/contracts/src/pairing-copy.ts).
+
+## Make this Station reachable from Connect a device
+
+A pairing code needs an address a phone can reach. Because the code carries a
+secret, the panel offers only HTTPS addresses on a host other than this
+computer, best first; loopback is never offered. The desktop app's local
+Station listens on `127.0.0.1` only, so until something such as Tailscale Serve
+points at it there is no such address.
+
+When there is none and **Reachable from Connect a device**
+(`host-reachability`) is on in **Settings → Advanced → Feature previews**, the
+panel reads
+`GET /api/pairing/reachability` and shows why, with the one action that fixes
+it, instead of a blank address field:
+
+| Diagnosis | What the panel says and offers |
+| --- | --- |
+| `no-tailscale` | Tailscale is missing (**Install Tailscale**), signed out or stopped (**Check again**). |
+| `magicdns-off` | MagicDNS or HTTPS certificates are off for the tailnet (**Open Tailscale DNS settings**). |
+| `serve-elsewhere` | Tailscale is sharing other apps on this computer, but not Station (**Make reachable on my tailnet**). |
+| `not-published` | Tailscale is ready and nothing serves this Station (**Make reachable on my tailnet**). |
+| `lan-http-only` | Only plain HTTP local-network addresses exist; a code needs HTTPS. |
+
+When the Station listens only on this computer, the panel also says so, since
+that is why no local-network address appears. **Use another address** keeps the
+manual address field, and [checks a typed address](#check-a-typed-address)
+before making the code.
+When several HTTPS addresses exist, **Reach this Station through** lists each
+with a short hint.
+
+**Make reachable on my tailnet** calls `POST /api/pairing/reachability/tailnet`.
+The Station:
+
+1. Reads `tailscale status --json` and `tailscale serve status --json`, trying
+   the macOS app bundle's command before `tailscale` on PATH.
+2. Reuses a Serve listener whose every handler already proxies to this
+   Station's API port, if it answers as this Station.
+3. Otherwise picks the first HTTPS port no Serve listener, TCP forward,
+   Funnel entry or foreground session on this node uses (443, then 8443,
+   8444, …). It reads Serve once more right before writing and refuses
+   (`port_taken`) if another Station or app took that port meanwhile, then
+   runs `tailscale serve --bg --https=<port> http://127.0.0.1:<api-port>`.
+4. Reads Serve back (retrying a failed read) to confirm the listener on that
+   port is exactly the one it made.
+5. Asks `https://<magicdns-name>:<port>/.well-known/station/v1` and requires
+   this Station's environment id. It connects to this node's own Tailscale
+   address and keeps the MagicDNS name for TLS and `Host`, so it works when
+   this computer does not resolve its own MagicDNS name (for example
+   `--accept-dns=false`). A different Station, or no answer within 45 seconds,
+   removes the new listener again and reports why.
+6. Clears its cached Serve lookups, including a lookup still running, so
+   `/api/system/routes` and admission see the new address at once. The panel
+   then creates the code and shows the QR. When the device requests access,
+   approve it by typing the six digits shown on that device. The code from
+   **Use another address** works the same way.
+
+A failure never hides a live mapping. When Station cannot confirm the new
+listener (`serve_unverified`) or cannot remove one it made (`remove_failed`),
+the panel names the address, offers **Stop sharing**, and shows the command
+that removes it by hand, such as `tailscale serve --https=8444 off`.
+
+It never turns on Funnel and never changes a listener another app uses. Only
+the operator on this computer may run it: the host's operator credential, or a
+device signed in here with home possession (the desktop app's own grant, or a
+browser opened from a `station open` link on this computer) that holds device
+access management. A paired phone or another computer is refused, as is an agent. A
+[managed policy](managed-policy.md#network-exposure) without `remote` refuses
+it, and the read reports the policy instead of a Tailscale diagnosis.
+
+To undo it, choose **More options → Stop sharing on my tailnet** while the code
+shows that address. That calls `POST /api/pairing/reachability/tailnet/remove`
+with the origin, which runs `tailscale serve --https=<port> off` only when the
+listener at that origin serves this Station alone. From a shell, the same
+command removes it. Removal stays available after the preview is turned off,
+with the same authority, so a mapping made while it was on can still be
+undone. Pairing still decides who may use the Station; Serve makes
+its API reachable from every device on the tailnet.
+
+`station environment offer --tailscale` configures Serve through its own
+implementation in the CLI; the server-side one is
+[`tailscale-serve-exposure.ts`](../../src-server/services/connections/tailscale-serve-exposure.ts),
+mounted by [the reachability routes](../../src-server/runtime/routes/station-reachability-routes.ts).
 
 
 ## Share a Project summary with a browser assistant

@@ -1,8 +1,9 @@
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
-import { type ComponentProps, memo } from 'react';
+import { type ComponentProps, type ContextType, memo } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
 import type { NewChatIntent } from '../../lib/newChatIntent';
 import type { ChatSession, FileAttachment } from '../../types';
+import { ChatTurnPatchContext } from '../chat/ChatTurnPatchContext';
 import type {
   ForkTurnSource,
   MessageResendRequest,
@@ -36,6 +37,7 @@ const loadSkillExperiencePanel = () =>
 
 interface ChatDockContentAreaProps {
   activeSession: ChatSession | null;
+  onOpenTurnPatch?: ContextType<typeof ChatTurnPatchContext>;
   /**
    * #5592: with no chat open the desktop dock shows its New chat draft
    * instead of an empty card. With no Agents the card remains and says so.
@@ -44,6 +46,9 @@ interface ChatDockContentAreaProps {
   transcriptSnapshotRef?: ComponentProps<
     typeof ChatDockBody
   >['transcriptSnapshotRef'];
+  onLatestForkSource?: ComponentProps<
+    typeof ChatDockBody
+  >['onLatestForkSource'];
   connection?: import('../../connections/station-connection').StationConnection;
   workingDirectory?: string | null;
   /**
@@ -63,7 +68,6 @@ interface ChatDockContentAreaProps {
   projectScope?: { slug: string; name: string } | null;
   chatFontSize: number;
   dockHeight: number;
-  showStatsPanel: boolean;
   /** Whether the composer shows the context meter for this chat. */
   showContextMeter?: boolean;
   showReasoning: boolean;
@@ -88,7 +92,7 @@ interface ChatDockContentAreaProps {
   >['onExecutionModelSelect'];
   modelsLoading?: ComponentProps<typeof ChatDockBody>['modelsLoading'];
   onComposerEnabledChange?: (element: HTMLTextAreaElement | null) => void;
-  sendQueuedForUploads?: boolean;
+  sendQueuedForUploads?: boolean | 'start';
   chatInput: ComponentProps<typeof ChatDockBody>['chatInput'];
   secondaryActions?: ComposerActionsMenuProps;
   modelAgentChoices?: ComponentProps<typeof ChatDockBody>['modelAgentChoices'];
@@ -107,13 +111,9 @@ interface ChatDockContentAreaProps {
   onDeleteSession: (sessionId: string) => void;
   onFocusSession: (sessionId: string) => void;
   onOpenImportedSession?: (threadId: string) => void;
-  onOpenConversation: (
-    conversationId: string,
-    agentSlug: string,
-    projectSlug?: string,
-    projectName?: string,
-    model?: string,
-  ) => void;
+  onOpenConversation: ComponentProps<
+    Awaited<ReturnType<typeof loadConversationHistory>>['default']
+  >['onOpenConversation'];
   onForkFromTurn?: (source: ForkTurnSource) => void;
   onResendFromMessage?: (request: MessageResendRequest) => void;
   /** Starts a new chat from the empty state (#800). */
@@ -130,7 +130,9 @@ interface ChatDockContentAreaProps {
 
 function ChatDockContentAreaImpl({
   activeSession,
+  onOpenTurnPatch = null,
   transcriptSnapshotRef,
+  onLatestForkSource,
   connection,
   workingDirectory,
   activeOrchestrationSession,
@@ -143,7 +145,6 @@ function ChatDockContentAreaImpl({
   projectScope,
   chatFontSize,
   dockHeight,
-  showStatsPanel,
   showContextMeter = false,
   showReasoning,
   showToolDetails,
@@ -193,7 +194,7 @@ function ChatDockContentAreaImpl({
         pending={<SkeletonList label="Opening saved chat" />}
       />
     );
-  return (
+  const content = (
     <div className="chat-dock__content-area">
       {isHistoryOpen && (
         <>
@@ -287,13 +288,13 @@ function ChatDockContentAreaImpl({
               activeSession={activeSession}
               readerPositionProject={projectScope?.slug ?? null}
               transcriptSnapshotRef={transcriptSnapshotRef}
+              onLatestForkSource={onLatestForkSource}
               workingDirectory={workingDirectory}
               activeOrchestrationSession={activeOrchestrationSession}
               activeOrchestrationSessionRead={activeOrchestrationSessionRead}
               onRetryOrchestrationSessions={onRetryOrchestrationSessions}
               chatFontSize={chatFontSize}
               dockHeight={dockHeight}
-              showStatsPanel={showStatsPanel}
               showContextMeter={showContextMeter}
               showReasoning={showReasoning}
               showToolDetails={showToolDetails}
@@ -343,6 +344,11 @@ function ChatDockContentAreaImpl({
         </div>
       </div>
     </div>
+  );
+  return (
+    <ChatTurnPatchContext.Provider value={onOpenTurnPatch}>
+      {content}
+    </ChatTurnPatchContext.Provider>
   );
 }
 

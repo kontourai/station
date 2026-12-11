@@ -1,9 +1,14 @@
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { expect, type Locator } from '@playwright/test';
-import { buildLongSessionTurns } from './fixtures/long-session';
+import { agentId } from '@kontourai/station-contracts/agent-identity';
+import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
+import { expect, type Locator, type Page } from '@playwright/test';
+import {
+  buildLongSessionTurns,
+  type LongSessionEvent,
+} from './fixtures/long-session';
 import { mockChatShell } from './helpers/chat-shell-fixture';
-import { test } from './helpers/fixture-audit';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import { seedActiveChats } from './helpers/orchestration';
 import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture';
 
@@ -12,6 +17,95 @@ const json = (data: unknown) => ({
   contentType: 'application/json',
   body: JSON.stringify({ success: true, data }),
 });
+
+async function mockTimelineReads(
+  page: Page,
+  conversationId: string,
+  turns: LongSessionEvent[][],
+) {
+  await page.route(
+    `**/api/orchestration/sessions/${conversationId}/worktree-settlement`,
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(json({ settlement: null, worktree: null }))
+        : rejectUnexpectedFixtureRequest(route),
+  );
+  await page.route(
+    `**/api/orchestration/agent-schedule/${conversationId}`,
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(json({ wakeUps: [], jobProposals: [], jobs: [] }))
+        : rejectUnexpectedFixtureRequest(route),
+  );
+  await page.route(
+    `**/api/orchestration/session-reads/${conversationId}/turn-directory?*`,
+    (route) => {
+      if (route.request().method() !== 'GET')
+        return rejectUnexpectedFixtureRequest(route);
+      const query = new URL(route.request().url()).searchParams;
+      const offset = Number(query.get('cursor') ?? 0);
+      const limit = Number(query.get('turnLimit') ?? 100);
+      return route.fulfill(
+        json({
+          session: { conversationId, turnCount: turns.length },
+          turns: turns
+            .slice()
+            .reverse()
+            .slice(offset, offset + limit)
+            .map(([started]) => ({
+              turnId: started.turnId,
+              startedAt: started.createdAt,
+              request: started.prompt,
+              outcome: 'completed',
+            })),
+          nextCursor:
+            offset + limit < turns.length ? String(offset + limit) : null,
+        }),
+      );
+    },
+  );
+  await page.route('**/api/terminal/runs?*', (route) => {
+    const id = new URL(route.request().url()).searchParams.get(
+      'conversationId',
+    );
+    if (route.request().method() !== 'GET' || id !== conversationId)
+      return rejectUnexpectedFixtureRequest(route);
+    return route.fulfill(json({ runs: [] }));
+  });
+}
+
+async function mockTimelineSessionInventory(
+  page: Page,
+  entries: {
+    threadId: string;
+    turns: LongSessionEvent[][];
+    isLoaded: boolean;
+  }[],
+) {
+  const sessions = entries.map(
+    ({ threadId, turns, isLoaded }): OrchestrationSessionSummary => ({
+      threadId,
+      provider: 'codex',
+      model: 'gpt-5',
+      projectSlug: 'default',
+      assignedAgentSlug: agentId('station'),
+      status: isLoaded ? 'ready' : 'closed',
+      lifecycleState: isLoaded ? 'idle' : 'completed',
+      controlMode: 'station-owned',
+      answerability: { answerable: true },
+      isLoaded,
+      isPersisted: true,
+      eventCount: turns.flat().length,
+      createdAt: String(turns[0][0].createdAt),
+      updatedAt: String(turns[turns.length - 1][0].createdAt),
+    }),
+  );
+  await page.route('**/api/orchestration/sessions/read-model', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill(json(sessions))
+      : rejectUnexpectedFixtureRequest(route),
+  );
+}
 
 async function touchTargetSize(locator: Locator) {
   return locator.evaluate((element) => {
@@ -98,6 +192,10 @@ test('conversation timeline restores a checkpoint with bounded refusal copy', as
     turnCount: 30,
     replyText: () => 'Checkpoint restore fixture.',
   });
+  await mockTimelineSessionInventory(page, [
+    { threadId: 'restore-chat', turns: restoreTurns, isLoaded: true },
+    { threadId: 'conversation-timeline', turns: currentTurns, isLoaded: false },
+  ]);
   await mockRuntimeConversation(page, {
     id: 'restore-chat',
     agentSlug: 'station',
@@ -254,6 +352,7 @@ test('conversation timeline restores a checkpoint with bounded refusal copy', as
     },
   );
 
+  await mockTimelineReads(page, 'restore-chat', restoreTurns);
   await page.goto('/?dock=open&maximize=true&chat=restore-chat');
   const restoreAnswer = page
     .locator('[id="transcript-message-turn-29-started%3Aassistant"]')
@@ -313,6 +412,7 @@ test('conversation timeline crosses execution history, preserves the live draft,
       sessionId: 'conversation-timeline',
       conversationId: 'conversation-timeline',
       agentSlug: 'station',
+      provider: 'codex',
       model: 'gpt-5',
     },
   ]);
@@ -328,6 +428,9 @@ test('conversation timeline crosses execution history, preserves the live draft,
     turnCount: 3,
     promptText: (index) => `Earlier question ${index}`,
   });
+  await mockTimelineSessionInventory(page, [
+    { threadId: 'conversation-timeline', turns: currentTurns, isLoaded: true },
+  ]);
   await mockRuntimeConversation(page, {
     id: 'conversation-timeline',
     agentSlug: 'station',
@@ -409,6 +512,7 @@ test('conversation timeline crosses execution history, preserves the live draft,
     },
   );
 
+  await mockTimelineReads(page, 'conversation-timeline', currentTurns);
   await page.goto('/?dock=open&maximize=true&chat=conversation-timeline');
   const composer = page.locator('textarea[placeholder*="Type a message"]');
   await composer.fill('Keep this live draft');
@@ -536,11 +640,12 @@ test('conversation timeline crosses execution history, preserves the live draft,
       appearance: 'none',
     }),
   );
-  expectTouchTarget(
-    await touchTargetSize(
-      page.getByRole('combobox', { name: 'Conversation section' }),
-    ),
-  );
+  const section = page.getByRole('combobox', { name: 'Conversation section' });
+  await page.emulateMedia({ forcedColors: 'active' });
+  await expect(section).toHaveCSS('appearance', 'auto');
+  await expect(section).toHaveCSS('background-image', 'none');
+  await page.emulateMedia({ forcedColors: 'none' });
+  expectTouchTarget(await touchTargetSize(section));
   for (const name of [
     'Previous turn',
     'Next turn',

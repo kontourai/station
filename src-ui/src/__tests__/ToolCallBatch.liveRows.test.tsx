@@ -4,6 +4,10 @@
 
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import {
+  ChatWorkspacePreviewContext,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
+} from '../app-shell/chat-workspace-preview';
 import { ToolCallBatch } from '../components/chat/ToolCallBatch';
 import { ToolCallDisplay } from '../components/chat/ToolCallDisplay';
 import {
@@ -21,7 +25,7 @@ function runFor(parts: ToolCallLike[]): ToolCallRun {
   return block;
 }
 
-// The production renderer, so the sheet's rows are real rows.
+// The production renderer, so expanded calls are real transcript rows.
 const renderCall = (part: ToolCallLike, index: number) => (
   <ToolCallDisplay key={index} toolCall={part as never} />
 );
@@ -52,6 +56,18 @@ const childRows = () =>
 afterEach(() => {
   vi.useRealTimers();
 });
+
+function renderOpenedBatch(parts: ToolCallLike[], previewEnabled: boolean) {
+  const { container } = render(
+    <ChatWorkspacePreviewContext.Provider
+      value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: previewEnabled }}
+    >
+      <ToolCallBatch run={runFor(parts)} renderCall={renderCall} />
+    </ChatWorkspacePreviewContext.Provider>,
+  );
+  fireEvent.click(summaryButton());
+  return container;
+}
 
 describe('ToolCallBatch — live child rows', () => {
   test('a running batch is a stable summary plus one highlighted row per running call', () => {
@@ -306,25 +322,77 @@ describe('ToolCallBatch — live child rows', () => {
     ).toBe('true');
   });
 
-  test('every running call is highlighted in the opened list too', async () => {
-    render(
-      <ToolCallBatch
-        run={runFor([
+  test.each([true, false])(
+    'every running call is highlighted in the opened list (preview enabled: %s)',
+    (previewEnabled) => {
+      const list = renderOpenedBatch(
+        [
           command('a', 'completed'),
           command('b', 'running'),
           command('c', 'running'),
-        ])}
-        renderCall={renderCall}
-      />,
-    );
-    fireEvent.click(summaryButton());
-    const sheet = await screen.findByRole('dialog');
-    const active = sheet.querySelectorAll('.tool-call__label--active');
-    expect([...active].map((label) => label.textContent)).toEqual([
-      'Running step b',
-      'Running step c',
-    ]);
-  });
+        ],
+        previewEnabled,
+      );
+      const active = list.querySelectorAll('.tool-call__label--active');
+      expect([...active].map((label) => label.textContent)).toEqual([
+        'Running step b',
+        'Running step c',
+      ]);
+    },
+  );
+
+  test.each([true, false])(
+    'opening a running group keeps older calls reachable (preview enabled: %s)',
+    (previewEnabled) => {
+      const list = renderOpenedBatch(
+        [
+          command('a', 'completed'),
+          command('live', 'running'),
+          command('b', 'completed'),
+          command('c', 'completed'),
+          command('d', 'completed'),
+        ],
+        previewEnabled,
+      );
+      const labels = () =>
+        [...list.querySelectorAll('.tool-call__label')].map(
+          (label) => label.textContent,
+        );
+
+      if (!previewEnabled) {
+        expect(labels()).toEqual([
+          'Ran step a',
+          'Running step live',
+          'Ran step b',
+          'Ran step c',
+          'Ran step d',
+        ]);
+        expect(
+          screen.queryByRole('button', { name: /Show.*earlier/ }),
+        ).toBeNull();
+        return;
+      }
+      expect(labels()).toEqual([
+        'Ran step c',
+        'Ran step d',
+        'Running step live',
+      ]);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Show 2 earlier calls' }),
+      );
+      expect(labels()).toEqual([
+        'Ran step a',
+        'Ran step b',
+        'Ran step c',
+        'Ran step d',
+        'Running step live',
+      ]);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Hide 2 earlier calls' }),
+      );
+      expect(screen.queryByText('Ran step a')).toBeNull();
+    },
+  );
 
   test('a running row shows its elapsed time only after ten seconds', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });

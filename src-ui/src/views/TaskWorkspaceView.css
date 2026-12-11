@@ -724,8 +724,7 @@
 .task-outputs__feedback,
 .task-outputs__query-error,
 .task-outputs__download-only,
-.task-outputs__preview,
-.task-outputs__confirmation {
+.task-outputs__preview {
   margin: 0.85rem 0 0;
   padding: 0.8rem;
   border: 1px solid var(--border-primary);
@@ -733,13 +732,25 @@
   background: var(--bg-primary);
 }
 
+/* The delete confirmation is a portaled alert dialog, so it is an overlay: the
+   shared overlay surface, line, radius and shadow. Its geometry stays the
+   card's. It has no danger border of its own any more: the destructive
+   action is the confirming button. */
+.task-outputs__confirmation {
+  margin: 0.85rem 0 0;
+  padding: 0.8rem;
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
+  background: var(--st-overlay);
+  box-shadow: var(--st-elev-2);
+}
+
 .task-outputs__feedback--success {
   border-color: var(--success-border);
 }
 
 .task-outputs__feedback--error,
-.task-outputs__query-error,
-.task-outputs__confirmation {
+.task-outputs__query-error {
   /* `--error-border`, not a `--danger` that no theme root defines: the
      literal fallback was the only value this ever rendered, so the border was
      unthemed in both palettes and unmeasured for contrast (station#3050). */
@@ -1480,13 +1491,6 @@
   gap: var(--k-space-2);
   flex-wrap: wrap;
 }
-.task-room-agent-badge {
-  font-size: var(--k-text-sm);
-  color: var(--k-text-muted);
-  border: 1px solid var(--k-line);
-  padding: 0 var(--k-space-1);
-  border-radius: var(--k-radius-control);
-}
 .task-room-system {
   text-align: center;
   color: var(--k-text-faint);
@@ -1681,8 +1685,8 @@
   padding: var(--k-space-4);
   background: var(--k-panel-raised);
   border: 1px solid var(--k-line-strong);
-  border-radius: var(--k-radius-overlay);
-  box-shadow: var(--k-elevation-overlay);
+  border-radius: var(--st-radius-card);
+  box-shadow: var(--st-elev-2);
 }
 .task-room-count {
   margin-left: var(--k-space-2);

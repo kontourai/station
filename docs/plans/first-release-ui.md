@@ -71,7 +71,7 @@ Done when: A person can see what can run, add a provider that is checked before 
 | 2.3 | #5415 | Simplify the Station chip and its menu | `station-13` 1; `station-14` 1, 2, 3, 4, 5; `station-15` 1; `station-19` 1; `station-21` 1 | M | 2.1 |
 | 2.5 | #5416 | Let a Station choose which addresses may request access | `station-17` 2, 3 | M | 2.2 |
 | 2.6 | #5417 | Rebuild the device connect screen around the QR code | `first-run-09` 1, 2, 3, 4; `first-run-10` 1, 2; `first-run-11` 1, 2, 3; `first-run-12` 1 | M | 2.5 |
-| 2.7 | #5418 | Show a matching number on access requests | `first-run-13` 1, 2 | M | 2.2 |
+| 2.7 | #5418 | Show a matching number on access requests, including delegation, and require typed entry to approve | `first-run-13` 1, 2; `station-16` 2 | M | 2.2 |
 | 2.8 | #5419 | Group engines by what can run now | `customize-11` 1, 2, 3, 4, 5, 6, 7, 8 | M | 1.12, 1.1 |
 | 2.9 | #5420 | Show what an engine runs through on its page | `customize-12` 1, 2, 3, 4, 5, 6 | M | 2.8 |
 | 2.10 | #5422 | Check a proxy's format before an engine is routed through it | `customize-12b` 1; `customize-04` 1, 2, 3 | M | 2.9, 2.11 |

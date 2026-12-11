@@ -3,6 +3,10 @@
   display: grid;
   gap: var(--k-space-4);
 }
+/* The panel's prose is body type, not the page's inherited size. */
+.project-sources__form {
+  font-size: var(--st-body);
+}
 /* The grid's gap already separates the repository source fields. */
 .project-sources__form > .editor-field {
   margin-bottom: 0;
@@ -22,6 +26,22 @@
 }
 .project-sources__list code {
   overflow-wrap: anywhere;
+}
+/* The import's files are rows, not a bulleted list: the name, then its chip on
+   the same centre line (it wraps under the name on a phone). */
+.project-sources__import-files {
+  display: grid;
+  gap: var(--k-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.project-sources__import-files li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+  font-size: var(--st-body);
 }
 .project-sources__form label {
   display: grid;
@@ -213,17 +233,39 @@
   flex: 1 0 100%;
 }
 
+/* "Manage sources" is a link in the accent, so a custom accent reaches it as it
+   does "Add repository" beside it. The shared link tone reads the kit brand. */
+.project-sources__repo-toolbar .button--link,
+.project-sources__repo-toolbar .button--link:hover:not(:disabled) {
+  color: var(--st-accent);
+}
+
+/* The summary is a button, so it has a button's height and type, not the
+   inherited body size. On the Sources page it is the page's one primary. */
 .project-sources__repo-add > summary {
   display: inline-flex;
   align-items: center;
   gap: var(--k-space-2);
   box-sizing: border-box;
+  min-height: max(var(--st-control-h), var(--touch-target-min, 0px));
   padding-inline: var(--k-space-3);
-  border-radius: var(--k-radius-sm);
-  background: var(--k-action);
-  color: var(--k-action-contrast);
-  font-weight: 600;
+  border: 1px solid transparent;
+  border-radius: var(--st-radius-control);
+  background: var(--st-accent);
+  color: var(--st-on-accent);
+  font-family: var(--k-font-ui);
+  font-size: var(--st-body);
+  font-weight: var(--st-w-medium);
   list-style: none;
+  cursor: pointer;
+}
+
+/* On the project Overview it sits beside "New Task", which is the one primary
+   there: this one is secondary, a line and no fill. */
+.project-sources__repo-add--secondary > summary {
+  border-color: var(--st-line-strong);
+  background: var(--st-surface);
+  color: var(--st-text);
 }
 
 .project-sources__repo-add > summary::-webkit-details-marker {

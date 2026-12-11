@@ -1,0 +1,7 @@
+{
+  "revision": "bbf3972b6f95cfddb4992acc7f293c9b753bd0a0",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"connect.md gained the focusOnOpen sentence; the glossary's Device entry (pairing labels, Revoke exceptions) is unaffected.","inputs":["docs/glossary.md","docs/reference/connect.md"]}
+  ]
+}

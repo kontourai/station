@@ -11,6 +11,7 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { hasPluginAgentEngineOverride } from '../../domain/plugin-agent-operator-overrides.js';
 import type { PluginProviderReadView } from '../../providers/registries/registry.js';
 import { getPluginRegistryProviders } from '../../providers/registries/registry.js';
+import { RegistryAppFactsReader } from '../../providers/registries/registry-app-facts.js';
 import type { AgentConfigurationMutationRunner } from '../../runtime/types.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
 import { PrincipalUnresolvedError } from '../../services/identity/principal-resolver.js';
@@ -218,7 +219,7 @@ function choosesPluginAgentEngine(
  * uses. With the preview off the request's choice is ignored and nothing is
  * recorded, as before.
  */
-async function installAgentEngineChoice(
+export async function installAgentEngineChoice(
   choice: PluginAgentEngineChoiceDeps | undefined,
   requested: Record<string, string | null> | undefined,
 ): Promise<{
@@ -258,6 +259,9 @@ export function registerPluginInstallRoutes(
     reconcileEngineConnections,
     quiesceEventSubscriptions,
   } = deps;
+  // #5462: what an installed app is, read the way Apps › Discover reads a
+  // catalog entry, so its Library detail states the same facts.
+  const appFacts = new RegistryAppFactsReader(logger);
   // Sources once installed without their git metadata stay that way after
   // the proposal that named them resolves (#2719).
   const sourceStaging = new PluginSourceStaging(projectHomeDir);
@@ -409,6 +413,10 @@ export function registerPluginInstallRoutes(
             catalog.artifact.digest,
           );
           const granted = grantState.granted;
+          const app = await appFacts.read(manifest.name, {
+            physical: catalog.packageRoot,
+            location: catalog.packageRoot,
+          });
           plugins.push({
             name: manifest.name,
             displayName: manifest.displayName,
@@ -437,6 +445,11 @@ export function registerPluginInstallRoutes(
               Array.isArray(manifest.settings) &&
               manifest.settings.length > 0,
             layout: manifest.layout,
+            // #5462: absent when Station could not read what the app is.
+            ...(app ? { app } : {}),
+            ...(manifest.capabilities
+              ? { capabilities: manifest.capabilities }
+              : {}),
             // Command declarations and the generation a command request must
             // echo are published only for a ready installation: a pending or
             // unavailable one has no generation that admission would accept.

@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react';
+import { type ComponentProps, useState } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useConfig } from '../../contexts/ConfigContext';
 import {
@@ -7,8 +7,10 @@ import {
 } from '../../hooks/useExecutionStationCatalog';
 import type { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
 import type { useStartSelection } from '../../hooks/useStartSelection';
+import type { SelectableModel } from '../../utils/modelCapabilities';
 import type { AgentFixRoute } from '../AgentReadinessCell';
 import { agentFixRoute } from '../AgentReadinessCell';
+import { Button } from '../Button';
 import { LazyBoundary } from '../LazyBoundary';
 import {
   GLOBAL_CONTEXT,
@@ -22,6 +24,88 @@ import {
   StartProjectMenu,
   StartStationMenu,
 } from './StartMenus';
+import { startModelEfforts } from './startChatSelection';
+
+type AddModel = {
+  unavailableReason: (
+    model: SelectableModel,
+    effort?: string,
+  ) => string | undefined;
+  onChoose: (model: SelectableModel, effort?: string) => void;
+};
+
+function AddStartModelPicker({
+  addModel,
+  ...props
+}: Omit<ComponentProps<typeof StartModelPicker>, 'onSelect'> & {
+  addModel: AddModel;
+}) {
+  const [model, setModel] = useState<SelectableModel>();
+  const [effort, setEffort] = useState<string>();
+  const blocked = model && addModel.unavailableReason(model, effort);
+  return (
+    <StartModelPicker
+      {...props}
+      models={props.models.map((entry) => {
+        const efforts = [undefined, ...startModelEfforts(entry)];
+        const unavailableReason = efforts.every((value) =>
+          addModel.unavailableReason(entry, value),
+        )
+          ? addModel.unavailableReason(entry)
+          : undefined;
+        const capabilities = entry.capabilities;
+        return {
+          ...entry,
+          ...(unavailableReason ? { available: false, unavailableReason } : {}),
+          capabilities: capabilities && {
+            ...capabilities,
+            supportsAdaptiveThinking: undefined,
+            supportsFastMode: undefined,
+            serviceTiers: undefined,
+            supportsAutoMode: undefined,
+          },
+        };
+      })}
+      choice={
+        model && {
+          modelId: model.id,
+          providerId: model.providerId,
+          executionAgentId: model.executionAgentId,
+          providerOptions: effort ? { effort } : {},
+        }
+      }
+      keepOpenOnSelect={(entry) => startModelEfforts(entry).length > 0}
+      onSelect={(entry) => {
+        if (startModelEfforts(entry).length) {
+          setModel(entry);
+          setEffort(undefined);
+        } else addModel.onChoose(entry);
+      }}
+      onRuntimeOptionChange={(key, value) => {
+        if (key === 'effort')
+          setEffort(typeof value === 'string' ? value : undefined);
+      }}
+      footer={
+        model && (
+          <>
+            {blocked && <p role="status">{blocked}</p>}
+            <Button
+              type="button"
+              variant="primary"
+              disabled={Boolean(blocked)}
+              onClick={() => {
+                addModel.onChoose(model, effort);
+                props.onClose();
+              }}
+            >
+              Add this model
+            </Button>
+          </>
+        )
+      }
+    />
+  );
+}
 
 const loadNewProjectModal = () =>
   import('../modals/NewProjectModal').then(({ NewProjectModal }) => ({
@@ -29,7 +113,13 @@ const loadNewProjectModal = () =>
   }));
 
 export type StartPickerMenu = {
-  kind: 'agents' | 'project' | 'create-project' | 'model' | 'station';
+  kind:
+    | 'agents'
+    | 'project'
+    | 'create-project'
+    | 'model'
+    | 'add-model'
+    | 'station';
   trigger: HTMLElement | null;
   agentSlug?: string;
 };
@@ -49,6 +139,7 @@ export function StartPickerMenus({
   enablePending,
   interactionDisabled,
   onChooseProject,
+  addModel,
   canCreateProject = true,
   projectOverride,
   icons,
@@ -68,6 +159,7 @@ export function StartPickerMenus({
   enablePending: boolean;
   interactionDisabled?: boolean;
   onChooseProject: (context: string) => void;
+  addModel?: AddModel;
   canCreateProject?: boolean;
   projectOverride?: {
     options: ComponentProps<typeof StartProjectMenu>['options'];
@@ -221,18 +313,26 @@ export function StartPickerMenus({
         onClose={close}
       />
     );
+  const pickerProps = {
+    anchor: menu.trigger,
+    layer,
+    models: executionModelsForAgent(agent),
+    loading: modelsLoading,
+    modelConnections,
+    onClose: close,
+  };
+  if (menu.kind === 'add-model') {
+    if (!addModel) return null;
+    return <AddStartModelPicker {...pickerProps} addModel={addModel} />;
+  }
   return (
     <StartModelPicker
+      {...pickerProps}
       profile={agent}
       projectSelected={Boolean(viewModel.selectedProject)}
       onEnvironmentChange={(environmentId) =>
         start.setExecutionEnvironment(agent, environmentId)
       }
-      anchor={menu.trigger}
-      layer={layer}
-      models={executionModelsForAgent(agent)}
-      loading={modelsLoading}
-      modelConnections={modelConnections}
       choice={start.modelChoiceFor(agent)}
       defaultModel={defaultEffectiveModelForAgent(agent)}
       onSelect={(model) => start.chooseModel(agent, model)}
@@ -240,7 +340,6 @@ export function StartPickerMenus({
       onRuntimeOptionChange={(key, value) =>
         start.setRuntimeOption(agent, key, value)
       }
-      onClose={close}
     />
   );
 }

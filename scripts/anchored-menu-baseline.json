@@ -1,0 +1,334 @@
+{
+  "components/AutocompleteSelector.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "components/chat/ChatInputArea.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "components/chat/ChatMessageList.tsx": {
+    "portals": 1,
+    "escape": 0
+  },
+  "components/chat/message-bubble/MessageRating.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "components/chat/MessageDetails.tsx": {
+    "portals": 1,
+    "escape": 0
+  },
+  "components/chat/OutboundQueuedMessages.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "components/chat/QueuedMessages.tsx": {
+    "portals": 3,
+    "escape": 2
+  },
+  "components/chat/QuoteSelectionToolbar.tsx": {
+    "portals": 1,
+    "escape": 1
+  },
+  "components/chat/SessionReferencePicker.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "components/chat/TaskPicker.tsx": {
+    "portals": 1,
+    "escape": 0
+  },
+  "components/chat/TranscriptTurnRail.tsx": {
+    "portals": 0,
+    "escape": 2
+  },
+  "components/chat-dock/ChatDockHeader.tsx": {
+    "portals": 3,
+    "escape": 0
+  },
+  "components/chat-dock/ChatDockInboxRows.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "components/chat-dock/ChatDockWorkspaceControls.tsx": {
+    "portals": 1,
+    "escape": 0
+  },
+  "components/chat-dock/ChatInboxHoverCard.tsx": {
+    "portals": 1,
+    "escape": 1
+  },
+  "components/chat-dock/ChatWorkspaceHeader.tsx": {
+    "portals": 1,
+    "escape": 0
+  },
+  "components/chat-dock/ChatWorkspaceLists.tsx": {
+    "portals": 4,
+    "escape": 0
+  },
+  "components/chat-dock/ChildChatNavigation.tsx": {
+    "portals": 0,
+    "escape": 2
+  },
+  "components/chat-dock/DockPlacementControl.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "components/chat-dock/MobileInboxPanel.tsx": {
+    "portals": 1,
+    "escape": 1
+  },
+  "components/chat-dock/SessionInventoryCompact.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "components/chat-start/ContextPickerOptions.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "components/coding-layout/BranchToolbar.tsx": {
+    "portals": 0,
+    "escape": 2
+  },
+  "components/coding-layout/CodingTerminalPanel.tsx": {
+    "portals": 1,
+    "escape": 1
+  },
+  "components/coding-layout/CodingWorkbench.tsx": {
+    "portals": 2,
+    "escape": 1
+  },
+  "components/coding-layout/DiffCommentThread.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "components/coding-layout/DiffPanel.tsx": {
+    "portals": 2,
+    "escape": 0
+  },
+  "components/coding-layout/FileTreePanel.tsx": {
+    "portals": 1,
+    "escape": 0
+  },
+  "components/conversation-stats/ConversationStats.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "components/DetailHeader.tsx": {
+    "portals": 1,
+    "escape": 0
+  },
+  "components/header/HeaderActions.tsx": {
+    "portals": 2,
+    "escape": 1
+  },
+  "components/header/HelpMenuSurface.tsx": {
+    "portals": 1,
+    "escape": 0
+  },
+  "components/header/StationSwitcherMenu.tsx": {
+    "portals": 1,
+    "escape": 0
+  },
+  "components/ImageInspector.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "components/modals/ConfirmModal.tsx": {
+    "portals": 1,
+    "escape": 0
+  },
+  "components/modals/ImportSkillsModal.tsx": {
+    "portals": 1,
+    "escape": 0
+  },
+  "components/modals/NewChatModal.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "components/modals/SkillRunModal.tsx": {
+    "portals": 1,
+    "escape": 0
+  },
+  "components/notifications/NotificationContainer.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "components/notifications/NotificationHistory.tsx": {
+    "portals": 1,
+    "escape": 0
+  },
+  "components/page-frame/PageFrame.tsx": {
+    "portals": 1,
+    "escape": 0
+  },
+  "components/PageCreateAction.tsx": {
+    "portals": 1,
+    "escape": 0
+  },
+  "components/PathAutocomplete.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "components/project-sidebar/ProjectLayoutChipMenu.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "components/project-sidebar/ProjectSidebar.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "components/project-sidebar/ProjectSidebarBoards.tsx": {
+    "portals": 0,
+    "escape": 2
+  },
+  "components/review/IndependentReviewRunModal.tsx": {
+    "portals": 1,
+    "escape": 0
+  },
+  "components/room/RoomConversation.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "components/room/RoomMentionPicker.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "components/session/ModelPickerDialogFrame.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "components/session/SessionConversationItem.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "components/session-detail/AttachedSessionDetail.tsx": {
+    "portals": 1,
+    "escape": 0
+  },
+  "components/setup/CodexPromptImportDialog.tsx": {
+    "portals": 1,
+    "escape": 0
+  },
+  "components/SplitPaneLayout.tsx": {
+    "portals": 2,
+    "escape": 1
+  },
+  "components/status/ChatStatusPill.tsx": {
+    "portals": 1,
+    "escape": 1
+  },
+  "components/TelemetryFeedbackPrompt.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "components/voice/VoicePill.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "float-over-chat/FloatOverChatHost.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "hooks/useAnchoredPopup.tsx": {
+    "portals": 1,
+    "escape": 0
+  },
+  "hooks/useChatPaneFileDrop.ts": {
+    "portals": 0,
+    "escape": 1
+  },
+  "hooks/useSearchAutocomplete.ts": {
+    "portals": 0,
+    "escape": 1
+  },
+  "lib/custom-appearance/keep-bar.ts": {
+    "portals": 0,
+    "escape": 1
+  },
+  "live-surface/useImmersive.ts": {
+    "portals": 0,
+    "escape": 1
+  },
+  "pages/TextAppearanceRows.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "views/connections-hub/RelaySetupHelp.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "views/plugin-management/PluginModalStack.tsx": {
+    "portals": 1,
+    "escape": 0
+  },
+  "views/project-page/ProjectRoom.tsx": {
+    "portals": 1,
+    "escape": 1
+  },
+  "views/settings/KeyboardShortcutsSection.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "views/settings/ServerUpdateStageApply.tsx": {
+    "portals": 1,
+    "escape": 0
+  },
+  "views/task-workspace/review/ReviewAnchorComposer.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "views/task-workspace/review/ReviewDocumentView.tsx": {
+    "portals": 0,
+    "escape": 2
+  },
+  "views/task-workspace/review/ReviewThreadCard.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "views/task-workspace/TaskRoomPage.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "workspace-panes/BasisPaneLauncher.tsx": {
+    "portals": 1,
+    "escape": 0
+  },
+  "workspace-panes/browser-pane/BrowserPageDialog.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "workspace-panes/browser-pane/BrowserPane.tsx": {
+    "portals": 0,
+    "escape": 2
+  },
+  "workspace-panes/device/DeviceToolsDrawer.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "workspace-panes/DeviceWorkspacePane.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
+  "workspace-panes/FilePreviewPane.tsx": {
+    "portals": 2,
+    "escape": 1
+  },
+  "workspace-panes/paneHostShellChrome.tsx": {
+    "portals": 1,
+    "escape": 0
+  },
+  "workspace-panes/RegionChromeBar.tsx": {
+    "portals": 1,
+    "escape": 0
+  },
+  "workspace-panes/RegionEmptyChooser.tsx": {
+    "portals": 1,
+    "escape": 1
+  },
+  "workspace-panes/WorkspacePaneHostCommands.tsx": {
+    "portals": 0,
+    "escape": 1
+  }
+}

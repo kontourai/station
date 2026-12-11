@@ -1,0 +1,53 @@
+{
+  "revision": "74e7c9942c3ffe19feb7443bcca0beb13584425c",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the named Chat settings dialog and the Agent & model picker in both preview modes. The reply control announces selected identity and effort in its name and source and availability in its description.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ChatInputArea.test.tsx","src-ui/src/__tests__/composer-sizing.browser.test.tsx","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Checked the list of scanned source files against the UI copy policy. A file deleted from the working tree no longer prevents the remaining files from being checked.","inputs":["scripts/ui-copy-length.mjs"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the list of scanned source files against the UI copy policy. A file deleted from the working tree no longer prevents the remaining files from being checked.","inputs":["scripts/ui-copy-length.mjs"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Checked the exact retired labels, ordinary lowercase prose and staged-index entries whose working-tree files were deleted. General style findings still use the existing baseline.","inputs":["scripts/ui-copy-style.mjs"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the exact retired labels, ordinary lowercase prose and staged-index entries whose working-tree files were deleted. General style findings still use the existing baseline.","inputs":["scripts/ui-copy-style.mjs"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the exact reply model control name, availability description and distinct settings and picker dialogs against their real composer owner.","inputs":["src-ui/src/__tests__/ChatInputArea.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked that the composer sizing journey opens and locates the settings and model picker by their distinct dialog names.","inputs":["src-ui/src/__tests__/composer-sizing.browser.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked that the composer sizing journey opens and locates the settings and model picker by their distinct dialog names.","inputs":["src-ui/src/__tests__/composer-sizing.browser.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked hover-card metadata against the responsive UI guide. The shared selector still omits an unreported model from the Agent identity line.","inputs":["src-ui/src/components/chat-dock/ChatInboxHoverCard.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked picker copy, the unreported Agent value and descriptions against the composer and getting started routes. Setup and picker dialogs use distinct names.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked picker copy, the unreported Agent value and descriptions against the composer and getting started routes. Setup and picker dialogs use distinct names.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the staged handoff notice against the conversation and shell references. The shared selector formats the existing next-message destination fields. Transport and binding decisions remain in their existing owners.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the staged handoff notice against the conversation and shell references. The shared selector formats the existing next-message destination fields. Transport and binding decisions remain in their existing owners.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the staged handoff notice against the conversation and shell references. The shared selector formats the existing next-message destination fields. Transport and binding decisions remain in their existing owners.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the staged handoff notice against the conversation and shell references. The shared selector formats the existing next-message destination fields. Transport and binding decisions remain in their existing owners.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the staged handoff notice against the conversation and shell references. The shared selector formats the existing next-message destination fields. Transport and binding decisions remain in their existing owners.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the coverage-matrix default-Agent journey against the browser model control’s exact name and main’s /usage route.","inputs":["tests/default-agent-workflow.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the geometry journeys after the dialog and button names were updated. They continue to open the real controls and measure their targets.","inputs":["tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/design/motion.md","note":"Checked the settings and picker capture paths against the current named dialogs and gallery model fixture. Existing capture identifiers are retained.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the settings and picker capture paths against the current named dialogs and gallery model fixture. Existing capture identifiers are retained.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the settings and picker capture paths against the current named dialogs and gallery model fixture. Existing capture identifiers are retained.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the settings and picker capture paths against the current named dialogs and gallery model fixture. Existing capture identifiers are retained.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the provider selection journeys after removing repeated identity words from the model control name. The locators still assert the distinct provider and the focus return.","inputs":["tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the provider selection journeys after removing repeated identity words from the model control name. The locators still assert the distinct provider and the focus return.","inputs":["tests/task-first-home.spec.ts"]}
+  ]
+}

@@ -6,12 +6,15 @@ import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { Button } from '../Button';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
+import { Dialog } from '../Dialog';
+import { ResponsiveSurfaceActions } from '../ResponsiveDialogSurface';
 import {
-  ResponsiveDialogHeader,
-  ResponsiveDialogSurface,
-  ResponsiveSurfaceActions,
-} from '../ResponsiveDialogSurface';
-import { describeReadFailure, ErrorState, SkeletonList } from '../state';
+  ErrorState,
+  ReadFailure,
+  SkeletonList,
+  useRetainedReadFailure,
+} from '../state';
+import '../InlineLink.css';
 import './RequestInspectionDialog.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 
@@ -285,38 +288,40 @@ export function RequestInspectionDialog({
     response,
     result,
   } = useExactRequestDecision(reference, authority, answer);
+  // Retry is offered when the failure says retrying can help; a refusal that
+  // needs a sign-in offers none (describeStationFailure decides).
+  const failure = useRetainedReadFailure(query);
   return (
-    <ResponsiveDialogSurface
-      layer="dialog"
-      ariaLabel="Inspect request"
+    <Dialog
+      title="Inspect request"
+      closeLabel="Close request inspection"
       onClose={onClose}
-      overlayClassName="request-inspection-overlay"
-      panelClassName="request-inspection-dialog"
+      footer={
+        <>
+          {openHref ? (
+            <a
+              className="inline-link request-inspection-session"
+              href={openHref}
+            >
+              Open chat
+            </a>
+          ) : null}
+          <Button onClick={onClose}>Close</Button>
+        </>
+      }
     >
-      <ResponsiveDialogHeader
-        title="Inspect request"
-        closeLabel="Close request inspection"
-        onClose={onClose}
-      />
       <div className="request-inspection-body">
         {!current ? (
           <p role="alert">
             Station authorization changed. Close and inspect the request again.
           </p>
-        ) : query.isError ? (
-          <ErrorState
-            variant="compact"
-            title="Couldn't inspect this request"
-            description={describeReadFailure(query.error)}
-            action={
-              <Button
-                onClick={() => {
-                  void query.refetch();
-                }}
-              >
-                Retry inspection
-              </Button>
-            }
+        ) : failure ? (
+          <ReadFailure
+            thing="this request"
+            failure={failure}
+            onRetry={() => {
+              void query.refetch();
+            }}
           />
         ) : query.isLoading ? (
           <SkeletonList count={3} label="Checking the exact request" />
@@ -399,16 +404,6 @@ export function RequestInspectionDialog({
           />
         ) : null}
       </div>
-      <ResponsiveSurfaceActions className="request-inspection-actions">
-        {openHref ? (
-          <a className="request-inspection-session" href={openHref}>
-            Open chat
-          </a>
-        ) : null}
-        <Button variant="secondary" onClick={onClose}>
-          Close
-        </Button>
-      </ResponsiveSurfaceActions>
-    </ResponsiveDialogSurface>
+    </Dialog>
   );
 }

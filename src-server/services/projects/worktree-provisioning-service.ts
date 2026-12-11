@@ -1,15 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, realpathSync, type Stats } from 'node:fs';
-import { lstat, mkdir, readdir, readFile, rm } from 'node:fs/promises';
-import {
-  basename,
-  dirname,
-  isAbsolute,
-  join,
-  relative,
-  resolve,
-  sep,
-} from 'node:path';
+import { mkdir, readdir } from 'node:fs/promises';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { EngineId } from '@kontourai/station-contracts/provider';
 import { WORKTREE_UNAVAILABLE_CODE } from '@kontourai/station-contracts/provider-failure';
 import {
@@ -18,8 +10,11 @@ import {
 } from '@kontourai/station-contracts/session-lifecycle';
 import type {
   WorkspaceIsolationConfig,
+  WorktreeBranchOperation,
   WorktreeCleanupPolicy,
+  WorktreeCleanupPreservedReason,
   WorktreeIsolationPolicy,
+  WorktreeOutputSettlementEvidence,
   WorktreeSessionMetadata,
   WorktreeTaskOwner,
 } from '@kontourai/station-contracts/workspace-isolation';
@@ -29,17 +24,30 @@ import {
   worktreeProvisionDuration,
   worktreeProvisionTotal,
 } from '../../telemetry/metrics.js';
+import { withinDeadline } from '../../utils/bounded-async.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { spawnGit } from '../../utils/git-exec.js';
 import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
 import { createLogger } from '../../utils/logger.js';
 import { expandTilde } from '../../utils/paths.js';
-import { locateGitDirectories } from './git-directory-confinement.js';
+import {
+  GROUP_KILL_GRACE_MS,
+  OWN_PROCESS_GROUP,
+  stopProcessTree,
+} from '../../utils/process-group-exec.js';
+import {
+  linkedWorktreeLocation,
+  readSmallRegularFile,
+} from './git-directory-confinement.js';
 import {
   type LiveRepository,
   RepositoryConfigRefusedError,
   requireLiveRepository,
 } from './git-read-repository.js';
+import {
+  parseWorktreeList,
+  type WorktreeListEntry,
+} from './worktree-list-porcelain.js';
 
 const logger = createLogger({ name: 'worktree-provisioning' });
 
@@ -106,22 +114,31 @@ const DIRTY_PATHS_SHOWN = 3;
  * output, one line per path; the paths are the Project's own, which the
  * caller could already read.
  */
-function dirtyRepositoryRefusal(changed: readonly string[]): string {
+function dirtyRepositoryRefusal(
+  changed: readonly string[],
+): WorktreePreparationError {
   const shown = changed.slice(0, DIRTY_PATHS_SHOWN).map((line) =>
     line
       .slice(3)
       .replace(/[\p{Cc}\p{Cf}]+/gu, ' ')
       .trim(),
   );
-  const more =
-    changed.length > DIRTY_PATHS_SHOWN
-      ? `, and ${changed.length - DIRTY_PATHS_SHOWN} more`
-      : '';
+  const remainingChangedPathCount = changed.length - shown.length;
+  const more = remainingChangedPathCount
+    ? `, and ${remainingChangedPathCount} more`
+    : '';
   const count =
     changed.length === 1
       ? '1 uncommitted change'
       : `${changed.length} uncommitted changes`;
-  return `Cannot provision isolated worktree from a dirty repository: the Project folder has ${count} (${shown.join(', ')}${more}). A new worktree starts from a commit and would not include them; commit or discard them, then start again.`;
+  return new WorktreePreparationError(
+    {
+      code: 'task-worktree-project-dirty',
+      changedPaths: shown,
+      remainingChangedPathCount,
+    },
+    `Cannot provision isolated worktree from a dirty repository: the Project folder has ${count} (${shown.join(', ')}${more}). A new worktree starts from a commit and would not include them; commit or discard them, then start again.`,
+  );
 }
 
 /**
@@ -161,7 +178,13 @@ type SessionWorktreeShape =
   | 'missing'
   | 'not-a-directory'
   | 'replaced'
+  | 'foreign'
+  | 'private-git-storage'
   | 'repository-missing';
+
+type SessionWorktreeLocation =
+  | { shape: Exclude<SessionWorktreeShape, 'directory'> }
+  | { shape: 'directory'; gitDir: string };
 
 type SessionWorktreeShapeRefusal = Exclude<
   SessionWorktreeShape,
@@ -173,9 +196,32 @@ const SHAPE_DETAIL: Record<SessionWorktreeShapeRefusal, string> = {
     "The Session's worktree path is a symlink or not a directory; nothing was touched.",
   replaced:
     "The Session's worktree path now holds something other than its worktree; nothing was touched.",
+  foreign: 'The worktree points into a different Git repository.',
+  'private-git-storage':
+    'This delegated worktree has private Git storage. Use Git in its checkout to manage its output.',
   'repository-missing':
     "The Session's repository is no longer at its recorded path; nothing was touched.",
 };
+
+type DifferentCheckout = 'worktree-other-branch' | 'worktree-detached';
+type BranchKept = NonNullable<WorktreeOutputSettlementEvidence['branchKept']>;
+
+function differentCheckout(entry: WorktreeListEntry): DifferentCheckout {
+  return entry.branch ? 'worktree-other-branch' : 'worktree-detached';
+}
+
+function inspectionLock(entry: WorktreeListEntry | undefined): {
+  locked?: true;
+  lockReason?: string;
+} {
+  if (!entry?.locked) return {};
+  const reason = entry.lockReason?.replace(/\s+/gu, ' ').trim();
+  if (!reason) return { locked: true };
+  const characters = Array.from(reason);
+  const lockReason =
+    characters.length > 200 ? `${characters.slice(0, 199).join('')}…` : reason;
+  return { locked: true, lockReason };
+}
 
 /** #4771: a Session worktree's state, read for a settlement. */
 export type SessionWorktreeInspection =
@@ -185,14 +231,47 @@ export type SessionWorktreeInspection =
       dirty: boolean;
       /** Ignored paths `git status` listed; a removal deletes them too. */
       ignoredEntries: number;
+      containsSubmodules: boolean;
+      locked?: true;
+      lockReason?: string;
       /** Another checkout has the Session's branch checked out. */
       checkedOutElsewhere: boolean;
+      branchOperation?: WorktreeBranchOperation;
     }
-  /** Not in place: its folder, its registration or its branch is gone. */
+  | {
+      kind: 'folder-missing';
+      locked?: true;
+      lockReason?: string;
+      head?: string;
+      registered: boolean;
+      pathListed: boolean;
+      checkedOutElsewhere: boolean;
+      branchOperation?: WorktreeBranchOperation;
+      containsSubmodules: boolean;
+    }
+  | {
+      kind: 'folder-not-worktree';
+      head?: string;
+      pathKind: 'folder' | 'file-or-link';
+      pathListed: boolean;
+      possibleLeftover: boolean;
+      refusal:
+        | DifferentCheckout
+        | 'folder-left'
+        | 'replaced'
+        | 'not-a-directory';
+      checkedOutElsewhere: boolean;
+      branchOperation?: WorktreeBranchOperation;
+    }
   | { kind: 'missing' }
+  | { kind: 'unregistered-folder' }
+  | { kind: 'different-checkout'; reason: DifferentCheckout }
   | {
       kind: 'refused';
-      reason: 'unsafe-config' | SessionWorktreeShapeRefusal;
+      reason:
+        | 'unsafe-config'
+        | 'branch-unreadable'
+        | SessionWorktreeShapeRefusal;
       detail: string;
     };
 
@@ -203,38 +282,39 @@ export type SessionWorktreeDiscard =
       removedWorktree: boolean;
       removedBranch: boolean;
       /** Why the branch was kept, when it was. */
-      branchKept?: 'moved' | 'checked-out-elsewhere';
-      hadUncommittedChanges: boolean;
-      /** Ignored entries removed with the worktree (none when it was gone). */
-      ignoredEntries: number;
+      branchKept?: BranchKept;
+      hadUncommittedChanges?: boolean;
+      ignoredEntries?: number;
+      leftFolder?: boolean;
+      registrationLeft?: boolean;
     }
   /** A refusal happens before anything is removed. */
   | {
       kind: 'refused';
       reason:
         | 'uncommitted-changes'
+        | 'submodules'
         | 'branch-moved'
+        | 'branch-unreadable'
         | 'branch-checked-out-elsewhere'
+        | WorktreeBranchOperation
+        | 'status-unavailable'
         | 'unsafe-config'
         /** On disk, and not listed by Git as this Session's worktree. */
         | 'folder-left'
+        | 'folder-is-worktree'
+        | 'worktree-path-returned'
+        | DifferentCheckout
         | SessionWorktreeShapeRefusal;
-      detail: string;
+      detail?: string;
     };
 
-/** What a person is told when a worktree's folder outlived its removal. */
-export function folderLeftDetail(path: string): string {
-  return `Part of this worktree is still at ${path}, and Git no longer lists it as this chat's worktree. If you have not put that folder to another use, delete it, then discard again.`;
-}
-
-/**
- * Why `git worktree remove` did not remove a worktree. `locked` and
- * `refused` are Git declining before it deleted anything (a worktree locked
- * in Git; any other refusal). `incomplete` is Git stopping partway: it
- * could not delete a file or folder, part of the folder may be gone, and Git
- * no longer lists the worktree.
- */
-export type WorktreeRemovalFailure = 'locked' | 'refused' | 'incomplete';
+/** Git refused before removing anything, could not finish, or was interrupted. */
+export type WorktreeRemovalFailure =
+  | 'locked'
+  | 'refused'
+  | 'incomplete'
+  | 'signaled';
 
 /** `git worktree remove` did not remove the worktree. */
 export class WorktreeRemovalError extends Error {
@@ -256,38 +336,225 @@ function lstatOrMissing(path: string): Stats | undefined {
   }
 }
 
+function assertTaskWorktreeStillMissing(folder: string): void {
+  if (!lstatOrMissing(dirname(folder))?.isDirectory())
+    throw new TaskPreviousWorktreeError(
+      'task-worktree-parent-unavailable',
+      folder,
+    );
+  if (lstatOrMissing(folder))
+    throw new Error('The previous Task worktree is back on disk.');
+}
+
+function recordContainsSubmodules(gitDir: string): boolean {
+  return lstatOrMissing(join(gitDir, 'modules')) !== undefined;
+}
+
+function worktreeRecordFolder(gitDir: string, pointer: string): string {
+  // worktree.useRelativePaths makes the pointer relative to the Git record.
+  return canonicalizePath(dirname(resolve(gitDir, pointer.trim())));
+}
+
+async function worktreeRecordDirectories(commonDir: string): Promise<string[]> {
+  const records = join(commonDir, 'worktrees');
+  const stats = lstatOrMissing(records);
+  if (!stats) return [];
+  if (!stats.isDirectory())
+    throw new Error('The Git worktree records are not a directory.');
+  return (await readdir(records, { withFileTypes: true }))
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => join(records, entry.name));
+}
+
+async function registeredWorktreeRecords(
+  commonDir: string,
+  folder: string,
+): Promise<string[]> {
+  const expected = canonicalizePath(folder);
+  const matched: string[] = [];
+  for (const gitDir of await worktreeRecordDirectories(commonDir)) {
+    const pointer = await readSmallRegularFile(
+      join(gitDir, 'gitdir'),
+      8 * 1024,
+    ).catch(() => null);
+    if (
+      !pointer ||
+      worktreeRecordFolder(gitDir, pointer.toString('utf8')) !== expected
+    )
+      continue;
+    matched.push(gitDir);
+  }
+  if (matched.length === 0)
+    throw new Error('The listed worktree Git record could not be read.');
+  return matched;
+}
+
+export async function registeredWorktreeContainsSubmodules(
+  commonDir: string,
+  folder: string,
+): Promise<boolean> {
+  return (await registeredWorktreeRecords(commonDir, folder)).some(
+    recordContainsSubmodules,
+  );
+}
+
+/** Git's branch-use checks also cover operations that leave HEAD detached. */
+async function detachedBranchUse(
+  repository: LiveRepository,
+  ref: string,
+): Promise<WorktreeBranchOperation | undefined> {
+  const matchesBranch = (value: Buffer | null) => {
+    const branch = value?.toString('utf8').trimEnd();
+    return branch === ref || (branch && `refs/heads/${branch}` === ref);
+  };
+  const linked = await worktreeRecordDirectories(repository.commonDir);
+  for (const gitDir of new Set([
+    repository.gitDir,
+    repository.commonDir,
+    ...linked,
+  ])) {
+    const apply = join(gitDir, 'rebase-apply');
+    const merge = join(gitDir, 'rebase-merge');
+    const applying = lstatOrMissing(apply);
+    const merging = lstatOrMissing(merge);
+    const state = applying ? apply : merge;
+    if (
+      (applying && !applying.isDirectory()) ||
+      (merging && !merging.isDirectory())
+    )
+      throw new Error('The Git rebase state is not a directory.');
+    if (
+      (applying || merging) &&
+      !(state === apply && lstatOrMissing(join(apply, 'applying'))) &&
+      matchesBranch(
+        await readSmallRegularFile(join(state, 'head-name'), 8 * 1024),
+      )
+    )
+      return 'rebase-in-progress';
+    const updates = await readSmallRegularFile(
+      join(merge, 'update-refs'),
+      1024 * 1024,
+    );
+    // Git stores each ref followed by its old and new object IDs.
+    if (
+      updates
+        ?.toString('utf8')
+        .split(/\r?\n/)
+        .some((line, index) => index % 3 === 0 && line === ref)
+    )
+      return 'rebase-in-progress';
+    if (
+      lstatOrMissing(join(gitDir, 'BISECT_LOG')) &&
+      matchesBranch(
+        await readSmallRegularFile(join(gitDir, 'BISECT_START'), 8 * 1024),
+      )
+    )
+      return 'bisect-in-progress';
+  }
+  return undefined;
+}
+
 /** #4771: why a discard keeps the Session's branch, or `undefined`. */
 function branchKeptReason(
   tip: string,
-  expectedHead: string,
+  expectedHead: string | undefined,
   checkouts: { elsewhere: boolean },
 ): 'moved' | 'checked-out-elsewhere' | undefined {
   if (tip !== expectedHead) return 'moved';
   return checkouts.elsewhere ? 'checked-out-elsewhere' : undefined;
 }
 
-function discardRefusal(
-  kept: 'moved' | 'checked-out-elsewhere',
-  branch: string,
-): Extract<SessionWorktreeDiscard, { kind: 'refused' }> {
-  return kept === 'moved'
-    ? {
-        kind: 'refused',
-        reason: 'branch-moved',
-        detail: `Branch ${branch} moved since its head was recorded.`,
-      }
-    : {
-        kind: 'refused',
-        reason: 'branch-checked-out-elsewhere',
-        detail: `Branch ${branch} is checked out in another checkout; nothing was removed.`,
-      };
-}
-
 const UNCOMMITTED_REFUSAL = {
   kind: 'refused',
   reason: 'uncommitted-changes',
-  detail: 'The worktree has uncommitted or untracked changes.',
 } as const;
+
+const TASK_WORKTREE_REFUSALS = {
+  'task-worktree-parent-unavailable':
+    'If this folder is on a drive or network share, reconnect it. Create it again only if you deleted it, since Station will then forget the previous Task worktree.',
+  'task-worktree-locked':
+    'Git has the previous Task worktree locked. Reconnect its drive or unlock it with git worktree unlock, then dispatch again.',
+  'task-worktree-create-unfinished':
+    "Git did not finish creating this Task's worktree. Remove it with git worktree remove --force --force, then dispatch again.",
+  'task-worktree-has-submodules':
+    'Git still holds submodule data for the previous Task worktree. Save it, then remove this worktree with Git before retrying.',
+  'task-worktree-project-dirty':
+    'The Project folder has uncommitted changes. Commit or discard them in Git, then dispatch again.',
+  'task-worktree-path-occupied':
+    "Something already occupies the Task's worktree path. Move it or choose another worktree folder, then dispatch again.",
+  'task-worktree-branch-in-use':
+    "Another worktree has the Task's branch checked out. Switch that worktree to another branch, then dispatch again.",
+  'task-worktree-base-unavailable':
+    'Git could not find the worktree base. Choose an existing branch or commit for the base, then dispatch again.',
+  'task-worktree-repository-config':
+    "Station could not use the repository's Git configuration. Review it or choose a shared workspace, then dispatch again.",
+} as const;
+
+export interface TaskWorktreeRefusal {
+  code: keyof typeof TASK_WORKTREE_REFUSALS;
+  worktreePath?: string;
+  worktreeParentPath?: string;
+  changedPaths?: readonly string[];
+  remainingChangedPathCount?: number;
+}
+
+export class WorktreePreparationError extends Error {
+  readonly taskMessage: string;
+  constructor(
+    readonly refusal: TaskWorktreeRefusal,
+    detail?: string,
+  ) {
+    super(detail ?? TASK_WORKTREE_REFUSALS[refusal.code]);
+    this.taskMessage = TASK_WORKTREE_REFUSALS[refusal.code];
+  }
+}
+
+class TaskPreviousWorktreeError extends WorktreePreparationError {
+  constructor(
+    readonly code:
+      | 'task-worktree-parent-unavailable'
+      | 'task-worktree-locked'
+      | 'task-worktree-create-unfinished'
+      | 'task-worktree-has-submodules',
+    readonly worktreePath: string,
+  ) {
+    super({
+      code,
+      worktreePath,
+      ...(code === 'task-worktree-parent-unavailable'
+        ? { worktreeParentPath: dirname(worktreePath) }
+        : {}),
+    });
+  }
+}
+
+export class SessionWorktreeAddUnfinishedError extends Error {
+  constructor() {
+    super(
+      'Git did not finish creating this chat’s worktree. Remove the unfinished worktree with Git, then start again.',
+    );
+  }
+}
+
+function gitRefusedLockedWorktree(stderr: string): boolean {
+  return /^fatal: cannot remove a locked working tree(?:[,;]|\r?\n|$)/.test(
+    stderr,
+  );
+}
+
+const BRANCH_UNREADABLE = {
+  kind: 'refused',
+  reason: 'branch-unreadable',
+  detail: 'Git could not read this worktree’s branch.',
+} as const;
+
+const SUBMODULE_REFUSAL = { kind: 'refused', reason: 'submodules' } as const;
+
+function gitRefusedDirtyWorktree(stderr: string): boolean {
+  return /^fatal: '[\s\S]*' contains modified or untracked files, use --force to delete it$/.test(
+    stderr.trimEnd(),
+  );
+}
 
 /** #4507: what finalizing a Task-owned worktree did. */
 export type TaskWorktreeFinalization =
@@ -298,7 +565,9 @@ export type TaskWorktreeFinalization =
         | 'policy'
         | 'uncommitted'
         | 'unpushed'
+        | 'branch-recreated'
         | 'session-running'
+        | 'checked-out-elsewhere'
         | 'unsafe-config'
         | 'failed';
       detail?: string;
@@ -309,12 +578,14 @@ interface WorktreeCleanupRequest {
   terminalState: WorktreeTerminalState;
   /** Required by lifecycle cleanup; binds hostile metadata to its owner. */
   sessionId?: string;
+  onPreserved?: (reason: WorktreeCleanupPreservedReason) => void;
 }
 
 type GitCommandResult = {
   stdout: string;
   stderr: string;
   code: number;
+  signal?: NodeJS.Signals;
 };
 
 export interface GitCommandRunner {
@@ -358,37 +629,6 @@ class GitCommandTimeoutError extends Error {
     super(`${label} did not finish within ${timeoutMs} ms`);
     this.name = 'GitCommandTimeoutError';
   }
-}
-
-/**
- * Settles with `pending`, or rejects once `timeoutMs` passes. A value that
- * arrives after the deadline is handed to `onLate` (to release it).
- */
-function withinDeadline<T>(
-  pending: Promise<T>,
-  timeoutMs: number,
-  label: string,
-  onLate?: (value: T) => void,
-): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    let expired = false;
-    const timer = setTimeout(() => {
-      expired = true;
-      reject(new GitCommandTimeoutError(label, timeoutMs));
-    }, timeoutMs);
-    timer.unref?.();
-    pending.then(
-      (value) => {
-        clearTimeout(timer);
-        if (expired) onLate?.(value);
-        else resolve(value);
-      },
-      (error) => {
-        clearTimeout(timer);
-        if (!expired) reject(error);
-      },
-    );
-  });
 }
 
 const DEFAULT_BRANCH_PREFIX = 'station/session';
@@ -447,12 +687,13 @@ function buildWorktreeBranchName(input: {
 export function assertWorktreeMetadataSessionBinding(
   metadata: WorktreeSessionMetadata,
   threadId: string,
+  allowReplacement = false,
 ): void {
   // #4507: a Task-owned worktree belongs to no Session, so no Session's exit
   // or continuation may claim it through this check.
   if (metadata.owner !== undefined)
     throw new Error('Worktree cleanup metadata is not bound to its session');
-  assertWorktreeNameBinding(metadata, threadId);
+  assertWorktreeNameBinding(metadata, threadId, allowReplacement);
 }
 
 /**
@@ -485,20 +726,26 @@ function assertWorktreeMetadataTaskBinding(
 function worktreeNamedFor(
   metadata: Pick<WorktreeSessionMetadata, 'branch' | 'path'>,
   threadId: string,
+  allowReplacement = false,
 ): boolean {
   const expectedSuffix = worktreeSessionSegment(threadId);
   return (
     Boolean(expectedSuffix) &&
     metadata.branch.split('/').at(-1) === expectedSuffix &&
-    basename(canonicalizePath(metadata.path)) === expectedSuffix
+    basename(
+      allowReplacement
+        ? recordedWorktreePath(metadata.path)
+        : canonicalizePath(metadata.path),
+    ) === expectedSuffix
   );
 }
 
 function assertWorktreeNameBinding(
   metadata: WorktreeSessionMetadata,
   threadId: string,
+  allowReplacement = false,
 ): void {
-  if (!worktreeNamedFor(metadata, threadId))
+  if (!worktreeNamedFor(metadata, threadId, allowReplacement))
     throw new Error('Worktree cleanup metadata is not bound to its session');
 }
 
@@ -514,6 +761,7 @@ function assertWorktreeNameBinding(
 export function sessionExitWorktreeMetadata(
   events: unknown[],
   sessionId: string,
+  allowReplacement = false,
 ): WorktreeSessionMetadata | undefined {
   for (const event of events) {
     if (!event || typeof event !== 'object') continue;
@@ -545,7 +793,11 @@ export function sessionExitWorktreeMetadata(
       typeof candidate.preserveOnFailure === 'boolean' &&
       typeof candidate.createdAt === 'string'
     ) {
-      return worktreeNamedFor(candidate as WorktreeSessionMetadata, sessionId)
+      return worktreeNamedFor(
+        candidate as WorktreeSessionMetadata,
+        sessionId,
+        allowReplacement,
+      )
         ? (candidate as WorktreeSessionMetadata)
         : undefined;
     }
@@ -617,12 +869,21 @@ function sanitizeRefSegment(value: string): string {
  * delete the other session's live worktree. Segment stays ≤113 chars, within
  * git ref and filesystem component limits.
  */
+const WORKTREE_NAME_DIGEST_LENGTH = 32;
+const WORKTREE_NAME_SUFFIX = new RegExp(
+  `-[0-9a-f]{${WORKTREE_NAME_DIGEST_LENGTH}}$`,
+);
+
+export function isProvisionedWorktreeName(name: string): boolean {
+  return WORKTREE_NAME_SUFFIX.test(name);
+}
+
 function worktreeSessionSegment(threadId: string): string {
   const suffix = sanitizeRefSegment(threadId);
   const digest = createHash('sha256')
     .update(threadId)
     .digest('hex')
-    .slice(0, 32);
+    .slice(0, WORKTREE_NAME_DIGEST_LENGTH);
   return `${suffix}-${digest}`;
 }
 
@@ -697,6 +958,15 @@ function assertContainedPath(
   }
 }
 
+function canonicalWorktreeEntry<T extends { path: string }>(entry: T): T {
+  return { ...entry, path: canonicalizePath(entry.path) };
+}
+
+/** Git lists the recorded name even if someone replaced it with a symlink. */
+function recordedWorktreePath(path: string): string {
+  return join(canonicalizePath(dirname(path)), basename(path));
+}
+
 function canonicalizePath(path: string): string {
   let existingPath = resolve(path);
   const missingSegments: string[] = [];
@@ -717,10 +987,13 @@ function assertWorktreePathPolicy(input: {
   repoRoot: string;
   worktreeBaseDir: string;
   worktreePath: string;
+  preserveFinalComponent?: boolean;
 }): void {
   const repoRoot = canonicalizePath(input.repoRoot);
   const worktreeBaseDir = canonicalizePath(input.worktreeBaseDir);
-  const worktreePath = canonicalizePath(input.worktreePath);
+  const worktreePath = input.preserveFinalComponent
+    ? recordedWorktreePath(input.worktreePath)
+    : canonicalizePath(input.worktreePath);
   const pathRelativeToRepo = relative(repoRoot, worktreePath);
 
   if (worktreeBaseDir === repoRoot || worktreePath === repoRoot) {
@@ -749,6 +1022,13 @@ export function cleanupPolicyForTerminalState(
   return metadata.cleanupPolicy;
 }
 
+function usesWorktreeAddGrace(args: readonly string[]): boolean {
+  return (
+    OWN_PROCESS_GROUP &&
+    args.some((arg, index) => arg === 'worktree' && args[index + 1] === 'add')
+  );
+}
+
 export class SpawnGitCommandRunner implements GitCommandRunner {
   async run(
     args: string[],
@@ -764,15 +1044,17 @@ export class SpawnGitCommandRunner implements GitCommandRunner {
     return await new Promise((resolve, reject) => {
       const child = spawnGit(args, {
         cwd: options.cwd,
-        env: options.env,
+        env: { ...options.env, LC_ALL: 'C' },
         stdio: ['ignore', 'pipe', 'pipe'],
       });
-      // A command past its time is stopped, so it does not outlive the
-      // caller that gave up on it.
+      // Git can unlink an initializing worktree on SIGTERM.
       const timer =
         options.timeoutMs === undefined
           ? undefined
-          : setTimeout(() => child.kill('SIGKILL'), options.timeoutMs);
+          : setTimeout(() => {
+              if (usesWorktreeAddGrace(args)) stopProcessTree(child);
+              else child.kill('SIGKILL');
+            }, options.timeoutMs);
       timer?.unref?.();
       child.on('close', () => clearTimeout(timer));
       let stdout = '';
@@ -790,16 +1072,24 @@ export class SpawnGitCommandRunner implements GitCommandRunner {
         stderr += chunk;
       });
       child.on('error', reject);
-      child.on('close', (code) => {
+      child.on('close', (code, signal) => {
         const exitCode = code ?? 1;
-        const result = { stdout, stderr, code: exitCode };
-        if (options.allowAnyCode || allowCodes.includes(exitCode)) {
+        const result = {
+          stdout,
+          stderr,
+          code: exitCode,
+          ...(signal ? { signal } : {}),
+        };
+        if (
+          options.allowAnyCode ||
+          (!signal && allowCodes.includes(exitCode))
+        ) {
           resolve(result);
           return;
         }
         reject(
           new Error(
-            `git ${args.join(' ')} failed with code ${exitCode}: ${
+            `git ${args.join(' ')} failed with ${signal ?? `code ${exitCode}`}: ${
               stderr.trim() || stdout.trim()
             }`,
           ),
@@ -847,16 +1137,25 @@ export class WorktreeProvisioningService {
       run: (args, runOptions) =>
         withinDeadline(
           git.run(args, { ...runOptions, timeoutMs }),
-          timeoutMs,
-          `git ${gitSubcommand(args)}`,
+          timeoutMs +
+            (usesWorktreeAddGrace(args) ? 2 * GROUP_KILL_GRACE_MS : 0),
+          () => {
+            throw new GitCommandTimeoutError(
+              `git ${gitSubcommand(args)}`,
+              timeoutMs,
+            );
+          },
+          { unref: true },
         ),
     };
     this.ownRepository = (folder, projectRoot, openOptions) =>
       withinDeadline(
         ownRepository(folder, projectRoot, openOptions),
         timeoutMs,
-        'Opening the repository',
-        (late) => void late.dispose(),
+        () => {
+          throw new GitCommandTimeoutError('Opening the repository', timeoutMs);
+        },
+        { unref: true, onLate: (late) => void late.dispose() },
       );
   }
 
@@ -866,7 +1165,7 @@ export class WorktreeProvisioningService {
     ownerThreadId: string,
   ): Promise<void> {
     assertWorktreeMetadataSessionBinding(metadata, ownerThreadId);
-    await this.assertRegisteredCleanupTarget(metadata);
+    await this.assertRecordedWorktreeReady(metadata);
   }
 
   /** #4507: read-only proof that a Task's recorded worktree is still its own. */
@@ -875,7 +1174,7 @@ export class WorktreeProvisioningService {
     taskId: string,
   ): Promise<void> {
     assertWorktreeMetadataTaskBinding(metadata, taskId);
-    await this.assertRegisteredCleanupTarget(metadata);
+    await this.assertRecordedWorktreeReady(metadata);
   }
 
   /**
@@ -895,7 +1194,7 @@ export class WorktreeProvisioningService {
       // the Task undispatchable. One that exists must still be git's own
       // registration on its branch.
       if (existsSync(request.recorded.path)) {
-        await this.assertRegisteredCleanupTarget(request.recorded);
+        await this.assertRecordedWorktreeReady(request.recorded);
         return { metadata: request.recorded, provenance: 'reused' };
       }
     }
@@ -922,13 +1221,43 @@ export class WorktreeProvisioningService {
     );
     if (found.kind === 'registered')
       return { metadata: found.metadata, provenance: 'adopted' };
+    if (found.checkedOutElsewhere)
+      throw new WorktreePreparationError({
+        code: 'task-worktree-branch-in-use',
+      });
     // The Task's own branch outlived its checkout (removed by hand, or the
     // repository moved): forget only this branch's registrations whose
     // folders are gone, then check the branch out again instead of refusing
     // it. Other worktrees' records are never touched, even when their
     // folders are missing (an unmounted volume, a move in progress).
-    for (const stale of found.staleElsewhere)
-      await this.forgetMissingRegistration(found.commonDir, stale);
+    const staleRecords = found.staleOwnRecord
+      ? [...found.staleElsewhere, found.staleOwnRecord]
+      : found.staleElsewhere;
+    for (const stale of staleRecords) {
+      if (stale.locked) {
+        await this.assertWorktreeAddFinished(
+          stale,
+          found.repoRoot,
+          owner,
+          found.commonDir,
+        );
+        throw new TaskPreviousWorktreeError('task-worktree-locked', stale.path);
+      }
+      assertTaskWorktreeStillMissing(stale.path);
+      if (
+        await registeredWorktreeContainsSubmodules(found.commonDir, stale.path)
+      )
+        throw new TaskPreviousWorktreeError(
+          'task-worktree-has-submodules',
+          stale.path,
+        );
+    }
+    for (const stale of staleRecords)
+      await this.forgetMissingRegistration(
+        found.repoRoot,
+        found.commonDir,
+        stale.path,
+      );
     const startedAt = performance.now();
     try {
       const metadata = await this.createWorktree({
@@ -937,7 +1266,6 @@ export class WorktreeProvisioningService {
         owner,
         policy,
         reuseOwnBranch: true,
-        reuseOwnMissingPath: found.staleOwnPath,
       });
       worktreeProvisionTotal.add(1, {
         outcome: 'success',
@@ -1002,31 +1330,42 @@ export class WorktreeProvisioningService {
     }
   }
 
-  /**
-   * #4507: forgets git's record of one checkout of a Task's branch whose
-   * folder is gone: the admin entry under the common directory whose
-   * `gitdir` names exactly that folder, and nothing else.
-   */
+  /** #4507: forget a Task's exact Git record after its checkout disappears. */
   private async forgetMissingRegistration(
-    common: string,
+    repoRoot: string,
+    commonDir: string,
     folder: string,
   ): Promise<void> {
-    if (existsSync(folder)) return;
-    const admin = join(common, 'worktrees');
-    for (const name of await readdir(admin).catch(() => [] as string[])) {
-      let gitdir: string;
-      try {
-        gitdir = (await readFile(join(admin, name, 'gitdir'), 'utf8')).trim();
-      } catch {
-        continue;
-      }
-      // `worktree.useRelativePaths` writes it relative to its admin folder.
-      const pointer = isAbsolute(gitdir)
-        ? gitdir
-        : resolve(join(admin, name), gitdir);
-      if (canonicalizePath(dirname(pointer)) !== folder) continue;
-      await rm(join(admin, name), { recursive: true, force: true });
+    if (await registeredWorktreeContainsSubmodules(commonDir, folder))
+      throw new TaskPreviousWorktreeError(
+        'task-worktree-has-submodules',
+        folder,
+      );
+    const repository = await this.ownRepository(repoRoot, repoRoot, {
+      newWorktree: true,
+    });
+    let result: GitCommandResult;
+    try {
+      assertTaskWorktreeStillMissing(folder);
+      result = await this.git.run(
+        [
+          '-C',
+          repository.top,
+          ...repository.repoArgs,
+          'worktree',
+          'remove',
+          '--',
+          folder,
+        ],
+        { allowAnyCode: true, env: repository.env },
+      );
+    } finally {
+      await repository.dispose();
     }
+    if (result.code === 0) return;
+    if (result.code === 128 && gitRefusedLockedWorktree(result.stderr))
+      throw new TaskPreviousWorktreeError('task-worktree-locked', folder);
+    throw new Error('Git could not clear the previous Task worktree record.');
   }
 
   private async inRepositoryQueue<T>(
@@ -1097,34 +1436,15 @@ export class WorktreeProvisioningService {
           reason: 'uncommitted',
           detail: 'The worktree has uncommitted or untracked changes.',
         };
-      const branchRef = `refs/heads/${metadata.branch}`;
-      // The tip checked here is the only one the branch may be deleted at.
-      const tip = (
-        await this.git.run(
-          [
-            ...repo,
-            'rev-parse',
-            '--verify',
-            '--end-of-options',
-            `${branchRef}^{commit}`,
-          ],
-          { env },
-        )
-      ).stdout.trim();
-      // The Task's branch must be a branch, not a symbolic ref to another
-      // one (something in the worktree can repoint it at `main`): every
-      // check below would then judge, and the deletion reach, that other
-      // branch.
-      const symbolic = await this.git.run(
-        [...repo, 'symbolic-ref', '-q', branchRef],
-        { allowCodes: [0, 1, 128], env },
-      );
-      if (symbolic.code === 0)
+      const head = await this.ownBranchTip(repository, metadata.branch);
+      if (head.kind !== 'tip')
         return {
           outcome: 'kept',
           reason: 'failed',
-          detail: `Branch ${metadata.branch} is a symbolic ref to ${symbolic.stdout.trim()}; nothing was removed.`,
+          detail:
+            head.kind === 'refused' ? head.detail : BRANCH_UNREADABLE.detail,
         };
+      const tip = head.commit;
       const unique = await this.git.run(
         [
           ...repo,
@@ -1156,7 +1476,7 @@ export class WorktreeProvisioningService {
         { allowCodes: [0, 128], env },
       );
       if (removed.code !== 0) {
-        if (/modified or untracked files/.test(removed.stderr))
+        if (gitRefusedDirtyWorktree(removed.stderr))
           return {
             outcome: 'kept',
             reason: 'uncommitted',
@@ -1166,52 +1486,28 @@ export class WorktreeProvisioningService {
           `git worktree remove failed: ${removed.stderr.trim() || removed.stdout.trim()}`,
         );
       }
-      // Deleted only if the branch still points at the tip that was
-      // checked: a commit made since moves it, and git refuses. Run against
-      // the repository's real git directory, never the judged copy: where
-      // links need privilege the copy's `packed-refs` is a copy, and a
-      // deletion there would rewrite only the copy while the branch lived
-      // on. `update-ref` runs no filters; the only program it can start is
-      // the `reference-transaction` hook, and the git runner already sets
-      // `core.hooksPath` to the null device for every call (`spawnGit`), so
-      // no hook runs. Nothing here may set `core.hooksPath` again: a later
-      // `-c` would win over the runner's.
-      const real = ['--git-dir', repository.commonDir];
-      const deleted = await this.git.run(
-        // `--no-deref`: a branch repointed after the check above is deleted
-        // itself, never the branch it points to.
-        [...real, 'update-ref', '--no-deref', '-d', branchRef, tip],
-        { allowCodes: [0, 1, 128] },
-      );
-      if (deleted.code !== 0) {
-        // Only "is at <new> but expected <tip>" means the branch moved; a
-        // stale lock, an unknown repository extension or an ownership
-        // refusal is a failure to delete, not new work.
-        const moved = /but expected/.test(deleted.stderr);
+      const branch = await this.deleteOwnBranch(repository, metadata, tip);
+      if ('failure' in branch)
+        return { outcome: 'kept', reason: 'failed', detail: branch.failure };
+      if (!branch.removed)
         return {
           outcome: 'kept',
-          reason: moved ? 'unpushed' : 'failed',
-          detail: moved
-            ? `The worktree was removed; branch ${metadata.branch} moved while it was being finalized and is kept.`
-            : `The worktree was removed; branch ${metadata.branch} could not be deleted: ${deleted.stderr.trim() || `git exited ${deleted.code}`}`,
-        };
-      }
-      // Never report a branch removed that still exists.
-      const remaining = await this.git.run(
-        [...real, 'rev-parse', '--verify', '--quiet', branchRef],
-        { allowCodes: [0, 1, 128] },
-      );
-      if (remaining.code === 128)
-        return {
-          outcome: 'kept',
-          reason: 'failed',
-          detail: `The worktree was removed; whether branch ${metadata.branch} is gone could not be confirmed.`,
-        };
-      if (remaining.code === 0)
-        return {
-          outcome: 'kept',
-          reason: 'failed',
-          detail: `The worktree was removed, but branch ${metadata.branch} is still present.`,
+          reason:
+            branch.kept === 'recreated'
+              ? 'branch-recreated'
+              : branch.kept === 'moved'
+                ? 'unpushed'
+                : 'checked-out-elsewhere',
+          detail:
+            branch.kept === 'moved'
+              ? 'The worktree was removed. Its branch changed during cleanup and was kept.'
+              : branch.kept === 'recreated'
+                ? 'The worktree was removed. Its branch was recreated during cleanup and was kept.'
+                : branch.kept === 'rebase-in-progress'
+                  ? 'The worktree was removed. Git kept the branch for a rebase in progress.'
+                  : branch.kept === 'bisect-in-progress'
+                    ? 'The worktree was removed. Git kept the branch for a bisect in progress.'
+                    : 'The worktree was removed. Its branch was kept because another folder has it checked out.',
         };
     } finally {
       await worktree.dispose();
@@ -1234,10 +1530,10 @@ export class WorktreeProvisioningService {
     metadata: WorktreeSessionMetadata,
     sessionId: string,
   ): Promise<boolean> {
-    assertWorktreeMetadataSessionBinding(metadata, sessionId);
+    assertWorktreeMetadataSessionBinding(metadata, sessionId, true);
     return (
-      (await this.sessionWorktreeShape(metadata)) === 'directory' &&
-      (await this.cleanupTargetRegistered(metadata))
+      (await this.sessionWorktreeLocation(metadata)).shape === 'directory' &&
+      (await this.branchCheckouts(metadata, true)).registered
     );
   }
 
@@ -1251,27 +1547,73 @@ export class WorktreeProvisioningService {
   async inspectSessionWorktree(
     metadata: WorktreeSessionMetadata,
     sessionId: string,
+    inspectDiscard = false,
   ): Promise<SessionWorktreeInspection> {
-    assertWorktreeMetadataSessionBinding(metadata, sessionId);
-    const shape = await this.sessionWorktreeShape(metadata);
-    if (shape === 'missing') return { kind: 'missing' };
-    if (shape !== 'directory')
+    assertWorktreeMetadataSessionBinding(metadata, sessionId, inspectDiscard);
+    const location = await this.sessionWorktreeLocation(metadata);
+    const { shape } = location;
+    if (shape === 'repository-missing' || shape === 'private-git-storage')
       return { kind: 'refused', reason: shape, detail: SHAPE_DETAIL[shape] };
-    const checkouts = await this.branchCheckouts(metadata);
-    if (!checkouts.registered) return { kind: 'missing' };
-    const dotGit = join(metadata.path, '.git');
-    const layout = await locateGitDirectories(
-      metadata.path,
-      dotGit,
-      await lstat(dotGit, { bigint: true }),
-    );
-    if (layout && dirname(layout.commonDir) === layout.gitDir) {
-      return {
-        kind: 'refused',
-        reason: 'unsafe-config',
-        detail:
-          'This delegated worktree has private Git storage. Use Git in its checkout to manage its output.',
-      };
+    if (shape === 'missing' && !inspectDiscard) return { kind: 'missing' };
+    if (shape !== 'directory' && shape !== 'missing' && !inspectDiscard)
+      return { kind: 'refused', reason: shape, detail: SHAPE_DETAIL[shape] };
+    const checkouts = await this.branchCheckouts(metadata, inspectDiscard);
+    if (shape !== 'directory' || !checkouts.registered) {
+      if (!inspectDiscard) {
+        return checkouts.atPath
+          ? {
+              kind: 'different-checkout',
+              reason: differentCheckout(checkouts.atPath),
+            }
+          : { kind: 'unregistered-folder' };
+      }
+      const opened = await this.openOwnRepository(metadata);
+      if ('refused' in opened) return opened.refused;
+      try {
+        const tip = await this.ownBranchTip(opened.repository, metadata.branch);
+        if (tip.kind === 'refused') return tip;
+        const branch = {
+          ...(tip.kind === 'tip' ? { head: tip.commit } : {}),
+          checkedOutElsewhere: checkouts.elsewhere,
+          ...(tip.kind === 'tip'
+            ? {
+                branchOperation: await detachedBranchUse(
+                  opened.repository,
+                  `refs/heads/${metadata.branch}`,
+                ),
+              }
+            : {}),
+        };
+        if (shape !== 'missing')
+          return {
+            kind: 'folder-not-worktree',
+            ...branch,
+            pathKind: shape === 'not-a-directory' ? 'file-or-link' : 'folder',
+            pathListed: checkouts.atPath !== undefined,
+            possibleLeftover: shape === 'replaced',
+            refusal:
+              shape === 'not-a-directory'
+                ? shape
+                : shape === 'directory' && checkouts.atPath
+                  ? differentCheckout(checkouts.atPath)
+                  : 'replaced',
+          };
+        return {
+          kind: 'folder-missing',
+          ...branch,
+          ...inspectionLock(checkouts.atPath),
+          registered: checkouts.registered,
+          pathListed: checkouts.atPath !== undefined,
+          containsSubmodules:
+            checkouts.registered &&
+            (await registeredWorktreeContainsSubmodules(
+              opened.repository.commonDir,
+              metadata.path,
+            )),
+        };
+      } finally {
+        await opened.repository.dispose();
+      }
     }
     const opened = await this.openCheckedForFinalization(metadata);
     if ('kept' in opened)
@@ -1284,16 +1626,21 @@ export class WorktreeProvisioningService {
     try {
       const head = await this.ownBranchTip(repository, metadata.branch);
       if (head.kind === 'missing') return head;
-      if (head.kind === 'unsafe-config')
-        return {
-          kind: 'refused',
-          reason: 'unsafe-config',
-          detail: head.detail,
-        };
+      if (head.kind === 'refused') return head;
       return {
         kind: 'present',
+        ...(inspectDiscard
+          ? {
+              branchOperation: await detachedBranchUse(
+                repository,
+                `refs/heads/${metadata.branch}`,
+              ),
+            }
+          : {}),
         head: head.commit,
         ...(await this.worktreeStatus(worktree)),
+        containsSubmodules: recordContainsSubmodules(location.gitDir),
+        ...inspectionLock(checkouts.atPath),
         checkedOutElsewhere: checkouts.elsewhere,
       };
     } finally {
@@ -1427,63 +1774,116 @@ export class WorktreeProvisioningService {
   async discardSessionWorktree(request: {
     metadata: WorktreeSessionMetadata;
     sessionId: string;
-    expectedHead: string;
+    expectedHead?: string;
     acceptUncommittedLoss: boolean;
+    leaveFolder?: boolean;
+    folderAlreadyMissing?: boolean;
   }): Promise<SessionWorktreeDiscard> {
     const { metadata } = request;
-    assertWorktreeMetadataSessionBinding(metadata, request.sessionId);
-    const shape = await this.sessionWorktreeShape(metadata);
-    if (shape !== 'directory' && shape !== 'missing')
+    assertWorktreeMetadataSessionBinding(metadata, request.sessionId, true);
+    const { shape } = await this.sessionWorktreeLocation(metadata);
+    if (shape === 'repository-missing' || shape === 'private-git-storage')
       return { kind: 'refused', reason: shape, detail: SHAPE_DETAIL[shape] };
-    const checkouts = await this.branchCheckouts(metadata);
+    const checkouts = await this.branchCheckouts(metadata, true);
+    const intact = shape === 'directory' && checkouts.registered;
+    const folderMissing = shape === 'missing';
+    if (request.folderAlreadyMissing && !request.leaveFolder && !folderMissing)
+      return { kind: 'refused', reason: 'worktree-path-returned' };
+    if (request.leaveFolder && intact)
+      return { kind: 'refused', reason: 'folder-is-worktree' };
+    if (!request.leaveFolder && !folderMissing && !intact)
+      return {
+        kind: 'refused',
+        reason:
+          shape === 'directory' && checkouts.atPath
+            ? differentCheckout(checkouts.atPath)
+            : shape === 'replaced' && !checkouts.atPath
+              ? 'folder-left'
+              : shape === 'not-a-directory'
+                ? shape
+                : 'replaced',
+      };
+    const leftFolder = request.leaveFolder === true && !folderMissing;
     const opened = await this.openOwnRepository(metadata);
     if ('refused' in opened) return opened.refused;
     const repository = opened.repository;
     try {
       const tip = await this.ownBranchTip(repository, metadata.branch);
-      if (tip.kind === 'unsafe-config')
-        return { kind: 'refused', reason: 'unsafe-config', detail: tip.detail };
+      if (tip.kind === 'refused') return tip;
       const kept =
         tip.kind === 'tip'
           ? branchKeptReason(tip.commit, request.expectedHead, checkouts)
           : undefined;
       // Nothing removed yet: refuse rather than leave a half discard.
-      if (kept && checkouts.registered && shape === 'directory')
-        return discardRefusal(kept, metadata.branch);
-      let removed = { hadUncommittedChanges: false, ignoredEntries: 0 };
-      if (checkouts.registered) {
+      if (
+        (kept && (intact || request.leaveFolder)) ||
+        (request.leaveFolder && checkouts.elsewhere)
+      )
+        return {
+          kind: 'refused',
+          reason:
+            kept === 'moved' ? 'branch-moved' : 'branch-checked-out-elsewhere',
+        };
+      let removed: {
+        hadUncommittedChanges?: boolean;
+        ignoredEntries?: number;
+      } = {};
+      const removeWorktree = checkouts.registered && !leftFolder;
+      if (
+        leftFolder &&
+        (await this.ownCheckoutUsesBranch(repository, metadata, checkouts))
+      )
+        return { kind: 'refused', reason: 'folder-is-worktree' };
+      if (tip.kind === 'tip') {
+        const operation = await detachedBranchUse(
+          repository,
+          `refs/heads/${metadata.branch}`,
+        );
+        if (operation) return { kind: 'refused', reason: operation };
+      }
+      if (removeWorktree) {
         const result = await this.removeOwnWorktree(
           repository,
           metadata,
           request.acceptUncommittedLoss,
+          folderMissing,
         );
         if (result.kind === 'refused') return result;
         removed = result;
-      } else if (shape === 'directory') {
-        // #5990: the folder is on disk and Git does not list it as this
-        // chat's worktree. That is what an interrupted `git worktree remove`
-        // leaves (Git drops the registration even when it could not delete
-        // every file), and also what a folder someone has since put to
-        // another use looks like. Station cannot tell the two apart and
-        // deletes neither: a person removes the folder, and discards again.
-        // Without this refusal the branch would go and the discard would be
-        // recorded while the folder was still there.
-        return {
-          kind: 'refused',
-          reason: 'folder-left',
-          detail: folderLeftDetail(metadata.path),
-        };
       }
       const branch =
         tip.kind === 'tip' && !kept
-          ? await this.deleteOwnBranch(repository, metadata.branch, tip.commit)
+          ? await this.deleteOwnBranch(repository, metadata, tip.commit)
           : { removed: false, ...(kept ? { kept } : {}) };
+      if ('beforeDelete' in branch && branch.beforeDelete && leftFolder) {
+        const reason = branch.kept;
+        if (
+          reason === 'rebase-in-progress' ||
+          reason === 'bisect-in-progress' ||
+          reason === 'checked-out-elsewhere'
+        )
+          return {
+            kind: 'refused',
+            reason:
+              reason === 'checked-out-elsewhere'
+                ? 'branch-checked-out-elsewhere'
+                : reason,
+          };
+      }
+      if ('failure' in branch) {
+        if (leftFolder) return { kind: 'refused', reason: 'branch-unreadable' };
+        throw new Error(branch.failure);
+      }
       return {
         kind: 'discarded',
-        removedWorktree: checkouts.registered,
+        removedWorktree: removeWorktree,
         removedBranch: branch.removed,
         ...('kept' in branch && branch.kept ? { branchKept: branch.kept } : {}),
         ...removed,
+        ...(request.leaveFolder ? { leftFolder } : {}),
+        ...(leftFolder
+          ? { registrationLeft: checkouts.atPath !== undefined }
+          : {}),
       };
     } finally {
       await repository.dispose();
@@ -1498,16 +1898,16 @@ export class WorktreeProvisioningService {
   async sessionWorktreeRemovalProblem(
     metadata: WorktreeSessionMetadata,
   ): Promise<string | undefined> {
-    const shape = await this.sessionWorktreeShape(metadata);
-    return shape === 'not-a-directory' || shape === 'replaced'
-      ? SHAPE_DETAIL[shape]
-      : undefined;
+    const { shape } = await this.sessionWorktreeLocation(metadata);
+    return shape === 'directory' || shape === 'missing'
+      ? undefined
+      : SHAPE_DETAIL[shape];
   }
 
   /** #4771: the shape check; see {@link SessionWorktreeShape}. */
-  private async sessionWorktreeShape(
+  private async sessionWorktreeLocation(
     metadata: WorktreeSessionMetadata,
-  ): Promise<SessionWorktreeShape> {
+  ): Promise<SessionWorktreeLocation> {
     const top = await this.git.run(
       ['-C', metadata.repoPath, 'rev-parse', '--show-toplevel'],
       { allowCodes: [0, 128] },
@@ -1517,16 +1917,22 @@ export class WorktreeProvisioningService {
       canonicalizePath(top.stdout.trim()) !==
         canonicalizePath(metadata.repoPath)
     )
-      return 'repository-missing';
+      return { shape: 'repository-missing' };
     const entry = lstatOrMissing(metadata.path);
-    if (!entry) return 'missing';
+    if (!entry) return { shape: 'missing' };
     if (entry.isSymbolicLink() || !entry.isDirectory())
-      return 'not-a-directory';
-    // A linked worktree has a `.git` file; a directory there is another
-    // repository, and none at all is not a worktree git can operate.
-    return lstatOrMissing(join(metadata.path, '.git'))?.isFile()
-      ? 'directory'
-      : 'replaced';
+      return { shape: 'not-a-directory' };
+    const common = await this.git.run([
+      '-C',
+      metadata.repoPath,
+      'rev-parse',
+      '--path-format=absolute',
+      '--git-common-dir',
+    ]);
+    return linkedWorktreeLocation(
+      metadata.path,
+      canonicalizePath(common.stdout.trimEnd()),
+    );
   }
 
   /** #4771: the repository, opened through the judged-config reader. */
@@ -1534,7 +1940,7 @@ export class WorktreeProvisioningService {
     metadata: WorktreeSessionMetadata,
   ): Promise<
     | { repository: LiveRepository }
-    | { refused: Extract<SessionWorktreeDiscard, { kind: 'refused' }> }
+    | { refused: { kind: 'refused'; reason: 'unsafe-config'; detail: string } }
   > {
     try {
       return {
@@ -1560,14 +1966,28 @@ export class WorktreeProvisioningService {
   private async ownBranchTip(
     repository: LiveRepository,
     branch: string,
+    real = false,
   ): Promise<
     | { kind: 'tip'; commit: string }
     | { kind: 'missing' }
-    | { kind: 'unsafe-config'; detail: string }
+    | {
+        kind: 'refused';
+        reason: 'unsafe-config' | 'branch-unreadable';
+        detail: string;
+      }
   > {
-    const repo = ['-C', repository.top, ...repository.repoArgs];
-    const env = repository.env;
+    const repo = real
+      ? ['--git-dir', repository.commonDir]
+      : ['-C', repository.top, ...repository.repoArgs];
+    const env = {
+      ...(real ? undefined : repository.env),
+      GIT_NO_REPLACE_OBJECTS: '1',
+    };
     const ref = `refs/heads/${branch}`;
+    const tip = await this.git.run(
+      [...repo, 'rev-parse', '--verify', '--quiet', `${ref}^{commit}`],
+      { allowCodes: [0, 1, 128], env },
+    );
     // A symbolic ref would make every check below, and the deletion, reach
     // the branch it points to (see `finalizeForTask`).
     const symbolic = await this.git.run([...repo, 'symbolic-ref', '-q', ref], {
@@ -1576,17 +1996,23 @@ export class WorktreeProvisioningService {
     });
     if (symbolic.code === 0)
       return {
-        kind: 'unsafe-config',
+        kind: 'refused',
+        reason: 'unsafe-config',
         detail: `Branch ${branch} is a symbolic ref to ${symbolic.stdout.trim()}.`,
       };
-    const tip = await this.git.run(
-      [...repo, 'rev-parse', '--verify', '--quiet', `${ref}^{commit}`],
+    if (symbolic.code !== 1) return BRANCH_UNREADABLE;
+    const commit = tip.stdout.trim();
+    if (tip.code === 0 && FULL_COMMIT.test(commit))
+      return { kind: 'tip', commit };
+    if (tip.code !== 1) return BRANCH_UNREADABLE;
+    // Peeling also returns 1 when an existing ref points at a missing object.
+    const direct = await this.git.run(
+      [...repo, 'rev-parse', '--verify', '--quiet', ref],
       { allowCodes: [0, 1, 128], env },
     );
-    const commit = tip.stdout.trim();
-    return tip.code === 0 && FULL_COMMIT.test(commit)
-      ? { kind: 'tip', commit }
-      : { kind: 'missing' };
+    return direct.code === 1 && !direct.stderr.trim()
+      ? { kind: 'missing' }
+      : BRANCH_UNREADABLE;
   }
 
   /**
@@ -1608,7 +2034,7 @@ export class WorktreeProvisioningService {
         '--untracked-files=all',
         '--ignored=traditional',
       ],
-      { env: worktree.env },
+      { env: { ...worktree.env, GIT_NO_REPLACE_OBJECTS: '1' } },
     );
     const lines = changes.stdout.split('\n').filter(Boolean);
     const ignoredEntries = lines.filter((line) =>
@@ -1619,23 +2045,33 @@ export class WorktreeProvisioningService {
 
   /**
    * #4771: `worktree remove`, forced only when the request accepted losing
-   * uncommitted changes. A registration whose folder is already gone is
-   * pruned by the same command.
+   * uncommitted changes. The same command clears Git's record of a missing folder.
    */
   private async removeOwnWorktree(
     repository: LiveRepository,
     metadata: WorktreeSessionMetadata,
     acceptUncommittedLoss: boolean,
+    mustStayMissing = false,
   ): Promise<
     | {
         kind: 'removed';
-        hadUncommittedChanges: boolean;
-        ignoredEntries: number;
+        hadUncommittedChanges?: boolean;
+        ignoredEntries?: number;
       }
     | Extract<SessionWorktreeDiscard, { kind: 'refused' }>
   > {
-    let status = { dirty: false, ignoredEntries: 0 };
-    if (existsSync(metadata.path)) {
+    const hasSubmoduleStorage = () =>
+      registeredWorktreeContainsSubmodules(repository.commonDir, metadata.path);
+    if (await hasSubmoduleStorage()) return SUBMODULE_REFUSAL;
+    const removalShape = async () =>
+      (await this.sessionWorktreeLocation(metadata)).shape;
+    const initialShape = await removalShape();
+    if (mustStayMissing && initialShape !== 'missing')
+      return { kind: 'refused', reason: 'worktree-path-returned' };
+    if (initialShape !== 'directory' && initialShape !== 'missing')
+      return { kind: 'refused', reason: initialShape };
+    let status: { dirty: boolean; ignoredEntries: number } | undefined;
+    if (initialShape === 'directory') {
       let worktree: LiveRepository;
       try {
         worktree = await this.ownRepository(metadata.path, metadata.path, {});
@@ -1650,122 +2086,233 @@ export class WorktreeProvisioningService {
       }
       try {
         status = await this.worktreeStatus(worktree);
+      } catch (error) {
+        logger.warn('Could not read worktree status before removal', {
+          error: errorMessage(error),
+        });
+        return { kind: 'refused', reason: 'status-unavailable' };
       } finally {
         await worktree.dispose();
       }
       if (status.dirty && !acceptUncommittedLoss) return UNCOMMITTED_REFUSAL;
     }
-    const removed = await this.git.run(
-      [
-        '-C',
-        repository.top,
-        ...repository.repoArgs,
-        'worktree',
-        'remove',
-        ...(acceptUncommittedLoss ? ['--force'] : []),
-        metadata.path,
-      ],
-      // Every exit is read here. Git refuses with 128, and stops partway
-      // through deleting the folder with another code (255 on POSIX).
-      { allowAnyCode: true, env: repository.env },
-    );
+    const remove = (force: boolean) =>
+      this.git.run(
+        [
+          '-C',
+          repository.top,
+          ...repository.repoArgs,
+          'worktree',
+          'remove',
+          ...(force ? ['--force'] : []),
+          metadata.path,
+        ],
+        {
+          allowAnyCode: true,
+          env: { ...repository.env, GIT_NO_REPLACE_OBJECTS: '1' },
+        },
+      );
+    // Git checks populated submodules before checking for uncommitted files.
+    // Without that check, --force would remove even a manually populated submodule.
+    // Git has no missing-only removal. Recheck with no await before launching it.
+    if (initialShape === 'missing' && lstatOrMissing(metadata.path))
+      return { kind: 'refused', reason: 'worktree-path-returned' };
+    let removed = await remove(false);
+    if (
+      removed.code === 128 &&
+      removed.stderr.trimEnd() ===
+        'fatal: working trees containing submodules cannot be moved or removed'
+    )
+      return SUBMODULE_REFUSAL;
+    if (removed.code === 128 && gitRefusedDirtyWorktree(removed.stderr)) {
+      if (!status || !acceptUncommittedLoss) return UNCOMMITTED_REFUSAL;
+      if (await hasSubmoduleStorage()) return SUBMODULE_REFUSAL;
+      const shape = await removalShape();
+      if (shape !== 'directory')
+        return {
+          kind: 'refused',
+          reason: shape === 'missing' ? 'replaced' : shape,
+        };
+      if (!(await this.branchCheckouts(metadata)).registered)
+        return { kind: 'refused', reason: 'replaced' };
+      removed = await remove(true);
+    }
     if (removed.code === 0)
       return {
         kind: 'removed',
-        hadUncommittedChanges: status.dirty,
-        ignoredEntries: status.ignoredEntries,
+        ...(status
+          ? {
+              hadUncommittedChanges: status.dirty,
+              ignoredEntries: status.ignoredEntries,
+            }
+          : {}),
       };
-    // Without `--force`, git itself refuses a worktree that gained a change
-    // after the check above; the change is kept. Only a refusal (128) is
-    // read for it: another exit's text names paths, which may hold the words.
     if (
       removed.code === 128 &&
-      /modified or untracked files/.test(removed.stderr)
+      /^fatal: validation failed, cannot remove working tree: '[\s\S]*'(?: does not point back to '[\s\S]*'| is not a \.git file(?:, error code \d+)?| does not exist)$/.test(
+        removed.stderr.trimEnd(),
+      )
     )
-      return UNCOMMITTED_REFUSAL;
+      return { kind: 'refused', reason: 'foreign' };
     throw new WorktreeRemovalError(
-      `git worktree remove failed with code ${removed.code}: ${removed.stderr.trim() || removed.stdout.trim()}`,
-      removed.code !== 128
-        ? 'incomplete'
-        : // Git's own sentence, not the path, which may hold the word.
-          /cannot remove a locked working tree/.test(removed.stderr)
-          ? 'locked'
-          : 'refused',
+      `git worktree remove failed with ${removed.signal ?? `code ${removed.code}`}: ${removed.stderr.trim() || removed.stdout.trim()}`,
+      removed.signal
+        ? 'signaled'
+        : removed.code !== 128
+          ? 'incomplete'
+          : gitRefusedLockedWorktree(removed.stderr)
+            ? 'locked'
+            : 'refused',
     );
   }
 
   /**
-   * #4771: deletes the branch only while it still points at `tip`, against
-   * the repository's real git directory (see `finalizeForTask`).
+   * Delete at the confirmed tip in the real Git directory. A checked copy
+   * can contain a separate packed-refs file. The runner disables reference hooks.
    */
   private async deleteOwnBranch(
     repository: LiveRepository,
-    branch: string,
+    metadata: WorktreeSessionMetadata,
     tip: string,
-  ): Promise<{ removed: boolean; kept?: 'moved' }> {
+  ): Promise<
+    | { removed: true }
+    | { removed: false; kept: BranchKept; beforeDelete?: true }
+    | { removed: false; failure: string }
+  > {
+    const gitDir = ['--git-dir', repository.commonDir];
+    const ref = `refs/heads/${metadata.branch}`;
+    const inUse = () => this.branchUse(repository, metadata, ref);
+    const before = await inUse();
+    if (before) return { removed: false, kept: before, beforeDelete: true };
     const deleted = await this.git.run(
-      [
-        '--git-dir',
-        repository.commonDir,
-        'update-ref',
-        '--no-deref',
-        '-d',
-        `refs/heads/${branch}`,
-        tip,
-      ],
+      [...gitDir, 'update-ref', '--no-deref', '-d', ref, tip],
       { allowCodes: [0, 1, 128] },
     );
-    if (deleted.code === 0) return { removed: true };
-    if (/but expected/.test(deleted.stderr))
-      return { removed: false, kept: 'moved' };
-    throw new Error(
-      `git update-ref failed: ${deleted.stderr.trim() || `git exited ${deleted.code}`}`,
+    if (deleted.code !== 0) {
+      const current = await this.ownBranchTip(
+        repository,
+        metadata.branch,
+        true,
+      );
+      if (current.kind === 'missing') return { removed: true };
+      if (
+        /is at [a-f0-9]+ but expected [a-f0-9]+$/.test(deleted.stderr.trimEnd())
+      )
+        return { removed: false, kept: 'moved' };
+      return {
+        removed: false,
+        failure: `git update-ref failed: ${deleted.stderr.trim() || 'Git gave no reason.'}`,
+      };
+    }
+    const restoreIfAbsent = async () => {
+      const restored = await this.git.run(
+        [...gitDir, 'update-ref', '--no-deref', ref, tip, ''],
+        { allowCodes: [0, 1, 128] },
+      );
+      if (
+        restored.code !== 0 &&
+        !/(?:dangling symref|reference) already exists$/.test(
+          restored.stderr.trimEnd(),
+        )
+      )
+        throw new Error(
+          `git update-ref could not restore the branch: ${restored.stderr.trim()}`,
+        );
+    };
+    let kept: BranchKept | undefined;
+    try {
+      kept = await inUse();
+    } catch (error) {
+      await restoreIfAbsent();
+      return { removed: false, failure: errorMessage(error) };
+    }
+    if (kept) {
+      await restoreIfAbsent();
+      return { removed: false, kept };
+    }
+    const remaining = await this.ownBranchTip(
+      repository,
+      metadata.branch,
+      true,
+    );
+    if (remaining.kind === 'refused') throw new Error(remaining.detail);
+    if (remaining.kind === 'missing') return { removed: true };
+    return { removed: false, kept: 'recreated' };
+  }
+
+  private async branchUse(
+    repository: LiveRepository,
+    metadata: WorktreeSessionMetadata,
+    ref: string,
+  ): Promise<'checked-out-elsewhere' | WorktreeBranchOperation | undefined> {
+    const checkouts = await this.branchCheckouts(metadata, true);
+    // Git can list a foreign checkout as live at an old worktree path.
+    // Ask Git which repository it sees there independently of the classifier.
+    if (
+      checkouts.elsewhere ||
+      (await this.ownCheckoutUsesBranch(repository, metadata, checkouts))
+    )
+      return 'checked-out-elsewhere';
+    return detachedBranchUse(repository, ref);
+  }
+
+  private async ownCheckoutUsesBranch(
+    repository: LiveRepository,
+    metadata: WorktreeSessionMetadata,
+    checkouts: { registered: boolean; atPath?: WorktreeListEntry },
+  ): Promise<boolean> {
+    if (!checkouts.registered || checkouts.atPath?.prunable) return false;
+    if (!lstatOrMissing(metadata.path)?.isDirectory()) return false;
+    // This discovery command reads no refs or checkout content. The runner
+    // still applies the no-hooks, no-network and config hardening.
+    const common = await this.git.run(
+      [
+        '-C',
+        metadata.path,
+        'rev-parse',
+        '--path-format=absolute',
+        '--git-common-dir',
+      ],
+      {
+        allowCodes: [0, 128],
+        env: { GIT_CEILING_DIRECTORIES: dirname(metadata.path) },
+      },
+    );
+    return (
+      common.code === 0 &&
+      canonicalizePath(common.stdout.trimEnd()) ===
+        canonicalizePath(repository.commonDir)
     );
   }
 
-  /** #4771: the branch head a Session's cleanup is about to remove, if readable. */
+  private async readOwnedBranch(metadata: WorktreeSessionMetadata) {
+    const opened = await this.openOwnRepository(metadata);
+    if ('refused' in opened) return opened.refused;
+    try {
+      return await this.ownBranchTip(opened.repository, metadata.branch);
+    } finally {
+      await opened.repository.dispose();
+    }
+  }
+
   async readSessionBranchHead(
     metadata: WorktreeSessionMetadata,
   ): Promise<string | undefined> {
-    const head = await this.git.run(
-      [
-        '-C',
-        metadata.repoPath,
-        'rev-parse',
-        '--verify',
-        '--quiet',
-        `refs/heads/${metadata.branch}^{commit}`,
-      ],
-      { allowCodes: [0, 1, 128] },
-    );
-    const commit = head.stdout.trim();
-    return head.code === 0 && FULL_COMMIT.test(commit) ? commit : undefined;
+    const head = await this.readOwnedBranch(metadata);
+    return head.kind === 'tip' ? head.commit : undefined;
   }
 
-  /**
-   * #4771: what is left of a Session's worktree and branch, observed now.
-   * Nothing here says who removed them; `unknown` when git could not tell.
-   */
+  /** What remains after cleanup, where Git can verify it. */
   async observeSessionWorktree(metadata: WorktreeSessionMetadata): Promise<{
     worktree: 'present' | 'absent' | 'unknown';
     branch: 'present' | 'absent' | 'unknown';
   }> {
-    const branch = await this.git.run(
-      [
-        '-C',
-        metadata.repoPath,
-        'rev-parse',
-        '--verify',
-        '--quiet',
-        `refs/heads/${metadata.branch}^{commit}`,
-      ],
-      { allowCodes: [0, 1, 128] },
-    );
+    const branch = await this.readOwnedBranch(metadata);
     let worktree: 'present' | 'absent' | 'unknown';
     try {
       worktree =
         lstatOrMissing(metadata.path) ||
-        (await this.cleanupTargetRegistered(metadata))
+        (await this.branchCheckouts(metadata, true)).atPath
           ? 'present'
           : 'absent';
     } catch {
@@ -1774,9 +2321,9 @@ export class WorktreeProvisioningService {
     return {
       worktree,
       branch:
-        branch.code === 0
+        branch.kind === 'tip'
           ? 'present'
-          : branch.code === 1
+          : branch.kind === 'missing'
             ? 'absent'
             : 'unknown',
     };
@@ -1915,25 +2462,52 @@ export class WorktreeProvisioningService {
     }
 
     try {
-      await this.assertRegisteredCleanupTarget(request.metadata);
-      await this.git.run([
-        '-C',
-        request.metadata.repoPath,
-        'worktree',
-        'remove',
-        '--force',
-        request.metadata.path,
-      ]);
-      await this.git.run(
-        [
-          '-C',
-          request.metadata.repoPath,
-          'branch',
-          '-D',
-          request.metadata.branch,
-        ],
-        { allowCodes: [0, 1] },
-      );
+      const { metadata } = request;
+      const problem = await this.sessionWorktreeRemovalProblem(metadata);
+      if (problem) throw new Error(problem);
+      const checkouts = await this.branchCheckouts(metadata);
+      if (!checkouts.registered)
+        throw new Error(
+          'Worktree cleanup target is not registered to its session branch',
+        );
+      const opened = await this.openOwnRepository(metadata);
+      if ('refused' in opened) {
+        request.onPreserved?.('unsafe-config');
+        return await this.preserve(request);
+      }
+      const { repository } = opened;
+      try {
+        const head = await this.ownBranchTip(repository, metadata.branch);
+        if (head.kind === 'refused') throw new Error(head.detail);
+        const removed = await this.removeOwnWorktree(
+          repository,
+          metadata,
+          true,
+        );
+        if (removed.kind === 'refused') {
+          if (
+            removed.reason === 'submodules' ||
+            removed.reason === 'unsafe-config' ||
+            removed.reason === 'status-unavailable'
+          ) {
+            request.onPreserved?.(removed.reason);
+            return await this.preserve(request);
+          }
+          throw new Error(
+            removed.detail ?? `Worktree cleanup refused (${removed.reason}).`,
+          );
+        }
+        if (head.kind === 'tip') {
+          const branch = await this.deleteOwnBranch(
+            repository,
+            metadata,
+            head.commit,
+          );
+          if ('failure' in branch) throw new Error(branch.failure);
+        }
+      } finally {
+        await repository.dispose();
+      }
       worktreeCleanupTotal.add(1, {
         outcome: 'success',
         policy,
@@ -1957,23 +2531,54 @@ export class WorktreeProvisioningService {
    */
   private async assertRegisteredCleanupTarget(
     metadata: WorktreeSessionMetadata,
-  ): Promise<void> {
-    if (!(await this.cleanupTargetRegistered(metadata))) {
+  ): Promise<WorktreeListEntry> {
+    const { registered, atPath } = await this.branchCheckouts(metadata);
+    if (!registered || !atPath) {
       throw new Error(
         'Worktree cleanup target is not registered to its session branch',
       );
     }
+    return atPath;
   }
 
-  /**
-   * Whether git registers this exact path on this exact branch in the
-   * metadata's own repository. Throws for metadata whose repository or path
-   * shape is not Station's; answers `false` only for "not registered".
-   */
-  private async cleanupTargetRegistered(
+  private async assertRecordedWorktreeReady(
     metadata: WorktreeSessionMetadata,
-  ): Promise<boolean> {
-    return (await this.branchCheckouts(metadata)).registered;
+  ): Promise<void> {
+    const entry = await this.assertRegisteredCleanupTarget(metadata);
+    await this.assertWorktreeAddFinished(
+      entry,
+      metadata.repoPath,
+      metadata.owner,
+    );
+  }
+
+  private async assertWorktreeAddFinished(
+    entry: WorktreeListEntry,
+    repoPath: string,
+    owner: WorktreeTaskOwner | undefined,
+    commonDir?: string,
+  ): Promise<void> {
+    if (!entry.locked || entry.lockReason !== 'initializing') return;
+    commonDir ??= (
+      await this.git.run([
+        '-C',
+        repoPath,
+        'rev-parse',
+        '--path-format=absolute',
+        '--git-common-dir',
+      ])
+    ).stdout.trim();
+    const records = await registeredWorktreeRecords(commonDir, entry.path);
+    if (
+      records.some((record) => lstatOrMissing(join(record, 'index'))?.isFile())
+    )
+      return;
+    if (owner)
+      throw new TaskPreviousWorktreeError(
+        'task-worktree-create-unfinished',
+        entry.path,
+      );
+    throw new SessionWorktreeAddUnfinishedError();
   }
 
   /**
@@ -1983,7 +2588,12 @@ export class WorktreeProvisioningService {
    */
   private async branchCheckouts(
     metadata: WorktreeSessionMetadata,
-  ): Promise<{ registered: boolean; elsewhere: boolean }> {
+    allowReplacement = false,
+  ): Promise<{
+    registered: boolean;
+    elsewhere: boolean;
+    atPath?: WorktreeListEntry;
+  }> {
     const repoRoot = (
       await this.git.run([
         '-C',
@@ -1998,7 +2608,10 @@ export class WorktreeProvisioningService {
     ) {
       throw new Error('Invalid worktree cleanup repository');
     }
-    const expectedPath = canonicalizePath(metadata.path);
+    const pathForComparison = allowReplacement
+      ? recordedWorktreePath
+      : canonicalizePath;
+    const expectedPath = pathForComparison(metadata.path);
     const branchSuffix = metadata.branch.split('/').at(-1);
     if (!branchSuffix || basename(expectedPath) !== branchSuffix) {
       throw new Error('Invalid worktree cleanup path shape');
@@ -2007,6 +2620,7 @@ export class WorktreeProvisioningService {
       repoRoot,
       worktreeBaseDir: dirname(expectedPath),
       worktreePath: expectedPath,
+      preserveFinalComponent: allowReplacement,
     });
     const registered = await this.git.run([
       '-C',
@@ -2014,15 +2628,20 @@ export class WorktreeProvisioningService {
       'worktree',
       'list',
       '--porcelain',
+      '-z',
     ]);
-    const onBranch = parseWorktreeList(registered.stdout).filter(
+    const entries = parseWorktreeList(registered.stdout).map((entry) => ({
+      ...entry,
+      path: pathForComparison(entry.path),
+    }));
+    const atPath = entries.find((entry) => entry.path === expectedPath);
+    const onBranch = entries.filter(
       (entry) => entry.branch === metadata.branch,
     );
     return {
-      registered: onBranch.some((entry) => entry.path === expectedPath),
-      elsewhere: onBranch.some(
-        (entry) => entry.path !== expectedPath && !entry.prunable,
-      ),
+      registered: atPath?.branch === metadata.branch,
+      atPath,
+      elsewhere: onBranch.some((entry) => entry.path !== expectedPath),
     };
   }
 
@@ -2049,9 +2668,10 @@ export class WorktreeProvisioningService {
         commonDir: string;
         branchExists: boolean;
         /** Git still registers this branch at the derived path, now gone. */
-        staleOwnPath: boolean;
+        staleOwnRecord: WorktreeListEntry | undefined;
+        checkedOutElsewhere: boolean;
         /** Gone folders git still registers this branch at, elsewhere. */
-        staleElsewhere: string[];
+        staleElsewhere: WorktreeListEntry[];
       }
   > {
     // The folder's own repository, opened the way creation opens it, never
@@ -2098,11 +2718,14 @@ export class WorktreeProvisioningService {
       assertWorktreePathPolicy({ repoRoot, worktreeBaseDir, worktreePath });
       const registered = parseWorktreeList(
         (
-          await this.git.run([...repo, 'worktree', 'list', '--porcelain'], {
-            env,
-          })
+          await this.git.run(
+            [...repo, 'worktree', 'list', '--porcelain', '-z'],
+            {
+              env,
+            },
+          )
         ).stdout,
-      );
+      ).map(canonicalWorktreeEntry);
       const expectedPath = canonicalizePath(worktreePath);
       const own = registered.filter((entry) => entry.branch === branch);
       const checkedOutElsewhere = own.some(
@@ -2113,26 +2736,27 @@ export class WorktreeProvisioningService {
         repoRoot,
         commonDir: repository.commonDir,
         branchExists,
+        checkedOutElsewhere,
         // Reused only while no existing checkout elsewhere holds the
         // branch; then git refuses the second checkout, as it should.
-        staleOwnPath:
-          !checkedOutElsewhere &&
-          !existsSync(worktreePath) &&
-          own.some((entry) => entry.path === expectedPath),
+        staleOwnRecord:
+          !checkedOutElsewhere && !existsSync(worktreePath)
+            ? own.find((entry) => entry.path === expectedPath)
+            : undefined,
         staleElsewhere: checkedOutElsewhere
           ? []
-          : own
-              .filter(
-                (entry) =>
-                  entry.path !== expectedPath && !existsSync(entry.path),
-              )
-              .map((entry) => entry.path),
+          : own.filter(
+              (entry) => entry.path !== expectedPath && !existsSync(entry.path),
+            ),
       };
-      if (
-        !existsSync(worktreePath) ||
-        !own.some((entry) => entry.path === expectedPath)
-      )
-        return absent;
+      const entry = own.find((entry) => entry.path === expectedPath);
+      if (!existsSync(worktreePath) || !entry) return absent;
+      await this.assertWorktreeAddFinished(
+        entry,
+        repoRoot,
+        owner,
+        repository.commonDir,
+      );
       return {
         kind: 'registered',
         ...(owner
@@ -2195,11 +2819,6 @@ export class WorktreeProvisioningService {
      * an existing one is that owner's.
      */
     reuseOwnBranch?: boolean;
-    /**
-     * #4507: git still registers the branch at this (gone) path; `add
-     * --force` reuses that one registration instead of refusing it.
-     */
-    reuseOwnMissingPath?: boolean;
     /** See {@link WorktreeProvisionRequest.excludeUncommittedSource}. */
     excludeUncommittedSource?: true;
     signal?: AbortSignal;
@@ -2245,7 +2864,7 @@ export class WorktreeProvisioningService {
         worktreeConflictPreventedTotal.add(1, {
           detection_source: 'dirty_repo',
         });
-        throw new Error(dirtyRepositoryRefusal(changed));
+        throw dirtyRepositoryRefusal(changed);
       }
 
       const branch = buildWorktreeBranchName({
@@ -2283,7 +2902,10 @@ export class WorktreeProvisioningService {
         worktreeConflictPreventedTotal.add(1, {
           detection_source: 'path_exists',
         });
-        throw new Error(`Worktree path already exists: ${worktreePath}`);
+        throw new WorktreePreparationError(
+          { code: 'task-worktree-path-occupied', worktreePath },
+          `Worktree path already exists: ${worktreePath}`,
+        );
       }
 
       await mkdir(worktreeBaseDir, { recursive: true });
@@ -2295,32 +2917,20 @@ export class WorktreeProvisioningService {
         );
       }
       signal?.throwIfAborted();
-      try {
-        await this.git.run(
-          reattach
-            ? [
-                ...repo,
-                'worktree',
-                'add',
-                ...(request.reuseOwnMissingPath ? ['--force'] : []),
-                worktreePath,
-                branch,
-              ]
-            : [
-                ...repo,
-                'worktree',
-                'add',
-                '-b',
-                branch,
-                worktreePath,
-                baseCommit,
-              ],
-          { env },
-        );
-      } catch (error) {
-        await rm(worktreePath, { recursive: true, force: true });
-        throw error;
-      }
+      await this.git.run(
+        reattach
+          ? [...repo, 'worktree', 'add', worktreePath, branch]
+          : [
+              ...repo,
+              'worktree',
+              'add',
+              '-b',
+              branch,
+              worktreePath,
+              baseCommit,
+            ],
+        { env },
+      );
       try {
         await repository.settleCreatedWorktree(worktreePath);
       } catch (error) {
@@ -2349,41 +2959,16 @@ export class WorktreeProvisioningService {
   }
 }
 
-function parseWorktreeList(
-  output: string,
-): Array<{ path: string; branch?: string; prunable: boolean }> {
-  const entries: Array<{ path: string; branch?: string; prunable: boolean }> =
-    [];
-  for (const block of output.trim().split('\n\n').filter(Boolean)) {
-    const values = new Map(
-      block.split('\n').map((line) => {
-        const [key, ...rest] = line.split(' ');
-        return [key, rest.join(' ')];
-      }),
-    );
-    const path = values.get('worktree');
-    const branch = values.get('branch')?.replace(/^refs\/heads\//, '');
-    // `prunable`: git itself reports the checkout's folder gone. A locked
-    // registration is never reported prunable, even with its folder gone.
-    if (path)
-      entries.push({
-        path: canonicalizePath(path),
-        branch,
-        prunable: values.has('prunable'),
-      });
-  }
-  return entries;
-}
-
 /**
  * #2411: provisioning refused because the repository's own config defines a
  * program that checking files out would run. The message is written for the
  * person starting the chat: what was refused, why, and what to do.
  */
-export class WorktreeRepositoryConfigError extends Error {
+export class WorktreeRepositoryConfigError extends WorktreePreparationError {
   readonly code = 'repository-config-refused' as const;
   constructor(readonly keys: readonly string[]) {
     super(
+      { code: 'task-worktree-repository-config' },
       keys.length > 0
         ? `Station did not create an isolated worktree: this repository's own .git/config sets ${keys.join(', ')}, which git would run while checking files out. Remove them, or start the chat without worktree isolation.`
         : "Station did not create an isolated worktree: git could not read this repository's configuration.",
@@ -2392,9 +2977,10 @@ export class WorktreeRepositoryConfigError extends Error {
   }
 }
 
-export class WorktreeBaseRefError extends Error {
+export class WorktreeBaseRefError extends WorktreePreparationError {
   constructor(baseRef: string) {
     super(
+      { code: 'task-worktree-base-unavailable' },
       `Station could not resolve worktree base ${baseRef} to a Git commit.`,
     );
     this.name = 'WorktreeBaseRefError';

@@ -1,0 +1,9 @@
+{
+  "revision": "1fd107fc890d0b6ed84fe3f4b9f6388da9bd5aa6",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the renamed palette action group and sidebar toolbar classes against the responsive action inventory. The shared Inbox controller and the chat-open path still own the list behavior.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-dock/ChatPalette.tsx","src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the action and scope class names in both lists against their CSS and responsive inventory. Search, selection, touch sizing and side-chat grouping use the same controls.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatPalette.tsx","src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]}
+  ]
+}

@@ -11,7 +11,7 @@
   gap: 8px;
   cursor: pointer;
   padding: 4px 8px;
-  border-radius: 8px;
+  border-radius: var(--st-radius-control);
   transition: background-color var(--motion-base) var(--ease-standard);
   position: relative;
 }
@@ -108,7 +108,7 @@
   height: 32px;
   padding: 6px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--st-radius-control);
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
@@ -277,7 +277,7 @@
   gap: var(--space-3);
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--st-radius-control);
   color: var(--text-secondary);
   cursor: pointer;
   transition:
@@ -292,26 +292,6 @@
 
 .app-toolbar__icon-btn.is-active {
   color: var(--accent-primary);
-}
-
-.app-toolbar__notification-badge {
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 999px;
-  /* Danger as a solid fill under white text is --error-fill's job, not
-     --status-error's: --status-error aliases the FOREGROUND token, and white
-     on dark's #ff6b6b measures 2.78:1 (station#1125's exact defect, reached
-     via the alias rather than via --error-text, which is why the #1125 sweep
-     did not reach it). --error-fill is 4.98:1 in both themes. */
-  background: var(--error-fill);
-  color: white;
-  font-size: var(--k-text-xs);
-  font-weight: 700;
-  line-height: 1;
 }
 
 /* A held status dot must reach the name hint rather than WebKit's
@@ -416,7 +396,7 @@
   top: 8px;
   right: 8px;
   font-family: var(--font-mono);
-  font-size: 0.65em;
+  font-size: var(--st-meta);
   color: var(--text-muted);
   text-decoration: none;
   opacity: 0.4;
@@ -435,7 +415,7 @@
   padding: 0.25rem;
   background: var(--bg-secondary);
   border: 1px solid var(--border-primary);
-  border-radius: 4px;
+  border-radius: var(--st-radius-control);
   cursor: pointer;
   opacity: 0.6;
   display: flex;
@@ -531,7 +511,7 @@
   padding: 3px 4px;
   background: none;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: var(--st-radius-control);
   cursor: pointer;
   font-size: var(--st-meta);
   line-height: 1;
@@ -577,7 +557,7 @@
   background: var(--bg-secondary);
   border: 1px solid var(--border-primary);
   color: var(--text-primary);
-  border-radius: 4px;
+  border-radius: var(--st-radius-control);
   padding: 3px 6px;
   font-family: inherit;
   outline: none;
@@ -714,7 +694,7 @@
   font-weight: 500;
 }
 .message-delivery__label[data-tone="not-sent"] {
-  color: var(--error-text, var(--k-negative));
+  color: var(--st-danger-ink);
   font-weight: 500;
 }
 /* The announcer speaks the received fact or the exception line; the visible
@@ -753,7 +733,7 @@
 }
 .message-delivery__action--danger {
   border-color: var(--k-negative);
-  color: var(--error-text, var(--k-negative));
+  color: var(--st-danger-ink);
 }
 .message-delivery__notice {
   color: var(--text-primary);
@@ -822,7 +802,7 @@
   font-size: var(--k-text-sm);
   background: var(--bg-tertiary);
   border: 1px solid var(--border-primary);
-  border-radius: 6px;
+  border-radius: var(--st-radius-control);
 }
 
 .composer-attachments__chip--blocked {
@@ -857,7 +837,7 @@
   min-height: 44px;
   padding: 4px 9px;
   border: 1px solid var(--border-primary);
-  border-radius: 999px;
+  border-radius: var(--st-radius-pill);
   color: var(--text-primary);
   background: var(--bg-tertiary);
   white-space: nowrap;
@@ -871,9 +851,9 @@
   overflow-y: auto;
   padding: 6px;
   border: 1px solid var(--border-primary);
-  border-radius: 10px;
+  border-radius: var(--st-radius-card);
   background: var(--bg-primary);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--st-elev-2);
 }
 
 .file-mention-picker__option {
@@ -884,7 +864,7 @@
   min-height: var(--touch-target-min, 40px);
   padding: 8px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--st-radius-control);
   color: var(--text-primary);
   background: transparent;
   text-align: left;
@@ -917,7 +897,7 @@
   min-width: 28px;
   height: 28px;
   object-fit: cover;
-  border-radius: 4px;
+  border-radius: var(--st-radius-control);
 }
 
 .composer-attachments__thumb-button {
@@ -928,7 +908,7 @@
   padding: 0;
   background: none;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--st-radius-control);
   cursor: zoom-in;
 }
 
@@ -962,7 +942,7 @@
   white-space: nowrap;
   background: var(--bg-secondary);
   border: 1px solid var(--border-primary);
-  border-radius: 4px;
+  border-radius: var(--st-radius-control);
 }
 
 .composer-attachments__remove {
@@ -975,7 +955,7 @@
   line-height: 1;
   background: none;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--st-radius-control);
   cursor: pointer;
 }
 
@@ -1007,7 +987,7 @@
 .composer-attachments__action {
   flex: 0 0 auto;
   border: 0;
-  border-radius: 0.25rem;
+  border-radius: var(--st-radius-control);
   background: transparent;
   /* --accent-primary, not a --accent no theme root defines: the unresolvable
      name rendered as inherited text color, so the stage button was not
@@ -1335,30 +1315,8 @@
   opacity: 0.5;
 }
 
-/* Stop shares Send's geometry so the control does not jump position when a turn
-   starts; only its fill and glyph change. Always enabled — stopping a running
-   turn must not depend on there being text in the input. */
-.chat-input .chat-input__stop-btn {
-  /* The white-carrying danger fill (4.98:1, see the hover note below). The
-     previous tint — `--error-text` on `--error-bg` — was a red square on a
-     dark-red circle that nearly vanished on a phone, where there is no
-     hover to reach the legible state. */
-  background: var(--error-fill);
-  color: white;
-}
-
 .chat-input .chat-input__stop-btn svg {
   fill: currentColor;
-}
-
-/* --error-primary was never defined (archive#1168), so this hover fill has
-   always resolved to `transparent` while the glyph still went white — in the
-   light theme that painted a white Stop icon onto a white composer, i.e. the
-   control for interrupting a running turn disappeared under the cursor.
-   --error-fill is the white-carrying danger fill (4.98:1 in both themes). */
-.chat-input .chat-input__stop-btn:hover:not(:disabled) {
-  background: var(--error-fill);
-  color: white;
 }
 
 /* The caption's parts: the engine name (and an override marker) shrink to an
@@ -1383,7 +1341,7 @@
   overflow-wrap: anywhere;
 }
 
-/* The next-send destination stays visible while Run setup is closed. */
+/* The next-send destination stays visible while composer settings is closed. */
 .chat-input__next-turn-notice,
 .chat-input__composer-notice {
   display: block;
@@ -1545,10 +1503,10 @@
      independently of the panel's actual width. */
   --composer-popover-width: 380px;
   width: min(var(--composer-popover-width), calc(100vw - 24px));
-  border: 1px solid var(--border-primary);
-  border-radius: var(--radius-lg);
-  background: var(--bg-primary);
-  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
+  background: var(--st-overlay);
+  box-shadow: var(--st-elev-2);
   color: var(--text-primary);
   overflow: hidden;
 }
@@ -1723,7 +1681,7 @@
   margin-top: 6px;
   padding: 4px 10px;
   border: 1px solid var(--border-primary);
-  border-radius: 4px;
+  border-radius: var(--st-radius-control);
   background: var(--bg-primary);
   color: var(--text-secondary);
   cursor: pointer;
@@ -1821,7 +1779,7 @@
   min-height: 28px;
   padding: 0 var(--k-space-2);
   border: 1px solid var(--border-primary);
-  border-radius: 4px;
+  border-radius: var(--st-radius-control);
   background: transparent;
   color: var(--text-secondary);
   font: inherit;
@@ -2052,6 +2010,17 @@
   padding-top: var(--k-space-2);
   border-top: var(--k-border-thin) solid var(--k-line);
 }
+/* With no other Station to list, the footer follows the header's own rule:
+   one rule, not two with an empty band between them. Only when the menu list
+   comes straight after the header: a Retry or notice row above it keeps the
+   footer's rule. */
+.station-switcher__header
+  + [role="menu"]
+  > .station-switcher__footer:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
 
 /* Compact actions keep their names reachable by hover, focus and touch hold. */
 .composer-icon-action {
@@ -2120,15 +2089,24 @@
   font-size: var(--k-text-sm);
 }
 
+/* Stop is the one danger fill in the composer: white on the darkened danger
+   tone (4.98:1 in both themes) at rest, so a phone, which has no hover, still
+   reads it as a button, and a darker opaque fill on hover. A tint (the raised
+   panel, or the tone at 14%) left the glyph at 1.18:1 and the fill barely off
+   the composer. */
 .chat-input .chat-input__stop-btn {
-  border: var(--k-border-thin) solid var(--k-line);
+  border: var(--k-border-thin) solid transparent;
   border-radius: var(--k-radius-control);
-  background: var(--k-panel-raised);
-  color: var(--k-negative);
+  background: var(--st-danger-fill);
+  color: var(--st-on-danger-fill);
   margin-inline-end: var(--k-space-1);
+  opacity: 1;
 }
 .chat-input .chat-input__stop-btn:hover:not(:disabled) {
-  background: var(--k-negative-soft);
+  background: var(--st-danger-fill-hover);
+  color: var(--st-on-danger-fill);
+  /* The composer's buttons fade on hover; Stop darkens instead. */
+  opacity: 1;
 }
 /* Trailing Stop (phone layout, see ChatInputArea): its gap sits before it. */
 .chat-input
@@ -2167,8 +2145,8 @@
 }
 
 .chat-input .chat-input__send-mode--active {
-  background: var(--k-action);
-  color: var(--k-action-contrast);
+  background: var(--st-accent);
+  color: var(--st-on-accent);
 }
 /* :not(:disabled) lifts this past the shared `.chat-input button` hover dim
    (index.css), which would otherwise leave this half at 0.8 opacity. */
@@ -2184,8 +2162,8 @@
   flex: 0 0 auto;
 }
 /* A phone's empty draft has nothing to send or steer, so Send and its
-   Steer/Queue segment take no room until there is text: the toolbar's Run
-   setup label gets the width. Stop trails them, so it does not move when
+   Steer/Queue segment take no room until there is text: the toolbar's
+   composer settings label gets the width. Stop trails them, so it does not move when
    they appear. */
 .chat-input__submit-controls[data-concealed] {
   display: none;
@@ -2257,7 +2235,7 @@
     position: absolute;
     top: 6px;
     inset-inline-start: calc(var(--k-space-2) + 6px);
-    font-weight: 700;
+    font-weight: var(--st-w-strong);
     line-height: 1;
     pointer-events: none;
   }
@@ -2466,12 +2444,12 @@
 }
 
 .chat-input .chat-input__send-btn--active {
-  background: var(--k-action);
-  color: var(--k-action-contrast);
+  background: var(--st-accent);
+  color: var(--st-on-accent);
 }
 
 .chat-input .chat-input__send-btn--active:hover:not(:disabled) {
-  background: var(--k-action);
+  background: var(--st-accent);
 }
 
 .chat-input {
@@ -2501,13 +2479,17 @@
 
 .chat-input__activity:has(.agent-schedule-notes) {
   flex: 1 1 100%;
-  align-items: flex-end;
+  flex-wrap: wrap;
 }
 
 .chat-input__activity > .agent-schedule-notes {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
   margin: 0;
+}
+
+.chat-input__activity > .agent-schedule-notes:has(.agent-schedule-card) {
+  flex-basis: 100%;
 }
 
 .chat-input__activity .agent-schedule-notes__note,
@@ -2520,8 +2502,8 @@
   flex: 0 0 auto;
   width: var(--k-space-6);
   height: var(--k-space-6);
-  min-width: 32px;
-  min-height: 32px;
+  min-width: var(--touch-target-min, 32px);
+  min-height: var(--touch-target-min, 32px);
   border: 1px solid var(--k-line-strong);
   border-radius: var(--k-radius-md);
   background: var(--k-panel);
@@ -2531,6 +2513,16 @@
 }
 
 @container (max-width: 640px) {
+  /* A long model label can reserve a full line before Send is placed. */
+  .chat-input
+    .chat-controls-row:has(> .autopilot-chip):has(
+      > .chat-input__send-group
+        .chat-input__submit-controls:not([data-concealed])
+    )
+    > .composer-choices.chat-input__settings {
+    flex: 1 1 var(--chat-setup-basis, min(50%, 210px));
+  }
+
   :root:has(.windows-caption)
     .app-toolbar
     .app-toolbar__palette-entry:not(.app-toolbar__palette-entry--compact) {
@@ -2568,7 +2560,7 @@
 
   .chat-input__activity:not(
     :has(
-      .chat-status-pill,
+      .chat-status-pill__island[data-active],
       .chat-scroll-to-bottom,
       .agent-schedule-notes,
       .chat-check-backs
@@ -2581,7 +2573,11 @@
      shown (see data-composer-priority), so it cannot hold this row open. */
   .chat-dock__body[data-composer-priority]
     .chat-input__activity:not(
-      :has(.chat-status-pill, .agent-schedule-notes, .chat-check-backs)
+      :has(
+        .chat-status-pill__island[data-active],
+        .agent-schedule-notes,
+        .chat-check-backs
+      )
     ) {
     display: none;
   }
@@ -2615,6 +2611,22 @@
   box-shadow: none;
   background: var(--k-panel-raised);
 }
+.chat-input__activity .chat-scroll-to-bottom[data-quiet] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--k-text-muted);
+}
+
+.chat-input__activity .chat-scroll-to-bottom[data-quiet]:hover {
+  background: var(--k-panel-raised);
+  color: var(--k-text);
+}
+
+.chat-input__activity .chat-scroll-to-bottom[data-quiet]:focus-visible {
+  outline: var(--k-focus-ring-width) solid var(--k-focus);
+  outline-offset: var(--k-focus-ring-offset);
+}
+
 .composer-popover-panel.chat-input__queued-retry-confirm {
   padding: var(--k-space-3);
 }
@@ -2631,7 +2643,7 @@
   overflow-wrap: anywhere;
 }
 .message-details__menu > .turn-footer__overflow-item--danger {
-  color: var(--error-text, var(--k-negative));
+  color: var(--st-danger-ink);
 }
 
 /* Tools lead; setup and Send share the trailing edge without wrapping. */
@@ -2655,38 +2667,6 @@ div.chat-input
   margin-inline-start: 0;
 }
 
-@container (max-width: 420px) {
-  .composer-choices.chat-input__settings
-    > .choice-trigger.composer-choice.chat-input__model-btn--workspace {
-    flex: 0 1 auto;
-    min-width: var(--touch-target-min, 44px);
-  }
-
-  .composer-choices:has(> .chat-input__model-btn--workspace)
-    > .choice-trigger.composer-run-control {
-    flex: none;
-    gap: var(--k-space-1);
-  }
-
-  .composer-choices:has(> .chat-input__model-btn--workspace)
-    > .composer-run-control
-    > :is(.chat-input__chip-stack, .composer-run-control__notice) {
-    display: none;
-  }
-
-  .composer-choices:has(> .chat-input__model-btn--workspace)
-    > .composer-run-control:has(.composer-run-control__notice)
-    .composer-run-control__marks::after {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline-end: 0;
-    width: var(--k-space-1);
-    aspect-ratio: 1;
-    border-radius: var(--st-radius-pill);
-    background: var(--k-caution);
-    content: "";
-  }
-}
 .chat-input__meta:not(
   :has(
     .chat-input__next-turn-notice,
@@ -2731,7 +2711,7 @@ div.chat-input
 
 .chat-input [data-follow-up-mode] {
   --follow-up-fill: var(--k-action);
-  --follow-up-ink: var(--k-action-contrast);
+  --follow-up-ink: var(--st-on-accent);
 }
 
 .chat-input [data-follow-up-mode="queue"] {
@@ -2756,12 +2736,4 @@ div.chat-input
 .chat-input__send-glyph {
   width: 18px;
   height: 18px;
-}
-.chat-scroll-to-bottom[data-labelled] {
-  display: inline-flex;
-  width: auto;
-  min-height: 28px;
-  gap: var(--k-space-1);
-  padding-inline: var(--k-space-2);
-  border-radius: var(--st-radius-pill);
 }

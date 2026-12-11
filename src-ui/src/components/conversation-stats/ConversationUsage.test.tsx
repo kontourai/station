@@ -1,0 +1,132 @@
+/** @vitest-environment jsdom */
+import type { ThreadUsageTree } from '@kontourai/station-contracts/thread-usage-tree';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { expect, test } from 'vitest';
+import { ConversationUsage } from './ConversationUsage';
+
+test('chat Usage exposes the same cache split and child totals in the chart and tables', () => {
+  const tree: ThreadUsageTree = {
+    conversationId: 'chat',
+    nodeCount: 3,
+    root: {
+      kind: 'conversation',
+      id: 'chat',
+      depth: 0,
+      own: { totalTokens: 350 },
+      children: [
+        {
+          kind: 'engine-subagent',
+          id: 'explore',
+          title: 'Explore',
+          depth: 1,
+          own: { totalTokens: 150 },
+          relation: {
+            tokens: 'added',
+            cost: 'not-reported',
+            reason: 'Measured beyond the parent',
+          },
+          children: [],
+        },
+        {
+          kind: 'station-delegate',
+          id: 'own-chat',
+          title: 'Review',
+          depth: 1,
+          own: { totalTokens: 110 },
+          relation: {
+            tokens: 'not-reported',
+            cost: 'not-reported',
+            reason: 'Separate chat',
+          },
+          children: [],
+        },
+      ],
+    },
+    total: {
+      tokens: { totalTokens: 500, complete: false },
+      cost: { complete: false },
+      partialReasons: ['One delegate ran in its own chat'],
+    },
+  };
+  render(
+    <ConversationUsage
+      stats={{
+        modelId: 'sonnet',
+        measurement: { source: 'engine-events', provider: 'claude' },
+        turns: 2,
+        toolCalls: 7,
+        inputTokens: 100,
+        outputTokens: 200,
+        cacheReadTokens: 400,
+        cacheWriteTokens: 75,
+        totalTokens: 300,
+      }}
+      tree={tree}
+      retryTree={() => {}}
+    />,
+  );
+  expect(screen.getByText('775')).toBeTruthy();
+  expect(screen.getByText('175')).toBeTruthy();
+  const bar = screen.getByRole('button', { name: 'Explore · subagent' });
+  const tooltip = '150 tokens · Explore · subagent · Of this chat 30%';
+  fireEvent.mouseEnter(bar);
+  expect(screen.getByRole('tooltip').textContent).toBe(tooltip);
+  fireEvent.mouseLeave(bar);
+  expect(screen.queryByRole('tooltip')).toBeNull();
+  act(() => bar.focus());
+  expect(screen.getByRole('tooltip').textContent).toBe(tooltip);
+  fireEvent.keyDown(bar, { key: 'Escape' });
+  expect(screen.queryByRole('tooltip')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Table' }));
+  const split = screen.getByRole('table', { name: 'Token split' });
+  expect(
+    within(split).getByRole('row', { name: 'Input uncached 100' }),
+  ).toBeTruthy();
+  expect(
+    within(split).getByRole('row', { name: 'Cache write 75' }),
+  ).toBeTruthy();
+  expect(within(split).getByRole('row', { name: 'Total 775' })).toBeTruthy();
+  const agents = screen.getByRole('table', { name: 'Usage by agent' });
+  expect(
+    within(agents).getByRole('row', { name: /Explore .* 150 Yes/ }),
+  ).toBeTruthy();
+  expect(
+    within(agents).getByRole('row', { name: /Review .* 110 No, own chat/ }),
+  ).toBeTruthy();
+});
+
+test('engine changes keep each engine’s own cache-inclusive interpretation', () => {
+  render(
+    <ConversationUsage
+      stats={{
+        modelId: 'codex',
+        turns: 4,
+        toolCalls: 0,
+        measurement: { source: 'engine-events', provider: 'codex' },
+        engines: [
+          {
+            provider: 'claude',
+            turns: 2,
+            toolCalls: 0,
+            totalTokens: 25,
+            cacheReadTokens: 220,
+            cacheWriteTokens: 20,
+          },
+          {
+            provider: 'codex',
+            turns: 2,
+            toolCalls: 0,
+            totalTokens: 790,
+            cacheReadTokens: 500,
+          },
+        ],
+      }}
+      retryTree={() => {}}
+    />,
+  );
+  const table = within(screen.getByRole('table', { name: 'Tokens by engine' }));
+  expect(table.getByRole('row', { name: 'Claude Code 265' })).toBeTruthy();
+  expect(table.getByRole('row', { name: 'Codex 790' })).toBeTruthy();
+  expect(screen.getByText('Reported by engine')).toBeTruthy();
+  expect(screen.queryByText('1,055')).toBeNull();
+});

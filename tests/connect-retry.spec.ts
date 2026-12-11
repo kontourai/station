@@ -1,8 +1,10 @@
 import { expect, type Page, test } from '@playwright/test';
 import { STATION_CHIP_NAME } from './helpers/station-chrome';
+import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 
 async function seedUnreachable(page: Page) {
   let handshakeRequests = 0;
+  await mockShellRecoveryStatus(page, 'https://station.example.ts.net');
   await page.addInitScript(() => {
     localStorage.setItem(
       'station-connect-connections',
@@ -64,6 +66,8 @@ async function seedUnreachable(page: Page) {
  * makes it a decision rather than a blip.
  */
 async function seedUnreachableLoopback(page: Page) {
+  let handshakeRequests = 0;
+  await mockShellRecoveryStatus(page, 'http://localhost:59173');
   await page.addInitScript(() => {
     localStorage.setItem(
       'station-connect-connections',
@@ -105,9 +109,14 @@ async function seedUnreachableLoopback(page: Page) {
       }),
     }),
   );
-  await page.route('**/.well-known/station/v1', (route) =>
-    route.abort('connectionrefused'),
+  await page.route(
+    'http://localhost:59173/.well-known/station/v1',
+    async (route) => {
+      handshakeRequests += 1;
+      await route.abort('connectionrefused');
+    },
   );
+  return () => handshakeRequests;
 }
 
 /**
@@ -131,9 +140,13 @@ test('an unreachable connection is carried by the indicator, not a banner', asyn
     name: STATION_CHIP_NAME,
   });
   await expect(indicator.getByLabel('error')).toBeVisible();
-  // The whole point of the change: no paragraph of prose with an address in it.
+  await indicator.click();
+  const menu = page.locator('.app-toolbar__station-switcher');
   await expect(
-    page.locator('[data-banner-id="chrome:connection:offline"]'),
+    menu.getByRole('button', { name: 'Retry', exact: true }),
+  ).toBeVisible();
+  await expect(
+    menu.getByRole('button', { name: /Review \d+ Station notices?/ }),
   ).toHaveCount(0);
 });
 
@@ -154,7 +167,7 @@ test('the Station menu still offers a real Retry, not only navigation', async ({
   // so open it and wait for its Retry before the clock pauses: a paused clock
   // must not be what decides whether the menu mounts. The locator is the
   // menu's own, because the page has other Retry buttons (the Apps pane's
-  // "Unable to load apps" among them).
+  // "Couldn't load apps" among them).
   await indicator.click();
   const menu = page.locator('.app-toolbar__station-switcher');
   const retry = menu.getByRole('button', { name: 'Retry', exact: true });
@@ -200,21 +213,39 @@ test('the Station menu still offers a real Retry, not only navigation', async ({
 test('a decision-worthy reachability failure still names the host and address', async ({
   page,
 }) => {
-  await seedUnreachableLoopback(page);
+  const handshakeRequests = await seedUnreachableLoopback(page);
+  await page.clock.install();
   await page.goto('/');
+  await expect(
+    page.getByRole('button', { name: STATION_CHIP_NAME }),
+  ).toBeVisible();
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(1_000);
+      return handshakeRequests();
+    })
+    .toBeGreaterThanOrEqual(3);
 
-  const banner = page.locator(
-    '[data-banner-id="chrome:connection:offline"]:has([role="alert"])',
-  );
-  await expect(banner).toContainText("Can't reach Local");
-  await expect(banner).toContainText('http://localhost:59173');
-  // One line: the cause and the advice are behind the disclosure.
-  await expect(banner).not.toContainText('off, asleep');
-  await banner.getByRole('button', { name: 'Details' }).click();
-  await expect(banner).toContainText(
+  const indicator = page.getByRole('button', { name: STATION_CHIP_NAME });
+  await expect(indicator.getByLabel('1 Station notices')).toBeVisible();
+  const advice = "Use the host's IP address instead of localhost";
+  await expect(page.getByText(advice, { exact: false })).toHaveCount(0);
+  await indicator.click();
+  await page
+    .getByRole('button', { name: 'Review 1 Station notice', exact: true })
+    .click();
+  const details = page.getByRole('dialog', {
+    name: 'Station details',
+    exact: true,
+  });
+  const notice = details.getByRole('region', {
+    name: 'Station status',
+    exact: true,
+  });
+  await expect(notice).toContainText("Can't reach Local");
+  await expect(notice).toContainText('http://localhost:59173');
+  await expect(notice).toContainText(
     'It may be off, asleep, or on another network.',
   );
-  await expect(banner).toContainText(
-    "Use the host's IP address instead of localhost",
-  );
+  await expect(notice).toContainText(advice);
 });

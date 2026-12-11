@@ -173,7 +173,13 @@ quiet **New channel**. Opening one navigates to the room's address.
 Clicking a collapsed project opens a popup with its Layouts followed by
 **Open project**. Layout and Board-availability reads are enabled only for visible
 expanded views or an explicitly opened rail popup. Failed Layout reads show
-Retry rather than treating cached data as current. Escape, focus leaving,
+Retry rather than treating cached data as current. The Projects list itself
+follows the same rule: a failed first read is one compact row with Retry (none
+after a refusal retrying cannot change), a failed refresh keeps the held rows
+under a quiet note with Refresh, an offline device says **Offline** instead of
+a failure, and a confirmed empty answer says **Nothing here yet**. The rail
+shows a single mark for the failure, a Retry button only when Retry can help.
+Escape, focus leaving,
 outside pointer input, navigation and changing sidebar presentation dismiss
 the popup. The header's sidebar control toggles the desktop rail or the
 mobile drawer. The header retains breadcrumbs, its Layout picker,
@@ -199,7 +205,9 @@ Layout inventory as searchable launch tiles, grouped by recorded plugin source,
 and edits metadata through the existing SDK mutations. Named creation opens the
 Board editor. Layout hosting, plugin admission and owner authority stay in their
 existing boundaries. See [the user journey](../user/personal-boards.md#browse-apps).
-Persistent reordering and instance-shared Boards remain in #2997.
+Instance-shared Boards remain in #2997. Behind the Plugin apps preview, a
+person's order is stored per person through `POST /api/me/layouts/reorder`
+(#5463).
 
 The footer places labelled Customize and Settings rows at the bottom, with an
 icon-only Updates control and the account control beside Settings. (It once
@@ -213,9 +221,9 @@ actions on desktop, web and mobile. Its accessible name and tooltip report
 available update details, app download progress and restart readiness, with an
 indicator when attention is needed. Notifications stay in the header.
 
-Open chats and composer drafts no longer form sidebar sections. Their
-conversation and draft state remains in the chat dock and its inbox; the map
-does not duplicate that transient work. The obsolete section-visibility
+By default, open chats and drafts appear in the chat dock and its inbox.
+The [Chat workspace preview](chat-composer.md#chat-workspace-preview) lists
+chats under their projects and keeps drafts in the chat composer. The obsolete section-visibility
 controls are removed from Appearance. Older device settings and preference
 backups retain their stored section values for compatibility.
 

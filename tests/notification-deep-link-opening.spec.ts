@@ -275,12 +275,21 @@ async function fulfillConversationRead(route: Route): Promise<boolean> {
     });
     return true;
   }
+  if (
+    /^\/api\/orchestration\/sessions\/conv-[12]\/worktree-settlement$/.test(
+      path,
+    )
+  ) {
+    await json(route, { settlement: null, worktree: null });
+    return true;
+  }
   // orchestration.ts GET /sessions/:threadId/inventory (the Inbox hover card):
   // no inventory is kept for these sessions here.
   if (
     [
       `/api/orchestration/sessions/${encodeURIComponent(ATTACHED)}/inventory`,
       '/api/orchestration/sessions/session-1/inventory',
+      '/api/orchestration/sessions/session-2/inventory',
     ].includes(path) &&
     url.search === '?scope=whole-session'
   ) {

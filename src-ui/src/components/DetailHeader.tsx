@@ -32,6 +32,12 @@ interface DetailHeaderProps {
    * outlet the bar is fixed over, so that outlet can end at the bar.
    */
   mobileFooter?: React.ReactNode;
+  /**
+   * `inset` is the header of a record shown inside a card: no band, no
+   * sticky position and no side padding, so its title shares the card's own
+   * left edge with what sits under it.
+   */
+  variant?: 'page' | 'inset';
 }
 
 export function DetailHeader({
@@ -44,17 +50,20 @@ export function DetailHeader({
   titleAccessory,
   children,
   mobileFooter,
+  variant = 'page',
 }: DetailHeaderProps) {
   const Title = useSubjectHeadingLevel() === 'item' ? 'h3' : 'h2';
   const footerSlot = useDetailFooterSlot();
   return (
     <>
       <header
-        className={
-          navigation
-            ? 'detail-header detail-header--navigable'
-            : 'detail-header'
-        }
+        className={[
+          'detail-header',
+          navigation && 'detail-header--navigable',
+          variant === 'inset' && 'detail-header--inset',
+        ]
+          .filter(Boolean)
+          .join(' ')}
       >
         <div className="detail-header__left">
           {navigation && (

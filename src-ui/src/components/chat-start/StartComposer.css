@@ -134,6 +134,11 @@
   /* Match the global focus rule's priority; the box draws the ring. */
   outline: none !important;
 }
+/* The kit also halos a focused field with a box-shadow ring; inside the box that
+   is the second ring beside the box's own (two rings on a phone's composer). */
+.start-composer__box .start-composer__input:focus {
+  box-shadow: none !important;
+}
 .start-composer__input {
   width: 100%;
   box-sizing: border-box;
@@ -141,12 +146,14 @@
   resize: vertical;
 }
 .start-composer--compact .start-composer__input {
+  --composer-input-padding-block: var(--k-space-1);
   min-height: 44px;
+  padding-block: var(--composer-input-padding-block);
 }
 @supports (field-sizing: content) {
   .start-composer--compact .start-composer__input {
     field-sizing: content;
-    max-height: calc(5lh + 2 * var(--k-space-2));
+    max-height: calc(5lh + 2 * var(--composer-input-padding-block));
     overflow-y: auto;
   }
 }
@@ -207,11 +214,31 @@
 .start-composer__chip--attention {
   border-color: var(--k-caution);
 }
-.start-composer__chip--skill {
+.start-composer__chips[data-several-models] {
+  flex-wrap: wrap;
+}
+.start-composer__chip--removable {
   padding-left: var(--k-space-3);
   border: 1px solid var(--k-line-strong);
   border-radius: var(--k-radius-md);
   font-size: var(--k-text-sm);
+}
+.start-composer__chip--extra-model .start-composer__chip-text {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.start-composer__chips[data-several-models] .start-composer__chip-remove {
+  flex: none;
+}
+.start-composer__model-row {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+.start-composer__add-model {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
 }
 .start-composer__chip-remove {
   display: inline-flex;

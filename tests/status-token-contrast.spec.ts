@@ -129,23 +129,24 @@ async function mountProbe(
   className: string,
   backdropToken: string,
   containerClass = '',
+  element: 'div' | 'button' = 'div',
 ) {
   await page.evaluate(
-    ({ className, backdropToken, containerClass }) => {
+    ({ className, backdropToken, containerClass, element }) => {
       document.getElementById('danger-probe-host')?.remove();
       const host = document.createElement('div');
       host.id = 'danger-probe-host';
       host.className = containerClass;
       host.style.cssText = `position:fixed;top:0;left:0;z-index:2147483647;padding:24px;background:var(${backdropToken});color:var(--text-primary)`;
       host.innerHTML = `<div data-testid="danger-probe-control">Control</div>`;
-      const probe = document.createElement('div');
+      const probe = document.createElement(element);
       probe.setAttribute('data-testid', 'danger-probe');
       probe.className = className;
       probe.textContent = 'Remove';
       host.appendChild(probe);
       document.body.appendChild(host);
     },
-    { className, backdropToken, containerClass },
+    { className, backdropToken, containerClass, element },
   );
   return {
     probe: page.getByTestId('danger-probe'),
@@ -167,6 +168,10 @@ test.describe('error/danger token family contrast', () => {
     await page.addStyleTag({
       content: '*, *::before, *::after { transition: none !important; }',
     });
+    // The chips are measured only once the shipped chip rule is in the page: a
+    // chip probed before its stylesheet lands reads as unpainted, which is the
+    // reading an undefined token produces and means nothing here.
+    await waitForStyleRule(page, 'status-pill');
   });
 
   test.afterEach(async ({ page }) => {
@@ -187,8 +192,9 @@ test.describe('error/danger token family contrast', () => {
       className: 'button button--danger',
     },
     {
-      name: '.tool-call__status-badge--error',
-      className: 'tool-call__status-badge tool-call__status-badge--error',
+      // The tool row's failure flag is a state chip now (StatusChip).
+      name: '.status-pill--negative',
+      className: 'status-pill status-pill--negative',
     },
     {
       name: '.tool-call__code--error',
@@ -220,6 +226,17 @@ test.describe('error/danger token family contrast', () => {
             `${surface.name} must set its own colour — got the inherited one, so the rule no longer matches`,
           ).not.toBe(controlColor);
 
+          // A chip's soft fill must actually paint: an undefined token leaves
+          // it transparent, and the ratio alone would still read the text
+          // against the page and pass.
+          if (surface.name.startsWith('.status-pill')) {
+            const paint = await backgroundPaint(probe);
+            expect(
+              paint.alpha,
+              `${surface.name} must paint its soft fill in ${theme} theme — got ${paint.color}`,
+            ).toBeGreaterThan(0);
+          }
+
           expect(
             await contrastRatio(probe),
             `${surface.name} on ${backdrop} in ${theme} theme (WCAG 1.4.3, normal text)`,
@@ -240,8 +257,8 @@ test.describe('error/danger token family contrast', () => {
   for (const surface of [
     { name: '.button--danger', className: 'button button--danger' },
     {
-      name: '.app-toolbar__notification-badge',
-      className: 'app-toolbar__notification-badge',
+      name: '.count-pill--danger',
+      className: 'count-pill count-pill--danger',
     },
   ]) {
     test(`${surface.name} is an opaque fill that carries white text in both themes`, async ({
@@ -269,40 +286,29 @@ test.describe('error/danger token family contrast', () => {
     });
   }
 
-  /**
-   * At rest the Stop control used to be the error TINT (`--error-bg`) with a
-   * red glyph: a red square on a dark-red circle that barely separated from
-   * a dark composer. A phone has no hover to reach the legible fill, so the
-   * resting fill itself must stand off the composer surface as a non-text
-   * control (WCAG 1.4.11, 3:1), not only carry its glyph.
-   */
-  test('the resting Stop fill stands off the composer surface in both themes', async ({
+  // #3127 replaced the solid danger fill with a red Stop glyph on the
+  // neutral control surface. The glyph must remain identifiable without hover.
+  test('the resting Stop glyph stands off its surface in both themes', async ({
     page,
   }) => {
+    await waitForStyleRule(page, 'chat-input__stop-btn');
     for (const theme of THEMES) {
       await page.evaluate((value) => {
         document.documentElement.setAttribute('data-theme', value);
       }, theme);
       const { probe } = await mountProbe(
         page,
-        'chat-input__stop-btn',
+        'send-button chat-input__stop-btn',
         '--bg-primary',
         'chat-input',
+        'button',
       );
       await page.mouse.move(2000, 2000);
       await settleHover(page, false);
-      // The fill, painted as a text colour on the same host surface, measured
-      // with the same compositing contrast helper.
-      await probe.evaluate((element) => {
-        const swatch = document.createElement('span');
-        swatch.setAttribute('data-testid', 'stop-fill-swatch');
-        swatch.textContent = 'fill';
-        swatch.style.color = getComputedStyle(element).backgroundColor;
-        element.parentElement?.appendChild(swatch);
-      });
+      expect((await backgroundPaint(probe)).alpha).toBe(1);
       expect(
-        await contrastRatio(page.getByTestId('stop-fill-swatch')),
-        `resting Stop fill against the composer surface in ${theme} theme`,
+        await contrastRatio(probe),
+        `resting Stop glyph against its fill in ${theme} theme`,
       ).toBeGreaterThanOrEqual(3);
     }
   });
@@ -310,15 +316,17 @@ test.describe('error/danger token family contrast', () => {
   test('the Stop button stays legible through its hover fill in both themes', async ({
     page,
   }) => {
+    await waitForStyleRule(page, 'chat-input__stop-btn');
     for (const theme of THEMES) {
       await page.evaluate((value) => {
         document.documentElement.setAttribute('data-theme', value);
       }, theme);
       const { probe } = await mountProbe(
         page,
-        'chat-input__stop-btn',
+        'send-button chat-input__stop-btn',
         '--bg-primary',
         'chat-input',
+        'button',
       );
 
       // Park the pointer away from the probe first: a fresh element mounted
@@ -341,8 +349,9 @@ test.describe('error/danger token family contrast', () => {
       const hovered = await backgroundPaint(probe);
       expect(
         hovered.alpha,
-        `hovered Stop fill in ${theme} theme — an undefined token collapses this to transparent and leaves a white glyph on the composer (station#1168), and it measured exactly 1.000:1 in light`,
-      ).toBe(1);
+        `hovered Stop tint in ${theme} theme must still paint a fill`,
+      ).toBeGreaterThan(0);
+      expect(hovered.color).not.toBe(resting.color);
       expect(
         await contrastRatio(probe),
         `hovered Stop button in ${theme} theme`,
@@ -374,6 +383,10 @@ test.describe('success token family contrast', () => {
     await page.addStyleTag({
       content: '*, *::before, *::after { transition: none !important; }',
     });
+    // The chips are measured only once the shipped chip rule is in the page: a
+    // chip probed before its stylesheet lands reads as unpainted, which is the
+    // reading an undefined token produces and means nothing here.
+    await waitForStyleRule(page, 'status-pill');
   });
 
   test.afterEach(async ({ page }) => {
@@ -384,14 +397,16 @@ test.describe('success token family contrast', () => {
 
   for (const surface of [
     {
-      name: '.tool-call__status-badge--success',
-      className: 'tool-call__status-badge tool-call__status-badge--success',
+      // The tool row's flags are state chips now (StatusChip): the positive
+      // tone is the one success tone, and the neutral chip is the base.
+      name: '.status-pill--positive',
+      className: 'status-pill status-pill--positive',
       /** The modifier's whole job is to recolour the text green. */
       recolours: true,
     },
     {
-      name: '.tool-call__status-badge',
-      className: 'tool-call__status-badge',
+      name: '.status-pill',
+      className: 'status-pill',
       recolours: false,
     },
     // `.tool-call__server-badge` used to be measured here as a third member of
@@ -409,7 +424,7 @@ test.describe('success token family contrast', () => {
     // family on the same backdrops in both themes, and the `--success` case
     // still proves a modifier that recolours.
   ]) {
-    test(`${surface.name} paints an opaque chip and meets 1.4.3 on every backdrop, both themes`, async ({
+    test(`${surface.name} paints its soft fill and meets 1.4.3 composited on every backdrop, both themes`, async ({
       page,
     }) => {
       for (const theme of THEMES) {
@@ -426,11 +441,17 @@ test.describe('success token family contrast', () => {
           // archive#1246 itself: an undefined token leaves the chip unpainted,
           // and an unpainted chip against body copy still measures ~16:1. The
           // ratio assertion below cannot see the defect; this one can.
+          //
+          // The chip's fill is the role layer's SOFT tone: translucent on
+          // purpose, so it takes the surface it sits on. "Painted" is
+          // therefore a visible fill (alpha above zero), and the ratio below is
+          // measured composited over each backdrop, which is where a soft fill
+          // can fail and a solid one cannot.
           const paint = await backgroundPaint(probe);
           expect(
             paint.alpha,
-            `${surface.name} must paint an opaque chip in ${theme} theme — got ${paint.color}, which is what an undefined token produces`,
-          ).toBe(1);
+            `${surface.name} must paint its soft fill in ${theme} theme — got ${paint.color}, which is what an undefined token produces`,
+          ).toBeGreaterThan(0);
 
           if (surface.recolours) {
             // Anti-inert guard: a renamed or deleted modifier leaves the probe
@@ -511,6 +532,19 @@ function classSelectorPattern(selector: string): string {
 }
 
 /**
+ * Quoted strings in stylesheet text: an attribute selector's value
+ * (`[data-x=".achievements-count"]`), a `content` string or a url. A class
+ * name inside one is not the class, so the guards match against the text with
+ * each string emptied. The source is handed to code that runs in the page.
+ */
+const QUOTED_STRINGS = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g;
+
+/** Stylesheet text with every quoted string emptied. */
+function withoutQuotedStrings(css: string): string {
+  return css.replace(QUOTED_STRINGS, '""');
+}
+
+/**
  * Inject the built CSS chunk whose name starts with `baseName`, resolved from
  * the entry bundle's own preload table so the hash never has to be guessed.
  */
@@ -520,8 +554,9 @@ async function loadStyleChunk(
   probeClass: string,
 ) {
   const url = await page.evaluate(
-    async ({ name, selector, pattern }) => {
-      const hasSelector = (css: string) => new RegExp(pattern).test(css);
+    async ({ name, selector, pattern, quoted }) => {
+      const hasSelector = (css: string) =>
+        new RegExp(pattern).test(css.replace(new RegExp(quoted, 'g'), '""'));
       // The boot module (`index-*.js`) only imports the app; the preload table
       // that names every lazy stylesheet lives in the `main-*.js` chunk it
       // imports. Reading the boot module found one stylesheet and no chunk
@@ -615,6 +650,7 @@ async function loadStyleChunk(
       name: baseName,
       selector: probeClass,
       pattern: classSelectorPattern(probeClass),
+      quoted: QUOTED_STRINGS.source,
     },
   );
   await page.addStyleTag({ url });
@@ -634,23 +670,34 @@ async function waitForStyleRule(
   await expect
     .poll(
       () =>
-        page.evaluate((pattern) => {
-          const token = new RegExp(pattern);
-          const has = (rules: CSSRuleList): boolean =>
-            [...rules].some(
-              (rule) =>
-                ('selectorText' in rule &&
-                  token.test(String((rule as CSSStyleRule).selectorText))) ||
-                ('cssRules' in rule && has((rule as CSSGroupingRule).cssRules)),
-            );
-          return [...document.styleSheets].some((sheet) => {
-            try {
-              return has(sheet.cssRules);
-            } catch {
-              return false;
-            }
-          });
-        }, classTokenPattern(probeClass)),
+        page.evaluate(
+          ({ pattern, quoted }) => {
+            const token = new RegExp(pattern);
+            const unquoted = (text: string) =>
+              text.replace(new RegExp(quoted, 'g'), '""');
+            const has = (rules: CSSRuleList): boolean =>
+              [...rules].some(
+                (rule) =>
+                  ('selectorText' in rule &&
+                    token.test(
+                      unquoted(String((rule as CSSStyleRule).selectorText)),
+                    )) ||
+                  ('cssRules' in rule &&
+                    has((rule as CSSGroupingRule).cssRules)),
+              );
+            return [...document.styleSheets].some((sheet) => {
+              try {
+                return has(sheet.cssRules);
+              } catch {
+                return false;
+              }
+            });
+          },
+          {
+            pattern: classTokenPattern(probeClass),
+            quoted: QUOTED_STRINGS.source,
+          },
+        ),
       {
         message: `the shipped stylesheet with .${probeClass} never loaded — these probes would measure nothing`,
         timeout,
@@ -662,7 +709,9 @@ async function waitForStyleRule(
 test.describe('the shipped-stylesheet guards need the exact class', () => {
   test('the class pattern accepts the class as a selector token and nothing longer', () => {
     const matches = (css: string) =>
-      new RegExp(classSelectorPattern('achievements-count')).test(css);
+      new RegExp(classSelectorPattern('achievements-count')).test(
+        withoutQuotedStrings(css),
+      );
     expect(matches('.achievements-count{color:red}')).toBe(true);
     expect(matches('.profile .achievements-count:hover,.x{color:red}')).toBe(
       true,
@@ -672,6 +721,30 @@ test.describe('the shipped-stylesheet guards need the exact class', () => {
     expect(matches('.removed-achievements-count{color:red}')).toBe(false);
     expect(matches('.achievements-counter{color:red}')).toBe(false);
     expect(matches('.x{background:url(.achievements-count)}')).toBe(false);
+  });
+
+  test('a class name inside a quoted attribute value is not the class (the control)', () => {
+    const pattern = classSelectorPattern('achievements-count');
+    const matches = (css: string) =>
+      new RegExp(pattern).test(withoutQuotedStrings(css));
+    // The attribute value spells the class; the rule is for something else.
+    expect(matches('[data-x=".achievements-count"]{color:red}')).toBe(false);
+    expect(matches("[data-x='.achievements-count'] .other{color:red}")).toBe(
+      false,
+    );
+    expect(matches('.x::before{content:".achievements-count"}')).toBe(false);
+    // A real class beside a quoted one still counts, and an escaped quote does
+    // not end the string early.
+    expect(
+      matches('[data-x=".achievements-count"] .achievements-count{color:red}'),
+    ).toBe(true);
+    expect(matches('[data-x="a\\".achievements-count"]{color:red}')).toBe(
+      false,
+    );
+    // Without the stripping the same quoted value counts: the control.
+    expect(
+      new RegExp(pattern).test('[data-x=".achievements-count"]{color:red}'),
+    ).toBe(true);
   });
 
   test('the monitoring wait refuses a sheet that only has a longer class', async ({
@@ -849,13 +922,8 @@ const CONVERTED_SUITES: Array<{
         opaque: true,
       },
       {
-        // --accent-primary on an 18% tint of itself measured 4.01:1 in light
-        // at 11px, so the label is --text-primary. This assertion is what
-        // stops it drifting back.
-        name: '.workflow-plan-panel__step-badge--in_progress',
-        chain: [
-          'workflow-plan-panel__step-badge workflow-plan-panel__step-badge--in_progress',
-        ],
+        name: '.status-pill--active',
+        chain: ['status-pill status-pill--active status-pill--running'],
         recolours: true,
       },
       {

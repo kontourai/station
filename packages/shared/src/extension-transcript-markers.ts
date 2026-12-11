@@ -24,14 +24,56 @@ import {
 export type ExtensionTranscriptMarkerKind =
   | 'context-compacted'
   | 'conversation-rewound'
-  | 'workload-command-oom-killed';
+  | 'workload-command-oom-killed'
+  | 'background-task-finished'
+  | 'background-task-failed'
+  | 'background-task-stopped'
+  | 'background-task-update';
 
 /** The Station session source that mints the tuple. */
 export type ExtensionTranscriptMarkerEmitter =
   | 'codex-rollout-session-source'
   | 'grok-session-source'
   | 'codex-adapter-transport'
-  | 'acp-adapter-events';
+  | 'acp-adapter-events'
+  | 'claude-transcript-session-source';
+
+export const CLAUDE_TRANSCRIPT_NAMESPACE = 'claude-transcript';
+
+export function claudeTaskNotification(
+  content: unknown,
+  promptSource: unknown,
+  origin: unknown,
+) {
+  if (promptSource === 'typed' || promptSource === 'sdk') return undefined;
+  const kind =
+    origin && typeof origin === 'object' && 'kind' in origin
+      ? origin.kind
+      : undefined;
+  // Older transcripts only identify the notice by its standalone wrapper.
+  const isNotice =
+    typeof kind !== 'string' || kind.length === 0
+      ? typeof content === 'string' &&
+        content.trimStart().startsWith('<task-notification>') &&
+        content.trimEnd().endsWith('</task-notification>')
+      : kind === 'task-notification';
+  if (!isNotice) return undefined;
+  const status =
+    typeof content === 'string'
+      ? /^<status>([^<\r\n]*)<\/status>\r?$/m.exec(content)?.[1]
+      : undefined;
+  switch (status) {
+    case 'completed':
+      return 'background-task-finished';
+    case 'failed':
+      return 'background-task-failed';
+    case 'killed':
+    case 'stopped':
+      return 'background-task-stopped';
+    default:
+      return 'background-task-update';
+  }
+}
 
 /** Station's own workload notices (`codex-adapter-transport.ts`). */
 export const WORKLOAD_TRANSCRIPT_NAMESPACE = 'station-workload';
@@ -77,6 +119,22 @@ export const EXTENSION_TRANSCRIPT_MARKER_TEXT: Readonly<
       "A command was killed for exceeding the engine's workload memory budget",
     duringTurn:
       "A command was killed during this turn for exceeding the engine's workload memory budget",
+  }),
+  'background-task-finished': Object.freeze({
+    betweenTurns: 'Background task finished',
+    duringTurn: 'Background task finished',
+  }),
+  'background-task-failed': Object.freeze({
+    betweenTurns: 'Background task failed',
+    duringTurn: 'Background task failed',
+  }),
+  'background-task-stopped': Object.freeze({
+    betweenTurns: 'Background task stopped',
+    duringTurn: 'Background task stopped',
+  }),
+  'background-task-update': Object.freeze({
+    betweenTurns: 'Background task update',
+    duringTurn: 'Background task update',
   }),
 });
 
@@ -124,6 +182,30 @@ const DECLARED_EXTENSION_TRANSCRIPT_MARKERS = [
     type: 'context-compacted',
     marker: 'context-compacted',
     emitter: 'acp-adapter-events',
+  },
+  {
+    namespace: CLAUDE_TRANSCRIPT_NAMESPACE,
+    type: 'background-task-finished',
+    marker: 'background-task-finished',
+    emitter: 'claude-transcript-session-source',
+  },
+  {
+    namespace: CLAUDE_TRANSCRIPT_NAMESPACE,
+    type: 'background-task-failed',
+    marker: 'background-task-failed',
+    emitter: 'claude-transcript-session-source',
+  },
+  {
+    namespace: CLAUDE_TRANSCRIPT_NAMESPACE,
+    type: 'background-task-stopped',
+    marker: 'background-task-stopped',
+    emitter: 'claude-transcript-session-source',
+  },
+  {
+    namespace: CLAUDE_TRANSCRIPT_NAMESPACE,
+    type: 'background-task-update',
+    marker: 'background-task-update',
+    emitter: 'claude-transcript-session-source',
   },
 ] as const satisfies readonly ExtensionTranscriptMarkerSource[];
 

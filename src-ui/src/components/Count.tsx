@@ -12,19 +12,25 @@ export function Count({
   value,
   attention = false,
   quiet = false,
+  tone,
   className,
+  'aria-hidden': ariaHidden,
 }: {
   value: number | string;
   attention?: boolean;
   quiet?: boolean;
+  tone?: 'danger' | 'warning';
   className?: string;
+  'aria-hidden'?: boolean;
 }) {
   return (
     <span
+      aria-hidden={ariaHidden}
       className={[
         'count-pill',
         attention && 'count-pill--attention',
         quiet && !attention && 'count-pill--quiet',
+        tone && `count-pill--${tone}`,
         className,
       ]
         .filter(Boolean)

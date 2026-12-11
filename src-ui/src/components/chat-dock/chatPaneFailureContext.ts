@@ -18,14 +18,14 @@ import type { WorkspacePaneFailureContext } from '../../workspace-panes/Workspac
  * conversation id is captured here, so if another chat is opened elsewhere
  * while the failure is on screen, Close only ever closes the one that failed.
  */
-export function ambientChatPaneFailureContext():
-  | WorkspacePaneFailureContext
-  | undefined {
+export function ambientChatPaneFailureContext(
+  onMinimize: () => void,
+): WorkspacePaneFailureContext | undefined {
   const navigation = navigationStore.getSnapshot();
   const failedChat = navigation.activeChat;
   const dismiss = {
     label: 'Minimize',
-    onDismiss: () => navigationStore.setDockState(false, false),
+    onDismiss: onMinimize,
   };
   if (!failedChat) return { dismiss };
   const open = Object.entries(activeChatsStore.getSnapshot()).find(

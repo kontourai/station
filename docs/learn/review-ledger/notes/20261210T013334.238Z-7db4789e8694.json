@@ -1,0 +1,7 @@
+{
+  "revision": "cab3f7f2f6f6b1e15c0ea1ff884ee66ad3d83995",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"#6116 review: the edit adds per-Station chats and place on switch (and the onActiveConnectionSelected prop for connect.md); citing pages' summaries and links remain accurate.","inputs":["docs/design/notification-delivery.md"]}
+  ]
+}

@@ -6,6 +6,7 @@ import {
   stationJson,
   test,
 } from './helpers/peer-chat-stations';
+import { FIRST_RENDER_TIMEOUT_MS } from './helpers/region-placement';
 
 test.setTimeout(600_000);
 
@@ -179,22 +180,26 @@ test('owner Device chats through a real Station delegation and keeps target refu
   streams[4]!.stream.text('The uncertain send ran exactly once.');
   streams[4]!.stream.finish();
   await page.reload();
-  const pendingMessages = page.getByRole('region', {
+  await page
+    .getByRole('button', { name: 'Queue · 1 pending', exact: true })
+    .click();
+  const queue = page.getByRole('dialog', { name: 'Queue', exact: true });
+  const pendingMessages = queue.getByRole('region', {
     name: 'Pending messages',
     exact: true,
   });
-  await pendingMessages
-    .getByRole('button', {
-      name: '1 pending message, needs review',
+  await expect(
+    pendingMessages.getByText('A pending message needs review', {
       exact: true,
-    })
-    .click();
+    }),
+  ).toBeAttached();
   await pendingMessages
     .getByRole('button', { name: 'Check', exact: true })
     .click();
   await expect(
     page.getByRole('button', { name: 'Check', exact: true }),
   ).toHaveCount(0);
+  await queue.getByRole('button', { name: 'Close queue', exact: true }).click();
   await page.evaluate(() =>
     window.stationConnectionFaults.disconnectObservation(false),
   );
@@ -235,6 +240,9 @@ test('owner Device chats through a real Station delegation and keeps target refu
     { enabled: true },
   );
   await page.reload();
+  await expect(
+    page.getByRole('button', { name: 'Send', exact: true }),
+  ).toBeEnabled({ timeout: FIRST_RENDER_TIMEOUT_MS });
   await expect(composer).toBeEditable();
   // Narrow the actual receiver grant, keeping its read authority for definite refusal.
   await stationJson(

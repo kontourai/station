@@ -202,6 +202,7 @@
   --st-meta: calc(12px * var(--st-font-scale));
   /* The uppercase label above a live list. */
   --st-label: calc(11px * var(--st-font-scale));
+  --st-chip-label-min: 11px;
   /* Chat answers and the composer's text box read at a size above the body. */
   --st-prose: calc(14px * var(--st-font-scale));
   /* The smallest size a phone text field may use without the browser
@@ -226,6 +227,7 @@
   --st-control-h: 32px; /* buttons, inputs, selects, segmented controls */
   --st-control-h-sm: 26px; /* an action inside a row */
   --st-chip-h: 22px;
+  --st-picker-h: 28px; /* the picker chip in a composer or toolbar */
   /* The touch floor. Density never changes it. */
   --st-touch: 44px;
 
@@ -254,6 +256,15 @@
   --st-text: var(--k-text);
   --st-text-muted: var(--k-text-muted);
   --st-text-faint: var(--k-text-faint);
+  /* The overlay surface: a menu, a popover, a dialog or a toast. The panel in
+     a light scheme, one step up (the raised panel) in a dark one. */
+  --st-overlay: var(--k-panel);
+  /* The text on a tone's soft fill (a callout's title and body). The soft fill
+     darkens a low-contrast theme's page (Tokyo Night day), where its own text
+     is 5.1:1 on the page and fails on the fill, so the text is pulled toward
+     the scheme's own text colour. color-theme-contrast.test.ts rates it on
+     every soft fill over the page, the panel and the raised panel. */
+  --st-on-soft: color-mix(in srgb, var(--k-text) 50%, CanvasText);
 
   /* The accent has four jobs: the one primary button, keyboard focus, the
      selected indicator and links. It reads the kit's action role, so a colour
@@ -302,12 +313,14 @@
   --st-neutral-soft: color-mix(in oklab, var(--k-neutral) 13%, transparent);
   --st-neutral-line: var(--k-line-strong);
 
-  /* Elevation: flat in the page, one lift, one overlay. */
+  /* Elevation: one lift and one overlay, with an upward cast for a docked sheet. */
   --st-elev-1: 0 1px 2px rgba(0, 0, 0, 0.08);
   --st-elev-2: var(--k-elevation-overlay);
+  --st-elev-sheet: 0 -12px 36px rgba(0, 0, 0, 0.28);
 }
 
 [data-theme="dark"] {
+  --st-overlay: var(--k-panel-raised);
   --st-selected: color-mix(in oklab, var(--st-accent) 14%, transparent);
   --st-elev-1: 0 1px 2px rgba(0, 0, 0, 0.5);
 }

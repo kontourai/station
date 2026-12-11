@@ -1,0 +1,11 @@
+{
+  "revision": "4f714348c6e54d69e59fe89783fe3709d6d98a00",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed unknown-child ownership, the explicit release confirmation, and the dock record path. The fixture exposes a zero-height record scroll area at the default phone and desktop dock sizes. Issue #6114 tracks the four existing browser cases. The focus tests and an expanded-dock probe still reach the confirmation.","inputs":["tests/owned-work-custody.spec.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed unknown-child ownership, the explicit release confirmation, and the dock record path. The fixture exposes a zero-height record scroll area at the default phone and desktop dock sizes. Issue #6114 tracks the four existing browser cases. The focus tests and an expanded-dock probe still reach the confirmation.","inputs":["tests/owned-work-custody.spec.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed unknown-child ownership, the explicit release confirmation, and the dock record path. The fixture exposes a zero-height record scroll area at the default phone and desktop dock sizes. Issue #6114 tracks the four existing browser cases. The focus tests and an expanded-dock probe still reach the confirmation.","inputs":["tests/owned-work-custody.spec.ts"]}
+  ]
+}

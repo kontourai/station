@@ -51,6 +51,7 @@ import {
   type ProjectLayoutRefusalBody,
 } from '../../routes/projects/project-layout-admission.js';
 import { withPersonalLayoutOperation } from './personal-layout-operation.js';
+import { PLUGIN_PANE_APP_CONFIG_KEY } from './plugin-pane-app-boards.js';
 
 /**
  * The exact storage surface this service reads — narrower than
@@ -94,6 +95,12 @@ export interface OwnedLayoutStore {
     layoutSlug: string,
     update: (current: LayoutConfig | undefined) => LayoutConfig,
   ): Promise<LayoutConfig>;
+  /** #5463: the order a person put their apps in. Absent: listed by slug. */
+  readOwnedLayoutOrder?(owner: LayoutOwner): string[];
+  writeOwnedLayoutOrder?(
+    owner: LayoutOwner,
+    slugs: readonly string[],
+  ): Promise<void>;
 }
 
 /**
@@ -149,10 +156,10 @@ export class ProjectLayoutRefusedError extends Error {
 
 /** Reserved dashboard fields are authored through the revisioned Board boundary. */
 export class PersonalBoardMoveConflict extends Error {
-  constructor() {
-    super(
-      'The personal Board and Project copy have changed since the move began. Both copies were retained; inspect them before moving again.',
-    );
+  constructor(
+    message = 'The personal Board and Project copy have changed since the move began. Both copies were retained. Inspect them before moving again.',
+  ) {
+    super(message);
   }
 }
 
@@ -163,6 +170,30 @@ export class PersonalBoardAuthoringRequired extends Error {
 }
 
 /** A Board the caller asked to create under a slug it already owns. */
+/** #5463: an order that names an app twice, or one the person does not hold. */
+export class PersonalLayoutOrderError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PersonalLayoutOrderError';
+  }
+}
+
+/** Items in `order`'s order, then the rest in their own order. */
+function orderBySlugs(
+  items: LayoutMetadata[],
+  order: readonly string[],
+): LayoutMetadata[] {
+  const rank = new Map(order.map((slug, index) => [slug, index]));
+  return items
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => {
+      const ra = rank.get(a.item.slug) ?? order.length + a.index;
+      const rb = rank.get(b.item.slug) ?? order.length + b.index;
+      return ra - rb;
+    })
+    .map(({ item }) => item);
+}
+
 export class PersonalLayoutConflictError extends Error {
   readonly code = 'PERSONAL_LAYOUT_EXISTS';
   constructor(layoutSlug: string) {
@@ -282,8 +313,12 @@ export class PersonalLayoutService {
           ...content
         } = source;
         const now = this.#now();
+        const copy = structuredClone(content);
+        // A copy is the person's own Board, not one Add to my apps made, so
+        // removing the plugin never takes it away (#6086).
+        delete copy.config[PLUGIN_PANE_APP_CONFIG_KEY];
         return {
-          ...structuredClone(content),
+          ...copy,
           owner,
           ...(input.subject ? { subject: input.subject } : {}),
           id: this.#newId(),
@@ -296,8 +331,39 @@ export class PersonalLayoutService {
     );
   }
 
+  /**
+   * The owner's layouts: a person's in the order they put them (#5463), then
+   * any they have not ordered, by slug.
+   */
   list(owner: LayoutOwner): LayoutMetadata[] {
-    return this.#store.listOwnedLayouts(owner);
+    const items = this.#store.listOwnedLayouts(owner);
+    const order = this.#store.readOwnedLayoutOrder?.(owner) ?? [];
+    if (order.length === 0) return items;
+    return orderBySlugs(items, order);
+  }
+
+  /**
+   * Stores the order a person put their apps in (#5463). Every slug must be
+   * one the person holds, named once; the answer is the full list in its new
+   * order, which puts any layout the request did not name after those it did.
+   */
+  async reorder(
+    owner: LayoutOwner,
+    slugs: readonly string[],
+  ): Promise<LayoutMetadata[]> {
+    const write = this.#store.writeOwnedLayoutOrder;
+    if (owner.kind !== 'principal' || !write)
+      throw new PersonalLayoutOrderError('Only a person orders their own apps');
+    if (new Set(slugs).size !== slugs.length)
+      throw new PersonalLayoutOrderError('An app is named twice');
+    const held = new Set(
+      this.#store.listOwnedLayouts(owner).map((item) => item.slug),
+    );
+    const unknown = slugs.find((slug) => !held.has(slug));
+    if (unknown !== undefined)
+      throw new PersonalLayoutOrderError(`No app named ${unknown}`);
+    await write.call(this.#store, owner, slugs);
+    return this.list(owner);
   }
 
   /**
@@ -444,12 +510,9 @@ export class PersonalLayoutService {
    * `list` prefer a project copy would mean reading every project's layout
    * directory on every personal list — and the whole point of the storage
    * split (#2060) is that a Board cannot appear in a project route, and a
-   * project layout cannot appear in a personal one, by construction. Instead
-   * the window is closed by REPEATING the promote: a second call finds the
-   * project copy already there, recognizes it as this Board's own lineage
-   * (same immutable `id`), and completes the interrupted delete. A promote
-   * is therefore idempotent for its own interrupted run, and still a 409 for
-   * a genuine name collision with somebody else's project Layout.
+   * project layout cannot appear in a personal one, by construction.
+   * Repeating the move finds the project copy by its immutable ID, even if
+   * it needed a different slug, and completes the delete if the copies agree.
    *
    * ## Id lineage
    *
@@ -477,6 +540,27 @@ export class PersonalLayoutService {
         'Apply or dismiss the Board proposal before moving it to a Project.',
       );
     const projectOwner: LayoutOwner = { kind: 'project', projectSlug };
+    const project = this.#store.getProject(projectSlug);
+    const layouts = this.#store.listOwnedLayouts(projectOwner);
+    const copies = layouts.filter((layout) => layout.id === board.id);
+    if (copies.length > 1)
+      throw new PersonalBoardMoveConflict(
+        'The Project has multiple copies of this Board. Inspect them before moving again.',
+      );
+    const publishedSlug = copies[0]?.slug;
+    let destinationSlug = publishedSlug ?? layoutSlug;
+    if (publishedSlug === undefined) {
+      const occupied = new Set(
+        layouts.map((layout) => layout.slug.toLowerCase()),
+      );
+      for (
+        let suffix = 2;
+        occupied.has(destinationSlug.toLowerCase());
+        suffix += 1
+      ) {
+        destinationSlug = `${layoutSlug}-${suffix}`;
+      }
+    }
     // `owner` is DROPPED rather than set to a project owner: a project record
     // persists `projectSlug` and nothing else (`normalizeProjectLayoutRecord`),
     // so writing both would be the contradiction `layoutOwner` refuses.
@@ -484,6 +568,7 @@ export class PersonalLayoutService {
     const candidate: LayoutConfig = {
       ...withoutOwner,
       projectSlug,
+      slug: destinationSlug,
       updatedAt: this.#now(),
     };
 
@@ -496,12 +581,6 @@ export class PersonalLayoutService {
     // calls, so the equality is derived rather than asserted — and it runs
     // before any write, so a refused promote leaves the Board exactly where it
     // was.
-    //
-    // `getProject` throws `FileStorageNotFoundError` for an unknown slug,
-    // which the route already answers as the project routes' own 404. That is
-    // also why there is no separate existence check: the read the admission
-    // needs IS the existence check.
-    const project = this.#store.getProject(projectSlug);
     const admission = admitProjectLayoutWrite({
       project,
       layout: candidate,
@@ -516,36 +595,41 @@ export class PersonalLayoutService {
     if (!admission.ok) throw new ProjectLayoutRefusedError(admission.body);
     const promoted = admission.persisted;
 
-    try {
-      await this.#store.createOwnedLayout(projectOwner, promoted);
-    } catch (error) {
-      if (!(error instanceof FileStorageConflictError)) throw error;
-      // Occupied — OR a lost CAS race. `FileStorageConflictError` covers both
-      // ("Layout 'x' already exists" and "Project changed before the Layout
-      // could be created"), so the occupant read is what tells them apart,
-      // and a read that finds NOTHING means it was the race. Rethrowing the
-      // original there is what keeps a racing caller a 409 instead of the
-      // 404 `Project not found` the route maps `FileStorageNotFoundError` to
-      // — which would report a missing project for one that exists.
-      let occupant: LayoutConfig;
+    let published: LayoutConfig | undefined;
+    if (publishedSlug !== undefined) {
       try {
-        occupant = this.#store.getOwnedLayout(projectOwner, layoutSlug);
-      } catch (readError) {
-        if (readError instanceof FileStorageNotFoundError) throw error;
-        throw readError;
+        published = this.#store.getOwnedLayout(projectOwner, publishedSlug);
+      } catch (error) {
+        if (error instanceof FileStorageNotFoundError)
+          throw new FileStorageConflictError(
+            'The Project copy changed during the move.',
+          );
+        throw error;
       }
-      // Occupied by something else. Not this Board's interrupted promote, so
-      // the name genuinely collides and nothing moves.
-      if (occupant.id !== board.id) throw error;
-      const { updatedAt: _occupantTime, ...occupantContent } = occupant;
+    } else {
+      try {
+        await this.#store.createOwnedLayout(projectOwner, promoted);
+      } catch (error) {
+        if (!(error instanceof FileStorageConflictError)) throw error;
+        // An occupied address and a lost Project revision both return 409.
+        // Only a matching published Board can complete the personal delete.
+        try {
+          published = this.#store.getOwnedLayout(projectOwner, destinationSlug);
+        } catch (readError) {
+          if (readError instanceof FileStorageNotFoundError) throw error;
+          throw readError;
+        }
+        if (published.id !== board.id) throw error;
+      }
+    }
+    if (published !== undefined) {
+      const { updatedAt: _publishedTime, ...publishedContent } = published;
       const { updatedAt: _candidateTime, ...candidateContent } = promoted;
-      if (!isDeepStrictEqual(occupantContent, candidateContent))
+      if (!isDeepStrictEqual(publishedContent, candidateContent))
         throw new PersonalBoardMoveConflict();
-      await this.#completeMove(owner, layoutSlug);
-      return occupant;
     }
     await this.#completeMove(owner, layoutSlug);
-    return promoted;
+    return published ?? promoted;
   }
 
   /**

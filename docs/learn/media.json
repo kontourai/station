@@ -4,12 +4,12 @@
     {
       "path": "docs/learn/media/project-with-task.png",
       "kind": "image",
-      "digest": "96ed08bbc062d90bd46cca90dfecb0b61164656cf753781781906fb942004548",
+      "digest": "2656b05c26270500ca9f4ce69e357b3700c11fb4cafec834da6c3a2a9e352769",
       "alt": "A Project Tasks view with one saved Task in Backlog.",
       "caption": "A saved Task in the Project backlog.",
       "scenario": "Create durable work",
-      "evidence": "Actual isolated production server/UI built from clean 5bd968d773dafdec23f9bd7223b1505c11d435c3. Sample Project and Task created through shipped HTTP APIs; browser selected Backlog. Screenshot inspected at 1440px, dark theme; a separate 390px check had no horizontal overflow. No Agent dispatched for this sample. Other sidebar entries are synthetic isolated-home fixtures. This frame proves the pictured saved Task and navigation only; no provider, native, hosted or release qualification.",
-      "capturedRevision": "5bd968d773dafdec23f9bd7223b1505c11d435c3",
+      "evidence": "Isolated built Station server and UI. Created the sample Project and Task through the shipped HTTP APIs, opened Tasks, expanded Backlog and observed the stored Task. Captured at 1440px in dark theme. Used a synthetic Station name and substituted the account display name in the browser status response. This frame records saved work and navigation. Dispatch and external providers were outside the capture.",
+      "capturedRevision": "1ccb28c8e27632b52a3a98fc0be8fd6e06916c93",
       "documents": [
         "docs/guides/starter-work.md",
         "docs/learn/walkthroughs.md",
@@ -49,12 +49,12 @@
     {
       "path": "docs/learn/media/inspect-request.png",
       "kind": "image",
-      "digest": "389dbc299fc8f8e384fc666d4f6c3672e754181f5b0e794840211746d9c28cc7",
+      "digest": "f30a8263d3898f2dfe5bb41129f64f79e16ce1d96ec52373892863e7825d6e79",
       "alt": "A request inspector shows the tool scope and Approve once and Deny controls.",
       "caption": "Inspect a request before answering it.",
       "scenario": "Notifications \u2192 Inspect request",
-      "evidence": "Actual UI, request routes and event store with a controlled provider and sample display name. No decision or external effect in this capture. Historical navigation chrome: captured before the Quiet tree workspace map. This illustrates the stated central feature, not current sidebar/header appearance. Background bulk-dismiss wording predates the current eligible-items labels; this is historical request-inspection illustration, not proof of current bulk-dismiss wording or behavior.",
-      "capturedRevision": "e50107efd7a687b41e383d5503f576bd4651d1e0",
+      "evidence": "Isolated built Station UI with real Hono, OrchestrationService and SQLite behind a controlled fixture. Opened the fixture request through Notifications and checked Deny, Approve once and Close. Used a synthetic Station name and substituted the account display name in the browser status response. The capture stops before any decision.",
+      "capturedRevision": "1ccb28c8e27632b52a3a98fc0be8fd6e06916c93",
       "documents": [
         "docs/guides/starter-work.md",
         "docs/learn/walkthroughs.md",
@@ -64,12 +64,12 @@
     {
       "path": "docs/learn/media/inspect-request.webm",
       "kind": "video",
-      "digest": "68ed6d502d61927620ae4a11318850468067d16adc236e8e7a4e7105c9b97147",
+      "digest": "bdf4dbecd307362832a96034579945b6577cf8bf5140051c5ae45384bf76815b",
       "alt": "Open the request inspector, expand Request identity and close it without deciding.",
       "caption": "Open Inspect request, expand Request identity, then Close. No decision is made.",
       "scenario": "Notifications \u2192 Inspect request",
-      "evidence": "14.20-second silent recording of actual request inspection, identity expansion/collapse and close; isolated Hono/OrchestrationService/SQLite request fixture, sample display name only. No approval/denial or provider effect. Actual Continue Without Setup control used before trim. Temporal trim removes initial loading; raw digest and interval retained. Historical navigation chrome: captured before the Quiet tree workspace map. This illustrates the stated central feature, not current sidebar/header appearance. Background bulk-dismiss wording predates the current eligible-items labels; this is historical request-inspection illustration, not proof of current bulk-dismiss wording or behavior.",
-      "capturedRevision": "f56c28a44bb777b192e033a82c5474ceb54482ad",
+      "evidence": "9.92-second silent Chromium recording from an isolated built Station UI and the exact-request fixture. The clip opens Notifications, inspects the fixture request, expands its identity and closes it. The fixture recorded zero effects. Used a synthetic Station name and substituted the account display name in the browser status response.",
+      "capturedRevision": "1ccb28c8e27632b52a3a98fc0be8fd6e06916c93",
       "documents": [
         "docs/user/getting-started.md",
         "docs/guides/starter-work.md"
@@ -197,12 +197,12 @@
     {
       "path": "docs/learn/media/operator-s3-paired-before-sign-in.png",
       "kind": "image",
-      "digest": "89ff71514d79206632a3dff8560371f70939b3a4fce641caedfbded3a3ec7eff",
+      "digest": "b047098949d6bfd1390a5c9649943cad41bee8b5e5097eaa0658ec2d0208902e",
       "alt": "A paired browser offers operator sign-in without disclosing the device inventory.",
       "caption": "A paired browser offers operator sign-in without disclosing the device inventory.",
       "scenario": "Operator passkey sign-in and read-only paired-device inventory (#3257 S3)",
-      "evidence": "EXECUTED: inspected this unedited 390px Chromium capture at source 1e508a83804b819edac6fcfe5034a4979e1f851b. Actual PairedDevicesPanel and app CSS in a fixture shell; real pairing, host CLI enrollment confirmation, consent listener, private registry and HTTP admission; Chromium virtual authenticator. Browser B received browser A operator cookie and the binding refusal returned 403 without disclosing inventory. Pre-sign-in and copied-cookie refusals now intentionally show the same operator sign-in guidance. No deployed Station, real DNS, physical/synced/hybrid authenticator, native, hosted or production qualification.",
-      "capturedRevision": "1e508a83804b819edac6fcfe5034a4979e1f851b",
+      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
+      "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
       "documents": [
         "docs/guides/operator-passkeys.md"
       ]
@@ -210,12 +210,12 @@
     {
       "path": "docs/learn/media/operator-s3-consent-sign-in.png",
       "kind": "image",
-      "digest": "f79d73e1f320b2e8d76ed07b52547f7f8bec271f872834daa9b6f9b93d875c67",
+      "digest": "4292e35e4df6eddddf6a46bc989366d625a90050c27e7db1663462511b575981",
       "alt": "The separate consent origin offers a passkey sign-in prompt.",
       "caption": "The separate consent origin offers a passkey sign-in prompt.",
       "scenario": "Operator passkey sign-in and read-only paired-device inventory (#3257 S3)",
-      "evidence": "EXECUTED: inspected this unedited 390px Chromium capture at source 1e508a83804b819edac6fcfe5034a4979e1f851b. Actual PairedDevicesPanel and app CSS in a fixture shell; real pairing, host CLI enrollment confirmation, consent listener, private registry and HTTP admission; Chromium virtual authenticator. Browser B received browser A operator cookie and the binding refusal returned 403 without disclosing inventory. Pre-sign-in and copied-cookie refusals now intentionally show the same operator sign-in guidance. No deployed Station, real DNS, physical/synced/hybrid authenticator, native, hosted or production qualification.",
-      "capturedRevision": "1e508a83804b819edac6fcfe5034a4979e1f851b",
+      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
+      "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
       "documents": [
         "docs/guides/operator-passkeys.md"
       ]
@@ -223,12 +223,12 @@
     {
       "path": "docs/learn/media/operator-s3-paired-after-sign-in.png",
       "kind": "image",
-      "digest": "635e460cf7afbc2cd6a058cd135012ba542f1c92cd43e610fe42c094fd977070",
+      "digest": "775924de7c947266d7ebff3e892b39b1916256e448545485a7dd639c67409044",
       "alt": "A signed-in paired browser lists both devices with disabled access-change controls.",
       "caption": "A signed-in paired browser lists both devices with disabled access-change controls.",
       "scenario": "Operator passkey sign-in and read-only paired-device inventory (#3257 S3)",
-      "evidence": "EXECUTED: inspected this unedited 390px Chromium capture at source 1e508a83804b819edac6fcfe5034a4979e1f851b. Actual PairedDevicesPanel and app CSS in a fixture shell; real pairing, host CLI enrollment confirmation, consent listener, private registry and HTTP admission; Chromium virtual authenticator. Browser B received browser A operator cookie and the binding refusal returned 403 without disclosing inventory. Pre-sign-in and copied-cookie refusals now intentionally show the same operator sign-in guidance. No deployed Station, real DNS, physical/synced/hybrid authenticator, native, hosted or production qualification.",
-      "capturedRevision": "1e508a83804b819edac6fcfe5034a4979e1f851b",
+      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
+      "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
       "documents": [
         "docs/guides/operator-passkeys.md"
       ]
@@ -236,12 +236,12 @@
     {
       "path": "docs/learn/media/operator-s3-other-browser-refused.png",
       "kind": "image",
-      "digest": "89ff71514d79206632a3dff8560371f70939b3a4fce641caedfbded3a3ec7eff",
+      "digest": "b047098949d6bfd1390a5c9649943cad41bee8b5e5097eaa0658ec2d0208902e",
       "alt": "A different paired browser refuses the operator cookie copied from the signed-in browser.",
       "caption": "A different paired browser refuses the operator cookie copied from the signed-in browser.",
       "scenario": "Operator passkey sign-in and read-only paired-device inventory (#3257 S3)",
-      "evidence": "EXECUTED: inspected this unedited 390px Chromium capture at source 1e508a83804b819edac6fcfe5034a4979e1f851b. Actual PairedDevicesPanel and app CSS in a fixture shell; real pairing, host CLI enrollment confirmation, consent listener, private registry and HTTP admission; Chromium virtual authenticator. Browser B received browser A operator cookie and the binding refusal returned 403 without disclosing inventory. Pre-sign-in and copied-cookie refusals now intentionally show the same operator sign-in guidance. No deployed Station, real DNS, physical/synced/hybrid authenticator, native, hosted or production qualification.",
-      "capturedRevision": "1e508a83804b819edac6fcfe5034a4979e1f851b",
+      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
+      "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
       "documents": [
         "docs/guides/operator-passkeys.md"
       ]
@@ -249,12 +249,12 @@
     {
       "path": "docs/learn/media/operator-s4-before-sign-in.png",
       "kind": "image",
-      "digest": "1ca05464c64570402123e93021303b2c30c8024a9a1b458e0c0b423ffcf53352",
+      "digest": "b047098949d6bfd1390a5c9649943cad41bee8b5e5097eaa0658ec2d0208902e",
       "alt": "A paired browser offers operator sign-in without revealing the device inventory.",
       "caption": "A paired browser offers operator sign-in without revealing the device inventory.",
       "scenario": "Per-action operator passkey step-up (#3257 S4)",
-      "evidence": "EXECUTED: inspected this unedited 390px Chromium capture at source cc7ad6868826570516991cfe157cc6f5d58b8bc1. Actual PairedDevicesPanel and app CSS in a fixture shell, real pairing flow and private Station home, host CLI enrollment confirmation and independent device-access read-back, consent-origin WebAuthn review, virtual authenticator UV success and disabled-UV refusal, copied-cookie isolation and host Device revocation. No real DNS, physical/synced/hybrid authenticator, native, hosted, release or production qualification.",
-      "capturedRevision": "cc7ad6868826570516991cfe157cc6f5d58b8bc1",
+      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
+      "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
       "documents": [
         "docs/guides/operator-passkeys.md"
       ]
@@ -262,12 +262,12 @@
     {
       "path": "docs/learn/media/operator-s4-after-sign-in.png",
       "kind": "image",
-      "digest": "e5df96ae71e48fac9ab1559140f19e5284fcdb0c257f9c2235b221735f4a5600",
+      "digest": "775924de7c947266d7ebff3e892b39b1916256e448545485a7dd639c67409044",
       "alt": "The signed-in browser lists both Devices and offers access-change actions without a credential paste field.",
       "caption": "The signed-in browser lists both Devices and offers access-change actions without a credential paste field.",
       "scenario": "Per-action operator passkey step-up (#3257 S4)",
-      "evidence": "EXECUTED: inspected this unedited 390px Chromium capture at source cc7ad6868826570516991cfe157cc6f5d58b8bc1. Actual PairedDevicesPanel and app CSS in a fixture shell, real pairing flow and private Station home, host CLI enrollment confirmation and independent device-access read-back, consent-origin WebAuthn review, virtual authenticator UV success and disabled-UV refusal, copied-cookie isolation and host Device revocation. No real DNS, physical/synced/hybrid authenticator, native, hosted, release or production qualification.",
-      "capturedRevision": "cc7ad6868826570516991cfe157cc6f5d58b8bc1",
+      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
+      "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
       "documents": [
         "docs/guides/operator-passkeys.md"
       ]
@@ -275,12 +275,12 @@
     {
       "path": "docs/learn/media/operator-s4-step-up-review.png",
       "kind": "image",
-      "digest": "ebdccc3f869f804c04aa3b6e5b5b49497d5ea02b7f44c62971c04062ef2ddddf",
+      "digest": "994ffccc8949fa1fc2236da57e0c05aafb8328acf715372679e2552a9c62a795",
       "alt": "The separate consent origin shows the Device identity, before/after access, full-access warning and passkey confirmation.",
       "caption": "The separate consent origin shows the Device identity, before/after access, full-access warning and passkey confirmation.",
       "scenario": "Per-action operator passkey step-up (#3257 S4)",
-      "evidence": "EXECUTED: inspected this unedited 390px Chromium capture at source cc7ad6868826570516991cfe157cc6f5d58b8bc1. Actual PairedDevicesPanel and app CSS in a fixture shell, real pairing flow and private Station home, host CLI enrollment confirmation and independent device-access read-back, consent-origin WebAuthn review, virtual authenticator UV success and disabled-UV refusal, copied-cookie isolation and host Device revocation. No real DNS, physical/synced/hybrid authenticator, native, hosted, release or production qualification.",
-      "capturedRevision": "cc7ad6868826570516991cfe157cc6f5d58b8bc1",
+      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
+      "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
       "documents": [
         "docs/guides/operator-passkeys.md"
       ]
@@ -288,12 +288,12 @@
     {
       "path": "docs/learn/media/operator-s4-after-step-up.png",
       "kind": "image",
-      "digest": "12432c60ed2dc46028ecc39fe143d0358ea632377ba23050e54c3dbb5c25925b",
+      "digest": "155806297a0ec5d77076affd9ba5497d33a669425036c8d732fe16793c384498",
       "alt": "The paired-device panel reflects the completed access change after passkey confirmation and independent host CLI read-back.",
       "caption": "The paired-device panel reflects the completed access change after passkey confirmation and independent host CLI read-back.",
       "scenario": "Per-action operator passkey step-up (#3257 S4)",
-      "evidence": "EXECUTED: inspected this unedited 390px Chromium capture at source cc7ad6868826570516991cfe157cc6f5d58b8bc1. Actual PairedDevicesPanel and app CSS in a fixture shell, real pairing flow and private Station home, host CLI enrollment confirmation and independent device-access read-back, consent-origin WebAuthn review, virtual authenticator UV success and disabled-UV refusal, copied-cookie isolation and host Device revocation. No real DNS, physical/synced/hybrid authenticator, native, hosted, release or production qualification.",
-      "capturedRevision": "cc7ad6868826570516991cfe157cc6f5d58b8bc1",
+      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
+      "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
       "documents": [
         "docs/guides/operator-passkeys.md"
       ]
@@ -301,12 +301,12 @@
     {
       "path": "docs/learn/media/operator-s4-step-up-cancelled.png",
       "kind": "image",
-      "digest": "6849486e3354ebdbfda271d542e102d768d8d639ccbcd63936420e1df3f08d73",
+      "digest": "5a443337c95851835b49b7893a444af66e8a12d398196f1989df0cae6378cc08",
       "alt": "Cancelled device revocation review with outcome text and no action buttons.",
       "caption": "Cancel ends the review without applying the requested change. The action buttons are hidden.",
       "scenario": "Per-action operator passkey step-up cancellation (#3257 S4)",
-      "evidence": "EXECUTED: inspected this unedited 390px Chromium capture from clean 9f5e350a4d2f9566f0572f55642a724fa9d4f4d6. Real pairing and consent listener in a private Station home, actual PairedDevicesPanel and app CSS in a fixture shell. Server denial and independent host inventory read-back verified; no action buttons or full-access warning appear on this cancelled revoke. A virtual authenticator qualifies the browser fixture only; no physical, synced, hybrid, native, hosted or production claim.",
-      "capturedRevision": "9f5e350a4d2f9566f0572f55642a724fa9d4f4d6",
+      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
+      "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
       "documents": [
         "docs/guides/operator-passkeys.md"
       ]
@@ -314,12 +314,12 @@
     {
       "path": "docs/learn/media/outside-agent-r2b-approve.png",
       "kind": "image",
-      "digest": "7fde864d1173c22198084197270dcc0bf5a755faec02f0d11fe37d5bc8f3a130",
+      "digest": "e6b4ede851f52c8b79bf74a245470f264ee84b953908ecf9f5fb19f6839f43c2",
       "alt": "Outside-client approve passkey review",
       "caption": "Outside-client approve passkey review in the isolated R2b review fixture; compiled release refusal remains.",
       "scenario": "R2b outside-client passkey review (#4115)",
-      "evidence": "EXECUTED: unedited collaborative Chromium snapshot of actual consent registrar HTML from private-store fixture source 7c31a9fda8b3b5b9ad4687ee28444c0e417ca540; opened and visually inspected in round 2. Exact Project lookalike Alpha workspace (alpha) has its real slug beta in a separate labelled item; change also separates Before Project and Before Project slug. Narrow pages have scrollWidth = innerWidth = 390 and 44px controls. Approval warning says completes sign-in. No browser assertion, real OAuth login, physical passkey, hosted, native, release or production qualification.",
-      "capturedRevision": "7c31a9fda8b3b5b9ad4687ee28444c0e417ca540",
+      "evidence": "Chromium recapture of the actual consent registrar HTML returned by the isolated R2b fixture. Requests used synthetic clients and private temporary stores. The 390px and 1280px render checks confirmed the review fits the viewport and carries outside-client action controls. This is render evidence. The fixture did not submit a browser assertion or complete an OAuth login.",
+      "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
       "documents": [
         "docs/design/outside-agent-mcp-r2b-evidence.md"
       ]
@@ -327,12 +327,12 @@
     {
       "path": "docs/learn/media/outside-agent-r2b-deny.png",
       "kind": "image",
-      "digest": "21c4c32c3405d85b04d428e2a3478bc5d243c3c4dc95b5c5e5ff478e80ec3191",
+      "digest": "553f4e308d0c025a6610be0156eb834bade51d7abef7d40c94bf9f90ea9e9fdc",
       "alt": "Outside-client deny passkey review",
       "caption": "Outside-client deny passkey review in the isolated R2b review fixture; compiled release refusal remains.",
       "scenario": "R2b outside-client passkey review (#4115)",
-      "evidence": "EXECUTED: unedited Chromium rendering of actual consent review HTML from private-store fixture source cc7823687711769bc4c2efbd7f77409d6ac090ef; opened and visually inspected after round 1 fixes. Comparison code, separate warnings and human Project names checked; 390px pages have no horizontal overflow. Software WebAuthn and domain effects are separate test evidence. No browser assertion, real OAuth login, physical passkey, hosted, native, release or production qualification.",
-      "capturedRevision": "cc7823687711769bc4c2efbd7f77409d6ac090ef",
+      "evidence": "Chromium recapture of the actual consent registrar HTML returned by the isolated R2b fixture. Requests used synthetic clients and private temporary stores. The 390px and 1280px render checks confirmed the review fits the viewport and carries outside-client action controls. This is render evidence. The fixture did not submit a browser assertion or complete an OAuth login.",
+      "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
       "documents": [
         "docs/design/outside-agent-mcp-r2b-evidence.md"
       ]
@@ -340,12 +340,12 @@
     {
       "path": "docs/learn/media/outside-agent-r2b-revoke.png",
       "kind": "image",
-      "digest": "9665edc2fb4218bdd1801bfff124db2402bc1fc5e85c244adc7155e1e63ae920",
+      "digest": "54650365f74f2ebaf4e69d53b637bcea5e5cda8c64c4106ab321de2ba93cc0fa",
       "alt": "Outside-client revoke passkey review",
       "caption": "Outside-client revoke passkey review in the isolated R2b review fixture; compiled release refusal remains.",
       "scenario": "R2b outside-client passkey review (#4115)",
-      "evidence": "EXECUTED: unedited Chromium rendering of actual consent review HTML from private-store fixture source cc7823687711769bc4c2efbd7f77409d6ac090ef; opened and visually inspected after round 1 fixes. Comparison code, separate warnings and human Project names checked; 390px pages have no horizontal overflow. Software WebAuthn and domain effects are separate test evidence. No browser assertion, real OAuth login, physical passkey, hosted, native, release or production qualification.",
-      "capturedRevision": "cc7823687711769bc4c2efbd7f77409d6ac090ef",
+      "evidence": "Chromium recapture of the actual consent registrar HTML returned by the isolated R2b fixture. Requests used synthetic clients and private temporary stores. The 390px and 1280px render checks confirmed the review fits the viewport and carries outside-client action controls. This is render evidence. The fixture did not submit a browser assertion or complete an OAuth login.",
+      "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
       "documents": [
         "docs/design/outside-agent-mcp-r2b-evidence.md"
       ]
@@ -353,12 +353,12 @@
     {
       "path": "docs/learn/media/outside-agent-r2b-change.png",
       "kind": "image",
-      "digest": "f8c8546875787ca5b73902e1010e9e17b602a9bdd2b37d2dceabd9ceaa473f75",
+      "digest": "4a8c28df5e51a0681c8478487b9904afc688636751e0f13f0a203b6967de875b",
       "alt": "Outside-client change passkey review",
       "caption": "Outside-client change passkey review in the isolated R2b review fixture; compiled release refusal remains.",
       "scenario": "R2b outside-client passkey review (#4115)",
-      "evidence": "EXECUTED: unedited collaborative Chromium snapshot of actual consent registrar HTML from private-store fixture source 7c31a9fda8b3b5b9ad4687ee28444c0e417ca540; opened and visually inspected in round 2. Exact Project lookalike Alpha workspace (alpha) has its real slug beta in a separate labelled item; change also separates Before Project and Before Project slug. Narrow pages have scrollWidth = innerWidth = 390 and 44px controls. Approval warning says completes sign-in. No browser assertion, real OAuth login, physical passkey, hosted, native, release or production qualification.",
-      "capturedRevision": "7c31a9fda8b3b5b9ad4687ee28444c0e417ca540",
+      "evidence": "Chromium recapture of the actual consent registrar HTML returned by the isolated R2b fixture. Requests used synthetic clients and private temporary stores. The 390px and 1280px render checks confirmed the review fits the viewport and carries outside-client action controls. This is render evidence. The fixture did not submit a browser assertion or complete an OAuth login.",
+      "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
       "documents": [
         "docs/design/outside-agent-mcp-r2b-evidence.md"
       ]
@@ -366,12 +366,12 @@
     {
       "path": "docs/learn/media/outside-agent-r2b-redirect-add.png",
       "kind": "image",
-      "digest": "d66e18d256718e3e1d5366fa7865ea46e6705b5fc949aeb9f7dc2305d71d98d2",
+      "digest": "5ca37f8736be46113ab69fe846968e0d8c6c7f2ef4b18a3fd816f3bb2876d053",
       "alt": "Outside-client redirect add passkey review",
       "caption": "Outside-client redirect add passkey review in the isolated R2b review fixture; compiled release refusal remains.",
       "scenario": "R2b outside-client passkey review (#4115)",
-      "evidence": "EXECUTED: unedited Chromium rendering of actual consent review HTML from private-store fixture source cc7823687711769bc4c2efbd7f77409d6ac090ef; opened and visually inspected after round 1 fixes. Comparison code, separate warnings and human Project names checked; 390px pages have no horizontal overflow. Software WebAuthn and domain effects are separate test evidence. No browser assertion, real OAuth login, physical passkey, hosted, native, release or production qualification.",
-      "capturedRevision": "cc7823687711769bc4c2efbd7f77409d6ac090ef",
+      "evidence": "Chromium recapture of the actual consent registrar HTML returned by the isolated R2b fixture. Requests used synthetic clients and private temporary stores. The 390px and 1280px render checks confirmed the review fits the viewport and carries outside-client action controls. This is render evidence. The fixture did not submit a browser assertion or complete an OAuth login.",
+      "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
       "documents": [
         "docs/design/outside-agent-mcp-r2b-evidence.md"
       ]
@@ -379,12 +379,12 @@
     {
       "path": "docs/learn/media/outside-agent-r2b-redirect-remove.png",
       "kind": "image",
-      "digest": "5d2ba674f1552c5176053c0b305c478207f6b10582a9c4b2a6ec80d03abb9558",
+      "digest": "dc2091a7030baf1088449556b85d5a37dc40d29ed18aac480274e5b95fbac3dc",
       "alt": "Outside-client redirect remove passkey review",
       "caption": "Outside-client redirect remove passkey review in the isolated R2b review fixture; compiled release refusal remains.",
       "scenario": "R2b outside-client passkey review (#4115)",
-      "evidence": "EXECUTED: unedited Chromium rendering of actual consent review HTML from private-store fixture source cc7823687711769bc4c2efbd7f77409d6ac090ef; opened and visually inspected after round 1 fixes. Comparison code, separate warnings and human Project names checked; 390px pages have no horizontal overflow. Software WebAuthn and domain effects are separate test evidence. No browser assertion, real OAuth login, physical passkey, hosted, native, release or production qualification.",
-      "capturedRevision": "cc7823687711769bc4c2efbd7f77409d6ac090ef",
+      "evidence": "Chromium recapture of the actual consent registrar HTML returned by the isolated R2b fixture. Requests used synthetic clients and private temporary stores. The 390px and 1280px render checks confirmed the review fits the viewport and carries outside-client action controls. This is render evidence. The fixture did not submit a browser assertion or complete an OAuth login.",
+      "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
       "documents": [
         "docs/design/outside-agent-mcp-r2b-evidence.md"
       ]
@@ -392,12 +392,12 @@
     {
       "path": "docs/learn/media/outside-agent-r2b-cors-add.png",
       "kind": "image",
-      "digest": "f09020f321c3336ac033dd8e182dccd395adda9fdc108bb683d3cc9659c2aa9b",
+      "digest": "16f91b4b576b46d177b02a594c8c96a486212f1bcd8b1da8fae57fdd7c02e301",
       "alt": "Outside-client cors add passkey review",
       "caption": "Outside-client cors add passkey review in the isolated R2b review fixture; compiled release refusal remains.",
       "scenario": "R2b outside-client passkey review (#4115)",
-      "evidence": "EXECUTED: unedited Chromium rendering of actual consent review HTML from private-store fixture source cc7823687711769bc4c2efbd7f77409d6ac090ef; opened and visually inspected after round 1 fixes. Comparison code, separate warnings and human Project names checked; 390px pages have no horizontal overflow. Software WebAuthn and domain effects are separate test evidence. No browser assertion, real OAuth login, physical passkey, hosted, native, release or production qualification.",
-      "capturedRevision": "cc7823687711769bc4c2efbd7f77409d6ac090ef",
+      "evidence": "Chromium recapture of the actual consent registrar HTML returned by the isolated R2b fixture. Requests used synthetic clients and private temporary stores. The 390px and 1280px render checks confirmed the review fits the viewport and carries outside-client action controls. This is render evidence. The fixture did not submit a browser assertion or complete an OAuth login.",
+      "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
       "documents": [
         "docs/design/outside-agent-mcp-r2b-evidence.md"
       ]
@@ -405,12 +405,12 @@
     {
       "path": "docs/learn/media/outside-agent-r2b-cors-remove.png",
       "kind": "image",
-      "digest": "8c37330f55347eab4ed371a644c3fd33d39e9f353282bb98db5ee1503cf41c58",
+      "digest": "bb69dc6d1d8a3487bedfb3942d035c1c95b1904524881309d5a9c68dcc7e7c25",
       "alt": "Outside-client cors remove passkey review",
       "caption": "Outside-client cors remove passkey review in the isolated R2b review fixture; compiled release refusal remains.",
       "scenario": "R2b outside-client passkey review (#4115)",
-      "evidence": "EXECUTED: unedited Chromium rendering of actual consent review HTML from private-store fixture source cc7823687711769bc4c2efbd7f77409d6ac090ef; opened and visually inspected after round 1 fixes. Comparison code, separate warnings and human Project names checked; 390px pages have no horizontal overflow. Software WebAuthn and domain effects are separate test evidence. No browser assertion, real OAuth login, physical passkey, hosted, native, release or production qualification.",
-      "capturedRevision": "cc7823687711769bc4c2efbd7f77409d6ac090ef",
+      "evidence": "Chromium recapture of the actual consent registrar HTML returned by the isolated R2b fixture. Requests used synthetic clients and private temporary stores. The 390px and 1280px render checks confirmed the review fits the viewport and carries outside-client action controls. This is render evidence. The fixture did not submit a browser assertion or complete an OAuth login.",
+      "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
       "documents": [
         "docs/design/outside-agent-mcp-r2b-evidence.md"
       ]
@@ -418,12 +418,12 @@
     {
       "path": "docs/learn/media/outside-agent-r2b-approve-desktop.png",
       "kind": "image",
-      "digest": "3e66b9dcac323bd006698c920e6de36af4c8a3d2f786644d514c1f54fdc5ff78",
+      "digest": "6d96f309a79079ec298be07a1f2de19f033537a002d5ee4684e9257ad7fa94e8",
       "alt": "Outside-client approve desktop passkey review",
       "caption": "Outside-client approve desktop passkey review in the isolated R2b review fixture; compiled release refusal remains.",
       "scenario": "R2b outside-client passkey review (#4115)",
-      "evidence": "EXECUTED: unedited collaborative Chromium snapshot of actual consent registrar HTML from private-store fixture source 7c31a9fda8b3b5b9ad4687ee28444c0e417ca540; opened and visually inspected in round 2. Exact Project lookalike Alpha workspace (alpha) has its real slug beta in a separate labelled item; change also separates Before Project and Before Project slug. Narrow pages have scrollWidth = innerWidth = 390 and 44px controls. Approval warning says completes sign-in. No browser assertion, real OAuth login, physical passkey, hosted, native, release or production qualification.",
-      "capturedRevision": "7c31a9fda8b3b5b9ad4687ee28444c0e417ca540",
+      "evidence": "Chromium recapture of the actual consent registrar HTML returned by the isolated R2b fixture. Requests used synthetic clients and private temporary stores. The 390px and 1280px render checks confirmed the review fits the viewport and carries outside-client action controls. This is render evidence. The fixture did not submit a browser assertion or complete an OAuth login.",
+      "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
       "documents": [
         "docs/design/outside-agent-mcp-r2b-evidence.md"
       ]
@@ -431,12 +431,12 @@
     {
       "path": "docs/learn/media/outside-agent-r2b-approve-loopback.png",
       "kind": "image",
-      "digest": "6dc3c51ccd8b5cbd322b2f8697dbaf6bf4cccf91133b438607870602e439ecfa",
+      "digest": "355f5d5ee0a8e055ecedf7968ac6fddf2d0f41d45254e1a14ee96069fefc3e5d",
       "alt": "Outside-client loopback approval review with an unnamed client",
       "caption": "Loopback approval with an invisible-only client name rendered as (unnamed), in the isolated R2b review fixture; compiled release refusal remains.",
       "scenario": "R2b outside-client passkey review (#4115)",
-      "evidence": "EXECUTED: unedited Chromium rendering of actual consent review HTML from private-store fixture source cc7823687711769bc4c2efbd7f77409d6ac090ef; opened and visually inspected after round 1 fixes. Comparison code, separate warnings and human Project names checked; 390px pages have no horizontal overflow. Software WebAuthn and domain effects are separate test evidence. No browser assertion, real OAuth login, physical passkey, hosted, native, release or production qualification.",
-      "capturedRevision": "cc7823687711769bc4c2efbd7f77409d6ac090ef",
+      "evidence": "Chromium recapture of the actual consent registrar HTML returned by the isolated R2b fixture. Requests used synthetic clients and private temporary stores. The 390px and 1280px render checks confirmed the review fits the viewport and carries outside-client action controls. This is render evidence. The fixture did not submit a browser assertion or complete an OAuth login.",
+      "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
       "documents": [
         "docs/design/outside-agent-mcp-r2b-evidence.md"
       ]
@@ -778,7 +778,7 @@
       "alt": "Installed server release notes in the what\u2019s new dialog.",
       "caption": "Installed server release notes in the what\u2019s new dialog.",
       "scenario": "Updates: status hierarchy and changelogs",
-      "evidence": "Current production components and styles in the controlled server-older-banner Chromium fixture, recaptured at 148f721c5cb1 (the phone sheet drag handle is now on for every dismissible phone sheet). The four learning-media tests passed in Playwright Chromium on Windows and these PNGs were inspected. GitHub responses, update state and connection identity are controlled. No horizontal overflow or page errors; history selection and keyboard focus retained. This is presentation evidence only, with no native shell, real update/restart, provider or release publication qualification. Retain until these Updates states are superseded.",
+      "evidence": "The centered release-notes panel as it was before the shared Dialog layout, in the controlled server-older-banner Chromium fixture, recaptured at 148f721c5cb1 (the phone sheet drag handle is now on for every dismissible phone sheet). The four learning-media tests passed in Playwright Chromium on Windows and these PNGs were inspected. GitHub responses, update state and connection identity are controlled. No horizontal overflow or page errors; history selection and keyboard focus retained. This is presentation evidence only, with no native shell, real update/restart, provider or release publication qualification. Retain until these Updates states are superseded.",
       "capturedRevision": "148f721c5cb17a6b5d762e75aae30482fdf2f86a",
       "documents": [
         "docs/guides/nightly.md",

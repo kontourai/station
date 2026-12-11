@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { isAbsolute, join, relative } from 'node:path';
@@ -11,10 +11,17 @@ import {
   type BoardWidget,
   type BoardWidgetSize,
   isBoardReference,
+  isMcpAppPreviewReference,
   MAX_BOARD_TABS,
   MAX_BOARD_TEXT_BYTES,
   MAX_BOARD_WIDGETS,
+  MCP_APP_PREVIEW_WIDGET_PREFIX,
+  type McpAppPreviewReference,
 } from '@kontourai/station-contracts/board';
+import {
+  type HtmlReplyReference,
+  isHtmlReplyReference,
+} from '@kontourai/station-contracts/html-reply';
 import type { UIBlock } from '@kontourai/station-contracts/ui-block';
 import { mutateJsonFile } from '../../domain/file-storage-helpers.js';
 
@@ -49,6 +56,9 @@ export class BoardWidgetNameConflictError extends Error {}
 /** Input to {@link BoardStore.pin} — the block is already host-accepted (archive#1399's pin-boundary gate runs before this store is ever called). */
 interface PinWidgetInput {
   readonly block: UIBlock;
+  readonly htmlReply?: HtmlReplyReference;
+  readonly mcpAppPreview?: McpAppPreviewReference;
+  authorize?: () => void;
   readonly name: string;
   readonly tabId?: string;
   readonly tabTitle?: string;
@@ -127,6 +137,8 @@ function validWidget(value: unknown): value is BoardWidget {
       'revision',
       'generation',
       'pinnedAt',
+      ...('htmlReply' in widget ? ['htmlReply'] : []),
+      ...('mcpAppPreview' in widget ? ['mcpAppPreview'] : []),
     ]) &&
     text(widget.id, 160) &&
     text(widget.name, MAX_BOARD_TEXT_BYTES) &&
@@ -136,12 +148,24 @@ function validWidget(value: unknown): value is BoardWidget {
     widget.position >= 0 &&
     (BOARD_WIDGET_SIZES as readonly string[]).includes(widget.size as string) &&
     looksLikeUIBlock(widget.block) &&
+    (!('htmlReply' in widget) || isHtmlReplyReference(widget.htmlReply)) &&
+    (!('mcpAppPreview' in widget) ||
+      (!('htmlReply' in widget) &&
+        isMcpAppPreviewReference(widget.mcpAppPreview) &&
+        widget.name === mcpAppPreviewWidgetName(widget.mcpAppPreview))) &&
     typeof widget.revision === 'number' &&
     Number.isInteger(widget.revision) &&
     widget.revision >= 0 &&
     text(widget.generation, 160) &&
     text(widget.pinnedAt, 64)
   );
+}
+
+export function mcpAppPreviewWidgetName(ref: McpAppPreviewReference): string {
+  const digest = createHash('sha256')
+    .update(JSON.stringify([ref.sessionId, ref.eventId]))
+    .digest('hex');
+  return `${MCP_APP_PREVIEW_WIDGET_PREFIX}${digest}`;
 }
 
 function validBoard(value: unknown, reference: BoardReference): value is Board {
@@ -163,8 +187,12 @@ function validBoard(value: unknown, reference: BoardReference): value is Board {
       board.widgets.length &&
     new Set((board.widgets as BoardWidget[]).map((w) => w.name)).size ===
       board.widgets.length &&
-    (board.widgets as BoardWidget[]).every((w) =>
-      (board.tabs as BoardTab[]).some((t) => t.id === w.tabId),
+    (board.widgets as BoardWidget[]).every(
+      (w) =>
+        (board.tabs as BoardTab[]).some((t) => t.id === w.tabId) &&
+        (!w.mcpAppPreview ||
+          reference.kind === 'task' ||
+          w.mcpAppPreview.sessionId === reference.id),
     )
   );
 }
@@ -404,12 +432,38 @@ export class BoardStore {
     if (!text(input.name, MAX_BOARD_TEXT_BYTES)) {
       throw new BoardUnavailableError('Board widget name is invalid.');
     }
+    if (
+      input.mcpAppPreview
+        ? !input.authorize
+        : input.name.startsWith(MCP_APP_PREVIEW_WIDGET_PREFIX)
+    ) {
+      throw new BoardUnavailableError(
+        'MCP App preview pins require authorization.',
+      );
+    }
     let created: BoardWidget | undefined;
     const board = await this.update(reference, (current) => {
+      input.authorize?.();
+      const existing = current.widgets.find(
+        (widget) => widget.name === input.name,
+      );
+      if (
+        (existing?.htmlReply &&
+          input.htmlReply &&
+          existing.htmlReply.pageId === input.htmlReply.pageId &&
+          existing.htmlReply.sessionId === input.htmlReply.sessionId) ||
+        (existing?.mcpAppPreview &&
+          input.mcpAppPreview &&
+          existing.mcpAppPreview.eventId === input.mcpAppPreview.eventId &&
+          existing.mcpAppPreview.sessionId === input.mcpAppPreview.sessionId)
+      ) {
+        created = existing;
+        return current;
+      }
       if (current.widgets.length >= MAX_BOARD_WIDGETS) {
         throw new BoardCapacityError('Board is at widget capacity.');
       }
-      if (current.widgets.some((w) => w.name === input.name)) {
+      if (existing) {
         throw new BoardWidgetNameConflictError(
           'Board widget name already exists.',
         );
@@ -436,6 +490,8 @@ export class BoardStore {
         position: 0,
         size: input.size ?? 'md',
         block: input.block,
+        ...(input.htmlReply ? { htmlReply: input.htmlReply } : {}),
+        ...(input.mcpAppPreview ? { mcpAppPreview: input.mcpAppPreview } : {}),
         revision: 0,
         generation: randomUUID(),
         pinnedAt: new Date().toISOString(),

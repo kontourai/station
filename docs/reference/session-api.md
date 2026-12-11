@@ -1113,8 +1113,8 @@ to keep inside the event, Station stores it out of line and the event carries
 when the tool call it gates holds spilled arguments, of their references:
 a Codex file change's diff lives only in its `tool.started`).
 `GET /api/orchestration/sessions/:threadId/requests/:requestId/content-binding`
-returns what an allow must load: the stored `request`, its `bound`
-`tool.started` events, whether the digest is `required`, and the
+returns what an allow must load: the `request` projected for the caller, its
+`bound` `tool.started` events, whether the digest is `required`, and the
 `viewedContentDigest`. A client loads every reference in them through
 `GET /api/orchestration/sessions/:threadId/content/:ref`, checks the digest
 against its own computation, and sends it. Without it the
@@ -1626,6 +1626,25 @@ skipping any record over the line limit (a pasted image can make the first
 prompt megabytes long), to reach the first one that names both the session
 and its working directory. The session's creation time is the earliest
 timestamp among those records, normally when its first prompt was queued.
+Station imports a Claude background task notice as a transcript marker
+followed by a promptless turn with `metadata.trigger: "provider"`. Claude's
+tool calls, reply and usage after the notice belong to that turn. Consecutive
+notices reuse the same provider turn while it is waiting for content. Older
+Station imports that stored a notice as prompt text show the corresponding
+marker when replayed. Stored notice origin takes precedence. For rows without
+origin or prompt provenance, replay recognizes standalone Claude notices with
+task ID, status, and summary fields, or Monitor notices with task ID, summary,
+and event fields in that order, optionally followed by Claude's notification
+guidance line. Other layouts still appear as prompt text. The stored host observation must also
+predate the first #6120 implementation because older rows carry no writer
+version and the Claude transcript date can be older than its import. An exact
+notice pasted as a prompt before that cutoff is indistinguishable from an
+actual notice. History keeps out-of-line prompts as references. For those
+rows, Station checks for a single final closing tag in SQLite and reads a
+512-character header (at most 2,048 bytes). A spilled notice whose summary
+ends beyond that header still appears as prompt text. Old imports made after
+the cutoff and notices without enough surviving markup can also show as prompt
+text.
 Leading records that name different sessions, an identity past either bound,
 or a sidechain record in a session's place refuse the file. A file's result
 is reused until it is replaced, shrinks, or, for a refusal, changes size.
@@ -2267,6 +2286,13 @@ Station decides nothing from the answer; a later `engine-mcp.status` reports
 the server's new state. A report carries `reconnect: true` only when the
 Session's engine declares a reconnect Station can send; clients offer
 Reconnect and Sign in only then.
+
+Event and input-request reads serve URL request links and `servers[].authUrl`
+only to a current caller who can answer the Session's requests. Other Session
+readers still receive the request message, requester, and purpose. This
+projection also applies to historical replay and reads through a paired Station.
+Inspection of an open URL request returns `linkRequest` with the same
+projection.
 
 ### Engine continuity and rewind (`/sessions/:threadId/continuity`, `/rewind`)
 

@@ -15,7 +15,7 @@ import {
   worktreeConflictPreventedTotal,
   worktreeProvisionTotal,
 } from '../../../telemetry/metrics.js';
-import { execGitSync, spawnGit } from '../../../utils/git-exec.js';
+import { execGitSync } from '../../../utils/git-exec.js';
 import {
   type LiveRepository,
   RepositoryConfigRefusedError,
@@ -23,6 +23,7 @@ import {
 import {
   assertWorktreeMetadataSessionBinding,
   type GitCommandRunner,
+  SpawnGitCommandRunner,
   terminalWorktreeStateForExit,
   WorktreeProvisioningService,
   WorktreeRepositoryConfigError,
@@ -45,30 +46,8 @@ function git(cwd: string, args: string[]) {
   }) as string;
 }
 
-const runRealGit: GitCommandRunner['run'] = (args, options) =>
-  new Promise((resolve, reject) => {
-    const child = spawnGit(args, {
-      cwd: options?.cwd,
-      env: options?.env,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    let stdout = '';
-    let stderr = '';
-    child.stdout?.setEncoding('utf8');
-    child.stdout?.on('data', (chunk: string) => {
-      stdout += chunk;
-    });
-    child.stderr?.setEncoding('utf8');
-    child.stderr?.on('data', (chunk: string) => {
-      stderr += chunk;
-    });
-    child.on('error', reject);
-    child.on('close', (code) =>
-      (options?.allowCodes ?? [0]).includes(code ?? 1)
-        ? resolve({ stdout, stderr, code: code ?? 1 })
-        : reject(new Error(`git ${args.join(' ')}: ${stderr}`)),
-    );
-  });
+const realGit = new SpawnGitCommandRunner();
+const runRealGit = realGit.run.bind(realGit);
 
 function createRepo() {
   const dir = mkdtempSync(join(tmpdir(), 'station-worktree-test-'));
@@ -449,10 +428,16 @@ describe('WorktreeProvisioningService', () => {
       expect(readFileSync(join(metadata!.path, 'README.md'), 'utf8')).toBe(
         '# test\n',
       );
-      await service.cleanup({
-        metadata: metadata!,
-        terminalState: 'completed',
-      });
+      await expect(
+        service.cleanup({
+          metadata: metadata!,
+          terminalState: 'completed',
+        }),
+      ).resolves.toBe('removed');
+      expect(existsSync(metadata!.path)).toBe(false);
+      expect(git(repoPath, ['branch', '--list', metadata!.branch]).trim()).toBe(
+        '',
+      );
     },
   );
 
@@ -593,44 +578,55 @@ describe('WorktreeProvisioningService', () => {
     expect(git(repoPath, ['status', '--porcelain'])).toBe(status);
   });
 
-  test('a resumed unstarted Session can adopt its clean registered checkout', async () => {
-    const repoPath = createRepo();
-    const worktreeBaseDir = join(
-      repoPath,
-      '..',
-      `${basename(repoPath)}-crash-adoption`,
-    );
-    tmpRoots.push(worktreeBaseDir);
-    const service = new WorktreeProvisioningService();
-    const request = {
-      repoPath,
-      threadId: 'reserved-session',
-      providerKind: 'codex' as const,
-      isolation: { mode: 'worktree' as const, policy: { worktreeBaseDir } },
-    };
-    const original = await service.provision(request);
-    if (!original) throw new Error('Expected a reserved worktree');
-    const branches = git(repoPath, ['branch', '--list']);
+  test.each(['external drive', 'initializing'])(
+    'a resumed unstarted Session adopts its intact checkout locked for %s',
+    async (reason) => {
+      const repoPath = createRepo();
+      const worktreeBaseDir = join(
+        repoPath,
+        '..',
+        `${basename(repoPath)}-crash-adoption`,
+      );
+      tmpRoots.push(worktreeBaseDir);
+      const service = new WorktreeProvisioningService();
+      const request = {
+        repoPath,
+        threadId: 'reserved-session',
+        providerKind: 'codex' as const,
+        isolation: { mode: 'worktree' as const, policy: { worktreeBaseDir } },
+      };
+      const original = await service.provision(request);
+      if (!original) throw new Error('Expected a reserved worktree');
+      const branches = git(repoPath, ['branch', '--list']);
+      const gitDir = git(original.path, [
+        'rev-parse',
+        '--absolute-git-dir',
+      ]).trim();
+      git(repoPath, ['worktree', 'lock', '--reason', reason, original.path]);
+      const lock = join(gitDir, 'locked');
+      const before = readFileSync(lock);
 
-    await expect(service.provision(request)).rejects.toThrow(
-      'Worktree branch already exists',
-    );
-    const adopted = await service.provision({
-      ...request,
-      adoptUnstartedWorktree: true,
-    });
-    expect(adopted).toMatchObject({
-      path: original.path,
-      branch: original.branch,
-      baseCommit: git(repoPath, ['rev-parse', 'HEAD']).trim(),
-    });
-    expect(git(repoPath, ['branch', '--list'])).toBe(branches);
-    writeFileSync(join(original.path, 'operator-edit'), 'retain this');
-    await expect(
-      service.provision({ ...request, adoptUnstartedWorktree: true }),
-    ).rejects.toThrow('cannot be safely adopted');
-    expect(existsSync(join(original.path, 'operator-edit'))).toBe(true);
-  });
+      await expect(service.provision(request)).rejects.toThrow(
+        'Worktree branch already exists',
+      );
+      const adopted = service.provision({
+        ...request,
+        adoptUnstartedWorktree: true,
+      });
+      await expect(adopted).resolves.toMatchObject({
+        path: original.path,
+        branch: original.branch,
+        baseCommit: git(repoPath, ['rev-parse', 'HEAD']).trim(),
+      });
+      expect(git(repoPath, ['branch', '--list'])).toBe(branches);
+      expect(readFileSync(lock)).toEqual(before);
+      writeFileSync(join(original.path, 'operator-edit'), 'retain this');
+      await expect(
+        service.provision({ ...request, adoptUnstartedWorktree: true }),
+      ).rejects.toThrow('cannot be safely adopted');
+      expect(existsSync(join(original.path, 'operator-edit'))).toBe(true);
+    },
+  );
 
   test('a failed abort cleanup keeps the cancellation reason and attaches the cleanup failure', async () => {
     const repoPath = createRepo();

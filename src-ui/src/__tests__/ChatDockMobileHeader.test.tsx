@@ -147,6 +147,7 @@ function renderHeader(
     reportedStart?: string;
     /** Side chats preview: the chat this side chat was asked from. */
     sideChatParent?: { title: string; onOpen: () => void };
+    sentFromApp?: string;
   } = {},
 ) {
   const onClear = overrides.onClear ?? vi.fn<() => void>();
@@ -168,6 +169,7 @@ function renderHeader(
       }
     >
       <ChatDockMobileHeader
+        sentFromApp={overrides.sentFromApp}
         inboxActive={overrides.inboxActive}
         hasConversation={overrides.hasConversation}
         extentToggle={overrides.extentToggle}
@@ -410,7 +412,7 @@ describe('mobile conversation focus', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Chat actions' }));
       const failure = await screen.findByRole('alert');
       expect(failure.getAttribute('data-lazy-surface')).toBe('chat-actions');
-      expect(failure.textContent).toContain('Unable to load Chat actions.');
+      expect(failure.textContent).toContain("Couldn't load Chat actions.");
       actionSheetFailure.active = false;
       fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
       expect(
@@ -422,7 +424,7 @@ describe('mobile conversation focus', () => {
     }
   });
 
-  test('the sheet carries the panel toggles the composer menu no longer holds', async () => {
+  test('the sheet passes its persistent opener to active work panels', async () => {
     const onFiles = vi.fn();
     renderHeader({
       panelActions: [
@@ -450,8 +452,10 @@ describe('mobile conversation focus', () => {
         .getByRole('menuitemcheckbox', { name: 'Task context' })
         .getAttribute('aria-checked'),
     ).toBe('false');
+    const opener = screen.getByRole('button', { name: 'Chat actions' });
     fireEvent.click(files);
     expect(onFiles).toHaveBeenCalledOnce();
+    expect(onFiles).toHaveBeenCalledWith(opener);
   });
 
   test('keeps New chat callable from the actions sheet', async () => {
@@ -516,6 +520,19 @@ describe('mobile conversation focus', () => {
 });
 
 /** #928 C2b retires occupant switching; primary context actions remain direct. */
+describe('a chat sent from an app (#5463)', () => {
+  test('the phone header says which app sent it', () => {
+    renderHeader({ sentFromApp: 'Enterprise' });
+    expect(
+      document.querySelector('.chat-dock__mobile-eyebrow')?.textContent,
+    ).toContain('Sent from Enterprise');
+  });
+  test('a chat started anywhere else carries no such label', () => {
+    renderHeader();
+    expect(screen.queryByText(/Sent from/)).toBeNull();
+  });
+});
+
 describe('the mobile dock bar control set (#928 C2b)', () => {
   test('an open bar exposes navigation, primary context actions, and secondary actions', () => {
     renderHeader();
@@ -614,7 +631,7 @@ describe('the ⋯ sheet’s Conversation stats row', () => {
   beforeEach(() => {
     statsRead.contextWindowPercentage = undefined;
   });
-  test('names the context share and opens the stats panel', async () => {
+  test('names the context share and opens Usage', async () => {
     const onOpen = vi.fn<() => void>();
     renderHeader({
       conversationStats: {
@@ -624,7 +641,7 @@ describe('the ⋯ sheet’s Conversation stats row', () => {
     });
     await openActions();
     const row = await screen.findByRole('menuitem', {
-      name: 'Conversation stats — Context 19% used',
+      name: 'Usage — Context 19% used',
     });
     expect(row.getAttribute('aria-haspopup')).toBe('dialog');
     fireEvent.click(row);
@@ -637,24 +654,20 @@ describe('the ⋯ sheet’s Conversation stats row', () => {
     await openActions();
     expect(
       await screen.findByRole('menuitem', {
-        name: 'Conversation stats — Context 42% used',
+        name: 'Usage — Context 42% used',
       }),
     ).toBeTruthy();
   });
   test('reads plainly while the share is unknown', async () => {
     renderHeader({ conversationStats: { onOpen: vi.fn() } });
     await openActions();
-    expect(
-      await screen.findByRole('menuitem', { name: 'Conversation stats' }),
-    ).toBeTruthy();
+    expect(await screen.findByRole('menuitem', { name: 'Usage' })).toBeTruthy();
   });
   test('offers no row where the composer shows no meter', async () => {
     renderHeader();
     await openActions();
     await screen.findByRole('menuitem', { name: 'Chat settings' });
-    expect(
-      screen.queryByRole('menuitem', { name: /^Conversation stats/ }),
-    ).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /^Usage/ })).toBeNull();
   });
 });
 

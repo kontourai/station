@@ -1,0 +1,7 @@
+{
+  "revision": "b90a4c1b7f37a901a6c2df0b663802df7a3e1a68",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reviewed the merged Settings sections for Standing Agents and Updates. Runtime and the inspector retain restricted home-chat approvals, paused routines, and preview checks before queued turns start. The Updates panel still groups built-in server status with the desktop row and uses shared release notes, with a separate section for independently updated servers. Standing Agents route and UI tests and UpdatesControl passed.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

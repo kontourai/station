@@ -196,9 +196,7 @@ describe('MessageBubble turn provenance (station#1410, #2211)', () => {
     });
 
     expect(screen.getByRole('button', { name: 'Copy answer' })).toBeTruthy();
-    expect(
-      screen.queryByRole('button', { name: /Share this answer/ }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: /Share answer/ })).toBeNull();
     // No inline provenance disclosure in the footer any more.
     expect(screen.queryByRole('button', { name: 'Provenance' })).toBeNull();
 
@@ -232,7 +230,7 @@ describe('MessageBubble turn provenance (station#1410, #2211)', () => {
     await screen.findByLabelText('Answer provenance for turn turn-7');
     expect(
       await screen.findByRole('button', {
-        name: 'Share this answer (turn turn-7)',
+        name: 'Share answer (turn turn-7)',
       }),
     ).toBeTruthy();
     expect(document.querySelector('.turn-footer [disabled]')).toBeNull();
@@ -245,9 +243,7 @@ describe('MessageBubble turn provenance (station#1410, #2211)', () => {
       provenance: { envelopeVersion: 99 },
     });
 
-    expect(
-      screen.queryByRole('button', { name: /Share this answer/ }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: /Share answer/ })).toBeNull();
   });
 
   it('hides the trace link unless developer tools are on, and shows it when they are', async () => {

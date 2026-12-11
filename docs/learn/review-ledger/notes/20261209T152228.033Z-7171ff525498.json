@@ -1,0 +1,7 @@
+{
+  "revision": "80cb28c249178e958980831aa1bdb873bbf09da5",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Checked the new removal paragraph and Discover opens-as sentence against RemovePluginModal, DiscoverView/usePluginManagementViewModel callers, the from-plugin-pane boards/remove routes and deriveRegistryAppFacts; project layout preservation unchanged.","inputs":["docs/guides/plugins.md","packages/contracts/src/catalog.ts","src-ui/src/views/plugin-management/PluginModalStack.tsx","src-ui/src/views/plugin-management/__tests__/PluginModalStack.test.tsx"]}
+  ]
+}

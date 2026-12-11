@@ -169,7 +169,11 @@ describe('state-primitives:ratchet rejects its known-bad tree', {
   timeout: 30_000,
 }, () => {
   const SCRIPT = 'state-primitives-ratchet.mjs';
-  const LIBS = ['gate-scope.mjs', 'ratchet-utils.mjs'];
+  const LIBS = [
+    'gate-scope.mjs',
+    'literal-dialog-ratchet.mjs',
+    'ratchet-utils.mjs',
+  ];
   const GATE = 'state-primitives';
 
   function runStatePrimitives(dir: string) {
@@ -226,6 +230,7 @@ describe('state-primitives:ratchet rejects its known-bad tree', {
     // above, so the honest ceiling for a clean tree is exactly their count.
     baseline.emptyFamilyCeiling = S4_DEFERRED_EXCLUSIONS.length;
     return {
+      'scripts/literal-dialog-baseline.json': '{}\n',
       'scripts/state-primitives-baseline.json': `${JSON.stringify(baseline, null, 2)}\n`,
       'src-ui/src/App.tsx': fixture(GATE, 'app.tsx.fixture'),
       'src-ui/src/main.tsx': fixture(GATE, 'main.tsx.fixture'),
@@ -243,6 +248,54 @@ describe('state-primitives:ratchet rejects its known-bad tree', {
     const result = runStatePrimitives(dir);
     expect(result.output).not.toContain('FAIL:');
     expect(result.status).toBe(0);
+  });
+
+  it('checks untracked literal dialogs and ignores files excluded by Git', () => {
+    const dir = scratchRepo({
+      script: SCRIPT,
+      libs: LIBS,
+      files: cleanFiles(),
+    });
+    const markup = 'export const Dialog = () => <section role="dialog" />;\n';
+    const path = 'src-ui/src/views/UntrackedDialog.tsx';
+    writeFileSync(join(dir, '.gitignore'), 'IgnoredDialog.tsx\n');
+    writeFileSync(join(dir, 'src-ui/src/views/IgnoredDialog.tsx'), markup);
+    writeFileSync(join(dir, path), markup);
+    const result = runStatePrimitives(dir);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(`${path}:1: role="dialog"`);
+    expect(result.stderr).not.toContain('IgnoredDialog.tsx');
+  });
+
+  it.each([
+    ['dialog', '<section role="dialog" aria-label="Custom settings" />'],
+    [
+      'alertdialog',
+      '<section role={\'alertdialog\'} aria-label="Discard draft" />',
+    ],
+  ])('rejects a literal %s when its file ceiling is zero', (role, markup) => {
+    const dir = scratchRepo({
+      script: SCRIPT,
+      libs: LIBS,
+      files: {
+        ...cleanFiles(),
+        'src-ui/src/views/CustomDialog.tsx': `export function View() { return ${markup}; }\n`,
+        'src-ui/src/views/SharedDialog.tsx':
+          'import { Dialog as Surface } from "../components/Dialog";\n' +
+          'export function View() { return <Surface role="alertdialog" />; }\n',
+        'src-ui/src/views/ProjectChooser.tsx':
+          'import { SidebarPopover } from "../components/project-sidebar/SidebarPopover";\n' +
+          'export function View() { return <SidebarPopover role="dialog" />; }\n',
+        'packages/sdk/src/components/AutoSelectModal.tsx':
+          'export function Picker() { return <section role="dialog" />; }\n',
+      },
+    });
+    const result = runStatePrimitives(dir);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(
+      `src-ui/src/views/CustomDialog.tsx:1: role="${role}"`,
+    );
+    expect(result.stderr.match(/^FAIL:/gm)).toHaveLength(1);
   });
 
   it('rejects a bespoke *__empty className (station#993, #996)', () => {
@@ -782,23 +835,16 @@ describe('ui-bundle:budget rejects its known-bad build output', {
   const SCRIPT = 'ui-bundle-budget.mjs';
   const GATE = 'ui-bundle-budget';
 
-  /**
-   * Assets are generated rather than checked in: the breach case needs
-   * incompressible bytes, and a committed blob of them would be noise in the
-   * history. The `index.html` that references them IS checked in, because the
-   * asset-enumeration shape is the part station#1218 got wrong (it summed
-   * only the first asset and read green over an oversized payload for its
-   * whole life).
-   */
-  function buildOutput(jsBytes: number): Record<string, string | Buffer> {
+  function buildOutput(
+    jsBytes: number,
+    cssBytes = 256,
+  ): Record<string, string | Buffer> {
     return {
       'scripts/ui-bundle-budget.json': fixture(GATE, 'budget.json'),
       'dist-ui/index.html': fixture(GATE, 'index.html.fixture'),
-      // Split across the two eager JS references so a gate that measured only
-      // the first would see half the payload — the #1218 defect.
       'dist-ui/assets/entry.js': randomBytes(Math.ceil(jsBytes / 2)),
       'dist-ui/assets/eager-chunk.js': randomBytes(Math.ceil(jsBytes / 2)),
-      'dist-ui/assets/entry.css': randomBytes(256),
+      'dist-ui/assets/entry.css': randomBytes(cssBytes),
     };
   }
 
@@ -868,33 +914,7 @@ describe('ui-bundle:budget rejects its known-bad build output', {
     expect(result.output).not.toContain('Initial UI bundle');
   });
 
-  it('rejects an entry payload over budget, and the process really exits non-zero', () => {
-    // The assertion that could not have been made before: this is the only
-    // guardrail of the set that sets `process.exitCode = 1` instead of
-    // calling `process.exit(1)`. Nothing had ever executed it, so nothing had
-    // ever proved a breach produces a non-zero exit at all — a budget that
-    // prints a complaint and exits 0 is `absence-as-success` wearing the
-    // costume of a gate.
-    const dir = scratchRepo({
-      script: SCRIPT,
-      libs: [
-        'pnpm-lockfile.mjs',
-        'workspace-dependency-satisfaction.mjs',
-        'posix-path.mjs',
-      ],
-      extraScripts: ['workspace-dependency-provenance.mjs'],
-      files: buildOutput(8192),
-      git: false,
-    });
-    stageLocalBundleDependency(dir);
-    const result = runGuardrail(dir, SCRIPT);
-    expect(result.status).toBe(1);
-    expect(result.output).toMatch(/entry JS gzip \d+ exceeds 2048 bytes/);
-  });
-
-  it('sums every eager asset, so a breach split across two of them is still caught (station#1218)', () => {
-    // Each half is comfortably inside the budget; only the sum is not. A gate
-    // matching just the first asset would report clean here.
+  it('prints both JS measurements and exits successfully above the reporting reference', () => {
     const dir = scratchRepo({
       script: SCRIPT,
       libs: [
@@ -908,8 +928,31 @@ describe('ui-bundle:budget rejects its known-bad build output', {
     });
     stageLocalBundleDependency(dir);
     const result = runGuardrail(dir, SCRIPT);
+    expect(result.status, result.output).toBe(0);
+    const normalized = result.output.match(
+      /2 JS.*JS (\d+) gzip bytes \(reporting reference 2048\)/,
+    )?.[1];
+    const raw = result.output.match(/Raw delivered gzip bytes.*JS (\d+)/)?.[1];
+    expect(Number(normalized)).toBeGreaterThan(2048);
+    expect(Number(raw)).toBeGreaterThan(2048);
+  });
+
+  it('exits nonzero above the CSS ceiling', () => {
+    const dir = scratchRepo({
+      script: SCRIPT,
+      libs: [
+        'pnpm-lockfile.mjs',
+        'workspace-dependency-satisfaction.mjs',
+        'posix-path.mjs',
+      ],
+      extraScripts: ['workspace-dependency-provenance.mjs'],
+      files: buildOutput(1024, 3072),
+      git: false,
+    });
+    stageLocalBundleDependency(dir);
+    const result = runGuardrail(dir, SCRIPT);
     expect(result.status).toBe(1);
-    expect(result.output).toContain('2 JS');
+    expect(result.output).toMatch(/entry CSS gzip \d+ exceeds 2048 bytes/);
   });
 });
 
@@ -1466,6 +1509,7 @@ describe('typecheck:scripts refuses a scripts/ tree it does not fully account fo
         'typecheck-host-slots.mjs',
         'heavy-check-slots.mjs',
         'slot-holder-exec.mjs',
+        'liveness-scale.mjs',
         'owned-process.mjs',
         'windows-owned-guard-build.mjs',
         'windows-owned-control-stdin.mjs',

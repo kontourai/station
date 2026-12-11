@@ -79,6 +79,10 @@ export type ScheduledTurnTerminal =
 
 export interface ScheduledConversationRunsPorts {
   submit: StationFramedTurnSubmit;
+  prepareRoutine?(
+    input: ScheduledConversationRunInput,
+    key: string,
+  ): { key: string; prompt: string };
   /** The reserved conversation has a durable execution lineage. */
   conversationExists?(conversationId: string): boolean;
   /** The inbox entry under a key, as `ThreadInboxDelivery.entry` shows it. */
@@ -130,7 +134,7 @@ export function automationRunMessage(input: {
 }): string {
   const since = input.lastSuccessAt
     ? `Last successful run: ${input.lastSuccessAt}. Cover what changed since then.`
-    : 'This is its first successful run, or none has succeeded yet.';
+    : 'No earlier run has succeeded.';
   return `[Station] This is a run of the automation "${input.jobLabel}". This message is from Station, not the person. ${since}\n\n${input.prompt}`;
 }
 
@@ -153,8 +157,12 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
         error:
           'This automation has no recorded creator to act as. Recreate it to run it in a conversation.',
       };
-    const clientTurnId = automationRunClientTurnId(input.runId);
-    const message = automationRunMessage(input);
+    const key = automationRunClientTurnId(input.runId);
+    const routine = this.ports.prepareRoutine?.(input, key);
+    const clientTurnId = routine?.key ?? key;
+    const message = automationRunMessage(
+      routine ? { ...input, prompt: routine.prompt } : input,
+    );
     const conversationId = input.target.conversationId;
     if (conversationId === undefined) {
       if (input.target.kind !== 'dedicated')

@@ -34,9 +34,14 @@ vi.mock('../../../contexts/AgentsContext', () => ({
   useAgent: () => agent,
   useAgentsLoaded: () => true,
 }));
+const hostAuthority = vi.hoisted(() => ({
+  current: undefined as
+    | { apiBase: string; authorityKey: string; isCurrent: () => boolean }
+    | undefined,
+}));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://source.test' }),
-  useHostRequestAuthorityScope: () => undefined,
+  useHostRequestAuthorityScope: () => hostAuthority.current,
 }));
 vi.mock('../../../contexts/ToastContext', () => ({
   useToast: () => ({ showToast: vi.fn(), dismissToast: vi.fn() }),
@@ -135,6 +140,7 @@ afterEach(() => {
   };
   for (const client of clients.splice(0)) client.clear();
   setClientCredentialResolver(undefined);
+  hostAuthority.current = undefined;
   vi.unstubAllGlobals();
   for (const id of Object.keys(activeChatsStore.getSnapshot()))
     activeChatsStore.removeChat(id);
@@ -455,6 +461,86 @@ test('the real composer applies a narrowed connection ceiling and retains its dr
   ).toEqual([]);
 });
 
+test('a trusted visual reply choice appends to this conversation’s draft and waits for Send', async () => {
+  const connection = conversationConnection('host');
+  const reference = {
+    version: 1 as const,
+    sessionId: 'tab-host',
+    pageId: '3eb7cd0b-b201-460f-9999-7f6452c78aa9',
+  };
+  setClientCredentialResolver(() => ({
+    origin: connection.requestScope.apiBase,
+    credential: 'fixture-token',
+    requestAuthority: { ...connection.requestScope, isCurrent: () => true },
+  }));
+  const request = vi.fn<typeof fetch>(async (input) => {
+    const path = new URL(String(input)).pathname;
+    if (path === `/api/html-replies/${reference.sessionId}/${reference.pageId}`)
+      return Response.json({
+        success: true,
+        interactive: true,
+        frameOrigin: 'http://sandbox.test',
+        data: {
+          ...reference,
+          reference,
+          conversationId: 'conversation-1',
+          html: '<h1>Layout</h1>',
+          height: 320,
+          choices: [{ id: 'side', label: 'Side panel' }],
+        },
+      });
+    return Response.json({
+      success: true,
+      data: path === '/api/agents' ? [agent] : [],
+    });
+  });
+  vi.stubGlobal('fetch', request);
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  clients.push(client);
+  render(
+    <QueryClientProvider client={client}>
+      <PreviewProvider>
+        <Harness
+          route="host"
+          sessionFacts={{
+            conversationId: 'conversation-1',
+            messages: [
+              {
+                id: 'visual',
+                role: 'assistant',
+                content: '',
+                timestamp: 0,
+                contentParts: [
+                  {
+                    type: 'tool-invocation',
+                    state: 'result',
+                    toolCallId: `html-reply:${reference.pageId}`,
+                    toolName: 'station-control/html_render',
+                    htmlReply: reference,
+                  },
+                ],
+              },
+            ],
+          }}
+        />
+      </PreviewProvider>
+    </QueryClientProvider>,
+  );
+  const user = userEvent.setup();
+  const composer = await screen.findByRole<HTMLTextAreaElement>('textbox');
+  await user.type(composer, 'Keep my notes.');
+  await user.click(
+    await screen.findByRole('button', { name: 'Choose Side panel' }),
+  );
+  expect(composer.value).toBe('Keep my notes.\n\nI choose Side panel (side).');
+  expect(document.activeElement).toBe(composer);
+  expect(
+    request.mock.calls.some(([, options]) => options?.method === 'POST'),
+  ).toBe(false);
+});
+
 test.each(['host', 'direct', 'relay'] as const)(
   '%s uses the shared composer, transcript and turn Stop',
   async (route) => {
@@ -674,6 +760,101 @@ test.each([
     }
   },
 );
+
+describe('the composer of a chat with a worktree record', () => {
+  test.each([
+    [
+      'discarded',
+      { state: 'settled', outcome: 'discarded' },
+      'This chat’s worktree was discarded. The chat cannot continue.',
+    ],
+    [
+      'cleanup with confirmed removal',
+      {
+        state: 'settled',
+        outcome: 'cleaned-up-without-decision',
+        evidence: { afterCleanup: { worktree: 'absent' } },
+      },
+      'This chat’s worktree is gone. The chat cannot continue.',
+    ],
+    ['pending', { state: 'pending', outcome: 'discarded' }, null],
+    ['no settlement', null, null],
+  ] as const)(
+    '%s controls whether the chat can continue',
+    async (_label, settlement, notice) => {
+      const connection = conversationConnection('host');
+      hostAuthority.current = {
+        ...connection.requestScope,
+        isCurrent: connection.isCurrent,
+      };
+      setClientCredentialResolver(() => ({
+        origin: connection.requestScope.apiBase,
+        credential: 'fixture-token',
+        requestAuthority: hostAuthority.current,
+      }));
+      const request = vi.fn<typeof fetch>(async (input) => {
+        const { pathname } = new URL(String(input));
+        if (pathname.endsWith('/worktree-settlement'))
+          return Response.json({
+            success: true,
+            data: { settlement, worktree: null },
+          });
+        if (pathname.startsWith('/api/orchestration/agent-schedule/'))
+          return Response.json({
+            success: true,
+            data: { wakeUps: [], jobProposals: [], jobs: [] },
+          });
+        if (pathname === '/api/terminal/runs')
+          return Response.json({ success: true, data: { runs: [] } });
+        return Response.json({
+          success: true,
+          data: pathname === '/api/agents' ? [agent] : [],
+        });
+      });
+      vi.stubGlobal('fetch', request);
+      const client = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      });
+      clients.push(client);
+      render(
+        <QueryClientProvider client={client}>
+          <PreviewProvider>
+            <Harness
+              route="host"
+              sessionFacts={{ conversationId: 'conversation-1' }}
+            />
+          </PreviewProvider>
+        </QueryClientProvider>,
+      );
+      await waitFor(() =>
+        expect(
+          client.getQueryState([
+            'session-worktree',
+            hostAuthority.current?.apiBase,
+            hostAuthority.current?.authorityKey,
+            'conversation-1',
+          ])?.status,
+        ).toBe('success'),
+      );
+      const composer = await screen.findByRole<HTMLTextAreaElement>('textbox');
+      if (notice) {
+        await screen.findByText(notice);
+      } else {
+        expect(screen.queryByText(/The chat cannot continue/)).toBeNull();
+        await userEvent.setup().type(composer, 'A draft');
+        expect(composer.value).toBe('A draft');
+      }
+      expect(composer.disabled).toBe(Boolean(notice));
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', { name: 'Send' })
+          .disabled,
+      ).toBe(Boolean(notice));
+      expect(
+        request.mock.calls.some(([, init]) => init?.method === 'POST'),
+      ).toBe(false);
+    },
+  );
+});
 
 describe('a conversation this person settled', () => {
   const settledAt = new Date(Date.now() - 2 * 60 * 60_000).toISOString();

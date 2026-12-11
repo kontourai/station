@@ -19,4 +19,12 @@ describe('FilteredEmpty', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }));
     expect(onClear).toHaveBeenCalledOnce();
   });
+
+  test('has no second line: the action already says to clear the filter', () => {
+    const { container } = render(
+      <FilteredEmpty query="rust" noun="chats" onClear={vi.fn()} />,
+    );
+    expect(container.querySelector('.empty__description')).toBeNull();
+    expect(container.textContent).not.toMatch(/see everything again/i);
+  });
 });

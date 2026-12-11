@@ -1,4 +1,9 @@
 import type { NavigationView } from '../types';
+import {
+  STATION_FLEET_LABEL,
+  STATION_FLEET_PATH,
+  STATION_FLEET_PREVIEW,
+} from '../views/station/station-sections';
 
 type ManagementDestinationId =
   | 'agents'
@@ -554,6 +559,16 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
     view: { type: 'station', section: 'overview' },
   },
   {
+    id: 'station-fleet',
+    route: STATION_FLEET_PATH,
+    label: () => STATION_FLEET_LABEL,
+    keywords: ['fleet', 'station', 'execution hosts'],
+    previewFlag: STATION_FLEET_PREVIEW,
+    hiddenFromNav: true,
+    palette: { order: 57 },
+    view: { type: 'station', section: 'fleet' },
+  },
+  {
     id: 'plugins',
     // The published id of the Registry, which Apps › Discover replaced.
     aliases: ['registry'],
@@ -594,6 +609,18 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
             label: `${attentionCount} need attention`,
           }
         : null,
+  },
+  {
+    id: 'standing-agents',
+    route: '/standing-agents',
+    label: () => 'Standing Agents',
+    icon: 'agents',
+    keywords: ['standing agents', 'routines', 'persistent chat'],
+    previewFlag: 'standing-agents',
+    sidebar: { order: 65 },
+    palette: { order: 68 },
+    managementViewTypes: ['standing-agents'],
+    view: { type: 'standing-agents' },
   },
   {
     id: 'schedule',

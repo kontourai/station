@@ -54,9 +54,7 @@ describe('steerRefusalMessage (station#4075 stage 2 review round 2)', () => {
       threadId: 'thread-1',
     };
     const message = steerRefusalMessage(result);
-    expect(message).toBe(
-      'Another steer is in progress — try again in a moment.',
-    );
+    expect(message).toBe('Another steer is in progress.');
     expect(message).not.toMatch(/ended/i);
   });
 

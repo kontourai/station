@@ -596,6 +596,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`ecosystem-packaging.yml`](../../.github/workflows/ecosystem-packaging.yml) | Ecosystem packaging dry-run | **PR: Ecosystem packaging** | reused by `Delivery validation`; manual dispatch. |
 | [`fresh-home-walkthrough.yml`](../../.github/workflows/fresh-home-walkthrough.yml) | Fresh-home walkthrough | **Nightly: Fresh-home walkthrough** | UTC schedule: `0 10 * * *`; manual dispatch. |
 | [`full-regression.yml`](../../.github/workflows/full-regression.yml) | Hosted full regression | **Main: Full qualification** | reused by `Main: Publish packages`, `Main: Qualification`, `PR: CI`, `Release: Publish`, `Release: Stage`. |
+| [`first-paint-aa.yml`](../../.github/workflows/first-paint-aa.yml) | Cold Home first-paint qualification | **Cold Home first-paint A/A** | Manual dispatch against a pinned main SHA. Ten independent hosted A/A comparisons. |
 | [`gallery-pr-check.yml`](../../.github/workflows/gallery-pr-check.yml) | Gallery PR check | **PR: Gallery** | PR events, capturing the head merged into the current base (capture skipped for drafts and the release PR); merge queue (capture skipped). |
 | [`install-smoke.yml`](../../.github/workflows/install-smoke.yml) | Portable Install Smoke | **PR: Install smoke** | reused by `Delivery validation`; manual dispatch. |
 | [`interactive-workspace-performance.yml`](../../.github/workflows/interactive-workspace-performance.yml) | Interactive Workspace Performance | **Tool: Interactive workspace performance** | manual dispatch. |
@@ -1248,6 +1249,46 @@ needs seconds must name the contract no cheaper layer proves; prefer splitting
 by owner boundary over widening a slow file. Weighted capacity planning and
 the resource manifest stay the scheduling authority — this disclosure is
 review evidence, not a separate budget system.
+
+### Source size ratchet
+
+Run `npm run source-size:ratchet` from the repository root. The
+pre-push static gate runs it for changes to either source tree or to the
+gate itself. `gate:ui-contracts` also runs it as part of `verify:static`.
+
+The ratchet counts physical lines in tracked JavaScript, TypeScript and
+stylesheets under `src-ui/src` and `src-server`, excluding tests, fixtures and
+generated sources. It uses the TypeScript syntax tree to measure declarations,
+methods, and callbacks, including nested functions. The default ceilings are
+1,000 lines per file and 700 per function. Larger sources have individual
+ceilings in [`source-size-baseline.json`](../../scripts/source-size-baseline.json).
+
+- **Advisory (`"enforced": false`).** Overages appear in the logs and the
+  build continues, including for PRs already armed when the ratchet lands.
+  `npm run source-size:ratchet -- --update` records current sizes, including
+  increases.
+- **Enforced (`"enforced": true`).** Overages fail the check. After shrinking
+  a large file or function, run the same update command to lower its ceiling
+  or drop its entry if it fits the default. If a necessary edit adds lines
+  to a file at its ceiling, remove or extract at least as many lines. An
+  extraction into newly written code still uses the default ceilings.
+  The gate compares proposed ceilings with the common ancestor of the branch
+  and `origin/main` once that ancestor has enforcement enabled. A
+  `Baseline` row flags a proposed ceiling above what the ancestor permits.
+  If the log says the comparison was skipped, fetch `origin/main` and
+  enough history to resolve the common ancestor.
+
+Stage file renames and moved code so Git and the scanner can see their new
+paths. A Git-detected rename carries the file ceiling over, and a uniquely
+identified function can carry its ceiling to another file when its old
+definition is removed. Run the update command to record the new paths. In
+enforced mode those moves inherit the previous ceilings.
+
+The owner enables enforcement in a follow-up PR when the queue is ready.
+Merge current `origin/main`, run the update command while still in advisory
+mode, set `"enforced": true`, and commit both changes together. Run the
+ratchet again to verify the refreshed snapshot. The advisory base allows
+that refresh, and subsequent branches inherit shrink-only ceilings.
 
 ### Pre-push orchestration transfer gate
 
@@ -3643,8 +3684,9 @@ Each allocated slice runs inside its twenty-minute completion budget and
 writes a receipt (an empty slice passes explicitly with an `empty`
 receipt); `fast-checks-statics` runs `ci:fast` with
 `STATION_CI_FAST_SCOPE=statics` plus the browser smoke, performance smoke and
-UI bundle budget, enforced by the fresh browser startup build rather than a
-second standalone UI build. `fast-checks` requires successful plan/statics jobs.
+entry CSS budget, enforced by the fresh browser startup build. The separate
+[Cold Home first paint](development.md#cold-home-first-paint) job measures
+pre-paint JavaScript on the exact merge-group pair. `fast-checks` requires successful plan/statics jobs.
 The `aggregate` command independently validates empty-plan omission or proves
 that each allocated shard ran its exact slice. Each nonempty resource group also
 compares Vitest’s reported file identities with its planned files; missing,

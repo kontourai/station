@@ -31,6 +31,7 @@ import { SkillRunModal } from '../components/modals/SkillRunModal';
 import { SplitPaneLayout } from '../components/SplitPaneLayout';
 import { CodexPromptImportDialog } from '../components/setup/CodexPromptImportDialog';
 import { ErrorState, SkeletonBlock } from '../components/state';
+import { Tag } from '../components/Tag';
 import { useAgents } from '../contexts/AgentsContext';
 import {
   useApiBase,
@@ -284,7 +285,7 @@ export function SkillsView({
       buildSkillListItems(filtered).map(({ source, ...item }) => ({
         ...item,
         section: source,
-        badge: <span className="skill-source-chip">{source}</span>,
+        badge: <Tag className="skill-source-chip">{source}</Tag>,
       })),
     [filtered],
   );
@@ -648,7 +649,7 @@ export function SkillsView({
         loading={isLoading}
         error={skillsError}
         onRetry={() => void refetchSkills()}
-        listErrorTitle="Unable to load skills"
+        listErrorTitle="Couldn't load skills"
         selectedId={splitPaneSelectedId}
         onSelect={handleSelectSkill}
         onDeselect={handleDeselectSkill}
@@ -846,7 +847,7 @@ export function SkillsView({
 
             {detailFailed ? (
               <ErrorState
-                title="Unable to load skill"
+                title="Couldn't load skill"
                 description={describeStationFailure(detailError).body}
                 action={
                   <Button size="sm" onClick={() => void refetchSkillDetail()}>

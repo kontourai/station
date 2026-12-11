@@ -1,11 +1,20 @@
+/* The desktop dock's chats panel takes programmatic focus (tabIndex -1) so it
+   is announced when it opens; it is a container, not a control, so it paints
+   no ring of its own. The controls inside keep the global keyboard ring. */
+.chat-dock-inbox:focus,
+.chat-dock-inbox:focus-visible {
+  outline: none;
+}
+
 .chat-dock-inbox {
+  position: relative;
   display: flex;
-  flex: 0 1 300px;
+  flex: 0 1 var(--chat-dock-inbox-size, 300px);
   flex-direction: column;
   --chat-dock-inbox-width: clamp(240px, 24vw, 360px);
-  width: var(--chat-dock-inbox-width);
+  width: var(--chat-dock-inbox-size, var(--chat-dock-inbox-width));
   min-width: 240px;
-  max-width: 360px;
+  max-width: var(--chat-dock-inbox-size, 360px);
   min-height: 0;
   border-right: 1px solid var(--border-primary);
   background: var(--bg-secondary);
@@ -14,6 +23,23 @@
      instead of an instant pop. Durations/easings come from the motion
      contract's tokens, never literals. */
   animation: chat-dock-inbox-enter var(--motion-base) var(--ease-standard);
+}
+
+.chat-dock-inbox__resize::before {
+  content: "";
+  position: absolute;
+  inline-size: var(--k-space-1);
+  block-size: var(--k-space-5);
+  border-radius: var(--k-radius-control);
+  background: var(--k-line-strong);
+}
+
+.chat-dock-inbox[data-compact] .chat-dock-inbox__toolbar {
+  flex-wrap: wrap;
+}
+
+.chat-dock-inbox[data-compact] .chat-dock-inbox__toolbar > .control {
+  flex-basis: 100%;
 }
 
 @keyframes chat-dock-inbox-enter {
@@ -240,8 +266,8 @@
   padding: 0 var(--k-space-1);
   border: 0;
   border-radius: var(--k-radius-pill, 999px);
-  background: var(--k-action);
-  color: var(--k-action-contrast);
+  background: var(--st-accent);
+  color: var(--st-on-accent);
   font: inherit;
   font-size: var(--k-text-sm);
   font-variant-numeric: tabular-nums;
@@ -293,6 +319,15 @@
 .chat-dock-inbox__toolbar > button {
   min-inline-size: 44px;
   min-block-size: 44px;
+}
+/* The refresh glyph has its own slot, held while idle, so the search field is
+   the same width whether the list is refreshing or not. */
+.chat-dock-inbox__toolbar > .list-refresh__status {
+  justify-content: center;
+  inline-size: var(--st-icon-sm);
+}
+.chat-dock-inbox__toolbar > .list-refresh__status:empty {
+  display: flex;
 }
 
 .chat-dock-inbox__section-header {

@@ -27,6 +27,7 @@ import React, {
   type RefObject,
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -57,6 +58,7 @@ import {
 } from '../../hooks/orchestration/queueDrain';
 import { isReplayThread } from '../../hooks/orchestration/replay/replay-registry';
 import { useACPConnections } from '../../hooks/useACPConnections';
+import { useAgentModelLabel } from '../../hooks/useAgentModelLabel';
 import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
 import type { useChatInput } from '../../hooks/useChatInput';
 import { useFeatureSettings } from '../../hooks/useFeatureSettings';
@@ -119,13 +121,13 @@ import { AutopilotPostureControl } from '../../views/settings/AutopilotGrantSett
 import { DelegationGrantPostureBadge } from '../../views/settings/DelegationGrantSettings';
 import { Button } from '../Button';
 import { ChatEmptyState } from '../chat/ChatEmptyState';
-import { ChatRunStrip } from '../chat/ChatRunStrip';
 import { durableMentionAuthority } from '../chat/composer-mentions';
 import { EphemeralMessage } from '../chat/EphemeralMessage';
 import type {
   ForkTurnSource,
   MessageResendRequest,
 } from '../chat/fork-turn-source';
+import { HtmlReplyChoiceDraftContext } from '../chat/HtmlReplyActionsContext';
 import { preloadMarkdownRenderer } from '../chat/LazyMarkdown';
 import { interruptionNoticeReason } from '../chat/message-bubble/visibleContent';
 import { outboxNeedsReview } from '../chat/pendingMessages';
@@ -148,12 +150,14 @@ import {
   resolveRetryAttachments,
   retryAttachmentsFromParts,
 } from '../chat-dock/retry-attachments';
+import { latestSideChatSource } from '../chat-dock/sideChat';
 import {
   TerminalRunNotes,
   terminalRunRefreshKey,
 } from '../chat-dock/TerminalRunNotes';
 import { UsageLimitBanner } from '../chat-dock/UsageLimitBanner';
 import { useChatStatusPill } from '../chat-dock/useChatStatusPill';
+import { useSessionWorktreeFacts } from '../chat-dock/useSessionWorktree';
 import {
   ContextPercentage,
   ConversationStats,
@@ -354,6 +358,9 @@ export interface ConversationTranscriptSnapshot {
 
 export interface ConversationBodyProps {
   transcriptSnapshotRef?: RefObject<ConversationTranscriptSnapshot | null>;
+  onLatestForkSource?: (
+    source: { chatId: string; turn: ForkTurnSource } | null,
+  ) => void;
   readerPositionProject?: string | null;
   owner?: OwnerAttribution | null;
   activeSession: ChatSession;
@@ -370,7 +377,7 @@ export interface ConversationBodyProps {
   onRetryOrchestrationSessions?: () => void;
   chatFontSize: number;
   dockHeight: number;
-  showStatsPanel: boolean;
+  showStatsPanel?: boolean;
   /** Whether the composer shows this chat's context meter. */
   showContextMeter?: boolean;
   showReasoning: boolean;
@@ -446,7 +453,7 @@ export interface ConversationBodyProps {
   onResendFromMessage?: (request: MessageResendRequest) => void;
   onComposerEnabledChange?: (element: HTMLTextAreaElement | null) => void;
   /** The host sends this draft once its uploads finish (Start's first message). */
-  sendQueuedForUploads?: boolean;
+  sendQueuedForUploads?: boolean | 'start';
   chatInput: ReturnType<typeof useChatInput>;
   setShowStatsPanel: (show: boolean) => void;
 }
@@ -652,6 +659,7 @@ function LiveConversationBody({
   activeSession,
   readerPositionProject,
   transcriptSnapshotRef,
+  onLatestForkSource,
   workingDirectory,
   activeOrchestrationSession,
   activeOrchestrationSessionRead = 'present',
@@ -755,6 +763,17 @@ function LiveConversationBody({
       ? activeSession.conversationId
       : undefined;
   const settled = useSettledConversation(settledConversationId, turnInFlight);
+  const worktreeSettlement = useSessionWorktreeFacts(settledConversationId).data
+    ?.settlement;
+  const unavailableWorktreeNotice =
+    worktreeSettlement?.state === 'settled'
+      ? worktreeSettlement.outcome === 'discarded'
+        ? 'This chat’s worktree was discarded. The chat cannot continue.'
+        : worktreeSettlement.outcome === 'cleaned-up-without-decision' &&
+            worktreeSettlement.evidence.afterCleanup?.worktree === 'absent'
+          ? 'This chat’s worktree is gone. The chat cannot continue.'
+          : undefined
+      : undefined;
   const secondaryActions =
     station && station.routeKind !== 'host' ? undefined : dockSecondaryActions;
   // Read only when it decides something: a turn is running and the draft
@@ -826,6 +845,13 @@ function LiveConversationBody({
 
   const { settings } = useFeatureSettings();
   const stt = useSTT();
+  const stopStartingDictation = useEffectEvent(() => {
+    if (stt.state === 'listening' || stt.state === 'transcribing')
+      stt.stopListening();
+  });
+  useEffect(() => {
+    if (sendQueuedForUploads === 'start') stopStartingDictation();
+  }, [sendQueuedForUploads]);
   const tts = useTTS();
   const { getComposedContext } = useMessageContextContext();
   // A reopened conversation retains the admission decision that opened this
@@ -967,13 +993,6 @@ function LiveConversationBody({
   }, [chatInput.textareaRef]);
   const streamCatchingUp = useStreamCatchingUp(apiBase);
   const chatWorkspace = useChatWorkspacePreview().enabled;
-  const showRunStrip =
-    chatWorkspace &&
-    turnInFlight &&
-    !activeSession.replay &&
-    !observationUnavailable &&
-    !resyncPending &&
-    !streamCatchingUp;
   // Live chat status shares the composer rail; replay keeps its recorded rows.
   const {
     pill: statusPill,
@@ -987,8 +1006,8 @@ function LiveConversationBody({
         : activeOrchestrationSession,
     streamStatus,
     turnLive: isTurnStreamLive(activeSession),
-    enabled: !activeSession.replay && !showRunStrip,
-    stopControl: !chatWorkspace && turnInFlight && (
+    enabled: !activeSession.replay,
+    stopControl: turnInFlight && (
       <ConversationStopControl
         onCancel={chatInput.handleCancel}
         stopPending={!!activeSession.stopPending}
@@ -1132,6 +1151,39 @@ function LiveConversationBody({
         : activeSession,
     [activeSession, transcript.enabled, displayedTranscriptMessages],
   );
+  const latestFork = useMemo(
+    () => (onLatestForkSource ? latestSideChatSource(renderedSession) : null),
+    [onLatestForkSource, renderedSession],
+  );
+  const forkTurnId = latestFork?.turnId;
+  const forkSessionId = latestFork?.sessionId;
+  const forkAgentSlug = latestFork?.agentSlug;
+  const forkProvider = latestFork?.provider;
+  const forkModel = latestFork?.model;
+  useLayoutEffect(() => {
+    onLatestForkSource?.(
+      forkTurnId && forkAgentSlug
+        ? {
+            chatId: activeSession.id,
+            turn: {
+              turnId: forkTurnId,
+              sessionId: forkSessionId,
+              agentSlug: forkAgentSlug,
+              provider: forkProvider,
+              model: forkModel,
+            },
+          }
+        : null,
+    );
+  }, [
+    onLatestForkSource,
+    activeSession.id,
+    forkTurnId,
+    forkSessionId,
+    forkAgentSlug,
+    forkProvider,
+    forkModel,
+  ]);
   /**
    * station#3213. The dock's only failure rendering was `turnHandlers.ts`'s
    * append of a LIVE `runtime.error` into the streaming bubble, so arriving
@@ -1324,17 +1376,18 @@ function LiveConversationBody({
   const inputRef = useRef(chatInput.input);
   inputRef.current = chatInput.input;
 
+  const appendVoiceTranscript = useEffectEvent((transcript: string) => {
+    if (sendQueuedForUploads === 'start') return;
+    const cur = inputRef.current;
+    chatInput.handleInputChange(cur ? `${cur} ${transcript}` : transcript);
+  });
   useEffect(() => {
-    if (stt.state === 'idle' && stt.transcript) {
-      const cur = inputRef.current;
-      chatInput.handleInputChange(
-        cur ? `${cur} ${stt.transcript}` : stt.transcript,
-      );
-    }
-  }, [stt.state, stt.transcript, chatInput.handleInputChange]);
+    if (stt.state === 'idle' && stt.transcript)
+      appendVoiceTranscript(stt.transcript);
+  }, [stt.state, stt.transcript]);
 
   useShareReceiver({
-    enabled: true,
+    enabled: sendQueuedForUploads !== 'start',
     onShare: useCallback(
       (text: string) => chatInput.handleInputChange(text),
       [chatInput],
@@ -1342,6 +1395,15 @@ function LiveConversationBody({
   });
 
   const stagedSelection = stagedAgentChange?.selection;
+  const stagedIdentity = useAgentModelLabel({
+    agent: stagedSelection?.agent.name,
+    engine:
+      stagedSelection?.executionAgent?.engineDisplayName ??
+      stagedSelection?.agent.engineDisplayName ??
+      stagedSelection?.connectionId ??
+      'Station',
+    model: stagedSelection?.modelId ?? 'Agent default',
+  });
   const handleSendWithContext = useCallback(
     (intent?: 'steer'): Promise<void> => {
       // Ambient context travels OUT-OF-BAND (#685): the server composes it into
@@ -1673,6 +1735,62 @@ function LiveConversationBody({
   );
 
   const agent = agents.find((a) => a.slug === activeSession.agentSlug);
+  const replyDraftTarget = useMemo(() => {
+    if (
+      !agent ||
+      sendQueuedForUploads === 'start' ||
+      !callerMayContinue ||
+      recoveryOpen ||
+      resolvingOpen ||
+      queueEditing ||
+      busyWaitBlocksSend ||
+      connectionRecord?.readOnly ||
+      activeSession.replay
+    )
+      return null;
+    return {
+      conversationId: activeSession.conversationId ?? activeSession.id,
+      sessionId: activeSession.currentSessionId ?? activeSession.id,
+      prefill(choice, page) {
+        if (
+          station?.isCurrent() === false ||
+          mentionRequestScope?.isCurrent() === false ||
+          (page.conversationId !==
+            (activeSession.conversationId ?? activeSession.id) &&
+            page.reference.sessionId !==
+              (activeSession.currentSessionId ?? activeSession.id)) ||
+          !chatInput.textareaRef.current
+        )
+          return false;
+        const selection = `I choose ${choice.label} (${choice.id}).`;
+        const draft = inputRef.current;
+        chatInput.handleInputChange(
+          draft ? `${draft}\n\n${selection}` : selection,
+        );
+        chatInput.textareaRef.current.focus();
+        return true;
+      },
+    } satisfies NonNullable<
+      React.ContextType<typeof HtmlReplyChoiceDraftContext>
+    >;
+  }, [
+    agent,
+    sendQueuedForUploads,
+    callerMayContinue,
+    recoveryOpen,
+    resolvingOpen,
+    queueEditing,
+    busyWaitBlocksSend,
+    connectionRecord?.readOnly,
+    activeSession.replay,
+    activeSession.conversationId,
+    activeSession.id,
+    activeSession.currentSessionId,
+    station,
+    mentionRequestScope,
+    chatInput.handleInputChange,
+    chatInput.textareaRef,
+  ]);
   const hasExecutionAlternatives = Boolean(
     onExecutionModelSelect &&
       activeSession.conversationId &&
@@ -1726,18 +1844,23 @@ function LiveConversationBody({
             }
           : model,
     );
-  const workspacePickerModels = chatWorkspace
-    ? [
-        ...availableModels.map((model) => ({
-          ...model,
-          executionAgentId: activeSession.executionAgentId,
-          available: chatInput.canModelSelect && model.available !== false,
-        })),
-        ...(executionModels?.filter(
-          (model) => model.executionAgentId !== activeSession.executionAgentId,
-        ) ?? []),
-      ]
-    : undefined;
+  const scopedPickerModels =
+    chatWorkspace || (activeSession.agentSlug && availableModels.length > 0)
+      ? [
+          ...availableModels.map((model) => ({
+            ...model,
+            executionAgentId: activeSession.executionAgentId,
+            available: chatInput.canModelSelect && model.available !== false,
+            unavailableReason: chatInput.canModelSelect
+              ? model.unavailableReason
+              : (chatInput.modelSelectionReason ?? model.unavailableReason),
+          })),
+          ...(pickerModels?.filter(
+            (model) =>
+              model.executionAgentId !== activeSession.executionAgentId,
+          ) ?? []),
+        ]
+      : undefined;
   // `chatExecutionBinding` and `chatEngineIdentity` (utils/engine.ts) own
   // which Agent runs this chat and which engine it names; the dock header
   // reads the same two rules.
@@ -1755,8 +1878,7 @@ function LiveConversationBody({
     executionBinding?.engineDisplayName ??
     engineDisplayLabel(activeSession.provider ?? '') ??
     modelProviderLabel;
-  // Undefined while the Session's engine cannot be named: the chip then reads
-  // its neutral "Engine & model" rather than a guess.
+  // When the Session's engine cannot be named, the chip uses the control name.
   const executionEngineLabel = engineIdentity.configurationNamesEngine
     ? (configuredEngineLabel ?? engineIdentity.sessionEngine)
     : engineIdentity.sessionEngine;
@@ -2158,7 +2280,7 @@ function LiveConversationBody({
         ),
       }
     : undefined;
-  return (
+  const content = (
     <SessionRewindProvider
       executionThreadId={
         activeSession.replay || connectionRecord?.readOnly
@@ -2167,12 +2289,6 @@ function LiveConversationBody({
       }
       openTurnId={activeSession.conversationActivity?.openTurn?.turnId}
     >
-      {showRunStrip && (
-        <ChatRunStrip
-          activity={activeSession.conversationActivity}
-          startedAt={activeSession.openTurnStartedAt}
-        />
-      )}
       {!activeSession.replay && (
         <CoordinatorToolsNotice
           conversationId={activeSession.conversationId ?? activeSession.id}
@@ -2335,11 +2451,9 @@ function LiveConversationBody({
               approvalsHeld: transcript.revalidating === true,
               historyLoading: transcript.loading,
               // The status pill owns turn activity for a live chat.
-              suppressActivity:
-                showRunStrip || statusInPill || Boolean(streamStatus),
-              statusShownElsewhere: showRunStrip || statusInPill,
-              // #2309: the stall notice below presents the silence (with its
-              // Stop action); the streaming row does not repeat it.
+              suppressActivity: statusInPill || Boolean(streamStatus),
+              statusShownElsewhere: statusInPill,
+              // The stall notice presents the silence.
               progressSilenceShownElsewhere: Boolean(
                 turnProgressSilence && turnInFlight,
               ),
@@ -3182,13 +3296,17 @@ function LiveConversationBody({
                 'the agent'
               }
             />
-            {'. '}
-            <ConversationStopControl
-              onCancel={chatInput.handleCancel}
-              stopPending={!!activeSession.stopPending}
-            >
-              Stop this turn
-            </ConversationStopControl>
+            {!chatWorkspace && (
+              <>
+                {'. '}
+                <ConversationStopControl
+                  onCancel={chatInput.handleCancel}
+                  stopPending={!!activeSession.stopPending}
+                >
+                  Stop this turn
+                </ConversationStopControl>
+              </>
+            )}
           </div>
         )}
       {activeSession.replay?.mode === 'timeline' ? (
@@ -3286,7 +3404,10 @@ function LiveConversationBody({
             quoteContext={chatInput.quotes}
             sessionId={activeSession.id}
             sendFailureNotice={sendFailureNotice}
-            composerNotice={settled ? SETTLED_COMPOSER_NOTICE : undefined}
+            composerNotice={
+              unavailableWorktreeNotice ??
+              (settled ? SETTLED_COMPOSER_NOTICE : undefined)
+            }
             stagedAgentNotice={
               stagedAgentChange
                 ? (() => {
@@ -3303,7 +3424,7 @@ function LiveConversationBody({
                           : checkingRestored
                             ? 'Checking Agent change…'
                             : 'Agent change unconfirmed'
-                        : `Next message: ${stagedSelection?.agent.name} · ${stagedSelection?.executionAgent?.engineDisplayName ?? stagedSelection?.agent.engineDisplayName ?? stagedSelection?.connectionId ?? 'Station'} · ${stagedSelection?.modelId ?? 'Agent default'}`,
+                        : `Next message: ${stagedIdentity.label}`,
                       onCheck:
                         stagedAgentChange.pending &&
                         !stagedAgentChange.pending.sending &&
@@ -3339,6 +3460,7 @@ function LiveConversationBody({
             onEnabledChange={onComposerEnabledChange}
             disabled={
               !agent ||
+              Boolean(unavailableWorktreeNotice) ||
               recoveryOpen ||
               resolvingOpen ||
               busyWaitBlocksSend ||
@@ -3350,10 +3472,15 @@ function LiveConversationBody({
             // no later send to draft for. Send itself stays disabled.
             allowDraftWhileDisabled={
               (busyWaitBlocksSend || resolvingOpen) &&
+              !unavailableWorktreeNotice &&
               !!agent &&
               callerMayContinue
             }
-            sendRefused={!callerMayContinue || workspaceRefusedWithoutNewChat}
+            sendRefused={
+              Boolean(unavailableWorktreeNotice) ||
+              !callerMayContinue ||
+              workspaceRefusedWithoutNewChat
+            }
             turnInFlight={turnInFlight}
             stopInActivity={stopInPill}
             busyFollowUp={busyFollowUp}
@@ -3428,8 +3555,9 @@ function LiveConversationBody({
             defaultModelSource={activeSession.defaultModelSource}
             availableModels={stagedAgentChange?.models ?? availableModels}
             pickerModels={
-              stagedAgentChange?.models ?? workspacePickerModels ?? pickerModels
+              stagedAgentChange?.models ?? scopedPickerModels ?? pickerModels
             }
+            modelFavoriteCatalog={stagedAgentChange?.models ?? executionModels}
             modelAgentControl={
               chatWorkspace && (
                 <fieldset className="chat-model-popover__agents">
@@ -3468,12 +3596,6 @@ function LiveConversationBody({
               )
             }
             onModelOpenEngines={() => navigate('/customize/engines')}
-            onModelNewChat={
-              onNewChat &&
-              (() => {
-                void onNewChat();
-              })
-            }
             currentExecutionAgentId={
               stagedAgentChange ? undefined : activeSession.executionAgentId
             }
@@ -3608,7 +3730,10 @@ function LiveConversationBody({
                 return;
               }
               if (model.executionAgentId !== activeSession.executionAgentId) {
-                if (!chatWorkspace && onExecutionModelSelect) {
+                if (
+                  onExecutionModelSelect &&
+                  (!chatWorkspace || !engineChangeBlockedReason)
+                ) {
                   chatInput.handleModelClose();
                   onExecutionModelSelect(model);
                   return;
@@ -3672,5 +3797,10 @@ function LiveConversationBody({
         </>
       )}
     </SessionRewindProvider>
+  );
+  return (
+    <HtmlReplyChoiceDraftContext.Provider value={replyDraftTarget}>
+      {content}
+    </HtmlReplyChoiceDraftContext.Provider>
   );
 }

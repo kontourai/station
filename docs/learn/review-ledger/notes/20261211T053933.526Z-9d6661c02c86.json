@@ -1,0 +1,9 @@
+{
+  "revision": "0d9ec2e7c3b7757b375e0029f2c58fb74d9ad93d",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the renamed model control in the default-Agent fixture before exercising /usage. Duplicate Agent and engine names are omitted.","inputs":["tests/default-agent-workflow.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked that the reply name gives the identity and the chosen source appears in its accessible description. Geometry assertions are retained.","inputs":["tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

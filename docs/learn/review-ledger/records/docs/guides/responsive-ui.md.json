@@ -184,7 +184,19 @@
 
     "src-ui/src/__tests__/inbox-swipe.browser.test.tsx",
 
-    "src-ui/src/__tests__/composer-sizing.browser.test.tsx"
+    "src-ui/src/__tests__/composer-sizing.browser.test.tsx",
+
+    "src-ui/src/components/AnchoredMenu.tsx",
+
+    "src-ui/src/hooks/useMenuFocus.ts",
+
+    "scripts/anchored-menu-ratchet.mjs",
+
+    "src-ui/src/__tests__/AnchoredMenu.test.tsx",
+
+    "src-ui/src/components/inbox-row/ChatRowCorners.tsx",
+
+    "src-ui/src/components/inbox-row/ChatRowDetails.tsx"
   ],
 
   "checks": [

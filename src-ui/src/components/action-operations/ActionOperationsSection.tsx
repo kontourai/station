@@ -8,6 +8,8 @@ import { useNavigation } from '../../contexts/NavigationContext';
 import { useShowSurface } from '../../contexts/useShowSurface';
 import { relativeTimeAgo } from '../../utils/relativeTime';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { ActionRow } from '../ActionRow';
+import { Button } from '../Button';
 import { SkeletonList } from '../state';
 import './ActionOperationsSection.css';
 
@@ -128,20 +130,27 @@ function Group({
                   <span role="alert">{operation.errorSummary}</span>
                 )}
               </div>
-              <div className="action-operations__actions">
-                <button type="button" onClick={() => onOpen(operation)}>
-                  {reentryLabel(operation)}
-                </button>
-                {cancellable && (
-                  <button
-                    type="button"
-                    disabled={cancelling}
-                    onClick={() => onCancel(operation)}
-                  >
-                    Cancel
-                  </button>
-                )}
-              </div>
+              <ActionRow
+                className="action-operations__actions"
+                overflowLabel={`More actions for ${operation.title}`}
+                primaryFirst
+                primary={
+                  <Button size="sm" onClick={() => onOpen(operation)}>
+                    {reentryLabel(operation)}
+                  </Button>
+                }
+                secondary={
+                  cancellable ? (
+                    <Button
+                      size="sm"
+                      disabled={cancelling}
+                      onClick={() => onCancel(operation)}
+                    >
+                      Cancel
+                    </Button>
+                  ) : undefined
+                }
+              />
             </li>
           );
         })}

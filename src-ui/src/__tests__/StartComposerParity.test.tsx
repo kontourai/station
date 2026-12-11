@@ -47,6 +47,7 @@ import {
   seedHomeStartProjectForTests,
 } from '../hooks/useStartSelection';
 import { deviceSettingsStore } from '../lib/device-settings-store';
+import { MODEL_NOT_REPORTED } from '../utils/modelCapabilities';
 
 /** jsdom runs `history.back()` as chained 0ms tasks; let queued ones land. */
 async function flushHistory() {
@@ -516,6 +517,18 @@ test('Home yields its start surface to an open dock showing a chat and restores 
 
 // #5493: an open dock with no chat in it has no composer of its own, so Home
 // keeps its start surface rather than leaving the page with none.
+test('ordinary Home and dock starts have the same model and Start controls with the preview off', () => {
+  const { dock } = renderBoth();
+  for (const root of [screen.getByTestId('home'), dock()]) {
+    const form = formOf(root);
+    const setup = within(setupOf(root));
+    expect(setup.getByRole('button', { name: /^Agent & model:/ })).toBeTruthy();
+    expect(setup.queryByRole('button', { name: 'Add model' })).toBeNull();
+    expect(form.querySelector('.start-composer__model-row')).toBeNull();
+    expect(within(form).getByRole('button', { name: /^Start$/ })).toBeTruthy();
+  }
+});
+
 test('Home keeps its start surface beside an open dock with no chat in it', () => {
   render(<HomeWithDockToggle />);
   fireEvent.click(screen.getByRole('button', { name: 'Toggle dock' }));
@@ -922,7 +935,7 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
     const ui = renderBoth();
     const dock = ui.dock();
     const model = await within(setupOf(dock)).findByRole('button', {
-      name: /^Model: Sonnet/,
+      name: 'Agent & model: Claude, Sonnet',
     });
     expect(model.getAttribute('title')).toBe(
       'The model your last chat in this project started with.',
@@ -943,7 +956,7 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
     const ui = renderBoth();
     const dock = ui.dock();
     const model = await within(setupOf(dock)).findByRole('button', {
-      name: /^Model: Opus/,
+      name: 'Agent & model: Claude, Opus',
     });
     expect(model.getAttribute('title')).toBeNull();
     expect(within(setupOf(dock)).getByText('Full access')).toBeTruthy();
@@ -982,7 +995,7 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
     const ui = renderBoth();
     const dock = ui.dock();
     const model = await within(setupOf(dock)).findByRole('button', {
-      name: /^Model: Opus/,
+      name: 'Agent & model: Claude, Opus',
     });
     expect(model.getAttribute('title')).toBe(
       'Your last model in this project (retired-model) is no longer offered, so this chat starts on the Agent default model.',
@@ -1111,7 +1124,7 @@ describe('Home and the dock start the same way', () => {
     fireEvent.click(await screen.findByRole('radio', { name: /^Ask first/ }));
     expect(
       await within(setupOf(home)).findByRole('button', {
-        name: /^Permissions: Ask\. Chosen for this chat/,
+        name: /^Permissions: Ask first\. Chosen for this chat/,
       }),
     ).toBeTruthy();
     await typeAndStart(home);
@@ -1170,7 +1183,7 @@ describe('Home and the dock start the same way', () => {
     );
     expect(
       within(setupOf(home)).getByRole('button', {
-        name: 'Model: Opus',
+        name: 'Agent & model: Claude, Opus',
       }),
     ).toBeTruthy();
     fireEvent.change(
@@ -2530,6 +2543,58 @@ test("the dock's draft reports its text as it changes, so a dismissal can return
   );
 });
 
+test('the phone project sheet traps Tab and Escape returns to the project button', async () => {
+  const { default: userEvent } = await import('@testing-library/user-event');
+  const { MOBILE_MEDIA_QUERY } = await import('../hooks/useIsMobile');
+  const matchMedia = window.matchMedia;
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: (query: string) => ({
+      ...matchMedia(query),
+      matches: query === MOBILE_MEDIA_QUERY,
+    }),
+  });
+  const onClose = vi.fn();
+  try {
+    render(
+      <AuthorityPersistenceContext.Provider
+        value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+      >
+        <NewChatModal
+          projectIconBySlug={new Map()}
+          agents={state.agents as AgentData[]}
+          projects={state.projects as ProjectMetadata[]}
+          onSelect={vi.fn()}
+          onClose={onClose}
+        />
+      </AuthorityPersistenceContext.Provider>,
+    );
+    const user = userEvent.setup();
+    const opener = screen.getByRole('button', { name: /^Project:/ });
+    await user.click(opener);
+    const sheet = screen.getByRole('dialog', { name: 'Select project' });
+    const filter = within(sheet).getByRole('textbox');
+    const options = within(sheet).getAllByRole('button');
+    const last = options.at(-1);
+    expect(document.activeElement).toBe(sheet);
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(last);
+    await user.tab();
+    expect(document.activeElement).toBe(filter);
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(last);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Select project' })).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  } finally {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: matchMedia,
+    });
+  }
+});
+
 // The dock's New chat is a draft in the dock body, not a dialog over the
 // page: no title bar or hero, no recent chats, one quiet line naming where
 // Start runs, and the Project and Station controls in the chip row under the
@@ -3125,6 +3190,35 @@ test('start setup names the requested effort on the trigger and the Model row', 
   ).toBe('Opus · High');
   fireEvent.click(trigger);
   expect(
-    screen.getByRole('button', { name: /^Model: Opus · High/ }),
+    screen.getByRole('button', {
+      name: 'Agent & model: Claude Code, Opus, high effort',
+    }),
   ).toBeTruthy();
+});
+
+test('start setup names the known Agent when its model is not reported', () => {
+  render(
+    <StartComposer
+      prompt=""
+      onPromptChange={vi.fn()}
+      agent={{
+        status: 'ready',
+        needsSetup: false,
+        agent: CLAUDE,
+        modelLabel: MODEL_NOT_REPORTED,
+      }}
+      onOpenAgents={vi.fn()}
+      onOpenModel={vi.fn()}
+      project={{ status: 'ready', label: 'No project', isGlobal: true }}
+      onOpenProject={vi.fn()}
+      canStart={false}
+      pending={false}
+      onStart={vi.fn()}
+    />,
+  );
+  fireEvent.click(screen.getByTestId('run-setup-trigger'));
+  const settings = within(screen.getByRole('dialog', { name: 'Run settings' }));
+  expect(
+    settings.getByRole('button', { name: 'Agent & model: Claude' }).textContent,
+  ).toContain('Not reported');
 });

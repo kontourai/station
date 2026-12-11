@@ -53,11 +53,6 @@
   margin: 6px 0 0;
 }
 
-.project-page__git-badge .git-badge {
-  font-size: var(--k-text-sm);
-  margin-top: 4px;
-}
-
 /* ── Git Section ── */
 .project-page__git-section {
   margin-bottom: 24px;
@@ -319,6 +314,11 @@
   display: grid;
   grid-template-columns: minmax(220px, 0.85fr) minmax(0, 1.15fr);
   gap: 12px;
+}
+
+.project-page__task-dispatch-error {
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
 }
 
 .project-page__task-list,
@@ -929,13 +929,11 @@
   font-size: var(--k-text-sm);
 }
 
-.project-page__doc-badge {
-  font-size: var(--k-text-sm);
-  padding: 1px 6px;
-  border-radius: 3px;
-  background: var(--bg-tertiary);
-  color: var(--text-muted);
+.project-page__doc-count {
   flex-shrink: 0;
+  color: var(--st-text-muted);
+  font-size: var(--st-meta);
+  white-space: nowrap;
 }
 
 .project-page__doc-remove {

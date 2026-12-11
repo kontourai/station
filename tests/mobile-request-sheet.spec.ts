@@ -1,6 +1,7 @@
+import type { AttentionRequestInspection } from '@kontourai/station-contracts/attention';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { monitorBrowserHealth } from './helpers/browser-health';
-import { test } from './helpers/fixture-audit';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import { installKeyboardEmulation } from './helpers/keyboard-emulation';
 import {
   emitMockOrchestrationEvent,
@@ -239,7 +240,9 @@ async function openChatWith(
   await waitForMockOrchestrationSse(page);
   if (viewport.width < 1280) {
     await page.setViewportSize(viewport);
-    await expect(page.locator('#chat-dock')).toBeVisible();
+    await expect(
+      page.getByRole('region', { name: 'Chat dock', exact: true }),
+    ).toBeVisible();
     if (
       events.some(
         (event) =>
@@ -257,6 +260,25 @@ async function openChatWith(
     }
   }
   return posted;
+}
+
+async function settleApproval(page: Page, status: 'approved' | 'denied') {
+  await emitMockOrchestrationEvent(
+    page,
+    'orchestration:event',
+    {
+      event: {
+        method: 'request.resolved',
+        provider: 'codex',
+        threadId: 'session-1',
+        turnId: 'turn-1',
+        createdAt: '2026-04-05T12:00:09.000Z',
+        requestId: 'approval-1',
+        status,
+      },
+    },
+    { sequence: APPROVAL_EVENTS.length + 1 },
+  );
 }
 
 /** Answers: every command the page sent that answers a request. */
@@ -580,6 +602,7 @@ test.describe('Mobile request sheet (#3331)', () => {
     test(`grouped approvals auto-open, wrap commands/errors, and reopen from status at ${width}px`, async ({
       page,
     }, testInfo) => {
+      await page.clock.install();
       const command = `printf '${'long-command-'.repeat(24)}'\nprintf 'second line'`;
       const second = {
         ...APPROVAL_EVENTS[2],
@@ -588,12 +611,44 @@ test.describe('Mobile request sheet (#3331)', () => {
         title: 'Approve second command',
         payload: { toolName: 'shell_exec', toolInput: { command } },
       };
-      const posted = await openChatWith(
-        page,
-        [...APPROVAL_EVENTS, second],
-        { width, height: 844 },
-        true,
-      );
+      const reference = {
+        threadId: 'session-1',
+        requestId: 'approval-1',
+        requestEventId: 'evt-approval-1',
+      };
+      const inspectionUrl = `**/api/orchestration/sessions/${reference.threadId}/requests/${reference.requestId}?eventId=${reference.requestEventId}`;
+      let decisionIsAnswerable = false;
+      await page.route(inspectionUrl, (route) => {
+        if (route.request().method() !== 'GET')
+          return rejectUnexpectedFixtureRequest(route);
+        const data: AttentionRequestInspection = decisionIsAnswerable
+          ? {
+              state: 'open',
+              reference,
+              canRespond: true,
+              requiresAnswers: false,
+              requestType: 'approval',
+              provider: 'codex',
+              openedAt: '2026-04-05T12:00:02.000Z',
+              answerability: { answerable: true },
+              title: 'Approve Bash',
+            }
+          : {
+              state: 'unavailable',
+              reference,
+              message: 'The decision could not be inspected.',
+            };
+        return route.fulfill({ json: { success: true, data } });
+      });
+      const [, posted] = await Promise.all([
+        page.waitForResponse(inspectionUrl),
+        openChatWith(
+          page,
+          [...APPROVAL_EVENTS, second],
+          { width, height: 844 },
+          true,
+        ),
+      ]);
       const dialog = page.getByRole('dialog', { name: 'Needs approval (2)' });
       await expect(dialog).toBeVisible();
       await settled(dialog);
@@ -609,38 +664,6 @@ test.describe('Mobile request sheet (#3331)', () => {
             (element) => element.scrollWidth <= element.clientWidth + 1,
           ),
       ).toBe(true);
-      let inspectPending = false;
-      await page.route(
-        '**/api/orchestration/sessions/session-1/requests/approval-1?*',
-        (route) =>
-          route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({
-              success: true,
-              data: {
-                state: inspectPending ? 'open' : 'unavailable',
-                ...(inspectPending
-                  ? {
-                      canRespond: true,
-                      requiresAnswers: false,
-                      requestType: 'approval',
-                      provider: 'codex',
-                      openedAt: '2026-10-09T00:00:00.000Z',
-                      answerability: { answerable: true },
-                      title: 'Approve Bash',
-                    }
-                  : {}),
-                reference: {
-                  threadId: 'session-1',
-                  requestId: 'approval-1',
-                  requestEventId: 'evt-approval-1',
-                },
-                message: 'The decision could not be inspected.',
-              },
-            }),
-          }),
-      );
       await page.route('**/api/orchestration/commands', async (route) => {
         posted.push(route.request().postDataJSON());
         await route.fulfill({
@@ -653,10 +676,18 @@ test.describe('Mobile request sheet (#3331)', () => {
           }),
         });
       });
+      // This journey checks manual recovery. Leave the scheduled retries idle.
+      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 250);
       await dialog.getByRole('button', { name: 'Allow once' }).first().click();
       const error = dialog.getByRole('alert');
       await expect(error).toContainText('Delivery is not confirmed');
-      await expect(error.locator('details')).not.toHaveAttribute('open');
+      await expect(error).toContainText(
+        /Check (?:this request|its status) before trying again\./,
+      );
+      await expect(
+        error.getByRole('button', { name: 'Check status' }),
+      ).toBeVisible();
+      await expect(error.getByText(/diagnostic-/)).toHaveCount(0);
       for (const content of [
         error,
         dialog.locator('.tool-call__code--command').last(),
@@ -680,18 +711,34 @@ test.describe('Mobile request sheet (#3331)', () => {
         .getByRole('button', { name: 'Close and answer later' })
         .click();
       await expect(dialog).toBeHidden();
-      await page
-        .getByRole('button', { name: /Needs approval.*show the requests/ })
-        .click();
+      const recovery = page.getByRole('alert').filter({
+        hasText: 'A decision needs attention.',
+      });
+      const [reopenedInspection] = await Promise.all([
+        page.waitForResponse(inspectionUrl),
+        recovery.getByRole('button', { name: 'Open approvals' }).click(),
+      ]);
+      expect(await reopenedInspection.json()).toMatchObject({
+        success: true,
+        data: { state: 'unavailable' },
+      });
       await expect(dialog).toBeVisible();
       await expect(
         dialog.getByRole('button', { name: 'Allow once' }).first(),
       ).toBeDisabled();
-      inspectPending = true;
-      await dialog.getByRole('button', { name: 'Check status' }).click();
+      decisionIsAnswerable = true;
+      const [manualInspection] = await Promise.all([
+        page.waitForResponse(inspectionUrl),
+        dialog.getByRole('button', { name: 'Check status' }).click(),
+      ]);
+      expect(await manualInspection.json()).toMatchObject({
+        success: true,
+        data: { state: 'open', reference, canRespond: true },
+      });
       await expect(
         dialog.getByRole('button', { name: 'Allow once' }).first(),
       ).toBeEnabled();
+      await page.clock.resume();
       expect(answers(posted)).toHaveLength(1);
       expect(
         await page.evaluate(
@@ -799,6 +846,7 @@ test.describe('Mobile request sheet (#3331)', () => {
     await expect(deny).toBeDisabled();
     await expect.poll(() => answers(posted).length).toBe(1);
     releaseResponse();
+    await settleApproval(page, 'approved');
     await expect(dialog).toBeHidden();
     expect(answers(posted)[0]).toMatchObject({
       type: 'respondToRequest',
@@ -827,6 +875,7 @@ test.describe('Mobile request sheet (#3331)', () => {
       expectedRequestEventId: 'evt-approval-1',
       decision: 'acceptForSession',
     });
+    await settleApproval(page, 'approved');
     await expect(dialog).toBeHidden();
   });
 
@@ -864,22 +913,7 @@ test.describe('Mobile request sheet (#3331)', () => {
       requestId: 'approval-1',
       decision: 'decline',
     });
-    await emitMockOrchestrationEvent(
-      page,
-      'orchestration:event',
-      {
-        event: {
-          method: 'request.resolved',
-          provider: 'codex',
-          threadId: 'session-1',
-          turnId: 'turn-1',
-          createdAt: '2026-04-05T12:00:09.000Z',
-          requestId: 'approval-1',
-          status: 'denied',
-        },
-      },
-      { sequence: APPROVAL_EVENTS.length + 1 },
-    );
+    await settleApproval(page, 'denied');
     await expect(dialog).toBeHidden();
     // Settled, the row is no longer answerable and drops its request id.
     await expect(
@@ -925,9 +959,10 @@ test.describe('Mobile request sheet (#3331)', () => {
     await page.mouse.click(PHONE.width / 2, 6);
     await expect(dialog).toBeHidden();
     release();
-    await expect(card.getByRole('alert')).toContainText(
-      'The tool server stopped responding.',
-    );
+    await expect(card.getByRole('alert')).toHaveText('Try again in a moment.');
+    await expect(
+      card.getByText('The tool server stopped responding.'),
+    ).toHaveCount(0);
     await expect(card.getByRole('status')).toHaveText('Waiting for you');
   });
 
@@ -939,22 +974,7 @@ test.describe('Mobile request sheet (#3331)', () => {
     await row.getByRole('button', { name: 'Answer', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Needs approval' });
     await expect(dialog).toBeVisible();
-    await emitMockOrchestrationEvent(
-      page,
-      'orchestration:event',
-      {
-        event: {
-          method: 'request.resolved',
-          provider: 'codex',
-          threadId: 'session-1',
-          turnId: 'turn-1',
-          createdAt: '2026-04-05T12:00:09.000Z',
-          requestId: 'approval-1',
-          status: 'denied',
-        },
-      },
-      { sequence: APPROVAL_EVENTS.length + 1 },
-    );
+    await settleApproval(page, 'denied');
     await expect(dialog).toBeHidden();
     await expect(row.getByText('User denied')).toBeVisible();
     await expect(

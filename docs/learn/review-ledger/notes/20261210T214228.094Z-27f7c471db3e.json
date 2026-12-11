@@ -1,0 +1,11 @@
+{
+  "revision": "e086ecf5ba4d25ebf42b9b5eff50dc0dc33e16e1",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the published GitHub link against the inbound webhook setup heading. The inspector retains the peer refusal and channel setup states and uses the shared loading skeleton.","inputs":["docs/user/settings.md","src-ui/src/views/standing-agents/StandingAgentChannels.tsx","src-ui/src/views/standing-agents/StandingAgentInspector.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the public settings guide link and the retained Feature Preview behavior. Changing the link leaves the preview and built-in agent setup instructions accurate.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the public settings guide link and the retained Feature Preview behavior. Changing the link leaves the preview and built-in agent setup instructions accurate.","inputs":["docs/user/settings.md"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "0de7f5444a8b058a64accaba3a87a20b2b7dab8b",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the Settings scope and provenance browser cases and their real config read. The test waits for that read before checking the exact badge and personal-store scope. An injected delayed response failed the old sequence and passed with the real response wait. All four normal cases passed.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/settings.spec.ts"]}
+  ]
+}

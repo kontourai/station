@@ -1,3 +1,5 @@
+import { Tag } from '../Tag';
+
 interface ProjectSidebarHeaderProps {
   appName: string;
   /** Exact local package identity for assistive technology and the tooltip. */
@@ -35,7 +37,7 @@ export function ProjectSidebarHeader({
         <span className="sidebar__brand-name">
           <span>{appName}</span>
           {channelBadge && (
-            <small className="sidebar__channel-badge">{channelBadge}</small>
+            <Tag className="sidebar__channel-badge">{channelBadge}</Tag>
           )}
         </span>
       </button>

@@ -16,13 +16,41 @@ import {
   ConnectionsProvider,
 } from '@kontourai/station-connect';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  ChatWorkspacePreviewContext,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
+} from '../app-shell/chat-workspace-preview';
 import { commandFrecencyStorage } from '../components/command-frecency-storage';
 import {
   emptyQueryGroups,
   type PaletteCommand,
 } from '../components/command-palette-utils';
+
+const startup = vi.hoisted(() => ({
+  active: false,
+  onHandoff: undefined as (() => void) | undefined,
+}));
+
+vi.mock('../lib/startup-presentation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/startup-presentation')>()),
+  initialStartupIsActive: () => startup.active,
+  afterInitialStartup: (callback: () => void) => {
+    startup.onHandoff = callback;
+    return () => {
+      startup.onHandoff = undefined;
+    };
+  },
+}));
 
 vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -68,7 +96,8 @@ vi.mock('@kontourai/station-sdk/workspace-pane', () => ({
 
 const navigateMock = vi.fn();
 const setProjectMock = vi.fn();
-vi.mock('../contexts/NavigationContext', () => ({
+vi.mock('../contexts/NavigationContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../contexts/NavigationContext')>()),
   useNavigation: () => ({
     navigate: navigateMock,
     setProject: setProjectMock,
@@ -149,17 +178,7 @@ vi.mock('../hooks/useKeyboardShortcut', () => ({
 import { CommandPalette } from '../components/CommandPalette';
 import { CommandPaletteEntry } from '../components/header/CommandPaletteEntry';
 
-function stubFrame() {
-  const frame: { callback: FrameRequestCallback | null } = { callback: null };
-  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-    frame.callback = cb;
-    return 1;
-  });
-  vi.stubGlobal('cancelAnimationFrame', () => {});
-  return frame;
-}
-
-async function renderShell() {
+async function renderShell(chatWorkspace = false) {
   const values = new Map<string, string>();
   const store = new ConnectionStore({
     storage: {
@@ -176,10 +195,17 @@ async function renderShell() {
     render(
       <QueryClientProvider client={queryClient}>
         <ConnectionsProvider store={store}>
-          <header>
-            <CommandPaletteEntry />
-          </header>
-          <CommandPalette />
+          <ChatWorkspacePreviewContext.Provider
+            value={{
+              ...DEFAULT_CHAT_WORKSPACE_PREVIEW,
+              enabled: chatWorkspace,
+            }}
+          >
+            <header>
+              <CommandPaletteEntry />
+            </header>
+            <CommandPalette />
+          </ChatWorkspacePreviewContext.Provider>
         </ConnectionsProvider>
       </QueryClientProvider>,
     );
@@ -209,6 +235,7 @@ const highlighted = () =>
 
 beforeEach(() => {
   isMobileMock = false;
+  startup.active = false;
 });
 
 afterEach(() => {
@@ -220,8 +247,24 @@ afterEach(() => {
 });
 
 describe('CommandPaletteEntry (#4694)', () => {
-  test('the pill opens the palette and Escape returns focus to it', async () => {
-    const frame = stubFrame();
+  test('focuses search when startup releases an already opened palette', async () => {
+    startup.active = true;
+    await renderShell();
+    const pill = screen.getByRole('button', { name: /^Search or jump to…/ });
+    fireEvent.click(pill);
+    const search = within(
+      screen.getByRole('dialog', { name: 'Command palette' }),
+    ).getByRole('combobox');
+
+    // JSDOM cannot give the native launch dialog exclusive browser focus.
+    search.blur();
+    expect(document.activeElement).not.toBe(search);
+    startup.active = false;
+    act(() => startup.onHandoff?.());
+    expect(document.activeElement).toBe(search);
+  });
+
+  test('the pill opens a keyboard-contained palette and Escape returns focus to it', async () => {
     await renderShell();
     const pill = screen.getByRole('button', { name: /^Search or jump to…/ });
     expect(pill.textContent).toContain('⌘K');
@@ -231,13 +274,23 @@ describe('CommandPaletteEntry (#4694)', () => {
     expect(document.activeElement).not.toBe(pill);
     fireEvent.click(pill);
     const dialog = screen.getByRole('dialog', { name: 'Command palette' });
-
-    fireEvent.keyDown(dialog, { key: 'Escape' });
-    expect(screen.queryByRole('dialog')).toBeNull();
-    act(() => {
-      frame.callback?.(0);
+    const search = within(dialog).getByRole('combobox');
+    const first = within(dialog).getByRole('button', {
+      name: 'Search tasks and messages',
     });
-    expect(document.activeElement).toBe(pill);
+    expect(document.activeElement).toBe(search);
+
+    const user = userEvent.setup();
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(first);
+    await user.tab({ shift: true });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).not.toBe(first);
+    await user.tab();
+    expect(document.activeElement).toBe(first);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(pill));
   });
 
   test('on a phone it is a glyph-only control with the same name', async () => {
@@ -309,22 +362,42 @@ describe('CommandPalette empty query (navigation-22)', () => {
     expect(newChat).not.toHaveBeenCalled();
   });
 
-  test('a typed query replaces the empty groups', async () => {
-    await renderShell();
-    fireEvent.click(
-      screen.getByRole('button', { name: /^Search or jump to…/ }),
-    );
-    fireEvent.change(screen.getByRole('combobox'), {
-      target: { value: 'alpha' },
-    });
-    const options = within(screen.getByRole('listbox')).getAllByRole('option');
-    expect(options[0]?.textContent).toMatch(/^Alpha/);
-    expect(options.at(-1)?.textContent).toBe('Ask Station about “alpha”');
-    expect(sectionLabels()).toEqual([]);
-    expect(
-      document.querySelector('.command-palette__group-rows--columns'),
-    ).toBeNull();
-  });
+  test.each([true, false])(
+    'a typed query replaces the empty groups with Chat workspace %s',
+    async (chatWorkspace) => {
+      await renderShell(chatWorkspace);
+      fireEvent.click(
+        screen.getByRole('button', { name: /^Search or jump to…/ }),
+      );
+      expect(sectionLabels()).toContain('Go to');
+      expect(
+        screen.getByRole('button', {
+          name: 'Search tasks and messages',
+        }),
+      ).toBeTruthy();
+
+      fireEvent.change(screen.getByRole('combobox'), {
+        target: { value: 'alpha' },
+      });
+      const results = within(screen.getByRole('listbox'));
+      expect(results.getAllByRole('option')[0]).toBe(
+        results.getByRole('option', { name: /^Alpha/ }),
+      );
+      if (chatWorkspace) {
+        expect(
+          results.queryByRole('option', { name: /^Ask Station/ }),
+        ).toBeNull();
+      } else {
+        expect(results.getAllByRole('option').at(-1)?.textContent).toBe(
+          'Ask Station about “alpha”',
+        );
+      }
+      expect(sectionLabels()).toEqual([]);
+      expect(
+        document.querySelector('.command-palette__group-rows--columns'),
+      ).toBeNull();
+    },
+  );
 
   test('shows the footer: Move, Open, Open beside and the actions-only hint', async () => {
     await renderShell();

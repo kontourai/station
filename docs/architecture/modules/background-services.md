@@ -41,8 +41,12 @@ system row with a fixed label, drawn as a quiet line, and the UI handler
 leaves it to the projection. The ACP mapper drops an engine notification in a
 marker namespace, so only Station mints one. A marker never splits a turn: one that arrives
 during a turn is held until the turn closes and follows its single answer row,
-so the turn keeps its canonical id and answer eligibility. One table entry binds and renders a tuple; the
-label never comes from the engine payload. Claude task registry/settled
+so the turn keeps its canonical id and answer eligibility. Consecutive Claude
+task notices can share a provider turn before any reply or tool activity. Their
+markers appear immediately. The projection also uses these marker labels when
+it encounters a notice stored as prompt text by an older Claude import. One table
+entry binds and renders a tuple. The label never comes from the engine payload.
+Claude task registry/settled
 bindings remain for older replay; current child work uses its canonical event.
 Unknown tuples have no application semantics, though bounded diagnostics and
 the [replay observer](../../../src-ui/src/hooks/orchestration/replay/observe.ts)
@@ -355,7 +359,23 @@ creates/edits/removes built-in jobs and issues `claimDue`/`claimManual` receipts
 Only the exact receipt can begin invocation, settle an attempt or advance a
 proved pre-invocation failure. [BuiltinScheduler](../../../src-server/services/scheduling/builtin-scheduler.ts)
 executes those claims through a required `ScheduledTurnAdapter` whose result
-is `completed`, `definitely-not-invoked` or `indeterminate`.
+is `completed`, `definitely-not-invoked`, `failed` (a turn that ran and ended
+in failure, answered with its receipt) or `indeterminate`. A create or a manual
+run may carry a `requestKey`: the ledger's `scheduler_request_keys` table binds
+the key, in the insert's own transaction, to a normalized fingerprint of the
+request and to the job (or, for a manual run, to the run). The same key and
+request is answered with the first result; the same key with a different
+request is refused as `request_key_reused` before anything is stored. The
+table's `job_id` is a cascading foreign key, so the keys go with their job even
+when a version that does not know the table deletes it, and opening the ledger
+purges any that are left. A key an earlier version kept inside the job's data
+is moved into the table on open under a fingerprint that matches any request,
+so it answers its own job and makes no second; no read projects a key. A run
+key is bound to the job and the run it started, kept seven days by age (not by
+count), refused for the seven after, and then forgotten; the route compares a
+sent job id before it claims. The built-in scheduler advertises the window as
+`requestKeyReplayMs` on its provider row, and Run now's Check sends a key again
+only while the press is younger than it less an hour (otherwise it only reads).
 
 **State, retry and authority.** SQLite serializes claims and mutations across
 processes. A stable `jobId` is distinct from the job's `name` (a slug that routes and
@@ -506,7 +526,11 @@ the next cursor from Telltale's `githubPollStep`, and records each run through t
 [normalizer](../../../src-server/services/automation/github-workflow-run.ts) (over
 Telltale's `normalizeGitHubWorkflowRun`) and
 [intake](../../../src-server/services/automation/automation-intake.ts) as matched,
-no-match, refused or duplicate, opening and closing episodes. Observation alone starts nothing. Each rule has a mode: `off`, `observe` or `live`.
+no-match, refused or duplicate, opening and closing episodes. With the GitHub
+new issue and pull request preview on, the same poll also reads each armed new
+item stream through Telltale's listers and keeps that stream's cursor in the
+ledger ([new issues and pull requests](../../design/automations.md#new-issues-and-pull-requests)).
+Observation alone starts nothing. Each rule has a mode: `off`, `observe` or `live`.
 Only a `live` rule opens an episode or retains an intent. For every matched rule,
 intake also records a per-rule decision with a bounded action snapshot. An
 `observe` rule's `would-start` or `suppressed` decision is evaluated without

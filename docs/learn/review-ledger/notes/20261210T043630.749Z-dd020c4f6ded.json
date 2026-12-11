@@ -1,0 +1,65 @@
+{
+  "revision": "b797796feb0367b80dbb2b77630c4ee03928c7a7",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the config reference edit (program order with a locked pin, the connection program, an unlocked pin, then discovery, and the engine-launch-settings preview). This page's claims are about distribution and abstraction boundaries; a search for program, pin and preview wording found none that this changes.","inputs":["docs/architecture/abstraction-review.md","docs/reference/config.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the changes to connection-service.ts (a saved invalid program is kept when sent back unchanged) and claude-adapter.ts (tolerant readiness read, launcher message). The map's rows for the connection service and the Claude adapter keep their owner and role; no module is added, moved or renamed.","inputs":["docs/architecture/module-map.md","src-server/providers/adapters/claude-adapter.ts","src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the Claude adapter and test changes (readiness reads a broken proxy route without throwing, a chosen .cmd launcher is refused with its own message). The page's claims concern tool policy delivery to the session, which these paths do not touch.","inputs":["docs/conformance/tool-policy-delivery.md","src-server/providers/__tests__/claude-adapter.test.ts","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Checked the Claude adapter change. The context describes the agent runtime and its vocabulary; program resolution order and readiness reads keep their existing owner, and no term it defines changes.","inputs":["docs/contexts/agent-runtime/CONTEXT.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"Checked the Claude adapter change. The page describes interaction capabilities (approvals, questions, tool use), none of which depends on how the program is chosen or how readiness reads the connection.","inputs":["docs/design/agent-interaction-capabilities.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the engine page changes. The Program field and the Environment editor are now the off-by-default engine-launch-settings Feature Preview, and Advanced opens on a missing program only while it is on. The page's statements about Runs through, Advanced, App home and adding an engine are unchanged; it does not describe the Program field.","inputs":["docs/design/connections-onboarding.md","src-server/providers/adapters/claude-adapter.ts","src-ui/src/views/AgentConnectionView.tsx","src-ui/src/views/engines/EngineRunsThrough.tsx"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Checked the PUT /config/app change (an unchanged invalid program is kept, and the retention check sees it as unchanged). It runs inside the existing serialized config mutation; the queue and replay behavior this page describes are not touched.","inputs":["docs/design/offline-outbound-queue.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Checked the claude-code-spawn.ts change: only a locked pin is enforced at the SDK spawn. The page is about the supervisor and launcher lifecycle; its mentions of a launcher are Station's own, not an engine program.","inputs":["docs/design/process-supervisor.md","src-server/providers/adapters/claude-code-spawn.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the config reference and PUT /config/app changes. The page's locked and unlocked managed-value wording (a default or a fixed value) matches the corrected engine pin behavior: an unlocked binaryPath is a default behind the connection's own program.","inputs":["docs/design/settings-architecture.md","docs/reference/config.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the API reference edit (program order, 400 versus unchanged values, managed_setting_locked for a locked pin only). The page covers the terminal and does not cite connection program settings.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the Claude adapter change. The guide's agent configuration steps do not mention program selection, launcher refusals or readiness reads of a proxy route.","inputs":["docs/guides/agent-configuration.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the new engine-launch-settings row and section in the user settings guide. The efficiency guide cites other previews and none of the engine program or environment controls.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Edited and checked against the code: the program and environment controls are the engine-launch-settings preview, off by default; a locked pin wins, then the connection's program, then an unlocked pin, then discovery; a .cmd launcher is refused with its own message; the Claude bullet separates locked from unlocked pins. The rest of the guide is unchanged.","inputs":["docs/guides/connections.md","src-server/providers/adapters/claude-adapter.ts","src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the claude-adapter.ts and claude-code-spawn.ts changes. The guide's mentions of a launcher are Station's own launchers and the workload scope of engine launchers; the engine program choice is not described there.","inputs":["docs/guides/development.md","src-server/providers/adapters/claude-adapter.ts","src-server/providers/adapters/claude-code-spawn.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the connection-service.ts change. The matrix lists end-to-end coverage by area; no row covers saving an engine program, and no coverage claim changes.","inputs":["docs/guides/e2e-coverage-matrix.md","src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the registry change: engine-launch-settings is a UI-only preview registered in the registry constructor, as the guide describes for the existing UI-only previews. The guide's rules are followed (off by default, entry points gated, routes keep their own checks) and none changes.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the API reference edit. The guide covers integration entry points and does not cite engine program settings or their write permission.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the connections guide and PUT /config/app changes. The page's claims are about relationships between machines; a saved engine program is a setting on the host and is not described there.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the Claude adapter change. The guide's setup flow does not depend on readiness reads of a proxy route or on a chosen launcher.","inputs":["docs/guides/self-configuring-agent.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the Claude adapter change. The starter work examples do not touch program selection or readiness.","inputs":["docs/guides/starter-work.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the engine page change. The walkthrough shows the Models page (connections-models.png); the new controls are on the engine page behind an off-by-default preview and nothing it describes moves.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the registry change. The plan names campaign previews by purpose and does not enumerate the registry; the added engine-launch-settings preview is separate from the campaign.","inputs":["docs/plans/whole-app-ux-campaign.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the connection-service.ts and engine page changes. Smoke confidence is derived from checks and readiness evidence; a program that cannot run still reports Program not found, and the page's preview mention concerns the OpenCode engine, not this one.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/providers/__tests__/claude-adapter.test.ts","src-server/services/connections/connection-service.ts","src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Edited and checked against the routes: a locked pin returns 403 managed_setting_locked and an unlocked pin does not; a new invalid path returns 400 while an unchanged value, including the empty value shown for an invalid saved path, is accepted and kept; command permission is required on both routes whether or not the preview is on.","inputs":["docs/reference/api.md","packages/contracts/src/connection.ts","src-server/routes/system/config.ts","src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Edited and checked: binaryPath order is a locked pin, the saved path, an unlocked pin, then discovery, and its controls are the engine-launch-settings preview while the setting works either way.","inputs":["docs/reference/config.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the Claude adapter change. The reference describes session routes and their payloads; program choice and readiness reads are not part of them.","inputs":["docs/reference/session-api.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the PUT /config/app change. Telemetry consent and its config keys are untouched; only the agentConnections persistence helper changed.","inputs":["docs/reference/usage-telemetry.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Edited and checked: the command-authority list now says an unchanged program value is not a change and that the engine-launch-settings preview only shows or hides controls while both routes refuse the same way on or off. This matches the route tests for both routes.","inputs":["docs/security/remote-access-threat-model.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Edited and checked: added the engine-launch-settings row to the Feature previews table and a section describing the Program field, the Environment editor, the credential-name rule, and that saving still needs permission to run commands with the preview on or off. The ID matches the registry.","inputs":["docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the Claude adapter change. The example configures an agent through the public routes and does not use an engine program, a launcher or readiness of a proxy route.","inputs":["examples/self-configuring-agent/README.md","src-server/providers/adapters/claude-adapter.ts"]}
+  ]
+}

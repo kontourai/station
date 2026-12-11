@@ -12,7 +12,8 @@ repository against a pinned list.
 
 ## Executable source and contract-test policies
 
-Station pins the registry-published Veritas 1.12.2 package and Oxlint 1.96.0.
+Station pins the registry-published Veritas and Oxlint versions in
+[`package.json`](../../package.json).
 The public `@kontourai/veritas/hygiene/oxlint` plugin is configured by
 `config/code-hygiene.oxlint.json`; the `code-hygiene` Repo Standard selects its
 `npm run lint:hygiene` Evidence Check. That check is required in readiness,
@@ -211,25 +212,44 @@ composite widget controls are separate interaction patterns. In the shell a
 state is a `StatusChip`, a kind or scope a `Tag` and a number a `Count`, and
 `Button` has four variants (`primary`, `secondary`, `ghost`, `danger`) in two
 sizes; `lint:component-style` reads those components through renamed imports,
-namespace imports (of a module that owns a `Button`, or the kit for badges)
-and one-hop aliases (`const Action = Button`, `const Action = UI . Button`).
-An alias resolves in the scope it is written in. The nearest enclosing block,
+namespace imports (of a module that owns a `Button`, or the kit for badges),
+one-hop aliases (`const Action = Button`, `const Action = UI . Button`), a
+member taken from a namespace (`const { Button } = UI`), a variable that is
+assigned later, whether it was declared bare or with another value
+(`var Action; Action = Button`, `let Action = Link; Action = Button`) and a
+local component that passes its props to the shared `Button`, by spread or by
+name (`function Button(props) { return <SharedButton {...props} /> }`,
+`<SharedButton variant={props.variant} />`). A write counts for a variable only
+when it resolves to that variable's own binding: an assignment to a `let` of the
+same name in a nested block or function is that block's variable. A forwarded
+prop counts only where its name still means the parameter, and a quoted key
+(`{ "variant": choice }`) is read by its value. A named import is read by the symbol it
+imports and the module it comes from, never by the local name: `import { Field
+as Button }` is a Field. An alias resolves in the scope it is written in. The nearest enclosing block,
 function or file that declares the name wins, so an alias in one function never
 reaches a same-named parameter or variable in another, and an inner `const`,
-`let`, import or parameter hides an outer alias. The resolver treats `var` as
-block-scoped, so a `var` declared inside a nested block does not hide an outer
-alias for code after that block. Station's TSX declares no `var`. Namespace and
-member names are read from the syntax tree, so spacing and line breaks around
-the dot do not matter. A name that is not a named or namespace import or a
-one-hop alias is matched by its own spelling. That covers an undeclared name, a
-default import, a parameter, a destructured binding, and a local function or
-class, so a parameter named `Button` is read as a Button. The operands that can supply a prop's
+`let`, import or parameter hides an outer alias. A `var` belongs to its function, so it hides an outer alias for the whole
+function, not only the block it is written in. Namespace and member names are
+read from the syntax tree, so spacing and line breaks around the dot do not
+matter. A name the file declares as something else (a parameter, a destructured
+binding, a local function or class, a variable that is not an alias) is not the
+shared component, whatever it is called, and a default import is a Button only
+when its module owns one. Only a name the file never declares is matched by its
+own spelling. The operands that can supply a prop's
 value are both conditional branches, both sides of `||` and `??`, and the right
 side of `&&` and of a comma expression; the condition of a conditional, a
 comparison and the left side of `&&` never become the value, so an alias does
 not hide a kit badge or a retired variant and a comparison against `"link"` is
 not one. The CSS ratchet
 reads CSS number syntax, exponents included (`1e2%`, `7e2`).
+
+`npm run ui-css-slop:ratchet` checks each stylesheet for new class roots
+ending in `-pill`, `-badge` or `-chip`, BEM elements such as `__chip`, and
+bare roots such as `.badge`. It also sees suffixed roots such as `.foo-pill-sm`
+and camelCase roots such as `.fooChip` in the shell, SDK, Connect and pane
+stylesheets. Use plural names such as `__chips` for containers of shared chips. Use `StatusChip`, `Tag` or `Count` for the shared
+appearance. When a root goes away, `npm run ui-css-slop:ratchet -- --update`
+removes it from the baseline. The update command rejects new roots.
 
 Shared token definitions come from `@kontourai/ui`. Legacy Station spacing
 names are compatibility aliases mapped by value, not by suffix: old
@@ -243,23 +263,32 @@ feature-specific geometry are not blanket utility conversions.
 and CSS, including untracked non-ignored source. Its baseline names each
 inherited file/signature: new legacy-token references (pre-`--k-*` families:
 space, text, radius, font, background, border, accent, color, status and shadow), standard-action
-native-button recipes, native `dialog`/`alertdialog` shells and `role="alert"`
-elements that hold their own button fail. Each finding prints its own fix.
-For an alert that offers a retry or other recovery, use `ErrorState` with an
-`action` (`variant="compact"` inline). When the action is not a recovery (a
-dismiss, a conflict choice, navigation), add the file/signature to the baseline
-and state the reason in the pull request. Native switches, menu triggers, ordinary
+native-button recipes, native `dialog`/`alertdialog` shells, literal alert
+roles outside the canonical owner, alerts that hold their own button
+(`alert-with-action`), a native `select` (`raw-select`), a solid fill
+that reads the kit action token instead of `--st-accent` (`kit-accent-fill`) and a
+callout whose action is a primary button (`callout-action:…:primary`) or holds a
+second control (`callout-action:…:extra`, one per extra control) fail. The two
+are counted separately, so a baselined callout that gains a control fails even
+though its inherited primary is already in the baseline. Each finding prints its own fix.
+Use `ReadFailure` for failed reads and `ErrorState` for other errors, with one
+next step where the surface can offer recovery. The alert scan also covers
+Connect React source, conditional and local constant role values, JSX prop
+spreads, `createElement` props and DOM role writes in TypeScript. The gate prints the
+current alert count and its baseline. Reduce the file counts as alerts migrate.
+Native switches, menu triggers, ordinary
 geometry and literal code examples are not rejected solely for using native
 elements. A passing scan is not rendered-layout, accessibility or behavioral
 proof. Existing Fallow clone findings remain advisory candidates requiring
 source review; repeated small layout declarations are not automatically defects.
 
-The same command advises on new literal font sizes, padding and gaps in
+The same command advises on new literal font sizes in
 stylesheets and direct JSX style objects across the shell, SDK, Connect and
 pane packages. Follow the reported locations to inspect the owning row,
 control or layout recipe. This advisory has no baseline file. It compares
 the current branch and working tree with their merge base and reports a
-narrower scope when that base is unavailable.
+narrower scope when that base is unavailable. The CSS slop ratchet enforces
+the recorded spacing counts, and `--update` accepts reductions only.
 
 The baseline records inherited migration debt, not permission to add more.
 Reduce matching entries when consolidating an owner. New exceptions need owner

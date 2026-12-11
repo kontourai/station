@@ -20,7 +20,7 @@ import {
   mountPluginTelemetryPane,
 } from '@kontourai/station-sdk/client';
 import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, useEffect, useId, useMemo } from 'react';
+import { type ReactNode, useContext, useEffect, useId, useMemo } from 'react';
 import {
   useActiveChatActions,
   useActiveChatState,
@@ -58,6 +58,8 @@ import {
   hasProvider,
   registerProvider,
 } from './layoutProviders';
+import { PluginWorkLanesHostContext } from './PluginWorkLanesHost';
+import { createPluginWorkLanesStore } from './pluginWorkLanesBinding';
 import { useSDKShortcutsHost } from './sdkShortcutsHost';
 
 const EMPTY_LAYOUTS: never[] = [];
@@ -94,6 +96,11 @@ interface SDKAdapterProps {
   boundPluginName?: string;
   /** The occurrence's related-pane capability, when its placement offers one. */
   relatedPanes?: PaneRelatedPanesHost;
+  /**
+   * #5463: the app this screen is, when the host renders an installed app as
+   * the person's own. A chat the app starts is labelled "Sent from" it.
+   */
+  appName?: string;
 }
 
 /**
@@ -106,6 +113,7 @@ export function SDKAdapter({
   boundProjectSlug,
   boundPluginName,
   relatedPanes,
+  appName,
 }: SDKAdapterProps) {
   // Get API base from the single source of truth
   const { apiBase } = useApiBase();
@@ -217,7 +225,34 @@ export function SDKAdapter({
   const createChatSession = useCreateChatSession();
   const activeChatActions = useActiveChatActions();
   const openConversation = useOpenConversation(apiBase);
-  const launchChat = useLaunchChat(apiBase);
+  const hostLaunchChat = useLaunchChat(apiBase);
+  // #5463: a chat an app starts carries the app's name. Every other caller's
+  // arguments pass through unchanged.
+  const launchChat = useMemo<typeof hostLaunchChat>(
+    () =>
+      appName
+        ? (
+            agentSlug,
+            agentName,
+            initialMessage,
+            projectSlug,
+            projectName,
+            execution,
+            ambientContext,
+          ) =>
+            hostLaunchChat(
+              agentSlug,
+              agentName,
+              initialMessage,
+              projectSlug,
+              projectName,
+              execution,
+              ambientContext,
+              appName,
+            )
+        : hostLaunchChat,
+    [appName, hostLaunchChat],
+  );
   const auth = useAuth();
 
   // The installed plugin this pane belongs to, as the host admitted it. Only
@@ -310,8 +345,13 @@ export function SDKAdapter({
     ],
   );
 
+  const bindWorkLanes = useContext(PluginWorkLanesHostContext);
+  const workLanesStore =
+    boundPluginName || layout?.plugin
+      ? bindWorkLanes?.(createPluginWorkLanesStore)
+      : undefined;
   return (
-    <SDKProvider value={sdkValue}>
+    <SDKProvider value={sdkValue} workLanesStore={workLanesStore}>
       {children}
       {confirmChrome}
       {promptChrome}

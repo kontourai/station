@@ -1,20 +1,20 @@
 import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
-import { readCheckpointTurnDiff } from '@kontourai/station-sdk/client/checkpoint-restore';
-import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import {
   useApiBase,
   useHostRequestAuthorityScope,
 } from '../../contexts/ApiBaseContext';
+import { Button } from '../Button';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import { LazyBoundary } from '../LazyBoundary';
 import { SkeletonBlock } from '../state';
+import { ChatTurnPatchContext } from './ChatTurnPatchContext';
 import { CheckpointRestoreButton } from './CheckpointRestoreButton';
 
 const loadTurnDiff = () =>
-  import('../coding-layout/DiffPanel').then(({ ObservedDiffPanel }) => ({
-    default: ObservedDiffPanel,
-  }));
+  import('../coding-layout/ChatInspectorTurnPatch').then(
+    ({ ChatInspectorTurnPatch }) => ({ default: ChatInspectorTurnPatch }),
+  );
 
 export function TurnChanges({
   sessionId,
@@ -28,6 +28,7 @@ export function TurnChanges({
   const host = useApiBase();
   const hostScope = useHostRequestAuthorityScope();
   const target = useOptionalConversationConnection();
+  const openPatch = useContext(ChatTurnPatchContext);
   const apiBase = target?.apiBase ?? host.apiBase;
   const scope = target ? target.requestScope : hostScope;
   const allowed =
@@ -47,41 +48,48 @@ export function TurnChanges({
       (preview) => preview.id === 'parallel-worktree' && preview.enabled,
     ) === true;
   const [expanded, setExpanded] = useState(false);
-  const queryKey = [
-    'turn-checkpoint-diff',
-    apiBase,
-    scope?.authorityKey,
-    sessionId,
-    turnId,
-  ];
-  const query = useQuery({
-    queryKey,
-    enabled: enabled && expanded,
-    queryFn: ({ signal }) =>
-      readCheckpointTurnDiff(apiBase, sessionId, turnId, scope!, signal),
-  });
+  const patch =
+    enabled && scope
+      ? {
+          apiBase,
+          scope,
+          sessionId,
+          turnId,
+          station: target?.station,
+          host:
+            apiBase === host.apiBase &&
+            hostScope?.isCurrent() === true &&
+            scope.authorityKey === hostScope.authorityKey,
+        }
+      : null;
   return (
     <>
-      {enabled && (
+      {patch && (
         <>
-          <details onToggle={(event) => setExpanded(event.currentTarget.open)}>
-            <summary>Diff</summary>
-            {expanded && (
-              <div className="message__turn-diff">
-                <LazyBoundary
-                  load={loadTurnDiff}
-                  pending={<SkeletonBlock />}
-                  componentProps={{
-                    diff: query.data ?? '',
-                    loading: query.isPending,
-                    error: query.isError ? 'Turn diff is unavailable.' : null,
-                    observationKey: JSON.stringify(queryKey),
-                    onRetry: () => void query.refetch(),
-                  }}
-                />
-              </div>
-            )}
-          </details>
+          {openPatch ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={(event) => openPatch(patch, event.currentTarget)}
+            >
+              Open turn patch
+            </Button>
+          ) : (
+            <details
+              onToggle={(event) => setExpanded(event.currentTarget.open)}
+            >
+              <summary>Diff</summary>
+              {expanded && (
+                <div className="message__turn-diff">
+                  <LazyBoundary
+                    load={loadTurnDiff}
+                    pending={<SkeletonBlock />}
+                    componentProps={{ target: patch }}
+                  />
+                </div>
+              )}
+            </details>
+          )}
           <CheckpointRestoreButton
             sessionId={sessionId}
             turnId={turnId}

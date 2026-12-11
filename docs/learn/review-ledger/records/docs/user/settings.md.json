@@ -134,7 +134,53 @@
 
     "src-ui/src/components/updates/UpdatesReleaseNotes.tsx",
 
-    "src-server/services/setup-bundle/setup-bundle-service.ts"
+    "src-server/services/setup-bundle/setup-bundle-service.ts",
+
+    "src-server/routes/inference/local-v1-gateway.ts",
+
+    "src-server/runtime/tools/lsp-tools.ts",
+
+    "src-server/routes/chat/chat.ts",
+
+    "src-server/services/lsp/lsp-pool-service.ts",
+
+    "src-server/runtime/routes/runtime-routes.ts",
+
+    "src-server/routes/orchestration/standing-agents.ts",
+
+    "src-server/services/orchestration/standing-agents-service.ts",
+
+    "src-ui/src/views/standing-agents/StandingAgentsView.tsx",
+
+    "src-ui/src/views/standing-agents/StandingAgentInspector.tsx",
+
+    "src-ui/src/views/station/StationPage.tsx",
+
+    "src-ui/src/views/station/StationFleet.tsx",
+
+    "src-ui/src/views/station/station-sections.ts",
+
+    "src-ui/src/views/station/__tests__/StationFleet.test.tsx",
+
+    "src-server/services/plugins/plugin-operational-contributions.ts",
+
+    "src-server/services/chat-apps/chat-app-core.ts",
+
+    "src-server/services/chat-apps/chat-identity-links.ts",
+
+    "src-server/services/orchestration/standing-agent-peer.ts",
+
+    "src-ui/src/views/standing-agents/StandingAgentChannels.tsx",
+
+    "src-server/routes/orchestration/__tests__/standing-agents.routes.test.ts",
+
+    "src-ui/src/views/standing-agents/__tests__/StandingAgentsView.test.tsx",
+
+    "src-ui/src/components/chat/ReplySignature.tsx",
+
+    "src-ui/src/components/chat/ReplySignatureCustomization.tsx",
+
+    "src-ui/src/components/chat/reply-signature-fields.ts"
   ],
 
   "checks": [

@@ -5,6 +5,8 @@ import type {
 } from '@kontourai/station-contracts/scheduler';
 import { cronToHuman } from '../../components/scheduler/CronEditor';
 import { formatSchedule } from '../../components/scheduler/scheduleValue';
+import { runInstant } from '../../utils/runTime';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 
 const WEEKDAYS = [
   'Sundays',
@@ -82,13 +84,7 @@ export function scheduleSentence(
 
 /** "Mon 8:00 AM", with the date when it is more than six days away. */
 function runLabel(at: number, now: number): string {
-  const far = at - now > 6 * 86_400_000;
-  return new Date(at).toLocaleString(undefined, {
-    weekday: 'short',
-    ...(far ? { day: 'numeric', month: 'short' } : {}),
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  return runInstant(at, { weekday: true, date: at - now > 6 * 86_400_000 });
 }
 
 /**
@@ -116,12 +112,7 @@ function wasMissed(job: SchedulerJob): boolean {
 }
 
 function shortDate(ms: number): string {
-  return new Date(ms).toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  return runInstant(ms, { date: true });
 }
 
 /** What the row says about the next run. */
@@ -147,6 +138,10 @@ export type AutomationStatus =
   | 'Running'
   | 'Done'
   | 'Missed';
+
+export function automationStatusLabel(status: AutomationStatus): string {
+  return status === 'Running' ? WORK_STATUS_WORDS.working : status;
+}
 
 export function automationStatus(
   job: SchedulerJob,
@@ -232,4 +227,102 @@ export function duplicateAutomationPrefill(job: SchedulerJob) {
     prompt: job.prompt,
     agent: job.agent,
   };
+}
+
+/** The same name, as people compare names: case and spacing aside. */
+const sameName = (label: string) => label.trim().toLowerCase();
+
+/** How much of the creation moment a label carries. */
+type CreatedPrecision = 'day' | 'time' | 'seconds';
+const CREATED_PRECISIONS: readonly CreatedPrecision[] = [
+  'day',
+  'time',
+  'seconds',
+];
+
+/**
+ * "Created Dec 5": what tells apart automations that share a name. A name
+ * nothing else shares carries none. The label is as short as can tell the row
+ * from the others of its name: the day; then, when another was made the same
+ * day, the time; then, when another reads the same minute, the second; and
+ * when even that collides, an ordinal (#1, #2) by creation order. One from an
+ * earlier year adds the year. Never relative, so a row reads the same
+ * tomorrow. Absent when the Station recorded no usable creation time.
+ */
+export function automationCreatedOn(
+  job: SchedulerJob,
+  jobs: readonly SchedulerJob[],
+  label: (job: SchedulerJob) => string,
+  now = Date.now(),
+): string | null {
+  const name = sameName(label(job));
+  const group = jobs.filter((other) => sameName(label(other)) === name);
+  if (group.length < 2) return null;
+  const times = new Map<SchedulerJob, number>();
+  for (const member of group) {
+    const at = Date.parse(
+      typeof member.createdAt === 'string' ? member.createdAt : '',
+    );
+    if (Number.isFinite(at)) times.set(member, at);
+  }
+  const created = times.get(job);
+  if (created === undefined) return null;
+  const labels = (precision: CreatedPrecision) =>
+    [...times.values()].map((at) => createdText(at, precision, now));
+  for (const precision of CREATED_PRECISIONS) {
+    const mine = createdText(created, precision, now);
+    if (labels(precision).filter((other) => other === mine).length === 1)
+      return mine;
+  }
+  // The same second: told apart by who was made first, then by name.
+  const last = createdText(created, 'seconds', now);
+  const sharing = [...times.entries()]
+    .filter(([, at]) => createdText(at, 'seconds', now) === last)
+    .sort(
+      ([left, leftAt], [right, rightAt]) =>
+        leftAt - rightAt || left.name.localeCompare(right.name),
+    )
+    .map(([member]) => member);
+  return `${last} #${sharing.indexOf(job) + 1}`;
+}
+
+/**
+ * The same fact for one automation on its own page: "Created Dec 5", in the
+ * form a repeated name carries in the list, never relative.
+ */
+export function automationCreatedLabel(
+  job: SchedulerJob,
+  now = Date.now(),
+): string | undefined {
+  const created = Date.parse(
+    typeof job.createdAt === 'string' ? job.createdAt : '',
+  );
+  return Number.isFinite(created)
+    ? createdText(created, 'day', now)
+    : undefined;
+}
+
+function createdText(
+  created: number,
+  precision: CreatedPrecision,
+  now: number,
+): string {
+  const date = new Date(created);
+  const parts = [
+    date.toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      ...(date.getFullYear() === new Date(now).getFullYear()
+        ? {}
+        : { year: 'numeric' as const }),
+    }),
+    ...(precision === 'day'
+      ? []
+      : [
+          date.toLocaleTimeString(undefined, {
+            timeStyle: precision === 'seconds' ? 'medium' : 'short',
+          }),
+        ]),
+  ];
+  return `Created ${parts.join(', ')}`;
 }

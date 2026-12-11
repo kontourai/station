@@ -1,5 +1,7 @@
 /** @vitest-environment jsdom */
 
+import type { SavedConnection } from '@kontourai/station-connect';
+import type { AuthorityObservation } from '@kontourai/station-contracts/authority-observation';
 import {
   DEFAULT_NOTIFICATION_SOUND_PREFERENCES,
   DEVICE_SETTINGS_REGISTRY,
@@ -15,6 +17,7 @@ import {
   authenticatedFetch,
   type CoreUpdateStatus,
 } from '@kontourai/station-sdk';
+import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -24,9 +27,15 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import type { ComponentProps } from 'react';
+import { type ComponentProps, Suspense } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  ChatWorkspacePreviewContext,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
+} from '../app-shell/chat-workspace-preview';
+import { installStationConnectionAuthorityCapture } from '../connections/station-connection-authority';
 import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import type { CoreUpdateCheck } from '../views/settings/CoreUpdateCheck';
 import {
   matchingSettingsRows,
@@ -42,15 +51,34 @@ vi.mock('../views/settings/MemoryReview', () => ({ MemoryReview: () => null }));
 vi.mock('../views/settings/DeviceHostsPanel', () => ({
   DeviceHostsPanel: () => null,
 }));
+let approvalGuardianEditorLoad: Promise<void> | undefined;
+vi.mock('../views/settings/ApprovalGuardianEditor', async (importOriginal) => {
+  const original =
+    await importOriginal<
+      typeof import('../views/settings/ApprovalGuardianEditor')
+    >();
+  return {
+    ...original,
+    ApprovalGuardianEditor(
+      props: ComponentProps<typeof original.ApprovalGuardianEditor>,
+    ) {
+      if (approvalGuardianEditorLoad) throw approvalGuardianEditorLoad;
+      return <original.ApprovalGuardianEditor {...props} />;
+    },
+  };
+});
 vi.mock('@kontourai/station-connect', () => ({
   QRDisplay: () => <div />,
   useConnections: () => ({
     activeConnection: {
+      id: 'local-station',
       name: 'Local',
       ownerId: null,
       accessMethods: [],
       selectedAccessMethodId: null,
     },
+    connections: savedOverviewStations,
+    setActiveConnection: switchOverviewStation,
     apiBase: 'http://station.test',
     captureCredentialEvidence: () => null,
     isCredentialEvidenceCurrent: () => false,
@@ -65,6 +93,11 @@ vi.mock('@kontourai/station-connect', () => ({
   requestedScopeTokens: (scope: string) => scope.split(' ').filter(Boolean),
 }));
 let storagePreviewEnabled = false;
+let overviewPreviewEnabled = false;
+let permissionsPreviewEnabled = false;
+let settingsObservation: AuthorityObservation | null = null;
+let savedOverviewStations: SavedConnection[] = [];
+const switchOverviewStation = vi.fn(async (_id: string) => {});
 const systemStatusRead = vi.hoisted(() => vi.fn());
 // Host options' workload status. The ordinary case has no cleanup backlog,
 // so the abandoned-workloads block renders nothing unless a test sets one.
@@ -103,6 +136,11 @@ vi.mock('@kontourai/station-sdk', async () => {
       isPending: false,
     }),
     usePairedDevicesQuery: () => ({ data: [] }),
+    fetchPairedDevices: async () => [{ kind: 'device', revokedAt: null }],
+    useAgentsQuery: () => ({ data: [] }),
+    useIntegrationsQuery: () => ({ data: [] }),
+    useACPConnectionsQuery: () => ({ data: [] }),
+    useProjectChatDefaultsQuery: () => ({ data: undefined }),
     useAutomationSources: () => ({
       data: { configurationFingerprint: 'f'.repeat(64), sources: [] },
     }),
@@ -326,6 +364,22 @@ vi.mock('@kontourai/station-sdk', async () => {
           description: 'An engine-offered preview.',
           enabled: false,
         },
+        {
+          id: 'settings-overview',
+          label: 'Settings overview',
+          description: 'Show the overview',
+          enabled: overviewPreviewEnabled,
+        },
+        ...(permissionsPreviewEnabled
+          ? [
+              {
+                id: 'permissions-preview',
+                label: 'Preview approval modes',
+                description: 'Try an example.',
+                enabled: true,
+              },
+            ]
+          : []),
         ...(storagePreviewEnabled
           ? [
               {
@@ -378,7 +432,11 @@ vi.mock('@kontourai/station-sdk', async () => {
 });
 const updateAppLogLevel = vi.fn();
 vi.mock('@kontourai/station-sdk/app-config', () => ({ updateAppLogLevel }));
-let deviceSetupScope: { apiBase: string; authorityKey: string } | null = null;
+let deviceSetupScope: {
+  apiBase: string;
+  authorityKey: string;
+  isCurrent?: () => boolean;
+} | null = null;
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://station.test' }),
   // This catalog fixture has no request-scoped account administration authority.
@@ -539,6 +597,7 @@ function deviceDefault<T>(key: string): T {
 let deviceChatSettings = {
   chatShowReasoning: deviceDefault<boolean>('chatShowReasoning'),
   chatShowToolDetails: deviceDefault<boolean>('chatShowToolDetails'),
+  showEstimatedCosts: deviceDefault<boolean>('showEstimatedCosts'),
   chatDockAutoHide: deviceDefault<boolean>('chatDockAutoHide'),
   diffStyle: deviceDefault<'unified' | 'split'>('diffStyle'),
   diffWrap: deviceDefault<boolean>('diffWrap'),
@@ -576,6 +635,22 @@ let pluginVisibilityStale: { error: Error } | null = null;
 vi.mock('../platform/PlatformProfileContext', () => ({
   usePlatformProfile: () => ({ isMobile, isDesktop }),
 }));
+const moveRegionPanes = vi.hoisted(() => vi.fn());
+let dockRegionMounted = false;
+vi.mock('../contexts/RegionModelContext', async (load) => {
+  const real = await load<typeof import('../contexts/RegionModelContext')>();
+  const { DEFAULT_DEVICE_REGION_ARRANGEMENT } = await import(
+    '../regions/region-model'
+  );
+  return {
+    ...real,
+    useRegionModelOptional: () =>
+      dockRegionMounted
+        ? { regions: DEFAULT_DEVICE_REGION_ARRANGEMENT, moveRegionPanes }
+        : null,
+  };
+});
+
 const navigateMock = vi.hoisted(() => vi.fn());
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: navigateMock }),
@@ -674,6 +749,16 @@ const saveRetry = () =>
 describe('settings catalog completeness', () => {
   beforeEach(() => {
     storagePreviewEnabled = false;
+    overviewPreviewEnabled = false;
+    permissionsPreviewEnabled = false;
+    settingsObservation = {
+      schemaVersion: 'station.authority-observation/v1',
+      environmentId: 'local-station',
+      principal: { kind: 'human', id: 'human:local:operator' },
+      grant: { kind: 'operator' },
+    };
+    savedOverviewStations = [];
+    switchOverviewStation.mockClear();
     telemetryDisclosureRevision = 'settings-revision';
     telemetryAuthorDestination = undefined;
     vi.mocked(authenticatedFetch).mockReset();
@@ -702,6 +787,7 @@ describe('settings catalog completeness', () => {
     deviceChatSettings = {
       chatShowReasoning: deviceDefault<boolean>('chatShowReasoning'),
       chatShowToolDetails: deviceDefault<boolean>('chatShowToolDetails'),
+      showEstimatedCosts: deviceDefault<boolean>('showEstimatedCosts'),
       chatDockAutoHide: deviceDefault<boolean>('chatDockAutoHide'),
       diffStyle: deviceDefault<'unified' | 'split'>('diffStyle'),
       diffWrap: deviceDefault<boolean>('diffWrap'),
@@ -722,7 +808,7 @@ describe('settings catalog completeness', () => {
     };
   });
 
-  async function renderSettings() {
+  async function renderSettings(chatWorkspaceEnabled = false) {
     const { SettingsView } = await import('../views/SettingsView');
     const client = new QueryClient();
     // A fresh element every time: React bails out of re-rendering when handed
@@ -730,7 +816,26 @@ describe('settings catalog completeness', () => {
     // no-op.
     const tree = () => (
       <QueryClientProvider client={client}>
-        <SettingsView onBack={vi.fn()} />
+        <AuthorityPersistenceContext.Provider
+          value={{
+            status: settingsObservation ? 'verified' : 'unavailable',
+            observation: settingsObservation,
+            namespace: null,
+          }}
+        >
+          <Suspense
+            fallback={<div role="status" aria-label="Loading Settings page" />}
+          >
+            <ChatWorkspacePreviewContext.Provider
+              value={{
+                ...DEFAULT_CHAT_WORKSPACE_PREVIEW,
+                enabled: chatWorkspaceEnabled,
+              }}
+            >
+              <SettingsView onBack={vi.fn()} />
+            </ChatWorkspacePreviewContext.Provider>
+          </Suspense>
+        </AuthorityPersistenceContext.Provider>
       </QueryClientProvider>
     );
     const result = render(tree());
@@ -749,6 +854,299 @@ describe('settings catalog completeness', () => {
       applyServerSnapshot: () => act(() => result.rerender(tree())),
     };
   }
+
+  test('the Settings landing groups cards by scope and opens their owning pages', async () => {
+    overviewPreviewEnabled = true;
+    settingsObservation = {
+      schemaVersion: 'station.authority-observation/v1',
+      environmentId: 'local-station',
+      principal: { kind: 'human', id: 'human:local:operator' },
+      grant: { kind: 'operator' },
+    };
+    configSnapshot = {
+      config: { ...INITIAL_CONFIG, defaultApprovalMode: 'ask' },
+      dataUpdatedAt: 2,
+    };
+    window.history.replaceState({}, '', '/settings');
+    const overview = await renderSettings();
+    const accountGroup = await screen.findByRole('region', {
+      name: /^You\s*Account$/,
+    });
+    const deviceGroup = screen.getByRole('region', { name: 'This device' });
+    const stationGroup = screen.getByRole('region', {
+      name: /^Your Stations\s*Station$/,
+    });
+    const account = within(accountGroup);
+    const device = within(deviceGroup);
+    const station = within(stationGroup);
+    const scopes = screen.getAllByRole('region', {
+      name: /^(You\s*Account|This device|Your Stations\s*Station)$/,
+    });
+    expect(scopes).toEqual([accountGroup, deviceGroup, stationGroup]);
+    expect(station.getByText('Owner')).toBeTruthy();
+    expect(station.getByText('Connected')).toBeTruthy();
+    const activeRow = station.getByText('Connected').closest('.page-row');
+    if (!(activeRow instanceof HTMLElement))
+      throw new Error('Station row missing');
+    const facts = within(activeRow);
+    expect(facts.getByText('Default mode').parentElement?.textContent).toBe(
+      'Default modeAsk first',
+    );
+    expect(facts.getByText('Devices with access')).toBeTruthy();
+    expect(facts.getByText('Tokens, 7 days')).toBeTruthy();
+    expect(
+      device.getByRole('link', { name: 'Show estimates' }).closest('.page-row')
+        ?.textContent,
+    ).toContain('On');
+    const destinations = [
+      [account, 'Account', 'account-status'],
+      [account, 'Theme', 'theme'],
+      [device, 'Notifications', 'push-notifications'],
+      [device, 'Keyboard shortcuts', 'keyboard-shortcuts'],
+      [account, 'Chat and voice', 'model-picker-preferences'],
+      [device, 'Show estimates', 'show-estimated-costs'],
+      [device, 'Chat layout', 'chat-dock-position'],
+      [device, 'Sounds', null],
+      [device, 'Voice input', 'speech-to-text'],
+      [station, 'Permissions and safety', 'default-approval-mode'],
+      [station, 'Workspaces and terminals', 'default-workspace-isolation'],
+      [station, 'Privacy and data', 'usage-telemetry'],
+      [station, 'Memory', 'knowledge-conversation-history'],
+      [station, 'Updates and backup', 'core-app-updates'],
+    ] as const;
+    const links = destinations.map(([group, title, setting]) => ({
+      title,
+      setting,
+      href: group.getByRole<HTMLAnchorElement>('link', { name: title }).href,
+    }));
+    fireEvent.click(
+      station.getByRole('link', { name: 'Permissions and safety' }),
+    );
+    expect(navigateMock).toHaveBeenCalledWith('/settings?view=permissions');
+    overview.unmount();
+
+    for (const { href, setting, title } of links) {
+      window.history.replaceState({}, '', href);
+      const page = await renderSettings();
+      if (setting) {
+        await waitFor(() =>
+          expect(
+            page.container.querySelector(`[data-catalog-id="${setting}"]`),
+            title,
+          ).toBeTruthy(),
+        );
+        if (title !== 'Permissions and safety')
+          expect(new URL(href).searchParams.get('highlight')).toBe(setting);
+      } else {
+        const sounds = screen.getByText('Notification sounds', {
+          selector: 'summary',
+        });
+        fireEvent.click(sounds);
+        expect(
+          screen.getByRole('combobox', { name: 'Approval requests sound' }),
+        ).toBeTruthy();
+      }
+      if (title === 'Show estimates') {
+        const showCosts = screen.getByRole('switch', {
+          name: 'Show estimated costs',
+        });
+        expect(showCosts.getAttribute('aria-checked')).toBe('true');
+        fireEvent.click(showCosts);
+        expect(setDeviceSetting).toHaveBeenCalledWith(
+          'showEstimatedCosts',
+          false,
+        );
+      }
+      page.unmount();
+    }
+  });
+
+  test('Dock position moves the existing Chat region', async () => {
+    dockRegionMounted = true;
+    try {
+      window.history.replaceState(
+        {},
+        '',
+        '/settings?view=chat&highlight=chat-dock-position',
+      );
+      await renderSettings();
+      const dock = await screen.findByRole('combobox', {
+        name: 'Dock position',
+      });
+      expect(dock).toHaveProperty('value', 'bottom');
+      fireEvent.change(dock, { target: { value: 'right' } });
+      expect(moveRegionPanes).toHaveBeenCalledExactlyOnceWith(
+        'bottom',
+        'right',
+      );
+    } finally {
+      dockRegionMounted = false;
+    }
+  });
+
+  test.each([true, false])(
+    'a Member can explore permission settings but cannot edit them with Overview %s',
+    async (overviewEnabled) => {
+      overviewPreviewEnabled = overviewEnabled;
+      permissionsPreviewEnabled = true;
+      pluginVisibilityRefused = true;
+      settingsObservation = {
+        schemaVersion: 'station.authority-observation/v1',
+        environmentId: 'local-station',
+        principal: { kind: 'human', id: 'human:account:member' },
+        grant: {
+          kind: 'device',
+          deviceId: 'paired-device',
+          grantedScopes: ['config:read'],
+        },
+      };
+      configSnapshot = {
+        config: {
+          ...INITIAL_CONFIG,
+          defaultApprovalMode: 'ask',
+          approvalGuardian: { enabled: true },
+        },
+        dataUpdatedAt: 2,
+      };
+      window.history.replaceState({}, '', '/settings?view=permissions');
+      await renderSettings();
+      const approval = await screen.findByRole<HTMLSelectElement>('combobox', {
+        name: 'Default approval mode',
+      });
+      expect(approval.value).toBe('ask');
+      expect(approval.matches(':disabled')).toBe(true);
+      const info = screen.getByRole('button', { name: 'More about This chat' });
+      expect(info.matches(':disabled')).toBe(false);
+      fireEvent.click(info);
+      expect(screen.getByRole('tooltip').textContent).toContain(
+        'picked in the composer',
+      );
+      expect(
+        screen
+          .getByRole('link', { name: 'Permissions and safety' })
+          .getAttribute('aria-current'),
+      ).toBe('location');
+      expect(
+        screen
+          .getByRole('combobox', { name: 'Preview engine' })
+          .matches(':disabled'),
+      ).toBe(false);
+      expect(
+        (
+          await screen.findByRole('combobox', { name: 'Guardian mode' })
+        ).matches(':disabled'),
+      ).toBe(true);
+      const guardianInfo = screen.getByRole('button', {
+        name: 'More about Approval guardian',
+      });
+      expect(guardianInfo.matches(':disabled')).toBe(false);
+      fireEvent.click(guardianInfo);
+      expect(
+        screen
+          .getAllByRole('tooltip')
+          .some((tip) => tip.textContent?.includes('Judges each call')),
+      ).toBe(true);
+      expect(
+        screen.getByText(
+          'Members can view Station settings. Owners can change them.',
+        ),
+      ).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+      expect(updateConfig).not.toHaveBeenCalled();
+    },
+  );
+
+  test('saved Stations use their own verified access when listed in Overview', async () => {
+    overviewPreviewEnabled = true;
+    const remote: SavedConnection = {
+      profileVersion: 4,
+      id: 'shared',
+      name: 'Shared Station',
+      environmentId: 'shared-environment',
+      url: 'https://shared.example.test',
+      endpoints: [],
+      selectedEndpointId: '',
+      accessMethods: [],
+      selectedAccessMethodId: '',
+      authProtocolVersion: null,
+      credentialRef: { credentialVersion: 1, kind: 'connection', id: 'shared' },
+      capabilities: null,
+      credentialState: 'device-session',
+    };
+    savedOverviewStations = [remote];
+    deviceSetupScope = {
+      apiBase: 'http://station.test',
+      authorityKey: 'owner',
+      isCurrent: () => true,
+    };
+    const requestScope = {
+      apiBase: remote.url,
+      authorityKey: 'member',
+      isCurrent: () => true,
+    };
+    const restore = installStationConnectionAuthorityCapture(async (id) => {
+      expect(id).toBe(remote.id);
+      return {
+        requestScope,
+        mutationAllowed: false,
+        isCurrent: requestScope.isCurrent,
+        release: () => {},
+      };
+    });
+    setClientCredentialResolver(() => ({
+      origin: remote.url,
+      requestAuthority: requestScope,
+      transport: async (url) => {
+        const path = new URL(String(url)).pathname;
+        if (path === '/config/app')
+          return Response.json({
+            success: true,
+            data: { defaultApprovalMode: 'auto' },
+          });
+        if (path === '/api/analytics/usage-rollup') {
+          return Response.json({
+            success: true,
+            data: {
+              coverage: [],
+              rows: [{ day: '2026-12-10', inputTokens: 100, outputTokens: 23 }],
+            },
+          });
+        }
+        expect(String(url)).toBe(`${remote.url}/api/auth/authority`);
+        return Response.json({
+          schemaVersion: 'station.authority-observation/v1',
+          environmentId: remote.environmentId,
+          principal: { kind: 'human', id: 'human:account:member' },
+          grant: {
+            kind: 'device',
+            deviceId: 'shared-device',
+            grantedScopes: ['orchestration:read'],
+          },
+        });
+      },
+    }));
+    try {
+      await renderSettings();
+      expect(await screen.findByText('Member')).toBeTruthy();
+      expect(screen.getByText('Reachable')).toBeTruthy();
+      const facts = screen
+        .getByRole('button', { name: 'Open Shared Station' })
+        .closest('.page-row');
+      expect(facts?.textContent).toContain('Default modeAuto');
+      expect(facts?.textContent).toContain('Devices with access1');
+      expect(facts?.textContent).toContain('Tokens, 7 days123');
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Open Shared Station' }),
+      );
+      await waitFor(() =>
+        expect(switchOverviewStation).toHaveBeenCalledWith('shared'),
+      );
+    } finally {
+      setClientCredentialResolver(undefined);
+      restore();
+      deviceSetupScope = null;
+    }
+  });
 
   test('Diagnostics opens a database storage report and shows the store warning', async () => {
     storagePreviewEnabled = true;
@@ -1783,9 +2181,7 @@ describe('settings catalog completeness', () => {
     expectExactCatalog(
       rendered,
       SETTINGS_CATALOG.filter((entry) =>
-        ['account-preferences', 'permissions', 'agent-runs'].includes(
-          entry.section,
-        ),
+        ['account-preferences', 'agent-runs'].includes(entry.section),
       ).map((entry) => entry.id),
     );
     expect(window.location.search).toBe('');
@@ -1802,12 +2198,7 @@ describe('settings catalog completeness', () => {
       '',
       '/settings?keep=1&section=appearance&view=system&highlight=core-app-updates',
     );
-    const { SettingsView } = await import('../views/SettingsView');
-    const { container } = render(
-      <QueryClientProvider client={new QueryClient()}>
-        <SettingsView onBack={vi.fn()} />
-      </QueryClientProvider>,
-    );
+    const { container } = await renderSettings();
     await waitFor(() =>
       expect(document.activeElement).toBe(
         screen.getByRole('combobox', { name: 'Automatic server download' }),
@@ -2206,7 +2597,7 @@ describe('settings catalog completeness', () => {
     window.history.replaceState({}, '', '/settings');
     const { container } = await renderSettings();
     expect(container.querySelector('#section-agent-runs')).toBeTruthy();
-    expect(container.querySelector('#section-permissions')).toBeTruthy();
+    expect(container.querySelector('#section-permissions')).toBeNull();
     expect(container.querySelector('#section-system')).toBeNull();
     expect(
       screen
@@ -2220,6 +2611,38 @@ describe('settings catalog completeness', () => {
     expect(window.location.pathname).toBe('/settings');
     expect(container.querySelector('#section-agent-runs')).toBeNull();
     expect(screen.queryByLabelText('Defaults for')).toBeNull();
+  });
+
+  test('keeps the Settings filter focused while a result editor loads', async () => {
+    overviewPreviewEnabled = true;
+    configSnapshot = {
+      config: { ...INITIAL_CONFIG, approvalGuardian: { enabled: true } },
+      dataUpdatedAt: 1,
+    };
+    window.history.replaceState({}, '', '/settings');
+    await renderSettings();
+    const filter = () =>
+      screen.getByRole('searchbox', { name: 'Filter settings' });
+    let releaseEditor!: () => void;
+    approvalGuardianEditorLoad = new Promise<void>((resolve) => {
+      releaseEditor = resolve;
+    });
+    try {
+      filter().focus();
+      fireEvent.change(filter(), { target: { value: 'approval guardian' } });
+      await screen.findByRole('status', {
+        name: /^Loading settings (section|page)$/i,
+      });
+      expect(document.activeElement).toBe(filter());
+    } finally {
+      approvalGuardianEditorLoad = undefined;
+      await act(async () => releaseEditor());
+    }
+    expect(
+      await screen.findByRole('combobox', { name: 'Guardian mode' }),
+    ).toBeTruthy();
+    fireEvent.change(filter(), { target: { value: '' } });
+    expect(document.activeElement).toBe(filter());
   });
 
   test('searches across topics and restores the selected topic when cleared', async () => {
@@ -2286,7 +2709,7 @@ describe('settings catalog completeness', () => {
     // Overview: every section on screen, rather than the reader stranded on
     // the one the dead `view` named.
     expect(container.querySelector('#section-agent-runs')).toBeTruthy();
-    expect(container.querySelector('#section-permissions')).toBeTruthy();
+    expect(container.querySelector('#section-permissions')).toBeNull();
   });
 
   // #2144 slice 4 renamed these, and nothing asserted them — so the rename was
@@ -2988,7 +3411,7 @@ describe('settings catalog completeness', () => {
     telemetryStatusFailed = true;
     window.history.replaceState({}, '', '/settings?view=telemetry');
     await renderSettings();
-    expect(screen.getByText(/Sharing status could not be loaded/)).toBeTruthy();
+    expect(screen.getByText(/Couldn't load the sharing status/)).toBeTruthy();
     for (const name of ['Kontour telemetry', 'Operator telemetry']) {
       const select = screen.getByRole('combobox', { name });
       expect(
@@ -3415,7 +3838,7 @@ describe('settings catalog completeness', () => {
         noData: true,
         disabled: [false, true, true],
         limit:
-          'Sharing options could not be loaded. You can try turning sharing off, or try again. Retry loading',
+          "Couldn't load the sharing options. You can try turning sharing off, or try again. Retry loading",
       },
       {
         // An older host already answered without capabilities; a failed
@@ -4252,5 +4675,32 @@ describe('settings catalog completeness', () => {
       expect(row.querySelector('button')).not.toBe(document.activeElement);
       unmount();
     }
+  });
+  test('the Chat settings page opens reply signature customization with the preview enabled', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/settings?view=chat&highlight=reply-signature',
+    );
+    const regular = await renderSettings();
+    expect(screen.queryByRole('button', { name: 'Customize' })).toBeNull();
+    regular.unmount();
+
+    await renderSettings(true);
+    fireEvent.click(await screen.findByRole('button', { name: 'Customize' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Reply signature',
+    });
+    expect(
+      within(dialog).getByRole('switch', { name: 'Duration' }),
+    ).toBeTruthy();
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Close reply signature' }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Reply signature' }),
+      ).toBeNull(),
+    );
   });
 });

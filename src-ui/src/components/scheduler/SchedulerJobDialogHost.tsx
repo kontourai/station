@@ -41,7 +41,7 @@ function SchedulerJobDialog({
       const result = await agents.refetch({ throwOnError: true });
       if (result.data?.catalogState === 'reconciling')
         throw new StationUiError(
-          'Could not verify current agent setup while Station updates its catalog.',
+          'Could not verify the agent setup while Station updates its catalog.',
         );
     },
     workflowLabel: request.job ? 'Edit Job' : 'Add Job',

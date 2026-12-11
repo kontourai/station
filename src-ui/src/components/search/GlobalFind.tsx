@@ -5,6 +5,7 @@ import {
   useTasksQuery,
   type useUnifiedSearchQuery,
 } from '@kontourai/station-sdk';
+import { Select } from '@kontourai/ui/react';
 import {
   type ReactNode,
   useId,
@@ -342,7 +343,15 @@ export function GlobalFind({
   }
   visible.push(...byId.values());
   const hasMatches = visible.length > 0;
-  const ask = kind === 'All' && needle ? shell.ask : undefined;
+  const ask =
+    kind === 'All' &&
+    needle &&
+    !hasMatches &&
+    shell.settingsState === 'idle' &&
+    !inventory.isFetching &&
+    (needle.length < 2 || (ready && !search.isFetching))
+      ? shell.ask
+      : undefined;
   if (ask) {
     visible.push({
       id: ask.id,
@@ -474,12 +483,12 @@ export function GlobalFind({
         ))}
       </fieldset>
       {projectChoices.size > 0 && (
-        <select
+        <Select
           aria-label="Project scope"
           value={projectId ?? ''}
           onChange={(event) => {
             reset();
-            onProject(event.target.value || undefined);
+            onProject(event.currentTarget.value || undefined);
           }}
         >
           <option value="">All Projects</option>
@@ -488,7 +497,7 @@ export function GlobalFind({
               {projectName(id)}
             </option>
           ))}
-        </select>
+        </Select>
       )}
       {shell.notice && <p role="status">{shell.notice}</p>}
       {notice && <p role="status">{notice}</p>}

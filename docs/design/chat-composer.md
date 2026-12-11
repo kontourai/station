@@ -45,11 +45,6 @@ and Clear message to preserve the toolbar targets. The full summary remains in t
 and hover title, and the touch target stays at least 44px. The existing setup
 owner opens above the toolbar on desktop and as a bottom sheet on phones.
 
-With **Chat workspace** on, the model has its own chip. At composer widths of
-420px or less, Run setup folds to its marks and caret. A dot signals that the
-Agent default differs, and the accessible description and open panel still
-name the session engine and Agent default.
-
 ## Interaction stability and conversation continuity
 
 For a memory-exhausted turn restored from history, the dock offers Continue
@@ -102,9 +97,9 @@ composer could send, and otherwise says why in a toast
 
 Message action rows reserve their layout space. Hover and keyboard focus may
 reveal controls, but must not change bubble size or the position of later messages.
-The desktop chat header's **Inventory** button opens the full Chat inventory
-directly; on a phone it is the **Chat inventory** row of the header's **⋯**
-sheet, because a third trailing control wrapped the one-row header (#4192).
+Choose **Chat inventory** from the chat header's **⋯** menu on desktop and
+phone. On desktop, the **This chat** card's footer opens the compact inventory
+beside the transcript. On phones, the menu keeps the header on one row (#4192).
 Select **View details** on an item to read its authored
 message, attachment metadata or safe tool result; the cue then reads **Hide
 details** and a second press closes it. Recorded decisions and other
@@ -192,7 +187,7 @@ composer; they are not current references for its attachment controls.
 
 These frozen comparisons record #3490's redesign at the revisions in the media
 manifest. Later Project identity marks, server run-location updates, Agent
-grouping and Engine & model overrides are not pictured; the images are not captures or visual qualification of the current
+grouping and Agent & model overrides are not pictured; the images are not captures or visual qualification of the current
 composer.
 The **⋯** they show held only **Use a visual skill**; that action now appears
 only while the `visual-skills` Feature Preview is on, and **Copy link to this
@@ -208,7 +203,40 @@ source and workspace controls, with specialist management still in Settings.
 Home and the chat dock share one start composer (`StartComposer`, driven in
 the dock by `NewChatModal`). Both use a centered heading, a compact Agent & model
 control beside Start inside the message box, and a Station/location line below
-it. First-run Home uses **Start your first conversation**. Station's one-sentence
+it. The **Start on several models** preview adds **Add model** so one request
+can start up to four chats in order. The offer uses this Station's worktree
+status. It is available when the branch has a commit or Git could not be
+checked. Each accepted start must return a worktree receipt before Station
+sends the next. Station
+waits up to 30 seconds for a start. An unanswered start, Stop, or unmounting
+the chat pane ends the sequence. Collapsing the dock keeps the sequence running.
+Station links to a chat when its request has no confirmed result. The notice
+reports a late receipt if it arrives before the request settles. The linked chat
+shows later delivery updates. A definite refusal after the first worktree leaves its draft open
+and lets the remaining starts continue. Added models must support any explicit
+permissions pick. The same model can be chosen twice with different effort
+options. The list and header name each compared chat's model while its tab is
+open. Comparison membership stays in browser memory.
+
+The **Send and start another** preview adds a second action to the dock's
+start composer. It uses the same first send. Once Station accepts that send,
+the draft clears and keeps the Project, Agent, models and effort. The desktop
+composer regains focus. On a phone, the keyboard waits for a tap. Files and
+context clear. Full access resets. Auto resets if any selected engine has a
+more restrictive default. Ask first stays selected.
+Starting stops dictation. The draft and receiving chat stay read-only until
+the first answer, including files and context.
+Ordinary Start and the background send share file staging and the send guard.
+The receiving chat shows Starting while the background send owns its prompt.
+Additional starts still depend on the worktree receipts.
+If the dock is collapsed or the draft closes, a notice reports the result.
+After dismissal, a refusal keeps the message in the chat's composer or a
+notice if the composer has a newer draft. A late
+acceptance clears the still-open draft when it holds the sent text.
+The shortcut is Command+Shift+Enter on macOS and Ctrl+Shift+Enter elsewhere.
+
+First-run Home uses
+**Start your first conversation**. Station's one-sentence
 note on what it found on this computer sits under that heading, and the Project
 picker is in the message box's own bar, beside the Agent & model control and
 Start (stacked, each 44 px high, at phone width). The location line is left out
@@ -404,11 +432,10 @@ connection. Returning to an earlier Session of the selected Agent can resume
 its engine context when Station verifies the original binding and engine
 support.
 
-With the Chat workspace preview enabled, the reply composer's model chip opens a
-searchable picker anchored to the chip on desktop and in a sheet on phones. It
-uses the current engine's catalog for changes within this chat and shows
-thinking effort on the selected model. The other engines appear under one
-**New chat** action. A compatible Agent uses the existing handoff flow.
+With **Chat workspace** enabled, **Model** in the reply composer’s **Run settings**
+panel opens the searchable **Agent & model** picker. The picker uses the current engine's catalog
+for changes within this chat and shows thinking effort on the selected model.
+To change engines, choose **Agent** in the same panel and select an Agent that uses the engine you want.
 
 New chat, the default reply composer and the handoff dialog use the shared model picker.
 Their catalogs prefer the executing engine's models; another engine's profile
@@ -660,8 +687,9 @@ conversation without consuming its unsent draft or staged files. If a turn
 is running, the shaping request waits as a follow-up rather than steering that
 turn. The entry captures the selected Station before loading its controller;
 navigating away or changing Station while its tools or conversation history
-are loading cancels the pending entry. Opening New Task without a source still
-opens the normal composer immediately. Project Room messages remain shared
+are loading cancels the pending entry. Opening New Task without a source opens
+the normal composer and gives Chat time to load if its dock needs to open.
+Project Room messages remain shared
 discussion; only an explicit
 **Bring an Agent** request starts Agent work from the Room.
 A project with no folder can still be chosen and runs where the server puts it:
@@ -814,6 +842,11 @@ management and connection state.
 Live approval, connection, and working status sit above the composer, on the
 right of the Agent, Model, and Approval controls. Scroll to bottom appears
 immediately to the right of that status and moves with it as the draft grows.
+Compact scheduled check-back notes share the row with Scroll to bottom.
+Cards that need a decision use the full row.
+Select Needs approval to focus the decision controls in place when they are
+visible. When they are offscreen, Station brings them into view. Scroll to
+bottom appears if the transcript ends up away from its latest message.
 When the chat pane is narrow, the status and scroll control are centered
 together in a row above the settings. In a dock too short to show the transcript
 (the composer has priority), there is nothing to scroll back to, so Scroll to
@@ -873,15 +906,20 @@ without enlarging its target. The desktop header exposes **Hide chats** and
 
 Pending tool permissions feed Needs approval; questions and forms feed Needs
 answer. Permission takes priority when both wait. The action opens the
-conversation's request sheet. Opening the sheet asks Station about each
+chat's request sheet. The Chat workspace preview also shows decisions on the
+first approval card and offers **Review all** when several approvals are waiting.
+Opening the sheet asks Station about each
 request it lists and drops any already settled, from the sheet and the pill
 alike; a failed check keeps the request. While a reconnect replays missed
 events, the sheet and the pill hold what they showed (at most five seconds),
 so requests opened and resolved in the gap do not run the count up and down.
-With two or more permissions waiting, the sheet's pinned actions offer
-**Allow all (N)** and, in its menu, **Allow these tools for this session**
-(each listed request's own per-tool grant, not "Allow everything for this
-session"); each answer is its own authority check, and one refusal does not stop the rest.
+With two or more eligible approvals waiting, the sheet can allow them once
+or apply the grants offered by each request. In the preview, the person
+chooses which approvals to include. **For this session** also offers
+**Allow everything for this session** when a selected request offers it and
+the selection belongs to a single session. New approvals appear unchecked
+with a **New** label. Decisions in progress are excluded from bulk actions.
+Questions and requests with separately loaded content keep individual controls.
 An in-flight decision shows on its chosen button (Allowing…, Denying…) with no
 status sentence. Background work keeps the pill visible after the
 main turn ends, using the server count and oldest reported start. Failed history or
@@ -948,7 +986,11 @@ releases them. Other conversations and Station authorities remain independent. H
 Retry refreshes the capability observation before reloading. The desktop
 inbox overflow offers Refresh, which reconnects the same stream and re-reads the
 session list and conversation inventory; a failed read shows a direct retry
-and says the rows are the last known list.
+beside the rows already held, only when trying again can help (a refusal such
+as a denied or missing authority offers none, and the overflow's Refresh and the
+phone's pull to refresh follow the same rule). While the device is offline the
+list says **Offline** instead of a failure, with **from {time}** only when rows
+are held.
 
 A conversation's pane offers only what this caller can do there, as the
 server's open read for that conversation reports it. When it says this caller
@@ -998,8 +1040,9 @@ chord are not shown on a coarse primary pointer. A touch tablet with a hardware
 keyboard loses them too; Station has no keyboard-presence signal, and that
 limit is accepted.
 
-The pill uses compact state labels such as Sending, Starting, Working,
-Thinking, and Reconnecting; it does not expand to display tool names.
+The pill uses compact state labels such as Sending, Starting, Thinking, and
+Reconnecting. The **Chat workspace** preview shows **Running** with the active
+tool name and the elapsed turn time when available.
 **Sending** covers the chat's own send until Station's delivery lookup says it
 has the message; from then until the agent has its turn (no turn open on the
 server yet) the pill says **Starting**, and its detail uses the same words as
@@ -1085,8 +1128,11 @@ makes pill size changes immediate.
 On desktop and mobile, a settled answer folds its tool activity into a summary. Every call from
 the first to the last, and the narration between them, folds into a single
 summary where the first call was. The intent before it and the outcome after it
-stay visible. Opening the row lists the calls with that narration in its
-original order. Files, UI blocks, MCP app preview candidates, runtime errors
+stay visible. Opening the row reveals calls and narration in place, in their
+original order. A failed call shows a short excerpt. With the Chat workspace
+preview enabled, a group with recorded timestamps shows when it started and
+how long it took. In running groups, active calls appear last and **Show N
+earlier calls** reveals older settled calls. Files, UI blocks, MCP app preview candidates, runtime errors
 appearance proposal cards and calls still waiting on a grant stay outside the fold, and so does the last narration when no text
 follows the last call. While the turn is live it keeps the shape it streamed
 with. Tool calls linked to subagent cards keep their place in the transcript. On desktop and mobile, the activity on either side of these cards folds separately.
@@ -1123,10 +1169,12 @@ and the calls running now stay visible below it. Opening that line lists the row
 In the summary, a failure is counted as **retried** rather than
 **failed** when a later call in the same summary ran the same tool with
 identical, recorded arguments and succeeded. A steer inside a turn does not
-start a new exchange. Under each settled answer, a muted time beside the copy
-and ⋯ buttons gives the turn's completion time from its provenance envelope. An
-answer without a readable envelope time shows no time. Exchanges are divided
-by a thin rule.
+start a new exchange. With the Chat workspace preview enabled, a settled
+reply shows the model, tokens, cost and duration available for that turn
+beside Copy and More. Desktop also shows the time the turn settled. Cost
+comes from the engine report, including the turn's share of a cumulative
+report, or from the recorded price snapshot, marked **est.**. Exchanges are
+divided by a thin rule.
 
 On every screen size, a failed command, read or search row keeps the
 completed verb ("Ran …") beside its Failed badge, because that verb only says
@@ -1369,14 +1417,15 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    header holds session identity only (see placement.md, "What the dock header
    holds"). On a phone the meta row scrolls sideways and hides while typing on a
    short screen, so the dock's Actions sheet (⋯) repeats the meter as a
-   Conversation stats row naming the share used; it opens the same stats panel.
+   Usage row naming the share used. It opens the chat’s Usage tab.
    With the `autopilot-mode` Feature Preview on, the meta row also carries the
    **Autopilot** chip (`AutopilotPostureControl`), not a strip above the input
    (2026-12-08). It reads "Autopilot" when off and "Autopilot · 1h left" in the
    caution ink when on, and its menu (a popover on desktop, a bottom sheet on a
    phone) arms the chat tree for a chosen duration or stops it, stating the scope
    and end time. Opening it never arms anything; it hides when managed policy
-   blocks arming and no grant is active.
+   blocks arming and no grant is active. The reply controls wrap when space is tight
+   so each button stays reachable.
 
 ### 3.1 Provider and model picker
 
@@ -1397,8 +1446,8 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   approval states and engine-owned approval disclosures are preserved.
   When the Agent name is visible it truncates first to keep the model visible
   inside the button; the full values remain accessible.
-  Once a chat has a Session, the Engine & model
-  caption names the engine that Session runs on (its own connection for a generic ACP
+  Once a chat has a Session, the Agent & model
+  control names the engine that Session runs on (its own connection for a generic ACP
   engine), not the Agent's current connection: repointing an Agent does not move an
   open Session, and only a successor Session starts on the new engine. A
   model override the requested engine cannot apply per turn also starts a successor on
@@ -1412,8 +1461,8 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   engine's product and claims no move. When the Agent now points elsewhere, the caption
   marks the Agent row. The stacked engine icon opens the current engine and Agent default. On narrow phones a dot replaces the text badge.
   The picker identifies the connection in scope. Saving a model choice says
-  "Model selected" while the engine has yet to serve a turn. The closed Run
-  setup trigger says "Default differs" (see Agent & model in the composer toolbar). Once the Session's
+  "Model selected" while the engine has yet to serve a turn. The closed Run settings
+  trigger says "Default differs" (see Agent & model in the composer toolbar). Once the Session's
   engine binding has ended (`exited`, `closed`, `dead` or `error`), the caption says
   "Next turn on …", because the next turn starts a successor
   there. Since the closed trigger has no room for a destination name, the composer also
@@ -1439,7 +1488,9 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   account preference on this Station when signed in, with a device-local fallback.
   Pending actions compose locally; a stale composite replacement is refused
   rather than dropping another device’s favorites. Provider details and the
-  picker use the same preference owner.
+  picker use the same preference owner. Start uses the draft's selected model
+  while picker history saves. A first local turn still waits for account
+  preferences to load and for pending approval defaults to save.
 - Compact value pickers use the shared `.choice-trigger` / `.choice-caret` styles
   and `ArrowDownGlyph`, also used by the layout switcher and scheduler agent picker.
   Standard actions continue to use `Button`.
@@ -1449,10 +1500,9 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   takes its confirmation); the pick is the new chat's own and rides its first
   send. In the dock's New chat draft the picker opens on the popover layer, as
   on Home.
-  On desktop a picker opened from Agent & model (approval, model) replaces the
-  panel rather than stacking on it: Agent & model hides, the picker opens at the Run
-  setup trigger and stays inside the composer's column, Escape returns to Run
-  setup and a click outside closes both. The approval picker's first line says
+  On desktop a picker opened from **Run settings** stays inside the
+  composer’s column. Escape returns to **Run settings** and a click outside
+  closes both. The approval picker's first line says
   the mode in effect as the engine confirmed it, or that the engine has not
   confirmed one yet; its list and the chip both call the broadest mode
   **Full access**.
@@ -1460,6 +1510,8 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   apply to new interactive chats; saving a future default is explicit.
 - New-chat and running-chat selectors use `ComposerChoice` for the caption,
   value, optional Agent icon, and chevron; picker behavior stays with each caller.
+  In the tool row a chip is one 28px line (44px on touch): the caption is in the
+  accessible name and is not drawn.
   Agent, Model, and approval mode share control geometry and chevrons. Values size
   naturally and truncate with an ellipsis before the chevron, never under it;
   Model does not stretch into unused space. Both composers share the horizontal
@@ -1503,7 +1555,7 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   governs OpenCode it offers only build and plan; on OpenCode's own settings
   it lists every agent. A refusal because Station's approval mode cannot
   apply names the OpenCode setting and the next step, and offers no Retry.
-  Confirming Full access closes Run Setup. If Station refuses, the notice shows
+  Confirming Full access closes the composer settings. If Station refuses, the notice shows
   the outcome first and keeps the operator's instructions under **Full access
   recovery**.
 - The capsule owns one textarea focus ring. Keyboard-focused toolbar controls retain
@@ -1538,7 +1590,7 @@ crossing-arrows icon. When steering is available, tapping it switches between
 **Queue** and **Steer** in one step. When steering is unavailable (or the draft
 holds attachments on a host that queues files), the segment opens the reason
 and leaves Queue selected. In the compact composer the split button color
-reflects the current mode. Stop remains with the Working status when that
+reflects the current mode. Stop remains with the turn status when that
 status is visible.
 
 Queue is the initial default. Signed-in users can save Queue or Steer under
@@ -1614,7 +1666,9 @@ retained local messages. A matching server-held copy replaces the local row.
 Waiting rows appear in send order with the next item highlighted. Pending
 steers appear in the transcript. Reads are silent: polling, turn-fact
 invalidation and focus or reconnect update the list. If the inbox cannot be
-read, the list offers Retry.
+read, the list offers Retry (none after a refusal retrying cannot change). A
+list with no chats says **No chats yet**; a filter that hides every chat says
+**Nothing matches this filter** with **Show all**.
 
 Server-held actions use the original message identity and Station's placement
 and authority checks. The sender can edit a waiting message, swap it with an
@@ -1722,7 +1776,7 @@ admission before it tears down the current provider process.
 
 ### Return on this device
 
-**Agent & model → Return in chat** is saved in the existing device-settings
+**Chat settings → Return in chat** is saved in the existing device-settings
 record and applies to software and attached keyboards. Automatic sends on a
 fine-pointer desktop and inserts a new line on coarse-pointer touch devices,
 including tablets and landscape phones. Narrow desktop windows retain desktop
@@ -1904,14 +1958,16 @@ the person's idea as the visible message. The answer/input **Add to Task**
 picker offers **New Task from this** even with an empty Task catalog.
 
 In a chat, **Browse all conversations** opens the saved conversation list
-with rename and delete actions. **History** opens the current conversation's
+with rename and delete actions. Choose a saved chat to open its transcript
+and make it the current chat under its saved title. The list stays visible
+while Station resolves the chat. **History** opens the current conversation's
 read-only timeline. Chat actions also keeps background tasks, connection
 management where needed, and chat settings. Its geometry action is **Full screen**
 or **Exit full screen**; the open phone bar also shows the same switch as a
 44px **Full screen chat** / **Restore chat size** control (#4391). Restore
-returns the chat to where it rested before it went full screen: its bar, or
-the size it was left at. Collapsing a chat that is not full screen stays on the
-header control. No resize or navigation action requires a gesture;
+returns the chat to its last open size. A new chat opened full from Home
+restores to Half. The header control collapses an open chat. Resize and
+navigation also work through the labelled controls. See
 [phone dock sizes](../guides/responsive-ui.md#phone-dock-sizes) lists the
 sizes a dragged bar rests on.
 
@@ -1955,6 +2011,39 @@ Earlier Project before/after illustrations on this page are historical
 comparisons. Their duplicate callout and older dock chrome are not current
 acceptance evidence. See the [current improvement round](../plans/onboarding-improvement-rounds.md)
 for actual captures and remaining Terminal and pairing work.
+
+## Chat workspace preview
+
+On desktop, the Chats page shows full inbox rows in a column beside the
+reader. The sidebar keeps project navigation and **New chat** on project rows.
+On phones, pick a chat from the list and use Back to return to it.
+When you scroll back in the transcript, a draft that is out of focus takes
+one line. Focus the draft to expand it and resume editing at your selection.
+The editor and Send stay above the software keyboard as the visible viewport
+shrinks.
+
+Select **Search chats** in the sidebar or press Ctrl+O (Command+O on Mac) to open the chat
+palette. Type to filter chats by title, use the arrow keys to move, and press
+Enter to open. Ctrl+Enter (Command+Enter on Mac) opens the selected chat in the
+dock. Choose **Search messages** to search message contents. With **Side
+chats** enabled, the palette places a side chat beneath its parent when both
+rows are visible. The conversation inventory supplies the parent relationship.
+
+### Agent-scoped model picker
+
+Choose **Model** under **Run settings** to open the searchable **Agent & model** picker.
+**Favorites**, **Recent**, **All** and search use the agent’s engine
+catalog. The picker also offers provider filters when that catalog has models
+from multiple providers. Saved favorites on other engines stay available in
+those engines’ pickers. Agent choices open the existing handoff flow.
+
+With the preview off, the same picker uses the regular catalog. The model control’s
+accessible name lists the Agent, model and chosen effort. The accessible
+description gives the source and explains when selection is unavailable.
+
+**Effort** lists the levels the selected model reports. **Speed** appears
+when there are multiple service tiers. If the model reports a Fast mode
+toggle instead, it is available with either preview setting.
 
 ## Inbox shelves and conversation resolution
 
@@ -2147,7 +2236,7 @@ shelves behave as before.
 
 Appearance offers Comfortable, Wide and Full answer widths.
 The compact context ring places its percentage inside the ring beside Send;
-Agent, model, Mode and Approval remain choices inside Agent & model. Basis stays
+Agent, Model, Mode and Approval remain choices inside **Run settings**. Basis stays
 answer-scoped. Chat inventory and Browse turns are conversation overflow actions.
 
 The dev UI proxy uses the production unavailable envelope during API restarts.

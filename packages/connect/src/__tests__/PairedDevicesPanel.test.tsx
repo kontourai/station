@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { PairedDevice } from '@kontourai/station-contracts';
+import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
 import {
   act,
   fireEvent,
@@ -241,8 +242,9 @@ describe('PairedDevicesPanel', () => {
     });
     renderPanel();
     expect(await screen.findByText('Connected')).toBeTruthy();
-    expect(screen.getByText('Connected now · 2')).toBeTruthy();
-    expect(screen.getByText('Connected now · 2 sessions')).toBeTruthy();
+    expect(screen.getAllByText(/^Connected now/)).toEqual([
+      screen.getByText('Connected now · 2 sessions'),
+    ]);
     expect(screen.getByText('Active recently')).toBeTruthy();
     expect(screen.getAllByText('Has access')).toHaveLength(2);
     expect(screen.getByText('Removed 1 minute ago')).toBeTruthy();
@@ -303,9 +305,12 @@ describe('PairedDevicesPanel', () => {
     });
     renderPanel();
 
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Remove Pixel 9' }),
-    );
+    const remove = await screen.findByRole('button', {
+      name: 'Remove Pixel 9',
+    });
+    // The word Station › Devices with access shows too.
+    expect(remove.textContent).toBe(PAIRING_LABELS.removeDevice);
+    fireEvent.click(remove);
     expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));

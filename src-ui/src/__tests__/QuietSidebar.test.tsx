@@ -62,6 +62,14 @@ const setDockState = vi.hoisted(() => vi.fn());
 
 vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects: state.projects, isLoading: false }),
+  useProjectsRead: () => ({
+    data: undefined,
+    error: null,
+    errorUpdatedAt: 0,
+    dataUpdatedAt: 0,
+    fetchStatus: 'idle',
+    refetch: async () => undefined,
+  }),
 }));
 vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
 vi.mock('../contexts/NavigationContext', () => {
@@ -140,6 +148,10 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   useUpdatePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
   useDeletePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
+  usePersonalAppOrderCapability: () => ({ data: undefined }),
+  useReorderPersonalLayoutsMutation: () => ({ mutate: () => {} }),
+  usePluginsQuery: () => ({ data: [] }),
+  useAddProjectLayoutFromPluginMutation: () => ({ mutate: () => {} }),
   usePromotePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
   // The Customize dot's reads, in the shapes the server returns
   // (`useCustomizeGroups` over `useConnectionSectionSignals`).
@@ -569,6 +581,22 @@ describe('the quiet sidebar', () => {
     renderSidebar();
     await screen.findByRole('button', { name: 'Discover' });
     expect(screen.queryByRole('button', { name: 'Browse apps' })).toBeNull();
+  });
+
+  test('closing Apps after New Board returns focus to the Browse apps launcher', async () => {
+    state.previews = [{ id: 'apps-library', enabled: true }];
+    renderSidebar();
+    const browse = await screen.findByRole('button', { name: 'Browse apps' });
+    (await settingsRow()).focus();
+    fireEvent.click(browse);
+    const library = await screen.findByRole('dialog', { name: 'Apps' });
+    fireEvent.click(within(library).getByRole('button', { name: 'New Board' }));
+    const editor = await screen.findByRole('dialog', { name: 'New Board' });
+    fireEvent.keyDown(editor, { key: 'Escape' });
+    fireEvent.keyDown(await screen.findByRole('dialog', { name: 'Apps' }), {
+      key: 'Escape',
+    });
+    await waitFor(() => expect(document.activeElement).toBe(browse));
   });
 
   test('an app row whose name is cut off carries it as a tooltip, and only then', async () => {

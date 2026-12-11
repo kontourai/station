@@ -1998,7 +1998,7 @@ function ProjectRoomSession({
                 openThread ? undefined : room.history.isError ? (
                   <ErrorState
                     variant="compact"
-                    title="This thread could not be loaded."
+                    title="Couldn't load this thread"
                     action={
                       <Button
                         onClick={() =>
@@ -2048,7 +2048,7 @@ function ProjectRoomSession({
                 room.history.isError ? (
                   <ErrorState
                     variant="compact"
-                    title="History could not be loaded."
+                    title="Couldn't load history"
                     action={
                       <Button onClick={() => void room.history.refetch()}>
                         Retry
@@ -2860,7 +2860,7 @@ function ProjectRoomAgentPanel({
         handle?.state === 'published' || handle?.state === 'cancelled';
       if (!settled) {
         setNotice(
-          'Finish or clear the current Agent request before asking again.',
+          'Finish or clear the active Agent request before asking again.',
         );
         return;
       }

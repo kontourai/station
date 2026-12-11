@@ -1,0 +1,13 @@
+{
+  "revision": "da9db13a652aad3d3aafb4229acf1dca3ad2b3f3",
+
+  "notes": [
+    {"path":"src-ui/AGENTS.md","note":"Checked the concise gate guidance against the CSS math, chip-root and alert-role scanners. Code hygiene and UI copy retain examples of the additional syntax covered.","inputs":["src-ui/AGENTS.md"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the concise gate guidance against the CSS math, chip-root and alert-role scanners. Code hygiene and UI copy retain examples of the additional syntax covered.","inputs":["src-ui/AGENTS.md"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the concise gate guidance against the CSS math, chip-root and alert-role scanners. Code hygiene and UI copy retain examples of the additional syntax covered.","inputs":["src-ui/AGENTS.md"]},
+
+    {"path":"src-ui/CLAUDE.md","note":"Checked the concise gate guidance against the CSS math, chip-root and alert-role scanners. Code hygiene and UI copy retain examples of the additional syntax covered.","inputs":["src-ui/AGENTS.md"]}
+  ]
+}

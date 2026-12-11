@@ -7,7 +7,9 @@ import {
 } from '../contexts/ActiveChatsContext';
 import { useAgents } from '../contexts/AgentsContext';
 import { useApiBase } from '../contexts/ApiBaseContext';
+import { navigationStore } from '../contexts/navigation-store';
 import type { SlashCommandContext } from '../slashCommands/dispatch';
+import { usageCommandPath } from '../slashCommands/usage';
 import { describeStationFailure } from '../utils/stationFailure';
 
 export function useSlashCommandHandler() {
@@ -26,6 +28,14 @@ export function useSlashCommandHandler() {
     ) => {
       const chatState = activeChatsStore.getSnapshot()[sessionId];
       if (!chatState) return false;
+      const usagePath = usageCommandPath(command, chatState.conversationId);
+      if (usagePath) {
+        updateChat(sessionId, { input: '' });
+        context.autocomplete.closeAll();
+        navigationStore.navigate(usagePath, { chat: null });
+        return true;
+      }
+
       const agent = agents.find((item) => item.slug === chatState.agentSlug);
       if (agent?.engineConnectionType === 'acp') {
         updateChat(sessionId, { input: '' });
@@ -50,7 +60,7 @@ export function useSlashCommandHandler() {
         addEphemeralMessage(sessionId, {
           role: 'system',
           endsWhen: 'next-send',
-          content: `Could not load Station's commands, so ${command} was not sent. Try again. (${describeStationFailure(error).body})`,
+          content: `Couldn't load Station's commands, so ${command} was not sent. Try again. (${describeStationFailure(error).body})`,
         });
         // Not run: the line stays in the composer to send again.
         context.autocomplete.closeAll();

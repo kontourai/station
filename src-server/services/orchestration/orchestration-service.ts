@@ -35,9 +35,10 @@ import {
   type ChildWorkItem,
   projectDelegateChildWork,
 } from '@kontourai/station-contracts/child-work';
-import type {
-  ClientOrigin,
-  ClientOriginActor,
+import {
+  AUTOMATIC_DELEGATION_TOOL_NAME,
+  type ClientOrigin,
+  type ClientOriginActor,
 } from '@kontourai/station-contracts/client-origin';
 import type { NoProjectChatFolder } from '@kontourai/station-contracts/config';
 import type {
@@ -62,8 +63,8 @@ import {
 } from '@kontourai/station-contracts/execution-confinement';
 import {
   HTML_REPLY_PUBLICATION_ID_PREFIX,
-  type HtmlReplyPage,
   type HtmlReplyReference,
+  type PreparedHtmlReply,
 } from '@kontourai/station-contracts/html-reply';
 import type { SessionGrantScope } from '@kontourai/station-contracts/input-request';
 import {
@@ -214,6 +215,7 @@ import type { ConversationMessage } from '@kontourai/station-shared/conversation
 import {
   harnessAnswersToInputContent,
   inputRequestFromRequestEvent,
+  inputRequestUrlFromRequestEvent,
   validateInputRequestContent,
 } from '@kontourai/station-shared/input-request';
 import { requestIdsSettledByTurnAbort } from '@kontourai/station-shared/request-settlement';
@@ -408,6 +410,7 @@ import {
 import { withEngineMcpAccountOwner } from '../plugins/engine-mcp-oauth.js';
 import { recordPersonApprovedExternalTool } from '../plugins/mediated-untrusted-content-gate.js';
 import {
+  isInteractivePersonStart,
   isPersonChatStart,
   type ProjectChatDefaultsService,
 } from '../projects/project-chat-defaults.js';
@@ -499,6 +502,10 @@ import {
   type CredentialRecoveryModule,
   createCredentialRecoveryModule,
 } from './credential-recovery-module.js';
+import type {
+  ConfirmedDelegationDelivery,
+  DelegationResultRow,
+} from './delegation-result-delivery.js';
 import { assertInheritedDelegationToolPolicy } from './delegation-tool-policy.js';
 import { DeltaCoalescer, isCoalescableDelta } from './delta-coalescer.js';
 import { splitOversizedDeltas } from './delta-splitting.js';
@@ -543,6 +550,7 @@ import {
   ForegroundInvocationUnavailableError,
 } from './foreground-invocation-admission.js';
 import { HostImageTurnCapture } from './host-image-turn-capture.js';
+import { redactInputRequestLinkBody } from './input-request-link-redaction.js';
 import { InternalStopSuppression } from './internal-stop-suppression.js';
 import {
   type DurableTurnHandoff,
@@ -7979,6 +7987,7 @@ export class OrchestrationService {
   inspectInputReplyContext(
     reference: AttentionRequestReference,
     authority: SessionReadScope,
+    linkView?: { mayAnswer: boolean },
   ): AttentionInputReplyContext {
     this.initialize();
     const unavailable = (): AttentionInputReplyContext => ({
@@ -8002,15 +8011,16 @@ export class OrchestrationService {
       )
         return unavailable();
       const adapter = this.options.adapterRegistry.get(session.provider);
-      if (
-        !adapter ||
-        !readCurrentInputRequest(
-          this.options.eventStore,
-          reference,
-          adapter.provider,
-        )
-      )
-        return unavailable();
+      if (!adapter) return unavailable();
+      const inputRequest = readCurrentInputRequest(
+        this.options.eventStore,
+        reference,
+        adapter.provider,
+        { includeLink: linkView !== undefined },
+      );
+      if (!inputRequest) return unavailable();
+      const linkRequest =
+        linkView && inputRequestUrlFromRequestEvent(inputRequest);
       const summary = buildOrchestrationSessionSummary({
         readOwnedWork: this.readOwnedWork,
         readDurabilityProfile: this.durabilityProfileForProvider,
@@ -8069,6 +8079,17 @@ export class OrchestrationService {
                 summary.appliedModel ??
                 summary.reportedModel ??
                 summary.requestedModel,
+            }
+          : {}),
+        ...(linkRequest
+          ? {
+              linkRequest: {
+                ...linkRequest,
+                body: redactInputRequestLinkBody(
+                  linkRequest.body,
+                  linkView?.mayAnswer === true,
+                ),
+              },
             }
           : {}),
         capabilities: adapter.metadata.capabilities.filter(
@@ -9456,6 +9477,64 @@ export class OrchestrationService {
     });
   }
 
+  publishAutomaticDelegationResult(
+    row: DelegationResultRow,
+    delivery: ConfirmedDelegationDelivery,
+    recipientAnchor: boolean,
+    markDelivered: () => boolean,
+  ): boolean {
+    const store = this.options.eventStore;
+    const session = store?.readSessionByThread(row.childSessionId);
+    if (!store || !session) return false;
+    const requestKey = `delegation-result:${row.deliveryId}`;
+    if (store.hasEventId(requestKey)) return true;
+    const exactRecipient =
+      recipientAnchor ||
+      store
+        .listTurnEventsByMethods(
+          delivery.sessionId,
+          delivery.turnId,
+          ['turn.started'],
+          128,
+        )
+        .some(
+          ({ payload }) =>
+            payload.clientOrigin?.sender?.requestKey === requestKey,
+        );
+    const alreadySettled = new Error(
+      'Delegation delivery was already settled.',
+    );
+    try {
+      return this.publishCanonicalEvent(
+        {
+          eventId: requestKey,
+          threadId: row.childSessionId,
+          provider: session.provider,
+          ...(row.childTurnId ? { turnId: row.childTurnId } : {}),
+          createdAt: new Date().toISOString(),
+          method: 'tool.completed',
+          itemId: requestKey,
+          toolCallId: requestKey,
+          toolName: AUTOMATIC_DELEGATION_TOOL_NAME,
+          stationDelivery: {
+            sessionId: delivery.sessionId,
+            requestKey,
+            text: row.text.slice(0, 200),
+            ...(exactRecipient ? {} : { recipientAnchor: false }),
+          },
+          status: 'success',
+          output: { success: true, data: { outcome: delivery.outcome } },
+        },
+        () => {
+          if (!markDelivered()) throw alreadySettled;
+        },
+      );
+    } catch (error) {
+      if (error === alreadySettled) return true;
+      throw error;
+    }
+  }
+
   appendConversationFork(event: CanonicalRuntimeEvent): void {
     this.conversationLineage.appendConversationFork(event);
   }
@@ -9815,15 +9894,12 @@ export class OrchestrationService {
             )
               ? internal.delegationProvenance.context
               : undefined;
-          const startDispatchOrigin: TurnDispatchOrigin = isPersonChatStart(
-            postureInput,
-            context,
-            internal,
-          )
-            ? 'interactive'
-            : attestedStartDelegation
-              ? 'delegation'
-              : 'unknown';
+          const startDispatchOrigin: TurnDispatchOrigin =
+            isInteractivePersonStart(postureInput, context, internal)
+              ? 'interactive'
+              : attestedStartDelegation
+                ? 'delegation'
+                : 'unknown';
           const autopilotActive =
             !managedCeilingRefuses('never') &&
             this.isAutopilotActiveFor(postureInput.threadId, {
@@ -9832,6 +9908,8 @@ export class OrchestrationService {
                 ? { attestedDelegation: attestedStartDelegation }
                 : {}),
               dispatchOrigin: startDispatchOrigin,
+              startConversationId:
+                internal?.conversationIdentity?.conversationId,
             });
           const confinement = inheritedHost
             ? 'host'
@@ -17771,7 +17849,7 @@ export class OrchestrationService {
   captureHtmlReplyPublisher(
     sessionId: string,
   ):
-    | ((conversationId: string, page: HtmlReplyPage) => HtmlReplyReference)
+    | ((conversationId: string, page: PreparedHtmlReply) => HtmlReplyReference)
     | null
     | undefined {
     const adapterId =
@@ -18022,6 +18100,18 @@ export class OrchestrationService {
         threadId,
         this.readStartConfinementStamp(threadId),
       ) === 'host'
+    );
+  }
+
+  sessionMayUseFullAccess(threadId: string): boolean {
+    const mode = this.approvalPosture.decision(threadId)?.approvalMode;
+    if (mode === 'ask' || mode === 'auto') return false;
+    // The scheduler cannot resolve a Default pick asynchronously at claim time.
+    // Hold host-stamped chats until they have an explicit restricted mode.
+    return (
+      mode === 'never' ||
+      this.approvalPosture.appliedOf(threadId)?.mode === 'never' ||
+      this.sessionRunsHost(threadId)
     );
   }
 
@@ -18483,6 +18573,7 @@ export class OrchestrationService {
       readonly parentConversationId?: string;
       readonly parentSessionId?: string;
     },
+    startConversationId?: string,
   ): {
     conversationId: string;
     ancestorConversationIds: string[];
@@ -18490,7 +18581,9 @@ export class OrchestrationService {
   } {
     const conversationId =
       this.options.eventStore?.conversationForSession(threadId)
-        ?.conversationId ?? threadId;
+        ?.conversationId ??
+      startConversationId ??
+      threadId;
     const ancestorConversationIds = new Set<string>();
     const attestedAncestorSessionIds = new Set<string>();
     const visited = new Set<string>([threadId]);
@@ -18645,6 +18738,7 @@ export class OrchestrationService {
         readonly parentSessionId?: string;
       };
       dispatchOrigin?: TurnDispatchOrigin;
+      startConversationId?: string;
       allowPreFirstTurnDisplay?: boolean;
     },
   ): readonly AutopilotGrant[] {
@@ -18657,7 +18751,11 @@ export class OrchestrationService {
       conversationId,
       ancestorConversationIds,
       attestedAncestorSessionIds,
-    } = this.autopilotLineageOf(threadId, options?.attestedDelegation);
+    } = this.autopilotLineageOf(
+      threadId,
+      options?.attestedDelegation,
+      options?.startConversationId,
+    );
     if (
       !this.isAutopilotDispatchEligible(
         threadId,
@@ -18700,6 +18798,7 @@ export class OrchestrationService {
         readonly parentSessionId?: string;
       };
       dispatchOrigin?: TurnDispatchOrigin;
+      startConversationId?: string;
     },
   ): boolean {
     return this.autopilotGrantsFor(threadId, options).length > 0;

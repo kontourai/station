@@ -9,12 +9,14 @@
    both themes (agentSenderAccent.test.ts): text at 4.5:1 on the tint, the
    rail at 3:1 on the page. */
 
-.agent-incoming {
-  /* Dark is the default theme: :root and [data-theme="dark"] share values. */
+.agent-incoming,
+.agent-outgoing,
+.agent-cause-disclosure {
   --agent-accent: var(--agent-accent-dark, var(--text-secondary));
 }
 
-[data-theme="light"] .agent-incoming {
+[data-theme="light"]
+  :is(.agent-incoming, .agent-outgoing, .agent-cause-disclosure) {
   --agent-accent: var(--agent-accent-light, var(--text-secondary));
 }
 
@@ -102,11 +104,18 @@
   margin: var(--space-4) 0;
   padding: var(--space-4) var(--space-6);
   border: 1px solid var(--border-primary);
-  border-left: 4px solid var(--text-secondary);
   border-radius: var(--radius-md);
   background: var(--bg-secondary);
   color: var(--text-primary);
   font-size: var(--st-body);
+}
+
+.agent-outgoing:not([data-agent-accent]) {
+  border-left: 4px solid var(--text-secondary);
+}
+
+.agent-outgoing[data-agent-accent] {
+  border-inline-end: 4px solid var(--agent-accent);
 }
 
 .agent-outgoing__line {
@@ -120,6 +129,10 @@
   display: inline-flex;
   color: var(--text-secondary);
   font-size: var(--st-heading);
+}
+
+.agent-outgoing[data-agent-accent] .agent-outgoing__icon {
+  color: var(--agent-accent);
 }
 
 .agent-outgoing__label {
@@ -180,6 +193,9 @@
 .agent-cause-disclosure > summary {
   min-height: 44px;
   cursor: pointer;
+}
+.agent-cause-disclosure[data-agent-accent] > summary > svg:first-child {
+  color: var(--agent-accent);
 }
 .agent-cause-disclosure > summary:focus-visible {
   outline: 2px solid var(--k-focus);

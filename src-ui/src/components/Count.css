@@ -11,7 +11,7 @@
   border-radius: var(--st-radius-pill);
   background: var(--st-neutral-soft);
   color: var(--st-neutral-ink);
-  font-size: var(--st-label);
+  font-size: max(var(--st-label), var(--st-chip-label-min));
   font-weight: var(--st-w-strong);
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -29,6 +29,16 @@
   background: none;
   /* Muted, not faint: the faint ink fails 4.5:1 on a selected row's tint. */
   color: var(--st-text-muted);
-  font-size: var(--st-meta);
+  font-size: max(var(--st-meta), var(--st-chip-label-min));
   font-weight: var(--st-w-regular);
+}
+
+.count-pill--danger {
+  background: var(--st-danger-fill);
+  color: var(--st-on-danger-fill);
+}
+
+.count-pill--warning {
+  color: var(--st-warning-ink);
+  font-weight: var(--st-w-strong);
 }

@@ -35,6 +35,7 @@ import {
   type PreparedStarterScheduledRun,
   SchedulerJobNotFoundError,
 } from './builtin-scheduler.js';
+import type { SchedulerWebhookAdmission } from './scheduler-ledger.js';
 
 export interface SchedulerServiceOptions {
   logger: Logger;
@@ -87,12 +88,16 @@ export class SchedulerService {
     id: string;
     displayName: string;
     capabilities: string[];
+    requestKeyReplayMs?: number;
     formFields?: any[];
   }> {
     return [...this.providers.values()].map((p) => ({
       id: p.id,
       displayName: p.displayName,
       capabilities: [...p.capabilities],
+      ...(p.requestKeyReplayMs === undefined
+        ? {}
+        : { requestKeyReplayMs: p.requestKeyReplayMs }),
       formFields: p.getFormFields?.() ?? [],
     }));
   }
@@ -285,7 +290,11 @@ export class SchedulerService {
   async createJob(
     opts: AddJobOpts,
     options: { initiallyDisabled?: true } = {},
-  ): Promise<{ readonly output: string; readonly name: string }> {
+  ): Promise<{
+    readonly output: string;
+    readonly name: string;
+    readonly replayed?: true;
+  }> {
     const providerId = opts.provider || this.builtin.id;
     if (providerId === this.builtin.id)
       return this.builtin.createJob(opts, options.initiallyDisabled);
@@ -321,11 +330,20 @@ export class SchedulerService {
   async runJob(
     target: string,
     job?: SchedulerMutationJob,
+    requestKey?: string,
   ): Promise<SchedulerManualRunReceipt> {
     const p = await this.providerForMutation(target, job);
     return p === this.builtin
-      ? this.builtin.runJob(target, job?.unattendedPrincipal?.jobId)
+      ? this.builtin.runJob(target, job?.unattendedPrincipal?.jobId, requestKey)
       : p.runJob(target);
+  }
+
+  startWebhookEvent(target: string, admission: SchedulerWebhookAdmission) {
+    return this.builtin.startWebhookEvent(target, admission);
+  }
+
+  containsClaimedBuiltinJob(runId: string, jobNamePrefix: string): boolean {
+    return this.builtin.containsClaimedJob(runId, jobNamePrefix);
   }
 
   prepareStarterManualIntent(operationId: string): PreparedStarterScheduledRun {

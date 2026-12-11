@@ -1,0 +1,23 @@
+{
+  "revision": "25323327eac237a9a446c66be940b689aab9fe07",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the Chat actions, dock placement, composer, orchestration and Personal Board descriptions against the opener and its focus return. The documented Chat actions focus contract is now exercised in the mobile browser.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the Chat actions, dock placement, composer, orchestration and Personal Board descriptions against the opener and its focus return. The documented Chat actions focus contract is now exercised in the mobile browser.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the Chat actions, dock placement, composer, orchestration and Personal Board descriptions against the opener and its focus return. The documented Chat actions focus contract is now exercised in the mobile browser.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the Chat actions, dock placement, composer, orchestration and Personal Board descriptions against the opener and its focus return. The documented Chat actions focus contract is now exercised in the mobile browser.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the Chat actions, dock placement, composer, orchestration and Personal Board descriptions against the opener and its focus return. The documented Chat actions focus contract is now exercised in the mobile browser.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the Chat actions, dock placement, composer, orchestration and Personal Board descriptions against the opener and its focus return. The documented Chat actions focus contract is now exercised in the mobile browser.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the Chat actions, dock placement, composer, orchestration and Personal Board descriptions against the opener and its focus return. The documented Chat actions focus contract is now exercised in the mobile browser.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the Chat actions, dock placement, composer, orchestration and Personal Board descriptions against the opener and its focus return. The documented Chat actions focus contract is now exercised in the mobile browser.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the Chat actions, dock placement, composer, orchestration and Personal Board descriptions against the opener and its focus return. The documented Chat actions focus contract is now exercised in the mobile browser.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

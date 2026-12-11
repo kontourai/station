@@ -1,20 +1,17 @@
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { runSetupControl } from './run-setup';
 
-/**
- * The model picker is one dialog named by its visible title (#4403): "Model",
- * or "Engine & model" where an execution Agent or Station can be chosen too.
- */
-export const MODEL_PICKER_NAME = /^(Model|Engine & model)$/;
+export function modelPicker(page: Page): Locator {
+  return page.getByRole('dialog', { name: 'Agent & model', exact: true });
+}
 
 export async function composerModelTrigger(
   composer: Locator,
+  name: string,
 ): Promise<Locator> {
-  const previewChip = composer.locator(
-    '.composer-choices > .chat-input__model-btn',
-  );
-  if (await previewChip.count()) return previewChip;
-  return runSetupControl(composer, (panel) =>
-    panel.locator('.chat-input__model-btn'),
-  );
+  const select = (scope: Locator) =>
+    scope.getByRole('button', { name, exact: true });
+  const direct = select(composer);
+  if (await direct.count()) return direct;
+  return runSetupControl(composer, select);
 }

@@ -207,6 +207,16 @@ handoff. A private LAN peer does not become a local operator: internal lifecycle
 credentials still require a loopback socket. If either bind fails, startup
 fails rather than falling back to a wildcard listener.
 
+On a loopback-only listener, the opt-in
+[Wi-Fi listener](connections.md#accept-connections-from-this-wi-fi)
+(`lanListenerEnabled`, behind the `lan-listener` preview) adds a listener on
+the default route interface's private IPv4 address, on the same port, only on
+the network it was turned on for. It serves the same middleware with the same
+loopback guarantee, gets terminal capacity once it listens, follows the network
+every five seconds, and a failed bind is retried rather than fatal. The
+supervisor does not hold it: a drain closes it, and the next generation binds
+its own.
+
 When a launcher supplies a readiness file, the UI also requires a private
 snapshot declaring the expected SHA ready before authenticating the backend's
 boot identity. POSIX files must belong to the current user with no group or
@@ -1163,6 +1173,9 @@ gh api repos/kontourai/station/rules/branches/main
 
   Never poll the queue; a red or conflicted dequeue shows only on the PR
   itself. A red entry is removed and the entries behind it rebuild.
+- **Check source-size messages in the Windows portable floor.** The static
+  ratchets step reports growth for the merged candidate. See the
+  [source size ratchet](testing.md#source-size-ratchet) for rollout and fixes.
 - **Done means `MERGED`.** Arming and queueing are not completion: work that
   opens a pull request is done only when that PR's state reads `MERGED`
   (`gh pr view <n> --repo kontourai/station --json state`). Watch it with the
@@ -1248,14 +1261,17 @@ Station's wrapper:
 node scripts/run-veritas-readiness.mjs --changed-from origin/main --changed-to HEAD
 ```
 
-Veritas diffs `--changed-from A --changed-to B` as the two-point range `A..B`.
-Once `origin/main` moves past the branch's base, that range includes files
-from newer `main` that the worktree doesn't have, and readiness fails with
-`ENOENT`. The wrapper replaces a `--changed-from` ref that is not an ancestor
-of `--changed-to` with their `git merge-base` (the `A...B` base) and passes an
-ancestor such as an explicit base SHA through unchanged. Calling
-`npx --no @kontourai/veritas readiness --changed-from origin/main` directly
-skips that step, so pass `$(git merge-base origin/main HEAD)` there instead.
+Veritas uses the two-point range `A..B` for `--changed-from A --changed-to B`.
+If `origin/main` advances beyond the branch's base, that range can include
+changes from newer `main` that the branch never made. The wrapper uses the
+merge base when the two refs have diverged and passes an ancestor such as an
+explicit base SHA through unchanged. When invoking Veritas directly, pass
+`--changed-from "$(git merge-base origin/main HEAD)"`.
+
+Veritas 1.12.4 handles deleted paths during readiness even when a directory
+replaces a deleted file or a file replaces the parent directory of a deleted
+child. Readiness keeps those deletions in scope for boundary checks and
+continues scanning new or modified files for content rules.
 
 `npm run ci:fast` runs affected tests
 against `STATION_CI_FAST_BASE` first, then fixed runtime, lockfile, workflow,
@@ -1264,7 +1280,7 @@ verification-policy, lint, governance and typecheck invariants. It is not
 the full static/build chain or full Vitest corpus.
 Hosted CI splits that work: `fast-checks-plan` selects once, zero to sixteen planned
 `fast-checks-shard` jobs run the affected tests, and `fast-checks-statics` runs
-the fixed invariants plus browser/performance smoke and the UI bundle budget.
+the fixed invariants plus browser/performance smoke and the entry CSS budget.
 The `fast-checks` result combines job outcomes with exact-plan shard receipts;
 the required `Source verification policy` context reconciles it (the
 [ruleset](#landing-a-pull-request) lists required contexts). A failing shard also annotates each failed test and uploads its
@@ -1277,6 +1293,61 @@ Follow the [local feedback rule](testing.md#what-counts-as-tested).
 GitHub's merge queue verifies the synthesized latest-main candidate.
 Do not run `npm run full:regression`
 locally merely because `main` moved.
+
+### Cold Home first paint
+
+The `Cold Home first paint` check in `PR: CI` builds the merge group's exact
+base and composed candidate. Against the base, the candidate may start zero
+extra JavaScript requests and zero extra normalized encoded JavaScript bytes
+before the Home composer paints. The probe runs seven cold Chromium pairs
+with throttled network and CPU. It charges any asset that starts before the
+marker in at least four samples on that side, including modulepreloads and
+prefetches. Repeated requests are charged when the repeat also reaches four
+samples. Vite content hashes are normalized before measuring full Brotli-11
+body sizes. The report includes raw transfer sizes and composer paint time
+for each sample. It lists assets that start early in two to five samples on
+either side. [#6061](https://github.com/kontourai/station/issues/6061)
+
+The marker is the second consecutive animation frame in which the Home
+composer is visible within the viewport and the startup frame is absent.
+The probe serves production assets on an OS-assigned loopback port with
+fixture API responses. Browser cache and service workers are disabled.
+
+To reproduce, run the following in both the base and candidate worktrees:
+
+```bash
+npm run dependencies:ci
+STATION_BUILD_UI_DIR=dist-ui-first-paint npm run build:ui
+```
+
+Then run the same probe from the candidate worktree:
+
+```bash
+npm run install:playwright:ci
+npm run ui:first-paint -- <base-worktree>/dist-ui-first-paint dist-ui-first-paint [report.json]
+```
+
+If a feature needs more JavaScript before Home paints, explain the increase
+in its PR and get the owner's approval. A designated maintainer applies
+`first-paint-approved`, and a designated maintainer submits an approving
+review on the current PR head. The single-PR queue check verifies that head
+against GitHub's queue entry and checks the latest review state per reviewer.
+A new head needs a fresh approval. The check records the increase and
+approval together. Set the designated GitHub logins in the repository
+variable `STATION_FIRST_PAINT_APPROVERS`.
+
+For the initial hosted qualification, dispatch
+`Cold Home first-paint A/A` with a full main SHA. One dispatch starts ten
+independent comparisons that build that commit twice. Review ten passing jobs
+and their sample artifacts before requiring `Cold Home first paint`. GitHub
+enables the dispatch once the workflow exists on the default branch.
+
+The web build prints normalized and raw gzip entry sizes. The 450,000-byte
+normalized JS figure is a reporting reference. The build still checks the
+entry asset graph, dependency provenance and entry CSS ceiling. The PR entry
+bundle delta remains available for attribution.
+
+### Local and hosted evidence
 
 Prefer live acceptance before arming auto-merge for a change to a user journey
 or integration when the affected runtime is available. Exercise a representative

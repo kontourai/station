@@ -8,7 +8,7 @@ import { sanitizedGitEnvironment } from '../lib/git-environment.mjs';
 const makeTempDir = trackTempDirs();
 const entry = resolve('scripts/ui-css-slop.mjs');
 
-test('the CLI passes inherited and shrinking findings, refuses growth and new files, skips token sheets, and rewrites with --update', () => {
+function cssFixture() {
   const cwd = makeTempDir('station-ui-css-slop-cli-');
   const env = sanitizedGitEnvironment();
   const git = spawnSyncBounded('git', ['init', '--quiet'], {
@@ -23,6 +23,8 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
   mkdirSync(join(cwd, 'scripts'));
   mkdirSync(join(cwd, 'src-ui/src/views'), { recursive: true });
   const baseline = join(cwd, 'scripts/ui-css-slop-baseline.json');
+  const detailBaseline = join(cwd, 'scripts/ui-css-detail-baseline.json');
+  const chipBaseline = join(cwd, 'scripts/ui-chip-roots-baseline.json');
   const sheet = join(cwd, 'src-ui/src/views/Card.css');
   const run = (...args: string[]) =>
     spawnSyncBounded(process.execPath, [entry, ...args], {
@@ -32,6 +34,13 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
       windowsHide: true,
       timeout: 15_000,
     });
+  writeFileSync(chipBaseline, JSON.stringify({ version: 1, files: {} }));
+  writeFileSync(detailBaseline, JSON.stringify({ version: 1, files: {} }));
+  return { cwd, baseline, chipBaseline, detailBaseline, sheet, run };
+}
+
+test('the CLI passes inherited and shrinking findings, refuses growth and new files, skips token sheets, and rewrites with --update', () => {
+  const { cwd, baseline, detailBaseline, sheet, run } = cssFixture();
   writeFileSync(sheet, '.card { color: #fff; z-index: 10; }');
   // Token and generated sheets define the values; they are never counted.
   writeFileSync(
@@ -51,12 +60,65 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
       },
     }),
   );
+  const detailFixtures = {
+    'literal-spacing': 'padding-inline: 8px',
+    uppercase: 'text-transform: uppercase',
+    'letter-spacing': 'letter-spacing: var(--st-label-tracking)',
+    'font-size-small-em': 'font-size: 0.64em',
+    'font-size-scaled-down': 'font-size: calc(var(--st-label) * 0.8)',
+  };
+  const detailFile = 'src-ui/src/views/Details.css';
+  const detailSheet = join(cwd, detailFile);
+  const inheritedDetails = `.label { ${Object.values(detailFixtures).join('; ')}; }`;
+  writeFileSync(detailSheet, inheritedDetails);
+  const recordedDetails = JSON.stringify({
+    version: 1,
+    files: {
+      [detailFile]: Object.fromEntries(
+        Object.keys(detailFixtures).map((kind) => [kind, 1]),
+      ),
+    },
+  });
+  writeFileSync(detailBaseline, recordedDetails);
+  const withRelativeSize = JSON.parse(readFileSync(baseline, 'utf8'));
+  withRelativeSize.files[detailFile] = { 'font-size-relative': 2 };
+  writeFileSync(baseline, JSON.stringify(withRelativeSize));
 
   const inherited = run();
   expect(inherited.error).toBeUndefined();
   expect(inherited.status, inherited.stderr).toBe(0);
   expect(inherited.stdout).toContain('0 new');
   expect(inherited.stdout).toContain('below the baseline');
+
+  for (const [kind, declaration] of Object.entries(detailFixtures)) {
+    writeFileSync(detailSheet, `${inheritedDetails} .new { ${declaration}; }`);
+    const violation = run();
+    expect(violation.error).toBeUndefined();
+    expect(violation.status, violation.stderr).toBe(1);
+    expect(violation.stderr).toContain(`${detailFile}: ${kind} (+1)`);
+    expect(violation.stderr).toContain(declaration);
+  }
+  const cannotGrow = run('--update');
+  expect(cannotGrow.status, cannotGrow.stderr).toBe(1);
+  expect(cannotGrow.stderr).toContain('baseline may only shrink');
+  expect(readFileSync(detailBaseline, 'utf8')).toBe(recordedDetails);
+
+  writeFileSync(
+    detailSheet,
+    '.label { padding: 0 0px; gap: var(--k-space-1, 4px); text-transform: none; font-size: 0.88em; }',
+  );
+  const inlineFile = 'src-ui/src/views/Details.tsx';
+  writeFileSync(
+    join(cwd, inlineFile),
+    '<span style={{ rowGap: 7, padding: 0, paddingInline: "var(--k-space-1)" }} />',
+  );
+  const inlineViolation = run();
+  expect(inlineViolation.status, inlineViolation.stderr).toBe(1);
+  expect(inlineViolation.stderr).toContain(
+    `${inlineFile}: literal-spacing (+1)`,
+  );
+  expect(inlineViolation.stderr).not.toContain(detailFile);
+  writeFileSync(join(cwd, inlineFile), '<span style={{ rowGap: 0 }} />');
 
   // The injected violation: a gradient in a counted sheet and a blur in a
   // new one.
@@ -82,18 +144,30 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
   expect(grown.stderr).not.toContain('generated.css');
   expect(grown.stderr).not.toContain('hex-color');
 
+  const beforeUpdate = readFileSync(baseline, 'utf8');
+  const refused = run('--update');
+  expect(refused.status, refused.stderr).toBe(1);
+  expect(refused.stderr).toContain('baseline may only shrink');
+  expect(readFileSync(baseline, 'utf8')).toBe(beforeUpdate);
+  expect(readFileSync(detailBaseline, 'utf8')).toBe(recordedDetails);
+
+  writeFileSync(sheet, '.card { color: #fff; z-index: 10; }');
+  writeFileSync(join(cwd, 'src-ui/src/views/Glass.css'), '.glass {}');
   const updated = run('--update');
   expect(updated.status, updated.stderr).toBe(0);
   expect(JSON.parse(readFileSync(baseline, 'utf8'))).toEqual({
     version: 1,
     files: {
       'src-ui/src/views/Card.css': {
-        gradient: 1,
         'hex-color': 1,
         'numeric-z-index': 1,
       },
-      'src-ui/src/views/Glass.css': { 'backdrop-blur': 1 },
+      [detailFile]: { 'font-size-relative': 1 },
     },
+  });
+  expect(JSON.parse(readFileSync(detailBaseline, 'utf8'))).toEqual({
+    version: 1,
+    files: {},
   });
   expect(run().status).toBe(0);
 
@@ -101,4 +175,113 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
   const malformed = run();
   expect(malformed.status).toBe(1);
   expect(malformed.stderr).toContain('UI CSS slop inventory must be an object');
+}, 60_000);
+
+test('chip roots can retire but cannot trade places or be recorded with --update', () => {
+  const { baseline, chipBaseline, sheet, run } = cssFixture();
+  const file = 'src-ui/src/views/Card.css';
+  const inherited = { version: 1, files: { [file]: { 'old-pill': 1 } } };
+  writeFileSync(baseline, JSON.stringify({ version: 1, files: {} }));
+  writeFileSync(chipBaseline, JSON.stringify(inherited));
+  writeFileSync(
+    sheet,
+    `.old-pill, .old-pill--active, .status-pill, .count-pill,
+      .keep[data-copy=".string-pill"] { content: ".text-badge"; }
+      /* .comment-chip { display: flex; } */`,
+  );
+  const clean = run();
+  expect(clean.error).toBeUndefined();
+  expect(clean.status, clean.stderr).toBe(0);
+
+  writeFileSync(
+    sheet,
+    `@media (width > 30rem) {
+      .layout { & > :is(.foo-pill, .foo-badge--pending, .foo-chip__label, .foo__pill, .foo__badge--pending, .foo__chip__label, .badge) { display: flex; } }
+    }`,
+  );
+  for (const args of [[], ['--update']]) {
+    const seeded = run(...args);
+    expect(seeded.error).toBeUndefined();
+    expect(seeded.status, seeded.stdout).toBe(1);
+    for (const root of [
+      'foo-pill',
+      'foo-badge',
+      'foo-chip',
+      'foo__pill',
+      'foo__badge',
+      'foo__chip',
+      'badge',
+    ])
+      expect(seeded.stderr).toContain(`${file}: new chip CSS root .${root}`);
+    expect(JSON.parse(readFileSync(chipBaseline, 'utf8'))).toEqual(inherited);
+  }
+
+  writeFileSync(sheet, '.card { display: flex; }');
+  const retired = run('--update');
+  expect(retired.error).toBeUndefined();
+  expect(retired.status, retired.stderr).toBe(0);
+  expect(JSON.parse(readFileSync(chipBaseline, 'utf8')).files).toEqual({});
+  writeFileSync(sheet, '.old-pill { display: flex; }');
+  const reintroduced = run();
+  expect(reintroduced.error).toBeUndefined();
+  expect(reintroduced.status, reintroduced.stdout).toBe(1);
+  expect(reintroduced.stderr).toContain(`${file}: new chip CSS root .old-pill`);
+}, 60_000);
+
+test('the CSS gate rejects sub-floor or unproven font math through aliases and tokens', () => {
+  const { cwd, baseline, sheet, run } = cssFixture();
+  const file = 'src-ui/src/views/Card.css';
+  writeFileSync(baseline, JSON.stringify({ version: 1, files: {} }));
+  writeFileSync(
+    join(cwd, 'src-ui/src/tokens.css'),
+    ':root { --text-floor: 11px; --small-space: 8px; --unsafe-face: calc(var(--text-floor) * 0.8); }',
+  );
+  const safe =
+    '.card { font-size: max(var(--text-floor), min(var(--small-space), var(--text-floor))); }';
+  writeFileSync(sheet, safe);
+  expect(run().status).toBe(0);
+  for (const css of [
+    '--face-font: calc(var(--text-floor) * 0.8); font-size: var(--face-font)',
+    'font-size: var(--unsafe-face)',
+    'font-size: calc(var(--text-floor) - var(--small-space))',
+    'font-size: calc(var(--text-floor) * var(--shrink))',
+    'font-size: min(var(--text-floor), var(--small-space))',
+  ]) {
+    writeFileSync(sheet, `.card { ${css}; }`);
+    const finding = run();
+    expect(finding.error).toBeUndefined();
+    expect(finding.status, finding.stderr).toBe(1);
+    expect(finding.stderr).toContain(`${file}: font-size-scaled-down (+1)`);
+  }
+  writeFileSync(sheet, safe);
+  expect(run().status).toBe(0);
+}, 60_000);
+
+test('the chip gate scans package stylesheets and catches suffixed and camelCase roots', () => {
+  const { cwd, baseline, sheet, run } = cssFixture();
+  writeFileSync(baseline, JSON.stringify({ version: 1, files: {} }));
+  const wrapper = '.card__chips, .card__badges, .cardChips { display: flex; }';
+  writeFileSync(sheet, wrapper);
+  writeFileSync(
+    join(cwd, 'src-ui/src/views/Card.tsx'),
+    '<div className="card__chips"><StatusChip>Ready</StatusChip><Tag>Local</Tag></div>',
+  );
+  expect(run().status).toBe(0);
+  for (const [file, root] of [
+    ['packages/sdk/src/components/Probe.css', 'foo-pill-sm'],
+    ['packages/connect/src/react/Probe.css', 'fooChip'],
+    ['src-ui/src/views/Card.css', 'profile-badge-primary'],
+    ['src-ui/src/views/Card.css', 'pill-button'],
+    ['src-ui/src/views/Card.css', 'Badge'],
+  ]) {
+    const target = join(cwd, file);
+    mkdirSync(resolve(target, '..'), { recursive: true });
+    writeFileSync(target, `.${root} { display: flex; }`);
+    const seeded = run();
+    expect(seeded.error).toBeUndefined();
+    expect(seeded.status, seeded.stderr).toBe(1);
+    expect(seeded.stderr).toContain(`${file}: new chip CSS root .${root}`);
+    writeFileSync(target, wrapper);
+  }
+  expect(run().status).toBe(0);
 }, 60_000);

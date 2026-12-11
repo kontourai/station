@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
@@ -101,21 +101,25 @@ describe('component and style policy', () => {
     }
   });
   it('flags a role="alert" surface that carries its own action, and nothing that ErrorState already owns', () => {
+    const inspectActionAlerts = (file: string, source: string) =>
+      inspectComponentStyle(file, source).filter(
+        ({ kind }) => kind === 'alert-with-action',
+      );
     expect(
-      inspectComponentStyle(
+      inspectActionAlerts(
         'pane.tsx',
         '<p role="alert">Subtasks unavailable. <Button onClick={retry}>Retry</Button></p>',
       ),
     ).toEqual([{ kind: 'alert-with-action', key: 'p' }]);
     expect(
-      inspectComponentStyle(
+      inspectActionAlerts(
         'pane.tsx',
         '<div role={"alert"}><span>Failed.<button type="button">Retry</button></span></div>',
       ),
     ).toEqual([{ kind: 'alert-with-action', key: 'div' }]);
     // ActionControl is the package-side Button the UI brief names.
     expect(
-      inspectComponentStyle(
+      inspectActionAlerts(
         'pane.tsx',
         '<p role="alert">Failed <ActionControl onClick={r}>Retry</ActionControl></p>',
       ),
@@ -124,13 +128,13 @@ describe('component and style policy', () => {
     // one finding (the innermost), while an independent inner alert with its
     // own action still counts beside an outer alert that has one.
     expect(
-      inspectComponentStyle(
+      inspectActionAlerts(
         'pane.tsx',
         '<section role="alert"><p role="alert">Failed <Button>Retry</Button></p></section>',
       ),
     ).toEqual([{ kind: 'alert-with-action', key: 'p' }]);
     expect(
-      inspectComponentStyle(
+      inspectActionAlerts(
         'pane.tsx',
         '<section role="alert"><Button>Dismiss</Button><p role="alert">x<Button>Retry</Button></p></section>',
       ),
@@ -145,8 +149,21 @@ describe('component and style policy', () => {
       '<ErrorState variant="compact" title="Failed" action={<Button>Retry</Button>} />',
       'const example = \'<p role="alert"><button /></p>\';',
     ]) {
-      expect(inspectComponentStyle('pane.tsx', source)).toEqual([]);
+      expect(inspectActionAlerts('pane.tsx', source)).toEqual([]);
     }
+  });
+  it('counts nested literals and exempts the SDK owner', () => {
+    const source = '<section role="alert"><p role={"alert"} /></section>';
+    expect(inspectComponentStyle('src-ui/src/ErrorState.tsx', source)).toEqual([
+      { kind: 'literal-alert', key: 'section' },
+      { kind: 'literal-alert', key: 'p' },
+    ]);
+    expect(
+      inspectComponentStyle(
+        'packages/sdk/src/components/ErrorState.tsx',
+        source,
+      ),
+    ).toEqual([]);
   });
   it('flags the kit state badge in the shell and the retired Button variants, and nothing StatusChip or a current variant', () => {
     expect(
@@ -188,6 +205,112 @@ describe('component and style policy', () => {
         inspectComponentStyle('src-ui/src/views/Panel.tsx', source),
       ).toEqual([]);
     }
+  });
+  it('flags a native select, and nothing the shared Select or a trigger renders', () => {
+    expect(
+      inspectComponentStyle(
+        'src-ui/src/views/Panel.tsx',
+        '<><select value={v} onChange={set}><option>a</option></select><select /></>',
+      ),
+    ).toEqual([
+      { kind: 'raw-select', key: 'select' },
+      { kind: 'raw-select', key: 'select' },
+    ]);
+    for (const source of [
+      '<Select value={v} onChange={set} options={options} />',
+      '<Kit.Select value={v} />',
+      '<button type="button" className="choice-trigger">Model</button>',
+      'const note = "<select>";',
+    ]) {
+      expect(
+        inspectComponentStyle('src-ui/src/views/Panel.tsx', source),
+      ).toEqual([]);
+    }
+  });
+  it('flags a solid fill that reads the kit action token, and not the accent role or a soft tint of another token', () => {
+    expect(
+      inspectComponentStyle(
+        'src-ui/src/views/Panel.css',
+        [
+          '.a { background: var(--k-action); color: var(--k-action-contrast); }',
+          '.b { background: color-mix(in srgb, var(--k-action) 12%, var(--k-panel)); }',
+          '.c { fill: var(--k-action, var(--k-brand)); }',
+        ].join(' '),
+      ),
+    ).toEqual([
+      { kind: 'kit-accent-fill', key: '--k-action' },
+      { kind: 'kit-accent-fill', key: '--k-action' },
+      { kind: 'kit-accent-fill', key: '--k-action' },
+    ]);
+    for (const css of [
+      '.a { background: var(--st-accent); color: var(--st-on-accent); }',
+      '.b { background: var(--k-action-soft); }',
+      '.c { color: var(--k-action); border-color: var(--k-action); }',
+      '.d { /* background: var(--k-action); */ }',
+    ])
+      expect(inspectComponentStyle('src-ui/src/views/Panel.css', css)).toEqual(
+        [],
+      );
+  });
+  it('flags a callout whose action is a primary button or holds a second control, and not one link', () => {
+    const file = 'src-ui/src/views/Panel.tsx';
+    expect(
+      inspectComponentStyle(
+        file,
+        '<PageCallout calloutId="a" action={<><Button variant="primary">Open</Button><InlineLink to="/x">More</InlineLink></>} />',
+      ),
+    ).toEqual([
+      { kind: 'callout-action', key: 'PageCallout:primary' },
+      { kind: 'callout-action', key: 'PageCallout:extra' },
+    ]);
+    expect(
+      inspectComponentStyle(
+        file,
+        '<PageCallout calloutId="a" action={<Button variant="primary">Start</Button>} />',
+      ),
+    ).toEqual([{ kind: 'callout-action', key: 'PageCallout:primary' }]);
+    for (const source of [
+      '<PageCallout calloutId="a" action={<Button variant="ghost" tone="link">Open</Button>} />',
+      '<PageCallout calloutId="a" action={<InlineLink to="/x">Open</InlineLink>} />',
+      '<PageCallout calloutId="a">Nothing to do.</PageCallout>',
+      '<Panel action={<><Button variant="primary">A</Button><Button>B</Button></>} />',
+    ])
+      expect(inspectComponentStyle(file, source)).toEqual([]);
+  });
+  it('a baselined callout that gains a control fails: the inherited primary does not absorb it', () => {
+    // The real baselined site: the automation callout's one filled primary.
+    const file = 'src-ui/src/views/schedule/AutomationFacts.tsx';
+    const baseline = JSON.parse(
+      readFileSync('scripts/component-style-hygiene-baseline.json', 'utf8'),
+    ).files;
+    expect(baseline[file]['callout-action:PageCallout:primary']).toBe(1);
+    const source = (action: string) =>
+      `<PageCallout calloutId="a" action={${action}} />`;
+    const inventoryOf = (action: string) => {
+      const counts: Record<string, number> = {};
+      for (const { kind, key } of inspectComponentStyle(file, source(action)))
+        counts[`${kind}:${key}`] = (counts[`${kind}:${key}`] ?? 0) + 1;
+      return { [file]: counts };
+    };
+    // Today's shape matches the baseline: nothing new.
+    expect(
+      compareComponentStyle(
+        inventoryOf('<Button variant="primary">Go</Button>'),
+        baseline,
+      ),
+    ).toEqual([]);
+    // A second, then a third control: each is a new finding, though the
+    // primary is the one the baseline already holds.
+    for (const [extra, added] of [
+      ['<Button>More</Button>', 1],
+      ['<Button>More</Button><Button>Again</Button>', 2],
+    ] as const)
+      expect(
+        compareComponentStyle(
+          inventoryOf(`<><Button variant="primary">Go</Button>${extra}</>`),
+          baseline,
+        ),
+      ).toEqual([{ file, key: 'callout-action:PageCallout:extra', added }]);
   });
   it('reads the kit badge and the retired Button props through an import alias, a namespace import and a conditional', () => {
     const file = 'src-ui/src/views/Panel.tsx';
@@ -305,6 +428,62 @@ export function Shadow(Edit: Component) {
 }`,
       ),
     ).toEqual([{ kind: 'retired-button', key: 'size="lg"' }]);
+    // A `var` belongs to its function, not to the block it is written in: it
+    // hides an outer alias for the code after that block too.
+    expect(
+      inspectComponentStyle(
+        file,
+        `import { Button } from '../components/Button';
+const Edit = Button;
+export function Row({ ok }: { ok: boolean }) {
+  if (ok) {
+    var Edit = Local;
+  }
+  return <Edit size="lg" />;
+}`,
+      ),
+    ).toEqual([]);
+    // Only an undeclared name is matched by its spelling. A name the file
+    // declares as a parameter, a destructured binding, a local function or a
+    // local class is not the shared Button, whatever it is called.
+    expect(
+      inspectComponentStyle(
+        file,
+        `export function Param(Button: Component) {
+  return <Button variant="link" />;
+}
+export function Destructured({ Button }: { Button: Component }) {
+  return <Button size="lg" />;
+}
+export function Local() {
+  function Button() {
+    return null;
+  }
+  return <Button variant="danger-outline" />;
+}
+class Badge {}
+const row = <Badge value="x" />;`,
+      ),
+    ).toEqual([]);
+    // A default import is the Button when its module owns one, and not when it
+    // does not; an undeclared Button is still read by its spelling.
+    expect(
+      inspectComponentStyle(
+        file,
+        `import Button from '../components/Button';
+const row = <Button variant="link" />;`,
+      ),
+    ).toEqual([{ kind: 'retired-button', key: 'variant="link"' }]);
+    expect(
+      inspectComponentStyle(
+        file,
+        `import Button from '../forms/Field';
+const row = <Button variant="link" />;`,
+      ),
+    ).toEqual([]);
+    expect(inspectComponentStyle(file, '<Button variant="link" />')).toEqual([
+      { kind: 'retired-button', key: 'variant="link"' },
+    ]);
     // Only an expression that can supply the prop value counts: the guard of
     // `&&`, a comparison and a conditional's condition never become it.
     expect(
@@ -346,6 +525,254 @@ const row = <Action variant={open ? "ghost" : "danger"} size="sm" />;`,
     ])
       expect(inspectComponentStyle(file, source), source).toEqual([]);
   });
+  it('resolves a named import by its imported symbol and module, not by the local name', () => {
+    const file = 'src-ui/src/example.tsx';
+    // `Field as Button` is a Field, whatever it is called here.
+    expect(
+      inspectComponentStyle(
+        file,
+        `import { Field as Button } from '../forms/Field';
+const row = <Button variant="link" size="lg" />;`,
+      ),
+    ).toEqual([]);
+    // `Button` from a module that does not own one is not the shared Button.
+    expect(
+      inspectComponentStyle(
+        file,
+        `import { Button } from 'some-other-ui';
+const row = <Button variant="link" />;`,
+      ),
+    ).toEqual([]);
+    // The shared Button under another name still is.
+    expect(
+      inspectComponentStyle(
+        file,
+        `import { Button as Action } from '../components/Button';
+const row = <Action variant="link" />;`,
+      ),
+    ).toEqual([{ kind: 'retired-button', key: 'variant="link"' }]);
+  });
+  it('follows a variable that is declared bare and assigned the shared Button later', () => {
+    const file = 'src-ui/src/example.tsx';
+    const assigned = (body: string) =>
+      inspectComponentStyle(
+        file,
+        `import { Button } from '../components/Button';
+export function Row({ ok }: { ok: boolean }) {
+${body}
+}`,
+      );
+    expect(
+      assigned(`  var Action;
+  Action = Button;
+  return <Action variant="link" />;`),
+    ).toEqual([{ kind: 'retired-button', key: 'variant="link"' }]);
+    // The `var` is the function's, so the assignment may sit in a nested block.
+    expect(
+      assigned(`  if (ok) {
+    var Action;
+  }
+  Action = Button;
+  return <Action size="lg" />;`),
+    ).toEqual([{ kind: 'retired-button', key: 'size="lg"' }]);
+    // A value that is not the shared Button, and a same-named variable in
+    // another function, are not it.
+    expect(
+      assigned(`  var Action;
+  Action = Local;
+  return <Action variant="link" />;`),
+    ).toEqual([]);
+    expect(
+      inspectComponentStyle(
+        file,
+        `import { Button } from '../components/Button';
+export function A() {
+  var Action;
+  Action = Button;
+  return <Action size="sm" />;
+}
+export function B() {
+  var Action;
+  Action = Local;
+  return <Action variant="link" />;
+}`,
+      ),
+    ).toEqual([]);
+  });
+  it('resolves a write by the binding it reaches, and follows an initialized variable assigned the Button later', () => {
+    const file = 'src-ui/src/example.tsx';
+    const assigned = (body: string) =>
+      inspectComponentStyle(
+        file,
+        `import { Button } from '../components/Button';
+export function Row({ ok }: { ok: boolean }) {
+${body}
+}`,
+      );
+    // A write to a `let` of the same name in a nested block is that block's
+    // variable, not the outer `var`.
+    expect(
+      assigned(`  var Action;
+  {
+    let Action;
+    Action = Button;
+  }
+  return <Action variant="link" />;`),
+    ).toEqual([]);
+    // The same in a nested function.
+    expect(
+      assigned(`  var Action;
+  const swap = () => {
+    let Action;
+    Action = Button;
+    return Action;
+  };
+  return <Action variant="link" />;`),
+    ).toEqual([]);
+    // A write that reaches the outer variable still counts.
+    expect(
+      assigned(`  var Action;
+  {
+    Action = Button;
+  }
+  return <Action variant="link" />;`),
+    ).toEqual([{ kind: 'retired-button', key: 'variant="link"' }]);
+    // An initialized alias later assigned the Button is read as the Button.
+    expect(
+      assigned(`  let Action = Local;
+  if (ok) Action = Button;
+  return <Action size="lg" />;`),
+    ).toEqual([{ kind: 'retired-button', key: 'size="lg"' }]);
+    // One only ever assigned something else is not.
+    expect(
+      assigned(`  let Action = Local;
+  if (ok) Action = Other;
+  return <Action size="lg" />;`),
+    ).toEqual([]);
+  });
+  it('reads a local component that passes its props to the shared Button as the Button', () => {
+    const file = 'src-ui/src/example.tsx';
+    const forwarded = (declaration: string, use: string) =>
+      inspectComponentStyle(
+        file,
+        `import { Button as SharedButton } from '../components/Button';
+${declaration}
+export const row = ${use};`,
+      );
+    expect(
+      forwarded(
+        `function Button(props: Props) {
+  return <SharedButton {...props} />;
+}`,
+        '<Button variant="link" />',
+      ),
+    ).toEqual([{ kind: 'retired-button', key: 'variant="link"' }]);
+    expect(
+      forwarded(
+        `const Button = ({ label, ...rest }: Props) => (
+  <SharedButton {...rest}>{label}</SharedButton>
+);`,
+        '<Button size="lg" />',
+      ),
+    ).toEqual([{ kind: 'retired-button', key: 'size="lg"' }]);
+    // Passing a prop on by name is forwarding it, as a spread is.
+    expect(
+      forwarded(
+        `function Button(props: Props) {
+  return <SharedButton variant={props.variant}>{props.label}</SharedButton>;
+}`,
+        '<Button variant="link" />',
+      ),
+    ).toEqual([{ kind: 'retired-button', key: 'variant="link"' }]);
+    expect(
+      forwarded(
+        `const Button = ({ variant, label }: Props) => (
+  <SharedButton variant={variant}>{label}</SharedButton>
+);`,
+        '<Button size="lg" />',
+      ),
+    ).toEqual([{ kind: 'retired-button', key: 'size="lg"' }]);
+    // A quoted key is read by its value, like a bare one.
+    expect(
+      forwarded(
+        `const Button = ({ "variant": choice, label }: Props) => (
+  <SharedButton variant={choice}>{label}</SharedButton>
+);`,
+        '<Button variant="link" />',
+      ),
+    ).toEqual([{ kind: 'retired-button', key: 'variant="link"' }]);
+    // A local that shadows the parameter is another value: the inner Button
+    // always gets "secondary", so the wrapper forwards nothing.
+    expect(
+      forwarded(
+        `function Button(props: Props) {
+  {
+    const props = { variant: 'secondary' };
+    return <SharedButton variant={props.variant}>Go</SharedButton>;
+  }
+}`,
+        '<Button variant="link" />',
+      ),
+    ).toEqual([]);
+    // A different prop passed by name is not the forwarding of this one.
+    expect(
+      forwarded(
+        `function Button(props: Props) {
+  return <SharedButton variant={props.tone}>{props.label}</SharedButton>;
+}`,
+        '<Button variant="link" />',
+      ),
+    ).toEqual([]);
+    // One that does not forward its props, or renders something else, is not.
+    expect(
+      forwarded(
+        `function Button(props: Props) {
+  return <SharedButton size="sm">{props.label}</SharedButton>;
+}`,
+        '<Button variant="link" />',
+      ),
+    ).toEqual([]);
+    expect(
+      forwarded(
+        `function Button(props: Props) {
+  return <button {...props} />;
+}`,
+        '<Button variant="link" />',
+      ),
+    ).toEqual([]);
+  });
+  it("reads a Button destructured from a namespace import as that namespace's Button", () => {
+    const file = 'src-ui/src/example.tsx';
+    expect(
+      inspectComponentStyle(
+        file,
+        `import * as UI from '../components';
+const { Button } = UI;
+const row = <Button variant="link" />;`,
+      ),
+    ).toEqual([{ kind: 'retired-button', key: 'variant="link"' }]);
+    expect(
+      inspectComponentStyle(
+        file,
+        `import * as UI from '../components';
+export function Row() {
+  const { Button: Action } = UI;
+  return <Action size="lg" />;
+}`,
+      ),
+    ).toEqual([{ kind: 'retired-button', key: 'size="lg"' }]);
+    // A namespace that does not own a Button, and a member that is not one.
+    expect(
+      inspectComponentStyle(
+        file,
+        `import * as Forms from '../forms';
+import * as UI from '../components';
+const { Button } = Forms;
+const { Field: Action } = UI;
+const row = <><Button variant="link" /><Action size="lg" /></>;`,
+      ),
+    ).toEqual([]);
+  });
   describe('as a child process against a disposable repository', () => {
     const makeTempDir = trackTempDirs({ lifetime: 'test' });
     const runGate = (
@@ -372,7 +799,10 @@ const row = <Action variant={open ? "ghost" : "danger"} size="sm" />;`,
     const alert = (label: string) =>
       `export const View = () => <p role="alert">${label} unavailable. <Button onClick={retry}>Retry</Button></p>;\n`;
     const inherited = {
-      'src-ui/src/Inherited.tsx': { 'alert-with-action:p': 2 },
+      'src-ui/src/Inherited.tsx': {
+        'alert-with-action:p': 2,
+        'literal-alert:p': 2,
+      },
     };
 
     it('rejects a new alert-with-action in a pane package and names it', () => {
@@ -410,7 +840,10 @@ const row = <Action variant={open ? "ghost" : "danger"} size="sm" />;`,
         },
         {
           ...inherited,
-          'packages/basis-pane/src/Fixed.tsx': { 'alert-with-action:p': 1 },
+          'packages/basis-pane/src/Fixed.tsx': {
+            'alert-with-action:p': 1,
+            'literal-alert:p': 1,
+          },
         },
       );
       expect(shrunk.status, shrunk.stderr).toBe(0);

@@ -59,6 +59,11 @@
   ],
   "surfaces": [
     {
+      "file": "src-ui/src/views/standing-agents/StandingAgentHomeChat.tsx",
+      "requires": [],
+      "reason": "A routed host for the existing chat workspace and its conversation controls."
+    },
+    {
       "file": "src-ui/src/components/chat-dock/ChatDockBody.tsx",
       "requires": ["body"],
       "reason": "Dock shell resolves the owning connection before rendering."
@@ -167,6 +172,11 @@
       "file": "src-ui/src/components/chat-dock/ChatDockInboxPanel.tsx",
       "requires": ["inbox"],
       "reason": "P2.4 desktop Inbox adapter."
+    },
+    {
+      "file": "src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx",
+      "requires": ["inbox"],
+      "reason": "Chat workspace preview desktop list and palette adapter."
     },
     {
       "file": "src-ui/src/components/chat-dock/MobileInboxPanel.tsx",
@@ -661,6 +671,14 @@
     }
   ],
   "failureSurfaces": [
+    {
+      "file": "src-ui/src/views/standing-agents/StandingAgentsView.tsx",
+      "reason": "Standing Agent setup and home chat failures use the Station formatter."
+    },
+    {
+      "file": "src-ui/src/views/standing-agents/StandingAgentInspector.tsx",
+      "reason": "Standing Agent edits and routine failures use the Station formatter."
+    },
     {
       "file": "src-ui/src/components/CoreUpdateLaunchCheck.tsx",
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."

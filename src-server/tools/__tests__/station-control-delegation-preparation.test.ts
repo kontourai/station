@@ -545,7 +545,13 @@ describe('sender capability gate', () => {
         forwarded.push(JSON.parse(String(init?.body)));
         return json({
           success: true,
-          data: { taskId: 'task:remote-1', sessionId: 'task:remote-1' },
+          data: {
+            taskId: 'task:remote-1',
+            sessionId: 'task:remote-1',
+            status: 'dispatched',
+            turnId: 'turn:remote-1',
+            target: { kind: 'agent', id: 'planner' },
+          },
         });
       }
       throw new Error(`Unexpected request: ${url}`);

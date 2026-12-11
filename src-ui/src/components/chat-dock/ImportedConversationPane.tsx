@@ -40,11 +40,13 @@ export default function ImportedConversationPane({
   originLabel,
   showOrigin = false,
   onDetails,
+  onRemoved,
 }: {
   chatFontSize?: number;
   originLabel?: string;
   showOrigin?: boolean;
   onDetails?: () => void;
+  onRemoved?: () => void;
   threadId: string;
   apiBase: string;
   onContinueInDock: (
@@ -233,7 +235,7 @@ export default function ImportedConversationPane({
           title={
             source.data
               ? 'Could not refresh this conversation'
-              : 'Could not load this conversation'
+              : "Couldn't load this conversation"
           }
           description={
             source.data
@@ -302,6 +304,18 @@ export default function ImportedConversationPane({
               !continued.isError
             }
             onTaskChanged={() => void source.refetch()}
+            onOwnedWorkRemoved={
+              onRemoved
+                ? () => {
+                    if (
+                      mounted.current &&
+                      sourceIdentity.current.scope === scope &&
+                      sourceIdentity.current.threadId === threadId
+                    )
+                      onRemoved();
+                  }
+                : undefined
+            }
             getSelectionIntent={() => intent.current}
             onAdopted={(child, adoptedIntent, message) => {
               if (

@@ -1,0 +1,78 @@
+/* The one segmented control: a sunken track and a surface thumb. The selected
+   option is never accent-filled (the accent has four jobs and this is not
+   one). Callers add `segmented` to the group and `segmented__option` to each
+   option, and mark the selected one with `is-selected`, `aria-pressed` or
+   `aria-checked`. */
+.segmented {
+  --segmented-thumb: var(--st-surface);
+  display: inline-flex;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
+  background: var(--st-sunken);
+}
+
+/* A raised thumb on a dark panel needs a lighter step than the surface. */
+[data-theme="dark"] .segmented {
+  --segmented-thumb: color-mix(in oklab, var(--k-text) 12%, var(--k-panel));
+}
+
+.segmented__option {
+  position: relative;
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: var(--k-space-1);
+  box-sizing: border-box;
+  /* The track's height is the control height; its padding and border are
+     the 2px and 1px either side. */
+  min-width: 44px;
+  height: calc(var(--st-control-h) - 6px);
+  padding: 0 var(--k-space-3);
+  border: 0;
+  border-radius: var(--st-radius-control);
+  background: transparent;
+  color: var(--st-text-muted);
+  font: inherit;
+  font-size: var(--st-body);
+  font-weight: var(--st-w-medium);
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* A 44px hit area on every pointer without growing the drawn control. */
+.segmented__option::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 44px);
+  height: 44px;
+  transform: translate(-50%, -50%);
+}
+
+.segmented__option:hover {
+  color: var(--st-text);
+}
+
+.segmented__option.is-selected,
+.segmented__option[aria-pressed="true"],
+.segmented__option[aria-checked="true"] {
+  background: var(--segmented-thumb);
+  color: var(--st-text);
+  box-shadow: var(--st-elev-1);
+  /* Invisible, except where forced colours repaint it: the selected option
+     still shows without a shadow or a fill. */
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+}
+
+.segmented__option:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

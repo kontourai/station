@@ -201,7 +201,9 @@ reviewer.
 Project policy is a source ceiling, separate from per-action approval.
 [Tool library state](../../src-server/services/plugins/tool-library-service.ts)
 checks exact Project bindings for Project-authored agents and source selections
-for all agents used in a Project. Session resolution validates inherited defaults;
+for all agents used in a Project. A listed built-in `station-browser` with no
+catalog integration of that id is not a source, so it is not checked; a stored
+integration under that id is. Session resolution validates inherited defaults;
 managed native loading validates added Project tools. Dormant-session recovery
 uses the same authored-definition gate as new sessions. Permission refusals and
 unreadable Project defaults or policy stop startup; they cannot fall back to an
@@ -841,11 +843,13 @@ promising more than it does:
 
 ### Answering on a phone and recovering delivery
 
-The conversation opens one approval sheet for its current tool requests. It
-shows each command in full and gives each request its own decision controls.
-Closing the sheet hides it without answering; that prompt remains dismissed
-until Answer, Needs input or Needs approval reopens it. A newly opened prompt can open the
-sheet again. Sending and failure state survive hiding the sheet. When Station
+The Chat workspace preview places the first pending tool approval in the
+transcript. **Review all** opens one approval sheet with each request's
+details and decision controls. Bulk actions cover eligible approvals.
+Questions and requests requiring individual review keep their own controls.
+With the preview off, new tool approvals open the sheet on a phone.
+Closing the sheet hides it without answering. Sending and failure state
+survive hiding the sheet. When Station
 answers a decision with "already settled", the view missed that request's
 resolution: the sheet drops the request and its count at once and refetches
 the conversation's history, which brings in the resolution and any request

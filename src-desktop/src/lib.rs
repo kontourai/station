@@ -738,6 +738,25 @@ struct NativePairingExchangeError {
     error: String,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NativePairingMismatchReceipt {
+    error: NativePairingDenial,
+    reason: NativePairingDenialReason,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum NativePairingDenial {
+    RequestDenied,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum NativePairingDenialReason {
+    MatchMismatch,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct NativePairingExchangeSuccess {
@@ -766,6 +785,8 @@ struct NativePairingExchangeFailure {
     ok: bool,
     status: u16,
     error: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reason: Option<NativePairingDenialReason>,
 }
 
 #[derive(Serialize)]
@@ -5685,11 +5706,23 @@ fn pairing_error_code(raw: &str) -> String {
 }
 
 fn sanitized_pairing_error(status: u16, raw: &str) -> NativePairingExchangeResult {
-    let error = pairing_error_code(raw);
+    let mismatch = if status == 403 {
+        serde_json::from_str::<NativePairingMismatchReceipt>(raw).ok()
+    } else {
+        None
+    };
+    let (error, reason) = match mismatch {
+        Some(NativePairingMismatchReceipt {
+            error: NativePairingDenial::RequestDenied,
+            reason,
+        }) => ("request_denied".to_string(), Some(reason)),
+        None => (pairing_error_code(raw), None),
+    };
     NativePairingExchangeResult::Failure(NativePairingExchangeFailure {
         ok: false,
         status,
         error,
+        reason,
     })
 }
 
@@ -10440,6 +10473,10 @@ fn build_sidecar_command(
         .env_remove("NODE_COMPILE_CACHE")
         .env("STATION_HOST", "127.0.0.1")
         .env("STATION_STDOUT_HANDSHAKE", "1")
+        // The sidecar publishes and removes `runtime/active-local.json`
+        // itself, so `station environment offer` and other CLI commands find
+        // this Station the way they find one `station start` launched (#6048).
+        .env("STATION_PUBLISH_ACTIVE_LOCAL", "1")
         // Only the handshake line is read from stdout; every other line is
         // discarded. Pretty-printed logs there cost CPU per line, and a pipe
         // left full after this process dies wedges the server's exit hooks
@@ -20174,6 +20211,7 @@ mod tests {
             ("STATION_HOME", "/home/example/.station-nightly"),
             ("STATION_HOST", "127.0.0.1"),
             ("STATION_STDOUT_HANDSHAKE", "1"),
+            ("STATION_PUBLISH_ACTIVE_LOCAL", "1"),
             ("STATION_STDOUT_LOGS", "0"),
             ("STATION_INSTANCE_ID", "desktop-sidecar-nightly"),
             ("STATION_BOOT_ID", "018f8f10-1df4-7d5b-b1f1-3a5c5dc7a111"),
@@ -20193,6 +20231,41 @@ mod tests {
         );
         assert!(command_station_script_path(&context.resource_dir)
             .ends_with("dist-server/command-station.js"));
+    }
+
+    /// #6048: the Wi-Fi listener is the server's own saved setting
+    /// (`lanListenerEnabled`), read from the home. It adds listeners beside
+    /// the loopback one; it never moves the sidecar off loopback, so a home
+    /// that turned it on still gets exactly `STATION_HOST=127.0.0.1` and no
+    /// other bind address.
+    #[cfg(not(mobile))]
+    #[test]
+    fn sidecar_listener_stays_loopback_when_the_home_accepts_wifi_connections() {
+        let temp = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(temp.path().join("config")).unwrap();
+        std::fs::write(
+            temp.path().join("config/app.json"),
+            r#"{"lanListenerEnabled":true,"lanDiscoveryEnabled":true}"#,
+        )
+        .unwrap();
+        let mut context = sample_sidecar_context(None);
+        context.station_home = temp.path().into();
+        let command =
+            build_sidecar_command(&context, "018f8f10-1df4-7d5b-b1f1-3a5c5dc7a111", None).unwrap();
+        let env = command_env(&command);
+        let hosts: Vec<_> = env
+            .iter()
+            .filter(|(name, _)| name.contains("HOST"))
+            .collect();
+        assert_eq!(
+            hosts,
+            vec![&("STATION_HOST".to_string(), Some("127.0.0.1".to_string()))],
+            "the sidecar's only bind address is loopback"
+        );
+        assert!(
+            !env.iter().any(|(name, _)| name.contains("LAN") || name.contains("LISTEN")),
+            "the desktop passes no Wi-Fi listener preference; the server reads its own setting"
+        );
     }
 
     #[cfg(not(mobile))]
@@ -23512,6 +23585,27 @@ mod tests {
         assert!(encoded_error.contains("request_not_confirmed"));
         assert!(!encoded_error.contains("credential"));
         assert!(encoded_error.contains("\"status\":409"));
+    }
+
+    #[test]
+    fn native_pairing_mismatch_reason_is_valid_only_on_denial() {
+        let mismatch = r#"{"error":"request_denied","reason":"match_mismatch"}"#;
+        let value = serde_json::to_value(sanitized_pairing_error(403, mismatch)).unwrap();
+        assert_eq!(value["error"], "request_denied");
+        assert_eq!(value["reason"], "match_mismatch");
+        for (status, body) in [
+            (409, mismatch),
+            (403, r#"{"error":"request_denied","reason":"other"}"#),
+            (403, r#"{"error":"request_denied","reason":null}"#),
+            (
+                403,
+                r#"{"error":"invalid_request","reason":"match_mismatch"}"#,
+            ),
+        ] {
+            let value = serde_json::to_value(sanitized_pairing_error(status, body)).unwrap();
+            assert_eq!(value["error"], "pairing_exchange_failed");
+            assert!(value.get("reason").is_none());
+        }
     }
 
     #[test]

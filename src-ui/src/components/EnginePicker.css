@@ -27,13 +27,7 @@
   position: relative;
   z-index: 1;
   width: min(560px, calc(100vw - 32px));
-  border-radius: var(--k-radius-overlay);
-  /* A flat raised panel from the active palette, so it follows the light
-     theme and any palette. */
-  border: 1px solid var(--k-line);
-  background: var(--k-panel-raised);
   color: var(--k-text);
-  box-shadow: var(--k-elevation-overlay);
   padding: 24px;
 }
 

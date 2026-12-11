@@ -1,0 +1,7 @@
+{
+  "revision": "c4cedd80cda354b57de1658e32088b87e9b96447",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the simplified sizing rule against the shell touch floor and composer container rule. It uses the existing control size token and preserves the verified 44-pixel phone target. Dialog and sheet sizing remain governed by their shared primitives.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/control-surfaces.css"]}
+  ]
+}

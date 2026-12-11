@@ -62,6 +62,12 @@ const SESSIONS: OrchestrationSessionSummary[] = [
   },
 ];
 
+// The inbox rows read project names from the projects query; this suite is
+// about status, not names, and mounts no query client of its own.
+vi.mock('../hooks/useProjectNames', () => {
+  const none = new Map<string, string>();
+  return { useProjectNames: () => none };
+});
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://test.local' }),
   useHostRequestAuthorityScope: () => undefined,
@@ -115,6 +121,10 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   }),
   useUpdatePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
   useDeletePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
+  usePersonalAppOrderCapability: () => ({ data: undefined }),
+  useReorderPersonalLayoutsMutation: () => ({ mutate: () => {} }),
+  usePluginsQuery: () => ({ data: [] }),
+  useAddProjectLayoutFromPluginMutation: () => ({ mutate: () => {} }),
   usePromotePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
 }));
 
@@ -1203,6 +1213,76 @@ it('pending history and partial stream produce the same current status in both c
   }
   for (const finalState of finalStates)
     expect(finalState).toEqual(finalStates[0]);
+});
+
+it('reads reply text persisted before the record received its first stream snapshot', async () => {
+  const apiBase = 'http://activity-record.test.local';
+  const client = new QueryClient();
+  const session = {
+    ...SESSIONS[0]!,
+    conversationId: 'T',
+    conversationActivity: {
+      ...SESSIONS[0]!.conversationActivity!,
+      asOfSequence: 10,
+    },
+  };
+  const text = 'Reply recorded before the live stream connected.';
+  historyRead.mockResolvedValueOnce(historyPage).mockResolvedValueOnce({
+    ...historyPage,
+    session,
+    watermark: 10,
+    events: [
+      {
+        sequence: 10,
+        event: {
+          eventId: 'late-subscription-text',
+          method: 'content.text-delta',
+          delta: text,
+          provider: 'claude',
+          threadId: 'T',
+          turnId: 't1',
+          itemId: 'reply',
+          createdAt: FOLD_SESSION_CREATED_AT,
+        },
+      },
+    ],
+  } satisfies OrchestrationConversationEventWindow);
+  function RecordReader() {
+    const { events, settled } = useSessionTranscriptEvents(
+      apiBase,
+      session,
+      true,
+    );
+    return (
+      <>
+        {settled && <p>History loaded</p>}
+        {events.map((event) =>
+          event.method === 'content.text-delta' ? (
+            <p key={event.eventId}>{event.delta}</p>
+          ) : null,
+        )}
+      </>
+    );
+  }
+  const mounted = renderWithProviders(<RecordReader />, client);
+  const release = ensureOrchestrationEventStream(apiBase, client);
+  try {
+    await screen.findByText('History loaded');
+    expect(screen.queryByText(text)).toBeNull();
+    act(() =>
+      streams.get(apiBase)!({
+        event: 'orchestration:snapshot',
+        id: '10',
+        data: JSON.stringify({ epoch: 'activity-record', sessions: [session] }),
+      }),
+    );
+    expect((await screen.findByText(text)).textContent).toBe(text);
+    expect(historyRead).toHaveBeenCalledTimes(2);
+  } finally {
+    release();
+    mounted.unmount();
+    act(() => client.clear());
+  }
 });
 
 describe('stream epoch changes', () => {

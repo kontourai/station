@@ -9,7 +9,7 @@ import {
   openCodingView,
   selectCodingPane,
 } from './helpers/coding-stack';
-import { test } from './helpers/fixture-audit';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
   DEFAULT_CONVERSATION_LOOKUPS,
   DEFAULT_CONVERSATIONS,
@@ -128,6 +128,25 @@ const inbox = (page: Page) =>
 async function landOnChat(page: Page) {
   await page.goto(`${ROUTE}?chat=conv-1`);
   await expect(centreChat(page)).toBeVisible({ timeout: 20_000 });
+}
+
+async function openChatFromPalette(page: Page, primary: string) {
+  await page.keyboard.press(`${primary}+KeyK`);
+  const palette = page.getByRole('dialog', { name: 'Command palette' });
+  const search = palette.getByRole('combobox', {
+    name: 'Search commands, projects and chats',
+    exact: true,
+  });
+  await expect(search).toBeFocused();
+  await search.fill('Open chat dock');
+  await expect(search).toHaveValue('Open chat dock');
+  const command = palette.getByRole('option', {
+    name: 'Open chat dock Actions',
+    exact: true,
+  });
+  await expect(command).toHaveAttribute('aria-selected', 'true');
+  await search.press('Enter');
+  await expect(palette).toHaveCount(0);
 }
 
 async function drillIntoDiff(page: Page) {
@@ -406,11 +425,7 @@ test.describe('Coding stack — the dock is left as the reader had it', () => {
     await page.keyboard.press(`${primary}+KeyD`);
     await expect(chatPage(page)).toHaveAttribute('data-active', 'true');
     await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
-    await page.keyboard.press(`${primary}+KeyK`);
-    await page
-      .getByRole('combobox', { name: 'Search commands' })
-      .fill('Open chat dock');
-    await page.keyboard.press('Enter');
+    await openChatFromPalette(page, primary);
     await expect(chatPage(page)).toHaveAttribute('data-active', 'true');
     await expect(page.locator('#chat-dock')).toHaveCount(0);
     // Nothing on the route rewrote the reader's dock.
@@ -444,11 +459,7 @@ test.describe('Coding stack — the dock is left as the reader had it', () => {
     const before = await savedDock();
 
     await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
-    await page.keyboard.press(`${primary}+KeyK`);
-    await page
-      .getByRole('combobox', { name: 'Search commands' })
-      .fill('Open chat dock');
-    await page.keyboard.press('Enter');
+    await openChatFromPalette(page, primary);
     await expect(chatPage(page)).toHaveAttribute('data-active', 'true');
     await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
     await page.keyboard.press(`${primary}+KeyD`);
@@ -466,11 +477,25 @@ test.describe('Coding stack — the dock is left as the reader had it', () => {
     const mac = await page.evaluate(() =>
       navigator.platform.toUpperCase().includes('MAC'),
     );
+    await page.route('**/api/coding/files?**', (route) => {
+      const request = route.request();
+      const project = new URL(request.url()).searchParams.get('projectSlug');
+      return request.method() === 'GET' && project === 'dev'
+        ? route.fulfill({
+            json: {
+              success: true,
+              data: [{ name: 'app.ts', path: 'app.ts', type: 'file' }],
+            },
+          })
+        : rejectUnexpectedFixtureRequest(route);
+    });
     await landOnChat(page);
     await openCodingView(page, 'Files');
-    await expect(drillInPage(page)).toHaveAttribute('data-active', 'true');
-    const search = page.locator('.file-tree-panel__search-input');
+    const files = drillInPage(page);
+    await expect(files).toHaveAttribute('data-active', 'true');
+    const search = files.getByRole('searchbox', { name: 'Filter files' });
     await search.fill('two words');
+    await expect(search).toBeFocused();
     // Off macOS Alt+← in a field would be the browser's Back and could leave
     // the layout; the stack takes it and stays on the route. (Synthetic keys
     // do not reach the browser's own accelerators, so this proves the stack's
@@ -785,7 +810,7 @@ test.describe('Coding stack — wide (1440px): one bar, the inbox, a file from F
     await seed(page);
   });
 
-  test('one bar above the transcript: the title once, Chat’s one verb (New) as a named icon beside the breadcrumb', async ({
+  test('one bar above the transcript with the title once and one New chat in Chats', async ({
     page,
   }) => {
     await landOnChat(page);
@@ -796,7 +821,13 @@ test.describe('Coding stack — wide (1440px): one bar, the inbox, a file from F
       centreChat(page).locator('.chat-dock__header-identity'),
     ).toHaveCount(0);
     await expect(bar(page).getByText('Dev Agent Chat')).toHaveCount(1);
-    const create = bar(page).getByRole('button', { name: 'New chat' });
+    const create = inbox(page).getByRole('button', {
+      name: 'New chat',
+      exact: true,
+    });
+    await expect(
+      bar(page).getByRole('button', { name: 'New chat' }),
+    ).toHaveCount(0);
     await expect(create).toBeVisible();
     // No words, and no Open beside it: the inbox sits beside Chat. No
     // session count either; the inbox enumerates the chats.
@@ -805,15 +836,17 @@ test.describe('Coding stack — wide (1440px): one bar, the inbox, a file from F
       bar(page).getByRole('button', { name: /^Open conversation/ }),
     ).toHaveCount(0);
     await expect(bar(page)).not.toContainText(/\bsessions?\b/i);
-    await expect(
-      bar(page).getByRole('button', { name: 'More dock actions' }),
-    ).toBeVisible();
-    // The bar is one row: every control shares the breadcrumb's line.
+    const more = bar(page).getByRole('button', { name: 'More dock actions' });
+    await expect(more).toBeVisible();
     const crumb = (await crumbs(page).boundingBox())!;
-    const verb = (await create.boundingBox())!;
+    const verb = (await more.boundingBox())!;
     expect(
       Math.abs(verb.y + verb.height / 2 - (crumb.y + crumb.height / 2)),
     ).toBeLessThan(12);
+    await create.click();
+    await expect(
+      centreChat(page).getByRole('region', { name: 'New chat', exact: true }),
+    ).toBeVisible();
   });
 
   test('a tool that would crowd the transcript folds the inbox, unfolds it on close, and never overrides the reader’s own choice', async ({

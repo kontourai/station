@@ -1,0 +1,9 @@
+{
+  "revision": "447e298f846f78833d73eaf7bbaface7667fd74b",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the Settings inventory addition against the preview catalog and recovery guide. The new entry covers durable remote result collection on personal Stations, background lookups and Agent wake costs. Existing efficiency controls and feature preview conventions still apply.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the Settings inventory addition against the preview catalog and recovery guide. The new entry covers durable remote result collection on personal Stations, background lookups and Agent wake costs. Existing efficiency controls and feature preview conventions still apply.","inputs":["docs/user/settings.md"]}
+  ]
+}

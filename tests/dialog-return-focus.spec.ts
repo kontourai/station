@@ -17,9 +17,8 @@
  * focus semantics under test (a hidden element refusing focus, focus falling
  * to `<body>`, a second dialog holding focus) are the browser's own.
  *
- * The harness passes `historyMode="none"`: `setContent` leaves the page on
- * `about:blank`, where `history.pushState` throws, and the dialog-history
- * entry is orthogonal to focus restoration.
+ * The harness passes `historyMode="none"` so the dialog-history entry is
+ * independent of focus restoration.
  */
 import http from 'node:http';
 import { dirname, resolve } from 'node:path';
@@ -27,6 +26,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, type Page } from '@playwright/test';
 import { build } from 'esbuild';
 import { test } from './helpers/fixture-audit';
+import { workspaceConnectSource } from './helpers/workspace-connect-source';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -373,14 +373,7 @@ createRoot(document.getElementById('root')).render(<Scenario />);
 
 let harnessScript = '';
 
-/**
- * A throwaway localhost origin for the `connect-modal` scenario only (the
- * same pattern `csp-shell.spec.ts` uses for its own server): real localhost
- * is a secure context (unlike a bare `about:blank` page — see `mount`
- * below) and carries no CSP, unlike the real app shell. The other scenarios
- * stay on `about:blank`, which their `historyMode="none"` choice depends on
- * (see the file docstring).
- */
+/** An isolated, secure origin for browser storage and ConnectionsProvider. */
 let blankOriginServer: http.Server;
 let blankOrigin = '';
 
@@ -394,10 +387,14 @@ test.beforeAll(async () => {
     bundle: true,
     format: 'iife',
     jsx: 'automatic',
-    define: { 'process.env.NODE_ENV': '"production"' },
+    define: {
+      'process.env.NODE_ENV': '"production"',
+      'import.meta.env': '{"DEV":false}',
+    },
     loader: { '.css': 'empty' },
     write: false,
     platform: 'browser',
+    plugins: [workspaceConnectSource],
   });
   harnessScript = result.outputFiles[0].text;
   // A bundle that silently resolved to nothing would make every assertion
@@ -424,21 +421,7 @@ test.afterAll(async () => {
 });
 
 async function mount(page: Page, scenario: Scenario) {
-  if (['connect-modal', 'approval'].includes(scenario)) {
-    // The real `ConnectionsProvider` this scenario mounts calls
-    // `crypto.randomUUID()` unguarded on its first render. That needs a
-    // secure context, and a fresh page's `about:blank` (what every other
-    // scenario mounts on, below) is not one in Chromium — no opener means
-    // `window.isSecureContext` is false there, so the call throws and the
-    // modal it renders never appears. The real app is always served from
-    // `localhost` or `https`, both secure, so land on a throwaway localhost
-    // origin first (`blankOrigin`, set up in `beforeAll`) rather than the
-    // actual app shell: that shell's CSP deliberately never exposes its
-    // nonce to page code (see the comment on `uiRequestHandler` in
-    // `packages/cli/src/commands/lifecycle.ts`), so there is no nonce this
-    // harness could legitimately reuse to inject its own script.
-    await page.goto(blankOrigin);
-  }
+  await page.goto(blankOrigin);
   await page.setContent('<div id="root"></div>');
   await page.evaluate((name) => {
     (window as unknown as { __scenario: string }).__scenario = name;

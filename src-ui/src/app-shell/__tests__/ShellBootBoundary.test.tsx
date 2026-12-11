@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 
+import type { WorkspacePaneInstanceId } from '@kontourai/station-contracts/workspace-pane';
 import {
   cleanup,
   fireEvent,
@@ -7,7 +8,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 const apiBase = 'http://station.example.test';
@@ -83,20 +84,24 @@ function AppProbe() {
   );
 }
 
+function BrokenPane(): never {
+  throw new Error('Late pane failed');
+}
+
 function renderShell() {
   const { QueryClient, QueryClientProvider } = reactQuery;
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  const shell = () => (
+  const shell = (children: ReactNode = <AppProbe />) => (
     <QueryClientProvider client={client}>
       <ShellBootBoundary pluginBootstrap={<span>Plugin discovery</span>}>
-        <AppProbe />
+        {children}
       </ShellBootBoundary>
     </QueryClientProvider>
   );
   const view = render(shell());
-  return () => view.rerender(shell());
+  return (children?: ReactNode) => view.rerender(shell(children));
 }
 
 test('a server boot request opens the standalone Safe mode view', async () => {
@@ -118,7 +123,7 @@ test('a failed Chat module import opens Safe mode before plugin admission', asyn
   renderShell();
 
   await screen.findByRole('heading', { name: 'Safe mode' });
-  expect(screen.getByText(/Inbox\/Chat could not load/)).toBeTruthy();
+  expect(screen.getByText(/Inbox\/Chat couldn't load/)).toBeTruthy();
   expect(admission.shellAdmitsPluginBundles()).toBe(false);
 });
 
@@ -229,4 +234,46 @@ test('entering Safe mode after plugin admission replaces the document', async ()
   await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/safe-mode'));
   expect(admission.shellAdmitsPluginBundles()).toBe(false);
   expect(screen.queryByRole('heading', { name: 'Safe mode' })).toBeNull();
+});
+
+test('renderer failure diagnostics have no authority over shell admission', async () => {
+  const { reportRequiredSlotFailure } = await import(
+    '../../workspace-panes/requiredSlotRecovery'
+  );
+  renderShell();
+  const draft = await screen.findByRole('textbox', { name: 'Draft' });
+  expect(admission.shellAdmitsPluginBundles()).toBe(true);
+
+  reportRequiredSlotFailure('home');
+
+  expect(mocks.replace).not.toHaveBeenCalled();
+  expect(screen.getByRole('textbox', { name: 'Draft' })).toBe(draft);
+  expect(admission.shellAdmitsPluginBundles()).toBe(true);
+});
+
+test('a late recovery registration leaves render failures with the ordinary pane boundary', async () => {
+  const { registerBuiltinRecovery, RequiredSlotRenderBoundary } = await import(
+    '../RequiredSlotRenderRecovery'
+  );
+  const { WorkspacePaneFrame } = await import(
+    '../../workspace-panes/WorkspacePaneFrame'
+  );
+  const rerender = renderShell();
+  await screen.findByText('Plugin discovery');
+
+  const registration = registerBuiltinRecovery('Home');
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  rerender(
+    <WorkspacePaneFrame
+      instanceId={'late-pane' as WorkspacePaneInstanceId}
+      paneName="Late pane"
+    >
+      <RequiredSlotRenderBoundary registration={registration}>
+        <BrokenPane />
+      </RequiredSlotRenderBoundary>
+    </WorkspacePaneFrame>,
+  );
+  await screen.findByRole('region', { name: 'Late pane unavailable' });
+  expect(mocks.replace).not.toHaveBeenCalled();
+  expect(admission.shellAdmitsPluginBundles()).toBe(true);
 });

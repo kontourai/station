@@ -39,9 +39,9 @@
 
 .button.notice-action--primary,
 .button.notice-action--primary:hover:not(:disabled) {
-  background: var(--k-action);
-  border-color: var(--k-action);
-  color: var(--k-action-contrast);
+  background: var(--st-accent);
+  border-color: var(--st-accent);
+  color: var(--st-on-accent);
 }
 
 .button.notice-action--danger,

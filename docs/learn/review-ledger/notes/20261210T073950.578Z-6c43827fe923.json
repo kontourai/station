@@ -1,0 +1,7 @@
+{
+  "revision": "89416c977ae0bbccb49b38d22b780ac960acf908",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Kept the original section heading for the placement guide link while retaining the reviewed agent-scoped picker description. The rendered Markdown link check passed.","inputs":["docs/design/chat-composer.md"]}
+  ]
+}

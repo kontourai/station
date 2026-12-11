@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
-import { PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH } from '@kontourai/station-contracts/environment-security';
+import {
+  PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
+  PUBLIC_STATION_HANDSHAKE_PATH,
+} from '@kontourai/station-contracts/environment-security';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -8,6 +11,7 @@ import {
   describeAccessRequestFailure,
 } from '../core/devicePairing';
 import { JoinDevicePairingPanel } from '../react/DevicePairingPanel';
+import { pairingHandshake } from './fixtures/pairing-handshake';
 
 const OTHER_STATION = 'https://studio.example.test:8443';
 
@@ -95,7 +99,12 @@ describe('asking for access from another address (the cross-address fallback)', 
   test('the packaged app may ask for access at any address', async () => {
     const spy = vi
       .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(json({ error: 'rate_limited' }, 429));
+      .mockImplementation(async (input) => {
+        const path = new URL(String(input)).pathname;
+        if (path === PUBLIC_STATION_HANDSHAKE_PATH) return pairingHandshake();
+        expect(path).toBe(PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH);
+        return json({ error: 'rate_limited' }, 429);
+      });
     render(
       <JoinDevicePairingPanel
         initialMode="direct"
@@ -109,6 +118,11 @@ describe('asking for access from another address (the cross-address fallback)', 
     expect(screen.queryByText(/Ask from the Station’s own address/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
     await waitFor(() => expect(accessRequests(spy)).toHaveLength(1));
+    const [input, init] = accessRequests(spy)[0]!;
+    expect(new URL(String(input)).origin).toBe(OTHER_STATION);
+    expect(JSON.parse(String((init as RequestInit).body))).toMatchObject({
+      showsMatchNumber: true,
+    });
   });
 
   test('the rule: the page’s own address, the packaged app and a bare mistake are never in the way', () => {

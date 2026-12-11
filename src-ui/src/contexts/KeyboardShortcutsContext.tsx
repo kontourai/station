@@ -9,6 +9,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { isComposingKeyEvent } from '../lib/isComposingKeyEvent';
 import {
   DEVICE_SETTINGS_EVENT,
   normalizeShortcutKey,
@@ -323,8 +324,9 @@ export function findShortcutConflicts(
   return conflicts.sort((a, b) => a.chord.localeCompare(b.chord));
 }
 
-const TEXT_ENTRY_SELECTOR =
-  'textarea, select, [contenteditable="true"], [contenteditable=""], [role="textbox"]';
+const DOCK_TEXT_ENTRY_SELECTOR =
+  'input,textarea,select,[contenteditable=true],[contenteditable=""]';
+const TEXT_ENTRY_SELECTOR = `${DOCK_TEXT_ENTRY_SELECTOR},[role=textbox]`;
 /** `<input>` types that hold no editable text: Cut/Copy/Undo mean nothing there. */
 const NON_TEXT_INPUT_TYPES: ReadonlySet<string> = new Set([
   'button',
@@ -366,6 +368,11 @@ function editingChordOwnsKey(
   targetElement: Element | null,
   ownerDocument: Document,
 ): boolean {
+  if (
+    (shortcut.id === 'chats.previous' || shortcut.id === 'chats.next') &&
+    isTextEntryTarget(targetElement)
+  )
+    return true;
   const editingId = EDITING_CHORD_SIGNATURES.get(
     effectiveChordSignature(shortcut),
   );
@@ -391,7 +398,11 @@ export function shouldIgnoreShortcut(
   const targetElement = target instanceof Element ? target : null;
   const ownerDocument = targetElement?.ownerDocument ?? document;
   const desktopQuit = shortcut.id === KERNEL_RESERVED_SHORTCUTS.desktopQuit.id;
-  if (desktopQuit && event.isComposing) return true;
+  if (
+    (desktopQuit || normalizeShortcutKey(event.key) === 'enter') &&
+    isComposingKeyEvent({ keyCode: event.keyCode, nativeEvent: event })
+  )
+    return true;
   if (editingChordOwnsKey(shortcut, targetElement, ownerDocument)) return true;
   if (
     !desktopQuit &&
@@ -401,7 +412,8 @@ export function shouldIgnoreShortcut(
     return true;
   if (!desktopQuit && isModalDialogOpen(ownerDocument)) return true;
   const hasCommandModifier = shortcut.modifiers.some((m) => m !== 'shift');
-  const isSpace = normalizeShortcutKey(shortcut.key) === 'space';
+  const key = normalizeShortcutKey(shortcut.key);
+  const isSpace = key === 'space';
   if (
     !hasCommandModifier &&
     ((isSpace &&
@@ -412,34 +424,30 @@ export function shouldIgnoreShortcut(
         isTextEntryTarget(targetElement)))
   )
     return true;
-  if (shortcut.key.toLowerCase() === 'escape') {
-    if (
-      (shortcut.id === 'app.escapeUp' || shortcut.id === 'view.escape') &&
-      targetElement?.closest('#chat-dock')
-    )
-      return true;
-    if (ownerDocument.querySelector('[data-escape-owner]')) return true;
+  if (key === 'escape') {
     return Boolean(
-      targetElement?.matches(
-        'input, textarea, select, [contenteditable="true"], [contenteditable=""], [role="textbox"], [data-escape-owner]',
-      ) || targetElement?.closest('[data-escape-owner]'),
+      ((shortcut.id === 'app.escapeUp' || shortcut.id === 'view.escape') &&
+        targetElement?.closest('#chat-dock')) ||
+        ownerDocument.querySelector('[data-escape-owner]') ||
+        targetElement?.matches(TEXT_ENTRY_SELECTOR) ||
+        targetElement?.closest('[data-escape-owner]'),
     );
   }
   if (isPluginShortcutId(shortcut.id)) {
     // A plugin chord without Cmd/Ctrl/Alt is a printable key: it must not
     // swallow what the user is typing into a kernel field (the composer).
-    if (hasCommandModifier) return false;
-    return Boolean(
-      targetElement?.matches(
-        'input, textarea, select, [contenteditable="true"], [contenteditable=""], [role="textbox"]',
-      ),
+    return (
+      !hasCommandModifier &&
+      Boolean(targetElement?.matches(TEXT_ENTRY_SELECTOR))
     );
   }
-  if (!shortcut.id.startsWith('dock.')) return false;
   return Boolean(
-    targetElement?.matches(
-      'input, textarea, select, [contenteditable="true"], [contenteditable=""]',
-    ),
+    shortcut.id.startsWith('dock.') &&
+      targetElement?.matches(DOCK_TEXT_ENTRY_SELECTOR) &&
+      (shortcut.id !== 'dock.openConversation' ||
+        !targetElement.closest(
+          '[data-chat-workspace] [data-surface=composer]',
+        )),
   );
 }
 

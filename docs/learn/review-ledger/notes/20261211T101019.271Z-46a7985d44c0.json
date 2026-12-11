@@ -1,0 +1,69 @@
+{
+  "revision": "8680b44c07db05b07cdc2d7f0ff2238625f526bf",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"Verified that the current PR head needs an approving latest review from a designated maintainer, plus a maintainer-applied label. Checked queue-entry attribution, near-threshold reporting and the independent hosted qualification command.","inputs":["docs/guides/development.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the added review requirement and boundary diagnostics. The cited build, fixture, and local verification procedures continue to resolve without changes.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Checked the added review requirement and boundary diagnostics. The cited build, fixture, and local verification procedures continue to resolve without changes.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the added review requirement and boundary diagnostics. The cited build, fixture, and local verification procedures continue to resolve without changes.","inputs":["docs/guides/development.md"]},
+
+    {"path":"packages/shared/README.md","note":"Checked the added review requirement and boundary diagnostics. The cited build, fixture, and local verification procedures continue to resolve without changes.","inputs":["docs/guides/development.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked the added review requirement and boundary diagnostics. The cited build, fixture, and local verification procedures continue to resolve without changes.","inputs":["docs/guides/development.md"]},
+
+    {"path":".veritas/README.md","note":"Checked that the cold Home merge-group job exposes a read-only token only to the comparison step. Verified the workflow policy pin and reviewed existing source, release, admission and browser routing for effects.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked that the cold Home merge-group job exposes a read-only token only to the comparison step. Verified the workflow policy pin and reviewed existing source, release, admission and browser routing for effects.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked that the cold Home merge-group job exposes a read-only token only to the comparison step. Verified the workflow policy pin and reviewed existing source, release, admission and browser routing for effects.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked that the cold Home merge-group job exposes a read-only token only to the comparison step. Verified the workflow policy pin and reviewed existing source, release, admission and browser routing for effects.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/development.md","note":"Checked that the cold Home merge-group job exposes a read-only token only to the comparison step. Verified the workflow policy pin and reviewed existing source, release, admission and browser routing for effects.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked that the cold Home merge-group job exposes a read-only token only to the comparison step. Verified the workflow policy pin and reviewed existing source, release, admission and browser routing for effects.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Checked that the cold Home merge-group job exposes a read-only token only to the comparison step. Verified the workflow policy pin and reviewed existing source, release, admission and browser routing for effects.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Checked that the cold Home merge-group job exposes a read-only token only to the comparison step. Verified the workflow policy pin and reviewed existing source, release, admission and browser routing for effects.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Checked that the cold Home merge-group job exposes a read-only token only to the comparison step. Verified the workflow policy pin and reviewed existing source, release, admission and browser routing for effects.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Checked that the cold Home merge-group job exposes a read-only token only to the comparison step. Verified the workflow policy pin and reviewed existing source, release, admission and browser routing for effects.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked that the cold Home merge-group job exposes a read-only token only to the comparison step. Verified the workflow policy pin and reviewed existing source, release, admission and browser routing for effects.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked that the cold Home merge-group job exposes a read-only token only to the comparison step. Verified the workflow policy pin and reviewed existing source, release, admission and browser routing for effects.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Checked that the cold Home merge-group job exposes a read-only token only to the comparison step. Verified the workflow policy pin and reviewed existing source, release, admission and browser routing for effects.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/reference/interactive-workspace-performance.md","note":"Checked that the cold Home merge-group job exposes a read-only token only to the comparison step. Verified the workflow policy pin and reviewed existing source, release, admission and browser routing for effects.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Checked that the cold Home merge-group job exposes a read-only token only to the comparison step. Verified the workflow policy pin and reviewed existing source, release, admission and browser routing for effects.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the pinned first-paint job token scope and manual A/A workflow guard. Existing workflow credential, isolation, cache and delivery controls are unchanged.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the pinned first-paint job token scope and manual A/A workflow guard. Existing workflow credential, isolation, cache and delivery controls are unchanged.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the pinned first-paint job token scope and manual A/A workflow guard. Existing workflow credential, isolation, cache and delivery controls are unchanged.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Reviewed the pinned first-paint job token scope and manual A/A workflow guard. Existing workflow credential, isolation, cache and delivery controls are unchanged.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Reviewed the pinned first-paint job token scope and manual A/A workflow guard. Existing workflow credential, isolation, cache and delivery controls are unchanged.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Reviewed the pinned first-paint job token scope and manual A/A workflow guard. Existing workflow credential, isolation, cache and delivery controls are unchanged.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/releasing.md","note":"Reviewed the pinned first-paint job token scope and manual A/A workflow guard. Existing workflow credential, isolation, cache and delivery controls are unchanged.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Reviewed the pinned first-paint job token scope and manual A/A workflow guard. Existing workflow credential, isolation, cache and delivery controls are unchanged.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the pinned first-paint job token scope and manual A/A workflow guard. Existing workflow credential, isolation, cache and delivery controls are unchanged.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the pinned first-paint job token scope and manual A/A workflow guard. Existing workflow credential, isolation, cache and delivery controls are unchanged.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Reviewed the pinned first-paint job token scope and manual A/A workflow guard. Existing workflow credential, isolation, cache and delivery controls are unchanged.","inputs":["scripts/actionlint-gate.mjs"]}
+  ]
+}

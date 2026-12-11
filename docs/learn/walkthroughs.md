@@ -2,10 +2,8 @@
 
 These captures illustrate the named inspection and connection journeys at the
 revisions recorded in the media manifest. Some show earlier controls; each
-caption retains its evidence limits. All were taken before the visual refresh
-of status words, buttons and corners, so a status such as Backlog or To do
-now appears as a sentence-case chip with a dot, not an uppercase tag, and
-buttons and corners look different from what is pictured. Onboarding comparisons live in the
+caption retains its evidence limits. Older images may use previous status
+tags, button styling or navigation. Onboarding comparisons live in the
 [October improvement round](../plans/onboarding-improvement-rounds.md).
 
 These captures put the architecture next to the application. They use isolated
@@ -35,7 +33,7 @@ establish that every part of that issue is resolved.
 
 ![A saved shared Task document and its revision history.](media/shared-task-document.png)
 
-The Project capture shows a saved Task in Backlog with Overview, Project room,
+The Project capture shows a saved Task in Backlog with Overview, Room,
 Tasks, and Files & connections in its navigation. It retains the revision and
 evidence limits recorded in the media manifest; it does not verify Room
 interaction or Agent execution. Use [the getting-started guide](../user/getting-started.md)
@@ -108,6 +106,9 @@ opening the panel does not approve the action.
 
 ![A request inspector with Deny and Approve once actions.](media/inspect-request.png)
 
+The picture predates the shared dialog layout: the link under the buttons now
+reads **Open chat**, and it sits in a footer beside **Close**.
+
 This example uses a controlled provider behind real request routes and an event
 store. It inspects a synthetic file-read request without deciding it or contacting
 an external provider. In ordinary work, read the request before choosing a response;
@@ -121,6 +122,8 @@ The silent clip follows those steps: open **Inspect request**, expand
 **Request identity**, then close the inspector. Neither decision button is used.
 
 ![Inspect a pending request without approving or denying it.](media/inspect-request.webm)
+
+The clip predates the shared dialog layout too: its footer link and type are the earlier ones.
 
 ## Explore repository knowledge
 

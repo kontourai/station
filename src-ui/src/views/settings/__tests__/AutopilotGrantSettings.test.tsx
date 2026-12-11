@@ -102,7 +102,7 @@ test('renders active autopilot grants in Settings and chat posture control with 
   });
 });
 
-test('arms chat-tree autopilot only from a chosen duration in its menu and hides the chip when managedBlocked', async () => {
+test('the reply Autopilot menu offers bounded chat-tree grants and respects a managed block', async () => {
   vi.mocked(getJson).mockResolvedValueOnce(
     Response.json({
       success: true,
@@ -125,11 +125,12 @@ test('arms chat-tree autopilot only from a chosen duration in its menu and hides
     </QueryClientProvider>,
   );
 
-  const chip = await screen.findByRole('button', { name: 'Autopilot off' });
-  fireEvent.click(chip);
-  // Opening the menu states the effect and never arms autopilot by itself.
+  fireEvent.click(await screen.findByRole('button', { name: 'Autopilot off' }));
   expect(authenticatedFetch).not.toHaveBeenCalled();
-  expect(screen.getByText(/Auto-allows routine prompts/)).toBeTruthy();
+  expect(
+    screen.getByText(/Full access for a while, then back to your mode/),
+  ).toBeTruthy();
+  expect(screen.getByText(/This chat and the work it starts/)).toBeTruthy();
   expect(
     screen
       .getAllByRole('menuitem')
@@ -142,7 +143,7 @@ test('arms chat-tree autopilot only from a chosen duration in its menu and hides
   ]);
 
   fireEvent.click(
-    screen.getByRole('menuitem', { name: 'Turn on autopilot for 4 hours' }),
+    screen.getByRole('menuitem', { name: 'Turn on autopilot for 24 hours' }),
   );
   await waitFor(() => {
     expect(authenticatedFetch).toHaveBeenCalledWith(
@@ -153,7 +154,7 @@ test('arms chat-tree autopilot only from a chosen duration in its menu and hides
   const [, init] = vi.mocked(authenticatedFetch).mock.calls[0]!;
   expect(JSON.parse(String(init?.body))).toEqual({
     scope: { kind: 'conversation-tree', rootConversationId: 'conv-1' },
-    expiry: { kind: 'duration', seconds: 14_400 },
+    expiry: { kind: 'duration', seconds: 86_400 },
   });
 
   unmount();

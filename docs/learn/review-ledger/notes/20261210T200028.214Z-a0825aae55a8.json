@@ -1,0 +1,43 @@
+{
+  "revision": "1e1dd72d1146b5a87c1f0df9f897600d0c6113d1",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced the shared ConversationBody caller through the conversation controller, ChatInputArea, and ConversationStopControl. The body composes status and Stop through the same connection-bound ports.","inputs":["docs/architecture/module-map.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the Agent and model panel, approval-first status and isolated clock announcement, Stop, and Queue and Steer against the shared body and composer. The focused composer tests and desktop and phone captures used a scripted Station engine.","inputs":["docs/design/chat-composer.md","packages/contracts/src/device-settings.ts","src-ui/src/__tests__/ChatInputArea.test.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockInboxPanel.css","src-ui/src/components/chat-dock/MobileInboxPanel.tsx","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/components/status/chatStatus.ts"]},
+
+    {"path":"docs/design/motion.md","note":"Checked the status pill clock styling against the entry, exit, and body animations and the reduced-motion path. The clock remains a separate text node and the pill retains its motion tokens.","inputs":["docs/design/motion.md","src-ui/src/components/status/live-status.css"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Traced the sidebar chat list and the inbox inside Chat. The measured pane width chooses an inline column or the compact reader, and its toggle stays inside the existing region shell.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the dock toggle, one Maximize owner, region placement grip, and responsive inbox geometry against the region bar, header, and inbox owners. The isolated browser session verified keyboard resizing, width persistence, and Escape from the compact list.","inputs":["docs/design/placement.md","packages/contracts/src/device-settings.ts","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx","src-ui/src/workspace-panes/RegionChromeBar.tsx"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Checked the width descriptor and direct-manipulation classification. Chat list width stays in device storage and the existing auto-hide and swipe settings retain their recorded scope.","inputs":["docs/design/settings-launch-triage.md","packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked that the reply composer and approval status stay inside the shared conversation body. The draft and chat continue to use the dock surface and their existing session bindings.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the shared conversation body, request list, and Stop controller against the existing Station binding and capability inputs. The change hands presentation to the status pill and keeps delivery, permission checks, and request handling in their existing owners.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the Settings preview description alongside the guarded workflow links. The dock list and composer changes are presentation paths and the GitHub repair and inbox submission routes keep their existing admission rules.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the desktop preview fixture change to the placement grip, compact Chats list, and palette search. The recorded phone reader-intent and send-recovery cases retain their original browser fixture scope.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the Chat workspace entry against the registry and UI consumers. Width persists through device settings, and the feature preview remains the switch for the responsive inbox and header.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the compact Chats list, touch targets, composer activity row, and status motion against their owners. The isolated browser session covered phone and desktop widths, including a narrow side dock.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx","src-ui/src/components/control-surfaces.css","src-ui/src/components/status/live-status.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the added device setting against the starter-work inbox and Task grouping claims. The setting sizes the desktop column and the starter routes continue to select the same authorized work chats.","inputs":["docs/guides/starter-work.md","packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed changed ChatDock callers for Inbox activation and session selection. Both list layouts call the established scoped reader and the approval and delivery contracts remain in the existing API owners.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the settings and reader inputs used by ChatDock. The new width is stored by the browser per device and the documented server configuration and failed-read behavior stay with their existing owners.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the status pill and inbox paths against the user guide's pending delivery and held read descriptions. Queue and Steer use the existing follow-up paths and the list preserves read recovery.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the revised Agent and model entry, Details in More, palette search, and responsive Chats list against their actual controls. The browser session verified inbox resize, Escape focus return, and approval priority with a scripted engine.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/child-transcript-navigation.test.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockInboxPanel.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx","src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the Personal Board chat entry against the ambient ChatDock scope. Chat keeps its existing Board and Project selection behavior while the narrower list uses the shared inbox controller.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the preview description and device-scoped width, filter, and Details preferences. The isolated browser session verified that the Chats column restores its committed width after reload.","inputs":["docs/user/settings.md","packages/contracts/src/device-settings.ts"]}
+  ]
+}

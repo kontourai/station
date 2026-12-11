@@ -1,11 +1,8 @@
 import {
   type ConnectionFailureReason,
-  connectionFailureCopy,
   useConnectionStatus,
   useConnections,
-  usePendingPairingApproval,
 } from '@kontourai/station-connect';
-import { pairingStateCopy } from '@kontourai/station-contracts/pairing-copy';
 import {
   useProjectLayoutQuery,
   useProjectLayoutsQuery,
@@ -15,8 +12,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppViewContent } from './app-shell/AppViewContent';
 import { LayoutChatPlacementContext } from './app-shell/chat-placement';
 import {
+  type ChatWorkspacePreview,
   ChatWorkspacePreviewContext,
-  useChatWorkspaceGeometry,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
 } from './app-shell/chat-workspace-preview';
 import { HomeRoutePendingSkeleton } from './app-shell/HomeRoutePendingSkeleton';
 import { PromptLinkHost } from './app-shell/PromptLinkHost';
@@ -48,6 +46,7 @@ import {
   StationDetailsHost,
   WorkspaceStationState,
 } from './components/notifications/StationConditions';
+import { ChatSidebarSlotsProvider } from './components/project-sidebar/chat-sidebar-slots';
 import { ProjectSidebar } from './components/project-sidebar/ProjectSidebar';
 import { Empty, ErrorState, useRetainedReadFailure } from './components/state';
 import { StationConnectionsProvider } from './connections/StationConnectionsContext';
@@ -68,7 +67,7 @@ import { PushNotificationsProvider } from './contexts/PushNotificationsContext';
 import { useRegionModelOptional } from './contexts/RegionModelContext';
 import { useToast } from './contexts/ToastContext';
 import { useShowSurface } from './contexts/useShowSurface';
-import { useDeveloperFeatures } from './hooks/useDeveloperFeatures';
+import { PluginWorkLanesHost } from './core/PluginWorkLanesHost';
 import { useDockSlotPlacement } from './hooks/useIsMobile';
 import { useSurfaceVisibility } from './hooks/useSurfaceVisibilityFlags';
 import { isMainDesktopWindow } from './platform/native/mainWindow';
@@ -103,28 +102,17 @@ const loadShortcutsCheatsheet = () =>
  * gzip bytes of chunk-registration metadata, far more than the feature's own
  * eager bytes. See `DeferredAppOverlays`.
  */
+const loadHomeRouteHostFailure = () =>
+  import('./app-shell/HomeRouteHostFailure');
+
 const loadDeferredAppOverlays = () =>
   import('./components/DeferredAppOverlays');
 
-// Update availability is asynchronous chrome: it never contributes to the
-// first painted shell, and only presents a banner after its status request
-// resolves. Keep its feed validation and version comparison out of that
-// first-paint graph without changing the banner it eventually renders.
-const loadCoreUpdateLaunchCheck = () =>
-  import('./components/CoreUpdateLaunchCheck').then((module) => ({
-    default: module.CoreUpdateLaunchCheck,
-  }));
+const loadChatWorkspaceGeometry = () =>
+  import('./app-shell/ChatWorkspaceGeometrySource');
 
-// A connected server older than this app (#2675): same reasoning.
-const loadServerOlderLaunchCheck = () =>
-  import('./components/ServerOlderLaunchCheck').then((module) => ({
-    default: module.ServerOlderLaunchCheck,
-  }));
-
-const loadStationRouteLearning = () =>
-  import('./components/connections/useStationRoutes').then((module) => ({
-    default: module.StationRouteLearning,
-  }));
+const loadStationLaunchChecks = () =>
+  import('./components/StationLaunchChecks');
 
 const loadOutboundQueueFlushMount = () =>
   import('./hooks/OutboundQueueFlushMount').then((module) => ({
@@ -158,7 +146,12 @@ function resolveCurrentLocation(options: {
 }) {
   const currentPath = `${window.location.pathname}${window.location.search}`;
   const redirect = getLegacyPathRedirect(currentPath);
-  if (redirect) window.history.replaceState(window.history.state, '', redirect);
+  if (redirect)
+    window.history.replaceState(
+      window.history.state,
+      '',
+      redirect + window.location.hash,
+    );
   return resolveViewFromPath(redirect ?? currentPath, options);
 }
 
@@ -242,10 +235,13 @@ function App({
   const isMobileViewport = useIsMobile();
   const workspaceRoot = useRef<HTMLDivElement>(null);
   const visibility = useSurfaceVisibility();
-  const chatWorkspace = useChatWorkspaceGeometry(
-    visibility.flags.has('chat-workspace'),
-    workspaceRoot,
-  );
+  const chatWorkspaceEnabled = visibility.flags.has('chat-workspace');
+  const measureChatWorkspace = chatWorkspaceEnabled && !isMobileViewport;
+  const [geometry, setGeometry] = useState<ChatWorkspacePreview>();
+  const chatWorkspace = (measureChatWorkspace && geometry) || {
+    ...DEFAULT_CHAT_WORKSPACE_PREVIEW,
+    enabled: chatWorkspaceEnabled,
+  };
   const {
     available: availableDockSlotPlacements,
     effective: effectiveDockSlotPlacement,
@@ -271,7 +267,6 @@ function App({
   } = useScopedProjectsQuery();
   const appConfig = useConfig();
   const { settings: featureSettings } = useFeatureSettings();
-  const { stationRoutes } = useDeveloperFeatures();
   const pushNotifications = usePushNotifications({
     enabled: featureSettings.pushNotificationsEnabled,
     apiBase: API_BASE,
@@ -488,11 +483,14 @@ function App({
   const homeSurfaceSettled = homeSurfaceSettledFor === homeSurfaceIdentity;
 
   const chatsPreviewPending =
-    currentView.type === 'chats' && visibility.previewsLoading;
+    currentView.type === 'chats' &&
+    !currentView.usage &&
+    visibility.previewsLoading;
   const displayCurrentView: NavigationView =
     window.location.pathname === '/'
       ? { type: 'home' }
       : currentView.type === 'chats' &&
+          !currentView.usage &&
           !chatWorkspace.enabled &&
           !chatsPreviewPending
         ? { type: 'not-found', path: window.location.pathname }
@@ -729,7 +727,7 @@ function App({
         address={activeConnectionUrl || API_BASE}
       />
     ) : homeSurface.status === 'error' ? (
-      <HomeRouteError source={homeSurface.source} onRetry={retryHomeSurface} />
+      <HomeRouteError onRetry={retryHomeSurface} />
     ) : (
       routedView
     );
@@ -752,14 +750,9 @@ function App({
           above the whole shell — an unguarded 404 after a deploy rebuilt
           dist-ui would blank the app rather than lose one piece of chrome. */}
             <LazyBoundary
-              load={loadCoreUpdateLaunchCheck}
+              load={loadStationLaunchChecks}
               pending={null}
               componentProps={{ apiBase: API_BASE }}
-            />
-            <LazyBoundary
-              load={loadServerOlderLaunchCheck}
-              pending={null}
-              componentProps={{}}
             />
             <LazyBoundary
               load={loadOutboundQueueFlushMount}
@@ -815,13 +808,6 @@ function App({
                   )}
                   <ConnectionBannerSource />
                   <HomeRecoveryBannerSource />
-                  {stationRoutes && (
-                    <LazyBoundary
-                      load={loadStationRouteLearning}
-                      componentProps={{}}
-                      pending={null}
-                    />
-                  )}
                   <StationDetailsHost />
 
                   {showShortcutsCheatsheet && (
@@ -916,6 +902,17 @@ function App({
                 </div>
               </ChatWorkspacePreviewContext.Provider>
             </div>
+            {measureChatWorkspace && (
+              <LazyBoundary
+                load={loadChatWorkspaceGeometry}
+                shareAcrossMounts
+                pending={null}
+                componentProps={{
+                  root: workspaceRoot,
+                  onGeometry: setGeometry,
+                }}
+              />
+            )}
           </ChatAuthRecoveryProvider>
         </LayoutChatPlacementContext.Provider>
       </ProjectsProvider>
@@ -945,82 +942,23 @@ function HomeRouteHostUnavailable({
       />
     );
   }
-  return <HomeRouteHostFailure reason={reason} host={host} address={address} />;
-}
-
-function HomeRouteHostFailure({
-  reason,
-  host,
-  address,
-}: {
-  reason: ConnectionFailureReason | null;
-  host: string;
-  address: string;
-}) {
-  // The header chip reads this same pending-request fact; without it the
-  // card said "isn't accepting this device" (every probe 401s until approval)
-  // while the header said "Awaiting approval".
-  const pendingApproval = usePendingPairingApproval(address);
-  if (pendingApproval) {
-    return (
-      <Empty
-        variant="prominent"
-        label={
-          pairingStateCopy(
-            pendingApproval.requestKind === 'code'
-              ? 'waiting-for-code-approval'
-              : 'waiting-for-approval',
-            host,
-          ).message
-        }
-        description="This device connects as soon as it is approved."
-      />
-    );
-  }
-  // archive#3711: this used to say "Workspace unavailable while offline" for
-  // EVERY non-connected state — an authentication rejection or a version
-  // mismatch became a false device-network claim. The connection layer
-  // already derives a typed reason with actionable per-reason copy (archive#3297);
-  // render that. `awaiting-approval` is not a failure to explain
-  // (environmentProfiles' own contract) and null means no probe has produced
-  // a verdict yet — both fall back to copy that claims nothing beyond
-  // "unavailable to this app right now".
-  const copy =
-    reason && reason !== 'awaiting-approval'
-      ? connectionFailureCopy(reason, host, address)
-      : null;
   return (
-    <Empty
-      variant="prominent"
-      label={copy ? copy.summary : 'This Station is unavailable right now'}
-      description={
-        copy ? copy.action : 'Station will keep retrying automatically.'
-      }
+    <LazyBoundary
+      load={loadHomeRouteHostFailure}
+      componentProps={{ reason, host, address }}
+      pending={null}
     />
   );
 }
 
-function HomeRouteError({
-  source,
-  onRetry,
-}: {
-  source: 'projects' | 'first-project-layouts';
-  onRetry: () => void;
-}) {
-  const description =
-    source === 'projects'
-      ? 'Station could not load your projects.'
-      : "Station could not load the first project's layouts.";
-
+function HomeRouteError({ onRetry }: { onRetry: () => void }) {
+  // The sidebar names what failed ("Couldn't load projects"); Home, the whole
+  // pane, says it once and offers the one Retry.
   return (
     <ErrorState
-      title="Could not load your workspace"
-      description={description}
-      action={
-        <button type="button" onClick={onRetry}>
-          Retry
-        </button>
-      }
+      variant="prominent"
+      title="Couldn't load your workspace"
+      onRetry={onRetry}
     />
   );
 }
@@ -1028,7 +966,11 @@ function HomeRouteError({
 function AppWithStationConnections(props: Parameters<typeof App>[0]) {
   return (
     <StationConnectionsProvider>
-      <App {...props} />
+      <ChatSidebarSlotsProvider>
+        <PluginWorkLanesHost>
+          <App {...props} />
+        </PluginWorkLanesHost>
+      </ChatSidebarSlotsProvider>
     </StationConnectionsProvider>
   );
 }

@@ -49,7 +49,7 @@ function AgentsEditor() {
 
 test('an Agent read failure disables choices and offers a retry', () => {
   const { container } = render(<AgentsEditor />);
-  expect(screen.getByText('Could not load agents')).toBeTruthy();
+  expect(screen.getByText("Couldn't load agents")).toBeTruthy();
   // The section title stands alone, without an eyebrow restating it.
   expect(container.querySelector('.page-section__eyebrow')).toBeNull();
   expect(
@@ -61,7 +61,7 @@ test('an Agent read failure disables choices and offers a retry', () => {
 
 test('a failed layout read is not shown as an empty project and can be retried', () => {
   const { container } = render(<LayoutsSection slug="demo" />);
-  expect(screen.getByText('Could not load layouts')).toBeTruthy();
+  expect(screen.getByText("Couldn't load layouts")).toBeTruthy();
   expect(container.querySelector('.page-section__eyebrow')).toBeNull();
   expect(
     screen.queryByText("This project doesn't have any layouts yet"),

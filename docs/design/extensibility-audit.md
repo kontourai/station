@@ -1,8 +1,8 @@
 # Station extensibility audit
 
 **Status:** Source audit for [#6046](https://github.com/kontourai/station/issues/6046).
-Baseline `b0f55356c` plus the channel and manifest contract changes in this
-record's PR. The unit of classification is a capability a plugin author can
+The original matrix used baseline `b0f55356c`. The operational contribution and
+Knowledge rows include the Wave 2 follow-up. The unit of classification is a capability a plugin author can
 use or contribute. The table covers the capability families in the
 [module map](../architecture/module-map.md) and
 [shell plan](shell-plugins-distributions.md). A family can expose a scoped
@@ -20,6 +20,8 @@ no release, live provider, or device qualification claim.
   [shell epic](https://github.com/kontourai/station/issues/2993).
 - **Kernel-only by design** means Station owns the operation or authority.
   Client projections can coexist with these kernel responsibilities.
+- **Preview seam** means a contribution is available behind a Feature Preview
+  with its host and consent requirements.
 - **Planned seam** means an extension needs a new or ratified contract.
   A server implementation point or inert manifest field can precede
   a public authoring path.
@@ -38,10 +40,11 @@ no release, live provider, or device qualification claim.
 | Agent definitions, portable Skills, Skill experiences, commands, and prompt contributions | Supported in SDK | [Manifest contract](../../packages/contracts/src/plugin.ts), [portable loader](../../src-server/services/plugins/plugin-manifest-loader.ts), and [Skill experience host](../../packages/sdk/src/skill-experience-pane.ts). Station admits palette effects separately. |
 | Integration catalog, MCP tools and MCP Apps, providers, and trusted server modules | Supported in SDK | [Plugin guide](../guides/plugins.md#mcp-tool-access-from-plugin-ui), [provider interfaces](../guides/plugins.md#provider-interfaces), and [server modules](../guides/plugins.md#request-scoped-server-modules) describe the distinct gates for each contribution. |
 | Chat launch, streaming, conversation/session queries, summaries, goals, and outcomes | Supported in SDK | [React root](../../packages/sdk/src/index.ts), [React-free client](../../packages/sdk/src/client/index.ts), and [session inventory](../../packages/sdk/src/session-inventory.ts). Keep scope captured for sends and delayed requests. |
-| Default Chat composer, transcript, Inbox lanes, Home and Coding extraction | In progress (#2993) | [Coding capability map](shell-plugins-distributions.md#coding-capability-map-condensed) separates public hooks from product components. [Work facts and lane derivation](../../src-ui/src/views/home/work-status.ts) still live in the app. |
+| Default Chat composer, transcript, Inbox lanes, Home and Coding extraction | In progress (#2993) | [Coding capability map](shell-plugins-distributions.md#coding-capability-map-condensed) separates public hooks from product components. The [SDK work-lane read](../reference/sdk.md#work-lanes-and-standing-agents) projects the host's [canonical status](../../src-ui/src/views/home/work-status.ts) and lane partition. |
 | Turn execution, engine adapters, approval arbitration, session credentials, containment and recovery | Kernel-only by design | [Orchestration module map](../architecture/modules/orchestration.md), [approval contract](../../packages/contracts/src/task-approval.ts), and [runtime request security](../../src-server/security/runtime-request-security.ts) own attribution and execution. SDK clients can initiate authorized work and render results. |
 | Headless Agent authoring, local/remote engine and device status | Supported in SDK | [Agent entry](../../packages/sdk/src/agent/index.ts), [engine account entry](../../packages/sdk/src/engine-accounts.ts), and [mobile Device entry](../../packages/sdk/src/mobile-device.ts) provide distinct agent/client contracts. The device and engine owner still approve privileged operations. |
-| Standing Agent starter kits and operator enrollment projection | Planned seam | [#6043](https://github.com/kontourai/station/issues/6043) tracks Standing Agents. `agents` in the [manifest](../../packages/contracts/src/plugin.ts) currently declares installable Agent configurations. See the proposed template contract below. |
+| Standing Agent inventory | Supported in SDK | [The display projection](../reference/sdk.md#work-lanes-and-standing-agents) uses the caller's scoped Standing Agents read from [#6043](https://github.com/kontourai/station/issues/6043). |
+| Standing Agent enrollment from a plugin starter kit | Planned seam | The operator catalog exposes consented template metadata. [#6043](https://github.com/kontourai/station/issues/6043) tracks Standing Agents. |
 | Projects, repositories, Git, file browsing/preview, environment selection, and Project Library | Supported in SDK | The [SDK root](../../packages/sdk/src/index.ts), [file preview](../../packages/sdk/src/workspace-file-preview.ts), [Project Library](../../packages/sdk/src/project-library.ts), and [Git reference](../reference/sdk.md#query-hooks) expose authorized reads and selected mutations. Binding and filesystem checks remain on the host. |
 | Default Coding file, diff, review, and evidence chrome | In progress (#2993) | SDK queries and pane intents supply parts of the journey. The [Coding map](shell-plugins-distributions.md#coding-capability-map-condensed) identifies the UI extraction and missing grants. |
 | Tasks, Task graph, work items, review, outputs, Basis, answer evidence, and checkpoints | Supported in SDK | [SDK root](../../packages/sdk/src/index.ts), [Task relationships](../../packages/sdk/src/query-domains/taskRelationships.ts), [Task outputs](../../packages/sdk/src/task-outputs.ts), [answer Basis](../../packages/sdk/src/answer-basis.ts), and [checkpoint client](../../packages/sdk/src/client/checkpoint-restore.ts) expose caller-scoped reads and actions. |
@@ -53,11 +56,12 @@ no release, live provider, or device qualification claim.
 | Embedded Browser/Device control leases, PTY execution, native pairing and device operations | Kernel-only by design | [Shared live surface](../architecture/modules/workspace-surfaces.md#shared-live-surface), [TerminalSessions](../architecture/modules/orchestration.md#terminalsessions), and [identity and access](../architecture/modules/identity-and-access.md) own control and credential boundaries. |
 | Interactive Artifacts as extensible in-workspace experiences | Planned seam | Existing outputs, file preview, Skill experiences and MCP Apps provide scoped content delivery. [#6044](https://github.com/kontourai/station/issues/6044) tracks the broader experience. |
 | Project Knowledge namespace contributions, searches, documents, and reviewed learning | Supported in SDK | [Manifest](../../packages/contracts/src/plugin.ts), [Knowledge consumers](../reference/sdk.md#knowledge-api-functions), and [learning review](../../packages/sdk/src/client/learning-review.ts) cover namespaces, caller-scoped operations, and review. |
-| Plugin-owned Knowledge roots and executable adapters | Planned seam | [Root routes](../../src-server/routes/knowledge/knowledge-store-routes.ts) are an operator surface. The [unratified proposal](plugin-knowledge-store-contributions.md) needs a zero-write reader, opaque binding, and generation fencing before first activation. |
+| Knowledge root registration and adapter authority | Kernel-only by design | The [Knowledge provider](../../src-server/knowledge-store/knowledge-store-provider.ts) and [root routes](../../src-server/routes/knowledge/knowledge-store-routes.ts) own these operations. Plugin support is limited to declared namespaces. A future [read-only root projection](plugin-knowledge-store-contributions.md) requires a zero-write reader, opaque binding, and generation fencing. |
 | Scheduled jobs and Automation rule, source, delivery, and episode clients | Supported in SDK | [Scheduler](../../packages/sdk/src/client/scheduler.ts) and [Automation client](../../packages/sdk/src/client/automations.ts) expose host operations and current capability checks. |
 | Durable operational-event subscriptions | Supported in SDK | [Observer contract](../../packages/contracts/src/plugin.ts) and [operational delivery owner](../architecture/modules/background-services.md#operationaleventsubscriptions) expose scoped at-least-once observations to trusted server modules. |
 | Intake credentials, event publication, Automation deduplication, replay, routing, and execution | Kernel-only by design | [Automation intake](../../src-server/services/automation/automation-intake.ts), [scheduler ledger](../architecture/modules/background-services.md#schedulerledger-and-builtinscheduler), and [webhook route](../../src-server/routes/webhooks/inbound-webhooks.ts) hold execution authority. |
-| Third-party Automation source activation and Chat-App adapter activation | Planned seam | The [manifest](../../packages/contracts/src/plugin.ts) accepts inert declarations. [ChatAppCore](../../src-server/services/chat-apps/chat-app-core.ts) supports a host-configured adapter registry. Installed package activation and Automation event admission still require lifecycle wiring. |
+| Consented trigger and template discovery, and host-configured Chat-App transport activation | Preview seam | The [operational contribution service](../../src-server/services/plugins/plugin-operational-contributions.ts) reads current installed declarations and consent. The operator catalog and registered transports are available behind a Feature Preview. |
+| Plugin Automation event admission | Planned seam | Discovery supplies a source declaration. Intake would need a verified source, bounded events, replay protection, and operator-owned rules and targets. |
 | Chat-App identity links, channel bindings, kill switches, and receipts | Kernel-only by design | [ChatAppCore](../../src-server/services/chat-apps/chat-app-core.ts) owns durable state and delivery. [Discord gateway](../guides/discord-gateway.md) adds legacy authorization. Slack identifier parsing remains supported independently of a live transport. |
 | Notifications, read marks, attention, snoozing, and person notification settings | Supported in SDK | The [SDK root](../../packages/sdk/src/index.ts), [notification read entry](../../packages/sdk/src/notification-read.ts), and [notifications reference](../reference/sdk.md#notifications-api) support caller-scoped projection and preferences. |
 | Voice session adapters, context integrations, and notifications from extension bindings | Supported in SDK | [Voice runtime](../../packages/sdk/src/voice/session.ts), [SDK registries](../reference/sdk.md#context-registry), and [extension notification bindings](../architecture/modules/background-services.md#extensionnotificationbindings). |
@@ -70,7 +74,7 @@ no release, live provider, or device qualification claim.
 
 ## SDK export audit
 
-The [export map](../../packages/sdk/package.json) lists 89 source entry points
+The [export map](../../packages/sdk/package.json) lists 92 source entry points
 including the root. Exported means the package resolver can load a path. The
 [SDK reference](../reference/sdk.md) governs which APIs an author can rely on.
 [The build allowlist](../../packages/shared/src/build.ts) governs which exact
@@ -80,13 +84,17 @@ resolvable while the first-party consumers migrate.
 
 | Role | Export paths |
 | --- | --- |
-| Core plugin authoring | `.`, `./workspace-pane`, `./agent`, `./client`, `./voice`, `./testing`, `./error-state`, `./action-control`, `./action-control.css` |
-| Composable workspace and Project clients | `./terminal-view`, `./workspace-browser-preview`, `./workspace-file-preview`, `./mobile-device`, `./tool-library`, `./project-library`, `./personal-board`, `./spatial-board`, `./project-rooms`, `./project-task-rooms`, `./project-room-coordinator`, `./project-shared-tasks`, `./client/project-working-configuration`, `./project-identity`, `./project-access`, `./project-access-client` |
-| Scoped chat, Task, and work data | `./conversation-open`, `./session-goals`, `./client/session-goals`, `./session-outputs`, `./session-inventory`, `./session-output-actions`, `./task-outputs`, `./task-resume`, `./task-basis`, `./task-user-input-references`, `./task-tool-results`, `./task-relationships`, `./client/task-relationships`, `./answer-support`, `./answer-basis`, `./answer-assessment-events`, `./answer-narrative-events`, `./quote-source`, `./flow-gate-evaluations`, `./client/flow-gate-evaluations`, `./client/checkpoint-restore`, `./client/plugin-command-effects`, `./input-reply`, `./live-activity`, `./action-operations`, `./runtime-event-content`, `./notification-read` |
+| Core plugin authoring | `.`, `./workspace-pane`, `./agent`, `./client`, `./voice`, `./testing`, `./error-state`, `./action-control`, `./action-control.css`, `./choice-tile.css` |
+| Composable workspace and Project clients | `./terminal-view`, `./workspace-browser-preview`, `./workspace-file-preview`, `./mobile-device`, `./tool-library`, `./project-library`, `./personal-board`, `./spatial-board`, `./project-rooms`, `./project-task-rooms`, `./project-room-coordinator`, `./project-shared-tasks`, `./client/project-working-configuration`, `./project-identity`, `./project-access`, `./project-access-client`, `./project-worktrees` |
+| Scoped chat, Task, and work data | `./conversation-open`, `./session-goals`, `./client/session-goals`, `./session-outputs`, `./session-inventory`, `./session-output-actions`, `./task-outputs`, `./task-resume`, `./task-basis`, `./task-user-input-references`, `./task-tool-results`, `./task-relationships`, `./client/task-relationships`, `./answer-support`, `./answer-basis`, `./answer-assessment-events`, `./answer-narrative-events`, `./quote-source`, `./flow-gate-evaluations`, `./client/flow-gate-evaluations`, `./client/checkpoint-restore`, `./client/plugin-command-effects`, `./input-reply`, `./live-activity`, `./action-operations`, `./runtime-event-content`, `./notification-read`, `./worktree-settlement` |
 | Review and learning clients | `./pull-request-review`, `./conversation-pull-request-links`, `./pull-request-feedback`, `./pull-request-watch`, `./client/learning-review`, `./learning-review-query` |
 | Host administration and platform clients | `./relay-management`, `./engine-setup`, `./engine-accounts`, `./engine-sign-in`, `./setup-imports`, `./setup-imports-query`, `./external-session-history-query`, `./plugin-local-sources-query`, `./secret-bindings`, `./secret-bindings-query`, `./client-origin`, `./app-config`, `./account-authentication`, `./local-accounts`, `./authority-observation`, `./application-session`, `./relay-enrollment`, `./native-device-proof`, `./application-session-native`, `./device-code-login`, `./core-update-restart-status` |
 | Scoped monitoring and host diagnostics clients | `./mobile-devices-query`, `./station-usage-query`, `./usage-rollup-query`, `./usage-export-query`, `./private-insights-query`, `./release-notes-query`, `./resource-posture`, `./storage-report` |
 | First-party query compatibility | `./coding-file-mentions-query`, `./developer-runtime` |
+
+The existing root entry also exports [work lanes and Standing Agent inventory](../reference/sdk.md#work-lanes-and-standing-agents)
+for scoped, read-only work data. The host binds work lanes through
+`SDKProvider` and loads the reader on the first subscription.
 
 The two first-party query paths illustrate why package resolution and the
 plugin contract need separate review.
@@ -117,42 +125,37 @@ resolution refuses a private source path.
 
 ## Operational contributions and consent
 
-[The author guide](../guides/plugins.md#operational-source-declarations) owns
-the two validated manifest fields and their trusted permissions. Current
-package admission records reviewed bytes and the trust request. A registered
-channel transport comes from host composition. Station uses its registry,
-stored channel binding and kill switch before calling the transport and
-records its provider receipt. A retained link or binding cannot register a
-transport. [ChatAppCore](../../src-server/services/chat-apps/chat-app-core.ts)
-and the [adapter registry](../../src-server/services/chat-apps/chat-channel-adapter-registry.ts)
-are server implementation points.
+The [author guide](../guides/plugins.md#operational-source-declarations) defines
+the three manifest fields, corresponding consent and operator catalog. The
+[catalog route](../../src-server/routes/plugins/plugin-operational-contribution-routes.ts)
+projects current digest-bound declarations for triggers and templates. It
+never loads plugin code. A template must reference a loadable Agent installed
+by the selected plugin. Enrollment, scope, credentials, triggers, and delivery
+require their own Station authority.
 
-Future package activation should qualify each local id with the verified
-installed plugin identity and match the installed declaration and adapter
-version. Require current digest-bound consent before mounting the contribution,
-withdraw it on grant loss or generation replacement, and fence in-flight
-effects before dispatch. For Automation sources, Station must verify the
-source identity, impose event size and rate bounds, assign a replay key, and
-apply an operator-owned rule and target under the target's normal approval
-posture. Requesting `automations.triggers.register` does not authorize any
-of those operations.
+Operational contributions require a grant bound to the reviewed package digest.
+The install UI can display legacy grants as unverified. Operators must renew
+that consent before discovery or delivery because the older record cannot
+identify the package bytes they approved.
 
-### Standing Agent templates
+[Runtime composition](../../src-server/runtime/bootstrap/station-runtime.ts)
+accepts trusted host transports with a namespaced adapter ID and reviewed
+package digest. [ChatAppCore](../../src-server/services/chat-apps/chat-app-core.ts)
+verifies the installed package before opening a write transaction to add a
+binding or identity link or to send a message. It rechecks the selected
+installation and consent before committing those writes or dispatching a message.
+Delivery also checks the kill switch and bound Project or conversation and
+appends receipts. An authorized caller can revoke an existing link for a
+configured adapter even while admission is blocked. A send already handed to a
+transport can complete and retain its receipt after withdrawal.
 
-A future `standingAgentTemplates` field could carry a local `id`, a contract
-version, a display title, and a reference to an Agent contributed by the same
-installation. Suggested triggers and delivery should be references to other
-declared ids. The manifest must leave principal, Project or conversation
-binding, credentials, activation mode, and execution budget to Station and
-the operator. Installing a template should only make it available for
-selection. The proposed install-time `standing-agents.templates.register`
-permission would cover catalog visibility. Enrollment would require a
-separate operator decision bound to the selected template revision, Agent,
-scope, trigger, and delivery target. The host would show the plan before
-enabling it and retain a decision receipt. Treat any future server execution
-as its own trusted approval and recheck effective authority at dispatch.
-No field or permission with this name exists in the current manifest.
-Track enrollment and live behavior in [#6043](https://github.com/kontourai/station/issues/6043).
+The preview needs provider-level delivery evidence before promotion. The
+[route and composition tests](../../src-server/routes/plugins/__tests__/plugin-operational-contribution-routes.test.ts)
+cover operator authorization, installed Agent validation, transport registration,
+legacy grants and digest changes, consent withdrawal, preview and recovery
+disable, global safe mode, identity revocation while admission is blocked,
+kill switches, target matching, receipts, and retirement with a retained package
+tree.
 
 ## Ops Cockpit implementation order
 
@@ -187,3 +190,31 @@ Track enrollment and live behavior in [#6043](https://github.com/kontourai/stati
    is outstanding. Record missing public contracts against
    [#6047](https://github.com/kontourai/station/issues/6047) before extending
    the prototype.
+
+### Ops Cockpit reference slice
+
+The [reference package](../../examples/ops-cockpit/README.md) builds a Work
+lanes drill-in with the public SDK. The host starts a shared reader when a pane
+subscribes to work lanes. The reader uses `workStatus` and
+`partitionHomeWorkItems`. Work lane updates have a dedicated SDK context.
+The SDK groups the host-classified threads, binds
+the Standing Agent read to the selected authority and preserves last-known
+observations. The reference Work lanes pane checks the **Ops Cockpit** preview
+before showing either inventory. The host exposes work lanes and scoped reads
+as general read-only SDK APIs. Standing Agents requires its own preview and
+Station access checks. The package
+uses the legacy layout manifest for its grant-bound Chat centre and wide or
+narrow stack. Agent Plugins 1.0 pane declarations and legacy layout
+declarations currently require separate authoring paths.
+
+The legacy [install parser](../../src-server/services/layouts/layout-presentation-declaration.ts)
+accepts only the layout's own pane occurrences in `drillIns`. The generic
+stack can place Work lanes beside Chat or push it as a narrow page. A
+persistent rail and binding built-in Browser preview, Device, Details and
+Board to the active session or Task remain shell work. The related-pane SDK
+likewise accepts the caller's own descriptors. Track composition in
+[#2993](https://github.com/kontourai/station/issues/2993) and
+[#2995](https://github.com/kontourai/station/issues/2995), required Chat and
+approval handoff in [#3011](https://github.com/kontourai/station/issues/3011),
+desktop draft loading in [#4165](https://github.com/kontourai/station/issues/4165),
+and external reference packaging in [#3006](https://github.com/kontourai/station/issues/3006).

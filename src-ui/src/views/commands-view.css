@@ -1,7 +1,18 @@
 .commands-view__list {
-  border: 1px solid var(--border-primary);
-  border-radius: 8px;
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
   overflow: hidden;
+}
+
+/* A row takes the list's own inset (the row padding role), so its text never
+   touches the bordered edge, and a hairline divides one row from the next. */
+.commands-view .commands-view__list > .page-row {
+  padding: var(--st-row-y) var(--st-row-x);
+  border-bottom: 1px solid var(--st-line);
+}
+
+.commands-view .commands-view__list > .page-row:last-child {
+  border-bottom: 0;
 }
 
 .commands-view__status {
@@ -9,14 +20,6 @@
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-}
-
-.commands-view__source {
-  background: var(--bg-tertiary);
-  border-radius: 999px;
-  color: var(--text-secondary);
-  font-size: var(--st-meta);
-  padding: 0.15rem 0.5rem;
 }
 
 .commands-view__available {

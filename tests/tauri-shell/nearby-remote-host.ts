@@ -124,6 +124,7 @@ subscribe('http.server.response.finish', message => record('finish', message));
       const command = JSON.parse(line) as {
         action: string;
         requestId?: string;
+        matchNumber?: string;
       };
       if (command.action === 'stop') break;
       const requests = await fetch(`${live.api}/api/pairing/requests`, {
@@ -176,11 +177,15 @@ subscribe('http.server.response.finish', message => record('finish', message));
           ),
         );
         assert.ok(traffic.every((entry) => !entry.authenticated));
+        const { matchNumber } = command;
+        assert(typeof matchNumber === 'string');
+        assert.match(matchNumber, /^[0-9]{6}$/);
         const confirmation = await fetch(
           `${live.api}/api/pairing/requests/${pending.requests[0].requestId}/confirm`,
           {
             method: 'POST',
-            headers: operatorHeaders,
+            headers: { ...operatorHeaders, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ matchNumber }),
             signal: AbortSignal.timeout(10_000),
           },
         );

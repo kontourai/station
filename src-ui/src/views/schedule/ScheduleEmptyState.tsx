@@ -6,6 +6,7 @@ import {
 } from '../../components/icons/Glyph';
 import { PageSection } from '../../components/PageSection';
 import { browserTimeZone } from '../../components/scheduler/scheduleValue';
+import { Empty } from '../../components/state';
 import { scheduleSentence } from './automationRow';
 import { getScheduleStarterTemplates } from './utils';
 import './automations-list.css';
@@ -38,10 +39,11 @@ export function ScheduleEmptyState({
       >
         <div className="automations-empty__intro-text">
           <h2 id="automations-intro-title">An agent, a task, a time</h2>
-          <p>
-            Pick what to do and when. Each run lands in a chat you can open,
-            with the same approvals as your other chats.
-          </p>
+          <Empty
+            variant="compact"
+            label="Pick what to do and when."
+            description="Each run lands in a chat you can open, with the same approvals as your other chats."
+          />
         </div>
         <ul className="automations-empty__parts" aria-label="For example">
           <li>

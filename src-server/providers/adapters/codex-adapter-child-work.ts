@@ -196,7 +196,11 @@ function mapCodexCollabAgentStatus(
   }
 }
 
-/** A child's own `turn/completed` `turn.status`, as child work. */
+/**
+ * The child's `turn/completed` carries the same fields as the parent's:
+ * status and error without a model finish reason. Collaboration status and
+ * completion messages also lack it, so an output limit can't be identified.
+ */
 function mapCodexChildTurnStatus(status: unknown): ChildWorkTerminalStatus {
   switch (status) {
     case 'completed':

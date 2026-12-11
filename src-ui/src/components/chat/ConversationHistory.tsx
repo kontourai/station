@@ -1,6 +1,9 @@
 import type { EngineId } from '@kontourai/station-contracts/agent-identity';
 import { EXTERNAL_SESSION_HISTORY_PREVIEW } from '@kontourai/station-contracts/orchestration';
-import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
+import {
+  type ConversationListItem,
+  useFeaturePreviewsQuery,
+} from '@kontourai/station-sdk';
 import { useEffect, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
@@ -48,13 +51,7 @@ interface ConversationHistoryProps {
   onDelete: (sessionId: string) => void;
   onSelect: (sessionId: string) => void;
   onOpenImportedSession?: (threadId: string) => void;
-  onOpenConversation: (
-    conversationId: string,
-    agentSlug: string,
-    projectSlug?: string,
-    projectName?: string,
-    model?: string,
-  ) => void;
+  onOpenConversation: (conversation: ConversationListItem) => Promise<boolean>;
   onClose: () => void;
 }
 
@@ -150,25 +147,18 @@ export function ConversationHistory({
     scopedConversations.map((conversation) => [conversation.id, conversation]),
   );
 
-  const handleSelectConversation = (conv: {
-    id: string;
-    agentSlug: string;
-    projectSlug?: string;
-    model?: string;
-  }) => {
-    const existing = sessions.find((s) => s.conversationId === conv.id);
+  const handleSelectConversation = async (
+    conversation: ConversationListItem,
+  ) => {
+    const existing = sessions.find(
+      (session) => session.conversationId === conversation.id,
+    );
     if (existing) {
       onSelect(existing.id);
-    } else {
-      onOpenConversation(
-        conv.id,
-        conv.agentSlug,
-        conv.projectSlug,
-        undefined,
-        conv.model,
-      );
+      onClose();
+    } else if (await onOpenConversation(conversation)) {
+      onClose();
     }
-    onClose();
   };
 
   return (

@@ -205,14 +205,25 @@ describe('#2081 — the notification bell closes its own popover', () => {
     render(<Header />);
     const bell = screen.getByRole('button', { name: /^Notifications/ });
 
-    await openWithPointer(bell);
-
-    // Pressed, then dragged off and released elsewhere: the press dismisses
-    // the popover through `useClickOutside`, and no click ever arrives.
-    fireEvent.mouseDown(bell);
-    act(() => {
-      bell.focus();
+    // Press as soon as the lazy popover is in the DOM. The press can land
+    // before passive effects move focus into the panel.
+    let pressed = false;
+    const observer = new MutationObserver(() => {
+      if (!panel()) return;
+      observer.disconnect();
+      act(() => {
+        fireEvent.mouseDown(bell);
+        bell.focus();
+      });
+      pressed = true;
     });
+    observer.observe(document.body, { childList: true, subtree: true });
+    try {
+      pointerClick(bell);
+      await waitFor(() => expect(pressed).toBe(true));
+    } finally {
+      observer.disconnect();
+    }
     expect(panel()).toBeNull();
 
     // Enter on a focused button: a click with no press behind it, which jsdom

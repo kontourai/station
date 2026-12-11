@@ -1,0 +1,7 @@
+{
+  "revision": "e4790e3844b82b7a94e1e2c63b977a7c3b912b2c",
+
+  "notes": [
+    {"path":"docs/patterns/frontend.md","note":"Only ConfirmModal's comment on its overlayClassName prop changed: every Dialog is already the phone sheet, so the prop is for a caller's own overlay styling. The page's claims (confirm through ConfirmModal, never window.confirm, and the example props) do not mention overlayClassName and hold.","inputs":["docs/patterns/frontend.md","src-ui/src/components/modals/ConfirmModal.tsx"]}
+  ]
+}

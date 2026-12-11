@@ -1,0 +1,9 @@
+{
+  "revision": "ab6a8718bc35701e92f16bf688690acca3c7c350",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Checked that the test now expects the revised kept worktree empty message. The Project knowledge tests and their documented Sources workflow stay the same.","inputs":["src-ui/src/__tests__/ProjectSettingsView.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the revised empty message and the getting-started steps for opening a chat, discarding a worktree, and copying the Git command. The steps stay the same.","inputs":["src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx"]}
+  ]
+}

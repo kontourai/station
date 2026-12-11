@@ -1,0 +1,7 @@
+{
+  "revision": "9bfe09a5823e6fece6c67853259c5f584799db94",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Git review workspace source and evidence module boundary. Admission counts open and retained worktrees while keeping active roots out of cleanup retry.","inputs":["docs/architecture/module-map.md","src-server/services/evidence/git-review-workspace-source.ts"]}
+  ]
+}

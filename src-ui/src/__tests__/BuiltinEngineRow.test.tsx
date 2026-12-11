@@ -1,7 +1,14 @@
 /** @vitest-environment jsdom */
 
 import type { SettingDefinition } from '@kontourai/station-contracts/settings-registry';
-import { fireEvent, render, screen } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, test, vi } from 'vitest';
 import { BuiltinEngineRow } from '../views/settings/BuiltinEngineRow';
 
@@ -227,7 +234,7 @@ describe('BuiltinEngineRow', () => {
     expect(screen.queryByText('Auto-detected')).toBeNull();
   });
 
-  test('"Change…" stays live and opens an explanation when nothing capable is connected', async () => {
+  test('Change… opens a keyboard-contained explanation and Escape returns focus', async () => {
     connectionsData = [acpConnection()];
     statusData = { providers: { configuredChatReady: false } };
     configData = undefined;
@@ -241,13 +248,27 @@ describe('BuiltinEngineRow', () => {
       />,
     );
 
-    const change = screen.getByText('Change…') as HTMLButtonElement;
-    expect(change.disabled).toBe(false);
-    fireEvent.click(change);
+    const user = userEvent.setup();
+    const change = screen.getByRole('button', { name: 'Change…' });
+    await user.click(change);
 
-    expect(
-      await screen.findByTestId('engine-picker-none-capable'),
-    ).toBeTruthy();
+    const dialog = await screen.findByRole('dialog', {
+      name: 'No connected engine can run the Station agent yet',
+    });
+    expect(document.activeElement).toBe(dialog);
+    const dismiss = within(dialog).getByRole('button', {
+      name: 'Dismiss engine picker',
+    });
+    const gotIt = within(dialog).getByRole('button', { name: 'Got it' });
+    await user.tab();
+    expect(document.activeElement).toBe(dismiss);
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(gotIt);
+    await user.tab();
+    expect(document.activeElement).toBe(dismiss);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(change));
     expect(mutate).not.toHaveBeenCalled();
   });
 

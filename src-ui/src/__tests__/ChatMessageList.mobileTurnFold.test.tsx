@@ -5,7 +5,7 @@
  * through the real client seam: canonical runtime events → the shared
  * transcript projection (`useActiveChatTranscript`) → `ChatMessageList` →
  * `MessageBubble` → `MessageContent` (`foldWork`) → `ToolCallBatch` and its
- * sheet. The content parts are whatever the projection produces for these
+ * inline disclosure. The content parts are whatever the projection produces for these
  * events; nothing here hand-builds a message.
  */
 
@@ -14,6 +14,7 @@ import type { OrchestrationCommand } from '@kontourai/station-contracts/orchestr
 import { _setApiBase } from '@kontourai/station-sdk';
 import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -22,6 +23,8 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { setShowEstimatedCosts } from '../lib/cost-formatting';
+import { deviceSettingsStore } from '../lib/device-settings-store';
 
 const { mobile, windowEvents } = vi.hoisted(() => ({
   mobile: { current: true },
@@ -75,6 +78,10 @@ vi.mock('../hooks/orchestration/useSessionEventWindow', () => ({
   }),
 }));
 
+import {
+  ChatWorkspacePreviewContext,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
+} from '../app-shell/chat-workspace-preview';
 import { ChatMessageList } from '../components/chat/ChatMessageList';
 import { preloadToolCallBatch } from '../components/chat/ToolCallBatchBoundary';
 import { ActiveChatsProvider } from '../contexts/ActiveChatsContext';
@@ -199,11 +206,15 @@ function TranscriptHarness({ session }: { session: ChatSession }) {
   );
 }
 
-function renderTranscript(session = chatSession()) {
+function renderTranscript(session = chatSession(), chatWorkspace = false) {
   return render(
-    <ActiveChatsProvider>
-      <TranscriptHarness session={session} />
-    </ActiveChatsProvider>,
+    <ChatWorkspacePreviewContext.Provider
+      value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: chatWorkspace }}
+    >
+      <ActiveChatsProvider>
+        <TranscriptHarness session={session} />
+      </ActiveChatsProvider>
+    </ChatWorkspacePreviewContext.Provider>,
   );
 }
 
@@ -258,40 +269,60 @@ describe('transcript: one work row per settled turn', () => {
     expect(summaries[0]!.textContent).not.toContain('failed');
   });
 
-  test('opening the work row shows the folded narration between the calls it was written between', async () => {
-    windowEvents.current = workedTurn({ settled: true });
-    renderTranscript();
+  test.each([false, true])(
+    'opening the work row keeps narration visible (preview enabled: %s)',
+    async (previewEnabled) => {
+      windowEvents.current = workedTurn({ settled: true });
+      renderTranscript(chatSession(), previewEnabled);
 
-    await waitFor(() => expect(screen.getByText(/OUTCOME:/)).toBeTruthy());
-    fireEvent.click(
-      answerRow().querySelector<HTMLElement>('.tool-call-batch__summary')!,
-    );
-    const sheet = await screen.findByRole('dialog');
-    const between = await within(sheet).findByText(/BETWEEN:/);
-    const labels = [...sheet.querySelectorAll('.tool-call__label')].map(
-      (el) => el.textContent,
-    );
-    expect(labels).toEqual([
-      'Read useVisualViewport.ts',
-      'Edited ChatInput.tsx',
-      'Ran npm run typecheck:ui',
-      'Ran npm run typecheck:ui',
-    ]);
-    const readRow = within(sheet)
-      .getByText('Read useVisualViewport.ts')
-      .closest('.tool-call-batch-sheet__row')!;
-    const editRow = within(sheet)
-      .getByText('Edited ChatInput.tsx')
-      .closest('.tool-call-batch-sheet__row')!;
-    expect(
-      readRow.compareDocumentPosition(between) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      between.compareDocumentPosition(editRow) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-  });
+      await waitFor(() => expect(screen.getByText(/OUTCOME:/)).toBeTruthy());
+      fireEvent.click(
+        answerRow().querySelector<HTMLElement>('.tool-call-batch__summary')!,
+      );
+      const row = answerRow();
+      const between = await within(row).findByText(/BETWEEN:/);
+      expect(within(row).getByText(/INTENT:/)).toBeTruthy();
+      expect(within(row).getByText(/OUTCOME:/)).toBeTruthy();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(
+        within(row).getByText('exit 2', {
+          selector: 'p.tool-call-batch__excerpt',
+        }),
+      ).toBeTruthy();
+      expect(Boolean(within(row).queryByText('8s'))).toBe(previewEnabled);
+      const start = row.querySelector(
+        'time[datetime="2026-10-06T09:00:03.000Z"]',
+      );
+      expect(start?.textContent).toBe(
+        previewEnabled
+          ? messageTime(Date.parse('2026-10-06T09:00:03.000Z'), Date.now())
+          : undefined,
+      );
+      const labels = [...row.querySelectorAll('.tool-call__label')].map(
+        (el) => el.textContent,
+      );
+      expect(labels).toEqual([
+        'Read useVisualViewport.ts',
+        'Edited ChatInput.tsx',
+        'Ran npm run typecheck:ui',
+        'Ran npm run typecheck:ui',
+      ]);
+      const readRow = within(row)
+        .getByText('Read useVisualViewport.ts')
+        .closest('.tool-call-batch__row')!;
+      const editRow = within(row)
+        .getByText('Edited ChatInput.tsx')
+        .closest('.tool-call-batch__row')!;
+      expect(
+        readRow.compareDocumentPosition(between) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(
+        between.compareDocumentPosition(editRow) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    },
+  );
 
   test('desktop folds separate tool runs and the narration between them', async () => {
     mobile.current = false;
@@ -343,7 +374,7 @@ describe('transcript: one work row per settled turn', () => {
       ...entry,
       event: { ...entry.event, provider: 'opencode' },
     }));
-    renderTranscript();
+    renderTranscript(chatSession(), true);
 
     const child = await screen.findByText('Review the change');
     const row = answerRow();
@@ -354,9 +385,15 @@ describe('transcript: one work row per settled turn', () => {
     ).toBeTruthy();
     expect(within(row).queryByText('Looking at the caller.')).toBeNull();
     fireEvent.click(summary);
-    const sheet = await screen.findByRole('dialog');
-    expect(within(sheet).getByText('Looking at the caller.')).toBeTruthy();
-    expect(within(sheet).queryByText('Review the change')).toBeNull();
+    const details = document.getElementById(
+      summary.getAttribute('aria-controls') ?? '',
+    );
+    expect(details).not.toBeNull();
+    if (!details) throw new Error('expected inline tool group details');
+    expect(
+      await within(details).findByText('Looking at the caller.'),
+    ).toBeTruthy();
+    expect(within(details).queryByText('Review the change')).toBeNull();
   });
 
   test('the open turn keeps its streamed shape until it settles', async () => {
@@ -371,6 +408,233 @@ describe('transcript: one work row per settled turn', () => {
 
     await waitFor(() => expect(screen.getByText(/OUTCOME:/)).toBeTruthy());
     expect(within(answerRow()).getByText(/BETWEEN:/)).toBeTruthy();
+  });
+
+  test.each([
+    ['estimate', undefined, undefined, '$0.24 est.', true, true],
+    [
+      'estimate on desktop with the preview off',
+      undefined,
+      undefined,
+      '$0.24 est.',
+      false,
+      false,
+    ],
+    [
+      'estimate on a phone with the preview off',
+      undefined,
+      undefined,
+      '$0.24 est.',
+      false,
+      true,
+    ],
+    [
+      'reported cost',
+      { amount: 0.12, unit: 'USD', scope: 'turn' },
+      undefined,
+      '$0.12',
+      true,
+      true,
+    ],
+    [
+      'cumulative cost from complete history',
+      undefined,
+      0.12,
+      '$0.12',
+      true,
+      true,
+    ],
+  ])(
+    'shows the reply signature only on settlement, with its %s',
+    async (source, reportedCost, reportedCostUsd, expectedCost, previewEnabled, isMobile) => {
+      mobile.current = isMobile;
+      const turnId = 'signature';
+      const provider = 'claude';
+      const model = 'claude-opus-4-5';
+      windowEvents.current = [
+        runtimeEvent({
+          method: 'turn.started',
+          turnId,
+          provider,
+          prompt: 'Summarize the update',
+        }),
+        runtimeEvent({
+          method: 'content.text-delta',
+          turnId,
+          provider,
+          itemId: 'signature-text',
+          delta: 'The update is ready.',
+        }),
+        runtimeEvent({
+          method: 'token-usage.updated',
+          turnId,
+          provider,
+          promptTokens: 1_000,
+          completionTokens: 500,
+          totalTokens: 1_500,
+          reportedCost,
+          reportedCostUsd,
+          pricingSnapshot: {
+            id: 'captured-price',
+            provider,
+            model,
+            capturedAt: '2026-10-06T09:00:01.000Z',
+            currency: 'USD',
+            inputPerMillion: 40,
+            outputPerMillion: 400,
+          },
+        }),
+      ];
+      const tree = (live: boolean) => (
+        <ChatWorkspacePreviewContext.Provider
+          value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: previewEnabled }}
+        >
+          <ActiveChatsProvider>
+            <TranscriptHarness
+              session={chatSession(
+                live
+                  ? {
+                      status: 'sending',
+                      orchestrationTurnOpen: true,
+                      openTurnId: turnId,
+                    }
+                  : {},
+              )}
+            />
+          </ActiveChatsProvider>
+        </ChatWorkspacePreviewContext.Provider>
+      );
+      const view = render(tree(true));
+      await screen.findByText('The update is ready.');
+      expect(
+        screen.queryByRole('group', { name: 'Reply signature' }),
+      ).toBeNull();
+
+      windowEvents.current = [
+        ...windowEvents.current,
+        runtimeEvent({
+          method: 'turn.completed',
+          turnId,
+          provider,
+          finishReason: 'stop',
+          createdAt: '2026-10-06T09:01:53.000Z',
+          metadata: { reportedModel: model },
+        }),
+      ];
+      view.rerender(tree(false));
+
+      const signature = await screen.findByRole('group', {
+        name: 'Reply signature',
+      });
+      expect(Boolean(within(signature).queryByText('Opus 4.5'))).toBe(
+        previewEnabled || isMobile,
+      );
+      expect(screen.getAllByText('Opus 4.5')).toHaveLength(1);
+      expect(within(signature).getByText('Duration:')).toBeTruthy();
+      expect(within(signature).queryByText('1,500 tokens')).toBeNull();
+      expect(within(signature).queryByRole('time')).toBeNull();
+      expect(within(signature).getByText(expectedCost)).toBeTruthy();
+      if (expectedCost.endsWith(' est.'))
+        expect(
+          within(signature).getByTitle(/Estimated at API prices/),
+        ).toBeTruthy();
+      try {
+        act(() => setShowEstimatedCosts(false));
+        expect(Boolean(within(signature).queryByText(expectedCost))).toBe(
+          !expectedCost.endsWith(' est.'),
+        );
+      } finally {
+        act(() => setShowEstimatedCosts(true));
+      }
+      expect(within(signature).getByText('1m 52s')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Copy answer' })).toBeTruthy();
+      if (isMobile && !previewEnabled) {
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Answer details and actions' }),
+        );
+        expect(
+          await screen.findByRole('button', { name: 'Provenance' }),
+        ).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'Customize' })).toBeNull();
+        return;
+      }
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'More answer actions' }),
+      );
+      expect(
+        await screen.findByRole('menuitem', { name: 'Answer details' }),
+      ).toBeTruthy();
+
+      if (!previewEnabled)
+        expect(
+          screen.queryByRole('menuitem', { name: 'Customize' }),
+        ).toBeNull();
+
+      if (source === 'estimate') {
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Customize' }));
+        const dialog = await screen.findByRole('dialog', {
+          name: 'Reply signature',
+        });
+        try {
+          for (const [label, value] of [
+            ['Model', 'Opus 4.5'],
+            ['Cost', expectedCost],
+            ['Duration', '1m 52s'],
+            ['Tokens', '1,500 tokens'],
+            ['Settled at', undefined],
+          ] as const) {
+            const toggle = within(dialog).getByRole('switch', { name: label });
+            const chip = () =>
+              value
+                ? within(signature).queryByText(value)
+                : within(signature).queryByRole('time');
+            const wasVisible = Boolean(chip());
+            fireEvent.click(toggle);
+            expect(Boolean(chip())).toBe(!wasVisible);
+            fireEvent.click(toggle);
+            expect(Boolean(chip())).toBe(wasVisible);
+          }
+          for (const label of ['Model', 'Cost', 'Duration'])
+            fireEvent.click(
+              within(dialog).getByRole('switch', { name: label }),
+            );
+          expect(
+            screen.queryByRole('group', { name: 'Reply signature' }),
+          ).toBeNull();
+        } finally {
+          act(() => deviceSettingsStore.reset('replySignature'));
+        }
+      }
+    },
+  );
+
+  test('shows actions on settled replies without measured fields', async () => {
+    mobile.current = false;
+    const turnId = 'unmeasured-reply';
+    windowEvents.current = [
+      runtimeEvent({
+        method: 'content.text-delta',
+        turnId,
+        itemId: 'reply-text',
+        delta: 'Ready for review.',
+      }),
+      runtimeEvent({ method: 'turn.completed', turnId }),
+    ];
+    render(
+      <ChatWorkspacePreviewContext.Provider
+        value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: true }}
+      >
+        <ActiveChatsProvider>
+          <TranscriptHarness session={chatSession()} />
+        </ActiveChatsProvider>
+      </ChatWorkspacePreviewContext.Provider>,
+    );
+    await screen.findByText('Ready for review.');
+    expect(screen.queryByRole('group', { name: 'Reply signature' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Copy answer' })).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: 'More answer actions' }),
+    ).toBeTruthy();
   });
 
   test('a call still waiting on a grant stays visible and answers its request through the sheet outside the fold', async () => {

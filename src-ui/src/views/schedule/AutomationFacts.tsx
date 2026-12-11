@@ -9,6 +9,7 @@ import { useNavigation } from '../../contexts/NavigationContext';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { usePreviewSchedule } from '../../hooks/useScheduler';
+import { runInstant } from '../../utils/runTime';
 import type { EngineCondition } from './automationEngine';
 import { automationAgentSlug, scheduleSentence } from './automationRow';
 import {
@@ -19,13 +20,7 @@ import {
 
 /** "Fri 20 Nov, 8:00 AM": a moment in the reader's zone. */
 export function runMoment(time: number): string {
-  return new Date(time).toLocaleString(undefined, {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  return runInstant(time, { weekday: true, date: true });
 }
 
 /** The notice for a pause Station made, with the one step that fixes it. */
@@ -90,9 +85,7 @@ export function AutomationWhen({
       {paused ? (
         <p className="automation-page__muted">
           No runs while paused.
-          {resumes
-            ? ` Resumes with the next ${new Date(resumes).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}.`
-            : ''}
+          {resumes ? ` Resumes with the next ${runInstant(resumes)}.` : ''}
         </p>
       ) : finished || upcoming.length === 0 ? null : (
         <ol className="automation-page__next" aria-label="Next runs">
@@ -105,12 +98,7 @@ export function AutomationWhen({
                   month: 'short',
                 })}
               </span>
-              <span className="automation-page__muted">
-                {new Date(time).toLocaleTimeString(undefined, {
-                  hour: 'numeric',
-                  minute: '2-digit',
-                })}
-              </span>
+              <span className="automation-page__muted">{runInstant(time)}</span>
             </li>
           ))}
         </ol>

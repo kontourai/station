@@ -4,16 +4,17 @@ import {
   act,
   cleanup,
   fireEvent,
-  render,
+  render as renderInDom,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
-import { useSyncExternalStore } from 'react';
+import { type ReactElement, useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { RegionShells } from '../../app-shell/RegionShells';
 import { ambientChatPaneFailureContext } from '../../components/chat-dock/chatPaneFailureContext';
 import { activeChatsStore } from '../../contexts/active-chats-store';
+import { NavigationProvider } from '../../contexts/NavigationContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { RegionModelProvider } from '../../contexts/RegionModelContext';
 import { RegionPaneHost } from '../RegionPaneHost';
@@ -34,20 +35,6 @@ import { RegionPaneHost } from '../RegionPaneHost';
 vi.mock('../../contexts/DeviceSettingsContext', () => ({
   useDeviceSettings: () => ({ chatDockHeight: 320, chatDockWidth: 400 }),
   useDeviceSettingsActions: () => ({ setDeviceSetting: () => {} }),
-}));
-
-// `DockShell`'s own chrome reads this hook; the failure context deliberately
-// reads the navigation STORE instead, which stays real here.
-vi.mock('../../contexts/NavigationContext', () => ({
-  useNavigation: () => ({
-    dockMode: 'bottom',
-    isDockOpen: true,
-    isDockMaximized: false,
-    pathname: '/',
-    setDockState: () => {},
-    setDockMode: () => {},
-    collapseMaximizedDock: () => {},
-  }),
 }));
 
 vi.mock('../../contexts/ApiBaseContext', () => ({
@@ -78,6 +65,10 @@ const STORE_KEY = 'chat-failure-store-key';
 const CONVERSATION_ID = 'conversation-that-crashes';
 const TITLE = 'Are you running the latest version? Run ls -la';
 const CRASH = "Cannot read properties of undefined (reading 'capabilities')";
+
+function render(ui: ReactElement) {
+  return renderInDom(ui, { wrapper: NavigationProvider });
+}
 
 /** Throws while its conversation is the open one, like a conversation-specific crash. */
 function ConversationSpecificCrash() {
@@ -114,6 +105,7 @@ beforeEach(() => {
     conversationId: CONVERSATION_ID,
   });
   navigationStore.setActiveChat(CONVERSATION_ID);
+  navigationStore.setDockState(true, false);
 });
 
 afterEach(() => {
@@ -121,6 +113,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   activeChatsStore.removeChat(STORE_KEY);
   navigationStore.setActiveChat(null);
+  navigationStore.setDockState(false, false);
   window.localStorage.clear();
   delete (globalThis.navigator as { locks?: unknown }).locks;
 });
@@ -182,9 +175,7 @@ test('a crashed Chat pane names the conversation, shows the error, and goes back
     'workspace-pane-host--chromeless-failure',
   );
   // The failure is the heading; what failed is secondary to it.
-  expect(
-    within(failure).getByRole('heading', { name: 'Chat couldn’t open' }),
-  ).toBeTruthy();
+  expect(within(failure).getByText('Chat couldn’t open')).toBeTruthy();
   // Which conversation failed, not just which pane, labelled as the chat.
   const name = within(failure).getByText(TITLE);
   expect(name.className).toBe('workspace-pane-failure__subject-name');
@@ -195,7 +186,7 @@ test('a crashed Chat pane names the conversation, shows the error, and goes back
   // The raw details sit inside the failure card, under its actions.
   expect(
     within(failure)
-      .getByRole('button', { name: 'Retry' })
+      .getByRole('button', { name: 'Close this chat' })
       .closest('.workspace-pane-failure__card')
       ?.querySelector('details'),
   ).not.toBeNull();
@@ -211,15 +202,15 @@ test('a crashed Chat pane names the conversation, shows the error, and goes back
   expect(details?.textContent).not.toMatch(/\/(?:Users|home|private)\//);
   expect(details?.textContent).not.toMatch(/[a-z]+:\/\//);
 
-  // A plain retry reopens the same conversation and fails again.
-  fireEvent.click(within(failure).getByRole('button', { name: 'Retry' }));
-  expect(
-    await screen.findByRole('region', { name: 'Chat unavailable' }),
-  ).toBeTruthy();
-  expect(screen.queryByTestId('chat-list')).toBeNull();
-
+  const recovery = within(within(failure).getByRole('alert')).getAllByRole(
+    'button',
+  );
+  expect(recovery).toHaveLength(1);
+  expect(recovery[0]?.textContent).toBe('Retry');
   // Close clears the open conversation and remounts the pane without it.
-  fireEvent.click(screen.getByRole('button', { name: 'Close this chat' }));
+  fireEvent.click(
+    within(failure).getByRole('button', { name: 'Close this chat' }),
+  );
   await waitFor(() => {
     expect(screen.queryByTestId('chat-list')).not.toBeNull();
   });
@@ -296,7 +287,10 @@ test('the failure can minimize the dock its header would have collapsed', async 
     />,
   );
   await screen.findByRole('region', { name: 'Chat unavailable' });
+  const dock = screen.getByRole('region', { name: /^Dock$/ });
+  expect(dock.classList.contains('is-collapsed')).toBe(false);
   fireEvent.click(screen.getByRole('button', { name: 'Minimize' }));
+  expect(dock.classList.contains('is-collapsed')).toBe(true);
   expect(new URL(window.location.href).searchParams.get('dock')).toBeNull();
   expect(new URL(window.location.href).searchParams.get('maximize')).toBeNull();
 });

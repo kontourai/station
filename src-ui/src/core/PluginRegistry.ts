@@ -38,6 +38,7 @@ export const PLUGIN_REGISTRY_INVENTORY_TIMEOUT_MS = 8_000;
  */
 export const PLUGIN_REGISTRY_INVENTORY_ATTEMPTS = 3;
 const PLUGIN_REGISTRY_INVENTORY_RETRY_DELAY_MS = 1_000;
+const PLUGIN_REGISTRY_PREFETCHED_CSS_TIMEOUT_MS = 20_000;
 /** Most healthy probes skipped between re-reads of an unavailable inventory. */
 const HEALTHY_PROBE_BACKOFF_CEILING = 7;
 
@@ -85,7 +86,7 @@ function prefetchStylesheet(
     timeoutMs: null,
   })
     .then((res) => {
-      if (!res.ok) throw new Error(`Failed to load plugin CSS: ${url}`);
+      if (!res.ok) throw new Error(`Couldn't load plugin CSS: ${url}`);
       return res.text();
     })
     .finally(() => signal.removeEventListener('abort', stop));
@@ -94,7 +95,7 @@ function prefetchStylesheet(
   return {
     read() {
       const deadline = AbortSignal.timeout(
-        PLUGIN_REGISTRY_INVENTORY_TIMEOUT_MS,
+        PLUGIN_REGISTRY_PREFETCHED_CSS_TIMEOUT_MS,
       );
       const expire = () => controller.abort(deadline.reason);
       deadline.addEventListener('abort', expire, { once: true });
@@ -747,7 +748,7 @@ export class PluginRegistry {
       this.disposePlugin(name);
       // Plugin failures can contain provider authorization or signed
       // endpoints. Keep the host log content-free at this trust boundary.
-      log.api(`[PluginRegistry] Failed to load plugin ${name}`);
+      log.api(`[PluginRegistry] Couldn't load plugin ${name}`);
       return false;
     }
   }
@@ -850,7 +851,7 @@ export class PluginRegistry {
         // in for it.
         const handleLoad = () => settle(undefined, readRegistration());
         const handleError = () =>
-          settle(new Error('Plugin bundle failed to load.'));
+          settle(new Error("Couldn't load the plugin bundle."));
         const handleAbort = () =>
           settle(new Error('Plugin bundle loading was aborted.'));
         // A script element that never fires either event would leave plugin
@@ -918,7 +919,7 @@ export class PluginRegistry {
             signal,
             timeoutMs: PLUGIN_REGISTRY_INVENTORY_TIMEOUT_MS,
           });
-          if (!res.ok) throw new Error(`Failed to load plugin CSS: ${url}`);
+          if (!res.ok) throw new Error(`Couldn't load plugin CSS: ${url}`);
           return res.text();
         })();
     if (!this.isCurrentConfiguredOrigin(apiBase, apiBaseGeneration)) return;

@@ -1,6 +1,9 @@
 .task-room-avatar {
-  width: var(--room-avatar-size, var(--k-space-6));
-  height: var(--room-avatar-size, var(--k-space-6));
+  inline-size: max-content;
+  min-inline-size: var(--room-avatar-size, var(--k-space-6));
+  aspect-ratio: 1;
+  align-self: start;
+  padding-inline: var(--k-border-thin);
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -10,7 +13,8 @@
   border-radius: 50%;
   background: color-mix(in oklab, var(--room-avatar-ink) 22%, var(--k-panel));
   color: var(--k-text);
-  font: 600 var(--k-text-xs) / 1 var(--k-font-ui);
+  font:
+    600 max(var(--k-text-xs), var(--st-chip-label-min)) / 1 var(--k-font-ui);
   letter-spacing: var(--k-tracking-wide);
   user-select: none;
 }

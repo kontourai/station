@@ -82,6 +82,15 @@ assets. macOS decodes the dedicated `@2x` variants for a sharp menubar icon;
 Linux and Windows decode the matching 1x variants. Menu and icon mutations are
 marshalled through Tauri's main thread.
 
+## Pending access requests
+
+Choose **Review** from the notification or the tray's pending request dialog.
+Station opens that request in **Devices with access** on its local Station.
+An account-linked request opens its own passkey review flow. Type the number
+shown on the requesting device to approve. The tray dialog also offers
+**Deny** and **Not now**. If the request is gone when you choose **Review**, the
+tray tells you it expired or was already handled.
+
 ## Menu and endpoint actions
 
 The tray separates identity, health, and destinations instead of compressing
@@ -90,6 +99,10 @@ actions: **Open Station UI (port N)** opens its validated UI listener and
 **Open API docs (port N)** opens Swagger UI at `/ui` on its validated API
 listener. A Desktop-owned sidecar exposes its API-docs port and labels the UI
 as the desktop app because there is no second browser UI listener to claim.
+**Devices with access** counts the devices and clients connected now
+("Devices with access: 1 device · 1 client") and opens that list in the
+Station window; it reads "unavailable" when the count cannot be read
+([tray](../../src-desktop/src/tray.rs)).
 
 The desktop app's **More actions** menu includes **Open desktop tray** on
 desktop targets. macOS and Windows ask the native status item to reveal its

@@ -38,6 +38,7 @@ import {
   publishGrantedPluginProviderGeneration,
   withPluginInstallationGeneration,
 } from '../../services/plugins/plugin-installation-generation-fence.js';
+import type { PluginOperationalContributions } from '../../services/plugins/plugin-operational-contributions.js';
 import {
   hasGrant,
   readPluginGrantStateAsync,
@@ -57,6 +58,7 @@ import { registerPluginHostApprovalRoutes } from './plugin-host-approval-routes.
 import { registerPluginInstallRoutes } from './plugin-install-routes.js';
 import { registerPluginLifecycleRoutes } from './plugin-lifecycle-routes.js';
 import { preparePluginProviders } from './plugin-loader.js';
+import { registerPluginOperationalContributionRoutes } from './plugin-operational-contribution-routes.js';
 import { registerPluginPublicRoutes } from './plugin-public-routes.js';
 import { registerPluginSafeModeRoutes } from './plugin-safe-mode-routes.js';
 import { registerPluginValidateRoutes } from './plugin-validate-routes.js';
@@ -70,8 +72,13 @@ export function createPluginRoutes(
   logger: Logger,
   eventBus?: EventBus,
   runtime?: {
+    browserRecovery?: PluginBrowserRecovery;
+    operationalContributions?: PluginOperationalContributions;
     recoveryInventoryPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
-    /** #5995: the engine an install gives a contributed Agent. */
+    /**
+     * #5995: the engine an install gives a contributed Agent; #6085: also an
+     * Agent an update adds.
+     */
     agentEngineChoice?: import('./plugin-install-routes.js').PluginAgentEngineChoiceDeps;
     onTelemetryRemoval?: (
       publisher: TelemetryPublisherId,
@@ -136,10 +143,12 @@ export function createPluginRoutes(
 ) {
   const app = new Hono();
   const pluginsDir = join(projectHomeDir, 'plugins');
-  const browserRecovery = new PluginBrowserRecovery(
-    projectHomeDir,
-    process.env.STATION_SHELL_SAFE_MODE === '1',
-  );
+  const browserRecovery =
+    runtime?.browserRecovery ??
+    new PluginBrowserRecovery(
+      projectHomeDir,
+      process.env.STATION_SHELL_SAFE_MODE === '1',
+    );
   /**
    * The projection `GET /` applies, and the ONE resolution path to it.
    *
@@ -164,6 +173,12 @@ export function createPluginRoutes(
     return (installed) => service.visiblePlugins(caller, installed);
   };
   if (runtime?.visibility) {
+    if (runtime.operationalContributions)
+      registerPluginOperationalContributionRoutes(
+        app,
+        runtime.operationalContributions,
+        runtime.visibility,
+      );
     registerPluginVisibilityRoutes(app, runtime.visibility);
     registerPluginSafeModeRoutes(app, {
       recovery: browserRecovery,
@@ -356,6 +371,7 @@ export function createPluginRoutes(
     projectVisiblePlugins,
   });
   registerPluginLifecycleRoutes(app, {
+    agentEngineChoice: runtime?.agentEngineChoice,
     onTelemetryRemoval: runtime?.onTelemetryRemoval,
     registryTrustPolicyAuthority: runtime?.registryTrustPolicyAuthority,
     // #2067: `GET /check-updates` is operator-only; this is what refuses.

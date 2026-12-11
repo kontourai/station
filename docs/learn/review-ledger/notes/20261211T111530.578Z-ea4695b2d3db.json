@@ -1,0 +1,9 @@
+{
+  "revision": "39ede0b26a5a587a4008edb38bb1b0d5f0ae1321",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked the workspace diff and preview claims after moving the keyboard picker onto the shared Select control. The observed hunk lines and preview boundary are preserved.","inputs":["src-ui/src/components/coding-layout/DiffPanel.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the workspace checkpoint comment flow after adopting the shared ErrorState. Comment submission failures are announced by the shared alert.","inputs":["src-ui/src/components/coding-layout/ChatInspectorTurnPatch.tsx"]}
+  ]
+}

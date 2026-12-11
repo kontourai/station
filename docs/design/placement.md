@@ -284,9 +284,41 @@ every other route. These rules make it a region rather than a special case
     name is not mistaken for its earlier self), so an entry the browser makes at
     the very address the layer was opened on (the fragment changed and then set
     back) is still a new entry. A fragment entry is stamped when a traversal
-    first lands on it. Back from a fragment entry returns to the
-    layer's own entry; the next Back dismisses it. A retained phone reader
-    registers its own Back step at the selected destination, below new dialogs.
+    first lands on it. Back from a fragment entry returns to the entry it came
+    from. Back past the layer's own entry dismisses it. A retained phone
+    reader registers its own Back step at the selected destination, below new
+    dialogs.
+
+    When a fragment change follows a transcript chat link in that same phone
+    reader, the navigation store asks the layer to recognize the new entry
+    against the linked chat's page before notifying subscribers. One history
+    write gives the entry the reader's marker, a fragment stamp, the
+    transcript-link flag and its own navigation index. The store advances
+    its index and drops discarded Forward destinations after the write
+    succeeds. Back removes the fragment and keeps the linked chat. Further
+    Back presses return to the originating chat and then to Inbox. The marker
+    lets another transcript link continue the same reader and lets a reload
+    reattach on the fragment. Closing the reader on either the link or the
+    fragment removes the marker and preserves that entry's index. The dock
+    uses the linked chat's index to choose the slide direction, so a fragment
+    change alone does not leave a slide pending.
+
+    Fragments on ordinary reader entries get the layer stamp alone. A
+    lightweight section push preserves the layer marker and its traversal
+    stamps. It borrows the navigation index and drops the indexed-entry and
+    reader source-index fields. Closing the reader on that copy assigns a new
+    index so Back can consult a registered navigation guard.
+
+    **Known limits**
+
+    - A dialog stacked above a linked reader owns its fragment. The dialog
+      stays open, and the reader underneath can fall back to the source chat.
+    - **Back to Chats** on a linked fragment shows Chats and leaves the history
+      entry in place. The first browser Back removes the fragment. Chats stays
+      on screen.
+    - In browsers that cannot report entry positions, Back, Forward, Back
+      after closing a linked fragment can skip the linked chat on the last
+      Back and land on the source chat.
 
     Where the browser reports where entries sit (the Navigation API), two more
     rules apply. A traversal that lands below a layer's own entry (a jump of
@@ -1113,6 +1145,11 @@ child covers the chat, the dock header hides the parent's activity chip and
 the child's own "Subagent of …" row, since the header's breadcrumb (or the
 phone header's second line) is the way back.
 
+The chat inspector's running child work uses the same
+[delegated work card](../../src-ui/src/components/chat/DelegatedWorkCard.tsx)
+as the transcript. **Open chat** is available from the collapsed card when
+the child has a chat the reader can open. The title opens the child's details.
+
 **Implemented by #1969 (the Device pane), 2026-09-14.** A captured
 simulator or emulator screen as a dock tab (`device`, `exposure: 'catalog'`,
 no chord, dock regions only, `right` by default because a device screen is
@@ -1488,7 +1525,8 @@ terminal belongs under the conversation that is driving it), Files stays on
 the left (`coding:file-browser`), and everything else that is not Home
 defaults to the right: Activity, Agents, Device, Diff, and the
 instance-keyed families (`pr:`, `file-preview:`, `browser-preview:`, `board:`,
-`layout:` and, since #3964, `plugin-pane:`). A plugin-opened terminal
+`layout:`, `plugin-pane:`, and `visual-reply:`). The visual reply tab starts
+on the right when the transcript offers **Open beside**. A plugin-opened terminal
 (`terminal-pane:`) defaults to the bottom, with the Coding terminal. Home's only placement is
 `main`. The table is pinned in `region-model.test.ts`, so a later change to
 any entry is an argued edit rather than a drift.
@@ -2209,39 +2247,39 @@ crowded and that nothing said what belonged in it. The rule:
 | A Chat settings gear, then one overflow (⋯), in groups divided by a rule (`groupDockMoreActions`, 2026-11-15): the working chats and Open chat…; this chat's commands and panels (New Task from this, Changed files and Task context as checked toggles, History, coordinator, Background tasks, Chat inventory, Browse turns); the Copy rows; where the chat came from (a disabled note); and, where the region host offers its commands (`RegionMenu` in `RegionChromeSlots`), the region's Move to …, Add pane… and Maximize/Restore size. Open in Coding is a composer "+" action, beside Open terminal ([chat composer §3](chat-composer.md#3-target-composer)). What the This chat card carries leaves the menu while the card shows it (2026-11-16): beside the transcript, Background tasks, the Copy rows and the origin note are the card's (its Activity row, footer and From row; Chat inventory stays a row, since it opens the full reader and the card's footer link the compact view); folded behind the chip, the Copy rows and the origin note are the chip's sheet's while Background tasks keeps its row and its count on the trigger; a card that has not loaded leaves them all in the menu. A lone working chat stays behind the trigger, which carries its count. | Region Move, "+" and maximize buttons: rows of that menu. The bar drops its own buttons only while a pane absorbs the rows; other panes keep them. |
 | The region's ⋮⋮ grab (shown on hover or focus) and the show/hide chevron. | In a side region narrower than its 400px default, the grab and the agent avatar step aside and the spacing tightens, so the title keeps room beside the × (#4401); Move to … stays in the overflow. |
 | The "This chat" chip, only while the card is folded away. | — |
-| — | Context meter: an unboxed ring with its percentage inside, beside Send; on a phone, also the Actions sheet's Conversation stats row. |
+| — | Context meter: an unboxed ring with its percentage inside, beside Send; on a phone, also the Actions sheet's Usage row. |
 
 ### Chat workspace preview
 
 The preview uses one header across the dock, the full-screen chat and phones.
-On desktop, the title, Chats button and **More → Chats** open the chat
-switcher. The switcher supports search and grouped chats. Section arrangement
-is available in the Chats column when the preview is off. On phones, Back
-opens the grouped Chats list. The status opens **This chat**, where you can
-see the workspace, branch, model, approvals, work and usage. The summary
-shows the chat's age with the absolute start time in a tooltip. The Changes
-button shows the visible conversation's changed-file count and opens its
-file list.
+On desktop, the Chats toggle shows the working count and unread indicator
+while the list is closed. A Chat pane at least 640 pixels wide can show the
+Chats column beside the conversation. Drag the divider or use its arrow
+keys to resize the column. Double-click the divider to reset it. Station
+remembers the width on this device. If a vertical display crease crosses the
+pane, it fixes the divider in place. In a narrower pane, Chats fills the
+conversation area and Back returns to the conversation. Phones use the
+grouped Chats list. Ctrl+O (Command+O on Mac) opens the chat palette.
 
-While a subagent is open on desktop, a breadcrumb replaces the title:
-Back, the parent chat, then the subagent. The parent's status and Changes
-step aside because they describe the chat underneath. Back, the parent crumb,
-Escape, or choosing any chat from Chats returns to it. Phones use the dock's
-phone header for a subagent, with its "Subagent of …" line.
+The header names the conversation and shows the visible conversation’s
+changed-file count. Changes opens the file list. **More → Details** shows
+the workspace, branch, model, approvals, work and Usage. While a subagent is
+open on desktop, a breadcrumb takes the title’s place and leads back to the
+parent. Phones use the dock’s phone header for the child.
 
-The title area keeps at least 40% of the header. As the header narrows, the
-file count gets shorter, Maximize moves into More, the status text becomes
-a dot, and Changes and the Chats button move into More. The title remains
-available to open the switcher. The region header is the drag handle. More
-opens as a menu on desktop and a sheet on phones. The phone header keeps the
-full file count label until Changes moves into More. The sheet omits
-keyboard shortcut hints.
+Maximize stays visible wherever the region can change size. As the header
+narrows, Changes shortens its label and then moves into More. The bar’s
+empty space resizes the dock, and the placement grab moves the whole region
+and its panes. More uses a menu on desktop and a sheet on phones.
 
-The run strip appears below the header during a turn. Stop takes the Send
-position, and Queue submits the next message when the running chat can accept
-one. Latest returns to the bottom of the transcript. Message actions appear
-on hover or focus on desktop and remain visible on touch. Event replay is
-in More under Developer when Developer tools are enabled.
+The composer’s activity pill shows the turn status, current tool and elapsed
+time above the draft. Stop sits with the status. Approvals and input requests
+take priority over progress. The Agent and model control opens the chat’s
+setup choices. During a turn, the send-mode control switches between Queue
+and Steer when the engine supports both. The down arrow returns to the
+bottom of the transcript. On touch it has a 44-pixel target. Message actions
+appear on hover or focus on desktop and remain visible on touch. Event replay
+is in More under Developer when Developer tools are enabled.
 
 The preview is off by default. Turn it on in **Settings → Advanced → Feature
 previews → Chat workspace**.

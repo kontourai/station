@@ -67,7 +67,10 @@ export function PairingSection() {
           label="Let nearby devices find this Station"
           description="On the Station page, under Devices with access."
           control={
-            <InlineLink to={stationSectionPath('devices')}>
+            <InlineLink
+              to={stationSectionPath('devices')}
+              className="tap-target"
+            >
               Open Devices with access
             </InlineLink>
           }
@@ -111,7 +114,8 @@ export function PairingSection() {
         />
       ) : canInviteDevice ? null : (
         <p className="settings__section-note">
-          Scan a pairing code to connect this phone to another Station.
+          Scan a QR code or enter a pairing code to connect this phone to
+          another Station.
         </p>
       )}
       {/* #3557: a person's own tokens, beside the device they act from. It

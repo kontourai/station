@@ -81,6 +81,14 @@ const PROJECTS = [{ id: DEMO_PROJECT_ID, slug: 'demo', name: 'Demo' }];
 
 vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects: PROJECTS, isLoading: false }),
+  useProjectsRead: () => ({
+    data: undefined,
+    error: null,
+    errorUpdatedAt: 0,
+    dataUpdatedAt: 0,
+    fetchStatus: 'idle',
+    refetch: async () => undefined,
+  }),
 }));
 vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
 vi.mock('../contexts/ActiveChatsContext', () => ({
@@ -165,6 +173,10 @@ vi.mock('@kontourai/station-sdk', () => ({
     isPending: false,
   }),
   useDeletePersonalLayoutMutation: () => ({
+    usePersonalAppOrderCapability: () => ({ data: undefined }),
+    useReorderPersonalLayoutsMutation: () => ({ mutate: () => {} }),
+    usePluginsQuery: () => ({ data: [] }),
+    useAddProjectLayoutFromPluginMutation: () => ({ mutate: () => {} }),
     mutate: vi.fn(),
     isPending: false,
   }),

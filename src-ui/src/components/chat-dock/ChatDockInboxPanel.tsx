@@ -1,24 +1,32 @@
 import { Input } from '@kontourai/ui/react';
-import { memo, useEffect, useRef } from 'react';
+import { type CSSProperties, memo, useEffect, useRef, useState } from 'react';
 import {
   useDeviceSettings,
   useDeviceSettingsActions,
 } from '../../contexts/DeviceSettingsContext';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
+import { useOnline } from '../../hooks/useOnline';
 import { useRowFocusPreservation } from '../../hooks/useRowFocusPreservation';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { Button } from '../Button';
 import { MessageGlyph } from '../icons/Glyph';
 import { ReadStatusNote } from '../inbox-row/ReadStatusNote';
 import { NewChatAction } from '../NewChatAction';
+import { ResizeEdge } from '../ResizeEdge';
 import { type ListRefresh, ListRefreshStatus } from '../refresh/ListRefresh';
-import { Empty, ErrorState, FilteredEmpty, SkeletonList } from '../state';
+import {
+  ErrorState,
+  FilteredEmpty,
+  HeldReadNote,
+  SkeletonList,
+} from '../state';
 import { useSheetGesturesPreview } from '../useResponsiveSheetGesture';
 import {
   type CollapsibleInboxSectionId,
   InboxGroupList,
   type InboxGroupListProps,
 } from './ChatDockInboxRows';
+import { InboxEmpty } from './InboxEmpty';
 import { InboxPullRequestFilter, InboxScopeFilter } from './InboxScopeFilter';
 import {
   type InboxPanelControllerOptions,
@@ -48,12 +56,15 @@ export interface ChatDockInboxPanelProps {
   onAcknowledgeConversation?: (item: HomeWorkItem) => void;
   onOpenHistory: () => void;
   onNewChat?: (opener: HTMLButtonElement) => void;
-  onActivated?: () => void;
   sync?: {
     failed: boolean;
     pending: boolean;
     updating: boolean;
     refresh?: ListRefresh;
+    /** When the held list last answered (`dataUpdatedAt`), for "From 4:52 PM". */
+    heldSince?: number;
+    /** Whether Retry is an honest offer for the failure (`readFailureRetryable`). */
+    retryable?: boolean;
   };
   /**
    * station#3309: mounted only to play its exit. The panel is still on screen,
@@ -63,12 +74,7 @@ export interface ChatDockInboxPanelProps {
    * abandoning.
    */
   exiting?: boolean;
-  /**
-   * `popover` is the header's chat switcher: the same search, scope and rows
-   * with none of the column's own chrome (its width edge, New chat, the
-   * browse-all link the switcher's footer carries).
-   */
-  variant?: 'column' | 'popover';
+  maxWidth?: number;
   now?: number;
   /**
    * Live agent catalog for the rows' leading agent icons
@@ -112,10 +118,9 @@ function ChatDockInboxPanelImpl({
   onAcknowledgeConversation,
   onOpenHistory,
   onNewChat,
-  onActivated,
   sync,
   exiting = false,
-  variant = 'column',
+  maxWidth,
   now: suppliedNow,
   agents,
   gitLocationByThreadId,
@@ -140,7 +145,12 @@ function ChatDockInboxPanelImpl({
     const panel = panelRef.current;
     if (panel) panel.inert = exiting;
   }, [exiting]);
-  const { inboxSections: sections } = useDeviceSettings();
+  const { chatInboxWidth, inboxSections: sections } = useDeviceSettings();
+  const [dragWidth, setDragWidth] = useState<number>();
+  const width =
+    maxWidth === undefined
+      ? undefined
+      : Math.min(maxWidth, Math.max(240, dragWidth ?? chatInboxWidth));
   const { setDeviceSetting } = useDeviceSettingsActions();
   const controller = useInboxPanelController({
     items,
@@ -158,7 +168,6 @@ function ChatDockInboxPanelImpl({
     onOpenFailed,
     onCloseChat,
     onAcknowledgeConversation,
-    onActivated,
   });
   const { now, scope, groups, query, setQuery } = controller;
 
@@ -170,14 +179,24 @@ function ChatDockInboxPanelImpl({
   };
 
   const hasAnyItems = controller.hasVisibleItems;
-  const isColumn = variant === 'column';
+  // Offline, an empty list is not "Nothing here yet": it is the last one this
+  // browser saw, and the held-read note above already says so.
+  const online = useOnline();
 
   return (
     <aside
       ref={panelRef}
       data-coarse-pointer={coarsePointer || undefined}
+      data-compact={width !== undefined && width < 360 ? '' : undefined}
       className={`chat-dock-inbox${exiting ? ' chat-dock-inbox--exiting' : ''}`}
-      aria-label={isColumn ? 'Chats' : 'Recent chats'}
+      style={
+        width === undefined
+          ? undefined
+          : ({
+              '--chat-dock-inbox-size': `${width}px`,
+            } as CSSProperties)
+      }
+      aria-label="Chats"
       tabIndex={-1}
     >
       <div className="filter-toolbar chat-dock-inbox__toolbar">
@@ -195,6 +214,14 @@ function ChatDockInboxPanelImpl({
             onClick={(event) => onNewChat(event.currentTarget)}
           />
         )}
+        {sync && (
+          <ListRefreshStatus
+            compact
+            activity="Refreshing chats…"
+            phase={sync.refresh?.phase}
+            updating={sync.updating && (hasAnyItems || !sync.pending)}
+          />
+        )}
         {scope.showPullRequestFilter && (
           <InboxPullRequestFilter
             className="chat-dock-inbox__pr-filter"
@@ -204,45 +231,45 @@ function ChatDockInboxPanelImpl({
         )}
       </div>
       <div className="chat-dock-inbox__scroll">
-        {sync && (sync.failed || sync.refresh?.recovering) && (
+        {sync && online && (sync.failed || sync.refresh?.recovering) ? (
           <ErrorState
             variant="compact"
             title="Couldn’t refresh the chats."
-            description={
-              hasAnyItems ? 'Showing the last known list.' : undefined
+            onRetry={
+              sync.refresh && sync.retryable !== false
+                ? () => sync.refresh?.run(true)
+                : undefined
             }
-            action={
-              sync.refresh && (
-                <Button
-                  variant="secondary"
-                  disabled={sync.refresh.phase === 'refreshing'}
-                  onClick={() => sync.refresh?.run(true)}
-                >
-                  {sync.refresh.recovering ? 'Retrying…' : 'Retry'}
-                </Button>
-              )
+            retryingLabel="Retrying…"
+            retrying={
+              sync.refresh?.phase === 'refreshing' ||
+              Boolean(sync.refresh?.recovering)
             }
           />
+        ) : (
+          sync && (
+            // Offline takes precedence over an earlier failure: the list is the
+            // one this browser last saw, and the note says so ("Offline · from
+            // 4:52 PM"), or just "Offline" when no rows are held. Back online,
+            // a failure that is still there shows again.
+            <HeldReadNote since={hasAnyItems ? (sync.heldSince ?? 0) : 0} />
+          )
         )}
         <ReadStatusNote items={items} />
-        {!hasAnyItems && sync?.pending && !sync.failed ? (
+        {!hasAnyItems && sync?.pending && !sync.failed && online ? (
           <SkeletonList count={3} label="Loading chats and tasks" />
-        ) : !hasAnyItems && sync?.failed ? null : !hasAnyItems &&
+        ) : !hasAnyItems && (sync?.failed || !online) ? null : !hasAnyItems &&
           query.trim() ? (
           <FilteredEmpty
             query={query}
-            noun="work"
+            noun="chats"
             onClear={() => setQuery('')}
           />
         ) : (
           !hasAnyItems && (
-            <Empty
-              variant="compact"
-              label={
-                scope.value === 'all'
-                  ? 'Nothing here yet.'
-                  : 'No work in this filter.'
-              }
+            <InboxEmpty
+              filtered={scope.effectiveValue !== 'all'}
+              onShowAll={() => scope.onChange('all')}
             />
           )
         )}
@@ -251,7 +278,7 @@ function ChatDockInboxPanelImpl({
             key={controller.stateKey}
             swipeActions={swipeActions}
             groups={groups}
-            idPrefix={isColumn ? 'chat-dock-inbox' : 'chat-switcher-inbox'}
+            idPrefix="chat-dock-inbox"
             activeChatSessionId={activeChatSessionId}
             now={now}
             agents={agents}
@@ -266,10 +293,8 @@ function ChatDockInboxPanelImpl({
               sections,
               onToggle: toggleSection,
               order: sections.order,
-              onReorder: isColumn
-                ? (order) =>
-                    setDeviceSetting('inboxSections', { ...sections, order })
-                : undefined,
+              onReorder: (order) =>
+                setDeviceSetting('inboxSections', { ...sections, order }),
             }}
             {...controller.rowActions}
           />
@@ -277,25 +302,32 @@ function ChatDockInboxPanelImpl({
         {/* Every conversation, past the loaded and scoped list: a way out at
             the end of the list rather than a menu of one at the top. A
             failed read keeps its own Retry above. */}
-        {isColumn && (
-          <Button
-            variant="ghost"
-            className="chat-dock-inbox__browse"
-            onClick={onOpenHistory}
-          >
-            <MessageGlyph />
-            Browse all conversations
-          </Button>
-        )}
+        <Button
+          variant="ghost"
+          className="chat-dock-inbox__browse"
+          onClick={onOpenHistory}
+        >
+          <MessageGlyph />
+          Browse all conversations
+        </Button>
       </div>
-      {sync && (
-        <ListRefreshStatus
-          activity="Refreshing chats…"
-          phase={sync.refresh?.phase}
-          updating={sync.updating && (hasAnyItems || !sync.pending)}
+      {controller.notice}
+      {width !== undefined && maxWidth !== undefined && !exiting && (
+        <ResizeEdge
+          label="Resize chats column"
+          className="chat-dock-inbox__resize"
+          edge="end"
+          size={width}
+          min={240}
+          max={maxWidth}
+          defaultSize={300}
+          onResize={setDragWidth}
+          onCommit={(size) => {
+            setDeviceSetting('chatInboxWidth', Math.round(size));
+            setDragWidth(undefined);
+          }}
         />
       )}
-      {controller.notice}
     </aside>
   );
 }

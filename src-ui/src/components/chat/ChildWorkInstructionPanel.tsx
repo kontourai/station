@@ -332,7 +332,7 @@ export function ChildWorkInstructionPanel({
         }
       },
       () => {
-        if (active) setMessage('Could not load the pending instruction.');
+        if (active) setMessage("Couldn't load the pending instruction.");
       },
     );
     return () => {
@@ -671,7 +671,7 @@ export function ChildWorkInstructionPanel({
   const loadFailure = history.isError && (
     <ErrorState
       variant="compact"
-      title="Could not load instructions"
+      title="Couldn't load instructions"
       description={
         history.error ? describeStationFailure(history.error).body : undefined
       }

@@ -74,6 +74,9 @@ function stateProblems(value: unknown): string[] {
 export class FeaturePreviewRegistry {
   private readonly consumers = new Map<string, FeaturePreviewDefinition>();
   private readonly generations = new Map<string, number>();
+  private readonly listeners = new Set<
+    (id: string, enabled: boolean) => void
+  >();
   private readonly state: GrantsFileStore<FeaturePreviewState>;
 
   constructor(
@@ -93,6 +96,18 @@ export class FeaturePreviewRegistry {
       label: 'Continue after restart',
       description:
         'Offer Continue on a chat turn a Station restart cut off. It sends the agent a short note to pick up where it stopped.',
+    });
+    this.rememberConsumer({
+      id: 'several-model-start',
+      label: 'Start on several models',
+      description:
+        'Start one request on up to four model and effort choices in a worktree Project.',
+    });
+    this.rememberConsumer({
+      id: 'send-and-start-another',
+      label: 'Send and start another',
+      description:
+        'Send from the chat dock and keep a fresh draft open with the same setup.',
     });
     this.rememberConsumer({
       id: 'task-capabilities',
@@ -116,6 +131,18 @@ export class FeaturePreviewRegistry {
       id: 'task-collaboration',
       label: 'Task collaboration',
       description: 'Show member names and presence in shared Task rooms.',
+    });
+    this.rememberConsumer({
+      id: 'station-fleet-dashboard',
+      label: 'Station Fleet',
+      description:
+        'See connection health and available activity for this Station and its enrolled execution hosts.',
+    });
+    this.rememberConsumer({
+      id: 'ops-cockpit',
+      label: 'Ops Cockpit',
+      description:
+        'Show work lanes and Standing Agents in the installed Ops Cockpit reference layout.',
     });
     this.rememberConsumer({
       id: 'chat-workspace',
@@ -180,6 +207,23 @@ export class FeaturePreviewRegistry {
       description:
         'Open a new chat draft from a link, and copy a link to a draft. You read the draft and press Start.',
     });
+    // The engine page's Program field and Environment editor save through
+    // `PUT /api/connections/:id` and `PUT /config/app`. The UI reads this
+    // choice to show the controls, and those two routes (bound in
+    // `configureRuntimeRoutes`) read it to refuse a change to an engine's
+    // program while it is off. Their command-authority checks, and writes to
+    // an engine's environment, do not depend on it.
+    this.rememberConsumer({
+      id: 'engine-launch-settings',
+      label: 'Engine program and environment',
+      description:
+        'On the engine page, choose the program an engine starts and, for Claude Code and Codex, add write-only environment variables. Changing either needs permission to run commands.',
+    });
+    this.rememberConsumer({
+      id: 'usage-views',
+      label: 'Usage views',
+      description: 'Chart recorded usage and save custom views on this device.',
+    });
     this.state = new GrantsFileStore<FeaturePreviewState>({
       filePath: featurePreviewStatePath(homeDir),
       storeLabel: 'feature-previews',
@@ -215,6 +259,11 @@ export class FeaturePreviewRegistry {
     }));
   }
 
+  subscribe(listener: (id: string, enabled: boolean) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
   async setEnabled(id: string, enabled: boolean): Promise<FeaturePreview> {
     const definition = this.consumers.get(id);
     if (!definition) throw new FeaturePreviewNotOfferedError(id);
@@ -223,6 +272,7 @@ export class FeaturePreviewRegistry {
       return current;
     });
     this.generations.set(id, this.generation(id) + 1);
+    for (const listener of this.listeners) listener(id, enabled);
     this.logger.info('Feature preview updated', { id, enabled });
     return { ...definition, enabled };
   }

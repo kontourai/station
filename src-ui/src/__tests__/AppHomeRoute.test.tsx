@@ -9,6 +9,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { type ReactNode, Suspense, useEffect } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -142,6 +143,7 @@ const {
     reason: null as string | null,
     pendingApproval: null as null | {
       requestKind: 'direct' | 'code';
+      matchNumber?: string;
       expiresAt: number;
       remainingMs: number;
     },
@@ -627,7 +629,7 @@ describe('App home route resolution', () => {
       .mockRejectedValueOnce(new Error('chunk unavailable'))
       .mockResolvedValue({ default: serverEventsMount });
     render(<App loadServerEvents={load} />);
-    await screen.findByText('Unable to load this part of Station.');
+    await screen.findByText("Couldn't load this part of Station.");
     expect(serverEventsMount).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(serverEventsMount).toHaveBeenCalled());
@@ -983,7 +985,7 @@ describe('App home route resolution', () => {
       hooks.projects = { data: [], isLoading: false, isError: true };
       await act(async () => rerender(<App />));
       expect(
-        screen.getByText('This Station is unavailable right now'),
+        await screen.findByText('This Station is unavailable right now'),
       ).toBeTruthy();
       expect(screen.queryByRole('dialog', { name: 'Route dialog' })).toBeNull();
 
@@ -1009,7 +1011,7 @@ describe('App home route resolution', () => {
     await act(async () => undefined);
 
     expect(screen.getByRole('alert').textContent).toContain(
-      "Station could not load the first project's layouts.",
+      "Couldn't load your workspace",
     );
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
@@ -1052,7 +1054,7 @@ describe('App home route resolution', () => {
     await act(async () => undefined);
 
     expect(
-      screen.getByText('This Station is unavailable right now'),
+      await screen.findByText('This Station is unavailable right now'),
     ).toBeTruthy();
     // The word the old state asserted must be gone: nothing here observed a
     // device network state.
@@ -1076,7 +1078,7 @@ describe('App home route resolution', () => {
     // the host and the refusal; the action names re-pairing. Assert the
     // distinctive fragments rather than the full sentence so copy edits in
     // the connect package don't false-fail this wiring test.
-    expect(screen.getByText(/isn't accepting this device/)).toBeTruthy();
+    expect(await screen.findByText(/isn't accepting this device/)).toBeTruthy();
     expect(screen.queryByText(/offline/i)).toBeNull();
   });
 
@@ -1088,6 +1090,7 @@ describe('App home route resolution', () => {
     connectionState.reason = 'authentication-failed';
     connectionState.pendingApproval = {
       requestKind: 'direct',
+      matchNumber: '482913',
       expiresAt: Date.now() + 120_000,
       remainingMs: 120_000,
     };
@@ -1096,7 +1099,11 @@ describe('App home route resolution', () => {
       render(<App />);
       await act(async () => undefined);
 
-      expect(screen.getByText(/^Waiting for approval on /)).toBeTruthy();
+      expect(
+        await screen.findByText(
+          /^Waiting for approval on .* Your number is 482 913\./,
+        ),
+      ).toBeTruthy();
       expect(screen.queryByText(/isn't accepting this device/)).toBeNull();
     } finally {
       connectionState.pendingApproval = null;
@@ -1192,6 +1199,23 @@ describe('App home route resolution', () => {
     expect(screen.getByTestId('app-view-content').textContent).toBe(
       JSON.stringify({ type: 'chats' }),
     );
+  });
+
+  test('loads a legacy stats deep link on the Usage tab with Chat workspace off', async () => {
+    window.history.replaceState({}, '', '/stats?chat=conv%3Aone#message-1');
+    hooks.chatPreviewLoading = false;
+    hooks.chatWorkspace = false;
+    render(<App />);
+    expect(
+      await screen.findByTestId('fullscreen-chat-controller'),
+    ).toBeTruthy();
+    expect(screen.getByTestId('app-view-content').textContent).toBe(
+      JSON.stringify({ type: 'chats', usage: true, chatId: 'conv:one' }),
+    );
+    expect(window.location.pathname).toBe('/usage');
+    expect(window.location.search).toBe('?chat=conv%3Aone');
+    expect(window.location.hash).toBe('#message-1');
+    expect(screen.queryByTestId('ambient-chat-controller')).toBeNull();
   });
 
   test('mounts one chat event owner for a full-screen chat layout', async () => {
@@ -1413,7 +1437,7 @@ describe('App home route resolution', () => {
     render(<App />);
     await act(async () => undefined);
 
-    const unavailable = screen.getByText(
+    const unavailable = await screen.findByText(
       'This Station is unavailable right now',
     );
     expect(unavailable.closest('main#station-main > .content-view')).toBe(
@@ -1435,9 +1459,11 @@ describe('App home route resolution', () => {
     await act(async () => undefined);
 
     const alert = screen.getByRole('alert');
-    expect(alert.textContent).toContain(
-      "Station could not load the first project's layouts.",
-    );
+    expect(alert.textContent).toContain("Couldn't load your workspace");
+    // One shared Retry, drawn by the family: not a hand-built button.
+    expect(
+      within(alert).getByRole('button', { name: 'Retry' }).className,
+    ).toContain('button');
     expect(alert.closest('main#station-main > .content-view')).toBe(outlet());
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['projects'] });

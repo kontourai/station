@@ -252,6 +252,15 @@ vi.mock('@kontourai/station-sdk', () => ({
   useRegistryLayoutActionMutation: () => makeMutation('layouts'),
   usePluginRegistryInstallMutation: () => makeMutation('plugins'),
   usePluginsQuery: () => ({ data: installedPluginRows }),
+  // #5462: the install path places an installed app through these. Placement
+  // has its own tests (`plugin-management-view-model.test.tsx`); here the host
+  // offers neither app kind, so nothing is placed.
+  useFeaturePreviewsQuery: () => ({ data: [] }),
+  usePluginLayoutAppsCapability: () => ({ data: false }),
+  usePluginPaneAppsCapability: () => ({ data: false }),
+  useAddPluginLayoutAppMutation: () => ({ mutateAsync: vi.fn() }),
+  useAddPluginPaneAppMutation: () => ({ mutateAsync: vi.fn() }),
+  useAddProjectLayoutFromPluginMutation: () => ({ mutateAsync: vi.fn() }),
   usePluginRegistryPreviewMutation: () => ({
     isPending: false,
     variables: undefined,
@@ -776,8 +785,8 @@ describe('RegistryView', () => {
     ).toBeNull();
   });
 
-  test('shows layout lifecycle truth and enables a disabled starter', () => {
-    render(<RegistryView initialTab="layouts" />);
+  test('refreshes the inspected layout after enabling the disabled starter', () => {
+    const view = render(<RegistryView initialTab="layouts" />);
 
     const detail = screen.getByTestId('registry-detail');
     expect(within(detail).getByText('Coding')).toBeTruthy();
@@ -794,6 +803,28 @@ describe('RegistryView', () => {
       action: 'enable',
       tab: 'layouts',
     });
+
+    const tasks = registryItems.layouts[1]!;
+    registryItems.layouts[1] = {
+      ...tasks,
+      lifecycle: { state: 'installed' },
+      enabled: true,
+    };
+    try {
+      view.rerender(<RegistryView initialTab="layouts" />);
+      expect(within(detail).getByText('Tasks')).toBeTruthy();
+      expect(
+        within(detail).getByText('installed', { exact: true }),
+      ).toBeTruthy();
+      expect(
+        within(detail).getByRole('button', { name: 'Disable' }),
+      ).toBeTruthy();
+      expect(
+        within(detail).queryByRole('button', { name: 'Enable' }),
+      ).toBeNull();
+    } finally {
+      registryItems.layouts[1] = tasks;
+    }
   });
 
   test('shows in-app empty-state guidance, not a terminal command', () => {
@@ -869,13 +900,11 @@ describe('RegistryView', () => {
     });
     renderPluginInstall();
     reviewPluginInstall();
-    const preview = screen.getByRole('dialog', { name: 'Install Preview' });
+    const preview = screen.getByRole('dialog', { name: 'Install preview' });
     expect(
       within(preview).queryByRole('button', { name: 'Review and enable' }),
     ).toBeNull();
-    fireEvent.click(
-      within(preview).getByRole('button', { name: 'Confirm Install' }),
-    );
+    fireEvent.click(within(preview).getByRole('button', { name: 'Install' }));
     expect(mutationCalls).toHaveLength(1);
   });
 
@@ -897,14 +926,14 @@ describe('RegistryView', () => {
         /You can install this plugin now. Its custom extension code stays off/,
       ),
     ).toBeTruthy();
-    const preview = screen.getByRole('dialog', { name: 'Install Preview' });
+    const preview = screen.getByRole('dialog', { name: 'Install preview' });
     fireEvent.click(
       within(preview).getByRole('button', { name: 'Review and enable' }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
     expect(mutationCalls).toEqual([]);
     expect(
-      screen.getByRole('dialog', { name: 'Install Preview' }),
+      screen.getByRole('dialog', { name: 'Install preview' }),
     ).toBeTruthy();
     expect(navigateMock).not.toHaveBeenCalled();
     fireEvent.click(
@@ -913,9 +942,9 @@ describe('RegistryView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Allow extensions' }));
     expect(mutationCalls).toEqual([]);
     expect(
-      screen.getByRole('dialog', { name: 'Install Preview' }),
+      screen.getByRole('dialog', { name: 'Install preview' }),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
     expect(mutationCalls).toHaveLength(1);
   });
 
@@ -1004,7 +1033,7 @@ describe('RegistryView', () => {
     };
     renderPluginInstall();
     reviewPluginInstall();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
 
     await waitFor(() => expect(showToastMock).toHaveBeenCalled());
     const [text, , , actions, tone] = showToastMock.mock.calls.at(-1) as [
@@ -1036,7 +1065,7 @@ describe('RegistryView', () => {
     ];
     renderPluginInstall();
     reviewPluginInstall();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
 
     await waitFor(() => expect(showToastMock).toHaveBeenCalled());
     const [text, , , actions, tone] = showToastMock.mock.calls.at(-1) as [
@@ -1061,7 +1090,7 @@ describe('RegistryView', () => {
     await waitFor(() => expect(mutationCalls).toHaveLength(1));
   });
 
-  test('a plugin that contributes no layout is confirmed with nothing to place (#1536 G7)', () => {
+  test('a plugin that contributes no layout is confirmed with nothing to place (#1536 G7)', async () => {
     previewResults.set('demo-layout', {
       ...validDemoPreview(),
       components: [{ type: 'provider', id: 'llm' }],
@@ -1069,7 +1098,9 @@ describe('RegistryView', () => {
     renderPluginInstall();
 
     reviewPluginInstall();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
+    // The install is a confirmed write: its answer settles after the click.
+    await waitFor(() => expect(showToastMock).toHaveBeenCalled());
 
     // The action is derived from what the preview actually reviewed, so an
     // "Add to project" that could not lead anywhere is not offered.
@@ -1097,7 +1128,7 @@ describe('RegistryView', () => {
    * plugins actually appear. The agents-tab fallback for an id the preview
    * does NOT resolve is pinned separately, above.
    */
-  test('installs a registry plugin from its preview with the operator decision attached', () => {
+  test('installs a registry plugin from its preview with the operator decision attached', async () => {
     previewResults.set('demo-layout', validDemoPreview());
     renderPluginInstall();
 
@@ -1105,9 +1136,9 @@ describe('RegistryView', () => {
 
     // Nothing mutated yet: the preview modal is the decision point.
     expect(mutationCalls).toEqual([]);
-    expect(screen.getByText('Install Preview')).toBeTruthy();
+    expect(screen.getByText('Install preview')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
 
     expect(mutationCalls).toEqual([
       {
@@ -1122,6 +1153,8 @@ describe('RegistryView', () => {
         skip: [],
       },
     ]);
+    // The install is a confirmed write: its answer settles after the click.
+    await waitFor(() => expect(showToastMock).toHaveBeenCalled());
     expectInstalledToast('Installed Demo Layout', 'demo-layout');
     expect(pluginRegistryReload).toHaveBeenCalled();
   });
@@ -1163,7 +1196,7 @@ describe('RegistryView', () => {
       requestConsent.mockClear();
       renderPluginInstall();
       reviewPluginInstall();
-      fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Install' }));
       await waitFor(() => expect(mutationCalls).toHaveLength(1));
       if (state === 'pending') {
         await waitFor(() =>
@@ -1200,7 +1233,7 @@ describe('RegistryView', () => {
     renderPluginInstall();
 
     reviewPluginInstall();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
 
     await waitFor(() =>
       expect(screen.getByText(/Install declined for Demo Layout/)).toBeTruthy(),
@@ -1239,6 +1272,6 @@ describe('RegistryView', () => {
 
     expect(previewMutationCalls).toEqual(['demo-layout', 'demo-layout']);
     expect(previewMutationResets).toBe(2);
-    expect(screen.getByText('Install Preview')).toBeTruthy();
+    expect(screen.getByText('Install preview')).toBeTruthy();
   });
 });

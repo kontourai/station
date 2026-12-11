@@ -609,6 +609,10 @@ The [gate](../../src-server/runtime/bootstrap/account-bound-device-gate.ts),
 own these separate checks. This is source admission, not a physical/native
 operator or released Nightly journey receipt.
 
+An account-bound Device with `orchestration:read` can read the kept worktrees
+of its account's chats in an admitted Project. The list has no cleanup
+commands or Discard action for that Device.
+
 #### Invited administrators through the API
 
 An accepted Project administrator can read `GET /api/projects/:slug/access`

@@ -1,0 +1,7 @@
+{
+  "revision": "d5700924281207f824429cf9a0a224df17254000",
+
+  "notes": [
+    {"path":"docs/user/workspace-checkpoints.md","note":"Verified that Chat workspace exposes the turn patch and that commenting on a line attaches removable context to the existing composer.","inputs":["docs/user/workspace-checkpoints.md","src-ui/src/components/coding-layout/ChatInspectorTurnPatch.tsx"]}
+  ]
+}

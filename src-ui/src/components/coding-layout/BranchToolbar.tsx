@@ -534,7 +534,7 @@ export function BranchToolbar({
                     surface a user opening the menu actually stares at. */}
                 {!branchesQuery.isLoading && branchesQuery.isError && (
                   <div className="branch-toolbar__menu-status" role="alert">
-                    Couldn’t load branches.{' '}
+                    Couldn't load branches.{' '}
                     <button
                       type="button"
                       className="button button--link"

@@ -11,7 +11,7 @@
   margin: var(--k-space-4);
   padding: var(--k-space-3) var(--k-space-4);
   border: 1px solid var(--tone-border-error);
-  border-radius: var(--k-radius-overlay);
+  border-radius: var(--st-radius-card);
   background: var(--k-panel-raised);
   color: var(--k-text);
   font-size: var(--k-text-md);
@@ -26,4 +26,20 @@
 .lazy-boundary__error > button {
   min-width: 44px;
   min-height: 44px;
+}
+
+/* In the sidebar a failed chunk is the state family's compact row, not the
+   card above: "Couldn't load {surface}", Retry, and Reload behind the row's
+   overflow. The family's action slot holds the two controls side by side. */
+.lazy-boundary__row .empty__action {
+  display: flex;
+  align-items: center;
+  gap: var(--st-space-label);
+}
+
+/* The account row stands in the sidebar's footer, which insets its rows by one
+   step; the failed row takes the same inset, so its mark lines up with the
+   other failed rows' marks. */
+.lazy-boundary__row[data-lazy-surface="sidebar-account"] {
+  padding-inline: var(--k-space-2);
 }

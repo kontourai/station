@@ -121,6 +121,7 @@ import type {
   UsageTerminalFact,
 } from '@kontourai/station-contracts/usage-export';
 import { isAuthoredInputContent } from '@kontourai/station-shared/authored-input';
+import { claudeTaskNotification } from '@kontourai/station-shared/extension-transcript-markers';
 import { htmlReplyReference } from '@kontourai/station-shared/html-reply-document';
 import { isSuccessfulMcpResult } from '@kontourai/station-shared/mcp-app-result';
 import {
@@ -155,6 +156,8 @@ import {
   ensureOrchestrationTurnDedupColumns,
   ensureVoiceTurnRunColumns,
   ORCHESTRATION_EVENT_STORE_MIGRATION,
+  WORKTREE_START_PREDICATE,
+  WORKTREE_START_SCOPE,
 } from '../../domain/migrations/003-orchestration-events.js';
 import { OPERATIONAL_EVENT_OUTBOX_MIGRATION } from '../../domain/migrations/004-operational-events.js';
 import { PROJECT_TASK_ROOM_RUNTIME_MIGRATION } from '../../domain/migrations/006-project-task-room-runtime.js';
@@ -237,6 +240,7 @@ import {
   isSqliteContentionError,
 } from '../../utils/sqlite-wal.js';
 import { beginSyncWork, endSyncWork } from '../../utils/sync-work-timing.js';
+import { publicAgentIdFromRuntimeKey } from '../agents/runtime-agent-identity.js';
 import {
   type AutomationProposalStore,
   createSqliteAutomationProposalStore,
@@ -402,6 +406,10 @@ import {
   recordSessionOwnership,
   reserveOwnershipStart,
 } from './ownership-tree.js';
+import {
+  createPeerDelegationAttemptStore,
+  type PeerDelegationAttemptStore,
+} from './peer-delegation-recovery.js';
 import { decodeTurnIntent } from './prepared-turn-intent.js';
 import { createSqliteProjectSupervisionStore } from './project-supervision.js';
 import {
@@ -884,6 +892,40 @@ const USAGE_RECEIPT_EPOCH = `COALESCE((SELECT MAX(epoch.sequence) FROM orchestra
                     WHERE epoch.thread_id = e.thread_id AND epoch.method = 'session.started'
                       AND epoch.sequence <= e.sequence), 0)`;
 
+const USAGE_RECEIPT_AGENT_ID = `CASE WHEN json_valid(config.payload) THEN COALESCE(
+  CASE WHEN json_type(config.payload, '$.metadata.assignedAgentSlug') = 'text'
+    THEN NULLIF(json_extract(config.payload, '$.metadata.assignedAgentSlug'), '') END,
+  CASE WHEN json_type(config.payload, '$.metadata.agentSlug') = 'text'
+    THEN NULLIF(json_extract(config.payload, '$.metadata.agentSlug'), '') END
+) END`;
+
+const USAGE_RECEIPT_AGENT_NAME = `CASE WHEN json_valid(config.payload) THEN
+  CASE WHEN json_type(config.payload, '$.metadata.agentName') = 'text'
+    THEN NULLIF(json_extract(config.payload, '$.metadata.agentName'), '') END
+END`;
+
+// Use the assignment at turn start, or at observation for imports without a turn
+// start. A Session start without an assignment ends the previous run's attribution.
+const USAGE_RECEIPT_AGENT_COLUMN = `,
+                (SELECT json_object('id', ${USAGE_RECEIPT_AGENT_ID},
+                                    'name', ${USAGE_RECEIPT_AGENT_NAME},
+                                    'sequence', config.global_sequence)
+                   FROM orchestration_events config INDEXED BY idx_events_history_projection
+                  WHERE config.thread_id = e.thread_id
+                    AND config.method IN ('session.started', 'session.configured')
+                    AND config.sequence <= COALESCE(
+                      (SELECT started.sequence
+                         FROM orchestration_events started INDEXED BY idx_events_thread_turn_sequence
+                        WHERE started.thread_id = e.thread_id
+                          AND started.turn_id = e.turn_id
+                          AND started.method = 'turn.started'
+                          AND started.sequence <= e.sequence
+                        ORDER BY started.sequence ASC LIMIT 1),
+                      e.sequence)
+                    AND (config.method = 'session.started' OR ${USAGE_RECEIPT_AGENT_ID} IS NOT NULL)
+                  ORDER BY config.sequence DESC LIMIT 1) AS agent_attribution
+`;
+
 /**
  * A launch plan `extractModelLaunchPlan` (orchestration-session-state.ts)
  * recognizes: an accepted Station-resolved plan or a declared engine choice.
@@ -987,7 +1029,10 @@ export function usageReceiptEventsSql(
       ? ['model_connection_id = ?']
       : []),
   ];
-  return `SELECT * FROM (${USAGE_RECEIPT_EVENT_SELECT}${USAGE_RECEIPT_CONNECTION_COLUMNS}
+  const agentColumn = filter.includeAgentAttribution
+    ? USAGE_RECEIPT_AGENT_COLUMN
+    : '';
+  return `SELECT * FROM (${USAGE_RECEIPT_EVENT_SELECT}${USAGE_RECEIPT_CONNECTION_COLUMNS}${agentColumn}
            FROM orchestration_events e
            INNER JOIN orchestration_conversation_history h ON h.thread_id = e.thread_id
            LEFT JOIN orchestration_conversation_sessions cs ON cs.session_id = e.thread_id
@@ -1066,6 +1111,7 @@ export interface UsageReceiptFilter {
   provider?: string;
   connectionId?: string;
   modelConnectionId?: string;
+  includeAgentAttribution?: boolean;
 }
 
 /** One `token-usage.updated` row with the receipt facts joined onto it. */
@@ -1073,6 +1119,9 @@ export interface UsageReceiptEventRow {
   event: PersistedRuntimeEvent;
   conversationId: string;
   taskId?: string;
+  agentId?: string;
+  agentName?: string;
+  agentNameSourceSequence?: number;
   /** The Project the Session's start recorded (#5068). */
   projectSlug?: string;
   model?: string;
@@ -3021,6 +3070,7 @@ export class EventStore {
     ConnectionRecoveryOutcomeReason
   >;
   private delegationResults?: DelegationResultStore;
+  private peerDelegationAttempts?: PeerDelegationAttemptStore;
   private threadInbox?: ThreadInboxStore;
   private taskMemory?: TaskMemoryStore;
   private taskReview?: TaskReviewStore;
@@ -8255,6 +8305,117 @@ export class EventStore {
       .map((row) => this.mapEventRow(row));
   }
 
+  private mapTranscriptRows(rows: readonly unknown[]): PersistedRuntimeEvent[] {
+    const events = this.projectClaudeTranscriptNotices(
+      rows.map(mapPersistedEventRow),
+    );
+    // These transport readers did not expose the host observation timestamp.
+    for (const event of events) delete event.observedAt;
+    return events;
+  }
+
+  private readLegacyClaudeNoticeHeaders(
+    threadId: string,
+    digests: readonly string[],
+  ): Map<string, string> {
+    const headers = new Map<string, string>();
+    // Check the envelope in SQLite and return only a bounded header. History
+    // reads retain the original reference and never hydrate the prompt body.
+    const trimmedBody = 'rtrim(body, char(9, 10, 13, 32))';
+    for (let start = 0; start < digests.length; start += 400) {
+      const slice = digests.slice(start, start + 400);
+      const rows = this.retention.read(threadId, (db) =>
+        db
+          .prepare(
+            `SELECT digest, substr(${trimmedBody}, 1, 512) AS header
+           FROM orchestration_event_content
+           WHERE thread_id = ? AND kind = 'string' AND bytes <= 32768
+             AND digest IN (${slice.map(() => '?').join(',')})
+             AND instr(${trimmedBody}, ?) > 0
+             AND instr(${trimmedBody}, ?) = length(${trimmedBody}) - length(?) + 1`,
+          )
+          .all(
+            threadId,
+            ...slice,
+            CLAUDE_NOTICE_END_TAG,
+            CLAUDE_NOTICE_END_TAG,
+            CLAUDE_NOTICE_END_TAG,
+          ),
+      ) as Array<{ digest: string; header: string }>;
+      for (const { digest, header } of rows) {
+        if (header.endsWith(CLAUDE_NOTICE_END_TAG)) headers.set(digest, header);
+        else if (hasLegacyClaudeStatusNoticeHeader(header.trimStart()))
+          headers.set(digest, `${header}\n${CLAUDE_NOTICE_END_TAG}`);
+      }
+    }
+    return headers;
+  }
+
+  private projectClaudeTranscriptNotices<
+    T extends Pick<
+      PersistedRuntimeEvent,
+      'payload' | 'threadId' | 'observedAt'
+    >,
+  >(events: T[]): T[] {
+    const candidates = events.filter(({ payload: event, observedAt }) => {
+      if (
+        event?.method !== 'turn.started' ||
+        event.provider !== 'claude' ||
+        !event.eventId?.startsWith('attached:claude:') ||
+        event.metadata?.claudeTranscriptPrompt === true ||
+        event.metadata?.promptSource === 'typed' ||
+        event.metadata?.promptSource === 'sdk'
+      )
+        return false;
+      const origin = event.metadata?.origin;
+      if (origin && typeof origin === 'object' && 'kind' in origin)
+        return origin.kind === 'task-notification';
+      // These imports did not store the source writer version. Compare the
+      // host's insertion time with the first #6120 implementation commit.
+      return Boolean(
+        observedAt?.length === 24 && observedAt < '2026-12-09T23:40:10.000Z',
+      );
+    });
+    const refsByThread = new Map<string, Set<string>>();
+    for (const { payload: event, threadId } of candidates) {
+      if (
+        event.method !== 'turn.started' ||
+        !isRuntimeEventContentRef(event.prompt) ||
+        event.prompt.kind !== 'string' ||
+        event.prompt.bytes > 32 * 1024 ||
+        !event.prompt.preview.trimStart().startsWith('<task-notification>')
+      )
+        continue;
+      const refs = refsByThread.get(threadId) ?? new Set<string>();
+      refs.add(event.prompt.ref);
+      refsByThread.set(threadId, refs);
+    }
+    const noticeHeaders = new Map(
+      [...refsByThread].map(([threadId, refs]) => [
+        threadId,
+        this.readLegacyClaudeNoticeHeaders(threadId, [...refs]),
+      ]),
+    );
+    for (const { payload: event, threadId } of candidates) {
+      if (event.method !== 'turn.started') continue;
+      const prompt = isRuntimeEventContentRef(event.prompt)
+        ? noticeHeaders.get(threadId)?.get(event.prompt.ref)
+        : event.prompt;
+      const origin = event.metadata?.origin;
+      const hasOrigin =
+        origin && typeof origin === 'object' && 'kind' in origin;
+      if (!hasOrigin && !hasLegacyClaudeNoticeShape(prompt)) continue;
+      const notice = claudeTaskNotification(
+        prompt,
+        event.metadata?.promptSource,
+        origin,
+      );
+      if (notice)
+        event.metadata = { ...event.metadata, claudeTaskNotice: notice };
+    }
+    return events;
+  }
+
   /** Stored payloads for projections; attachment bytes remain behind blobRef. */
   listEventPayloads(
     threadId: string,
@@ -8269,7 +8430,7 @@ export class EventStore {
       : 'payload';
     const rows = this.retention.read(threadId, (db) =>
       (db === this.db ? this.readStatement.bind(this) : db.prepare.bind(db))(
-        `SELECT ${payload} AS payload FROM orchestration_events WHERE thread_id = ?
+        `SELECT ${payload} AS payload, observed_at FROM orchestration_events WHERE thread_id = ?
        ${methods ? `AND (method IN (${methods.map(() => '?').join(', ')}) ${includeLatest ? 'OR sequence = (SELECT MAX(sequence) FROM orchestration_events WHERE thread_id = ?)' : ''})` : ''}
        ORDER BY sequence ASC`,
       ).all(
@@ -8277,8 +8438,8 @@ export class EventStore {
         ...(methods ?? []),
         ...(methods && includeLatest ? [threadId] : []),
       ),
-    ) as Array<{ payload: string }>;
-    return rows.map(({ payload }) => {
+    ) as Array<{ payload: string; observed_at: string | null }>;
+    const events = rows.map(({ payload, observed_at }) => {
       const event = JSON.parse(payload);
       if (omitTranscriptBodies && event !== null && typeof event === 'object') {
         // SQLite returns the raw legacy row when it cannot parse its nesting.
@@ -8287,8 +8448,13 @@ export class EventStore {
         delete event.outputText;
         delete event.delta;
       }
-      return event;
+      return { payload: event, threadId, observedAt: observed_at ?? undefined };
     });
+    return (
+      omitTranscriptBodies
+        ? events
+        : this.projectClaudeTranscriptNotices(events)
+    ).map(({ payload }) => payload);
   }
 
   /** First-turn instruction facts in engine-context order. */
@@ -8532,7 +8698,9 @@ export class EventStore {
              ORDER BY created_at ASC, sequence ASC`,
         ).all();
 
-    return rows.map((row: any) => this.mapEventRow(row));
+    return this.projectClaudeTranscriptNotices(
+      rows.map((row: any) => this.mapEventRow(row)),
+    );
   }
 
   /**
@@ -8709,6 +8877,99 @@ export class EventStore {
       thread_id: string;
     }>;
     return rows.map((row) => row.thread_id);
+  }
+
+  /** One candidate per owning conversation. The activity reader checks authority. */
+  // fallow-ignore-next-line unused-class-member
+  listWorktreeStartRecords(projectId?: string) {
+    const limit = 1024;
+    const projectScope =
+      projectId !== undefined
+        ? `AND ${WORKTREE_START_SCOPE} IN (?, 'legacy')`
+        : '';
+    const rows = this.db
+      .prepare(
+        `WITH starts AS (
+          SELECT e.thread_id,
+            COALESCE(MIN(CASE WHEN e.method = 'session.started' THEN e.sequence END), MIN(e.sequence)) AS sequence,
+            MIN(e.created_at) AS first_activity
+          FROM orchestration_events e INDEXED BY idx_events_worktree_start_scope_v1
+          WHERE ${WORKTREE_START_PREDICATE} ${projectScope}
+            AND NOT EXISTS (
+              SELECT 1 FROM orchestration_conversation_sessions lineage
+              WHERE lineage.session_id = e.thread_id AND lineage.ordinal > 0
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM worktree_output_settlements settlement
+              WHERE settlement.session_id = e.thread_id AND settlement.state = 'settled'
+            )
+          GROUP BY e.thread_id
+        ), recent AS (
+          SELECT starts.*,
+            COALESCE(history.updated_at, session.updated_at, starts.first_activity) AS activity
+          FROM starts
+          LEFT JOIN orchestration_conversation_history history USING (thread_id)
+          LEFT JOIN provider_session_state session USING (thread_id)
+          ORDER BY activity DESC, thread_id DESC
+          LIMIT ?
+        )
+        SELECT recent.thread_id,
+          json_extract(e.payload, '$.metadata.worktree.path') AS worktree,
+          json_extract(e.payload, '$.metadata.workspaceIsolation.path') AS isolation
+        FROM recent
+        JOIN orchestration_events e USING (thread_id, sequence)
+        ORDER BY recent.activity DESC, recent.thread_id DESC`,
+      )
+      .all(
+        ...(projectId === undefined ? [] : [`id:${projectId}`]),
+        limit + 1,
+      ) as Array<{
+      thread_id: string;
+      worktree: unknown;
+      isolation: unknown;
+    }>;
+    return {
+      records: rows
+        .slice(0, limit)
+        .map(({ thread_id, worktree, isolation }) => ({
+          threadId: thread_id,
+          paths: [worktree, isolation].filter(
+            (path) => typeof path === 'string',
+          ),
+        })),
+      truncated: rows.length > limit,
+    };
+  }
+
+  /** Recorded directories protect the checkout containing each Session's cwd. */
+  // fallow-ignore-next-line unused-class-member
+  listWorktreeCheckoutDirectories(): string[] | undefined {
+    const limit = 4096;
+    const folders = this.readStatement(
+      `SELECT DISTINCT session.cwd AS path
+       FROM provider_session_state session INDEXED BY idx_provider_session_cwd_v1
+       LEFT JOIN orchestration_conversation_sessions lineage ON lineage.session_id = session.thread_id
+       WHERE session.cwd IS NOT NULL AND NOT EXISTS (
+         SELECT 1 FROM worktree_output_settlements settlement
+         WHERE settlement.session_id = COALESCE(lineage.conversation_id, session.thread_id)
+           AND settlement.worktree_path = session.cwd
+           AND settlement.state = 'settled'
+           AND settlement.outcome IN ('discarded', 'cleaned-up-without-decision')
+       )
+       LIMIT ?`,
+    ).all(limit + 1);
+    if (folders.length > limit) return undefined;
+    // Kept or released output can keep its registration after the Session row goes away.
+    const retained = this.readStatement(
+      `SELECT DISTINCT worktree_path AS path FROM worktree_output_settlements
+       WHERE state = 'settled' AND outcome IN ('kept', 'released') LIMIT ?`,
+    ).all(limit + 1);
+    const results = new Set(
+      [...folders, ...retained].flatMap(({ path }) =>
+        typeof path === 'string' && path.length > 0 ? [path] : [],
+      ),
+    );
+    return results.size > limit ? undefined : [...results];
   }
 
   /** Scoped metadata candidates only. The grant reader checks each current lineage before admitting it. */
@@ -9139,10 +9400,30 @@ export class EventStore {
       typeof row.credential_profile_json === 'string'
         ? JSON.parse(row.credential_profile_json)
         : undefined;
+    const assignment: {
+      id: string | null;
+      name: string | null;
+      sequence: number;
+    } | null = row.agent_attribution ? JSON.parse(row.agent_attribution) : null;
+    let agentId = assignment?.id;
+    if (agentId) {
+      try {
+        agentId = publicAgentIdFromRuntimeKey(agentId);
+      } catch {
+        // Legacy IDs outside the public grammar still identify their usage.
+      }
+    }
     return {
       event: this.mapEventRow(row),
       conversationId: row.conversation_id,
       ...(typeof row.task_id === 'string' ? { taskId: row.task_id } : {}),
+      ...(agentId ? { agentId } : {}),
+      ...(agentId && assignment?.name
+        ? {
+            agentName: assignment.name,
+            agentNameSourceSequence: assignment.sequence,
+          }
+        : {}),
       ...(typeof row.project_slug === 'string' && row.project_slug
         ? { projectSlug: row.project_slug }
         : {}),
@@ -12433,6 +12714,57 @@ export class EventStore {
     return row ? this.mapEventRow(row, false).payload : undefined;
   }
 
+  recordedMcpAppCompletion(threadId: string, eventId: string) {
+    const event = this.storedLiveEvent(threadId, eventId);
+    if (
+      event?.method !== 'tool.completed' ||
+      event.status !== 'success' ||
+      event.error ||
+      event.outputReceipt?.truncated ||
+      !event.mcpAppResourceUri ||
+      !isSuccessfulMcpResult(event.output) ||
+      Buffer.byteLength(JSON.stringify(event)) >
+        SNAPSHOT_EVENT_MAX_SERIALIZED_BYTES
+    )
+      return undefined;
+    return { ...event, mcpAppResourceUri: event.mcpAppResourceUri };
+  }
+
+  recordedMcpAppArguments(
+    event: NonNullable<ReturnType<EventStore['recordedMcpAppCompletion']>>,
+  ) {
+    const row = this.db
+      .prepare(
+        `SELECT payload, method FROM (
+         SELECT payload, method, turn_id, sequence
+           FROM orchestration_events
+          WHERE thread_id = ? AND sequence < (
+            SELECT sequence FROM orchestration_events WHERE id = ?
+          )
+          ORDER BY sequence DESC LIMIT ?
+       )
+       WHERE turn_id IS ? AND method IN ('tool.started', 'tool.completed')
+         AND json_extract(payload, '$.toolCallId') = ?
+       ORDER BY sequence DESC LIMIT 1`,
+      )
+      .get(
+        event.threadId,
+        event.eventId,
+        SESSION_EVENT_WINDOW_MAX_EVENTS,
+        event.turnId ?? null,
+        event.toolCallId,
+      ) as { payload: string; method: string } | undefined;
+    if (
+      row?.method !== 'tool.started' ||
+      Buffer.byteLength(row.payload) > SNAPSHOT_EVENT_MAX_SERIALIZED_BYTES
+    )
+      return undefined;
+    const start = JSON.parse(row.payload);
+    return start.toolName === event.toolName && !start.spilledContent
+      ? start.arguments
+      : undefined;
+  }
+
   eventById(
     threadId: string,
     eventId: string,
@@ -13776,7 +14108,7 @@ export class EventStore {
     try {
       rows = this.db
         .prepare(
-          `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence
+          `SELECT id, provider, thread_id, turn_id, method, payload, created_at, observed_at, sequence, global_sequence
            FROM orchestration_events
            WHERE thread_id = ? AND sequence > ?
            ORDER BY sequence ASC
@@ -13798,17 +14130,7 @@ export class EventStore {
       throw error;
     }
     const hasMore = rows.length > options.limit;
-    const events = rows.slice(0, options.limit).map((row: any) => ({
-      id: row.id,
-      provider: row.provider,
-      threadId: row.thread_id,
-      turnId: row.turn_id ?? undefined,
-      method: row.method,
-      payload: JSON.parse(row.payload),
-      createdAt: row.created_at,
-      sequence: row.sequence,
-      globalSequence: row.global_sequence,
-    }));
+    const events = this.mapTranscriptRows(rows.slice(0, options.limit));
     return {
       events,
       hasMore,
@@ -13919,7 +14241,7 @@ export class EventStore {
       // The final reply is read before the progress flood, never after it.
       const rows = this.db
         .prepare(
-          `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence FROM orchestration_events WHERE thread_id IN (${placeholders}) AND global_sequence >= ? AND global_sequence < ? ORDER BY global_sequence DESC LIMIT ?`,
+          `SELECT id, provider, thread_id, turn_id, method, payload, created_at, observed_at, sequence, global_sequence FROM orchestration_events WHERE thread_id IN (${placeholders}) AND global_sequence >= ? AND global_sequence < ? ORDER BY global_sequence DESC LIMIT ?`,
         )
         .all(
           ...ids,
@@ -13929,9 +14251,11 @@ export class EventStore {
         ) as any[];
       const events: PersistedRuntimeEvent[] = [];
       let bytes = 0;
-      for (const row of rows.slice(0, SESSION_EVENT_WINDOW_MAX_EVENTS - 1)) {
+      for (const row of this.mapTranscriptRows(
+        rows.slice(0, SESSION_EVENT_WINDOW_MAX_EVENTS - 1),
+      )) {
         const event = snapshotEvent(
-          mapPersistedEventRow(row),
+          row,
           row.method === 'turn.completed'
             ? TURN_COMPLETED_SNAPSHOT_MAX_BYTES
             : SNAPSHOT_EVENT_MAX_SERIALIZED_BYTES,
@@ -13972,7 +14296,7 @@ export class EventStore {
       ) {
         const anchor = this.db
           .prepare(
-            `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence FROM orchestration_events WHERE thread_id = ? AND turn_id = ? AND ${OWN_TURN_START_SQL} AND global_sequence >= ? AND global_sequence < ? ORDER BY sequence ASC LIMIT 1`,
+            `SELECT id, provider, thread_id, turn_id, method, payload, created_at, observed_at, sequence, global_sequence FROM orchestration_events WHERE thread_id = ? AND turn_id = ? AND ${OWN_TURN_START_SQL} AND global_sequence >= ? AND global_sequence < ? ORDER BY sequence ASC LIMIT 1`,
           )
           .get(
             oldestTurned.threadId,
@@ -13981,7 +14305,8 @@ export class EventStore {
             oldestTurned.globalSequence,
           ) as any;
         if (anchor) {
-          events.push(snapshotEvent(mapPersistedEventRow(anchor)));
+          const [event] = this.mapTranscriptRows([anchor]);
+          events.push(snapshotEvent(event!));
           // Rows between the re-added `turn.started` and the tail were left
           // out: the page is not contiguous, and `nextCursor` pages that gap.
           turnStartDetached =
@@ -14101,7 +14426,7 @@ export class EventStore {
           ? []
           : (this.db
               .prepare(
-                `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence
+                `SELECT id, provider, thread_id, turn_id, method, payload, created_at, observed_at, sequence, global_sequence
                  FROM orchestration_events
                  WHERE thread_id = ? AND turn_id IN (${selectedTurnIds.map(() => '?').join(', ')})
                    AND sequence ${cursor?.eventSequence !== undefined ? '>' : '>='} ?
@@ -14124,28 +14449,28 @@ export class EventStore {
         )
           latestContext.set(row.turn_id, row.id);
       }
-      const raw = boundedRows
-        .filter(
+      const raw = this.mapTranscriptRows(
+        boundedRows.filter(
           (row) =>
             row.method !== 'token-usage.updated' ||
             !row.turn_id ||
             providerUsageScope(row.provider) === 'per-turn' ||
             latestContext.get(row.turn_id) === row.id,
-        )
+        ),
         // Deliberately NOT `mapEventRow`: this window is byte-budgeted, and
         // rehydrating an attachment here would push its `turn.started` past
         // `snapshotEvent`'s per-event ceiling — which strips the payload down
         // to its identity fields, taking the prompt and the attachment with
         // it. Handing on the reference is what lets the transcript keep
         // rendering the chip (archive#3374).
-        .map((row) =>
-          snapshotEvent(
-            mapPersistedEventRow(row),
-            row.method === 'turn.completed'
-              ? TURN_COMPLETED_SNAPSHOT_MAX_BYTES
-              : SNAPSHOT_EVENT_MAX_SERIALIZED_BYTES,
-          ),
-        );
+      ).map((row) =>
+        snapshotEvent(
+          row,
+          row.method === 'turn.completed'
+            ? TURN_COMPLETED_SNAPSHOT_MAX_BYTES
+            : SNAPSHOT_EVENT_MAX_SERIALIZED_BYTES,
+        ),
+      );
       const completed = new Set(
         raw
           .filter((item) => item.method === 'tool.completed')
@@ -14329,7 +14654,7 @@ export class EventStore {
           ? []
           : (this.db
               .prepare(
-                `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence
+                `SELECT id, provider, thread_id, turn_id, method, payload, created_at, observed_at, sequence, global_sequence
                  FROM orchestration_events
                  WHERE thread_id IN (${placeholders})
                    AND global_sequence >= ? AND global_sequence < ?
@@ -14347,12 +14672,12 @@ export class EventStore {
       const events: PersistedRuntimeEvent[] = [];
       let serializedBytes = 0;
       let byteLimited = false;
-      for (const row of boundedRows) {
+      for (const row of this.mapTranscriptRows(boundedRows)) {
         // Reuse the same attachment-safe snapshot projection as the
         // session-window reader. A conversation aggregate must not turn an
         // attachment reference back into an oversized inline payload.
         const event = snapshotEvent(
-          mapPersistedEventRow(row),
+          row,
           row.method === 'turn.completed'
             ? TURN_COMPLETED_SNAPSHOT_MAX_BYTES
             : SNAPSHOT_EVENT_MAX_SERIALIZED_BYTES,
@@ -14658,7 +14983,7 @@ export class EventStore {
     const rows = options.threadId
       ? this.db
           .prepare(
-            `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence
+            `SELECT id, provider, thread_id, turn_id, method, payload, created_at, observed_at, sequence, global_sequence
              FROM orchestration_events
              WHERE thread_id = ? AND global_sequence > ?
              ORDER BY global_sequence ASC
@@ -14667,7 +14992,7 @@ export class EventStore {
           .all(options.threadId, afterGlobalSequence, options.limit)
       : this.db
           .prepare(
-            `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence
+            `SELECT id, provider, thread_id, turn_id, method, payload, created_at, observed_at, sequence, global_sequence
              FROM orchestration_events
              WHERE global_sequence > ?
              ORDER BY global_sequence ASC
@@ -14675,17 +15000,7 @@ export class EventStore {
           )
           .all(afterGlobalSequence, options.limit);
 
-    return rows.map((row: any) => ({
-      id: row.id,
-      provider: row.provider,
-      threadId: row.thread_id,
-      turnId: row.turn_id ?? undefined,
-      method: row.method,
-      payload: JSON.parse(row.payload),
-      createdAt: row.created_at,
-      sequence: row.sequence,
-      globalSequence: row.global_sequence,
-    }));
+    return this.mapTranscriptRows(rows);
   }
 
   listEventReplayDescriptors(
@@ -18354,6 +18669,11 @@ export class EventStore {
   }
 
   /** #3158: who receives a delegated child's results, and what was sent. */
+  peerDelegationAttemptStore(): PeerDelegationAttemptStore {
+    this.peerDelegationAttempts ??= createPeerDelegationAttemptStore(this.db);
+    return this.peerDelegationAttempts;
+  }
+
   delegationResultStore(): DelegationResultStore {
     this.delegationResults ??= createSqliteDelegationResultStore(this.db);
     return this.delegationResults;
@@ -20561,6 +20881,31 @@ function usageTerminalFact(event: PersistedRuntimeEvent): UsageTerminalFact {
     threadId: event.threadId,
     ...(event.turnId ? { turnId: event.turnId } : {}),
   };
+}
+
+const CLAUDE_NOTICE_END_TAG = '</task-notification>';
+const CLAUDE_MONITOR_NOTIFICATION_FOOTER =
+  "If this event is something the user would act on now, send a PushNotification. Routine or benign output doesn't need one.";
+
+function hasLegacyClaudeNoticeShape(prompt: unknown): boolean {
+  if (typeof prompt !== 'string') return false;
+  const text = prompt.trim();
+  const end = CLAUDE_NOTICE_END_TAG;
+  if (!text.endsWith(end) || text.slice(0, -end.length).includes(end))
+    return false;
+  if (hasLegacyClaudeStatusNoticeHeader(text)) return true;
+  const monitorLines = text.split(/\r?\n/);
+  if (monitorLines.at(-2) === CLAUDE_MONITOR_NOTIFICATION_FOOTER)
+    monitorLines.splice(-2, 1);
+  return /^<task-notification>\r?\n<task-id>[ \t]*[^\s<][^<\r\n]*<\/task-id>\r?\n<summary>[ \t]*[^\s<][^<\r\n]*<\/summary>\r?\n<event>[ \t]*[^\s<][^<\r\n]*<\/event>\r?\n<\/task-notification>$/.test(
+    monitorLines.join('\n'),
+  );
+}
+
+function hasLegacyClaudeStatusNoticeHeader(text: string): boolean {
+  return /^<task-notification>\r?\n<task-id>[^<\r\n]+<\/task-id>\r?\n(?:<tool-use-id>[^<\r\n]*<\/tool-use-id>\r?\n)?(?:<output-file>[^<\r\n]*<\/output-file>\r?\n)?<status>[^<\r\n]+<\/status>\r?\n<summary>[\s\S]*?<\/summary>\r?\n/.test(
+    text,
+  );
 }
 
 function mapPersistedEventRow(row: any): PersistedRuntimeEvent {

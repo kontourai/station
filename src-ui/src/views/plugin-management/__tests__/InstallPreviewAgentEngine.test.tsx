@@ -8,10 +8,16 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { InstallPreviewModal } from '../InstallPreviewModal';
 
-const capability = vi.hoisted(() => ({ supported: true as boolean | null }));
+const capability = vi.hoisted(() => ({
+  supported: true as boolean | null,
+  registry: false as boolean | null,
+}));
 
 vi.mock('@kontourai/station-sdk', () => ({
   usePluginAgentEnginesCapability: () => ({ data: capability.supported }),
+  usePluginRegistryAgentEnginesCapability: () => ({
+    data: capability.registry,
+  }),
   useEngineConnectionsQuery: () => ({
     data: [
       {
@@ -38,6 +44,7 @@ vi.mock('@kontourai/station-sdk', () => ({
 
 beforeEach(() => {
   capability.supported = true;
+  capability.registry = false;
 });
 
 function renderPreview(
@@ -75,15 +82,15 @@ test('an Agent that names no engine shows the offered engine, and the pick is se
   // Only the Agent the server offered a choice for gets a row.
   expect(engines).toHaveLength(1);
   expect((engines[0] as HTMLSelectElement).value).toBe('claude');
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Install' }));
   expect(confirm).toHaveBeenLastCalledWith('preserve', { drops: 'claude' });
 
   fireEvent.change(engines[0], { target: { value: 'codex' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Install' }));
   expect(confirm).toHaveBeenLastCalledWith('preserve', { drops: 'codex' });
 
   fireEvent.change(engines[0], { target: { value: '' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Install' }));
   expect(confirm).toHaveBeenLastCalledWith('preserve', { drops: null });
 });
 
@@ -93,14 +100,14 @@ test('an Agent left on a Station default sends no choice', () => {
     (screen.getByRole('combobox', { name: 'Engine' }) as HTMLSelectElement)
       .value,
   ).toBe('');
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Install' }));
   expect(confirm).toHaveBeenLastCalledWith('preserve', {});
 });
 
 test('a skipped Agent has no engine row and sends no choice', () => {
   const confirm = renderPreview(vi.fn(), new Set(['agent:drops']));
   expect(screen.queryByRole('combobox', { name: 'Engine' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Install' }));
   expect(confirm).toHaveBeenLastCalledWith('preserve', {});
 });
 
@@ -108,6 +115,6 @@ test('a host without the capability shows no engine row and is sent nothing', ()
   capability.supported = false;
   const confirm = renderPreview();
   expect(screen.queryByRole('combobox', { name: 'Engine' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Install' }));
   expect(confirm).toHaveBeenLastCalledWith('preserve');
 });

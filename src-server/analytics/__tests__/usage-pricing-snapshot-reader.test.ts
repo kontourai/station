@@ -1,8 +1,8 @@
-import { describe, expect, test } from 'vitest';
 import {
   CatalogUsagePricingSnapshotReader,
   stampUsageReceiptPrice,
-} from '../usage-pricing-snapshot-reader.js';
+} from '@kontourai/station-shared/usage-pricing-snapshot';
+import { describe, expect, test } from 'vitest';
 
 const reader = new CatalogUsagePricingSnapshotReader([
   {

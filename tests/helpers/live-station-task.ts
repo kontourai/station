@@ -15,11 +15,13 @@ import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { promisify } from 'node:util';
-import { expect, type Page } from '@playwright/test';
 import {
-  findFreePortBlock,
-  findFreePortOutside,
-} from '../../scripts/lib/free-ports.mjs';
+  type DevicePairingAccessRequestResponse,
+  MATCH_NUMBER_PATTERN,
+  PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
+} from '@kontourai/station-contracts/environment-security';
+import { expect, type Page } from '@playwright/test';
+import { findPreferredPortBlock } from '../../scripts/lib/free-ports.mjs';
 import {
   e2eOperatorAuthorizationHeaders,
   readE2EOperatorCredential,
@@ -27,6 +29,35 @@ import {
 
 const execFileAsync = promisify(execFile);
 const NODE_BIN = dirname(process.execPath);
+// Station owns four adjacent listeners. The UI uses the fifth port.
+const LIVE_STATION_PORT_COUNT = 5;
+let preferredLiveStationPort = 6610 + (process.pid % 64) * 10;
+const allocatedLiveStationPorts = new Set<number>();
+
+async function allocateLiveStationPorts(): Promise<number> {
+  // A build can run between allocation and bind. Use low ports so the OS
+  // won't normally assign one of these ports to an outbound connection.
+  for (;;) {
+    const port = await findPreferredPortBlock(
+      preferredLiveStationPort,
+      LIVE_STATION_PORT_COUNT,
+    );
+    // A worker can allocate multiple homes before starting any of them.
+    if (
+      [...allocatedLiveStationPorts].some(
+        (allocated) => Math.abs(allocated - port) < LIVE_STATION_PORT_COUNT,
+      )
+    )
+      continue;
+    allocatedLiveStationPorts.add(port);
+    if (
+      port >= preferredLiveStationPort &&
+      port < preferredLiveStationPort + 1000
+    )
+      preferredLiveStationPort = port + 10;
+    return port;
+  }
+}
 
 export interface LiveStation {
   api: string;
@@ -45,10 +76,8 @@ export async function allocateLiveStation(
   homePrefix: string,
   instancePrefix: string,
 ): Promise<LiveStation> {
-  // A Station instance owns server plus terminal, voice, and consent
-  // listeners at +1/+2/+3. Keep the UI outside all four identities.
-  const serverPort = await findFreePortBlock(4);
-  const uiPort = await findFreePortOutside(serverPort, 4);
+  const serverPort = await allocateLiveStationPorts();
+  const uiPort = serverPort + LIVE_STATION_PORT_COUNT - 1;
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), homePrefix)));
   const home = join(root, 'instances', 'e2e');
   // Match the owner-only instance-registry boundary before CLI --clean reads it.
@@ -384,6 +413,7 @@ async function waitForReady(
 /** Compile the exact disposable instance before its process-start deadline begins. */
 export async function prepareLiveStationBuild(
   live: LiveStation,
+  environment: NodeJS.ProcessEnv = process.env,
 ): Promise<void> {
   await runCommand(
     ...stationCommand([
@@ -396,8 +426,8 @@ export async function prepareLiveStationBuild(
     {
       timeoutMs: 180_000,
       env: {
-        ...process.env,
-        PATH: `${NODE_BIN}${delimiter}${process.env.PATH ?? ''}`,
+        ...environment,
+        PATH: `${NODE_BIN}${delimiter}${environment.PATH ?? ''}`,
         STATION_ROOT: stationRootForLiveHome(live.home),
         STATION_HOME: live.home,
       },
@@ -760,6 +790,25 @@ export async function createTaskFromProject(
   return taskId;
 }
 
+export async function requestGuestBrowserAccess(page: Page) {
+  const receipt = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      new URL(response.url()).pathname ===
+        PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
+  );
+  await page
+    .getByRole('button', { name: 'Request access', exact: true })
+    .click();
+  const response = await receipt;
+  expect(response.status()).toBe(202);
+  const { requestId, matchNumber } =
+    (await response.json()) as DevicePairingAccessRequestResponse;
+  expect(requestId).toEqual(expect.any(String));
+  expect(matchNumber).toMatch(MATCH_NUMBER_PATTERN);
+  return { requestId, matchNumber };
+}
+
 export async function pairBrowserDevice(
   live: Pick<LiveStation, 'api' | 'ui'>,
   operatorCredential: string,
@@ -774,21 +823,26 @@ export async function pairBrowserDevice(
         Origin: live.ui,
         'Sec-Fetch-Site': 'same-origin',
       },
-      body: JSON.stringify({ deviceName }),
+      body: JSON.stringify({ deviceName, showsMatchNumber: true }),
     },
   );
   if (access.status !== 202)
     throw new Error(`Pairing access request failed (${access.status})`);
-  const request = (await access.json()) as {
+  const { matchNumber, ...request } = (await access.json()) as {
     offerId: string;
     proof: string;
     requestId: string;
+    matchNumber: string;
   };
   const confirmed = await fetch(
     `${live.api}/api/pairing/requests/${encodeURIComponent(request.requestId)}/confirm`,
     {
       method: 'POST',
-      headers: e2eOperatorAuthorizationHeaders(operatorCredential),
+      headers: {
+        ...e2eOperatorAuthorizationHeaders(operatorCredential),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ matchNumber }),
     },
   );
   if (!confirmed.ok)

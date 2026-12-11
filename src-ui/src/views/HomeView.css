@@ -147,6 +147,16 @@
   justify-content: space-between;
   gap: 16px;
 }
+/* The refresh status sits just before its button, not mid-header. */
+.home-view__section-heading > .list-refresh__status {
+  margin-inline-start: auto;
+}
+/* The title is one line at every width. On a phone the status gives way first
+   (it is cut with an ellipsis, see ListRefresh.css), never the title. */
+.home-view__section-heading > h2 {
+  flex: none;
+  white-space: nowrap;
+}
 .home-view__recent .empty__action button {
   min-height: 44px;
   padding: 8px 12px;

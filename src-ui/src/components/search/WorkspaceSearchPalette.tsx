@@ -34,6 +34,7 @@ export default function WorkspaceSearchPalette({
   onClose,
   onCommands,
   projectId: initialProject,
+  initialFilter = 'All',
   find,
 }: {
   query: string;
@@ -43,10 +44,11 @@ export default function WorkspaceSearchPalette({
   onCommands?: () => void;
   /** The Project slug to scope Tasks and messages to. */
   projectId?: string;
+  initialFilter?: FindFilter;
   find?: GlobalFindShell;
 }) {
   const [projectId, setProjectId] = useState(initialProject);
-  const [filter, setFilter] = useState<FindFilter>('All');
+  const [filter, setFilter] = useState<FindFilter>(initialFilter);
   const shellOnly =
     !!find &&
     (filter === 'Chats' ||
@@ -290,7 +292,7 @@ export default function WorkspaceSearchPalette({
       closeLabel="Close search"
       onClose={onClose}
       size="lg"
-      subtitle="Tasks and messages"
+      subtitle={initialFilter === 'Messages' ? undefined : 'Tasks and messages'}
       footer={
         onCommands && (
           <Button
@@ -313,7 +315,11 @@ export default function WorkspaceSearchPalette({
             ? "Search this Project's work"
             : "Search this Station's work"
         }
-        placeholder="Search Tasks and messages…"
+        placeholder={
+          initialFilter === 'Messages'
+            ? 'Search messages…'
+            : 'Search tasks and messages…'
+        }
         value={query}
         role="combobox"
         aria-expanded="true"

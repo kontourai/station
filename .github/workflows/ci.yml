@@ -1082,17 +1082,8 @@ jobs:
   ui-bundle-delta:
     name: UI entry bundle delta (report only)
     # #1703: attribute entry-bundle bytes to the pull request that added them.
-    # Ceilings carry headroom, so fast-checks' budget step cannot say who grew
-    # the bundle. This job builds the PR head and its merge base, each with
-    # its own node_modules, and reports the difference as a notice. It is
-    # deliberately NOT part of fast-checks: that job is required and on the
-    # critical path, and a second install plus build there is the wrong trade
-    # for a report. Same-repository PRs only; merge_group is skipped because
-    # a queue candidate's share is not useful to a PR author and costs queue
-    # minutes. Not a required check. The script scopes itself first (a PR
-    # that touches no UI build input ends in seconds) and exits zero once
-    # started, naming the reason in a notice when it cannot measure.
-    # Heavy: under STATION_PR_HEAVY_CHECKS=when-armed it waits for arming.
+    # The report scopes itself before installing and runs alongside fast-checks.
+    # The browser gate measures the composed candidate separately in the queue.
     needs: pr-admission
     if: ${{ always() && !cancelled() && needs.pr-admission.outputs.heavy != 'false' && github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository }}
     permissions:
@@ -1333,6 +1324,88 @@ jobs:
 
       - name: Run repository source scans
         run: npm run test:repo-scans
+
+  ui-first-paint:
+    name: Cold Home first paint
+    if: github.event_name == 'merge_group'
+    permissions:
+      contents: read
+      pull-requests: read
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.merge_group.head_sha }}
+
+      - name: Setup pinned pnpm
+        uses: kontourai/station/.github/actions/setup-verified-pnpm@382b4af65e5f8bc5e3d62bd64ef1eba8653af50f
+
+      - name: Materialize exact queue base
+        env:
+          BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          CANDIDATE_SHA: ${{ github.event.merge_group.head_sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          git merge-base --is-ancestor "$BASE_SHA" "$CANDIDATE_SHA"
+          git worktree add --detach "$RUNNER_TEMP/station-first-paint-base" "$BASE_SHA"
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ${{ runner.temp }}/station-first-paint-base/.nvmrc
+          package-manager-cache: false
+
+      - name: Build exact queue base
+        working-directory: ${{ runner.temp }}/station-first-paint-base
+        env:
+          STATION_BUILD_UI_DIR: dist-ui-first-paint
+          STATION_UI_BUNDLE_BUDGET: observe
+        run: |
+          npm run dependencies:ci
+          npm run build:ui
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Build exact queue candidate
+        env:
+          STATION_BUILD_UI_DIR: dist-ui-first-paint
+        run: |
+          npm run dependencies:ci
+          npm run build:ui
+
+      - name: Install Chromium
+        run: npm run install:playwright:ci
+
+      - name: Compare cold Home startup
+        id: first-paint-probe
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          STATION_FIRST_PAINT_APPROVERS: ${{ vars.STATION_FIRST_PAINT_APPROVERS }}
+        run: >-
+          npm run ui:first-paint --
+          "$RUNNER_TEMP/station-first-paint-base/dist-ui-first-paint"
+          dist-ui-first-paint
+          "$RUNNER_TEMP/ui-first-paint.json"
+
+      - name: Upload cold Home samples
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-first-paint-${{ github.event.merge_group.head_sha }}
+          path: ${{ runner.temp }}/ui-first-paint.json
+          if-no-files-found: ignore
+
+      - name: Report first-paint infrastructure failure
+        if: ${{ failure() && steps.first-paint-probe.outputs.regression != 'true' }}
+        run: |
+          message='Cold Home first paint: infrastructure failure, not a regression'
+          echo "::error::$message"
+          echo "$message" >> "$GITHUB_STEP_SUMMARY"
 
   diff:
     if: github.event_name == 'merge_group'

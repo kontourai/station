@@ -143,7 +143,7 @@ export function ProjectOperatorSetup({
         className="project-sources__form"
         aria-label="Reviewed operator setup"
       >
-        <h3>Review and run setup</h3>
+        <h3>Review and start setup</h3>
         <p>
           Optional setup runs as your account on this Station, with its network
           and credentials. Enter a command you trust. It can change files and

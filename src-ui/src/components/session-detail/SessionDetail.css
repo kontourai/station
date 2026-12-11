@@ -81,7 +81,7 @@
 .session-detail-more__menu {
   z-index: var(--layer-surface-popover);
   min-width: 11rem;
-  box-shadow: var(--shadow-menu);
+  box-shadow: var(--st-elev-2);
 }
 
 /* The one failure card: the shared banner plus its Dismiss. */

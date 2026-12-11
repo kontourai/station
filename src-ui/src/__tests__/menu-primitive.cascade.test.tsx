@@ -234,6 +234,10 @@ vi.mock('@kontourai/station-sdk', () => ({
   useUpdatePersonalLayoutMutation: () => ({ mutate: () => {} }),
   useDeletePersonalLayoutMutation: () => ({ mutate: () => {} }),
   usePromotePersonalLayoutMutation: () => ({ mutate: () => {} }),
+  usePersonalAppOrderCapability: () => ({ data: undefined }),
+  useReorderPersonalLayoutsMutation: () => ({ mutate: () => {} }),
+  usePluginsQuery: () => ({ data: [] }),
+  useAddProjectLayoutFromPluginMutation: () => ({ mutate: () => {} }),
 }));
 
 vi.mock('../contexts/ProjectsContext', () => ({
@@ -655,7 +659,15 @@ function fixtureHtml(): string {
     cleanup();
   }
   document.body.innerHTML = '';
-  const css = `${resolveCssImports(INDEX_CSS_PATH)}\n${resolveCssImports(CONTROL_CSS_PATH)}\n${resolveCssImports(CHAT_CSS_PATH)}\n${resolveCssImports(BOARDS_CSS_PATH)}`;
+  const css = [
+    INDEX_CSS_PATH,
+    resolve(HERE, '../components/AnchoredMenu.css'),
+    CONTROL_CSS_PATH,
+    CHAT_CSS_PATH,
+    BOARDS_CSS_PATH,
+  ]
+    .map((path) => resolveCssImports(path))
+    .join('\n');
   assertNoImportsSurvive(css);
   return `<!doctype html>
 <html>
@@ -831,29 +843,29 @@ describe.skipIf(!chromiumAvailable)(
       );
     });
 
-    test('one surface spec: the card radius (10px), 6px padding, a 4px group gap', () => {
+    test('one surface spec: the card radius (10px), 4px padding, a 4px group gap', () => {
       for (const menu of fine.menus) {
         expect(menu.surface, menu.name).toEqual({
           radius: 10,
-          padding: 6,
+          padding: 4,
           rowGap: 4,
         });
       }
     });
 
-    test('one row spec: a 32px floor, a 12px inset, and a 16px glyph slot on every row', () => {
+    test('one row spec: a 30px floor, an 8px inset, and a 16px glyph slot on every row', () => {
       for (const [index, menu] of fine.menus.entries()) {
         const declaresFloor = MENUS[index]?.rowsDeclareFloor !== false;
         const reservesSlot = MENUS[index]?.rowsReserveGlyphSlot !== false;
         for (const row of menu.rows) {
           const where = `"${row.text}" in ${menu.name}`;
           if (declaresFloor) {
-            expect(row.minHeight, `${where} row height floor`).toBe(32);
+            expect(row.minHeight, `${where} row height floor`).toBe(30);
           }
           expect(row.height, `${where} laid-out height`).toBeGreaterThanOrEqual(
-            32,
+            30,
           );
-          expect(row.paddingLeft, `${where} label inset`).toBe(12);
+          expect(row.paddingLeft, `${where} label inset`).toBe(8);
           if (reservesSlot) {
             // Reserved whether or not the row has a glyph — that is what makes
             // the labels line up in a menu that mixes the two.
@@ -917,9 +929,9 @@ describe.skipIf(!chromiumAvailable)(
           .map(([offset, rows]) => `  ${offset}px — ${rows.join('; ')}`)
           .join('\n')}`,
       ).toHaveLength(1);
-      // 12px inset + 16px slot + 8px gap. Asserted as a number as well as an
+      // 8px inset + 16px slot + 8px gap. Asserted as a number as well as an
       // agreement, so a change that moves all seven together still gets read.
-      expect([...offsets.keys()][0]).toBe(36);
+      expect([...offsets.keys()][0]).toBe(32);
 
       // The slot-less surfaces are measured, not excused: they agree with each
       // other on one x too, and that x is the inset ALONE — which is the whole
@@ -931,7 +943,7 @@ describe.skipIf(!chromiumAvailable)(
           .map(([offset, rows]) => `  ${offset}px — ${rows.join('; ')}`)
           .join('\n')}`,
       ).toHaveLength(1);
-      expect([...slotless.keys()][0]).toBe(12);
+      expect([...slotless.keys()][0]).toBe(8);
     });
 
     test('no row anywhere carries a rule — a group is named, never fenced', () => {
@@ -959,7 +971,7 @@ describe.skipIf(!chromiumAvailable)(
         expect(coarse.viewportIsNarrow, 'the coarse context').toBe(false);
       });
 
-      test('every command row rises from the 32px floor to a 44px one', () => {
+      test('every command row rises from the 30px floor to a 44px one', () => {
         // `rowsDeclareFloor: false` is the one lever that drops a menu out of
         // this assertion without the precondition test above noticing, so the
         // opt-out list is pinned: removing a menu from the touch floor has to

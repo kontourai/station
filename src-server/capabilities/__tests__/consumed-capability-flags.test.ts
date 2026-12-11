@@ -13,6 +13,7 @@ import {
   sessionReadAuthorityFromRequest,
   tenantId,
 } from '@kontourai/station-contracts/tenancy';
+import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
 import { withOperatorPrincipal } from '../../__test-utils__/operator-principal.js';
@@ -26,6 +27,10 @@ import { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
 import { KnowledgeStoreProvider } from '../../knowledge-store/knowledge-store-provider.js';
 import { MemoryReviewService } from '../../knowledge-store/memory-review.js';
 import { MemoryRootManager } from '../../knowledge-store/memory-root.js';
+import {
+  clearAll as clearPluginRegistryProviders,
+  registerPluginRegistryProvider,
+} from '../../providers/registries/registry.js';
 import { createPeerChatRoutes } from '../../routes/environments/peer-chat-routes.js';
 import { createMemoryRoutes } from '../../routes/knowledge/memory-routes.js';
 import { createPersonalLayoutRoutes } from '../../routes/me/personal-layouts.js';
@@ -39,6 +44,7 @@ import { createOrchestrationRoutes } from '../../routes/orchestration/orchestrat
 import { createSessionPersonActivityRoutes } from '../../routes/orchestration/session-project-activity.js';
 import { createTaskResumeRoutes } from '../../routes/orchestration/task-resume.js';
 import { registerPluginInstallRoutes } from '../../routes/plugins/plugin-install-routes.js';
+import { createRegistryRoutes } from '../../routes/plugins/registry.js';
 import { createProjectRoomRoutes } from '../../routes/projects/project-room-routes.js';
 import { createPullRequestFeedbackRoutes } from '../../routes/pull-requests/pull-request-feedback.js';
 import { createReadMarkerRoutes } from '../../routes/read-markers/read-marker-routes.js';
@@ -285,6 +291,38 @@ const CONSUMED_FLAGS: Record<
       body: JSON.stringify({ kind: 'follow-up', key: 'one', message: 'Hello' }),
     });
     return submitted;
+  },
+  delegationAttemptSettlement: async (deployment) => {
+    const attemptId = '57b79656-4ca1-4274-b4e4-624f0cf98332';
+    const taskId = 'task:6350406b-51fa-4a6a-8c28-604e39745b6b';
+    const turnId = 'accepted-turn';
+    const routes = orchestrationRoutes(
+      deployment,
+      {},
+      {
+        resolveInboundDelegationDevice: () => ({ id: 'original-grant' }),
+        lookupDelegationAttempt: async () => ({
+          attemptId,
+          state: 'accepted',
+          taskId,
+          turnId,
+        }),
+        observeDelegatedTask: async (input: { settlementTurnId?: string }) => ({
+          taskId,
+          resultSettlement: { turnId: input.settlementTurnId },
+        }),
+      },
+    );
+    const response = await routes.request(
+      `/delegations/${encodeURIComponent(taskId)}?includeSettlement=1&settlementAttemptId=${attemptId}`,
+    );
+    if (response.status === 403) return false;
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      success: true,
+      data: { taskId, resultSettlement: { turnId } },
+    });
+    return true;
   },
   // GET /api/knowledge/memory/queue answers only where the Private memory
   // preview is bound, which is personal hosts; hosted deployments never bind it.
@@ -1145,6 +1183,103 @@ const CONSUMED_FLAGS: Record<
       (await loader.loadAgent('drops')).execution?.agentConnectionId === 'codex'
     );
   },
+  // POST /api/registry/plugins/install installs a contributed Agent on the
+  // engine its `agentEngines` names, as the direct install does.
+  pluginRegistryAgentEngines: async () => {
+    const home = makeTempDir('plugin-registry-agent-engines-flag-');
+    ensureStationHomeSchemaSync(home);
+    const source = makeTempDir('plugin-registry-agent-engines-flag-source-');
+    mkdirSync(join(source, 'agents', 'drops'), { recursive: true });
+    writeFileSync(
+      join(source, 'agents', 'drops', 'agent.json'),
+      JSON.stringify({ name: 'Drops', prompt: 'Drop.' }),
+    );
+    writeFileSync(
+      join(source, 'plugin.json'),
+      JSON.stringify({
+        name: 'flag-registry-plugin',
+        version: '1.0.0',
+        agents: [{ slug: 'drops' }],
+      }),
+    );
+    registerPluginRegistryProvider({
+      registryKey: 'flag-registry',
+      listAvailable: async () => [],
+      listInstalled: async () => [],
+      resolveSource: async (id: string) =>
+        id === 'flag-registry-plugin' ? source : null,
+      install: async () => ({ success: false, message: 'unused' }),
+      uninstall: async () => ({ success: false, message: 'unused' }),
+    } as never);
+    try {
+      const logger = {
+        debug: vi.fn(),
+        error: vi.fn(),
+        info: vi.fn(),
+        warn: vi.fn(),
+      } as never;
+      const agentEngineChoice = {
+        preview: {
+          select: ({ enabled }: { enabled: () => unknown }) => enabled(),
+        } as never,
+        describe: async () => ({
+          defaultConnectionId: null,
+          connectionIds: ['codex'],
+        }),
+      };
+      const previewRoutes = new Hono();
+      registerPluginInstallRoutes(previewRoutes, {
+        projectVisiblePlugins: () => (installed) => installed,
+        agentsDir: join(home, 'agents'),
+        logger,
+        pluginsDir: join(home, 'plugins'),
+        projectHomeDir: home,
+        agentEngineChoice,
+      });
+      const registry = withOperatorPrincipal(
+        createRegistryRoutes(
+          { getProjectHomeDir: () => home } as never,
+          async () => {},
+          undefined,
+          undefined,
+          { logger, agentEngineChoice },
+        ),
+      );
+      const preview = (await (
+        await withOperatorPrincipal(previewRoutes).request('/preview', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ registryId: 'flag-registry-plugin' }),
+        })
+      ).json()) as any;
+      const response = await registry.request('/plugins/install', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          id: 'flag-registry-plugin',
+          consent: {
+            contentDigest: preview.contentDigest,
+            grantRevision: preview.grantRevision,
+            registryTrustRevision: preview.registryTrustRevision,
+            permissions: preview.permissions.required,
+            dependencies: [],
+          },
+          agentEngines: { drops: 'codex' },
+        }),
+      });
+      const loader = new ConfigLoader({
+        projectHomeDir: home,
+        watchFiles: false,
+      });
+      return (
+        response.status === 200 &&
+        (await loader.loadAgent('drops')).execution?.agentConnectionId ===
+          'codex'
+      );
+    } finally {
+      clearPluginRegistryProviders();
+    }
+  },
   // POST /api/me/layouts/from-plugin-pane adds an installed plugin's pane
   // that needs no project as the caller's own app, with its preview on.
   pluginPaneApps: async () => {
@@ -1188,6 +1323,142 @@ const CONSUMED_FLAGS: Record<
       body: JSON.stringify({ plugin: 'drops', paneId: 'drops-workspace' }),
     });
     return response.status === 201;
+  },
+  // POST /api/me/layouts/from-plugin-layout adds an installed plugin's
+  // layout that needs no project as the caller's own app, with its preview on.
+  pluginLayoutApps: async () => {
+    const home = makeTempDir('layout-apps-flag-');
+    const pluginDir = join(home, 'plugins', 'desk');
+    mkdirSync(pluginDir, { recursive: true });
+    writeFileSync(
+      join(pluginDir, 'plugin.json'),
+      JSON.stringify({
+        name: 'desk',
+        displayName: 'Desk',
+        version: '0.1.0',
+        layout: { slug: 'desk', source: './layout.json' },
+      }),
+    );
+    writeFileSync(
+      join(pluginDir, 'layout.json'),
+      JSON.stringify({
+        name: 'Desk',
+        slug: 'desk',
+        tabs: [{ id: 'main', label: 'Main', component: 'desk-main' }],
+      }),
+    );
+    const catalog = new DistributionProfileService(home, undefined, undefined);
+    const routes = createPersonalLayoutRoutes(
+      ownedLayoutStore(new FileStorageAdapter(home)),
+      {
+        resolvePrincipal: () => humanPrincipal('test', 'owner', 'Owner'),
+        listAgents: async () => [],
+        paneAppsEnabled: () => true,
+        resolvePluginLayout: (plugin) => {
+          const item = catalog
+            .listLayouts()
+            .find(
+              (candidate) =>
+                candidate.source === 'plugin' && candidate.plugin === plugin,
+            );
+          return item ? catalog.resolveForApply(item.id) : undefined;
+        },
+      },
+    );
+    const response = await routes.request('/layouts/from-plugin-layout', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ plugin: 'desk' }),
+    });
+    return response.status === 201;
+  },
+  // POST /api/me/layouts/reorder stores the caller's app order, with the
+  // Plugin apps preview on, and the list answers in it.
+  personalAppOrder: async () => {
+    const home = makeTempDir('app-order-flag-');
+    const routes = createPersonalLayoutRoutes(
+      ownedLayoutStore(new FileStorageAdapter(home)),
+      {
+        resolvePrincipal: () => humanPrincipal('test', 'owner', 'Owner'),
+        listAgents: async () => [],
+        paneAppsEnabled: () => true,
+      },
+    );
+    const post = (path: string, body: unknown) =>
+      routes.request(path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    await post('/layouts', { slug: 'alpha', name: 'Alpha' });
+    await post('/layouts', { slug: 'bravo', name: 'Bravo' });
+    const response = await post('/layouts/reorder', {
+      slugs: ['bravo', 'alpha'],
+    });
+    const listed = (await (await routes.request('/layouts')).json()) as {
+      data: Array<{ slug: string }>;
+    };
+    return (
+      response.status === 200 &&
+      listed.data.map((item) => item.slug).join() === 'bravo,alpha'
+    );
+  },
+  // GET /api/me/layouts/from-plugin-pane/boards names an app Add to my apps
+  // made, and POST /api/me/layouts/from-plugin-pane/remove takes it away.
+  pluginPaneAppRemoval: async () => {
+    const home = makeTempDir('pane-app-removal-flag-');
+    const routes = createPersonalLayoutRoutes(
+      ownedLayoutStore(new FileStorageAdapter(home)),
+      {
+        resolvePrincipal: () => humanPrincipal('test', 'owner', 'Owner'),
+        listAgents: async () => [],
+        paneAppsEnabled: () => true,
+      },
+    );
+    await routes.request('/layouts', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        slug: 'drops',
+        name: 'Drops',
+        config: {
+          plugin: 'drops',
+          paneApp: {
+            plugin: 'drops',
+            paneId: 'drops-workspace',
+            component: 'drops-workspace',
+            name: 'Drops',
+          },
+          tabs: [
+            {
+              id: 'main',
+              label: 'Drops',
+              component: { kind: 'plugin-component', name: 'drops-workspace' },
+            },
+          ],
+        },
+      }),
+    });
+    const listed = await routes.request(
+      '/layouts/from-plugin-pane/boards?plugin=drops',
+    );
+    const named = (await listed.json()) as {
+      data?: { remove?: { slug: string }[] };
+    };
+    const removal = await routes.request('/layouts/from-plugin-pane/remove', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        plugin: 'drops',
+        slugs: (named.data?.remove ?? []).map((board) => board.slug),
+      }),
+    });
+    const removed = (await removal.json()) as { data?: { removed?: string[] } };
+    return (
+      listed.status === 200 &&
+      removal.status === 200 &&
+      removed.data?.removed?.[0] === 'drops'
+    );
   },
   // POST /api/diagnostics/troubleshoot/prepare writes a run and answers the
   // seed wherever the runtime mounts it with a troubleshoot service.
@@ -1296,6 +1567,7 @@ describe('consumed capability flags match what their routes serve', () => {
   const EXPECTED: Record<string, Record<'personal' | 'hosted', boolean>> = {
     peerChatTunnelV1: { personal: true, hosted: false },
     delegationLocalConversationV1: { personal: true, hosted: false },
+    delegationAttemptSettlement: { personal: true, hosted: false },
     conversationStationHandoff: { personal: true, hosted: false },
     childWorkSteering: { personal: true, hosted: true },
     privateMemoryReview: { personal: true, hosted: false },
@@ -1323,7 +1595,11 @@ describe('consumed capability flags match what their routes serve', () => {
     taskResume: { personal: true, hosted: false },
     newChatDefault: { personal: true, hosted: true },
     pluginAgentEngines: { personal: true, hosted: true },
+    pluginRegistryAgentEngines: { personal: true, hosted: true },
     pluginPaneApps: { personal: true, hosted: true },
+    personalAppOrder: { personal: true, hosted: true },
+    pluginLayoutApps: { personal: true, hosted: true },
+    pluginPaneAppRemoval: { personal: true, hosted: true },
   };
 
   test('every flag a deployment withdraws has a row', () => {

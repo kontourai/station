@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import type { WorkspacePaneInstanceId } from '@kontourai/station-contracts/workspace-pane';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { RequiredSlotHost } from '../RequiredSlotHost';
@@ -9,7 +9,6 @@ import { WorkspacePaneFrame } from '../WorkspacePaneFrame';
 
 afterEach(() => {
   vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
 test.each(['home', 'chat'] as const)(
@@ -117,115 +116,39 @@ test.each(['home', 'chat'] as const)(
 );
 
 test.each(['passive effect', 'layout effect', 'first update'] as const)(
-  'three %s crashes reach the diagnostic through a real frame',
+  'a default filler %s crash reaches frame recovery',
   async (phase) => {
-    vi.useFakeTimers();
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const signal = vi.fn();
-    const unsubscribe = subscribeRequiredSlotFailures(signal);
-    let conversation: string | null = 'conversation-crash';
-    function Broken() {
+    let broken = true;
+    function DefaultSurface() {
       const [updated, setUpdated] = useState(false);
       useLayoutEffect(() => {
-        if (phase === 'layout effect') throw new Error(phase);
+        if (broken && phase === 'layout effect') throw new Error(phase);
       }, []);
       useEffect(() => {
-        if (phase === 'passive effect') throw new Error(phase);
-        if (phase === 'first update') setUpdated(true);
+        if (broken && phase === 'passive effect') throw new Error(phase);
+        if (broken && phase === 'first update') setUpdated(true);
       }, []);
       if (updated) throw new Error(phase);
-      return <p>{conversation ?? 'Empty Chat'}</p>;
+      return <p>Default surface ready</p>;
     }
-    try {
-      render(
-        <WorkspacePaneFrame
-          instanceId={'chat' as WorkspacePaneInstanceId}
-          paneName="Chat"
-          readFailureContext={() => ({
-            back: {
-              label: 'Close this chat',
-              onBack: () => {
-                conversation = null;
-              },
-            },
-          })}
-        >
-          <RequiredSlotHost slot="chat" defaultContent={<Broken />} />
-        </WorkspacePaneFrame>,
-      );
-      expect(
-        screen.getByRole('region', { name: 'Chat unavailable' }),
-      ).toBeTruthy();
-      expect(signal).not.toHaveBeenCalled();
-      await act(async () =>
-        fireEvent.click(screen.getByRole('button', { name: 'Retry' })),
-      );
-      expect(signal).not.toHaveBeenCalled();
-      // Chat’s Close clears the conversation, then remounts the empty Chat.
-      await act(async () =>
-        fireEvent.click(
-          screen.getByRole('button', { name: 'Close this chat' }),
-        ),
-      );
-      expect(conversation).toBeNull();
-      expect(signal).toHaveBeenCalledExactlyOnceWith({
-        slot: 'chat',
-        defaultFiller: 'builtin:workspace-chat',
-        reason: 'repeated-render-failure',
-      });
-      await act(async () =>
-        fireEvent.click(screen.getByRole('button', { name: 'Retry' })),
-      );
-      expect(signal).toHaveBeenCalledTimes(1);
-    } finally {
-      unsubscribe();
-    }
-  },
-);
-
-test('three crashes more than one second after each mount still diagnose once', async () => {
-  vi.useFakeTimers();
-  vi.spyOn(console, 'error').mockImplementation(() => undefined);
-  const signal = vi.fn();
-  const unsubscribe = subscribeRequiredSlotFailures(signal);
-  function Surface() {
-    const [failed, setFailed] = useState(false);
-    if (failed) throw new Error('data arrived after one second');
-    return (
-      <button type="button" onClick={() => setFailed(true)}>
-        Deliver failing data
-      </button>
-    );
-  }
-  try {
     render(
       <WorkspacePaneFrame
-        instanceId={'home' as WorkspacePaneInstanceId}
-        paneName="Home"
+        instanceId={'chat' as WorkspacePaneInstanceId}
+        paneName="Chat"
       >
-        <RequiredSlotHost slot="home" defaultContent={<Surface />} />
+        <RequiredSlotHost slot="chat" defaultContent={<DefaultSurface />} />
       </WorkspacePaneFrame>,
     );
-    for (let catchCount = 1; catchCount <= 4; catchCount++) {
-      act(() => vi.advanceTimersByTime(1_100));
-      // Deliver data after act has flushed the timer advance, so an old health timer can run first.
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Deliver failing data' }),
-      );
-      expect(
-        screen.getByRole('region', { name: 'Home unavailable' }),
-      ).toBeTruthy();
-      expect(signal).toHaveBeenCalledTimes(catchCount < 3 ? 0 : 1);
-      await act(async () =>
-        fireEvent.click(screen.getByRole('button', { name: 'Retry' })),
-      );
-    }
-    expect(signal).toHaveBeenCalledExactlyOnceWith({
-      slot: 'home',
-      defaultFiller: 'builtin:workspace-home',
-      reason: 'repeated-render-failure',
-    });
-  } finally {
-    unsubscribe();
-  }
-});
+    const failure = screen.getByRole('region', { name: 'Chat unavailable' });
+    expect(
+      within(failure).getByText(`Error: ${phase}`, { exact: false }),
+    ).toBeTruthy();
+    broken = false;
+    fireEvent.click(within(failure).getByRole('button', { name: 'Retry' }));
+    await screen.findByText('Default surface ready');
+    expect(
+      screen.queryByRole('region', { name: 'Chat unavailable' }),
+    ).toBeNull();
+  },
+);

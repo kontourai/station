@@ -237,6 +237,137 @@ describe('ensureOrchestrationEventStream recovery (station#2301)', () => {
     }
   });
 
+  // #6099: on the desktop, a conversation's transcript ensured the stream
+  // with its host connection lease, then the app-wide transport ensured it
+  // under the host's authority key. That authority switch rebuilt the stream
+  // but left it bound to the conversation's lease. Switching chats released
+  // the lease, so the next drop sent every retry with a request scope the SDK
+  // refuses before fetch: "Reconnecting live updates" forever and no request
+  // reached the Station until the app was relaunched.
+  test.each([
+    {
+      label: 'an authority switch rebuilt it',
+      conversationAuthority: undefined,
+    },
+    {
+      label: 'both owners share the authority',
+      conversationAuthority: 'host-authority',
+    },
+  ])(
+    'a stream outlives the conversation lease it was opened under: $label',
+    async ({ label, conversationAuthority }) => {
+      const apiBase = `http://recovery.test/released-host-lease-${encodeURIComponent(label)}`;
+      const leaseScope = { apiBase, authorityKey: 'conversation-lease' };
+      let leaseCurrent = true;
+      const lease = {
+        routeKind: 'host',
+        targetApiBase: apiBase,
+        requestScope: leaseScope,
+        runtimeKey: JSON.stringify([apiBase, 'host-authority', 'lease-1']),
+        binding: {
+          version: 1,
+          environmentId: 'released-host-lease',
+          stationName: 'released-host-lease',
+          affinity: { kind: 'host' },
+        },
+        isCurrent: () => leaseCurrent,
+      } as unknown as Parameters<typeof ensureOrchestrationEventStream>[5];
+      // `ApiBaseContext`'s resolver: a scoped request is answered only while
+      // its registered authority is current.
+      setClientCredentialResolver((selector) => {
+        if (selector?.requestScope?.authorityKey === leaseScope.authorityKey) {
+          if (!leaseCurrent) throw new StationRequestAuthorityError();
+          return {
+            origin: 'http://recovery.test',
+            credential: 'test-credential',
+            requestAuthority: { ...leaseScope, isCurrent: () => leaseCurrent },
+          };
+        }
+        return {
+          origin: 'http://recovery.test',
+          credential: 'test-credential',
+        };
+      });
+      const bodies: ReadableStreamDefaultController<Uint8Array>[] = [];
+      fetchMock.mockImplementation(
+        async (input: RequestInfo | URL, init?: RequestInit) => {
+          const url = String(input instanceof Request ? input.url : input);
+          if (!url.startsWith(apiBase))
+            return openSseResponse(SNAPSHOT, init?.signal);
+          return new Response(
+            new ReadableStream<Uint8Array>({
+              start(controller) {
+                bodies.push(controller);
+                controller.enqueue(encoder.encode(SNAPSHOT));
+              },
+            }),
+            { headers: { 'Content-Type': 'text/event-stream' } },
+          );
+        },
+      );
+
+      const releaseConversation = ensureOrchestrationEventStream(
+        apiBase,
+        undefined,
+        conversationAuthority,
+        false,
+        false,
+        lease,
+      );
+      await settle();
+      const releaseApp = ensureOrchestrationEventStream(
+        apiBase,
+        undefined,
+        'host-authority',
+      );
+      await settle();
+      const opened = requestsTo(apiBase).length;
+      try {
+        // The authority switch reopens the stream; a shared authority dedups.
+        expect(opened).toBe(conversationAuthority ? 1 : 2);
+
+        // The user switches chats: the conversation lets go of its lease.
+        releaseConversation();
+        leaseCurrent = false;
+        await settle();
+
+        // An ordinary drop, unless the released lease already ended the read.
+        // The app-wide owner still wants the stream either way.
+        try {
+          bodies.at(-1)?.close();
+        } catch {
+          // Already cancelled by the client.
+        }
+        await settle();
+        if (conversationAuthority) {
+          // Still bound to the released lease, the refused retry itself
+          // replaces the transport: no focus or health signal is needed.
+          expect(requestsTo(apiBase)).toHaveLength(opened + 1);
+        } else {
+          // Already rebound to the app-wide owner: an ordinary backoff, which
+          // a health-recovery wake cuts short.
+          wakeOrchestrationEventStreams();
+          await settle();
+        }
+
+        expect(requestsTo(apiBase)).toHaveLength(opened + 1);
+        const [, resumed] = requestsTo(apiBase).at(-1) as [
+          unknown,
+          RequestInit,
+        ];
+        expect(new Headers(resumed.headers).get('Last-Event-ID')).toBe('5');
+        expect(resumed.signal?.aborted).toBe(false);
+        // The resumed stream stays up: no retry loop behind it.
+        await settle();
+        wakeOrchestrationEventStreams();
+        await settle();
+        expect(requestsTo(apiBase)).toHaveLength(opened + 1);
+      } finally {
+        releaseApp();
+      }
+    },
+  );
+
   test('a stream ended by a non-persisted pagehide is replaced by the next ensure', async () => {
     const apiBase = 'http://recovery.test/pagehide';
     ensureOrchestrationEventStream(apiBase);
@@ -459,35 +590,40 @@ describe('ensureOrchestrationEventStream recovery (station#2301)', () => {
     expect(requestsTo(apiBase)).toHaveLength(2);
   });
 
-  test('a stream whose loop ends without an abort is replaced too', async () => {
+  test('an interrupted reader cannot stop the mounted stream retry', async () => {
+    const apiBase = 'http://recovery.test/interrupted-reader';
+    script(apiBase, ['network']);
     const consoleError = vi
       .spyOn(console, 'error')
       .mockImplementation(() => {});
-    const apiBase = 'http://recovery.test/rejected-loop';
-    script(apiBase, ['network']);
-    // The UI's onError throwing inside the SDK's catch rejects the loop
-    // without ever aborting the connection. Scoped to this apiBase, like the
-    // fetch script, so another test's stream cannot consume the throw.
-    let thrown = false;
-    settleSemanticDeliveryBuffer.mockImplementation((base: unknown) => {
-      if (base === apiBase && !thrown) {
-        thrown = true;
-        throw new Error('handler failure');
-      }
-    });
-    ensureOrchestrationEventStream(apiBase);
-    await settle();
-    expect(requestsTo(apiBase)).toHaveLength(1);
-    // ...and the dock stops claiming a live feed, loudly.
-    expect(getStreamConnectionState(apiBase).phase).toBe('interrupted');
-    expect(consoleError).toHaveBeenCalledWith(
-      expect.stringContaining('event stream ended unexpectedly'),
-      expect.any(Error),
+    settleSemanticDeliveryBuffer.mockImplementation(
+      (base: unknown, terminal?: boolean) => {
+        if (base === apiBase && terminal === false)
+          throw new Error('Could not settle the reader buffer');
+      },
     );
+    const release = ensureOrchestrationEventStream(apiBase);
+    try {
+      await settle();
+      expect(requestsTo(apiBase)).toHaveLength(1);
+      expect(getStreamConnectionState(apiBase).phase).toBe('interrupted');
+      expect(consoleError).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.any(Error),
+      );
 
-    ensureOrchestrationEventStream(apiBase);
-    await settle();
-    expect(requestsTo(apiBase)).toHaveLength(2);
+      await vi.waitFor(() => expect(requestsTo(apiBase)).toHaveLength(2), {
+        timeout: 3_500,
+      });
+      await settle();
+      expect(applyOrchestrationSnapshot).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ apiBase }),
+      );
+    } finally {
+      settleSemanticDeliveryBuffer.mockReset();
+      release();
+    }
   });
 
   test('a recovery signal inside the floor is deferred to its end, not dropped', async () => {

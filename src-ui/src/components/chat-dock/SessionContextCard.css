@@ -276,10 +276,10 @@
   width: min(320px, calc(100vw - 24px));
   max-height: min(520px, calc(100vh - 24px));
   overflow-y: auto;
-  border: var(--k-border-thin, 1px) solid var(--border-primary);
-  border-radius: var(--radius-lg);
-  background: var(--bg-primary);
-  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
+  background: var(--st-overlay);
+  box-shadow: var(--st-elev-2);
   color: var(--text-primary);
 }
 
@@ -343,11 +343,16 @@
 }
 
 .session-context-card__section {
-  list-style: none;
-  padding: var(--k-space-2);
+  margin: 0;
+  padding-inline: var(--k-space-2);
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
   font-weight: 600;
+}
+
+.session-context-card__section-toggle {
+  inline-size: 100%;
+  min-block-size: var(--touch-target-min, var(--k-space-6));
 }
 
 /* The worktree's state and its one action, on one line. */
@@ -358,19 +363,9 @@
   gap: var(--k-space-2);
 }
 
-/* The folder a person must delete by hand: whole, so it can be selected. */
-.session-context-card__left-behind {
-  margin: var(--k-space-2) 0 0;
-  overflow-wrap: anywhere;
-  font-family: var(--k-font-mono, monospace);
-  font-size: var(--k-text-sm);
-  user-select: all;
-}
-
-/* What a discard of the chat's worktree loses, one line each. */
-.session-context-card__losses {
-  margin: 0;
-  padding-inline-start: var(--k-space-4);
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
+.session-context-card
+  [data-chat-details-section="work"]:not(
+    :has(li, .session-scheduled, .session-context-card__footer)
+  ) {
+  display: none;
 }

@@ -1,0 +1,13 @@
+{
+  "revision": "b14edf6458e4265a71256cac88de135034b5bf8e",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Chat workspace Return setting after its shared Select migration. The catalog target, setting choices and device persistence are the same. The Settings reveal and telemetry disclosure paths still use their existing owners.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the Chat workspace Return setting after its shared Select migration. The catalog target, setting choices and device persistence are the same. The Settings reveal and telemetry disclosure paths still use their existing owners.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Reviewed the Chat workspace Return setting after its shared Select migration. The catalog target, setting choices and device persistence are the same. The Settings reveal and telemetry disclosure paths still use their existing owners.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the Chat workspace Return setting after its shared Select migration. The catalog target, setting choices and device persistence are the same. The Settings reveal and telemetry disclosure paths still use their existing owners.","inputs":["src-ui/src/views/SettingsView.tsx"]}
+  ]
+}
