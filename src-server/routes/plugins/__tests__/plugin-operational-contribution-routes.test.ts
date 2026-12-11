@@ -59,7 +59,7 @@ const admittedCatalog = {
   standingAgentTemplates: [{ pluginId: name, ...template }],
 };
 
-function fixture() {
+function fixture(bootRequested = false) {
   const home = makeTempDir('station-plugin-operational-contributions-');
   const plugins = join(home, 'plugins');
   const logger = createLogger({
@@ -68,7 +68,7 @@ function fixture() {
   const store = new EventStore(join(home, 'events.sqlite'));
   stores.push(store);
   const journal = store.createPackageMcpAdmissionJournal();
-  const recovery = new PluginBrowserRecovery(home, false);
+  const recovery = new PluginBrowserRecovery(home, bootRequested);
   const previews = new FeaturePreviewRegistry(home, logger);
   const service = new PluginOperationalContributions({
     homeDir: home,
@@ -105,6 +105,7 @@ function fixture() {
     home,
     plugins,
     journal,
+    recovery,
     app,
     service,
     asMember: () => {
@@ -275,8 +276,12 @@ test('catalog templates require a loadable installed Agent owned by the plugin',
   expect(await read()).toEqual(triggersOnly);
 });
 
-function chatFixture(channel = 'matrix', channelVersion = 1) {
-  const f = fixture();
+function chatFixture({
+  channel = 'matrix',
+  channelVersion = 1,
+  bootRequested = false,
+} = {}) {
+  const f = fixture(bootRequested);
   const root = join(f.plugins, name);
   writeManifest(root, channelVersion);
   const digest = computePluginContentDigest(f.plugins, name);
@@ -412,7 +417,7 @@ test.each([
 ])(
   'refuses a host adapter for channel $channel with declaration version $version',
   async ({ channel, version }) => {
-    const f = chatFixture(channel, version);
+    const f = chatFixture({ channel, channelVersion: version });
     await f.setPreview(true);
     await grantPermissions(f.home, name, [channelGrant]);
     expect(await f.core.isDisabled(f.app)).toBe(true);
@@ -428,6 +433,95 @@ test.each([
       reason: 'not-connected',
     });
     expect(f.send).not.toHaveBeenCalled();
+  },
+);
+
+test('global safe mode blocks chat adapter admission and delivery', async () => {
+  const f = chatFixture({ bootRequested: true });
+  await f.setPreview(true);
+  await grantPermissions(f.home, name, [channelGrant]);
+  await expect(f.core.bind(f.binding, () => true)).rejects.toThrow(
+    'Invalid channel binding',
+  );
+  await expect(f.core.deliver(f.context, 'Update')).resolves.toBe(false);
+  expect(f.core.deliveryLog()[0].outcome).toEqual({
+    state: 'refused',
+    reason: 'not-connected',
+  });
+  expect(f.send).not.toHaveBeenCalled();
+
+  f.recovery.leaveBootSafeMode();
+  await f.core.bind(f.binding, () => true);
+  await expect(f.core.deliver(f.context, 'Update')).resolves.toBe(true);
+  expect(f.send).toHaveBeenCalledOnce();
+});
+
+test('a legacy grant without a digest blocks chat adapter admission and delivery', async () => {
+  const f = chatFixture();
+  await f.setPreview(true);
+  await grantPermissions(f.home, name, [channelGrant]);
+  await f.core.bind(f.binding, () => true);
+  writeFileSync(
+    pluginGrantsPath(f.home),
+    JSON.stringify({ [name]: [channelGrant] }),
+  );
+  await expect(f.core.bind(f.binding, () => true)).rejects.toThrow(
+    'Invalid channel binding',
+  );
+  await expect(f.core.deliver(f.context, 'Update')).resolves.toBe(false);
+  expect(f.core.deliveryLog()[0].outcome).toEqual({
+    state: 'refused',
+    reason: 'not-connected',
+  });
+  expect(f.send).not.toHaveBeenCalled();
+
+  await grantPermissions(f.home, name, [channelGrant]);
+  await expect(f.core.deliver(f.context, 'Update')).resolves.toBe(true);
+  expect(f.send).toHaveBeenCalledOnce();
+});
+
+test.each([
+  {
+    state: 'plugin is disabled',
+    setAvailable: async (
+      f: ReturnType<typeof chatFixture>,
+      enabled: boolean,
+    ) => {
+      expect((await f.setPluginEnabled(enabled)).status).toBe(200);
+    },
+  },
+  {
+    state: 'preview is off',
+    setAvailable: (f: ReturnType<typeof chatFixture>, enabled: boolean) =>
+      f.setPreview(enabled),
+  },
+])(
+  'an identity link revoked while the $state stays revoked',
+  async ({ setAvailable }) => {
+    const f = chatFixture();
+    const { app, core, link } = f;
+    const isOperator = () => true;
+    const revokedAt = '2026-12-10T01:00:00.000Z';
+    await f.setPreview(true);
+    await grantPermissions(f.home, name, [channelGrant]);
+    await core.links.link(link, isOperator);
+    expect(await core.links.lookup(app, link.externalUserId)).toEqual({
+      state: 'linked',
+      link,
+    });
+
+    await setAvailable(f, false);
+    expect(await core.isDisabled(app)).toBe(true);
+    await expect(
+      core.links.revoke(app, link.externalUserId, revokedAt, isOperator),
+    ).resolves.toBe(true);
+
+    await setAvailable(f, true);
+    expect(await core.isDisabled(app)).toBe(false);
+    expect(await core.links.lookup(app, link.externalUserId)).toEqual({
+      state: 'revoked',
+      link: { ...link, revokedAt },
+    });
   },
 );
 

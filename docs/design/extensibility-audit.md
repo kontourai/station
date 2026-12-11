@@ -136,18 +136,21 @@ identify the package bytes they approved.
 [Runtime composition](../../src-server/runtime/bootstrap/station-runtime.ts)
 accepts trusted host transports with a namespaced adapter ID and reviewed
 package digest. [ChatAppCore](../../src-server/services/chat-apps/chat-app-core.ts)
-verifies the installed package once per operation before opening a write
-transaction. It rechecks the selected installation and consent before committing
-a binding or identity link and before dispatching a message. Delivery also
-checks the kill switch and bound Project or conversation and appends receipts.
-A send already handed to a transport can complete and retain its receipt after
-withdrawal.
+verifies the installed package before opening a write transaction to add a
+binding or identity link or to send a message. It rechecks the selected
+installation and consent before committing those writes or dispatching a message.
+Delivery also checks the kill switch and bound Project or conversation and
+appends receipts. An authorized caller can revoke an existing link for a
+configured adapter even while admission is blocked. A send already handed to a
+transport can complete and retain its receipt after withdrawal.
 
 The preview needs provider-level delivery evidence before promotion. The
 [route and composition tests](../../src-server/routes/plugins/__tests__/plugin-operational-contribution-routes.test.ts)
 cover operator authorization, installed Agent validation, transport registration,
-digest changes, consent withdrawal, preview and recovery disable, kill switches,
-target matching, receipts, and retirement with a retained package tree.
+legacy grants and digest changes, consent withdrawal, preview and recovery
+disable, global safe mode, identity revocation while admission is blocked,
+kill switches, target matching, receipts, and retirement with a retained package
+tree.
 
 ## Ops Cockpit implementation order
 

@@ -92,17 +92,14 @@ export class ChatIdentityLinks {
   ): Promise<boolean> {
     if (!Number.isFinite(Date.parse(revokedAt)))
       throw new Error('Invalid revocation time');
-    const admission = await this.adapters.admit(app);
-    if (!admission?.isCurrent()) return false;
-    return this.store.transaction(
-      (db) => {
-        const current = this.lookupIn(db, app, externalUserId);
-        if (current.state === 'unlinked') return false;
-        if (current.state === 'revoked') return true;
-        this.appendIn(db, { ...current.link, revokedAt });
-        return true;
-      },
-      () => beforeCommit() && admission.isCurrent(),
-    );
+    // Revocation must remain available when an adapter cannot be admitted.
+    if (!this.adapters.isConfigured(app)) return false;
+    return this.store.transaction((db) => {
+      const current = this.lookupIn(db, app, externalUserId);
+      if (current.state === 'unlinked') return false;
+      if (current.state === 'revoked') return true;
+      this.appendIn(db, { ...current.link, revokedAt });
+      return true;
+    }, beforeCommit);
   }
 }

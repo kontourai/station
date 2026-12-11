@@ -2167,10 +2167,12 @@ ID `<pluginId>:<channelId>`, and the reviewed package digest. The preview
 exposes channel binding, identity linking, and kill switches through host
 composition only. Operator UI and routes for those controls are still pending.
 Station checks the installed declaration, grant, channel binding, and kill
-switch before delivery. Preview disable, plugin recovery disable,
-grant withdrawal, or removal blocks subsequent sends and catalog reads of
-that contribution. A send already handed to the transport can finish and
-record its result. See the [extensibility audit](../design/extensibility-audit.md#operational-contributions-and-consent).
+switch before delivery. Turning off the preview, starting in safe mode,
+disabling the plugin in recovery, withdrawing consent, or removing the plugin
+blocks new sends and catalog discovery for that plugin. The host can still
+revoke existing identity links for configured adapters. A send already handed
+to the transport can finish and record its result.
+See the [extensibility audit](../design/extensibility-audit.md#operational-contributions-and-consent).
 
 ## Agent Config (agent.json)
 
