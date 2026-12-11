@@ -24,6 +24,17 @@ const scope = {
 } satisfies ApiRequestScope & { isCurrent: () => boolean };
 const onOpen = vi.fn();
 const onOpenModel = vi.fn();
+const textDiff = [
+  'diff --git a/a.ts b/a.ts',
+  '--- a/a.ts',
+  '+++ b/a.ts',
+  '@@ -1 +1,2 @@',
+  '-before',
+  '+after',
+  '+added',
+].join('\n');
+let checkoutDiff: string | undefined;
+
 const goal: SessionGoalRead = {
   state: 'available',
   capability: {
@@ -128,15 +139,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     data:
       location?.projectSlug === 'station' &&
       location.workingDir === '/repo/station'
-        ? [
-            'diff --git a/a.ts b/a.ts',
-            '--- a/a.ts',
-            '+++ b/a.ts',
-            '@@ -1 +1,2 @@',
-            '-before',
-            '+after',
-            '+added',
-          ].join('\n')
+        ? checkoutDiff
         : undefined,
   }),
   useConversationUsageTreeQuery: () => ({
@@ -213,10 +216,12 @@ function Panel({
   conversationId,
   provider,
   inProject,
+  changes,
 }: {
   conversationId: string;
   provider: 'claude' | 'codex';
   inProject: boolean;
+  changes: string[];
 }) {
   const [tab, setTab] = useState<ChatInspectorTab>('details');
   const [patch, setPatch] = useState<ChatTurnPatchTarget>();
@@ -278,9 +283,9 @@ function Panel({
           gitStatus: {
             isRepo: true,
             branch: 'release',
-            changes: ['a.ts', 'b.ts'],
+            changes,
             staged: 0,
-            unstaged: 2,
+            unstaged: changes.length,
             untracked: 0,
             lastCommit: null,
             ahead: 0,
@@ -301,6 +306,7 @@ function mount(
   conversationId = 'conv',
   provider: 'claude' | 'codex' = 'codex',
   inProject = false,
+  changes = ['a.ts', 'b.ts'],
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -311,6 +317,7 @@ function mount(
         conversationId={conversationId}
         provider={provider}
         inProject={inProject}
+        changes={changes}
       />
     </QueryClientProvider>,
   );
@@ -318,6 +325,7 @@ function mount(
 
 beforeEach(() => {
   localStorage.clear();
+  checkoutDiff = textDiff;
   setShowEstimatedCosts(true);
   vi.clearAllMocks();
 });
@@ -371,7 +379,7 @@ test('Details shows the active execution, lineage, child-inclusive usage, provid
   expect(checks.getByText(/2 files \+59 −3/)).toBeTruthy();
   expect(
     checks
-      .getByRole('link', { name: 'Open pull request' })
+      .getByRole('link', { name: 'Open pull request #57' })
       .getAttribute('href'),
   ).toBe('https://github.com/org/project/pull/57');
 });
@@ -459,9 +467,33 @@ test('Setup shows the engine-reported Codex goal and token budget', () => {
   expect(setup.getByText('Same for every Codex chat.')).toBeTruthy();
   expect(setup.getByText('Budget reached')).toBeTruthy();
   expect(setup.getByText('Ship the release')).toBeTruthy();
-  expect(setup.getByText('Codex enforces the budget.')).toBeTruthy();
+  expect(setup.getByText('The engine enforces the budget.')).toBeTruthy();
   const budget = setup.getByRole('meter', { name: 'Token budget' });
   expect(budget.getAttribute('value')).toBe('64000');
   expect(budget.getAttribute('max')).toBe('200000');
   expect(setup.queryByRole('button', { name: 'Resume goal' })).toBeNull();
+});
+
+test.each([
+  ['the diff is unavailable', undefined],
+  [
+    'the diff contains only a rename',
+    [
+      'diff --git a/old.ts b/new.ts',
+      'similarity index 100%',
+      'rename from old.ts',
+      'rename to new.ts',
+    ].join('\n'),
+  ],
+] as const)('Details omits line totals when %s', (_reason, diff) => {
+  checkoutDiff = diff;
+  mount('conv', 'codex', true, ['new.ts']);
+  const running = within(screen.getByRole('region', { name: 'Now running' }));
+  expect(running.getByRole('button', { name: '1 changed file' })).toBeTruthy();
+});
+
+test('the Changes tab has no count when the checkout is clean', () => {
+  mount('conv', 'codex', true, []);
+  const tabs = within(screen.getByRole('tablist', { name: 'Chat inspector' }));
+  expect(tabs.getByRole('tab', { name: /^Changes$/ })).toBeTruthy();
 });

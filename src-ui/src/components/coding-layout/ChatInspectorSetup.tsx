@@ -1,3 +1,4 @@
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import { useState } from 'react';
 import { Button } from '../Button';
 import { SessionGoalControl } from '../chat/SessionGoalControl';
@@ -21,12 +22,9 @@ export function ChatInspectorSetup({
   const directory = details.workspace?.directory;
   const git = details.gitStatus;
   const provider = data.provider ?? data.engine;
-  const accountAudience =
-    provider === 'claude'
-      ? 'Claude Code'
-      : provider === 'codex'
-        ? 'Codex'
-        : undefined;
+  const accountAudience = provider
+    ? (engineDisplayLabel(provider) ?? data.engine)
+    : undefined;
   const account = (label?: string) => (
     <dl className="chat-inspector__facts">
       <div>
@@ -144,7 +142,7 @@ export function ChatInspectorSetup({
         (provider === 'codex' || provider === 'muse') && (
           <SessionGoalControl
             sessionId={configuration.goalSessionId}
-            inspectorProvider={provider}
+            inInspector
           />
         )}
       <section>

@@ -190,7 +190,7 @@ function Checks({ conversationId }: { conversationId?: string }) {
         const url = status?.url;
         return (
           <li key={linkKey(link)}>
-            {linkedPullRequestDescription(link)}
+            <span>{linkedPullRequestDescription(link)}</span>
             {status?.changedFiles !== undefined &&
               status.additions !== undefined &&
               status.deletions !== undefined && (
@@ -201,9 +201,12 @@ function Checks({ conversationId }: { conversationId?: string }) {
                 </span>
               )}
             {url && /^https?:\/\//i.test(url) && (
-              <a href={url} target="_blank" rel="noreferrer">
-                Open pull request
-              </a>
+              <>
+                {' · '}
+                <a href={url} target="_blank" rel="noreferrer">
+                  Open pull request #{link.ref}
+                </a>
+              </>
             )}
           </li>
         );

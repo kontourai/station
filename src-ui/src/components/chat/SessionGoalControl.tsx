@@ -42,10 +42,10 @@ const goalStatusLabel = {
 
 export function SessionGoalControl({
   sessionId,
-  inspectorProvider,
+  inInspector,
 }: {
   sessionId: string;
-  inspectorProvider?: 'codex' | 'muse';
+  inInspector?: boolean;
 }) {
   const flags = useSurfaceVisibilityFlags();
   const scope = useHostRequestAuthorityScope();
@@ -55,7 +55,7 @@ export function SessionGoalControl({
       key={`${scope.apiBase}:${scope.authorityKey}:${sessionId}`}
       sessionId={sessionId}
       scope={scope}
-      inspectorProvider={inspectorProvider}
+      inInspector={inInspector}
     />
   );
 }
@@ -63,10 +63,10 @@ export function SessionGoalControl({
 function GoalSurface({
   sessionId,
   scope,
-  inspectorProvider,
+  inInspector,
 }: {
   sessionId: string;
-  inspectorProvider?: 'codex' | 'muse';
+  inInspector?: boolean;
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 }) {
   const query = useSessionGoalQuery(sessionId, scope);
@@ -105,7 +105,7 @@ function GoalSurface({
   const tokenBudget = goal?.tokenBudget;
   const tokensUsed = goal?.tokensUsed;
   const showBudget =
-    inspectorProvider === 'codex' &&
+    inInspector &&
     data?.state === 'available' &&
     data.capability.implementation === 'engine' &&
     data.capability.tokenBudget === 'enforced-by-implementation' &&
@@ -136,13 +136,13 @@ function GoalSurface({
       ) : data?.state === 'available' ? (
         <>
           <p>
-            {!inspectorProvider &&
+            {!inInspector &&
               (data.capability.implementation === 'engine'
                 ? 'Engine-owned · '
                 : 'Station-owned · ')}
             <StatusChip>
               {data.goal
-                ? inspectorProvider
+                ? inInspector
                   ? goalStatusLabel[data.goal.status]
                   : data.goal.status
                 : 'No goal'}
@@ -162,14 +162,14 @@ function GoalSurface({
                     value={tokensUsed}
                     max={tokenBudget}
                   />
-                  <div>Codex enforces the budget.</div>
+                  <div>The engine enforces the budget.</div>
                 </div>
               ) : (
                 goalUsage(data.goal) && <p>{goalUsage(data.goal)}</p>
               )}
             </>
           )}
-          {!inspectorProvider && data.capability.operations.includes('set') && (
+          {!inInspector && data.capability.operations.includes('set') && (
             <p>
               Save a paused objective. Automatic goal execution is not available
               in Station yet.

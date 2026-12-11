@@ -285,6 +285,11 @@ export function ChatInspectorPanel({
                   id={tabPanelElementId(detailTabId, detail)}
                   role="tabpanel"
                   aria-labelledby={tabElementId(detailTabId, detail)}
+                  className={
+                    detail === 'usage'
+                      ? 'chat-inspector__panel--usage'
+                      : undefined
+                  }
                   hidden={tab !== detail}
                 >
                   {tab === detail && renderPanel(detail)}
