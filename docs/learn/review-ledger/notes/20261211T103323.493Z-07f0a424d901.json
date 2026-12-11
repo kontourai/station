@@ -1,0 +1,91 @@
+{
+  "revision": "d25634ffa959138505bae4196fed6e5df6533f66",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Reviewed shell composition after merging main. Main owns the grouped lazy Station launch checks. Home recovery remains a separate lazy source. Warning readers receive existing preview visibility and the pane routes receive a display name from the already-held Project list. Route selection, placement, developer navigation, and delivery subscriptions keep their existing owners.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Reviewed shell composition after merging main. Main owns the grouped lazy Station launch checks. Home recovery remains a separate lazy source. Warning readers receive existing preview visibility and the pane routes receive a display name from the already-held Project list. Route selection, placement, developer navigation, and delivery subscriptions keep their existing owners.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed shell composition after merging main. Main owns the grouped lazy Station launch checks. Home recovery remains a separate lazy source. Warning readers receive existing preview visibility and the pane routes receive a display name from the already-held Project list. Route selection, placement, developer navigation, and delivery subscriptions keep their existing owners.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed shell composition after merging main. Main owns the grouped lazy Station launch checks. Home recovery remains a separate lazy source. Warning readers receive existing preview visibility and the pane routes receive a display name from the already-held Project list. Route selection, placement, developer navigation, and delivery subscriptions keep their existing owners.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed route dispatch for Project layouts and pane detail. It forwards an already-held Project name for warning labels without changing destination admission, navigation, or outlet behavior.","inputs":["src-ui/src/app-shell/AppViewContent.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the recovery projection and actionable warning. Manual stops keep their Resume control available. Armed warning preferences are scoped to the existing device namespace; no change to admission or recovery execution.","inputs":["src-ui/src/components/chat-dock/UsageLimitBanner.tsx"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Reviewed the recovery projection and actionable warning. Manual stops keep their Resume control available. Armed warning preferences are scoped to the existing device namespace; no change to admission or recovery execution.","inputs":["src-ui/src/components/chat-dock/UsageLimitBanner.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the recovery projection and actionable warning. Manual stops keep their Resume control available. Armed warning preferences are scoped to the existing device namespace; no change to admission or recovery execution.","inputs":["src-ui/src/components/chat-dock/UsageLimitBanner.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed owner Project details, task and pane call sites. Existing display names identify the warning rows; Project selection, pane placement, task actions and the captured walkthrough scenes retain their behavior. Captures were not regenerated.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed owner Project details, task and pane call sites. Existing display names identify the warning rows; Project selection, pane placement, task actions and the captured walkthrough scenes retain their behavior. Captures were not regenerated.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Reviewed owner Project details, task and pane call sites. Existing display names identify the warning rows; Project selection, pane placement, task actions and the captured walkthrough scenes retain their behavior. Captures were not regenerated.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Reviewed owner Project details, task and pane call sites. Existing display names identify the warning rows; Project selection, pane placement, task actions and the captured walkthrough scenes retain their behavior. Captures were not regenerated.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Reviewed owner Project details, task and pane call sites. Existing display names identify the warning rows; Project selection, pane placement, task actions and the captured walkthrough scenes retain their behavior. Captures were not regenerated.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed owner Project details, task and pane call sites. Existing display names identify the warning rows; Project selection, pane placement, task actions and the captured walkthrough scenes retain their behavior. Captures were not regenerated.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed owner Project details, task and pane call sites. Existing display names identify the warning rows; Project selection, pane placement, task actions and the captured walkthrough scenes retain their behavior. Captures were not regenerated.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed owner Project details, task and pane call sites. Existing display names identify the warning rows; Project selection, pane placement, task actions and the captured walkthrough scenes retain their behavior. Captures were not regenerated.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed the preview-enabled blocking failure cases and the paired preview modes for transient live updates. Station details preserves recovery controls and stays quiet during stream reconnect.","inputs":["src-ui/src/__tests__/ConnectionBannerSource.test.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed direct pane route and retained catalog policy. Project names label warning settings only; Station authority, pane routing, matching and host admission remain as documented.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed direct pane route and retained catalog policy. Project names label warning settings only; Station authority, pane routing, matching and host admission remain as documented.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed direct pane route and retained catalog policy. Project names label warning settings only; Station authority, pane routing, matching and host admission remain as documented.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Reviewed direct pane route and retained catalog policy. Project names label warning settings only; Station authority, pane routing, matching and host admission remain as documented.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Reviewed direct pane route and retained catalog policy. Project names label warning settings only; Station authority, pane routing, matching and host admission remain as documented.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Reviewed direct pane route and retained catalog policy. Project names label warning settings only; Station authority, pane routing, matching and host admission remain as documented.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed direct pane route and retained catalog policy. Project names label warning settings only; Station authority, pane routing, matching and host admission remain as documented.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Reviewed direct pane route and retained catalog policy. Project names label warning settings only; Station authority, pane routing, matching and host admission remain as documented.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/workspace-pane-authoring.md","note":"Reviewed direct pane route and retained catalog policy. Project names label warning settings only; Station authority, pane routing, matching and host admission remain as documented.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed direct pane route and retained catalog policy. Project names label warning settings only; Station authority, pane routing, matching and host admission remain as documented.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed layout pane catalog names and placement. The route passes the already-held Project name for the warning label; selection, layout admission and navigation retain their documented paths.","inputs":["src-ui/src/app-shell/ProjectLayoutRenderer.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed layout pane catalog names and placement. The route passes the already-held Project name for the warning label; selection, layout admission and navigation retain their documented paths.","inputs":["src-ui/src/app-shell/ProjectLayoutRenderer.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed retained list and failure recovery through the sidebar caller. The warning adapter remains mounted after a successful refresh to retire its Settings entry; routes and sidebar focus controls keep their existing behavior.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"Reviewed retained list and failure recovery through the sidebar caller. The warning adapter remains mounted after a successful refresh to retire its Settings entry; routes and sidebar focus controls keep their existing behavior.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Reviewed retained list and failure recovery through the sidebar caller. The warning adapter remains mounted after a successful refresh to retire its Settings entry; routes and sidebar focus controls keep their existing behavior.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Reviewed retained list and failure recovery through the sidebar caller. The warning adapter remains mounted after a successful refresh to retire its Settings entry; routes and sidebar focus controls keep their existing behavior.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed retained list and failure recovery through the sidebar caller. The warning adapter remains mounted after a successful refresh to retire its Settings entry; routes and sidebar focus controls keep their existing behavior.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"examples/custom-branding/README.md","note":"Reviewed retained list and failure recovery through the sidebar caller. The warning adapter remains mounted after a successful refresh to retire its Settings entry; routes and sidebar focus controls keep their existing behavior.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed retained Apps refresh and the persisted warning lifecycle. App list reads, installation, placement and keyboard behavior are unchanged.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed retained Apps refresh and the persisted warning lifecycle. App list reads, installation, placement and keyboard behavior are unchanged.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed retained Apps refresh and the persisted warning lifecycle. App list reads, installation, placement and keyboard behavior are unchanged.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed the real Projects sidebar fixture through retained error, hiding, and recovery. The current query shape keeps its data on successful refresh.","inputs":["src-ui/src/__tests__/ProjectSidebar.test.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed retained Project Tasks warning and its name. The shared state primitive stays independent of persistence. Task operations and starter-work routes retain their existing behavior.","inputs":["src-ui/src/views/project-page/ProjectTasksSection.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed job-specific retained run history and retry behavior. The existing job display label identifies the Settings row. No API or run operation changed.","inputs":["src-ui/src/components/scheduler/JobDetail.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed Home action list and retained-refresh warning placement. The warning uses the notification adapter; recent-work selection and navigation retain their documented paths.","inputs":["src-ui/src/components/home/HomeActionSection.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed the real Apps sidebar fixture through retained error, hiding, and recovery. The existing App row remains usable and successful refresh clears Settings.","inputs":["src-ui/src/__tests__/ProjectSidebarBoards.test.tsx"]}
+  ]
+}
