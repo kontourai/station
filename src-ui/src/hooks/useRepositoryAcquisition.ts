@@ -17,7 +17,7 @@ import {
   readNewProjectClone,
   removeNewProjectClone,
   writeNewProjectClone,
-} from '../lib/project-onboarding-recovery';
+} from '../lib/project-clone-recovery';
 import { userFacingErrorMessage } from '../utils/errorText';
 
 type HostScope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;

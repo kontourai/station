@@ -13,9 +13,9 @@ import {
 } from '@kontourai/station-connect';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { openingConversationLabel } from '../../../lib/notification-open-runtime';
 import {
   getNotificationOpenNotice,
+  openingConversationLabel,
   requestNotificationOpen,
   setNotificationOpenNotice,
 } from '../../../lib/notificationStationOpen';
@@ -24,6 +24,7 @@ const opened: { chat: string | undefined; station: string | undefined }[] = [];
 let store: ConnectionStore;
 
 vi.mock('../../../contexts/NavigationContext', () => ({
+  navigationStore: { getHistoryIndex: () => 0 },
   useNavigationActions: () => ({
     navigate: (_pathname: string, params: Record<string, string>) =>
       opened.push({ chat: params.chat, station: store.getActive()?.name }),

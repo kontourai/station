@@ -1,4 +1,3 @@
-import { Spinner } from '@kontourai/ui/react';
 import './StatusGlyph.css';
 import type { SessionStateLabel } from '../../utils/session-state';
 
@@ -50,34 +49,12 @@ export function statusGlyphPresentation(
   return STATUS_GLYPH_BY_STATE[state];
 }
 
-const setupStatus = {
-  done: STATUS_GLYPH_BY_STATE.Completed,
-  waiting: { ...STATUS_GLYPH_BY_STATE.Ready, ariaLabel: 'Not started' },
-  failed: { ...STATUS_GLYPH_BY_STATE.Failed, ariaLabel: "Didn't finish" },
-  unknown: { ...STATUS_GLYPH_BY_STATE.Draft, ariaLabel: 'Not confirmed' },
-} as const;
-
-export type SetupStepStatus = keyof typeof setupStatus | 'running';
-
-export function setupStepStatusLabel(step: SetupStepStatus): string {
-  return step === 'running' ? 'In progress' : setupStatus[step].ariaLabel;
-}
-
-export function StatusGlyph(
-  props: { state: SessionStateLabel } | { step: SetupStepStatus },
-) {
-  let presentation: StatusGlyphPresentation;
-  if ('step' in props) {
-    if (props.step === 'running')
-      return <Spinner size={16} label={setupStepStatusLabel(props.step)} />;
-    presentation = setupStatus[props.step];
-  } else {
-    presentation = statusGlyphPresentation(props.state);
-  }
+export function StatusGlyph({ state }: { state: SessionStateLabel }) {
+  const presentation = statusGlyphPresentation(state);
   return (
     <span
       className={`status-glyph status-glyph--${presentation.color}`}
-      data-lifecycle-state={'state' in props ? props.state : undefined}
+      data-lifecycle-state={state}
       role="img"
       aria-label={presentation.ariaLabel}
     >

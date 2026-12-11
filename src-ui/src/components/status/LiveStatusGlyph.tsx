@@ -1,3 +1,4 @@
+import { Spinner } from '@kontourai/ui/react';
 import {
   CheckGlyph,
   CloseGlyph,
@@ -85,4 +86,9 @@ export function trackPageVisibilityForStatusMotion() {
   };
   document.addEventListener('visibilitychange', sync);
   sync();
+}
+
+/** The Kit spinner used by short setup steps and connection notices. */
+export function StatusSpinner({ label }: { label: string }) {
+  return <Spinner size={16} label={label} />;
 }

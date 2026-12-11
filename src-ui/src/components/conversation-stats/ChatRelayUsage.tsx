@@ -1,8 +1,10 @@
 import { useConnections } from '@kontourai/station-connect';
 import { isNotificationStationId } from '@kontourai/station-contracts/notification';
 import type { StationConnection } from '../../connections/station-connection';
-import { resolveNotificationStation } from '../../lib/notification-open-runtime';
-import { requestNotificationOpen } from '../../lib/notificationStationOpen';
+import {
+  requestNotificationOpen,
+  resolveNotificationStation,
+} from '../../lib/notificationStationOpen';
 import { usagePathForChat } from '../../slashCommands/usage';
 import { Button } from '../Button';
 

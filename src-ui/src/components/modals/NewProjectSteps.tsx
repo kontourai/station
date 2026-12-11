@@ -1,10 +1,35 @@
 import { useEffect, useState } from 'react';
 import { ErrorState } from '../state';
-import {
-  type SetupStepStatus,
-  StatusGlyph,
-  setupStepStatusLabel,
-} from '../status/StatusGlyph';
+import { StatusSpinner } from '../status/LiveStatusGlyph';
+import '../status/StatusGlyph.css';
+
+const setupStatus = {
+  done: { glyph: '✓', color: 'success', ariaLabel: 'Done' },
+  waiting: { glyph: '○', color: 'muted', ariaLabel: 'Not started' },
+  failed: { glyph: '×', color: 'danger', ariaLabel: "Didn't finish" },
+  unknown: { glyph: '◇', color: 'muted', ariaLabel: 'Not confirmed' },
+} as const;
+type SetupStepStatus = keyof typeof setupStatus | 'running';
+
+function setupStepStatusLabel(step: SetupStepStatus): string {
+  return step === 'running' ? 'In progress' : setupStatus[step].ariaLabel;
+}
+
+function SetupGlyph({ step }: { step: SetupStepStatus }) {
+  if (step === 'running') {
+    return <StatusSpinner label={setupStepStatusLabel(step)} />;
+  }
+  const presentation = setupStatus[step];
+  return (
+    <span
+      className={`status-glyph status-glyph--${presentation.color}`}
+      role="img"
+      aria-label={presentation.ariaLabel}
+    >
+      {presentation.glyph}
+    </span>
+  );
+}
 
 const steps = [
   { key: 'check', label: 'Check the repository' },
@@ -63,7 +88,7 @@ export function NewProjectSteps({
               data-state={status}
             >
               <div className="new-project-steps__row">
-                <StatusGlyph step={status} />
+                <SetupGlyph step={status} />
                 <span>{label}</span>
                 {status === 'running' && key === 'clone' && startedAt && (
                   <CloneElapsed startedAt={startedAt} />

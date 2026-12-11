@@ -2,13 +2,11 @@ import { fetchConversationById } from '@kontourai/station-sdk';
 import { useEffect, useRef, useState } from 'react';
 import type { OpenConversationOptions } from '../../hooks/useChatDockActions';
 import {
+  getNotificationOpenNotice,
   isNotificationChat,
   markNotificationChat,
-  takeNotificationChat,
-} from '../../lib/notification-open-runtime';
-import {
-  getNotificationOpenNotice,
   setNotificationOpenNotice,
+  takeNotificationChat,
 } from '../../lib/notificationStationOpen';
 import { type ChatSession } from '../../types';
 

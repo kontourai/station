@@ -21,7 +21,6 @@
 import { useEffect } from 'react';
 import { useNavigationActions } from '../contexts/NavigationContext';
 import { OPEN_CONNECTIONS_MODAL_EVENT } from '../lib/connectionModalEvents';
-import { subscribeToNotificationOpen } from '../lib/notificationOpen';
 import { requestNotificationOpen } from '../lib/notificationStationOpen';
 import { subscribeToTrayNavigation } from '../lib/trayNavigation';
 import { isMainDesktopWindow } from '../platform/native/mainWindow';
@@ -64,13 +63,24 @@ function NotificationOpenListener() {
     profile.isDesktop &&
     !profile.isMobile &&
     isMainDesktopWindow();
-  useEffect(
-    () =>
-      enabled
-        ? subscribeToNotificationOpen(requestNotificationOpen)
-        : undefined,
-    [enabled],
-  );
+  useEffect(() => {
+    if (!enabled) return;
+    let active = true;
+    let stopListening: (() => void) | undefined;
+    void import('../lib/notificationOpen')
+      .then(({ subscribeToNotificationOpen }) => {
+        if (active) {
+          stopListening = subscribeToNotificationOpen(requestNotificationOpen);
+        }
+      })
+      .catch(() => {
+        // The desktop event bridge is optional in a browser renderer.
+      });
+    return () => {
+      active = false;
+      stopListening?.();
+    };
+  }, [enabled]);
   return null;
 }
 

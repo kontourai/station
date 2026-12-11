@@ -20,25 +20,12 @@
  * outside the app is ever opened.
  */
 
-import { notificationLinkRequest } from './notification-open-runtime';
-import { type NotificationOpenRequest } from './notificationStationOpen';
+import {
+  type NotificationOpenRequest,
+  notificationLinkRequest,
+} from './notificationStationOpen';
 
 export const NOTIFICATION_OPEN_EVENT = 'station://notification-open';
-
-export interface NotificationOpenTarget {
-  pathname: string;
-  params: Record<string, string>;
-}
-
-/** An in-app link as a navigation target (`notificationLinkRequest`). */
-export function notificationOpenTarget(
-  link: unknown,
-): NotificationOpenTarget | null {
-  const request = notificationLinkRequest(link);
-  return request
-    ? { pathname: request.pathname, params: request.params }
-    : null;
-}
 
 export interface NotificationOpenDeps {
   listen(event: string, handler: () => void): Promise<() => void>;

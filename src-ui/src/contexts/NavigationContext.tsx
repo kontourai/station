@@ -308,3 +308,28 @@ export function useNavigationActions(): NavigationActions {
 export function useNavigationOptional() {
   return useContext(NavigationContext);
 }
+
+/**
+ * Whether a click on an `<a>` is the plain left-click whose default navigation
+ * we are allowed to replace. A modified click is the browser's own "open in a
+ * new tab/window/download" gesture: intercepting it would both break that
+ * gesture and record an acknowledgement for a row the user never left, so
+ * those clicks fall through to the anchor's untouched default.
+ */
+export function isPlainLeftClick(event: {
+  button: number;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+  defaultPrevented: boolean;
+}): boolean {
+  return (
+    !event.defaultPrevented &&
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
+  );
+}

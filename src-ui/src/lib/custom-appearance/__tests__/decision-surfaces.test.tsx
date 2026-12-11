@@ -3,8 +3,8 @@
 import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, describe, expect, test } from 'vitest';
-import { DecisionButtons } from '../../../components/chat/InputRequestDecision';
 import { InputRequestUrlCard } from '../../../components/chat/InputRequestUrlCard';
+import { DecisionButtons } from '../../../components/chat/message-bubble/MessageContent';
 import { PermissionRequestModal } from '../../../components/modals/PermissionRequestModal';
 import { ProposedChangeDetail } from '../../../components/review/ProposedChangeDetail';
 import {

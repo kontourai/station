@@ -39,6 +39,8 @@ import { DialogHistoryHostBoundary } from './components/DialogHistoryHost';
 import { Header } from './components/header/Header';
 import { LazyBoundary } from './components/LazyBoundary';
 import { NativeContextMenuGuard } from './components/NativeContextMenuGuard';
+import { ConnectionBannerSource } from './components/notifications/ConnectionBannerSource';
+import { HomeRecoveryBannerSource } from './components/notifications/HomeRecoveryBannerSource';
 import {
   SetupReturnNotice,
   StationDetailsHost,
@@ -100,9 +102,6 @@ const loadShortcutsCheatsheet = () =>
  * gzip bytes of chunk-registration metadata, far more than the feature's own
  * eager bytes. See `DeferredAppOverlays`.
  */
-const loadStationBannerSources = () =>
-  import('./components/notifications/StationBannerSources');
-
 const loadHomeRouteHostFailure = () =>
   import('./app-shell/HomeRouteHostFailure');
 
@@ -830,15 +829,8 @@ function App({
                       onNavigate={navigateToView}
                     />
                   )}
-                  <LazyBoundary
-                    load={loadStationBannerSources}
-                    componentProps={{}}
-                    pending={null}
-                    surface={{
-                      id: 'station-status-banners',
-                      label: 'Station status',
-                    }}
-                  />
+                  <ConnectionBannerSource />
+                  <HomeRecoveryBannerSource />
                   {stationRoutes && (
                     <LazyBoundary
                       load={loadStationRouteLearning}

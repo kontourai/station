@@ -1,6 +1,14 @@
 import { OPENED_NOTIFICATION_QUERY_PARAM } from '@kontourai/station-contracts/notification';
 import { navigationStore } from '../../contexts/NavigationContext';
 
+export const NOTIFICATION_READ_INPUT_EVENTS = [
+  'pointerdown',
+  'pointermove',
+  'keydown',
+  'wheel',
+  'touchstart',
+] as const;
+
 /**
  * Opening an OS alert reads its record. A Web Push tap loads the alert's
  * link (the service worker navigates or opens a tab), and a desktop alert

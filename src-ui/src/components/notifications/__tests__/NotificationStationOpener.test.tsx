@@ -66,6 +66,7 @@ vi.mock('@kontourai/station-connect', () => ({
   }),
 }));
 vi.mock('../../../contexts/NavigationContext', () => ({
+  navigationStore: { getHistoryIndex: () => 0 },
   useNavigationActions: () => ({ navigate }),
 }));
 

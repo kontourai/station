@@ -6,11 +6,11 @@ import { useId, useSyncExternalStore } from 'react';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
+import { UnconfirmedDeliveryFlag } from '../../hooks/useMessageDeliveryState';
 import { useOutboundQueueSnapshot } from '../../hooks/useOutboundQueueSnapshot';
 import { recheckOutboundTurn } from '../../lib/deliveryLookup';
 import { rowBelongsToStation } from '../../lib/outboundQueue';
 import { notificationSessionTitle } from '../../utils/notifications';
-import { UnconfirmedDeliveryFlag } from '../inbox-row/UnconfirmedDeliveryFlag';
 
 export function InboxDeliveryFlag({
   notification,

@@ -1,26 +1,27 @@
+import { openConnectionsModal } from '../../lib/connectionModalEvents';
+import { ActionRow } from '../ActionRow';
+import { Button } from '../Button';
+import { ErrorState } from '../state';
+import { StatusSpinner } from '../status/LiveStatusGlyph';
+import './NotificationStationOpener.css';
+
 import { useConnections } from '@kontourai/station-connect';
-import { Spinner } from '@kontourai/ui/react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
-import { useNavigationActions } from '../../contexts/NavigationContext';
-import { toastStore } from '../../contexts/ToastContext';
-import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import {
-  notificationLinkRequest,
-  openNotificationTarget,
-} from '../../lib/notification-open-runtime';
+  navigationStore,
+  useNavigationActions,
+} from '../../contexts/NavigationContext';
+import { toastStore } from '../../contexts/ToastContext';
 import {
   getNotificationOpenNotice,
   installNotificationOpener,
   type NotificationOpenNotice,
+  notificationLinkRequest,
   requestNotificationOpen,
   setNotificationOpenNotice,
   subscribeToNotificationOpenNotice,
 } from '../../lib/notificationStationOpen';
-import { ActionRow } from '../ActionRow';
-import { Button } from '../Button';
-import { ErrorState } from '../state';
-import './NotificationStationOpener.css';
 
 /**
  * How long a tap waits for the active Station's verified id before it is
@@ -104,28 +105,43 @@ export function NotificationStationOpener() {
     status === 'unavailable' ||
     waitedForIdentity;
 
-  useEffect(
-    () =>
-      identitySettled
-        ? installNotificationOpener((request) => {
-            void openNotificationTarget(request, {
-              connections: () => latest.current.connections,
-              active: () => latest.current.activeConnection,
-              activeEnvironmentId: () => latest.current.activeEnvironmentId,
-              setActiveConnection: (id) =>
-                latest.current.setActiveConnection(id),
-              // The provider's one live read of the active connection: a
-              // render's `activeConnection` can lag a selection that has
-              // just committed (or been overtaken).
-              committedActiveId: () =>
-                latest.current.captureCredentialEvidence()?.connectionId ??
-                null,
-              navigate: (pathname, params) => navigate(pathname, params),
+  useEffect(() => {
+    if (!identitySettled) return;
+    let generation = 0;
+    const stop = installNotificationOpener((request) => {
+      const opening = ++generation;
+      const position = navigationStore.getHistoryIndex();
+      const isCurrent = () =>
+        opening === generation &&
+        navigationStore.getHistoryIndex() === position;
+      void import('../../lib/notification-open-runtime').then(
+        ({ openNotificationTarget }) => {
+          if (!isCurrent()) return;
+          return openNotificationTarget(request, {
+            connections: () => latest.current.connections,
+            active: () => latest.current.activeConnection,
+            activeEnvironmentId: () => latest.current.activeEnvironmentId,
+            setActiveConnection: (id) => latest.current.setActiveConnection(id),
+            committedActiveId: () =>
+              latest.current.captureCredentialEvidence()?.connectionId ?? null,
+            navigate,
+          });
+        },
+        () => {
+          if (isCurrent()) {
+            toastStore.upsert({
+              message: "Couldn't open the notification",
+              tone: 'error',
             });
-          })
-        : undefined,
-    [identitySettled, navigate],
-  );
+          }
+        },
+      );
+    });
+    return () => {
+      generation += 1;
+      stop();
+    };
+  }, [identitySettled, navigate]);
 
   useEffect(() => {
     const worker =
@@ -177,8 +193,7 @@ function NotificationOpenNoticeView({
     return (
       // The spinner is the one live status; the line repeats it visibly.
       <div className="notification-station-notice notification-station-notice--pending">
-        <Spinner
-          size={16}
+        <StatusSpinner
           label={`Opening conversation on ${notice.stationName}`}
         />
         <p className="notification-station-notice__line" aria-hidden="true">

@@ -74,9 +74,12 @@ import {
   deviceAccessProposalId,
   isDeviceAccessProposalCall,
 } from './device-access-proposal-result';
-import { DecisionActionRow, DecisionButtons } from './InputRequestDecision';
 import { LoadFullContent } from './LoadFullContent';
 import { transcriptMcpToolRef } from './mcp-app-tool-ref';
+import {
+  DecisionActionRow,
+  DecisionButtons,
+} from './message-bubble/MessageContent';
 import {
   RequestSheet,
   RequestSheetTrigger,

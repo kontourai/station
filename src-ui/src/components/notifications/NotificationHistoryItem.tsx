@@ -13,7 +13,7 @@ import {
   agentAttributionLabel,
   notificationOpenTarget,
 } from '../../lib/notification-activation';
-import { notificationOpenTarget as parseOpenTarget } from '../../lib/notificationOpen';
+import { notificationOpenTarget as parseOpenTarget } from '../../lib/notificationStationOpen';
 import {
   isPlainLeftClick,
   navigateToAttentionTarget,

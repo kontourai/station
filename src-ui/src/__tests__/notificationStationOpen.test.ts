@@ -4,21 +4,19 @@
  * notices, and the cold-load hold.
  */
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import {
-  type NotificationStationConnection,
-  notificationLinkRequest,
-  openNotificationTarget,
-  resolveNotificationStation,
-  takeNotificationChat,
-} from '../lib/notification-open-runtime';
+import { openNotificationTarget } from '../lib/notification-open-runtime';
 import {
   captureNotificationLink,
   getNotificationOpenNotice,
   holdColdNotificationLink,
   installNotificationOpener,
   type NotificationOpenRequest,
+  type NotificationStationConnection,
+  notificationLinkRequest,
   requestNotificationOpen,
+  resolveNotificationStation,
   setNotificationOpenNotice,
+  takeNotificationChat,
 } from '../lib/notificationStationOpen';
 
 const A: NotificationStationConnection = {

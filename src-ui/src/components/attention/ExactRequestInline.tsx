@@ -13,7 +13,7 @@ import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStat
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { Button } from '../Button';
-import { DecisionActionRow } from '../chat/InputRequestDecision';
+import { DecisionActionRow } from '../chat/message-bubble/MessageContent';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import {
   describeReadFailure,
