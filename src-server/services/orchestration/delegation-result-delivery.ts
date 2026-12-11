@@ -3134,7 +3134,9 @@ export class DelegationResultDelivery {
         ? undefined
         : this.ports.senderIdentity?.(row.childSessionId);
     // A pre-upgrade receipt may already own an input with the legacy key.
-    const recipientAnchor = Boolean(identity && !savedDecision);
+    const recipientAnchor = Boolean(
+      identity && this.ports.recordOutgoing && !savedDecision,
+    );
     const recorded: ClientOriginSender = {
       ...sender,
       ...(recipientAnchor
