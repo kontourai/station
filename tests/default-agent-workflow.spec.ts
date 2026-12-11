@@ -520,7 +520,7 @@ async function openDefaultAgentSession(
   await expect(
     await runSetupControl(page, (panel) =>
       panel.getByRole('button', {
-        name: 'Agent & model: Station Station Ollama Llama3.2 (agent default) Unavailable: You can’t change the model for this chat',
+        name: 'Agent & model: Station, Ollama, Llama3.2',
         exact: true,
       }),
     ),

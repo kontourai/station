@@ -1464,8 +1464,8 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   engine's product and claims no move. When the Agent now points elsewhere, the caption
   marks the Agent row. The stacked engine icon opens the current engine and Agent default. On narrow phones a dot replaces the text badge.
   The picker identifies the connection in scope. Saving a model choice says
-  "Model selected" while the engine has yet to serve a turn. The closed Run
-  setup trigger says "Default differs" (see Agent & model in the composer toolbar). Once the Session's
+  "Model selected" while the engine has yet to serve a turn. The closed Chat settings
+  trigger says "Default differs" (see Agent & model in the composer toolbar). Once the Session's
   engine binding has ended (`exited`, `closed`, `dead` or `error`), the caption says
   "Next turn on …", because the next turn starts a successor
   there. Since the closed trigger has no room for a destination name, the composer also
@@ -1503,10 +1503,9 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   takes its confirmation); the pick is the new chat's own and rides its first
   send. In the dock's New chat draft the picker opens on the popover layer, as
   on Home.
-  On desktop a picker opened from Agent & model (approval, model) replaces the
-  panel rather than stacking on it: Agent & model hides, the picker opens at the Run
-  setup trigger and stays inside the composer's column, Escape returns to Run
-  setup and a click outside closes both. The approval picker's first line says
+  On desktop a picker opened from **Chat settings** stays inside the
+  composer’s column. Escape returns to **Chat settings** and a click outside
+  closes both. The approval picker's first line says
   the mode in effect as the engine confirmed it, or that the engine has not
   confirmed one yet; its list and the chip both call the broadest mode
   **Full access**.
@@ -1780,7 +1779,7 @@ admission before it tears down the current provider process.
 
 ### Return on this device
 
-**Agent & model → Return in chat** is saved in the existing device-settings
+**Chat settings → Return in chat** is saved in the existing device-settings
 record and applies to software and attached keyboards. Automatic sends on a
 fine-pointer desktop and inserts a new line on coarse-pointer touch devices,
 including tablets and landscape phones. Narrow desktop windows retain desktop
@@ -2041,8 +2040,10 @@ catalog. The picker also offers provider filters when that catalog has models
 from multiple providers. Saved favorites on other engines stay available in
 those engines’ pickers. Agent choices open the existing handoff flow.
 
-With the preview off, open **Agent & model** from the composer settings.
-The picker uses the regular catalog in this mode.
+With the preview off, open **Chat settings** to find the **Agent & model**
+control. The picker uses the regular catalog in this mode. The model control’s
+accessible name lists the Agent, model and chosen effort. The accessible
+description gives the source and explains when selection is unavailable.
 
 **Effort** lists the levels the selected model reports. **Speed** appears
 when there are multiple service tiers. If the model reports a Fast mode

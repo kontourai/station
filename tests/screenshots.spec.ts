@@ -9777,7 +9777,7 @@ const SCREENS: Screen[] = [
             await expect(trigger).toBeInViewport();
             await expect(
               page.getByRole('dialog', {
-                name: 'Agent & model',
+                name: 'Chat settings',
                 exact: true,
               }),
             ).toBeHidden();
@@ -9811,15 +9811,19 @@ const SCREENS: Screen[] = [
             expect(bounds!.width).toBeLessThan(viewport.width);
             await trigger.click();
             await expect(
-              page.getByRole('dialog', { name: 'Agent & model' }),
+              page.getByRole('dialog', { name: 'Chat settings', exact: true }),
             ).toBeVisible();
             await expect(
               page.getByRole('button', { name: /^Agent:/ }),
             ).toBeVisible();
             await expect(
-              page.locator('.start-composer__chip--model'),
+              page.getByRole('button', {
+                name: 'Agent & model: Gallery model',
+                exact: true,
+              }),
             ).toBeVisible();
           },
+          true,
         ),
       }),
     ),
@@ -9846,20 +9850,26 @@ const SCREENS: Screen[] = [
             expect(bounds!.width).toBeLessThan(viewport.width);
             await trigger.click();
             await expect(
-              page.getByRole('dialog', { name: 'Agent & model' }),
+              page.getByRole('dialog', { name: 'Chat settings', exact: true }),
             ).toBeVisible();
             await expect(
               page.getByRole('button', { name: /^Agent:/ }),
             ).toBeVisible();
             await expect(
-              page.locator('.start-composer__chip--model'),
+              page.getByRole('button', {
+                name: 'Agent & model: Gallery model',
+                exact: true,
+              }),
             ).toBeVisible();
             await page
               .getByRole('dialog', {
-                name: 'Agent & model',
+                name: 'Chat settings',
                 exact: true,
               })
-              .locator('.start-composer__chip--model')
+              .getByRole('button', {
+                name: 'Agent & model: Gallery model',
+                exact: true,
+              })
               .click();
             const picker = modelPicker(page);
             await expect(picker).toBeVisible();

@@ -1070,6 +1070,7 @@ export function ChatInputArea({
       : agentLabel;
   const {
     label: agentModelLabel,
+    accessibleName: modelAccessibleLabel,
     model,
     option: effectiveModelInfo,
     effort: effortLabel,
@@ -1077,6 +1078,10 @@ export function ChatInputArea({
     modelAndEffort,
   } = useAgentModelLabel({
     agent: setupAgentLabel,
+    provider:
+      modelProviderLabel !== executionEngineLabel
+        ? modelProviderLabel
+        : undefined,
     modelId: currentModel || agentDefaultModel,
     models: availableModels,
     providerId: currentProviderId,
@@ -1092,28 +1097,22 @@ export function ChatInputArea({
       ? `Next message: ${agentEngineMove.to}.`
       : `Session engine: ${executionEngineLabel ?? 'engine unknown'}. Agent default: ${agentEngineMove.to}.`
     : undefined;
-  const modelAccessibleLabel = [
-    `${AGENT_MODEL_LABEL}:`,
-    setupAgentLabel,
-    executionEngineLabel,
-    modelProviderLabel !== executionEngineLabel
-      ? modelProviderLabel
-      : undefined,
-    modelLabel,
+  const modelDescription = [
+    executionEngineLabel !== setupAgentLabel && executionEngineLabel,
     agentEngineMoveSentence,
     currentExecutionAgentId ? 'Conversation override.' : undefined,
     modelIdentity !== modelLabel && modelIdentity,
     modelSource !== 'unknown'
       ? `(${modelSourceLabel(modelSource)})`
       : undefined,
-    effortLabel ? `Effort: ${effortLabel}.` : undefined,
     !canModelSelect
       ? `Unavailable: ${modelSelectionReason ?? 'You can’t change the model for this chat'}`
       : undefined,
   ]
     .filter(Boolean)
     .join(' ');
-  const agentAccessibleLabel = `Agent: ${setupAgentLabel ?? AGENT_MODEL_LABEL}.${agentRoute ? ` Connection: ${agentRoute}.` : ''} ${
+  const agentName = setupAgentLabel ?? 'Not reported';
+  const agentAccessibleLabel = `Agent: ${agentName}.${agentRoute ? ` Connection: ${agentRoute}.` : ''} ${
     agentHandoffDisabled
       ? `Can’t change Agent yet.${agentHandoffDisabledReason ? ` ${agentHandoffDisabledReason}` : ''}`
       : 'Change Agent'
@@ -2365,7 +2364,12 @@ export function ChatInputArea({
                 aria-haspopup="dialog"
                 aria-expanded={modelPickerOpen}
                 aria-label={modelAccessibleLabel}
-                title={modelAccessibleLabel}
+                aria-description={modelDescription || undefined}
+                title={
+                  modelDescription
+                    ? `${modelAccessibleLabel}. ${modelDescription}`
+                    : modelAccessibleLabel
+                }
                 caption={null}
                 value={modelAndEffort || modelLabel}
                 valueClassName="chat-input__model-name"
@@ -2375,7 +2379,6 @@ export function ChatInputArea({
               closeHandle={runSetupClose}
               textareaRef={textareaRef}
               label={chatWorkspace ? 'Chat settings' : agentModelLabel}
-              panelLabel={chatWorkspace ? 'Chat settings' : undefined}
               effort={effortLabel}
               icon={agentIcon}
               engineId={engineId}
@@ -2406,7 +2409,7 @@ export function ChatInputArea({
                     aria-label={
                       onOpenAgentHandoff
                         ? agentAccessibleLabel
-                        : `Agent: ${setupAgentLabel ?? AGENT_MODEL_LABEL}`
+                        : `Agent: ${agentName}`
                     }
                     title={
                       onOpenAgentHandoff ? agentAccessibleLabel : undefined
@@ -2421,7 +2424,7 @@ export function ChatInputArea({
                     value={
                       <>
                         <span className="composer-run-panel__identity-name">
-                          {setupAgentLabel ?? AGENT_MODEL_LABEL}
+                          {agentName}
                         </span>
                         {viewportWidth > 360 &&
                           agentEngineMove &&
@@ -2533,7 +2536,12 @@ export function ChatInputArea({
                     modelQuery !== null && !input.startsWith('/model ')
                   }
                   aria-label={modelAccessibleLabel}
-                  title={modelAccessibleLabel}
+                  aria-description={modelDescription || undefined}
+                  title={
+                    modelDescription
+                      ? `${modelAccessibleLabel}. ${modelDescription}`
+                      : modelAccessibleLabel
+                  }
                   caption={
                     <>
                       Model

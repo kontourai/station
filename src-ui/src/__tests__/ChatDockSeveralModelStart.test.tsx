@@ -1744,13 +1744,10 @@ test('starts the same model twice with distinct thinking effort', async () => {
     screen.getByRole('button', { name: 'Remove model Model A · High' }),
   ).toBeTruthy();
   await openAddModel();
-  const picker = (
-    await screen.findByRole('button', {
-      name: 'Close model picker',
-      exact: true,
-    })
-  ).closest('[role=dialog]')!;
-  expect(picker.getAttribute('aria-labelledby')).toBeTruthy();
+  const picker = await screen.findByRole('dialog', {
+    name: 'Agent & model',
+    exact: true,
+  });
   fireEvent.click(within(picker).getByRole('button', { name: /^Model A/ }));
   fireEvent.click(await within(picker).findByRole('radio', { name: 'High' }));
   expect(

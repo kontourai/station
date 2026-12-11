@@ -325,7 +325,7 @@ async function expectStartedChatRuns(
   await expect(
     await runSetupControl(chat, (panel) =>
       panel.getByRole('button', {
-        name: new RegExp(`^Agent & model:.*${literal(model)}(?: \\(|$)`),
+        name: new RegExp(`^Agent & model:.*${literal(model)}$`),
       }),
     ),
   ).toBeVisible();
@@ -1158,7 +1158,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(
       await runSetupControl(page.locator('.chat-dock'), (panel) =>
         panel.getByRole('button', {
-          name: 'Agent & model: Station Agent Station Bedrock · Prod Shared model (session override)',
+          name: 'Agent & model: Station Agent, Bedrock · Prod, Shared model',
           exact: true,
         }),
       ),
@@ -1179,7 +1179,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
       page.locator('.chat-dock'),
       (panel) =>
         panel.getByRole('button', {
-          name: 'Agent & model: Station Agent Codex Codex · Work Shared model (agent default)',
+          name: 'Agent & model: Station Agent, Codex · Work, Shared model',
           exact: true,
         }),
     );
@@ -1202,7 +1202,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(
       await runSetupControl(page.locator('.chat-dock'), (panel) =>
         panel.getByRole('button', {
-          name: 'Agent & model: Station Agent Station Bedrock · Prod Shared model (agent default)',
+          name: 'Agent & model: Station Agent, Bedrock · Prod, Shared model',
           exact: true,
         }),
       ),
@@ -1210,7 +1210,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await (
       await runSetupControl(page.locator('.chat-dock'), (panel) =>
         panel.getByRole('button', {
-          name: 'Agent & model: Station Agent Station Bedrock · Prod Shared model (agent default)',
+          name: 'Agent & model: Station Agent, Bedrock · Prod, Shared model',
           exact: true,
         }),
       )
@@ -1221,7 +1221,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(
       await runSetupControl(page.locator('.chat-dock'), (panel) =>
         panel.getByRole('button', {
-          name: 'Agent & model: Station Agent Codex Codex · Work Shared model (agent default)',
+          name: 'Agent & model: Station Agent, Codex · Work, Shared model',
           exact: true,
         }),
       ),
@@ -1449,7 +1449,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     // toolbar: there is no chat behind it to return to.
     await closeRunSetup(draft);
     await expect(
-      page.getByRole('dialog', { name: 'Agent & model', exact: true }),
+      page.getByRole('dialog', { name: 'Chat settings', exact: true }),
     ).toHaveCount(0);
     const draftInput = draft.getByRole('textbox', {
       name: 'What would you like done?',
@@ -2217,7 +2217,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
       await completeStartedTurn(page, prompt);
       const modelButton = await runSetupControl(page, (panel) =>
         panel.getByRole('button', {
-          name: 'Agent & model: Station Agent Codex Codex · Work Shared model (agent default)',
+          name: 'Agent & model: Station Agent, Codex · Work, Shared model',
           exact: true,
         }),
       );

@@ -497,7 +497,10 @@ export async function startConnectionChat(
     if (!(await picker.isVisible()))
       await (
         await runSetupControl(form, (panel) =>
-          panel.locator('.start-composer__chip--model'),
+          panel.getByRole('button', {
+            name: `Agent & model: ${CONNECTION_MODEL}`,
+            exact: true,
+          }),
         )
       ).click();
     await picker

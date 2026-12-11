@@ -273,9 +273,12 @@ async function openComposer(
   await expect(textarea).toBeVisible({ timeout: 15_000 });
   if (agentSlug === 'claude') {
     const composer = page.locator('.chat-input').filter({ has: textarea });
-    await expect(await composerModelTrigger(composer)).toContainText(
-      'Selected Test Model',
-    );
+    await expect(
+      await composerModelTrigger(
+        composer,
+        'Agent & model: Claude, Selected Test Model',
+      ),
+    ).toContainText('Selected Test Model');
     await expect(
       await runSetupControl(composer, (panel) =>
         panel.getByRole('button', { name: /^Approval mode:/ }),
@@ -3951,7 +3954,7 @@ test.describe('landscape iPhone (touch, so the phone chrome applies)', () => {
       await trigger.click();
       await expect(
         page.getByRole('dialog', {
-          name: 'Agent & model',
+          name: 'Chat settings',
           exact: true,
         }),
       ).toBeVisible();
@@ -3998,7 +4001,7 @@ test.describe('landscape iPhone (touch, so the phone chrome applies)', () => {
       await trigger.click();
       await expect(
         page.getByRole('dialog', {
-          name: 'Agent & model',
+          name: 'Chat settings',
           exact: true,
         }),
       ).toBeVisible();
@@ -4537,7 +4540,7 @@ for (const viewport of [
     await closeRunSetup(page);
     await expect(
       page.getByRole('dialog', {
-        name: 'Agent & model',
+        name: 'Chat settings',
         exact: true,
       }),
     ).toBeHidden();
@@ -5543,7 +5546,7 @@ for (const width of [320, 390, 600]) {
     );
     await expect(controls).toHaveCount(3);
     const railBox = await page
-      .getByRole('dialog', { name: 'Agent & model', exact: true })
+      .getByRole('dialog', { name: 'Chat settings', exact: true })
       .boundingBox();
     expect(railBox).not.toBeNull();
     for (const control of await controls.all()) {
@@ -6703,7 +6706,7 @@ for (const width of [320, 390, 1280]) {
       );
       const model = await runSetupControl(activeComposer, (panel) =>
         panel.getByRole('button', {
-          name: 'Agent & model: Claude Claude Selected Test Model (agent default)',
+          name: 'Agent & model: Claude, Selected Test Model',
           exact: true,
         }),
       );
@@ -6716,11 +6719,11 @@ for (const width of [320, 390, 1280]) {
       );
       await expect(model).toHaveAttribute(
         'title',
-        'Agent & model: Claude Claude Selected Test Model (agent default)',
+        'Agent & model: Claude, Selected Test Model',
       );
       const bounds = (await page
         .getByRole('dialog', {
-          name: 'Agent & model',
+          name: 'Chat settings',
           exact: true,
         })
         .boundingBox())!;
@@ -6761,7 +6764,12 @@ for (const width of [320, 390, 1280]) {
       await page.locator('.chat-input').screenshot({
         path: testInfo.outputPath(`composer-${width}-${theme}.png`),
       });
-      await (await composerModelTrigger(activeComposer)).click();
+      await (
+        await composerModelTrigger(
+          activeComposer,
+          'Agent & model: Claude, Selected Test Model',
+        )
+      ).click();
       const picker = modelPicker(page);
       await expect(picker).toBeVisible();
       await picker.getByRole('button', { name: 'Close model picker' }).click();

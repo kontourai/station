@@ -152,8 +152,15 @@ async function expectCardReportsModel(
 }
 
 /** Picks a model through the composer's real picker. */
-async function selectComposerModel(page: Page, optionName: RegExp) {
-  const modelButton = await composerModelTrigger(page.locator('.chat-dock'));
+async function selectComposerModel(
+  page: Page,
+  currentName: string,
+  optionName: RegExp,
+) {
+  const modelButton = await composerModelTrigger(
+    page.locator('.chat-dock'),
+    currentName,
+  );
   await expect(modelButton).toBeEnabled({ timeout: 10_000 });
   await modelButton.click();
   const picker = modelPicker(page);
@@ -205,7 +212,11 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     // switch will use. Establishing the pre-switch model explicitly (rather
     // than inheriting whatever the reopened session resolved) keeps the
     // before/after comparison a fact about the switch.
-    await selectComposerModel(page, /^Claude Sonnet 4/);
+    await selectComposerModel(
+      page,
+      'Agent & model: Claude, Claude Sonnet 4',
+      /^Claude Sonnet 4/,
+    );
     await closeRunSetup(page);
     await textarea.fill('First turn on the picked model.');
     await closeRunSetup(page);
@@ -247,16 +258,22 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await shell.markCurrentSessionTerminal(SWITCH_CONVERSATION);
 
     // Switch the model IN PLACE through the composer's model picker.
-    await selectComposerModel(page, /^Claude Haiku Mid Switch/);
+    await selectComposerModel(
+      page,
+      'Agent & model: Claude, Claude Sonnet 4',
+      /^Claude Haiku Mid Switch/,
+    );
     // The composer names the switched model, so the switch is visible session
     // state rather than a silent per-turn side effect.
     await expect(
-      await composerModelTrigger(page.locator('.chat-dock')),
+      await composerModelTrigger(
+        page.locator('.chat-dock'),
+        'Agent & model: Claude, Claude Haiku Mid Switch',
+      ),
       'the composer must name the model the next turn will ask for',
-    ).toHaveAccessibleName(
-      /^Agent & model:.*Claude Haiku Mid Switch.*session override/i,
-      { timeout: 5_000 },
-    );
+    ).toHaveAccessibleName('Agent & model: Claude, Claude Haiku Mid Switch', {
+      timeout: 5_000,
+    });
 
     // Turn 2 in the SAME conversation must dispatch the new model, and the
     // switched turn's provenance card must report it.
@@ -1128,7 +1145,10 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await expect(confirm).toContainText('approvals given in this chat');
     await confirm.getByRole('button', { name: 'Cancel agent handoff' }).click();
 
-    const modelTrigger = await composerModelTrigger(page.locator('.chat-dock'));
+    const modelTrigger = await composerModelTrigger(
+      page.locator('.chat-dock'),
+      'Agent & model: Claude, Claude Sonnet 4',
+    );
     await modelTrigger.click();
     const picker = modelPicker(page);
     const otherEngine = picker.getByRole('region', { name: 'Switches agent' });

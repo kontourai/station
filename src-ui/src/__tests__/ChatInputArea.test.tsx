@@ -316,15 +316,9 @@ describe('ChatInputArea', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Coder · Fast' }));
     fireEvent.click(screen.getByRole('button', { name: /^Agent & model:/ }));
-    const close = await screen.findByRole('button', {
-      name: 'Close model picker',
-      exact: true,
-    });
-    const dialog = close.closest('[role=dialog]')!;
-    expect(
-      screen.getAllByRole('dialog', { name: 'Agent & model', exact: true }),
-    ).toContain(dialog);
-    const picker = within(dialog);
+    const picker = within(
+      await screen.findByRole('dialog', { name: 'Agent & model', exact: true }),
+    );
     await picker.findByRole('searchbox');
     expect(picker.getByRole('button', { name: 'All models' })).toBeTruthy();
     fireEvent.click(picker.getByRole('button', { name: /^External/ }));
@@ -1297,8 +1291,11 @@ describe('ChatInputArea', () => {
     });
 
     const model = screen.getByRole('button', {
-      name: /^Agent & model:.*Unavailable: This Agent reports no selectable models\./,
+      name: /^Agent & model:/,
     });
+    expect(model.getAttribute('aria-description')).toContain(
+      'This Agent reports no selectable models.',
+    );
     expect(model.getAttribute('aria-disabled')).toBe('true');
     model.focus();
     fireEvent.click(model);
@@ -1680,7 +1677,9 @@ describe('ChatInputArea', () => {
     // The source moved from a second visible line into the accessible name:
     // that subline is what made this pill two rows tall on a phone, and the
     // override state stays visible via the pill's own variant class.
-    expect(modelButton.getAttribute('aria-label')).toContain('agent default');
+    expect(modelButton.getAttribute('aria-description')).toContain(
+      'agent default',
+    );
   });
 
   // #1536 B5: the pill is an identity surface. The engine catalog publishes
@@ -1702,9 +1701,38 @@ describe('ChatInputArea', () => {
     expect(modelButton.textContent).not.toContain('recommended');
     // Nothing is lost: the catalog's own option name still reaches assistive
     // tech through the accessible name.
-    expect(modelButton.getAttribute('aria-label')).toContain(
+    expect(modelButton.getAttribute('aria-description')).toContain(
       'Default (recommended)',
     );
+  });
+
+  test('names the Agent, model and effort once in board order', () => {
+    renderChatInputArea({
+      agentLabel: 'Claude Code',
+      executionEngineLabel: 'Claude Code',
+      modelProviderLabel: 'Claude Code',
+      currentModel: 'opus',
+      availableModels: [
+        {
+          id: 'opus',
+          name: 'Opus 5.5',
+          capabilities: {
+            supportsEffort: true,
+            supportedEffortLevels: ['high'],
+          },
+        },
+      ],
+      modelRuntimeOptions: { effort: 'high' },
+    });
+    fireEvent.click(screen.getByTestId('run-setup-trigger'));
+    expect(
+      within(
+        screen.getByRole('dialog', { name: 'Chat settings', exact: true }),
+      ).getByRole('button', {
+        name: 'Agent & model: Claude Code, Opus 5.5, high effort',
+        exact: true,
+      }),
+    ).toBeTruthy();
   });
 
   test('shows the concrete model an engine default resolved to', () => {
@@ -1735,13 +1763,14 @@ describe('ChatInputArea', () => {
     });
 
     const modelButton = screen.getByRole('button', {
-      name: /^Agent & model:/,
+      name: 'Agent & model',
+      exact: true,
     });
     // The phone-width pill keeps a short word; the name keeps the full one.
     expect(
       modelButton.querySelector('.chat-input__model-name')?.textContent,
     ).toBe('Model');
-    expect(modelButton.getAttribute('aria-label')).toMatch(/^Agent & model:/);
+    expect(modelButton.getAttribute('aria-label')).toBe('Agent & model');
     expect(screen.queryByText('Model not reported')).toBeNull();
     expect(screen.queryByText('unknown')).toBeNull();
     expect(screen.queryByText('Default Model')).toBeNull();
@@ -1764,7 +1793,9 @@ describe('ChatInputArea', () => {
     const accessibleName = modelButton.getAttribute('aria-label') ?? '';
     expect(modelButton.textContent).not.toContain('runtime');
     expect(accessibleName).not.toContain('runtime');
-    expect(accessibleName).toContain('reported by app');
+    expect(modelButton.getAttribute('aria-description')).toContain(
+      'reported by app',
+    );
   });
 
   test('offers a session-only reset when an override is active', () => {
@@ -2079,7 +2110,7 @@ describe('ChatInputArea', () => {
 
     // Start an escalation on session A — opens the mode sheet and picks full
     // access, which must land on the confirm step rather than applying.
-    if (!screen.queryByRole('dialog', { name: 'Agent & model' }))
+    if (!screen.queryByRole('dialog', { name: 'Chat settings', exact: true }))
       fireEvent.click(screen.getByTestId('run-setup-trigger'));
     fireEvent.click(screen.getByRole('button', { name: /^Approval mode:/ }));
     // The mode sheet is lazy-loaded; wait for it rather than the Suspense null.
@@ -2967,7 +2998,7 @@ test('on a phone, choosing another engine closes Agent & model; another model of
     });
     fireEvent.click(screen.getByTestId('run-setup-trigger'));
     expect(
-      screen.getByRole('button', { name: 'Close settings', exact: true }),
+      screen.getByRole('dialog', { name: 'Chat settings', exact: true }),
     ).toBeTruthy();
     fireEvent.click(
       await screen.findByRole(
@@ -2977,14 +3008,14 @@ test('on a phone, choosing another engine closes Agent & model; another model of
       ),
     );
     expect(
-      screen.getByRole('button', { name: 'Close settings', exact: true }),
+      screen.getByRole('dialog', { name: 'Chat settings', exact: true }),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^GPT Six/ }));
     expect(onModelSelect).toHaveBeenLastCalledWith(
       expect.objectContaining({ id: 'gpt-6' }),
     );
     expect(
-      screen.queryByRole('button', { name: 'Close settings', exact: true }),
+      screen.queryByRole('dialog', { name: 'Chat settings', exact: true }),
     ).toBeNull();
   } finally {
     vi.mocked(window.matchMedia).mockImplementation((query: string) => ({
