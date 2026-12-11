@@ -3,8 +3,7 @@ import { expect, type Page } from '@playwright/test';
 import {
   createButton,
   deleteAgent,
-  openChatWithAgent,
-  sendComposerTurn,
+  readAgentCatalogEnvelope,
   startingPoint,
 } from './helpers/agents-journey';
 import {
@@ -174,6 +173,37 @@ async function createModelAgent(page: Page, name: string): Promise<string> {
   return slug;
 }
 
+async function runModelAgent(
+  page: Page,
+  request: AuthenticatedE2ERequest,
+  slug: string,
+) {
+  await expect
+    .poll(
+      async () => {
+        const { agents, reconciling } = await readAgentCatalogEnvelope(request);
+        return (
+          !reconciling && agents.find((agent) => agent.slug === slug)?.available
+        );
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true);
+  await page.reload();
+  await page
+    .locator('.agent-inline-editor')
+    .getByRole('button', { name: 'Chat', exact: true })
+    .click();
+  const draft = page.getByRole('form', { name: 'Start work' });
+  await draft
+    .getByRole('textbox', { name: 'What would you like done?' })
+    .fill('ping');
+  await draft.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(page.getByText(FIXTURE_REPLY, { exact: true })).toBeVisible({
+    timeout: 90_000,
+  });
+}
+
 test.describe('New agent — Use a model connection', () => {
   test('Create waits on a ready model connection and offers the repair inline', async ({
     page,
@@ -208,10 +238,8 @@ test.describe('New agent — Use a model connection', () => {
     await provisionFixtureConnection(authenticatedRequest);
 
     const name = `E2E Model Turn ${Date.now()}`;
-    await createModelAgent(page, name);
-
-    await openChatWithAgent(page, name);
-    await sendComposerTurn(page, 'ping', new RegExp(FIXTURE_REPLY));
+    const slug = await createModelAgent(page, name);
+    await runModelAgent(page, authenticatedRequest, slug);
   });
 });
 
@@ -230,14 +258,13 @@ test.describe('New agent — Use a model connection at 390x844', () => {
     await provisionFixtureConnection(authenticatedRequest);
 
     const name = `E2E Model Turn Mobile ${Date.now()}`;
-    await createModelAgent(page, name);
+    const slug = await createModelAgent(page, name);
 
     const noHorizontalScroll = await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
     );
     expect(noHorizontalScroll).toBe(true);
 
-    await openChatWithAgent(page, name);
-    await sendComposerTurn(page, 'ping', new RegExp(FIXTURE_REPLY));
+    await runModelAgent(page, authenticatedRequest, slug);
   });
 });
