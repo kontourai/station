@@ -1,4 +1,4 @@
-import type { KnowledgeStoreRoot } from '@kontourai/station-contracts/knowledge-store';
+import type { KnowledgeStoreRootView } from '@kontourai/station-contracts/knowledge-store';
 import {
   KnowledgeGraphRecordList,
   KnowledgeRecallBrowser,
@@ -23,7 +23,7 @@ function KnowledgeWorkspace({
   graph,
   authorityKey,
 }: {
-  root: KnowledgeStoreRoot;
+  root: KnowledgeStoreRootView;
   graph: KnowledgeGraph;
   authorityKey: string;
 }) {
@@ -134,7 +134,7 @@ function KnowledgeContent({
   root,
   authorityKey,
 }: {
-  root: KnowledgeStoreRoot;
+  root: KnowledgeStoreRootView;
   authorityKey: string;
 }) {
   const graphQuery = useKnowledgeRecallGraph(
@@ -190,9 +190,8 @@ export function KnowledgeLibrary() {
   const navigation = useNavigation();
   const rootsQuery = useKnowledgeRootsQuery();
   const selectedProject = navigation.selectedProject ?? null;
-  const [selectedRoot, setSelectedRoot] = useState<KnowledgeStoreRoot | null>(
-    null,
-  );
+  const [selectedRoot, setSelectedRoot] =
+    useState<KnowledgeStoreRootView | null>(null);
   const roots = rootsQuery.isError ? [] : (rootsQuery.data ?? []);
   const relevantRoots = roots.filter((root) =>
     isRelevantRoot(root, selectedProject),

@@ -1,15 +1,15 @@
-import type { KnowledgeStoreRoot } from '@kontourai/station-contracts/knowledge-store';
+import type { KnowledgeStoreRootView } from '@kontourai/station-contracts/knowledge-store';
 import { isRelevantKnowledgeRoot } from '@kontourai/station-sdk';
 import { Empty, ErrorState, Skeleton } from './state';
 
 export const isRelevantRoot = isRelevantKnowledgeRoot;
 
 export interface RootPickerProps {
-  roots: KnowledgeStoreRoot[];
+  roots: KnowledgeStoreRootView[];
   isLoading: boolean;
   error: unknown;
   value: string | null;
-  onChange: (root: KnowledgeStoreRoot) => void;
+  onChange: (root: KnowledgeStoreRootView) => void;
   onRetry: () => void;
   onOpenSettings?: () => void;
 }

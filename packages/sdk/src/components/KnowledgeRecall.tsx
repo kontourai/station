@@ -111,7 +111,7 @@ export interface KnowledgeRecallBrowserProps {
 
 /** Personal roots are always visible; project roots only match the active project. */
 export function isRelevantKnowledgeRoot(
-  root: KnowledgeStoreRoot,
+  root: Pick<KnowledgeStoreRoot, 'scope'>,
   selectedProject: string | null,
 ): boolean {
   if (root.scope.kind === 'personal') return true;
