@@ -1,5 +1,5 @@
 import { Input } from '@kontourai/ui/react';
-import { memo, useEffect, useRef } from 'react';
+import { type CSSProperties, memo, useEffect, useRef, useState } from 'react';
 import {
   useDeviceSettings,
   useDeviceSettingsActions,
@@ -12,6 +12,7 @@ import { Button } from '../Button';
 import { MessageGlyph } from '../icons/Glyph';
 import { ReadStatusNote } from '../inbox-row/ReadStatusNote';
 import { NewChatAction } from '../NewChatAction';
+import { ResizeEdge } from '../ResizeEdge';
 import { type ListRefresh, ListRefreshStatus } from '../refresh/ListRefresh';
 import {
   ErrorState,
@@ -73,6 +74,7 @@ export interface ChatDockInboxPanelProps {
    * abandoning.
    */
   exiting?: boolean;
+  maxWidth?: number;
   now?: number;
   /**
    * Live agent catalog for the rows' leading agent icons
@@ -118,6 +120,7 @@ function ChatDockInboxPanelImpl({
   onNewChat,
   sync,
   exiting = false,
+  maxWidth,
   now: suppliedNow,
   agents,
   gitLocationByThreadId,
@@ -142,7 +145,12 @@ function ChatDockInboxPanelImpl({
     const panel = panelRef.current;
     if (panel) panel.inert = exiting;
   }, [exiting]);
-  const { inboxSections: sections } = useDeviceSettings();
+  const { chatInboxWidth, inboxSections: sections } = useDeviceSettings();
+  const [dragWidth, setDragWidth] = useState<number>();
+  const width =
+    maxWidth === undefined
+      ? undefined
+      : Math.min(maxWidth, Math.max(240, dragWidth ?? chatInboxWidth));
   const { setDeviceSetting } = useDeviceSettingsActions();
   const controller = useInboxPanelController({
     items,
@@ -179,7 +187,15 @@ function ChatDockInboxPanelImpl({
     <aside
       ref={panelRef}
       data-coarse-pointer={coarsePointer || undefined}
+      data-compact={width !== undefined && width < 360 ? '' : undefined}
       className={`chat-dock-inbox${exiting ? ' chat-dock-inbox--exiting' : ''}`}
+      style={
+        width === undefined
+          ? undefined
+          : ({
+              '--chat-dock-inbox-size': `${width}px`,
+            } as CSSProperties)
+      }
       aria-label="Chats"
       tabIndex={-1}
     >
@@ -296,6 +312,22 @@ function ChatDockInboxPanelImpl({
         </Button>
       </div>
       {controller.notice}
+      {width !== undefined && maxWidth !== undefined && !exiting && (
+        <ResizeEdge
+          label="Resize chats column"
+          className="chat-dock-inbox__resize"
+          edge="end"
+          size={width}
+          min={240}
+          max={maxWidth}
+          defaultSize={300}
+          onResize={setDragWidth}
+          onCommit={(size) => {
+            setDeviceSetting('chatInboxWidth', Math.round(size));
+            setDragWidth(undefined);
+          }}
+        />
+      )}
     </aside>
   );
 }
