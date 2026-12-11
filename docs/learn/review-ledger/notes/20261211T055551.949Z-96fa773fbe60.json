@@ -1,0 +1,23 @@
+{
+  "revision": "efc900b4554c5a98a6dbfe3a3ac2dbb5387bdc9d",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Confirmed that old device storage and settings backups share feature-settings validation. The remaining backup checks still load with Settings.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Confirmed that old device storage and settings backups share feature-settings validation. The remaining backup checks still load with Settings.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Confirmed that old device storage and settings backups share feature-settings validation. The remaining backup checks still load with Settings.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Confirmed that old device storage and settings backups share feature-settings validation. The remaining backup checks still load with Settings.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Confirmed that old device storage and settings backups share feature-settings validation. The remaining backup checks still load with Settings.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Confirmed that old device storage and settings backups share feature-settings validation. The remaining backup checks still load with Settings.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Confirmed that old device storage and settings backups share feature-settings validation. The remaining backup checks still load with Settings.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Confirmed that old device storage and settings backups share feature-settings validation. The remaining backup checks still load with Settings.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Confirmed that old device storage and settings backups share feature-settings validation. The remaining backup checks still load with Settings.","inputs":["src-ui/src/lib/device-settings-store.ts"]}
+  ]
+}
