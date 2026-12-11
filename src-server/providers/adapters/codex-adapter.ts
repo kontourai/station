@@ -1532,12 +1532,12 @@ export class CodexAdapter implements ProviderAdapterShape {
   }
 
   private mergeQuotaNotification(
-    record: CodexSessionRecord,
+    session: CodexSessionRecord,
     payload: unknown,
   ): void {
-    const connectionId = record.quotaConnectionId;
-    const accountScope = record.quotaAccountScope;
-    const cacheKey = record.quotaCacheKey;
+    const connectionId = session.quotaConnectionId;
+    const accountScope = session.quotaAccountScope;
+    const cacheKey = session.quotaCacheKey;
     if (!connectionId || !accountScope || !cacheKey) {
       this.options.logger?.warn?.('Codex quota notification dropped', {
         provider: 'codex',
