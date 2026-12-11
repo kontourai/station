@@ -3,8 +3,12 @@ import { ToolCallDisplay } from '../components/chat/ToolCallDisplay';
  * @vitest-environment jsdom
  */
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import {
+  ChatWorkspacePreviewContext,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
+} from '../app-shell/chat-workspace-preview';
 import { MessageContent } from '../components/chat/message-bubble/MessageContent';
 import {
   __resetReasoningDisclosureIntents,
@@ -19,6 +23,16 @@ import {
   type ToolCallRun,
 } from '../components/chat/tool-call-runs';
 import type { ChatContentPart } from '../contexts/active-chats-state';
+
+function renderInline(node: React.ReactNode) {
+  return render(
+    <ChatWorkspacePreviewContext.Provider
+      value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: true }}
+    >
+      {node}
+    </ChatWorkspacePreviewContext.Provider>,
+  );
+}
 
 function renderCall(part: ToolCallLike, index: number) {
   return (
@@ -96,34 +110,29 @@ describe.each(['streaming', 'settled', 'folded'] as const)(
     }
 
     test('one call and reasoning share a disclosure that keeps both records reachable', async () => {
-      render(message(true));
+      renderInline(message(true));
       const summary = await screen.findByRole('button', {
         name: /Read source.ts · 1 reasoning step/,
       });
       expect(screen.getByText('The answer')).toBeTruthy();
       expect(screen.queryByText('Compare the available sources')).toBeNull();
       fireEvent.click(summary);
-      expect(
-        await screen.findByRole('heading', {
-          name: 'Read source.ts · 1 reasoning step',
-        }),
-      ).toBeTruthy();
+      expect(summary.getAttribute('aria-expanded')).toBe('true');
       fireEvent.click(
         screen.getByRole('button', { name: /Reasoning · 4 words/ }),
       );
       expect(screen.getByText('Compare the available sources')).toBeTruthy();
       expect(screen.getByText('Read source.ts')).toBeTruthy();
-      const rows = screen.getByRole('dialog').textContent ?? '';
+      const rows = summary.parentElement?.textContent ?? '';
       expect(rows.indexOf('Compare the available sources')).toBeLessThan(
         rows.lastIndexOf('Read source.ts'),
       );
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Close tool call details' }),
-      );
+      fireEvent.click(summary);
+      expect(screen.queryByText('Compare the available sources')).toBeNull();
     });
 
     test('hidden reasoning leaves a solo tool inline without exposing a step count', async () => {
-      render(message(false));
+      renderInline(message(false));
       expect(await screen.findByText('Read source.ts')).toBeTruthy();
       expect(
         screen.queryByRole('button', { name: /reasoning|Reasoning/ }),
@@ -160,7 +169,7 @@ describe('ToolCallBatch', () => {
     expect(button.tagName).toBe('BUTTON');
   });
 
-  test('opening the summary button reveals every individual call', async () => {
+  test('with Chat workspace off, the summary opens the tool call sheet', () => {
     const run = runFor([
       {
         type: 'tool-invocation',
@@ -190,41 +199,18 @@ describe('ToolCallBatch', () => {
 
     expect(screen.queryByTestId('tool-call-detail-0')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: summary }));
+    const trigger = screen.getByRole('button', { name: summary });
+    expect(trigger.getAttribute('aria-haspopup')).toBe('dialog');
+    fireEvent.click(trigger);
 
-    expect(await screen.findByTestId('tool-call-detail-0')).toBeTruthy();
-    expect(screen.getByTestId('tool-call-detail-1')).toBeTruthy();
-    expect(screen.getByTestId('tool-call-detail-2')).toBeTruthy();
-  });
-
-  test('the sheet close button is a real button with an accessible name', async () => {
-    const run = runFor([
-      {
-        type: 'tool-invocation',
-        toolCallId: 'a',
-        toolName: 'Read',
-        args: { file_path: 'a.ts' },
-        state: 'completed',
-      },
-      {
-        type: 'tool-invocation',
-        toolCallId: 'b',
-        toolName: 'Bash',
-        args: { command: 'npm test' },
-        state: 'completed',
-      },
-    ]);
-    const summary = classifyToolCallRun(run).summary;
-
-    render(<ToolCallBatch run={run} renderCall={renderCall} />);
-    fireEvent.click(screen.getByRole('button', { name: summary }));
-    await screen.findByTestId('tool-call-detail-0');
-
-    const closeButton = screen.getByRole('button', {
-      name: 'Close tool call details',
-    });
-    expect(closeButton).toBeTruthy();
-    expect(closeButton.tagName).toBe('BUTTON');
+    const sheet = within(screen.getByRole('dialog'));
+    expect(sheet.getByTestId('tool-call-detail-0')).toBeTruthy();
+    expect(sheet.getByTestId('tool-call-detail-1')).toBeTruthy();
+    expect(sheet.getByTestId('tool-call-detail-2')).toBeTruthy();
+    fireEvent.click(
+      sheet.getByRole('button', { name: 'Close tool call details' }),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   test('a single-call run renders the plain call detail with no batch button', () => {
@@ -409,7 +395,7 @@ test('two consecutive tool calls collapse to the batch summary, not two rows', a
 });
 
 test('a UI milestone remains the same mounted node while an adjacent batch toggles', async () => {
-  render(
+  renderInline(
     <MessageContent
       contentParts={[
         {
@@ -448,7 +434,7 @@ test('a UI milestone remains the same mounted node while an adjacent batch toggl
 
 test('a collapsed run still surfaces Allow once under the summary', async () => {
   const onToolApproval = vi.fn();
-  render(
+  renderInline(
     <MessageContent
       contentParts={[
         {
@@ -647,7 +633,7 @@ test('a collapsed batch discloses a cancelled call without being opened', () => 
   expect(screen.getByRole('button').textContent).not.toMatch(/edited/i);
 });
 
-test('a live batch button keeps the inventory and progress count; the sheet titles the inventory', async () => {
+test('a live batch button keeps the inventory and progress count when expanded', async () => {
   const run = runFor([
     {
       type: 'tool-invocation',
@@ -664,21 +650,14 @@ test('a live batch button keeps the inventory and progress count; the sheet titl
       state: 'running',
     },
   ]);
-  const group = classifyToolCallRun(run);
-
   render(<ToolCallBatch run={run} renderCall={renderCall} />);
 
-  fireEvent.click(
-    screen.getByRole('button', {
-      name: (name) => name.startsWith(group.summary),
-    }),
-  );
+  const summary = screen.getByRole('button', {
+    name: '1 file read, 1 command · 1 done · 1 running',
+  });
+  fireEvent.click(summary);
   expect(await screen.findByTestId('tool-call-detail-0')).toBeTruthy();
-  expect(
-    screen.getByRole('heading', { name: group.aggregateSummary }),
-  ).toBeTruthy();
-  expect(group.summary).toBe('1 file read, 1 command · 1 done · 1 running');
-  expect(group.aggregateSummary).toBe('1 file read, 1 command');
+  expect(summary.getAttribute('aria-expanded')).toBe('true');
 });
 
 test('a collapsed in-progress streaming batch shows the call progress on its live child row, not a second indicator', async () => {

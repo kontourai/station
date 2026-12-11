@@ -1,0 +1,11 @@
+{
+  "revision": "650d5648e27942c3a03da736344d60911ad17b58",
+
+  "notes": [
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Standalone child work now enters the same TranscriptParts switch as other blocks. Verified that the UI-block arm still passes its existing identity and payload to UIBlockRenderer and ChatMessageList owns the form action context.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/components/chat/ChatMessageList.tsx","src-ui/src/components/chat/message-bubble/MessageContent.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the standalone child anchor through TranscriptParts and the same delegated card used within a turn. The origin turn and reader anchor stay on the existing virtual row.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/ChatMessageList.tsx","src-ui/src/components/chat/message-bubble/MessageContent.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Traced the standalone child row through the existing anchored transcript and virtualizer. The anchor, child reader route, chat placement, and focus behavior retain their existing owners.","inputs":["docs/design/placement.md","src-ui/src/components/chat/ChatMessageList.tsx"]}
+  ]
+}

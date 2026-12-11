@@ -79,11 +79,14 @@ export function ModelPickerDialogFrame({
       }
     };
     document.addEventListener('pointerdown', handlePointerDown);
-    const focusable = panelRef.current?.querySelector<HTMLElement>(
-      window.matchMedia(MOBILE_MEDIA_QUERY).matches
-        ? 'button:not(:disabled), input:not(:disabled), select:not(:disabled)'
-        : 'input:not(:disabled), button:not(:disabled)',
-    );
+    const preferSearch = !window.matchMedia(MOBILE_MEDIA_QUERY).matches;
+    const focusable =
+      (preferSearch
+        ? panel?.querySelector<HTMLElement>('input[type="search"]')
+        : null) ??
+      panel?.querySelector<HTMLElement>(
+        'button:not(:disabled), input:not(:disabled), select:not(:disabled)',
+      );
     focusable?.focus();
     return () => {
       document.removeEventListener('pointerdown', handlePointerDown);

@@ -1,0 +1,7 @@
+{
+  "revision": "ff2cbfcdf39a91102b21435efa8dff6af559fabd",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Reviewed the start and reply picker journey against StartComposer, StartMenus, NewChatModal, ChatInputArea and SessionModelPicker. Updated the agent-first list, favorites and runtime controls. The adjacent several-model and remote-start text is tracked in PR 6121. Live layout and provider execution are separate evidence.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/SchedulerJobDialogHost.authority.test.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/components/scheduler/SchedulerJobDialogHost.tsx"]}
+  ]
+}

@@ -6,20 +6,22 @@ import {
   useRef,
   useState,
 } from 'react';
+import { ENGINE_MODEL_LABEL } from '../../hooks/useAgentModelLabel';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import {
   updateModelPickerPreferences,
   useModelPickerPreferences,
 } from '../../settings/modelPickerPreferences';
 import {
+  catalogModelCapabilities,
   chooseModelRoute,
+  groupModelsByCanonicalIdentity,
   modelChoiceKey,
   visibleModelChoices,
 } from '../../settings/modelPickerSelection';
-import {
-  groupModelsByCanonicalIdentity,
-  type ModelProviderOption,
-  type SelectableModel,
+import type {
+  ModelProviderOption,
+  SelectableModel,
 } from '../../utils/modelCapabilities';
 import { Button } from '../Button';
 import {
@@ -106,7 +108,18 @@ export function SessionModelPicker({
   returnFocusTarget,
   hostTitleId,
   connectionLabel,
-}: SessionModelPickerProps) {
+  agentEngineScoped = false,
+  agentControl,
+  pickerFooter,
+  favoriteCatalog = models,
+  title,
+}: SessionModelPickerProps & {
+  agentEngineScoped?: boolean;
+  agentControl?: ReactNode;
+  pickerFooter?: ReactNode;
+  favoriteCatalog?: readonly SelectableModel[];
+  title?: string;
+}) {
   const [query, setQuery] = useState('');
   const [providerFilter, setProviderFilter] = useState('all');
   const [capabilityFilters, setCapabilityFilters] = useState<string[]>([]);
@@ -118,23 +131,56 @@ export function SessionModelPicker({
     [preferences.favorites],
   );
   const searchRef = useRef<HTMLInputElement>(null);
+  const scopedModels = agentEngineScoped
+    ? models.filter(
+        (model) => model.executionAgentId === currentExecutionAgentId,
+      )
+    : models;
+  const allModelCount = agentEngineScoped
+    ? scopedModels.filter(
+        (model) =>
+          !preferences.hidden.includes(
+            modelChoiceKey(model, currentProviderId),
+          ),
+      ).length
+    : 0;
+  const scopedKeys = new Set(
+    agentEngineScoped
+      ? scopedModels.map((model) => modelChoiceKey(model, currentProviderId))
+      : [],
+  );
+  const otherFavoriteCount = agentEngineScoped
+    ? new Set(
+        favoriteCatalog
+          .filter((model) => model.executionAgentId !== currentExecutionAgentId)
+          .map((model) => modelChoiceKey(model, currentProviderId))
+          .filter((key) => favoriteKeys.has(key) && !scopedKeys.has(key)),
+      ).size
+    : 0;
   const activeModel = currentModel || defaultModel;
-  const matchingModels = models.filter(
+  const routeModels = scopedModels.filter(
     (model) =>
-      model.id === activeModel &&
       model.executionAgentId === currentExecutionAgentId &&
       (!currentProviderId || model.providerId === currentProviderId),
   );
+  const matchingModels = routeModels.filter(
+    (model) => model.id === activeModel,
+  );
   const selectedModel =
     matchingModels.length === 1 ? matchingModels[0] : undefined;
-  const capabilities = selectedModel?.capabilities;
+  const capabilities =
+    matchingModels.length > 1
+      ? undefined
+      : catalogModelCapabilities(selectedModel, activeModel, routeModels);
   const hasRuntimeOptions = Boolean(
     onRuntimeOptionChange &&
       ((capabilities?.supportsEffort &&
         capabilities.supportedEffortLevels?.length) ||
         capabilities?.supportsAdaptiveThinking ||
-        capabilities?.supportsFastMode ||
-        capabilities?.serviceTiers?.length ||
+        (capabilities?.supportsFastMode &&
+          !capabilities.serviceTiers?.length) ||
+        (capabilities?.serviceTiers?.length ?? 0) >
+          (agentEngineScoped ? 1 : 0) ||
         capabilities?.supportsAutoMode),
   );
   const clearFilters = () => {
@@ -146,52 +192,73 @@ export function SessionModelPicker({
     setProviderFilter('all');
     clearFilters();
   };
-  const navigationChoices: (ModelProviderOption & { icon: ReactNode })[] = [
-    {
-      id: 'all',
-      name: 'All models',
-      icon: <DashboardGlyph />,
-      available: true,
-    },
-    {
-      id: 'favorites',
-      name: 'Favorites',
-      icon: <FavoriteGlyph />,
-      available: true,
-    },
-    { id: 'recents', name: 'Recent', icon: <TimeGlyph />, available: true },
-    ...(currentExecutionAgentId &&
-    models.some((model) => model.executionAgentId === currentExecutionAgentId)
-      ? [
-          {
-            id: 'current-engine',
-            name: 'Current engine',
-            icon: <EngineGlyph />,
-            available: true,
-          },
-        ]
-      : []),
-    ...providers.map((provider) => {
-      const model = models.find(
-        (entry) =>
-          entry.providerId === provider.id ||
-          entry.executionAgentId === provider.id,
-      );
-      return {
-        ...provider,
-        icon: (
-          <ModelIcon
-            model={{
-              id: provider.id,
-              name: provider.name,
-              providerType: model?.providerType,
-            }}
-            size={20}
-          />
-        ),
-      };
-    }),
-  ];
+  const allModelsChoice = {
+    id: 'all',
+    name: agentEngineScoped ? `All ${allModelCount}` : 'All models',
+    icon: <DashboardGlyph />,
+    available: true,
+  };
+  const favoritesChoice = {
+    id: 'favorites',
+    name: 'Favorites',
+    icon: <FavoriteGlyph />,
+    available: true,
+  };
+  const recentChoice = {
+    id: 'recents',
+    name: 'Recent',
+    icon: <TimeGlyph />,
+    available: true,
+  };
+  const pickerProviders = agentEngineScoped
+    ? providers.filter((provider) =>
+        scopedModels.some((model) => model.providerId === provider.id),
+      )
+    : providers;
+  const providerChoices = (
+    agentEngineScoped && pickerProviders.length < 2 ? [] : pickerProviders
+  ).map((provider) => {
+    const model = scopedModels.find(
+      (entry) =>
+        entry.providerId === provider.id ||
+        entry.executionAgentId === provider.id,
+    );
+    return {
+      ...provider,
+      icon: (
+        <ModelIcon
+          model={{
+            id: provider.id,
+            name: provider.name,
+            providerType: model?.providerType,
+          }}
+          size={20}
+        />
+      ),
+    };
+  });
+  const navigationChoices: (ModelProviderOption & { icon: ReactNode })[] =
+    agentEngineScoped
+      ? [favoritesChoice, recentChoice, allModelsChoice, ...providerChoices]
+      : [
+          allModelsChoice,
+          favoritesChoice,
+          recentChoice,
+          ...(currentExecutionAgentId &&
+          models.some(
+            (model) => model.executionAgentId === currentExecutionAgentId,
+          )
+            ? [
+                {
+                  id: 'current-engine',
+                  name: 'Current engine',
+                  icon: <EngineGlyph />,
+                  available: true,
+                },
+              ]
+            : []),
+          ...providerChoices,
+        ];
   const filters = useMemo(
     () => [
       {
@@ -225,12 +292,15 @@ export function SessionModelPicker({
     [],
   );
   const availableFilters = useMemo(
-    () => filters.filter((filter) => models.some(filter.matches)),
-    [filters, models],
+    () =>
+      agentEngineScoped
+        ? []
+        : filters.filter((filter) => models.some(filter.matches)),
+    [agentEngineScoped, filters, models],
   );
   const visibleModels = useMemo(() => {
     const choices = visibleModelChoices(
-      models,
+      scopedModels,
       preferences,
       query,
       providerFilter === 'current-engine' ? 'all' : providerFilter,
@@ -245,7 +315,7 @@ export function SessionModelPicker({
         ),
     );
   }, [
-    models,
+    scopedModels,
     preferences,
     query,
     providerFilter,
@@ -255,7 +325,7 @@ export function SessionModelPicker({
     filters,
   ]);
   const emptyFavorites =
-    providerFilter === 'favorites' && preferences.favorites.length === 0;
+    providerFilter === 'favorites' && visibleModels.length === 0;
   const emptyTitle = query.trim()
     ? 'Nothing matches your search.'
     : capabilityFilters.length > 0
@@ -402,17 +472,49 @@ export function SessionModelPicker({
     options[next]?.focus();
   };
 
+  const collections = (
+    <nav
+      className="session-model-picker__navigation"
+      aria-label="Model collections"
+    >
+      {navigationChoices.map((choice) => (
+        <button
+          type="button"
+          key={choice.id}
+          aria-pressed={providerFilter === choice.id}
+          disabled={!choice.available}
+          title={choice.detail}
+          onClick={() => {
+            setProviderFilter(choice.id);
+            setQuery('');
+          }}
+        >
+          {choice.icon}
+          <span>{choice.name}</span>
+          {!choice.available && (
+            <>
+              {' '}
+              <small>{choice.detail ?? 'Unavailable'}</small>
+            </>
+          )}
+        </button>
+      ))}
+    </nav>
+  );
   return (
     <ModelPickerDialogFrame
       onClose={onClose}
       returnFocusTarget={returnFocusTarget}
       hostTitleId={hostTitleId}
       title={
-        stationControl || models.some((model) => model.executionAgentId)
-          ? 'Engine & model'
-          : 'Model'
+        title ??
+        (stationControl || models.some((model) => model.executionAgentId)
+          ? ENGINE_MODEL_LABEL
+          : 'Model')
       }
     >
+      {agentControl}
+      {pickerFooter}
       {stationControl}
       {connectionLabel && (
         <p className="session-model-picker__binding">
@@ -436,11 +538,11 @@ export function SessionModelPicker({
       {bindingLabel && (
         <p className="session-model-picker__binding">{bindingLabel}</p>
       )}
-      {loading ? (
+      {loading && scopedModels.length === 0 ? (
         <SkeletonList count={3} label="Loading models" />
       ) : (
         <>
-          {stale && models.length > 0 && (
+          {stale && scopedModels.length > 0 && (
             <Empty
               className="session-model-picker__state"
               variant="compact"
@@ -448,9 +550,9 @@ export function SessionModelPicker({
               description="Existing models, if shown, may be out of date."
             />
           )}
-          {models.length > 0 ? (
+          {scopedModels.length > 0 ? (
             <>
-              {isMobile && hasRuntimeOptions && (
+              {isMobile && hasRuntimeOptions && !agentEngineScoped && (
                 <fieldset
                   className="session-model-picker__view-switch"
                   aria-label="Model picker view"
@@ -471,35 +573,16 @@ export function SessionModelPicker({
                   </button>
                 </fieldset>
               )}
-              <div className="session-model-picker__workspace">
+              <div
+                className="session-model-picker__workspace"
+                data-agent-engine={agentEngineScoped || undefined}
+              >
                 {(!isMobile ||
+                  agentEngineScoped ||
                   mobileView === 'models' ||
                   !hasRuntimeOptions) && (
                   <>
-                    <nav
-                      className="session-model-picker__navigation"
-                      aria-label="Model collections"
-                    >
-                      {navigationChoices.map((choice) => (
-                        <button
-                          type="button"
-                          key={choice.id}
-                          aria-pressed={providerFilter === choice.id}
-                          disabled={!choice.available}
-                          title={choice.detail}
-                          onClick={() => {
-                            setProviderFilter(choice.id);
-                            setQuery('');
-                          }}
-                        >
-                          {choice.icon}
-                          <span>{choice.name}</span>{' '}
-                          {!choice.available && (
-                            <small>{choice.detail ?? 'Unavailable'}</small>
-                          )}
-                        </button>
-                      ))}
-                    </nav>
+                    {!agentEngineScoped && collections}
                     <div className="session-model-picker__catalog">
                       <div className="session-model-picker__search-field">
                         <SearchGlyph />
@@ -508,7 +591,11 @@ export function SessionModelPicker({
                           aria-label="Search models"
                           className="session-model-picker__search"
                           type="search"
-                          placeholder="Search all models…"
+                          placeholder={
+                            agentEngineScoped && connectionLabel
+                              ? `Search ${allModelCount} ${connectionLabel} models`
+                              : 'Search all models…'
+                          }
                           value={query}
                           onChange={(event) => {
                             setQuery(event.target.value);
@@ -529,6 +616,7 @@ export function SessionModelPicker({
                           }}
                         />
                       </div>
+                      {agentEngineScoped && collections}
                       {availableFilters.length > 0 && (
                         <fieldset
                           className="session-model-picker__filters"
@@ -554,29 +642,31 @@ export function SessionModelPicker({
                           ))}
                         </fieldset>
                       )}
-                      <div className="session-model-picker__results-heading">
-                        <span>
-                          {query.trim()
-                            ? 'Search results'
-                            : (navigationChoices.find(
-                                (choice) => choice.id === providerFilter,
-                              )?.name ?? 'Models')}
-                        </span>
-                        <span role="status">
-                          {visibleModels.length}{' '}
-                          {visibleModels.length === 1 ? 'model' : 'models'}
-                        </span>
-                        {visibleModels.length > 0 &&
-                          (query.trim() || capabilityFilters.length > 0) && (
-                            <Button
-                              variant="ghost"
-                              className="session-model-picker__clear-filters"
-                              onClick={clearFilters}
-                            >
-                              Clear filters
-                            </Button>
-                          )}
-                      </div>
+                      {(!agentEngineScoped || query.trim()) && (
+                        <div className="session-model-picker__results-heading">
+                          <span>
+                            {query.trim()
+                              ? 'Search results'
+                              : (navigationChoices.find(
+                                  (choice) => choice.id === providerFilter,
+                                )?.name ?? 'Models')}
+                          </span>
+                          <span role="status">
+                            {visibleModels.length}{' '}
+                            {visibleModels.length === 1 ? 'model' : 'models'}
+                          </span>
+                          {visibleModels.length > 0 &&
+                            (query.trim() || capabilityFilters.length > 0) && (
+                              <Button
+                                variant="ghost"
+                                className="session-model-picker__clear-filters"
+                                onClick={clearFilters}
+                              >
+                                Clear filters
+                              </Button>
+                            )}
+                        </div>
+                      )}
                       <fieldset
                         className="session-model-picker__models"
                         aria-label="Models"
@@ -612,12 +702,21 @@ export function SessionModelPicker({
                           />
                         )}
                       </fieldset>
+                      {otherFavoriteCount > 0 && (
+                        <p className="session-model-picker__binding">
+                          {otherFavoriteCount === 1
+                            ? '1 favorite is on another engine'
+                            : `${otherFavoriteCount} favorites are on other engines`}
+                        </p>
+                      )}
                     </div>
                   </>
                 )}
                 {selectedModel &&
                   (!isMobile ||
-                    (mobileView === 'settings' && hasRuntimeOptions)) && (
+                    (agentEngineScoped
+                      ? hasRuntimeOptions
+                      : mobileView === 'settings' && hasRuntimeOptions)) && (
                     <aside
                       className="session-model-picker__settings"
                       aria-label="Selected model settings"
@@ -634,6 +733,7 @@ export function SessionModelPicker({
                           idPrefix="session-model-picker"
                           className="session-model-picker__effort"
                           effortPresentation="choices"
+                          agentEngineScoped={agentEngineScoped}
                           capabilities={capabilities}
                           runtimeOptions={runtimeOptions}
                           disabled={selectedModel.available === false}

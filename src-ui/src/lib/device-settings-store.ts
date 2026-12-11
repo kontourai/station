@@ -269,6 +269,13 @@ const COMPOSITE_BOOLEAN_FIELDS: Readonly<Record<string, readonly string[]>> = {
     'autoFloatAgentBrowserSessions',
   ],
   chatDetailsCollapsed: ['setup', 'usage', 'work'],
+  chatRowDetails: [
+    'subagents',
+    'pullRequests',
+    'issues',
+    'browserTabs',
+    'engine',
+  ],
   inboxSections: [
     'pinned',
     'snoozed',

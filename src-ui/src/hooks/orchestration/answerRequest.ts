@@ -109,6 +109,8 @@ function requestContentRefresh(
 }
 
 const answerListeners = new Set<() => void>();
+let approvalAnswerVersion = 0;
+export const getApprovalAnswerVersion = () => approvalAnswerVersion;
 export function subscribeApprovalAnswers(listener: () => void) {
   answerListeners.add(listener);
   return () => {
@@ -116,6 +118,7 @@ export function subscribeApprovalAnswers(listener: () => void) {
   };
 }
 const notifyAnswers = () => {
+  approvalAnswerVersion += 1;
   for (const listener of answerListeners) listener();
 };
 const pendingAnswers = new Map<
@@ -189,8 +192,10 @@ export async function inspectApprovalAnswer(
     return 'already-settled';
   }
   if (inspection.state === 'open' && inspection.canRespond) {
-    pendingAnswers.delete(key);
-    notifyAnswers();
+    if (pendingAnswers.get(key)?.state.phase !== 'sending') {
+      pendingAnswers.delete(key);
+      notifyAnswers();
+    }
     return 'pending';
   }
   throw new ApprovalDeliveryUnconfirmedError(

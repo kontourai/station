@@ -4159,6 +4159,17 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'PATCH', path: '/api/orchestration/standing-agents/:id' },
     { method: 'DELETE', path: '/api/orchestration/standing-agents/:id' },
     { method: 'POST', path: '/api/orchestration/standing-agents/:id/start' },
+    { method: 'GET', path: '/api/orchestration/standing-agents/:id/placement' },
+    {
+      method: 'GET',
+      path: '/api/orchestration/standing-agents/:id/event-sources',
+    },
+    { method: 'GET', path: '/api/orchestration/standing-agents/:id/channels' },
+    { method: 'POST', path: '/api/orchestration/standing-agents/:id/channels' },
+    {
+      method: 'DELETE',
+      path: '/api/orchestration/standing-agents/:id/channels',
+    },
     { method: 'GET', path: '/api/orchestration/standing-agents/:id/routines' },
     { method: 'POST', path: '/api/orchestration/standing-agents/:id/routines' },
     {
@@ -6057,6 +6068,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // only the operator credential, so a paired device that reaches it with
     // the family read scope is refused there; the scope is the floor.
     { method: 'GET', path: '/api/plugins/recovery-backups' },
+    // The catalog handler also requires the operator as a person.
+    { method: 'GET', path: '/api/plugins/operational-contributions' },
     // The plugin family scope admits the request. The recovery handler checks
     // the caller and reserves changes to browser admission for the operator.
     { method: 'GET', path: '/api/plugins/safe-mode' },

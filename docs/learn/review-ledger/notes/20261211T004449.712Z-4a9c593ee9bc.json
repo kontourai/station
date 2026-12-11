@@ -1,0 +1,23 @@
+{
+  "revision": "9b33038f6a8b1aefeca81bbf174d32d6ea79cced",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the plugin guide changes against the README pointers for authoring, installation, recovery, and inspection. The changed custom transport requirements apply to embedding hosts and preserve those entry points.","inputs":["README.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Compared all 92 SDK package exports against the classified inventory. Traced digest verification, current selection and grant checks, write transactions, dispatch, and installed Agent discovery. Evidence is scoped to code and local contracts.","inputs":["docs/design/extensibility-audit.md","docs/guides/plugins.md","src-server/services/chat-apps/chat-app-core.ts","src-server/services/chat-apps/chat-channel-adapter-registry.ts","src-server/services/plugins/plugin-operational-contributions.ts","packages/sdk/src/__tests__/extensibility-inventory-contract.test.ts","src-server/routes/plugins/__tests__/plugin-operational-contribution-routes.test.ts","src-server/services/chat-apps/chat-identity-links.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the linked Settings preview table. The embedding requirement applies to the plugin contributions preview. Station-wide previews still require ordinary authorization and the bounded-work controls keep their separate previews.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Traced gateway startup through the synchronous built-in kill-switch read and the existing Discord authorization and delivery paths. The persisted switch still gates ingress, sends, and restart.","inputs":["docs/guides/discord-gateway.md","src-server/services/discord/discord-gateway-service.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the Settings row against runtime composition and the contributions selector. The catalog and custom delivery still require consent and the default-off preview, and delivery additionally requires a host adapter.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the plugin integration route against the guide. The installed plugin journey and its consent, use, revocation, and removal evidence still apply. Custom Chat-App delivery has an additional embedding requirement.","inputs":["docs/guides/integrating-station.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"Traced template discovery through digest-bound grants and the installed Agent catalog. Checked that StationRuntime accepts chatChannelAdapters and that binding, identity-link, and kill-switch management remain host service methods.","inputs":["docs/guides/plugins.md","src-server/services/plugins/plugin-operational-contributions.ts","src-server/services/chat-apps/chat-app-core.ts","src-server/services/chat-apps/chat-identity-links.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the getting-started extension references against the guide edit. The changed requirements apply to embedded custom Chat-App transports. Existing plugin and MCP app workflows retain their entry points.","inputs":["docs/user/getting-started.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the operational-contributions Settings row against runtime registration, catalog authorization, and custom delivery. Verified the embedding requirement and the current service-only boundary for management controls.","inputs":["docs/user/settings.md","src-server/services/plugins/plugin-operational-contributions.ts","src-server/services/chat-apps/chat-app-core.ts","src-server/services/chat-apps/chat-identity-links.ts"]}
+  ]
+}

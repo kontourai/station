@@ -1,15 +1,45 @@
 {
   "path": "docs/design/extensibility-audit.md",
 
-  "kind": "current",
+  "kind": "design",
 
-  "state": "source-reviewed",
+  "state": "classified",
 
-  "summary": "Plugin capability inventory, authoring entry points, consent boundaries and the Ops Cockpit work-lane slice.",
+  "summary": "Plugin capability and SDK export audit covering operational contributions, Knowledge scope, and the Ops Cockpit work-lane slice.",
 
-  "limits": "Source review of the Ops Cockpit addition and its named contracts. Native qualification and persistent rail or built-in pane placement remain open.",
+  "limits": "Source review covers the operational and Knowledge boundaries and the Ops Cockpit read and layout contracts. Third-party transports, deployment, release, and native qualification remain outside this review. Persistent rail and built-in pane placement remain open.",
 
   "sources": [
+    "docs/guides/plugins.md",
+
+    "docs/design/plugin-knowledge-store-contributions.md",
+
+    "packages/contracts/src/plugin.ts",
+
+    "packages/sdk/package.json",
+
+    "packages/sdk/src/__tests__/plugin-authoring-exports.test.ts",
+
+    "src-server/routes/plugins/plugin-operational-contribution-routes.ts",
+
+    "src-server/runtime/bootstrap/station-runtime.ts",
+
+    "src-server/services/chat-apps/chat-app-core.ts",
+
+    "src-server/services/chat-apps/chat-channel-adapter-registry.ts",
+
+    "src-server/services/plugins/plugin-operational-contributions.ts",
+
+    "packages/sdk/src/__tests__/extensibility-inventory-contract.test.ts",
+
+    "src-server/routes/plugins/__tests__/plugin-operational-contribution-routes.test.ts",
+
+    "src-server/services/chat-apps/chat-identity-links.ts",
+
+    "src-server/domain/config-loader-agents.ts",
+
+    "src-server/domain/plugin-agent-ownership.ts",
+
     "packages/sdk/src/work-lanes.ts",
 
     "packages/sdk/src/standing-agent-inventory.ts",
@@ -26,6 +56,10 @@
   ],
 
   "checks": [
+    "Source trace from manifest and consent through runtime composition, catalog authorization, and transport dispatch.",
+
+    "Local smoke checks passed for managed retirement, grant revocation, and unreadable grants. Removing the transport permission check caused the revocation assertion to fail, and restoring it passed.",
+
     "Read the Station work-status and partition callers, the Standing Agents read route, the legacy layout parser and the host's declared drill-in resolver."
   ]
 }

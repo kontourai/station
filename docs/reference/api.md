@@ -6209,6 +6209,18 @@ unavailable installation omits both fields. When the manifest's command
 declarations failed validation, `commands` is empty and
 `commandsRejected: { reason }` says why; the plugin itself still loads.
 
+### Discover Plugin Operational Contributions
+
+`GET /api/plugins/operational-contributions` requires the Station operator
+acting as a person. A successful response has `success: true` and the
+`PluginOperationalContributionCatalog` fields `automationTriggers` and
+`standingAgentTemplates`. Each row identifies its owning `pluginId` and
+local declaration `id`. The route sends `Cache-Control: no-store` and checks
+current installation, validation, and digest-bound grants on each request.
+Grant data that cannot be read returns 503. With the preview off, the route
+returns 404 with `code: "feature_preview_disabled"`. Discovery carries no
+execution authority. See [operational source declarations](../guides/plugins.md#operational-source-declarations).
+
 ### Plugin Command Effects
 
 ```http
@@ -6999,6 +7011,19 @@ person-gated removal transaction. Pending runtime activation returns 202 with
 ---
 
 ## Scheduler
+
+Standing Agent routines use the built-in scheduler for run history. Manage
+them through `/api/orchestration/standing-agents/:id/routines`. Creation takes
+`name` and `prompt` with either `cron` in UTC or
+`eventTrigger: {kind: "inbound-webhook", tokenId}`. Signed webhook delivery
+uses the [existing inbound route](../guides/inbound-webhooks.md#wake-a-standing-agent-routine).
+
+The Standing Agent's `GET /:id/placement` leaf reports the assigned
+Station's status and the availability of routine management. The
+`GET /:id/channels` leaf lists eligible and retained Reach from channels.
+The operator binds or unbinds an exact `{kind, id}` on that leaf using
+`POST` or `DELETE`. These leaves require the Standing Agents preview and
+current access to the caller's own Standing Agent.
 
 The [scheduler routes](../../src-server/routes/operations/scheduler.ts) call
 [SchedulerService](../../src-server/services/scheduling/scheduler-service.ts),

@@ -46,7 +46,7 @@ and hover title, and the touch target stays at least 44px. The existing setup
 owner opens above the toolbar on desktop and as a bottom sheet on phones.
 
 With **Chat workspace** on, the model has its own chip. At composer widths of
-420px or less, Run setup folds to its marks and caret. A dot signals that the
+420px or less, Chat settings folds to its marks and caret. A dot signals that the
 Agent default differs, and the accessible description and open panel still
 name the session engine and Agent default.
 
@@ -910,15 +910,20 @@ without enlarging its target. The desktop header exposes **Hide chats** and
 
 Pending tool permissions feed Needs approval; questions and forms feed Needs
 answer. Permission takes priority when both wait. The action opens the
-conversation's request sheet. Opening the sheet asks Station about each
+chat's request sheet. The Chat workspace preview also shows decisions on the
+first approval card and offers **Review all** when several approvals are waiting.
+Opening the sheet asks Station about each
 request it lists and drops any already settled, from the sheet and the pill
 alike; a failed check keeps the request. While a reconnect replays missed
 events, the sheet and the pill hold what they showed (at most five seconds),
 so requests opened and resolved in the gap do not run the count up and down.
-With two or more permissions waiting, the sheet's pinned actions offer
-**Allow all (N)** and, in its menu, **Allow these tools for this session**
-(each listed request's own per-tool grant, not "Allow everything for this
-session"); each answer is its own authority check, and one refusal does not stop the rest.
+With two or more eligible approvals waiting, the sheet can allow them once
+or apply the grants offered by each request. In the preview, the person
+chooses which approvals to include. **For this session** also offers
+**Allow everything for this session** when a selected request offers it and
+the selection belongs to a single session. New approvals appear unchecked
+with a **New** label. Decisions in progress are excluded from bulk actions.
+Questions and requests with separately loaded content keep individual controls.
 An in-flight decision shows on its chosen button (Allowing…, Denying…) with no
 status sentence. Background work keeps the pill visible after the
 main turn ends, using the server count and oldest reported start. Failed history or
@@ -1126,8 +1131,11 @@ makes pill size changes immediate.
 On desktop and mobile, a settled answer folds its tool activity into a summary. Every call from
 the first to the last, and the narration between them, folds into a single
 summary where the first call was. The intent before it and the outcome after it
-stay visible. Opening the row lists the calls with that narration in its
-original order. Files, UI blocks, MCP app preview candidates, runtime errors
+stay visible. Opening the row reveals calls and narration in place, in their
+original order with Chat workspace on. A group with recorded timestamps
+shows when it started and how long it took. A failed call shows a short
+excerpt. **Show N earlier calls** reveals older settled calls in a running
+group. With the preview off, the row opens the tool call sheet. Files, UI blocks, MCP app preview candidates, runtime errors
 appearance proposal cards and calls still waiting on a grant stay outside the fold, and so does the last narration when no text
 follows the last call. While the turn is live it keeps the shape it streamed
 with. Tool calls linked to subagent cards keep their place in the transcript. On desktop and mobile, the activity on either side of these cards folds separately.
@@ -1164,10 +1172,12 @@ and the calls running now stay visible below it. Opening that line lists the row
 In the summary, a failure is counted as **retried** rather than
 **failed** when a later call in the same summary ran the same tool with
 identical, recorded arguments and succeeded. A steer inside a turn does not
-start a new exchange. Under each settled answer, a muted time beside the copy
-and ⋯ buttons gives the turn's completion time from its provenance envelope. An
-answer without a readable envelope time shows no time. Exchanges are divided
-by a thin rule.
+start a new exchange. With the Chat workspace preview enabled, a settled
+reply shows the model, tokens, cost and duration available for that turn
+beside Copy and More. Desktop also shows the time the turn settled. Cost
+comes from the engine report, including the turn's share of a cumulative
+report, or from the recorded price snapshot, marked **est.**. Exchanges are
+divided by a thin rule.
 
 On every screen size, a failed command, read or search row keeps the
 completed verb ("Ran …") beside its Failed badge, because that verb only says
@@ -1439,8 +1449,8 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   approval states and engine-owned approval disclosures are preserved.
   When the Agent name is visible it truncates first to keep the model visible
   inside the button; the full values remain accessible.
-  Once a chat has a Session, the Engine & model
-  caption names the engine that Session runs on (its own connection for a generic ACP
+  Once a chat has a Session, the Agent & model
+  control names the engine that Session runs on (its own connection for a generic ACP
   engine), not the Agent's current connection: repointing an Agent does not move an
   open Session, and only a successor Session starts on the new engine. A
   model override the requested engine cannot apply per turn also starts a successor on
@@ -2008,20 +2018,35 @@ for actual captures and remaining Terminal and pairing work.
 
 ## Chat workspace preview
 
-On desktop, expand a project in the sidebar to see its chats and channels.
-Use **New chat** on a project row to start a draft there. Chats without a
-project row still appear in a named group in the sidebar. On phones, Chats
-keeps its status groups. Both lists remember the same status filter on this
-device.
+On desktop, the Chats page shows full inbox rows in a column beside the
+reader. The sidebar keeps project navigation and **New chat** on project rows.
+On phones, pick a chat from the list and use Back to return to it.
+When you scroll back in the transcript, a draft that is out of focus takes
+one line. Focus the draft to expand it and resume editing at your selection.
+The editor and Send stay above the software keyboard as the visible viewport
+shrinks.
 
-Select the chat title or **Search chats**, or press Ctrl+O (Command+O on Mac),
-to open the chat palette. Type to filter chats by title, use the arrow keys to
-move, and press Enter to open. Ctrl+Enter (Command+Enter on Mac) opens the
-selected chat in the dock. The sidebar **Filter chats** menu and palette
-scope chips show the same scope, including a saved Station or project.
-Choose **Search messages** to search message contents. With **Side chats**
-enabled, both lists place a side chat beneath its parent when both rows are
-visible. The conversation inventory supplies the parent relationship.
+Select the chat title or press Ctrl+O (Command+O on Mac) to open the chat
+palette. Type to filter chats by title, use the arrow keys to move, and press
+Enter to open. Ctrl+Enter (Command+Enter on Mac) opens the selected chat in the
+dock. Choose **Search messages** to search message contents. With **Side
+chats** enabled, the palette places a side chat beneath its parent when both
+rows are visible. The conversation inventory supplies the parent relationship.
+
+### Agent-scoped model picker
+
+**Agent & model** opens next to the composer on desktop and in a sheet on
+phones. **Favorites**, **Recent**, **All** and search use the agent’s engine
+catalog. The picker also offers provider filters when that catalog has models
+from multiple providers. Saved favorites on other engines stay available in
+those engines’ pickers. Agent choices open the existing handoff flow.
+
+With the preview off, the reply chip is named **Engine & model**. The picker
+keeps its **Model** or **Engine & model** title and regular catalog.
+
+**Effort** lists the levels the selected model reports. **Speed** appears
+when there are multiple service tiers. If the model reports a Fast mode
+toggle instead, it is available with either preview setting.
 
 ## Inbox shelves and conversation resolution
 

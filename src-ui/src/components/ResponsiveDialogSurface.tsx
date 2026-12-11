@@ -104,7 +104,7 @@ export interface ResponsiveDialogSurfaceProps {
   /**
    * Desktop only: while a `popover` opened from inside this surface is open,
    * this panel hides and the child takes its place at this surface's anchor,
-   * so the two never show stacked (Run setup and its pickers). A click
+   * so the two never show stacked (the composer settings and its pickers). A click
    * outside the child closes both; Escape returns to this surface.
    */
   yieldToChildPopover?: boolean;

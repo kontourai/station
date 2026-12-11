@@ -84,6 +84,12 @@ test('boots the built shell under CSP and opens its connection recovery UI', asy
   });
   await page.route('**/api/**', async (route) => {
     const pathname = new URL(route.request().url()).pathname;
+    if (pathname === '/api/attention') {
+      await route.fulfill({
+        json: { success: true, data: { items: [], pendingCount: 0 } },
+      });
+      return;
+    }
     if (pathname === '/api/system/status') {
       await route.fulfill({
         json: {
