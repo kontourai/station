@@ -64,7 +64,7 @@ export function AgentPermissionRules({
                 ))}
               </ul>
             ) : (
-              <p>No always-allowed rules</p>
+              <Empty variant="compact" label="Add rules in Agent settings" />
             )}
           </div>
         );
