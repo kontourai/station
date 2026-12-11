@@ -390,11 +390,13 @@ test('the composed chat core rechecks adapter registration, permission, kill swi
   });
   await refused('not-connected');
 
-  writeFileSync(pluginGrantsPath(f.home), 'corrupt grants');
+  const grantsPath = pluginGrantsPath(f.home);
+  const originalGrants = readFileSync(grantsPath);
+  writeFileSync(grantsPath, 'corrupt grants');
   await refused('not-connected');
   expect((await f.routes.request(path)).status).toBe(503);
 
-  rmSync(pluginGrantsPath(f.home));
+  writeFileSync(grantsPath, originalGrants);
   await grantPermissions(f.home, name, [channelGrant]);
   await expect(core.deliver(context, 'Restored')).resolves.toBe(true);
   rmSync(root, { recursive: true });
