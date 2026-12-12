@@ -1,4 +1,3 @@
-import { useProjectWorkspacePanesQuery } from '@kontourai/station-sdk/workspace-pane';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useProjects } from '../../contexts/ProjectsContext';
@@ -19,38 +18,7 @@ import './Header.css';
 const loadNavigationHistoryControls = () =>
   import('./NavigationHistoryControls');
 
-const loadLayoutSwitcher = () =>
-  import('./LayoutSwitcher').then(({ LayoutSwitcher }) => ({
-    default: LayoutSwitcher,
-  }));
-
-/**
- * A direct pane route's name, from the same pane-catalog query the route view
- * reads (one shared cache entry). Nothing until the catalog names it.
- */
-function PaneCrumb({
-  projectSlug,
-  descriptorId,
-}: {
-  projectSlug: string;
-  descriptorId: string;
-}) {
-  const { data } = useProjectWorkspacePanesQuery(projectSlug);
-  const name = data?.descriptors.find(
-    (descriptor) => descriptor.id === descriptorId,
-  )?.name;
-  if (!name) return null;
-  return (
-    <>
-      <span className="app-toolbar__breadcrumb-sep" aria-hidden="true">
-        ›
-      </span>
-      <span aria-current="page" className="app-toolbar__breadcrumb-current">
-        {name}
-      </span>
-    </>
-  );
-}
+const loadHeaderBreadcrumb = () => import('./HeaderBreadcrumb');
 
 interface HeaderProps {
   currentView?: NavigationView;
@@ -88,6 +56,11 @@ export function Header({
     toggleOverflow,
     userInitials,
   } = useHeaderViewModel({ currentView, onNavigate });
+  const projectSlug = breadcrumb?.projectSlug;
+  const projectName = projectSlug
+    ? (projects.find((project) => project.slug === projectSlug)?.name ??
+      projectSlug)
+    : undefined;
 
   return (
     <header className="app-toolbar" data-tauri-drag-region>
@@ -173,117 +146,17 @@ export function Header({
               : 'app-toolbar__breadcrumb'
           }
         >
-          {breadcrumb.projectSlug ? (
-            <>
-              <span
-                className="app-toolbar__breadcrumb-link"
-                {...activatable(
-                  () =>
-                    onNavigate({
-                      type: 'project',
-                      slug: breadcrumb.projectSlug as string,
-                    }),
-                  { role: 'link' },
-                )}
-              >
-                {projects.find(
-                  (project) => project.slug === breadcrumb.projectSlug,
-                )?.name ?? breadcrumb.projectSlug}
+          <LazyBoundary
+            load={loadHeaderBreadcrumb}
+            componentProps={{ breadcrumb, projectName, onNavigate }}
+            surface={{ id: 'header-breadcrumb', label: 'the current location' }}
+            pending={
+              <span className="app-toolbar__breadcrumb-current">
+                {projectName ?? breadcrumb.section}
               </span>
-              {breadcrumb.layoutSlug && (
-                <>
-                  <span
-                    className="app-toolbar__breadcrumb-sep"
-                    aria-hidden="true"
-                  >
-                    ›
-                  </span>
-                  <LazyBoundary
-                    load={loadLayoutSwitcher}
-                    componentProps={{
-                      projectSlug: breadcrumb.projectSlug,
-                      layoutSlug: breadcrumb.layoutSlug,
-                    }}
-                    surface={{ id: 'layout-switcher', label: 'layouts' }}
-                    pending={
-                      <span className="app-toolbar__breadcrumb-current">
-                        {breadcrumb.layoutSlug}
-                      </span>
-                    }
-                    shareAcrossMounts
-                  />
-                </>
-              )}
-              {breadcrumb.paneDescriptorId && (
-                <PaneCrumb
-                  projectSlug={breadcrumb.projectSlug}
-                  descriptorId={breadcrumb.paneDescriptorId}
-                />
-              )}
-            </>
-          ) : breadcrumb.section ? (
-            <>
-              <span
-                className="app-toolbar__breadcrumb-link"
-                // Inert without a route behind it — no role, no tab stop. The
-                // old handler was already a no-op in that case; this stops it
-                // also being an empty promise to a keyboard user.
-                {...activatable(
-                  breadcrumb.sectionRoot
-                    ? () => onNavigate(breadcrumb.sectionRoot as NavigationView)
-                    : undefined,
-                  { role: 'link' },
-                )}
-              >
-                {breadcrumb.section}
-              </span>
-              {breadcrumb.item && (
-                <>
-                  <span
-                    className="app-toolbar__breadcrumb-sep"
-                    aria-hidden="true"
-                  >
-                    ›
-                  </span>
-                  {breadcrumb.item.view ? (
-                    <span
-                      className="app-toolbar__breadcrumb-link"
-                      {...activatable(
-                        () =>
-                          onNavigate(breadcrumb.item?.view as NavigationView),
-                        { role: 'link' },
-                      )}
-                    >
-                      {breadcrumb.item.label}
-                    </span>
-                  ) : (
-                    <span
-                      aria-current="page"
-                      className="app-toolbar__breadcrumb-current"
-                    >
-                      {breadcrumb.item.label}
-                    </span>
-                  )}
-                </>
-              )}
-              {breadcrumb.leaf && (
-                <>
-                  <span
-                    className="app-toolbar__breadcrumb-sep"
-                    aria-hidden="true"
-                  >
-                    ›
-                  </span>
-                  <span
-                    aria-current="page"
-                    className="app-toolbar__breadcrumb-current"
-                  >
-                    {breadcrumb.leaf}
-                  </span>
-                </>
-              )}
-            </>
-          ) : null}
+            }
+            shareAcrossMounts
+          />
         </div>
       )}
 

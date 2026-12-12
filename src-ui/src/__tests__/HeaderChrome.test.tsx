@@ -149,22 +149,24 @@ describe('Header chrome accessibility', () => {
     },
   );
 
-  test('a section breadcrumb with a route behind it is a keyboard link', () => {
+  test('a section breadcrumb with a route behind it is a keyboard link', async () => {
     breadcrumb = { section: 'Agents', sectionRoot: { type: 'agents' } };
     render(<Header onNavigate={onNavigate} />);
 
-    const crumb = screen.getByText('Agents');
+    const crumb = await screen.findByRole('link', { name: 'Agents' });
     expect(crumb.getAttribute('role')).toBe('link');
 
     fireEvent.keyDown(crumb, { key: 'Enter' });
     expect(onNavigate).toHaveBeenCalledWith({ type: 'agents' });
   });
 
-  test('a section breadcrumb with NO route is plain text — no role, no tab stop', () => {
+  test('a section breadcrumb with NO route is plain text — no role, no tab stop', async () => {
     breadcrumb = { section: 'Settings' };
     render(<Header onNavigate={onNavigate} />);
 
-    const crumb = screen.getByText('Settings');
+    const crumb = await screen.findByText('Settings', {
+      selector: '.app-toolbar__breadcrumb-link',
+    });
     expect(crumb.getAttribute('role')).toBeNull();
     expect(crumb.getAttribute('tabindex')).toBeNull();
   });
@@ -173,7 +175,9 @@ describe('Header chrome accessibility', () => {
 test('the header displays the project name while layout navigation retains its slug', async () => {
   breadcrumb = { projectSlug: 'demo', layoutSlug: 'tasks' };
   render(<Header onNavigate={onNavigate} />);
-  expect(screen.getByRole('link', { name: 'Demo Project' })).toBeTruthy();
+  expect(
+    await screen.findByRole('link', { name: 'Demo Project' }),
+  ).toBeTruthy();
   fireEvent.click(await screen.findByRole('button', { name: 'Switch layout' }));
   fireEvent.click(screen.getByRole('menuitem', { name: 'Coding' }));
   expect(setLayout).toHaveBeenCalledWith('demo', 'coding');
