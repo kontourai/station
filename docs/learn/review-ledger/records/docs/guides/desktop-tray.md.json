@@ -134,7 +134,13 @@
 
     "src-ui/src/platform/native/DesktopWindowShortcuts.tsx",
 
-    "src-ui/src/components/CommandPalette.tsx"
+    "src-ui/src/components/CommandPalette.tsx",
+
+    "src-ui/src/lib/trayNavigation.ts",
+
+    "src-ui/src/views/station/StationOverview.tsx",
+
+    "packages/cli/src/commands/service-menu.ts"
   ],
 
   "checks": [

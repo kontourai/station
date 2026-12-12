@@ -320,7 +320,7 @@ describe('native platform boundary', () => {
     expect(unlistened).toBe(true);
   });
 
-  test('subscribes to only the five closed tray destinations and unlistens exactly once', async () => {
+  test('subscribes to only the six closed tray destinations and unlistens exactly once', async () => {
     // #963 moved tray navigation from direct payload delivery to a native
     // replay the renderer must take and acknowledge, so the payload no longer
     // carries the destination. The closed set is now enforced against the
@@ -332,7 +332,8 @@ describe('native platform boundary', () => {
       { id: 3, destination: 'coreUpdates' },
       { id: 4, destination: 'desktopUpdates' },
       { id: 5, destination: 'serverUpdates' },
-      { id: 6, destination: '/settings' },
+      { id: 6, destination: 'stationOverview' },
+      { id: 7, destination: '/settings' },
     ];
     let eventName = '';
     let wake: TauriEventHandler<unknown> | undefined;
@@ -365,6 +366,7 @@ describe('native platform boundary', () => {
       'coreUpdates',
       'desktopUpdates',
       'serverUpdates',
+      'stationOverview',
     ]) {
       wake?.({ payload: null });
       await vi.waitFor(() => expect(received).toContain(expected));
@@ -383,6 +385,7 @@ describe('native platform boundary', () => {
       'coreUpdates',
       'desktopUpdates',
       'serverUpdates',
+      'stationOverview',
     ]);
     expect(unlisten).toHaveBeenCalledOnce();
   });

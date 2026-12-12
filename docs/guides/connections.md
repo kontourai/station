@@ -557,10 +557,15 @@ is on: checking access, then (in the desktop and phone apps) loading its data,
 then any later preparation such as loading your preferences, each named as it
 starts. If checking access takes longer than six seconds, it says it
 has had no answer and offers **Try again**, **Back to** the Station most
-recently used before it, and **Manage Stations**, instead of waiting out the
+recently used before it, and **Manage stations**, instead of waiting out the
 request deadline. In the desktop and phone apps, a Station that answered but is
 still loading its data says so after six seconds and offers **Back to** and
-**Manage Stations**.
+**Manage stations**.
+
+While the app checks Station recovery, **Back to** is available when there is
+a previous Station, and **Manage stations** opens your saved Stations. If the
+check fails, **Retry** runs it again. When both **Back to** and **Retry** are
+shown, **Manage stations** is under **More Station actions**.
 
 Forget a Station on this device from its row's **More actions** menu under
 **Stations you can open** on the Station page, and confirm. The current Station

@@ -9,7 +9,7 @@ import {
   deriveServerOlderOffer,
   serverOlderNoticeContent,
 } from '../lib/serverOlderThanClient';
-import { serverIdentityMatchesView } from '../views/settings/coreUpdatePresentation';
+import { serverIdentityMatchesView } from '../lib/serverUpdateStatus';
 import {
   clearUpdateNotice,
   publishUpdateNotice,

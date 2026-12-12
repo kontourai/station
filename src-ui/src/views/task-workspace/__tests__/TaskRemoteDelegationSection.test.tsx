@@ -50,6 +50,12 @@ test('the Task shows the original attempt and result only while the preview and 
           state: 'accepted',
           taskId: 'runner-task',
           turnId: 'original-turn',
+          workspaceRevision: {
+            resourceId: 'git.example/acme/repo',
+            scheme: 'git-commit',
+            value: 'a'.repeat(40),
+            checkedAt: '2026-12-11T15:30:00.000Z',
+          },
           result: { outcome: 'completed', text: 'Review is complete.' },
         },
       },
@@ -68,7 +74,9 @@ test('the Task shows the original attempt and result only while the preview and 
   expect(panel.getByText('Completed')).not.toBeNull();
   expect(panel.getByText('original-turn')).not.toBeNull();
   expect(panel.getByText('Review is complete.')).not.toBeNull();
-  expect(panel.getAllByText('Unverified')).toHaveLength(2);
+  expect(panel.getByText('Unverified')).not.toBeNull();
+  expect(panel.getByText('a'.repeat(40))).not.toBeNull();
+  expect(panel.getByText('Matched when checked')).not.toBeNull();
   expect(panel.queryByRole('button', { name: /continue|start/i })).toBeNull();
   fixture.current = false;
   view.rerender(<TaskRemoteDelegationSection task={task} />);

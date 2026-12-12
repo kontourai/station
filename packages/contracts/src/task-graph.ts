@@ -1,5 +1,6 @@
 import type { AutomationTaskProjection } from './automation';
 import type { ClientOrigin } from './client-origin.js';
+import type { VerifiedWorkspaceRevision } from './execution-preparation.js';
 import type { HtmlReplyReference } from './html-reply.js';
 import type { EngineId, ProviderSession } from './provider.js';
 import type { TaskPullRequestWatchMode } from './pull-request-watch.js';
@@ -954,6 +955,7 @@ export interface TaskRemoteDelegation {
         state: 'accepted';
         taskId: string;
         turnId: string;
+        workspaceRevision?: VerifiedWorkspaceRevision;
         result?: {
           outcome: 'completed' | 'aborted' | 'error' | 'exited' | 'interrupted';
           text: string;

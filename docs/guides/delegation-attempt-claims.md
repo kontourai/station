@@ -31,9 +31,8 @@ existing `attemptId` as its default key; retain it with the original input.
 ## Opt-in field
 
 `POST /api/orchestration/delegations` accepts an optional `attemptId`
-(closed charset, max 128 chars) on portable intents only. Without it,
-the request does not opt into this claim protocol; ordinary authorization and
-delegation rules still apply. With it:
+(closed charset, max 128 chars) on portable intents only. The recovery
+preview can also supply the ID for eligible calls. With an attempt ID:
 
 - The attempt is forwarded to a peer receiver only if the receiver
   advertises the `delegationAttemptClaims` capability; otherwise the create
@@ -56,9 +55,10 @@ executing receiver. The sender does not resend the request.
 
 The default-off **Remote delegation recovery** Feature Preview applies to portable
 creates from a verified Station Control caller to a paired Station when the
-caller leaves the attempt ID to Station. Manually keyed and prepared creates
-use the existing explicit attempt protocol. The sender
-records the request key, parent conversation, intent digest, selected Environment,
+caller leaves the attempt ID to Station. This includes prepared creates that
+request a specific Git commit. Manually keyed creates use the explicit attempt
+protocol. The sender records the request key, parent conversation, intent
+digest, selected Environment,
 and a fingerprint of the peer connection before forwarding. It mints an
 attempt ID for this record. A repeat of the same request key uses the
 original record without sending a second create. Changed intent or destination
@@ -67,9 +67,11 @@ requires a separate operator decision. A storage refusal starts no remote work.
 A confirmed reply can arm result delivery to the recorded parent. After a lost
 reply or restart, the sender looks up the original attempt using the same peer
 credential and address. Only an accepted claim with its initial turn can restore
-that watch. Recovery waits for the recorded calling Task to have a current
-Session that can receive the result. A missing, preparing, unreachable, or
-unresolved claim remains subject to read-only recovery for up to seven days.
+that watch. A prepared attempt retains workspace evidence when the reply or
+lookup confirms the requested resource and commit. Recovery waits for the
+recorded calling Task to have a current Session that can receive the result.
+A missing, preparing, unreachable, or unresolved claim remains subject to
+read-only recovery for up to seven days.
 The sender retains request keys beyond that window to prevent replay. The sender
 and receiver each hold up to 1,024 records and refuse new tracked work at
 capacity. Turning the preview off stops new tracking. Existing records still
@@ -91,7 +93,9 @@ same bounded text Station prepared for delivery from that turn. An unconfirmed
 start can still have effects. This view reads the coordinator's own records
 and is available to the Station operator with access to the Task and its
 calling conversation. It shows up to 20 recent attempts from the Task's lead.
-The tracked portable requests use an unverified workspace revision.
+A prepared attempt with matching evidence shows the Git commit and **Matched
+when checked**. Station shows **Unverified** when the runner supplies no matching
+evidence. The checkout can change after the receiver checks it.
 
 ## Lookup
 
@@ -101,8 +105,10 @@ peer grant the claim is keyed by (same grant, live id match). Everyone else
 is refused with no data. The grant is re-resolved AFTER the store read, so
 a revocation landing mid-lookup is still refused; a store fault answers a
 fixed 503 with no exception text. The projection is closed — state, the
-reserved task reference, and (when accepted) the initial turn id. Never a
-prompt, path, digest, transcript, or provider output. SDK:
+reserved Task reference, and, for an accepted start, the initial turn ID.
+An accepted prepared claim can also include the resource ID, Git commit, and
+check time. The projection omits prompts, checkout paths, private request
+digests, transcripts, and provider output. SDK:
 `lookupDelegationAttempt`.
 
 ## State meanings
@@ -122,10 +128,9 @@ prompt, path, digest, transcript, or provider output. SDK:
 
 A `project-portable-prepared` create (version-matched execution, see
 [remote execution preparation](../design/remote-execution-preparation.md))
-must carry an `attemptId`: its version check is a phase of the attempt, the
-matched facts are bound with the admitted facts, and every preparation
-refusal the receiver raises after claiming is recorded as the tombstone's
-`refusalCode` (the bound preparation receipt is dropped on refusal).
+must reach the receiver with an `attemptId`. Its version check is a phase of
+the attempt. The receiver binds the matched facts to the claim. A preparation
+refusal after claiming replaces the receipt with the tombstone's `refusalCode`.
 
 A duplicate with the same attempt ID and validated intent joins the existing
 claim and receives `pending` or `exists` (HTTP 409). The receiver includes the

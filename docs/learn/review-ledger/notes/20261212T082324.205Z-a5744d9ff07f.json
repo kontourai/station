@@ -1,0 +1,15 @@
+{
+  "revision": "dfb07b574bbf108623fa727b53e9068886dcf7a9",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the desktop and mobile Inbox failure path. The controller calls the same shared Station formatter that the previous adapter called and uses its body. The current-activation guard, filters, dismissal and open routing are preserved, and the visible failure copy still comes from the registered formatter.","inputs":["src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the desktop and mobile Inbox failure path. The controller calls the same shared Station formatter that the previous adapter called and uses its body. The current-activation guard, filters, dismissal and open routing are preserved, and the visible failure copy still comes from the registered formatter.","inputs":["src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the desktop and mobile Inbox failure path. The controller calls the same shared Station formatter that the previous adapter called and uses its body. The current-activation guard, filters, dismissal and open routing are preserved, and the visible failure copy still comes from the registered formatter.","inputs":["src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the desktop and mobile Inbox failure path. The controller calls the same shared Station formatter that the previous adapter called and uses its body. The current-activation guard, filters, dismissal and open routing are preserved, and the visible failure copy still comes from the registered formatter.","inputs":["src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the desktop and mobile Inbox failure path. The controller calls the same shared Station formatter that the previous adapter called and uses its body. The current-activation guard, filters, dismissal and open routing are preserved, and the visible failure copy still comes from the registered formatter.","inputs":["src-ui/src/components/chat-dock/useInboxPanelController.ts"]}
+  ]
+}

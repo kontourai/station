@@ -54,7 +54,6 @@ import type {
   ChildChatTarget,
 } from './ChildChatNavigationContext';
 import { ChildChatOutlet } from './ChildChatNavigationContext';
-import { ContinueInProjectDialog } from './ContinueInProjectDialog';
 import { inboxRetryable, refreshInboxActionList } from './inboxRetry';
 import { reportDraftStart } from './reportDraftStart';
 import { runSeveralModelStart } from './severalModelStart';
@@ -534,6 +533,11 @@ const loadChatsSplit = () =>
 const loadMobileInboxPanel = () =>
   import('./MobileInboxPanel').then((module) => ({
     default: module.MobileInboxPanel,
+  }));
+
+const loadContinueInProject = () =>
+  import('./ContinueInProjectDialog').then((module) => ({
+    default: module.ContinueInProjectDialog,
   }));
 
 const loadDockStartComposer = () =>
@@ -7773,11 +7777,19 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
 
             <ShareIntakeController />
             {continueInProject && (
-              <ContinueInProjectDialog
-                conversation={continueInProject.conversation}
-                sourceOwnerKey={continueInProject.ownerKey}
-                sourceProjectSlug={continueInProject.sourceProjectSlug}
-                onClose={() => setContinueInProject(null)}
+              <LazyBoundary
+                load={loadContinueInProject}
+                surface={{
+                  id: 'continue-in-project',
+                  label: 'Save to Project',
+                }}
+                componentProps={{
+                  conversation: continueInProject.conversation,
+                  sourceOwnerKey: continueInProject.ownerKey,
+                  sourceProjectSlug: continueInProject.sourceProjectSlug,
+                  onClose: () => setContinueInProject(null),
+                }}
+                pending={null}
               />
             )}
           </MarkdownLinkContext.Provider>

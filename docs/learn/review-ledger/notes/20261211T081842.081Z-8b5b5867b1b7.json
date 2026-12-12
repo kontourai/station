@@ -1,0 +1,101 @@
+{
+  "revision": "8daca5eec2ff6d3e446dc1b20ede531d005fef72",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the Back and Forward switch against the registry and desktop toolbar. The preview is off by default. The observed Chromium journeys cover route traversal, chat history after reload and the unsaved-changes prompt. Installed mobile gestures were outside the browser evidence.","inputs":["docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts","src-ui/src/hooks/useSectionNavigation.ts","src-ui/src/contexts/station-history.ts","src-ui/src/components/header/NavigationHistoryControls.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the added desktop navigation preview row and its catalog binding. The cited Settings sections and agent-efficiency preview links continue to point to their existing choices.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the added desktop navigation preview row and its catalog binding. The cited Settings sections and agent-efficiency preview links continue to point to their existing choices.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the Back and Forward catalog definition against the documented constructor-owned UI preview pattern. Listing and persistence retain the existing route contracts. The new preview is off by default.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the Back and Forward catalog definition against the documented constructor-owned UI preview pattern. Listing and persistence retain the existing route contracts. The new preview is off by default.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Back and Forward catalog definition against the documented constructor-owned UI preview pattern. Listing and persistence retain the existing route contracts. The new preview is off by default.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the shell preview mount, the path listener during a guarded traversal, and the existing region, developer and notification entry points. The history input loads with the preview and leaves existing boot and subscription owners in place.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Checked the shell preview mount, the path listener during a guarded traversal, and the existing region, developer and notification entry points. The history input loads with the preview and leaves existing boot and subscription owners in place.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the shell preview mount, the path listener during a guarded traversal, and the existing region, developer and notification entry points. The history input loads with the preview and leaves existing boot and subscription owners in place.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the shell preview mount, the path listener during a guarded traversal, and the existing region, developer and notification entry points. The history input loads with the preview and leaves existing boot and subscription owners in place.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the toolbar callers, the default-off capture configuration and the desktop placement. The added controls render only with the preview on in a wide desktop shell. Existing capture content and toolbar entry points still correspond to the default configuration. This is a source review of the captures.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the toolbar callers, the default-off capture configuration and the desktop placement. The added controls render only with the preview on in a wide desktop shell. Existing capture content and toolbar entry points still correspond to the default configuration. This is a source review of the captures.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the toolbar callers, the default-off capture configuration and the desktop placement. The added controls render only with the preview on in a wide desktop shell. Existing capture content and toolbar entry points still correspond to the default configuration. This is a source review of the captures.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the toolbar callers, the default-off capture configuration and the desktop placement. The added controls render only with the preview on in a wide desktop shell. Existing capture content and toolbar entry points still correspond to the default configuration. This is a source review of the captures.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Checked the toolbar callers, the default-off capture configuration and the desktop placement. The added controls render only with the preview on in a wide desktop shell. Existing capture content and toolbar entry points still correspond to the default configuration. This is a source review of the captures.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Checked the toolbar callers, the default-off capture configuration and the desktop placement. The added controls render only with the preview on in a wide desktop shell. Existing capture content and toolbar entry points still correspond to the default configuration. This is a source review of the captures.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Checked the toolbar callers, the default-off capture configuration and the desktop placement. The added controls render only with the preview on in a wide desktop shell. Existing capture content and toolbar entry points still correspond to the default configuration. This is a source review of the captures.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Checked the toolbar callers, the default-off capture configuration and the desktop placement. The added controls render only with the preview on in a wide desktop shell. Existing capture content and toolbar entry points still correspond to the default configuration. This is a source review of the captures.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Checked the toolbar callers, the default-off capture configuration and the desktop placement. The added controls render only with the preview on in a wide desktop shell. Existing capture content and toolbar entry points still correspond to the default configuration. This is a source review of the captures.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Checked the toolbar callers, the default-off capture configuration and the desktop placement. The added controls render only with the preview on in a wide desktop shell. Existing capture content and toolbar entry points still correspond to the default configuration. This is a source review of the captures.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Checked the toolbar callers, the default-off capture configuration and the desktop placement. The added controls render only with the preview on in a wide desktop shell. Existing capture content and toolbar entry points still correspond to the default configuration. This is a source review of the captures.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Checked the toolbar callers, the default-off capture configuration and the desktop placement. The added controls render only with the preview on in a wide desktop shell. Existing capture content and toolbar entry points still correspond to the default configuration. This is a source review of the captures.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the toolbar callers, the default-off capture configuration and the desktop placement. The added controls render only with the preview on in a wide desktop shell. Existing capture content and toolbar entry points still correspond to the default configuration. This is a source review of the captures.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the toolbar callers, the default-off capture configuration and the desktop placement. The added controls render only with the preview on in a wide desktop shell. Existing capture content and toolbar entry points still correspond to the default configuration. This is a source review of the captures.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the toolbar callers, the default-off capture configuration and the desktop placement. The added controls render only with the preview on in a wide desktop shell. Existing capture content and toolbar entry points still correspond to the default configuration. This is a source review of the captures.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Checked the toolbar callers, the default-off capture configuration and the desktop placement. The added controls render only with the preview on in a wide desktop shell. Existing capture content and toolbar entry points still correspond to the default configuration. This is a source review of the captures.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the toolbar callers, the default-off capture configuration and the desktop placement. The added controls render only with the preview on in a wide desktop shell. Existing capture content and toolbar entry points still correspond to the default configuration. This is a source review of the captures.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Checked the toolbar callers, the default-off capture configuration and the desktop placement. The added controls render only with the preview on in a wide desktop shell. Existing capture content and toolbar entry points still correspond to the default configuration. This is a source review of the captures.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked page and overlay entries through dialog publication, traversal and close. The navigation preview skips layer-only entries and keeps dialog cleanup under the existing owner.","inputs":["src-ui/src/components/dialog-history.ts"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked the canonical route writes, same-address Home placement, chat selection and dirty-state admission. History steps restore entries through the existing navigation store, using actual distance for a guarded traversal across dialog entries.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the canonical route writes, same-address Home placement, chat selection and dirty-state admission. History steps restore entries through the existing navigation store, using actual distance for a guarded traversal across dialog entries.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the canonical route writes, same-address Home placement, chat selection and dirty-state admission. History steps restore entries through the existing navigation store, using actual distance for a guarded traversal across dialog entries.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the canonical route writes, same-address Home placement, chat selection and dirty-state admission. History steps restore entries through the existing navigation store, using actual distance for a guarded traversal across dialog entries.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the canonical route writes, same-address Home placement, chat selection and dirty-state admission. History steps restore entries through the existing navigation store, using actual distance for a guarded traversal across dialog entries.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the canonical route writes, same-address Home placement, chat selection and dirty-state admission. History steps restore entries through the existing navigation store, using actual distance for a guarded traversal across dialog entries.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the public navigation actions and their forwarding to the store. The new chat visit option is used by the history preview and preserves the existing replacement behavior for implicit selections.","inputs":["src-ui/src/contexts/NavigationContext.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the key dispatcher, editor precedence and modal guard. The Back and Forward preview picks the desktop platform chord and shares the registry with Coding and the keyboard shortcut settings.","inputs":["src-ui/src/contexts/KeyboardShortcutsContext.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Checked the key dispatcher, editor precedence and modal guard. The Back and Forward preview picks the desktop platform chord and shares the registry with Coding and the keyboard shortcut settings.","inputs":["src-ui/src/contexts/KeyboardShortcutsContext.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the key dispatcher, editor precedence and modal guard. The Back and Forward preview picks the desktop platform chord and shares the registry with Coding and the keyboard shortcut settings.","inputs":["src-ui/src/contexts/KeyboardShortcutsContext.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked ambient chat selection and reopen against their existing conversation authority and focus paths. An explicit chat visit records a route when the preview is on. Hydration and replacement paths retain their existing handling.","inputs":["src-ui/src/hooks/useChatDockActions.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked ambient chat selection and reopen against their existing conversation authority and focus paths. An explicit chat visit records a route when the preview is on. Hydration and replacement paths retain their existing handling.","inputs":["src-ui/src/hooks/useChatDockActions.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked section navigation and return focus. The preview records deliberate section pushes while retaining the existing Settings guard and query conventions.","inputs":["src-ui/src/hooks/useSectionNavigation.ts"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked section navigation and return focus. The preview records deliberate section pushes while retaining the existing Settings guard and query conventions.","inputs":["src-ui/src/hooks/useSectionNavigation.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked section navigation and return focus. The preview records deliberate section pushes while retaining the existing Settings guard and query conventions.","inputs":["src-ui/src/hooks/useSectionNavigation.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked section navigation and return focus. The preview records deliberate section pushes while retaining the existing Settings guard and query conventions.","inputs":["src-ui/src/hooks/useSectionNavigation.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the resource classification for the new navigation test. It owns a Chromium process and closes it on completion.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the resource classification for the new navigation test. It owns a Chromium process and closes it on completion.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the two Settings journeys against the coverage matrix. They drive the real preview switch, desktop controls, unsaved edits and mobile browser history. Mobile input is Chromium emulation.","inputs":["tests/settings.spec.ts"]}
+  ]
+}

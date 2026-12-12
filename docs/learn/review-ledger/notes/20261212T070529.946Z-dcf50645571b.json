@@ -1,0 +1,15 @@
+{
+  "revision": "7415a790e9a0926b2f4abc158ba7f61e1c851716",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Compared the extracted invitation address and role decision at 443b03bb01 with 34bc89131e. The address markup and role explanation remain the same. All four invitation images retain their original historical scope. The guest browser journey separately verified current acceptance and the operator's saved grant.","inputs":["src-ui/src/components/people/InviteFlow.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"Compared the extracted invitation address and role decision at 443b03bb01 with 34bc89131e. The address markup and role explanation remain the same. All four invitation images retain their original historical scope. The guest browser journey separately verified current acceptance and the operator's saved grant.","inputs":["src-ui/src/components/people/InviteFlow.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"Compared the extracted invitation address and role decision at 443b03bb01 with 34bc89131e. The address markup and role explanation remain the same. All four invitation images retain their original historical scope. The guest browser journey separately verified current acceptance and the operator's saved grant.","inputs":["src-ui/src/components/people/InviteFlow.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"Compared the extracted invitation address and role decision at 443b03bb01 with 34bc89131e. The address markup and role explanation remain the same. All four invitation images retain their original historical scope. The guest browser journey separately verified current acceptance and the operator's saved grant.","inputs":["src-ui/src/components/people/InviteFlow.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"Compared the extracted invitation address and role decision at 443b03bb01 with 34bc89131e. The address markup and role explanation remain the same. All four invitation images retain their original historical scope. The guest browser journey separately verified current acceptance and the operator's saved grant.","inputs":["src-ui/src/components/people/InviteFlow.tsx"]}
+  ]
+}

@@ -149,12 +149,14 @@ about what is offered.
 The order below is the slice 1 path in `delegateTask`. Every refusal happens
 before a session exists or a provider is invoked.
 
-1. **Route seam.** A prepared intent without an `attemptId` refuses
-   (`execution_preparation_attempt_required`): preparation is a phase of an
-   attempt (decision 1).
+1. **Route seam.** The executing receiver requires an `attemptId` for every
+   prepared intent (`execution_preparation_attempt_required`). A verified
+   caller sending to a paired Station can let the coordinator reserve and
+   attach that ID with the Remote delegation recovery preview enabled.
 2. **Sender gate** (when this Station forwards to a peer). The peer's
    handshake must advertise `portableExecutionOffers`,
-   `delegationAttemptClaims` and `executionPreparation`. An older receiver
+   `delegationAttemptClaims` and `executionPreparation`. Preview-managed
+   attempts also require `delegationAttemptSettlement`. An older receiver
    refuses at the sender (`execution_preparation_unsupported`) without a
    wire round-trip; if the gate were skipped, the older receiver's schema
    would still refuse the unknown variant.
@@ -199,8 +201,12 @@ before a session exists or a provider is invoked.
 
 A refused claim records its refusal code and drops any bound preparation
 receipt, because a refused attempt never ran. The attempt lookup reports the
-code, so a caller that lost the reply learns why the attempt refused. Two
-refusals are never on a claim: `execution_preparation_attempt_required`
+code, so a caller that lost the reply learns why the attempt refused. For
+an accepted prepared claim the lookup includes the admitted resource ID, Git
+commit and timestamp from the bound check. The coordinator retains the evidence
+only when the resource, version scheme and commit match its recorded request.
+The Task Overview shows an unverified revision when that evidence is absent.
+Two refusals are never on a claim: `execution_preparation_attempt_required`
 (there is no attempt) and a sender's `execution_preparation_unsupported`
 (nothing was sent). Continuation turns on an already-running prepared task
 are not re-verified.

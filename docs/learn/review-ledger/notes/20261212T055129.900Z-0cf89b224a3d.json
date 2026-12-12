@@ -1,0 +1,19 @@
+{
+  "revision": "11d6dfd682302798ec3a7d4bfd1cb0b6c081b989",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked the opt-in busy server workload against the CLI, EventStore seed and focused integration test. Verified 251000 events, 120 transcript reads and handshakes and 12 list reads on a local run at 11d6dfd682. The original workload is still the default. The observed latency is a server HTTP sample on one loaded host and does not establish streaming, client or provider performance.","inputs":["docs/guides/testing.md","scripts/__tests__/server-scenario.test.ts","scripts/bench/server-scenario-seed.mjs","scripts/bench/server-scenario.mjs"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the operations context, code-quality guidance and routed contributor instructions. The added server benchmark profile is manual. It does not change evidence requirements, publication policy, shared resource ownership, CI scheduling or mobile qualification.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed the operations context, code-quality guidance and routed contributor instructions. The added server benchmark profile is manual. It does not change evidence requirements, publication policy, shared resource ownership, CI scheduling or mobile qualification.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed the operations context, code-quality guidance and routed contributor instructions. The added server benchmark profile is manual. It does not change evidence requirements, publication policy, shared resource ownership, CI scheduling or mobile qualification.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed the operations context, code-quality guidance and routed contributor instructions. The added server benchmark profile is manual. It does not change evidence requirements, publication policy, shared resource ownership, CI scheduling or mobile qualification.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the operations context, code-quality guidance and routed contributor instructions. The added server benchmark profile is manual. It does not change evidence requirements, publication policy, shared resource ownership, CI scheduling or mobile qualification.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed the operations context, code-quality guidance and routed contributor instructions. The added server benchmark profile is manual. It does not change evidence requirements, publication policy, shared resource ownership, CI scheduling or mobile qualification.","inputs":["docs/guides/testing.md"]}
+  ]
+}

@@ -1,16 +1,24 @@
 import { randomUUID } from 'node:crypto';
+import {
+  isFullGitCommit,
+  parseVerifiedWorkspaceRevision,
+  type ResourceVersion,
+  type VerifiedWorkspaceRevision,
+} from '@kontourai/station-contracts/execution-preparation';
 import { isPrincipalRef } from '@kontourai/station-contracts/principal';
 import type {
   TaskRemoteDelegation,
   TaskRemoteDelegations,
 } from '@kontourai/station-contracts/task-graph';
+import { isRecord } from '../../utils/is-record.js';
 import { CreateRequestConflictError } from './create-request-claims.js';
 import { DelegationAttemptCapacityError } from './delegation-attempt-claim-store.js';
-import type {
-  DelegationResultActor,
-  DelegationResultArm,
+import {
+  type DelegationResultActor,
+  type DelegationResultArm,
+  type TransactionalSqliteDatabase,
+  writeTransaction,
 } from './delegation-result-delivery.js';
-import type { SqliteDatabase } from './sqlite-database.js';
 
 const MAX_ATTEMPTS = 1_024;
 const LOOKUP_INTERVAL_MS = 15_000;
@@ -30,11 +38,19 @@ interface PeerDispatchBinding {
   readonly environmentId: string;
   readonly grantBinding: string;
   readonly intentDigest: string;
+  readonly preparation?: {
+    readonly resourceId: string;
+    readonly version: ResourceVersion;
+  };
 }
 
 export interface PeerDispatchReservation {
   reserve(binding: PeerDispatchBinding): string;
-  confirm(taskId: string, turnId: string): void;
+  confirm(
+    taskId: string,
+    turnId: string,
+    workspaceRevision?: VerifiedWorkspaceRevision,
+  ): void;
 }
 
 export interface PeerDispatchAttempt
@@ -52,6 +68,7 @@ interface AttemptRow {
   environment_id: string;
   grant_binding: string;
   intent_digest: string;
+  required_revision_json: string | null;
 }
 
 interface AttemptViewRow {
@@ -62,6 +79,37 @@ interface AttemptViewRow {
   turn_id: string | null;
   outcome: string | null;
   result: string | null;
+  verified_revision_json: string | null;
+}
+
+function parseStoredRevisionJson(value: string | null): unknown {
+  if (value === null) return undefined;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return undefined;
+  }
+}
+
+function readRequiredRevision(
+  value: string | null,
+): PeerDispatchBinding['preparation'] {
+  const data = parseStoredRevisionJson(value);
+  if (!isRecord(data)) return undefined;
+  const { resourceId, version } = data;
+  if (
+    typeof resourceId !== 'string' ||
+    resourceId.length === 0 ||
+    resourceId.length > 512 ||
+    !isRecord(version) ||
+    version.scheme !== 'git-commit' ||
+    !isFullGitCommit(version.value)
+  )
+    return undefined;
+  return {
+    resourceId,
+    version: { scheme: version.scheme, value: version.value },
+  };
 }
 
 function attemptEvidence(
@@ -78,6 +126,12 @@ function attemptEvidence(
     taskId: row.task_id,
     turnId: row.turn_id,
   };
+  if (row.verified_revision_json) {
+    const revision = parseVerifiedWorkspaceRevision(
+      parseStoredRevisionJson(row.verified_revision_json),
+    );
+    if (revision) evidence.workspaceRevision = revision;
+  }
   if (
     row.result !== null &&
     (outcome === 'completed' ||
@@ -94,6 +148,7 @@ function fromRow(row: AttemptRow): PeerDispatchAttempt {
   const principal: unknown = row.principal_json
     ? JSON.parse(row.principal_json)
     : undefined;
+  const preparation = readRequiredRevision(row.required_revision_json);
   return {
     attemptId: row.attempt_id,
     actor: {
@@ -106,11 +161,15 @@ function fromRow(row: AttemptRow): PeerDispatchAttempt {
     environmentId: row.environment_id,
     grantBinding: row.grant_binding,
     intentDigest: row.intent_digest,
+    ...(preparation ? { preparation } : {}),
   };
 }
 
-export function createPeerDelegationAttemptStore(db: SqliteDatabase) {
-  db.exec(`
+export function createPeerDelegationAttemptStore(
+  db: TransactionalSqliteDatabase,
+) {
+  writeTransaction(db, 'peer_delegation_attempt_migration', () => {
+    db.exec(`
     CREATE TABLE IF NOT EXISTS peer_delegation_attempts (
       attempt_id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL,
@@ -123,9 +182,27 @@ export function createPeerDelegationAttemptStore(db: SqliteDatabase) {
       created_at INTEGER NOT NULL,
       checked_at INTEGER NOT NULL,
       finished INTEGER NOT NULL DEFAULT 0,
+      required_revision_json TEXT,
+      verified_revision_json TEXT,
       UNIQUE(user_id, parent_id, client_turn_id)
     )
   `);
+    const columns = new Set(
+      (
+        db.prepare('PRAGMA table_info(peer_delegation_attempts)').all() as {
+          name: string;
+        }[]
+      ).map(({ name }) => name),
+    );
+    if (!columns.has('required_revision_json'))
+      db.exec(
+        'ALTER TABLE peer_delegation_attempts ADD COLUMN required_revision_json TEXT',
+      );
+    if (!columns.has('verified_revision_json'))
+      db.exec(
+        'ALTER TABLE peer_delegation_attempts ADD COLUMN verified_revision_json TEXT',
+      );
+  });
   const find = db.prepare(`
     SELECT * FROM peer_delegation_attempts
     WHERE user_id = ? AND parent_id = ? AND client_turn_id = ?
@@ -133,9 +210,10 @@ export function createPeerDelegationAttemptStore(db: SqliteDatabase) {
   const insert = db.prepare(`
     INSERT INTO peer_delegation_attempts (
       attempt_id, user_id, principal_json, parent_id, client_turn_id,
-      environment_id, grant_binding, intent_digest, created_at, checked_at
+      environment_id, grant_binding, intent_digest, required_revision_json,
+      created_at, checked_at
     )
-    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 0
+    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0
     WHERE (SELECT COUNT(*) FROM peer_delegation_attempts) < ?
     ON CONFLICT(user_id, parent_id, client_turn_id) DO NOTHING
     RETURNING attempt_id
@@ -149,16 +227,24 @@ export function createPeerDelegationAttemptStore(db: SqliteDatabase) {
     'UPDATE peer_delegation_attempts SET checked_at = ? WHERE attempt_id = ?',
   );
   const finish = db.prepare(
-    'UPDATE peer_delegation_attempts SET finished = ? WHERE attempt_id = ? AND finished = 0',
+    `UPDATE peer_delegation_attempts
+     SET finished = @outcome, verified_revision_json = @revision
+     WHERE attempt_id = @attemptId
+       AND (finished = 0 OR (
+         finished = ${ATTEMPT_ARMED} AND @outcome = ${ATTEMPT_ARMED}
+         AND @sameOwner = 1 AND verified_revision_json IS NULL
+         AND @revision IS NOT NULL
+       ))`,
   );
   const list = db.prepare(`
     WITH recent AS (
-      SELECT attempt_id, environment_id, grant_binding, finished, created_at
+      SELECT attempt_id, environment_id, grant_binding, finished, created_at, verified_revision_json
       FROM peer_delegation_attempts WHERE user_id = ? AND parent_id = ?
       ORDER BY created_at DESC, attempt_id DESC LIMIT ?
     )
     SELECT a.attempt_id, a.environment_id, a.finished, owner.task_id,
-           owner.remote_initial_turn_id AS turn_id, result.outcome, result.text AS result
+           owner.remote_initial_turn_id AS turn_id, result.outcome, result.text AS result,
+           a.verified_revision_json
     FROM recent a
     LEFT JOIN delegation_result_owners owner
       ON owner.remote_attempt_id = a.attempt_id
@@ -201,6 +287,7 @@ export function createPeerDelegationAttemptStore(db: SqliteDatabase) {
         binding.environmentId,
         binding.grantBinding,
         binding.intentDigest,
+        binding.preparation ? JSON.stringify(binding.preparation) : null,
         Date.now(),
         MAX_ATTEMPTS,
       );
@@ -242,11 +329,18 @@ export function createPeerDelegationAttemptStore(db: SqliteDatabase) {
         more: rows.length > ATTEMPTS_SHOWN,
       };
     },
-    finish: (attemptId: string, outcome: 'armed' | 'refused') =>
-      finish.run(
-        outcome === 'refused' ? ATTEMPT_REFUSED : ATTEMPT_ARMED,
+    finish: (
+      attemptId: string,
+      outcome: 'armed' | 'refused',
+      revision?: VerifiedWorkspaceRevision,
+      sameOwner = false,
+    ) =>
+      finish.run({
+        outcome: outcome === 'refused' ? ATTEMPT_REFUSED : ATTEMPT_ARMED,
+        revision: revision ? JSON.stringify(revision) : null,
         attemptId,
-      ),
+        sameOwner: sameOwner ? 1 : 0,
+      }),
   };
 }
 
@@ -259,6 +353,7 @@ export type PeerAttemptObservation =
       readonly kind: 'accepted';
       readonly taskId: string;
       readonly turnId: string;
+      readonly workspaceRevision?: VerifiedWorkspaceRevision;
     }
   | { readonly kind: 'refused' };
 
@@ -298,7 +393,12 @@ export class PeerDelegationRecovery {
     await this.pending;
   }
 
-  confirm(attempt: PeerDispatchAttempt, taskId: string, turnId: string): void {
+  confirm(
+    attempt: PeerDispatchAttempt,
+    taskId: string,
+    turnId: string,
+    workspaceRevision?: VerifiedWorkspaceRevision,
+  ): void {
     if (this.stopped || !this.ports.parentIsCurrent(attempt)) return;
     try {
       const armed = this.ports.arm({
@@ -317,8 +417,23 @@ export class PeerDelegationRecovery {
           turnId,
         },
       });
-      if (armed === 'armed' || armed === 'already-armed')
-        this.store.finish(attempt.attemptId, 'armed');
+      if (armed === 'armed' || armed === 'already-armed') {
+        const required = attempt.preparation;
+        const verified =
+          required &&
+          workspaceRevision &&
+          workspaceRevision.resourceId === required.resourceId &&
+          workspaceRevision.scheme === required.version.scheme &&
+          workspaceRevision.value === required.version.value
+            ? workspaceRevision
+            : undefined;
+        this.store.finish(
+          attempt.attemptId,
+          'armed',
+          verified,
+          armed === 'already-armed',
+        );
+      }
     } catch (error) {
       this.ports.warn(error);
     }
@@ -343,7 +458,12 @@ export class PeerDelegationRecovery {
           if (!reply || this.stopped || !this.ports.parentIsCurrent(attempt))
             return;
           if (reply.kind === 'accepted')
-            this.confirm(attempt, reply.taskId, reply.turnId);
+            this.confirm(
+              attempt,
+              reply.taskId,
+              reply.turnId,
+              reply.workspaceRevision,
+            );
           else this.store.finish(attempt.attemptId, 'refused');
         } catch (error) {
           this.ports.warn(error);

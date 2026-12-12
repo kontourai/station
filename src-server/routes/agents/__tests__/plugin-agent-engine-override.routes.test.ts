@@ -142,6 +142,46 @@ async function fixture() {
   return { home, publish, put, effective, onDisk };
 }
 
+test('a reviewed policy checks the operator model before changing a plugin approval override', async () => {
+  const f = await fixture();
+  expect(
+    (
+      await f.put({
+        execution: { modelId: 'operator-model', approvalMode: 'ask' },
+      })
+    ).status,
+  ).toBe(200);
+  const sharedTurns = {
+    version: 'station.agent-shared-turns/v1',
+    mode: 'model-only',
+    allowedModelIds: ['writer:latest'],
+  };
+  const authored = {
+    modelId: 'author-model',
+    approvalMode: 'ask',
+    sharedTurns,
+  };
+  await f.publish(PLUGIN, {
+    name: 'Drops',
+    prompt: 'Version two.',
+    execution: authored,
+  });
+  const edit = (modelId: string) =>
+    f.put({
+      execution: { modelId, sharedTurns },
+      editorSave: { expectedSharedTurns: sharedTurns },
+    });
+  expect((await edit('stale')).status).toBe(409);
+  expect((await f.effective()).execution?.approvalMode).toBe('ask');
+  expect((await edit('operator-model')).status).toBe(200);
+  expect((await f.effective()).execution).toEqual({
+    approvalMode: 'connection-default',
+    modelId: 'operator-model',
+    sharedTurns,
+  });
+  expect(f.onDisk().execution).toEqual(authored);
+});
+
 test("a plugin update keeps the person's engine and model and still updates the author's prompt", async () => {
   const f = await fixture();
   const saved = await f.put({
