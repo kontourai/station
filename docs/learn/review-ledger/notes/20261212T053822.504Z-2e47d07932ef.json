@@ -1,0 +1,17 @@
+{
+  "revision": "31ca82606ba6d82994933c4687b46617ad41bdfd",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the existing pill radius fallback in the reconnect style. The only change is the fallback radius when the optional token is absent.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the existing pill radius fallback in the reconnect style. The only change is the fallback radius when the optional token is absent.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the existing pill radius fallback in the reconnect style. The only change is the fallback radius when the optional token is absent.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the existing pill radius fallback in the reconnect style. The only change is the fallback radius when the optional token is absent.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the existing pill radius fallback in the reconnect style. The only change is the fallback radius when the optional token is absent.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the existing pill radius fallback in the reconnect style. The only change is the fallback radius when the optional token is absent.","inputs":["src-ui/src/components/chat/chat.css"]}
+  ]
+}
