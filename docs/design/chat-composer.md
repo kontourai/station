@@ -276,7 +276,9 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   short dock its heading, spacing and text box shrink so the Station line stays
   visible. **Runs on <Station>** opens the Station chooser when another
   permitted destination is available; choosing one continues to its Engine &
-  model. Setup, repair and read errors scroll above the composer.
+  model. On desktop, setup, repair and read errors scroll above the composer.
+  On phones, the setup card keeps its actions together and the composer
+  scrolls when both cannot fit.
 - **Header.** The dock's title slot (and the phone header) reads **New chat**
   or **New Task**. The start composer's Project chip is the single owner of
   destination choice; dock headers have no project picker.
@@ -2034,7 +2036,8 @@ rows are visible. The conversation inventory supplies the parent relationship.
 
 ### Agent-scoped model picker
 
-Choose **Model** under **Run settings** to open the searchable **Agent & model** picker.
+To open the searchable **Agent & model** picker, select the model name when
+starting a chat. In a reply, choose **Model** under **Run settings**.
 **Favorites**, **Recent**, **All** and search use the agent’s engine
 catalog. The picker also offers provider filters when that catalog has models
 from multiple providers. Saved favorites on other engines stay available in
