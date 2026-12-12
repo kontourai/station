@@ -1,0 +1,17 @@
+{
+  "revision": "a3810de58404467e20a8c1cf8bb82fc52c12915c",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the source size ratchet section against the checker, CLI fixtures and pre-push routing. The guide describes large-function extraction, the baseline comparison and the two remedies for baseline ceilings. Verification lanes, resource rules, fixture guidance and the anchors cited by these pages are unaffected.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed the source size ratchet section against the checker, CLI fixtures and pre-push routing. The guide describes large-function extraction, the baseline comparison and the two remedies for baseline ceilings. Verification lanes, resource rules, fixture guidance and the anchors cited by these pages are unaffected.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed the source size ratchet section against the checker, CLI fixtures and pre-push routing. The guide describes large-function extraction, the baseline comparison and the two remedies for baseline ceilings. Verification lanes, resource rules, fixture guidance and the anchors cited by these pages are unaffected.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed the source size ratchet section against the checker, CLI fixtures and pre-push routing. The guide describes large-function extraction, the baseline comparison and the two remedies for baseline ceilings. Verification lanes, resource rules, fixture guidance and the anchors cited by these pages are unaffected.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the source size ratchet section against the checker, CLI fixtures and pre-push routing. The guide describes large-function extraction, the baseline comparison and the two remedies for baseline ceilings. Verification lanes, resource rules, fixture guidance and the anchors cited by these pages are unaffected.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed the source size ratchet section against the checker, CLI fixtures and pre-push routing. The guide describes large-function extraction, the baseline comparison and the two remedies for baseline ceilings. Verification lanes, resource rules, fixture guidance and the anchors cited by these pages are unaffected.","inputs":["docs/guides/testing.md"]}
+  ]
+}
