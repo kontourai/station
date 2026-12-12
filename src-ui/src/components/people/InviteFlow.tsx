@@ -294,7 +294,7 @@ export function InvitationLinkReveal({
         <p role="status">
           {copied
             ? 'Invitation copied.'
-            : 'Open Invitation link to copy it manually.'}
+            : 'Open the invitation link to copy it manually.'}
         </p>
       )}
     </section>

@@ -1,0 +1,15 @@
+{
+  "revision": "28950d72a353e8c0d5831488c627d0cba4c3b334",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Confirmed the declined clipboard case uses the same private link behind the disclosure. Manual selection copies the original address. A refusal creates no additional invitation and does not disclose the link automatically.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/components/people/InviteFlow.tsx","src-ui/src/components/people/__tests__/InviteFlow.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"The revised text is shown only if clipboard writes fail. The captured form and successful invitation remain unchanged. Rechecked the creation fixture and inspected the Viewer choice, matching expiry, closed disclosure and trailing copy action.","inputs":["docs/learn/media/project-invitation-before-390-light.png","src-ui/src/components/people/InviteFlow.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"The revised text is shown only if clipboard writes fail. The captured form and successful invitation remain unchanged. Rechecked the creation fixture and inspected the Viewer choice, matching expiry, closed disclosure and trailing copy action.","inputs":["docs/learn/media/project-invitation-before-1440-dark.png","src-ui/src/components/people/InviteFlow.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"The revised text is shown only if clipboard writes fail. The captured form and successful invitation remain unchanged. Rechecked the creation fixture and inspected the Viewer choice, matching expiry, closed disclosure and trailing copy action.","inputs":["docs/learn/media/project-invitation-after-390-light.png","src-ui/src/components/people/InviteFlow.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"The revised text is shown only if clipboard writes fail. The captured form and successful invitation remain unchanged. Rechecked the creation fixture and inspected the Viewer choice, matching expiry, closed disclosure and trailing copy action.","inputs":["docs/learn/media/project-invitation-after-1440-dark.png","src-ui/src/components/people/InviteFlow.tsx"]}
+  ]
+}
