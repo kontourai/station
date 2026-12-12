@@ -12500,27 +12500,26 @@ export class OrchestrationService {
                                 ? privateBrief.text
                                 : null;
                             // Keep private memory out of the durable intent and ambient replay context.
-                            const engineInput = privateText
-                              ? {
-                                  ...turnInput,
-                                  input: composeAmbientTurnText(
-                                    privateText,
-                                    turnInput.input,
-                                  ),
-                                  displayInput:
-                                    turnInput.displayInput ?? turnInput.input,
-                                }
-                              : turnInput;
-                            const sendAdapterTurn = () =>
-                              this.sendTurnToAdapter(
-                                adapter,
-                                engineInput,
-                                steppedAutomationTurn,
-                              );
-                            // #2377 slice D: the turn never inherits a
-                            // dispatch route's server scope.
-                            const send = () =>
-                              runEngineOutsideStationServerScope(() =>
+                            const send = (memory?: string) => {
+                              const engineInput = memory
+                                ? {
+                                    ...turnInput,
+                                    input: composeAmbientTurnText(
+                                      memory,
+                                      turnInput.input,
+                                    ),
+                                    displayInput:
+                                      turnInput.displayInput ?? turnInput.input,
+                                  }
+                                : turnInput;
+                              const sendAdapterTurn = () =>
+                                this.sendTurnToAdapter(
+                                  adapter,
+                                  engineInput,
+                                  steppedAutomationTurn,
+                                );
+                              // The turn never inherits the dispatch route's server scope.
+                              return runEngineOutsideStationServerScope(() =>
                                 nativeForeground
                                   ? runWithNativeForegroundRelay(
                                       nativeForeground,
@@ -12528,20 +12527,31 @@ export class OrchestrationService {
                                     )
                                   : sendAdapterTurn(),
                               );
-                            return adapter.provider === 'station-agent' &&
+                            };
+                            if (
+                              adapter.provider === 'station-agent' &&
                               turnCorrelation &&
                               experienceContext
-                              ? runWithAuthorizedTurnCorrelation(
-                                  turnCorrelation,
-                                  send,
-                                  nativeMemory,
-                                  experienceContext,
-                                  internal?.mcpPromptOrigin,
-                                )
-                              : send().then((result) => {
-                                  if (privateText) privateBrief?.delivered();
-                                  return result;
-                                });
+                            ) {
+                              return runWithAuthorizedTurnCorrelation(
+                                turnCorrelation,
+                                send,
+                                nativeMemory,
+                                experienceContext,
+                                internal?.mcpPromptOrigin,
+                              );
+                            }
+                            if (privateBrief && privateText) {
+                              const checked =
+                                await privateBrief.invokeIfCurrent(() =>
+                                  send(privateText),
+                                );
+                              if (checked.current) {
+                                privateBrief.delivered();
+                                return checked.result;
+                              }
+                            }
+                            return send();
                           };
                           return internal?.skillExperience &&
                             this.skillExperienceRuntime

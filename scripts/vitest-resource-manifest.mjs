@@ -545,6 +545,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/services/orchestration/__tests__/home-reference-recovery.test.ts',
   // Owns a real loopback listener and fsync-backed source records; no child process.
   'src-server/routes/knowledge/__tests__/knowledge-source.routes.test.ts',
+  // Kills one child with an isolated home to prove erasure cleanup recovery.
+  'src-server/knowledge-store/__tests__/memory-erasure-coordinator.test.ts',
   // Runs real `git init` and `git config` children to give the scanned folder a
   // checkout whose core.ignorecase it can set; no listener.
   'src-server/services/knowledge/__tests__/knowledge-scan-utils.test.ts',
