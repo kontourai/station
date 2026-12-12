@@ -604,38 +604,23 @@ would. Write what you want done
 and choose **Start**. You do not need to choose anything first; the controls
 show what **Start** will use:
 
-- The combined Agent & model button shows the Agent's icon and the Model's name,
-  followed by the thinking effort when you chose one (for example
-  **Opus · High**). It opens **Agent & model**. Its Agent choice
-  lists **Station**, **Coding apps**, and **My agents**, with readiness and setup
-  actions. Its Model choice opens the
-  **Engine & model** picker, which also offers alternative engines when they
-  are available. An engine choice overrides this conversation's execution
-  while retaining the selected Agent's profile and saved defaults. Search or
-  filter by provider, **Recent**, or **Favorites**. Supported thinking effort
-  and Speed controls sit beside the list; on phones, open **Settings**.
-  Choosing a Model for an Agent also chooses
-  that Agent and closes the picker; changing the effort leaves it open. Once
-  you have chosen a Model, the picker's reset button names the default it
-  returns to, such as **Use project default** for a model-only choice or
-  **Use Agent defaults** for an engine override. In an existing conversation,
-  changing or resetting the engine opens a short handoff picker that switches
-  now: your draft, or a catch-up request when there is none, is the first
-  message.
-  Full access, a pending or refused approval change, and a conversation override
-  add a warning glyph to the combined button; open Agent & model to see the same
-  glyph on the choice that raised it. When the conversation's Agent now points
-  at another engine, the button adds **Default differs**. With **Chat workspace**
-  on, a narrow composer shows this difference as a dot on **Run setup**. The
-  panel names the session engine and the Agent default. If the conversation's engine session has already
-  ended, a **Next turn starts on …** line above the message box says where the
-  next turn goes instead.
-  In the model picker, while a reply you sent is still running, the other
-  engines and **Use Agent defaults** are shown but unavailable until it
-  finishes. When Station reports that the conversation can't be changed right
-  now (it is read-only, still loading, the check failed, or it is waiting on a
-  turn the server reports as still running), the other engines are not listed
-  and **Use Agent defaults** is unavailable.
+- **Run settings** shows the Agent’s icon, the model it will use, and any
+  effort you chose, such as **Opus · High**. Choose an Agent first, then select
+  the displayed model to open **Agent & model**. The picker shows that Agent’s
+  models in **Favorites**, **Recent**,
+  and **All**. Search covers the whole engine. Favorites from other engines
+  stay saved and the picker counts them below the list.
+  **Effort** shows the levels the selected model reports. **Speed** appears
+  when the model offers more than one speed. Changing a setting keeps the
+  picker open. The reset names what it restores, such as **Use project default**.
+  To use a different engine in a chat, switch to an Agent that uses it. The
+  handoff uses your draft or a catch-up request as the first message.
+  If the Agent’s default engine has changed, **Default differs** identifies
+  the change. The panel names the session engine and the Agent default. When the session has ended, **Next turn starts on …** names the next
+  engine above the message box.
+  Chats with an existing engine override can return to their Agent’s defaults
+  when the chat is ready for a handoff. A busy or read-only chat can limit when
+  you can apply a change.
 - The **project** control in the start heading shows its name, or **Without a project**.
   Open it to choose a project. Each project shows its Git repository, or without one
   the folder its chats run in. For a linked checkout, that is its resolved
@@ -656,12 +641,12 @@ show what **Start** will use:
   without a project** to **Home folder** (a sandboxed Codex chat still gets
   a private folder). The setting applies to new chats; a chat that already
   ran keeps its folder.
-- **⋯** holds **Use a visual skill** while the **Visual skills** Feature
-  Preview is on, and **Copy link to this draft** while
+- **⋯** holds **Use a visual skill** (in New Chat, once a visual skill is
+  installed), and **Copy link to this draft** while
   [**Prompt links**](settings.md#feature-previews) is on.
 
 With [**Start on several models**](settings.md#feature-previews) enabled, open
-**Agent & model** in the chat dock and choose **Add model** next to **Model**.
+**Run settings** in the chat dock and choose **Add model** next to **Model**.
 In a worktree Project on this Station, you can pick up to four models for
 the same request. If the current branch has no commit, make a first commit
 to use **Add model**.
@@ -687,7 +672,7 @@ project** clears it. Home and New Chat use the same composer and pickers;
 **Runs on <Station>** sits below the message box.
 
 When another Station is available, **Runs on <Station>** opens **Where this work
-runs**. Choose the Station, then its **Engine & model**. A Station that
+runs**. Choose the Station, then its Agent and model in **Run settings**. A Station that
 cannot take work right now is greyed out with its reason, such as
 **Recovering · server down or restarting** or **Unreachable**. With **Paired Station
 chats** enabled in Settings → Advanced → Feature previews, choose a Project
@@ -698,8 +683,8 @@ Stop and approval answers use that Station. A refused message offers **Retry**
 and **Edit**. If delivery is uncertain, use **Check** before sending a
 changed copy. Station keeps the original pending message.
 
-To move a chat you already have to a paired Station, open the Agent picker in
-**Agent & model** and choose that Station; the dialog becomes **Continue
+To move a chat you already have to a paired Station, choose **Agent** in
+**Run settings** and select that Station; the dialog becomes **Continue
 elsewhere**. Pick its engine and
 one of its Projects, then **Continue on <Station>**. A new chat opens there,
 and its Agent gets this chat's messages as context. The new chat shows messages
@@ -758,7 +743,7 @@ on, Overview lists the Project's Tasks under what each needs next:
 
 | Group | Contains |
 | --- | --- |
-| **Waiting on you** | The run needs input or approval, failed, or the Task is marked blocked or asks a question |
+| **Needs you** | The run needs input or approval, failed, or the Task is marked blocked or asks a question |
 | **Ready for review** | A pull request or result to review. A ready pull request nobody armed to merge says **Not queued** |
 | **Working** | The run is moving |
 | **Landing** | Every open pull request has auto-merge on or is in the merge queue, or is approved and waiting on checks |
@@ -770,7 +755,7 @@ its pull request with its checks. Select the row to open the Task, or the pull
 request to open it. A Task that was resolved for being idle has a **⋯** menu
 with **Reopen**, which puts it back in its group and restarts the 7 days. A dot
 on the Project in the sidebar and in the Room header means something is
-Waiting on you. Not-started Tasks stay on the **Tasks** board.
+Needs you. Not-started Tasks stay on the **Tasks** board.
 
 Project settings → **Overview and notifications** sets how long an Idle Task
 waits before it resolves (or **Never**), and when this Project notifies you:
@@ -890,17 +875,34 @@ once the chat has an answer. Project chats can offer **Turn into Task**.
 With **Open and Settled inbox** enabled, **Mark done** moves the chat to
 Settled and **Reopen** brings it back.
 
-Open **Details** to expand or collapse **Setup**, **Usage**, or **Work**.
-**Setup** holds the chat's goal where supported, plus quick controls for reasoning
-and tool details. Use **More in Settings** there to reach **Settings → Chat**
-for display and device preferences.
+In **Jump to a turn…**, choose **First new message** to return to the
+first new prompt or reply since you last had this chat in focus. Station
+remembers up to 12 recent chats in this window. Reloading clears those
+positions. If the last visit falls outside the loaded history, choose
+**Load earlier** when available. A question or request opens its review sheet.
 
-To change engines, open the composer's model picker and choose a model under
-**Switches agent**. **Switch agent** shows what carries over and what starts
-fresh. With **Stage chat Agent changes** enabled,
+**Replies** pairs answers with their prompts. Choose either to jump there.
+**Files** groups [observed changes](https://github.com/kontourai/station/blob/main/docs/user/workspace-checkpoints.md) by path, including
+renames. Each view uses the loaded turns. You can keep reading while new
+messages arrive.
+
+On desktop, Chats shows the inbox and open chat side by side. On phones, pick
+a chat from the list and use Back to return.
+
+Open **Details** to see what's running, the chat's lineage, usage with children,
+and linked pull request checks. **Customize** lets you hide or reorder these
+sections on this device. **Setup** shows the chat's agent, model and account,
+and offers quick controls for reasoning and tool details. The inspector also
+holds **Files**, **Changes**, **Delegated** and **Terminal**. From an answer
+with a recorded patch, choose **Open turn patch** to review it under Changes.
+
+To change engines, open **Run settings**, choose **Agent**, and select an Agent
+that uses the engine you want. **Switch agent** explains what carries over and
+what starts fresh. With **Stage chat Agent changes** enabled,
 confirm the change and send your next message when you are ready. With that
-preview off, confirming starts the switch right away. Use **/model** to pick
-a model on the current engine.
+preview off, you can change the destination model in **Switch agent**, and
+confirming starts the switch right away. Use **/model** to pick a model on the
+current engine.
 
 ### Open a side chat
 
@@ -937,8 +939,8 @@ choose **Back to parent chat** in the chat's **⋯** sheet. The return action is
 also available when you reopen an older side chat from a link.
 
 Home, the Inbox and the legacy **Open chat** picker show a side chat in the
-status group for its own work. With **Chat workspace** on, the desktop Project
-sidebar and chat palette list it beneath its parent when both chats are visible.
+status group for its own work. With **Chat workspace** on, the chat palette
+lists it beneath its parent when both chats are visible.
 History lists it under **Side chats** on its parent's row. A side chat in another
 Project than the one History is
 scoped to has no entry, as its row would not be listed. Closing a side chat
@@ -1142,10 +1144,11 @@ which asks Station once and says what it found. It never sends the message again
 
 With **Chat workspace** enabled in Settings → Advanced → Feature previews,
 open a project in the desktop sidebar to see its chats and channels. Choose
-**Search chats** or select the chat title to open the chat palette. Use
-**Filter chats** beside the sidebar search to set the scope or status. The
-phone Chats panel keeps its status groups and uses the same saved status
-filter. The following dock list controls describe the default workspace.
+**Search chats** to open the chat palette. Use **Filter chats** beside the
+sidebar search to set the scope or status. In the dock, the Chats toggle opens
+a column beside the conversation or a full-height list in narrow spaces. Drag
+the column divider to resize it. On phones, **Back to Chats** opens the grouped
+list with the saved status filter.
 
 In **Chats**, delegated work folds under its recorded parent.
 Expand the subtask count to read the children; children that need you stay
@@ -1229,7 +1232,7 @@ not settle a conversation automatically, unless the
 conversation, as does a question, a failure or a stop; the end of a settled
 conversation shows when you settled it and a **Reopen**. Settlement syncs across your devices
 and is separate from deletion. **Working** holds running and
-monitoring chats and armed check-backs, which show **Waiting**; **Needs attention** takes priority whenever input is owed.
+monitoring chats and armed check-backs, which show **Waiting**; **Needs you** takes priority whenever input is owed.
 Drafts appear as a pencil on the chat row in its current status. Collapse a
 shelf to move it below expanded work. Shelf menus let you move sections up or
 down, with that order saved on this device. **Settled** is last by default
@@ -1295,10 +1298,6 @@ initials. A row for work on another Station shows
 neither, since its project belongs to that Station.
 
 ### Prepare a visual skill
-
-Visual skills are a Feature Preview: turn on **Visual skills** in
-**Settings → Advanced → Feature previews** first. Off, the start composer and
-the agent list offer none, even if one is installed.
 
 Choose **⋯** then **Use a visual skill** in the start composer to browse
 installed visual skills, including when only one Agent is ready. A card describes its purpose, example and owning plugin. Choose
@@ -1522,8 +1521,7 @@ discard it**. In a short chat dock, look for **Discard…** by the composer
 controls if the transcript has too little room. The unconfirmed message does
 not hold back later messages.
 
-The chat status says **Needs input** for questions and **Needs approval** for
-tool permissions. Approval takes priority when both wait. Background work keeps
+The chat status says **Needs you** for both questions and tool permissions. Approval takes priority when both wait. Background work keeps
 its count and elapsed time visible after the main turn ends. Elapsed time uses
 words such as **2m 1s**.
 
@@ -1537,7 +1535,7 @@ Drafts are stored in this browser or app on this device, not synced to other
 devices. Station keeps the 20 newest saved drafts, with up to five images per
 draft, and lists any dropped or unreadable images. The trash icon clears the
 current message. Hold or focus
-either icon to read its label. Choose **Agent & model → Return in chat** to change
+either icon to read its label. Choose **Chat settings → Return in chat** to change
 Return behavior on this device. Touch devices default to a new line; desktop
 Return sends. Shift+Return adds a line and Ctrl/Cmd+Return sends.
 
@@ -1581,24 +1579,23 @@ to that destination is permitted.
 
 ## Use a skill
 
-Open **Skills** and search the loaded library by name or description. Select a
-skill to read what it does, where it came from, and which template inputs it
-needs. **View instructions** shows the original instructions. A source label
-identifies where Station loaded the skill; it does not establish publisher trust.
+Open **Customize › Skills** and search **Your skills** by name or description.
+Select a skill for its instructions, source and other details. Choose
+**Readable** for formatted Markdown or **Source** for the original text.
+The source label identifies where Station loaded the skill.
 
-Choose **Use in a new chat**, fill any required inputs, and select an Agent.
-Blank optional inputs use their declared defaults. **Preview instructions**
-shows the message with those values applied. **Start chat** opens a new chat
-and sends that message. This does not attach the skill to the Agent or install
-its dependencies; the Agent's configured tools and permissions still apply.
+Choose **Use**, fill any required inputs, and select an Agent. Blank optional
+inputs use their declared defaults. **Preview instructions** shows the message
+with those values applied. **Start chat** opens a new chat and sends that
+message using the Agent's configured tools and permissions.
 
-To add skills, choose **Browse skills** (it sits in the list while the
-library is empty) and inspect the available catalog before installing. **Import .md** accepts standalone Markdown skill
-files and reports the outcome of each file. Open an imported skill from its
-result to review and use it. Import does not copy a repository's
-scripts or supporting files. Load plugin packages through Apps › Library. A
+To add a published skill, choose **Browse**, select it and review its
+instructions before choosing **Add to my skills**. **New skill › Import a .md
+file** imports standalone Markdown and reports the outcome of each file.
+Open an imported skill from its result to review and use it. Import copies the
+skill's Markdown. Load plugin packages through **Apps › Library**. A
 front-matter block Station cannot read as a skill header is removed from the
-imported body; its description is kept only when it is a single line of plain
+imported body. Its description is kept when it is a single line of plain
 text of at most 1,024 characters.
 
 When the Station's computer has saved Codex prompts, **Import from Codex…**
@@ -1622,7 +1619,7 @@ unavailable.
 
 ## Start Your First Task
 
-1. Open a Project and choose **New Task**. The normal chat composer opens in **New Task** mode, focused for your idea. Use its Project control or **Agent & model** to change the Agent, Model or Approval settings.
+1. Open a Project and choose **New Task**. The normal chat composer opens in **New Task** mode, focused for your idea. Use its Project control or **Run settings** to change the Agent, Model or Approval settings.
 2. Refine the idea in chat, or accept an immediate proposal for a clear one-liner.
 3. Choose **Create Task** on the proposal to keep its brief and linked chat. The Task opens with its brief and references; accepting does not assign an Agent or start an execution Session.
 
@@ -1691,9 +1688,8 @@ Home, and the Tasks board card and Project task row of a Task it runs, show
 **Agent plan 3/5** and a thin bar. It is the agent's newest plan in that
 Session's latest turn, refreshed every few seconds while the Session is
 running or needs you, or while the Task is in progress or blocked.
-**Stopped** follows the count when the turn was stopped or the Session failed
-or was canceled with steps open, and **Waiting** when the Session needs input
-or an approval. There is no bar without a plan, for a plan from an earlier
+**Canceled** or **Failed** follows the count when a turn ends with steps open.
+**Needs you** appears when the Session is waiting for input or approval. There is no bar without a plan, for a plan from an earlier
 turn, on Drafts, on Home's one-line **Earlier** rows, on rows from another
 Station, or on done and canceled Tasks. The count is agent-reported: it never
 marks a Task done or satisfies a gate.

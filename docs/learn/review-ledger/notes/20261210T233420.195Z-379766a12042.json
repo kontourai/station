@@ -1,0 +1,7 @@
+{
+  "revision": "b1d68423f1d4eb6882ced8ae05813791d7907944",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the startup disclosure and policy-publication cases against StationRuntime.initialize and the telemetry publisher. The two tool-delivery fixtures now use the Station role. The five startup cases still cover local and virtual cancellation, policy refusal and virtual readiness failure before the completed-startup event.","inputs":["docs/reference/usage-telemetry.md","src-server/runtime/__tests__/runtime-cold-start-custom-agent.test.ts"]}
+  ]
+}

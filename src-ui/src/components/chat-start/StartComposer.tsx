@@ -13,6 +13,7 @@ import {
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useOptionalPreview } from '../../contexts/PreviewContext';
+import { useAgentModelLabel } from '../../hooks/useAgentModelLabel';
 import { useChatPaneFileDrop } from '../../hooks/useChatPaneFileDrop';
 import { useFileAttachment } from '../../hooks/useFileAttachment';
 import { useDockSlotDevice } from '../../hooks/useIsMobile';
@@ -245,15 +246,6 @@ export interface StartContextItem {
   label: string;
   detail: string;
   selected: boolean;
-}
-
-/** Visible text of the Agent chip: "Agent · Model". */
-function startAgentChipText(chip: StartAgentChip): string {
-  if (chip.status === 'loading') return '';
-  if (!chip.agent) return 'Choose agent';
-  return chip.modelLabel && chip.modelLabel !== MODEL_NOT_REPORTED
-    ? `${chip.agent.name} · ${chip.modelLabel}`
-    : chip.agent.name;
 }
 
 /** The project chip's words for No project. */
@@ -501,10 +493,22 @@ export function StartComposer({
       fonts?.removeEventListener('loadingdone', refit);
     };
   }, [compact, fieldRef, nativeContentSizing]);
-  const agentText =
-    onOpenModel && agent.status === 'ready'
-      ? (agent.agent?.name ?? 'Choose agent')
-      : startAgentChipText(agent);
+  const readyAgent = agent.status === 'ready' ? agent : undefined;
+  const agentName = readyAgent?.agent?.name;
+  const agentModel =
+    readyAgent?.modelLabel === MODEL_NOT_REPORTED
+      ? undefined
+      : readyAgent?.modelLabel;
+  const agentIdentity = useAgentModelLabel({
+    agent: agentName,
+    model: agentModel,
+    effort: readyAgent?.effortLabel,
+    fallback: 'Choose agent',
+  });
+  const agentText = onOpenModel
+    ? (agentName ?? 'Choose agent')
+    : agentIdentity.label;
+  const agentNote = onOpenModel ? undefined : readyAgent?.modelNote;
   const draft = layout === 'draft';
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
   const blockedReasonId = useId();
@@ -543,21 +547,20 @@ export function StartComposer({
       )}
     </>
   );
-  const modelControl = onOpenModel && agent.status === 'ready' && (
+  const modelControl = onOpenModel && readyAgent && (
     <ComposerChoice
       className="start-composer__chip start-composer__chip--model"
       aria-haspopup="dialog"
-      aria-label={`Model: ${agent.modelLabel && agent.modelLabel !== MODEL_NOT_REPORTED ? `${agent.modelLabel}${agent.effortLabel ? ` · ${agent.effortLabel}` : ''}` : 'Model'}${agent.modelNote ? `. ${agent.modelNote}` : ''}`}
-      title={agent.modelNote}
-      disabled={!agent.agent}
-      onClick={(event) => onOpenModel(pickerAnchor(event.currentTarget))}
-      caption="Model"
-      valueClassName="chat-input__model-name"
-      value={
-        agent.modelLabel && agent.modelLabel !== MODEL_NOT_REPORTED
-          ? [agent.modelLabel, agent.effortLabel].filter(Boolean).join(' · ')
-          : 'Model'
+      aria-label={
+        agentIdentity.accessibleName +
+        (agentModel ? '' : agentName ? ', Not reported' : ': Not reported')
       }
+      title={readyAgent.modelNote}
+      disabled={!readyAgent.agent}
+      onClick={(event) => onOpenModel(pickerAnchor(event.currentTarget))}
+      caption={null}
+      valueClassName="chat-input__model-name"
+      value={agentIdentity.modelAndEffort || 'Not reported'}
     />
   );
   return (
@@ -782,32 +785,16 @@ export function StartComposer({
                       ? 'Checking which Agent will start'
                       : undefined
                   }
-                  label={[
-                    agentText || 'Choose agent',
-                    onOpenModel &&
-                    agent.status === 'ready' &&
-                    agent.modelLabel &&
-                    agent.modelLabel !== MODEL_NOT_REPORTED
-                      ? agent.modelLabel
-                      : undefined,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                  effort={
-                    agent.status === 'ready' ? agent.effortLabel : undefined
-                  }
+                  label={agentIdentity.label}
+                  effort={readyAgent?.effortLabel}
                   icon={
-                    agent.status === 'ready' && agent.agent ? (
-                      <AgentIcon agent={agent.agent} size="small" />
+                    readyAgent?.agent ? (
+                      <AgentIcon agent={readyAgent.agent} size="small" />
                     ) : null
                   }
-                  engineId={
-                    agent.status === 'ready'
-                      ? parseEngineId(
-                          (agent.executionAgent ?? agent.agent)?.engineId,
-                        )
-                      : undefined
-                  }
+                  engineId={parseEngineId(
+                    (readyAgent?.executionAgent ?? readyAgent?.agent)?.engineId,
+                  )}
                 >
                   {agent.status === 'loading' ? (
                     <span
@@ -821,15 +808,11 @@ export function StartComposer({
                     <ComposerChoice
                       className={`start-composer__chip start-composer__chip--agent${agent.needsSetup ? ' start-composer__chip--attention' : ''}`}
                       aria-haspopup="dialog"
-                      aria-label={`Agent: ${startAgentChipText(agent)}${agent.needsSetup ? ', needs setup' : ''}${!onOpenModel && agent.status === 'ready' && agent.modelNote ? `. ${agent.modelNote}` : ''}`}
-                      title={
-                        !onOpenModel && agent.status === 'ready'
-                          ? agent.modelNote
-                          : undefined
-                      }
+                      aria-label={`Agent: ${agentIdentity.label}${agent.needsSetup ? ', needs setup' : ''}${agentNote ? `. ${agentNote}` : ''}`}
+                      title={agentNote}
                       onClick={(event) => onOpenAgents(event.currentTarget)}
                       changedForConversation={Boolean(
-                        agent.status === 'ready' && agent.executionAgentId,
+                        readyAgent?.executionAgentId,
                       )}
                       caption="Agent"
                       value={agentText}

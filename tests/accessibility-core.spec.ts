@@ -5,7 +5,10 @@ import {
 } from './helpers/accessibility';
 import { contrastRatio } from './helpers/color-contrast';
 import { firstRunEngines } from './helpers/first-run-engines-fixture';
-import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
+import {
+  fulfillStationShellRead,
+  mockShellRecoveryStatus,
+} from './helpers/station-shell-fixtures';
 
 const project = {
   id: 'project-a11y',
@@ -108,6 +111,11 @@ async function mockCoreApp(page: Page, firstRun = false) {
       await route.fallback();
       return;
     }
+    if (
+      path === '/api/auth/authority' &&
+      (await fulfillStationShellRead(route))
+    )
+      return;
     await route.fulfill(json([]));
   });
   if (!firstRun) await mockShellRecoveryStatus(page);
@@ -366,6 +374,7 @@ test.describe('core journey accessibility gate', () => {
     const trigger = page.getByRole('button', {
       name: 'Reset Station settings',
     });
+    await expect(trigger).toBeEnabled();
     await trigger.scrollIntoViewIfNeeded();
     await trigger.focus();
     await trigger.press('Enter');

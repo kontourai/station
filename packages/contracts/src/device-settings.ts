@@ -412,6 +412,7 @@ export interface DeviceSettings {
   chatDockAutoHide: boolean;
   chatDockHeight: number;
   chatDockWidth: number;
+  chatInboxWidth: number;
   diffStyle: 'unified' | 'split';
   diffWrap: boolean;
   /**
@@ -422,6 +423,13 @@ export interface DeviceSettings {
   inboxStatus: InboxStatusFilter;
   inboxOpen: boolean;
   inboxSections: InboxSectionsState;
+  chatRowDetails: {
+    subagents: boolean;
+    pullRequests: boolean;
+    issues: boolean;
+    browserTabs: boolean;
+    engine: boolean;
+  };
   chatDetailsCollapsed: Partial<Record<'setup' | 'usage' | 'work', boolean>>;
   /** archive#3314: sidebar "Open chats"/"Drafts" collapse + removal state. */
   sidebarSections: SidebarSectionsState;
@@ -441,6 +449,9 @@ export interface DeviceSettings {
   /** Allow expanding tool calls to view arguments/results. */
   chatShowToolDetails: boolean;
   showEstimatedCosts: boolean;
+  replySignature: Partial<
+    Record<'model' | 'cost' | 'duration' | 'tokens' | 'time', boolean>
+  >;
   /**
    * Chat message font size in px. `null` means "follow the Station-configured
    * default" (`AppConfig.defaultChatFontSize`) — a number is stored only once
@@ -980,6 +991,15 @@ export const DEVICE_SETTINGS_REGISTRY = [
     defaultValue: 400,
   }),
   defineDeviceSetting({
+    key: 'chatInboxWidth',
+    scope: 'device',
+    descriptor: { kind: 'number', integer: true },
+    label: 'Chats column width',
+    help: 'The Chats column reopens at this width on this device.',
+    description: 'Last committed Chats column width in pixels.',
+    defaultValue: 300,
+  }),
+  defineDeviceSetting({
     key: 'diffStyle',
     scope: 'account',
     descriptor: { kind: 'enum', values: ['unified', 'split'] },
@@ -1042,6 +1062,21 @@ export const DEVICE_SETTINGS_REGISTRY = [
     priorStorageKey: 'station.inbox.sections',
     // Confirmed against ChatDockInboxPanel.tsx's DEFAULT_SECTION_STATE.
     defaultValue: DEFAULT_INBOX_SECTIONS,
+  }),
+  defineDeviceSetting({
+    key: 'chatRowDetails',
+    scope: 'device',
+    descriptor: { kind: 'composite' },
+    label: 'Row details',
+    help: 'Choose which details appear on Chats rows on this device.',
+    description: 'The details shown at the end of each Chats row.',
+    defaultValue: {
+      subagents: true,
+      pullRequests: true,
+      issues: false,
+      browserTabs: false,
+      engine: true,
+    },
   }),
   defineDeviceSetting({
     key: 'chatDetailsCollapsed',
@@ -1202,6 +1237,15 @@ export const DEVICE_SETTINGS_REGISTRY = [
     help: 'Show estimated costs alongside reported costs on this device.',
     description: 'Display cost estimates marked est.',
     defaultValue: true,
+  }),
+  defineDeviceSetting({
+    key: 'replySignature',
+    scope: 'device',
+    descriptor: { kind: 'composite' },
+    label: 'Reply signature',
+    help: 'Choose reply fields.',
+    description: 'Choose reply fields.',
+    defaultValue: {},
   }),
   defineDeviceSetting({
     key: 'chatReturnBehavior',
@@ -1492,6 +1536,7 @@ export const DEVICE_SETTINGS_PRIOR_KEYS: readonly string[] =
 export const DIRECT_MANIPULATION_DEVICE_KEYS = [
   'chatDockHeight',
   'chatDockWidth',
+  'chatInboxWidth',
   'regionArrangement',
   'layoutPanels',
   'dockSlotPlacement',
@@ -1538,6 +1583,7 @@ export const PREFERENCE_DEVICE_KEYS = [
   'diffStyle',
   'diffWrap',
   'inboxStatus',
+  'chatRowDetails',
   'sidebarSections',
   'shortcutOverrides',
   'skillShortcuts',
@@ -1545,6 +1591,7 @@ export const PREFERENCE_DEVICE_KEYS = [
   'chatShowReasoning',
   'chatShowToolDetails',
   'showEstimatedCosts',
+  'replySignature',
   'chatFontSize',
   'chatAnswerWidth',
   'chatReturnBehavior',

@@ -448,6 +448,7 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/managed-engine-install` | Pinned managed engine installs: the pin (manifest digest as the trust root), manifest, install state and failure reasons, the `{script}` argv token a descriptor's `managedRuntime` uses, the `station-managed:<installId>` command a managed entry carries (`managedRuntimeCommand`, `managedRuntimeInstallIdOf`), install progress (`receivedBytes`, `totalBytes`), and `validateManagedInstallPin` |
 | `@kontourai/station-contracts/acp` | ACP connection config, ACP connection status values, and engine catalogue entries with their install/launch/sign-in/managed-runtime descriptor and its validator (`validateACPEngineDescriptor`), and the public agent registry's listing facts and source status, and the known full-access session mode ids (`KNOWN_FULL_ACCESS_ACP_MODE_IDS`, `isKnownFullAccessAcpModeId`) the server and the approval pickers share |
 | `@kontourai/station-contracts/engine-capability-matrix` | Per-engine capability and delivery declarations. The Station row documents VoltAgent-only step limiting. For ACP the matrix says who decides which actions ask (`acpApprovalControl`: `station` for an engine whose approval rules Station sets at launch, today OpenCode, `engine` otherwise). The `opencode` row states what both of that engine's transports deliver; `resolveEngineCapabilityMatrix` picks it for a connection projected with `engineId: 'opencode'`. The model-selection cell's `overridePerTurn` declaration gates model changes in existing conversations without a provider-name branch. `isOpenCodeAcpConnection` says which saved ACP connections run OpenCode |
+| `@kontourai/station-contracts/tool-rule-support` | Per-adapter coverage for named tools, wildcards, qualified MCP paths, and rules for reserved built-in servers. Permissions shows this coverage. The server owns approval decisions and uses the same reserved-server IDs. |
 | `@kontourai/station-contracts/agent` | Agent specs, metadata, tools, slash commands, the versioned Agent audience and the member Agent view |
 | `@kontourai/station-contracts/agent-plugin` | Agent Plugins 1.0 schema identities, name grammar, and Station extension declarations |
 | `@kontourai/station-contracts/skill-experience` | Inert v1 Skill definitions and explicit stage/rich-pane declarations, host-observed inventory identity, canonical start inputs and retained Session invocation views; see [experience contract](skill-experiences.md) |
@@ -483,7 +484,7 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/relay-ice` | Closed relay-only short-lived end-user ICE receipt, exact native scope/optional surface, issue/expiry times and a 600-second ceiling; no issuer secret or application/Device/account grant |
 | `@kontourai/station-contracts/workspace-isolation` | Shared/worktree policy and owned worktree Session metadata, including the original base ref and optional resolved `baseCommit`, and the optional `owner` that marks a Task-owned worktree (`{ kind: 'task', taskId }`, [#4507](../design/task-dispatcher.md#workspace-isolation)); see [source identity](../design/isolated-agent-runs.md#current-project-worktree-source-identity). A recorded starting commit is not a current-workspace or execution-isolation guarantee. It also names a worktree Session's one output settlement (`WorktreeOutputSettlement`, its outcome, actor, evidence, request and refusal codes), the worktree a conversation holds as a read returns it (`SessionWorktreeFacts`) and what a discard would lose (`WorktreeDiscardInspection`), and the Project worktree list (`ProjectWorktreesRead`); see [worktree output settlement](../design/isolated-agent-runs.md#worktree-output-settlement). `WORKTREE_DISCARD_REFUSAL_DETAIL` is the marker for a refusal sentence meant for the discard dialog. The route validates the request. |
 | `@kontourai/station-contracts/execution-confinement` | Confinement levels, observed postures, workspace access, policy basis, the content-free session confinement record and the server-only confinement plan (#2494), and the content-free confinement preflight a Station reports before any start with its boundary parser `parseConfinementPreflight` (#4774); the restricted-network plan, the record's `network: 'restricted'`, the preflight's `restrictedNetwork` fact and the `confinedNetwork` setting's parser `parseConfinedNetworkSetting` (#4769); see [confinement providers](../design/approval-posture-server-ordered.md#410-confinement-providers-2494). The record's posture is what the started engine reported applying, never the configuration Station sent, and describes the session start. Its refusal codes reach callers from a server-side `SessionStartRefusedError` raised before the engine is announced, so a refused start is settled (`rejected`), not fenced as indeterminate |
-| `@kontourai/station-contracts/execution-preparation` | Version requirement, typed refusal codes and path-free receipt for version-matched portable execution; see [remote execution preparation](../design/remote-execution-preparation.md) |
+| `@kontourai/station-contracts/execution-preparation` | Version requirement, typed refusal codes, path-free receipt, and verified Git revision evidence for an accepted prepared attempt. See [remote execution preparation](../design/remote-execution-preparation.md). |
 | `@kontourai/station-contracts/execution-target` | Environment, Agent and workspace intent, including profile-preserving receiver-owned engine overrides and exact portable Project/resource execution; see [receiver execution offers](../design/portable-project-identity.md#receiver-execution-offers). A validated continuation without an owned-worktree binding reports its server-read bound workspace; owned worktrees retain the existing repository-root receipt form; the optional `confinement` is the started session's recorded confinement, attached after the start |
 | `@kontourai/station-contracts/harness-questions` | Deprecated since 0.9.0; retained in 0.10.0 for stored events and legacy `answers` callers. Use the `input-request` shapes for new callers |
 | `@kontourai/station-contracts/input-request` | `station.input-request/v1`: the envelope, `form`, `decision` and `url` bodies (a `url` body is a link for the person to open and carries no data back), accept/decline/cancel response, and the transcript record of a harness question, a tool server's elicitation, a link request or an approval; reading and validation live in shared. `SessionGrantScope` (`server` \| `rule` \| `all`) scopes a session decision option |
@@ -494,6 +495,7 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/knowledge-memory` | Wire shapes for private-memory review, recall, the session brief and the per-run measurement record (`station.memory-measurement/1`). Plain shapes only: the Knowledge Kit and Survey own what the words mean |
 | `@kontourai/station-contracts/learning-review` | Owner-neutral learning lifecycle projections and explicit access gaps |
 | `@kontourai/station-contracts/layout` | `layoutOwner` derives ownership and `layoutSubject` derives the optional Project subject. Project ownership implies its Project; principal ownership without a subject remains a Board or reusable template. Personal records never inherit Coding's implicit primary Chat claim. Layout definitions, tabs, skills, templates, and repository workspace binding (`workspaceBinding: 'repository'`); legacy Coding records retain their repository binding. The layout contract fields `primary`, `presentation` and `drillIns` (#2995): `parseLayoutPresentationDeclaration` refuses unknown values and unresolvable drill-ins with `InvalidLayoutDeclarationError`; `layoutPresentationDeclaration`, `layoutClaimsPrimaryChat`, `layoutPresentsAsStack` and `findPrimaryChatLayout` (built-in Coding first, then the lowest `id`) read a layout read's stated declaration (a withheld read declares nothing; a stored built-in Coding record that states nothing reads as `BUILTIN_CODING_LAYOUT`'s declaration until slice j). `LAYOUT_PRIMARY_CHAT_PERMISSION` names the plugin permission a contributed `primary: 'chat'` needs. A catalog contribution's optional, server-issued `lifecycleGeneration` is identity only, never a permission; a reinstall or an enablement change replaces it and it never repeats. `null` is history the server cannot vouch for, under which a host admits nothing |
+| `@kontourai/station-contracts/board` | Session and Task Board references, tab and widget records, and the versioned `McpAppPreviewReference` pointing to a completion in its original Session. The reference admits bounded Session and event IDs. Station adds the widget provenance at pin time and rechecks source access on read. |
 | `@kontourai/station-contracts/personal-board` | Declarative dashboard sections, saved/proposed Board document and revisioned authoring inputs |
 | `@kontourai/station-contracts/custom-appearance` | A person's custom appearance (palette over `APPEARANCE_ROLE_PROPERTIES`, accent and CSS), its typed visual settings and bounded raster backgrounds, document, proposal and render report, saved library and strict portable theme packs; exact proposal references retained for inline chat; `parseCustomAppearance`, `createCustomAppearanceThemePack`, `parseCustomAppearanceThemePack`, the CSS text check (`customCssTextViolations`, `fetchingValueKind`), contrast rules rated with a caller-supplied ratio (`rateAppearancePalette`), the stable hook selectors (`APPEARANCE_HOOKS`) and the agent guide. See the [decision](../decisions/custom-appearance.md) |
 | `@kontourai/station-contracts/local-accounts` | Operator-only account projections, sign-in/session actions, one-time recovery results and the Project sharing setting |
@@ -1002,7 +1004,9 @@ configuration; omission preserves the prior engine-specific behavior.
 loading. The session resolver carries these as `toolServerMode` and
 `toolServerLoading`. A resolved server's `allowedTools` contains exact original
 MCP names (empty means none); `disabledTools` excludes names independently, and
-`toolNames` is catalog metadata for known-tool exclusions. See the
+`toolNames` is catalog metadata for known-tool exclusions. `wildcardReviewed` is
+runtime evidence that the saved source review matches the current installation.
+Claude uses it only for an MCP source Station delivered to that session. See the
 [Agent Tools guide](../guides/agent-configuration.md#mcp-tool-configuration) for delivery limits.
 
 `OrchestrationSessionSummary.openRequestIds` is present when the server reads
@@ -1096,7 +1100,10 @@ scheduler's approval uses, and `isStationCheckBackTurn`, which tells a
 transcript that a turn is a check-back Station sent (its internal origin and
 a send key `parseWakeUpClientTurnId` accepts). A wake-up waiting for a
 person's approval is in state `needs_approval`. A proposal's job carries the
-proposing chat as its `target`, and `ConversationAgentSchedule.automations`
+proposing chat as its `target` or specifies a `projectId` for a Project Task.
+The proposed `displayName` participates in exact approval. The authorized
+`ConversationAgentSchedule.jobs` receipts contain the actual stored slug and
+may carry the job's stable `jobId`. `ConversationAgentSchedule.automations`
 (`ConversationAutomation`) lists the automations whose runs land in the
 conversation. `ConversationAgentSchedule.automationProposals` lists the
 agent's open Automation proposals (`AutomationProposal`, from the
@@ -1113,14 +1120,17 @@ checked by `isSchedulerJobDisplayName`) is what people read and rename.
 `schedulerJobSlug` and `schedulerJobSlugCandidates` derive the slugs a
 display name suggests, up to `SCHEDULER_JOB_SLUG_ATTEMPTS`, and
 `SCHEDULER_JOB_NAME_TAKEN` is the refusal code for a taken slug.
-`SchedulerCreateResponse` is the create answer, with the stored slug as
+`AddJobOpts.enabled` defaults to true. Creating with `enabled: false` requires
+the provider's `create-paused` capability. `SchedulerCreateResponse` is the
+create answer, with the stored slug as
 `name`; `replayed: true` says the create repeated an `AddJobOpts.requestKey`
 and was answered with its first job. A provider that answers a repeated create
 or manual run with the first one lists the `request-key-replay`
 `SchedulerCapability`, and may state in `SchedulerProviderInfo.requestKeyReplayMs`
 how long a manual run's key is answered (a create's key lives with its job); a
 client sends a run key again only while the key is younger than that, less an
-hour, and never when no window is stated. The list read's run summaries are `SchedulerJob.recentOutcomes` (the
+hour, and never when no window is stated. Exact proposal approval recovery is
+advertised separately as `proposal-approval-replay`. The list read's run summaries are `SchedulerJob.recentOutcomes` (the
 last `SCHEDULER_RECENT_OUTCOMES_LIMIT` finished runs, each a
 `SchedulerRunOutcome`) and `SchedulerJob.pausedItself` (`failures`, `at`, the shared failure `reason` and `reasonsDiffered`,
 which turning the job back on clears from the read); both are absent when
@@ -1271,6 +1281,7 @@ non-retryable.
 | `async_event_queue_consumer_conflict` | `conflict` | `false` |
 | `foreground_invocation_unavailable` | `conflict` | `false` |
 | `delegation_attempt_capacity` | `busy` | `true` |
+| `delegation_attempt_indeterminate` | `indeterminate` | `false` |
 | `create_request_capacity` | `busy` | `true` |
 | `create_request_conflict` | `conflict` | `false` |
 | `create_request_indeterminate` | `indeterminate` | `false` |
@@ -2615,7 +2626,9 @@ does not confirm gateway acceptance or delivery to a phone. See
 `HostResourceSnapshot` describes point-in-time host memory and the answering
 Station process's PID, uptime, RSS and JavaScript heap. The resource-posture API
 adds it optionally; its observation timestamp is independent of the cached CPU
-sample. It is display-only and carries no execution or admission authority.
+sample. The optional `storage` field reports total and available bytes on
+the Station home volume for the personal operator in Station Fleet. Absence
+means unknown. These readings are display-only and carry no execution authority.
 
 `WorkloadBudgetStatus` (also `system-status`) is the `GET /api/system/workload`
 read: enforcement state and reason, host memory, effective limits, each memory

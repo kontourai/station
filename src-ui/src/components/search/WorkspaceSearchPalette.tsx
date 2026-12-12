@@ -318,7 +318,7 @@ export default function WorkspaceSearchPalette({
         placeholder={
           initialFilter === 'Messages'
             ? 'Search messages…'
-            : 'Search Tasks and messages…'
+            : 'Search tasks and messages…'
         }
         value={query}
         role="combobox"

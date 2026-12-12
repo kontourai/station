@@ -1,0 +1,7 @@
+{
+  "revision": "5539d81bee2428a136d869412520a5d37d7c6c7c",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the test selectors against the accessible names on the legacy composer trigger and the running child row. Both tests still open the real controls and check the selected model or child chat.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ChatInputArea.test.tsx"]}
+  ]
+}

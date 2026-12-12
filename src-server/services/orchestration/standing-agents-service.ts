@@ -1,12 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
-import type {
-  CreateStandingAgent,
-  CreateStandingAgentRoutine,
-  StandingAgentRecord,
-  StandingAgentRoutineLink,
-  UpdateStandingAgent,
+import {
+  type CreateStandingAgent,
+  type CreateStandingAgentRoutine,
+  STANDING_AGENT_ROUTINE_PREFIX,
+  type StandingAgentChannelOption,
+  type StandingAgentChannelRef,
+  type StandingAgentPeerStatus,
+  type StandingAgentPlacement,
+  type StandingAgentRecord,
+  type StandingAgentRoutineLink,
+  standingAgentIdForRoutine,
+  standingAgentIdForRoutineTurn,
+  type UpdateStandingAgent,
 } from '@kontourai/station-contracts/standing-agents';
 import {
   GrantsFileStore,
@@ -18,23 +25,32 @@ import {
   type SchedulerService,
 } from '../scheduling/scheduler-service.js';
 
-const JOB_PREFIX = 'standing-agent-';
-const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-const ROUTINE_NAME = new RegExp(`^${JOB_PREFIX}(${UUID})-(${UUID})$`);
-const ROUTINE_TURN = new RegExp(`^standing-agent:(${UUID}):scheduler:`);
 const PREVIEW_OFF = 'The Standing Agents preview is off.';
 const BINDING_UNAVAILABLE =
   'The routine’s Standing Agent binding is unavailable.';
 const HOME_FULL_ACCESS =
   'Choose a home chat with restricted approvals. This chat uses Full access.';
+const PEER_REASON: Record<StandingAgentPeerStatus, string> = {
+  peer_authorized:
+    'Routine management is available from the Station that owns this chat.',
+  peer_unpaired: 'Pair this Station again to check the home chat.',
+  peer_unreachable: 'The peer Station is unreachable.',
+  peer_unauthorized: 'The peer Station did not authorize access.',
+};
 
-type StoredAgent = StandingAgentRecord & { ownerId: string; removing?: true };
+type StoredAgent = StandingAgentRecord & {
+  ownerId: string;
+  removing?: true;
+  /** Wave 1 channel references were annotations, never delivery grants. */
+  reachFrom?: StandingAgentChannelRef[];
+};
 type State = Record<string, StoredAgent>;
 
 export class StandingAgentError extends Error {
   constructor(
     readonly status: 400 | 403 | 404 | 409 | 503,
     readonly publicMessage: string,
+    readonly code?: string,
   ) {
     super(publicMessage);
   }
@@ -44,6 +60,7 @@ type Person = {
   userId: string;
   mayMutate(conversationId: string): boolean;
   recheck(): void;
+  operator?(): boolean;
 };
 
 type Ports = {
@@ -51,6 +68,13 @@ type Ports = {
   scheduler(): SchedulerService | undefined;
   enabled(): boolean;
   peers(): { id: string; name: string }[];
+  peerStatus?(agent: StandingAgentRecord): Promise<StandingAgentPeerStatus>;
+  webhookSources?(): { id: string; name: string }[];
+  channels?(
+    conversationId: string,
+    userId: string,
+  ): Omit<StandingAgentChannelOption, 'bound'>[];
+  ownsHome?(conversationId: string, userId: string): boolean;
   chatHasFullAccess(conversationId: string): boolean;
   start(agent: StandingAgentRecord, person: Person): Promise<void>;
 };
@@ -58,16 +82,22 @@ type Ports = {
 function publicRecord({
   ownerId: _owner,
   removing: _removing,
+  reachFrom,
   ...agent
 }: StoredAgent): StandingAgentRecord {
-  return agent;
+  return { ...agent, channels: reachFrom ?? [] };
 }
+
+const sameChannel = (
+  left: StandingAgentChannelRef,
+  right: StandingAgentChannelRef,
+) => left.kind === right.kind && left.id === right.id;
 
 export function standingAgentRoutineTurnKey(
   jobName: string,
   key: string,
 ): string {
-  const agentId = ROUTINE_NAME.exec(jobName)?.[1];
+  const agentId = standingAgentIdForRoutine(jobName);
   return agentId ? `standing-agent:${agentId}:${key}` : key;
 }
 
@@ -77,6 +107,7 @@ function routineLink(job: SchedulerJob): StandingAgentRoutineLink {
     name: job.displayName ?? job.name,
     enabled: job.enabled,
     cron: job.schedule?.kind === 'cron' ? job.schedule.expr : job.cron,
+    eventTrigger: job.eventTrigger,
     nextRun: job.nextRun,
   };
 }
@@ -120,7 +151,15 @@ export class StandingAgentsService {
             typeof entry.name !== 'string' ||
             typeof entry.instructions !== 'string' ||
             !Array.isArray(entry.memory) ||
-            !Array.isArray(entry.channels)
+            !Array.isArray(entry.channels) ||
+            (entry.reachFrom !== undefined &&
+              (!Array.isArray(entry.reachFrom) ||
+                !entry.reachFrom.every(
+                  (channel: StandingAgentChannelRef) =>
+                    channel &&
+                    typeof channel.kind === 'string' &&
+                    typeof channel.id === 'string',
+                )))
           )
             return ['Invalid Standing Agent record.'];
         }
@@ -147,6 +186,173 @@ export class StandingAgentsService {
 
   read(userId: string, id: string): StandingAgentRecord {
     return publicRecord(this.owned(this.store.read(), userId, id));
+  }
+
+  async placement(person: Person, id: string): Promise<StandingAgentPlacement> {
+    const agent = this.activeAgent(this.store.read(), person.userId, id);
+    if (agent.host.kind === 'local') {
+      const canManageRoutines =
+        agent.home.started && person.mayMutate(agent.home.conversationId);
+      return {
+        status: 'local',
+        canManageRoutines,
+        ...(!canManageRoutines
+          ? { reason: 'Open the home chat to manage routines.' }
+          : {}),
+      };
+    }
+    const observed = person.operator?.()
+      ? ((await this.ports.peerStatus?.(publicRecord(agent))) ??
+        'peer_unpaired')
+      : 'peer_unauthorized';
+    person.recheck();
+    if (!person.operator?.())
+      return {
+        status: 'peer_unauthorized',
+        canManageRoutines: false,
+        reason: 'Only the Station operator can check this peer Station.',
+      };
+    return {
+      status: observed,
+      canManageRoutines: false,
+      reason: PEER_REASON[observed],
+    };
+  }
+
+  private requireOperator(person: Person): void {
+    if (!person.operator?.())
+      throw new StandingAgentError(
+        403,
+        'Only the Station operator can manage event sources and Reach from.',
+      );
+  }
+
+  webhookSources(person: Person) {
+    return person.operator?.() ? (this.ports.webhookSources?.() ?? []) : [];
+  }
+
+  private eligibleChannels(agent: StoredAgent, userId: string) {
+    const { conversationId } = agent.home;
+    return this.ports.ownsHome?.(conversationId, userId)
+      ? (this.ports.channels?.(conversationId, userId) ?? [])
+      : [];
+  }
+
+  channels(person: Person, id: string): StandingAgentChannelOption[] {
+    this.requireOperator(person);
+    const agent = this.activeAgent(this.store.read(), person.userId, id);
+    if (
+      agent.host.kind !== 'local' ||
+      !agent.home.started ||
+      !person.mayMutate(agent.home.conversationId)
+    )
+      return [];
+    const options = this.eligibleChannels(agent, person.userId);
+    const bound = agent.reachFrom ?? [];
+    return [
+      ...options.map((channel) => ({
+        ...channel,
+        bound: bound.some((saved) => sameChannel(saved, channel)),
+      })),
+      ...bound
+        .filter(
+          (saved) => !options.some((channel) => sameChannel(saved, channel)),
+        )
+        .map(
+          (saved): StandingAgentChannelOption => ({
+            ...saved,
+            label: saved.id,
+            bound: true,
+            state: 'unauthorized',
+          }),
+        ),
+    ];
+  }
+
+  async changeChannel(
+    person: Person,
+    id: string,
+    channel: StandingAgentChannelRef,
+    bind: boolean,
+  ) {
+    await this.store.mutate(
+      id,
+      (state) => {
+        person.recheck();
+        this.requireOperator(person);
+        const agent = this.activeAgent(state, person.userId, id);
+        if (
+          agent.host.kind !== 'local' ||
+          !agent.home.started ||
+          !person.mayMutate(agent.home.conversationId)
+        )
+          throw new StandingAgentError(
+            409,
+            'Open the home chat on this Station to manage Reach from.',
+          );
+        const saved = agent.reachFrom ?? [];
+        const retained = saved.filter((entry) => !sameChannel(entry, channel));
+        if (bind) {
+          if (this.ports.chatHasFullAccess(agent.home.conversationId))
+            throw new StandingAgentError(409, HOME_FULL_ACCESS);
+          const option = this.eligibleChannels(agent, person.userId).find(
+            (entry) => sameChannel(entry, channel),
+          );
+          if (option?.state !== 'available')
+            throw new StandingAgentError(
+              403,
+              'This channel is unavailable for the home chat.',
+              option?.state === 'disabled'
+                ? 'channel_disabled'
+                : 'channel_unauthorized',
+            );
+          if (retained.length >= 16)
+            throw new StandingAgentError(
+              409,
+              'Remove a channel before adding another.',
+            );
+        }
+        return {
+          ...state,
+          [id]: {
+            ...agent,
+            reachFrom: bind ? [...retained, channel] : retained,
+          },
+        };
+      },
+      { skipUnchanged: true },
+    );
+  }
+
+  channelAdmission(
+    conversationId: string,
+    channel: StandingAgentChannelRef,
+    userId: string,
+    expectedAgentId?: string,
+  ):
+    | { kind: 'ordinary' }
+    | { kind: 'refused' }
+    | { kind: 'allowed'; agentId: string } {
+    const agent = Object.values(this.store.read()).find(
+      (row) =>
+        row.host.kind === 'local' && row.home.conversationId === conversationId,
+    );
+    if (!agent)
+      return expectedAgentId || conversationId.startsWith('standing-agent:')
+        ? { kind: 'refused' }
+        : { kind: 'ordinary' };
+    if (
+      (expectedAgentId && expectedAgentId !== agent.id) ||
+      !this.ports.enabled() ||
+      agent.removing ||
+      !agent.home.started ||
+      agent.ownerId !== userId ||
+      !this.ports.ownsHome?.(conversationId, userId) ||
+      this.ports.chatHasFullAccess(conversationId) ||
+      !agent.reachFrom?.some((binding) => sameChannel(binding, channel))
+    )
+      return { kind: 'refused' };
+    return { kind: 'allowed', agentId: agent.id };
   }
 
   async create(
@@ -214,7 +420,7 @@ export class StandingAgentsService {
   ): Promise<StandingAgentRecord> {
     const state = await this.store.mutate(id, (state) => {
       person.recheck();
-      const agent = this.owned(state, person.userId, id);
+      const agent = this.activeAgent(state, person.userId, id);
       return {
         ...state,
         [id]: { ...agent, ...patch, updatedAt: new Date().toISOString() },
@@ -236,14 +442,11 @@ export class StandingAgentsService {
     const agent = this.owned(marked, person.userId, id);
     if (agent.host.kind === 'local' && agent.home.started) {
       const scheduler = this.scheduler();
-      const jobs = await scheduler.listJobs();
+      const jobs = await scheduler.listBuiltinJobs();
       person.recheck();
       for (const job of jobs) {
-        if (
-          job.provider !== 'built-in' ||
-          ROUTINE_NAME.exec(job.name)?.[1] !== id
-        )
-          continue;
+        if (!this.matching(job, agent, person.userId)) continue;
+        person.recheck();
         try {
           await scheduler.removeJob(job.name, job);
         } catch (error) {
@@ -274,6 +477,15 @@ export class StandingAgentsService {
     );
     const agent = this.owned(snapshot, person.userId, id);
     if (agent.home.started) return publicRecord(agent);
+    if (agent.host.kind === 'peer') {
+      const placement = await this.placement(person, id);
+      if (placement.status !== 'peer_authorized')
+        throw new StandingAgentError(
+          409,
+          placement.reason ?? BINDING_UNAVAILABLE,
+          placement.status,
+        );
+    }
     person.recheck();
     await this.ports.start(publicRecord(agent), person);
     const state = await this.store.mutate(
@@ -305,7 +517,7 @@ export class StandingAgentsService {
   ): boolean {
     return (
       job.provider === 'built-in' &&
-      ROUTINE_NAME.exec(job.name)?.[1] === agent.id &&
+      standingAgentIdForRoutine(job.name) === agent.id &&
       job.createdBy?.userId === userId &&
       job.target?.kind === 'conversation' &&
       job.target.conversationId === agent.home.conversationId
@@ -323,7 +535,7 @@ export class StandingAgentsService {
       !person.mayMutate(agent.home.conversationId)
     )
       return [];
-    const jobs = await this.scheduler().listJobs();
+    const jobs = await this.scheduler().listBuiltinJobs();
     person.recheck();
     return jobs
       .filter((job) => this.matching(job, agent, person.userId))
@@ -353,27 +565,66 @@ export class StandingAgentsService {
     return agent;
   }
 
+  private async requireLocalPlacement(person: Person, id: string) {
+    if (this.read(person.userId, id).host.kind === 'local') return;
+    const placement = await this.placement(person, id);
+    throw new StandingAgentError(
+      409,
+      placement.reason ?? BINDING_UNAVAILABLE,
+      placement.status === 'peer_authorized'
+        ? 'peer_routine_management_unavailable'
+        : placement.status,
+    );
+  }
+
+  private requireRestrictedHome(agent: StoredAgent) {
+    if (this.ports.chatHasFullAccess(agent.home.conversationId))
+      throw new StandingAgentError(
+        409,
+        HOME_FULL_ACCESS,
+        'standing_agent_full_access',
+      );
+  }
+
   async createRoutine(
     person: Person,
     id: string,
     input: CreateStandingAgentRoutine,
   ) {
-    this.localHome(person, id, this.store.read());
+    await this.requireLocalPlacement(person, id);
+    this.requireRestrictedHome(this.localHome(person, id, this.store.read()));
     const scheduler = this.scheduler();
-    try {
-      await scheduler.previewSchedule(input.cron, 1, 'UTC');
-    } catch (error) {
-      if (error instanceof SchedulerScheduleInvalidError)
-        throw new StandingAgentError(400, 'Enter a valid UTC cron schedule.');
-      throw error;
+    if (input.cron !== undefined) {
+      try {
+        await scheduler.previewSchedule(input.cron, 1, 'UTC');
+      } catch (error) {
+        if (error instanceof SchedulerScheduleInvalidError)
+          throw new StandingAgentError(400, 'Enter a valid UTC cron schedule.');
+        throw error;
+      }
     }
     // Pair local job creation with the removal marker across processes.
     await this.store.withReadLease(async (state) => {
       const agent = this.localHome(person, id, state);
+      this.requireRestrictedHome(agent);
+      if (input.eventTrigger) {
+        this.requireOperator(person);
+        const tokenId = input.eventTrigger.tokenId;
+        if (
+          !this.webhookSources(person).some((source) => source.id === tokenId)
+        )
+          throw new StandingAgentError(
+            403,
+            'This webhook credential cannot wake routines.',
+            'event_source_unauthorized',
+          );
+      }
       await scheduler.createJob({
-        name: `${JOB_PREFIX}${id}-${randomUUID()}`,
+        name: `${STANDING_AGENT_ROUTINE_PREFIX}${id}-${randomUUID()}`,
         displayName: input.name,
-        schedule: { kind: 'cron', expr: input.cron, timezone: 'UTC' },
+        ...(input.eventTrigger
+          ? { eventTrigger: input.eventTrigger }
+          : { schedule: { kind: 'cron', expr: input.cron, timezone: 'UTC' } }),
         prompt: input.prompt,
         enabled: false,
         target: {
@@ -391,14 +642,17 @@ export class StandingAgentsService {
     name: string,
     action: 'enable' | 'disable' | 'run' | 'delete',
   ) {
+    await this.requireLocalPlacement(person, id);
     this.localHome(person, id, this.store.read());
     const scheduler = this.scheduler();
-    const jobs = await scheduler.listJobs();
+    const jobs = await scheduler.listBuiltinJobs();
     const agent = this.localHome(person, id, this.store.read());
     const job = jobs.find(
       (job) => job.name === name && this.matching(job, agent, person.userId),
     );
     if (!job) throw new StandingAgentError(404, 'Routine not found.');
+    if (action === 'enable' || action === 'run')
+      this.requireRestrictedHome(agent);
     if (action === 'run') {
       const { outcome, runId } = await scheduler.runJob(name, job);
       return { outcome, runId };
@@ -408,13 +662,25 @@ export class StandingAgentsService {
     if (action === 'delete') await scheduler.removeJob(name, job);
   }
 
+  wakeWebhookRoutine(routineId: string, tokenId: string) {
+    if (!this.ports.enabled() || !standingAgentIdForRoutine(routineId)) return;
+    return this.scheduler().startWebhookEvent(routineId, {
+      tokenId,
+      allows: (job) =>
+        this.ports
+          .webhookSources?.()
+          .some((source) => source.id === tokenId) === true &&
+        this.routineRefusal(job) === undefined,
+    });
+  }
+
   routineRefusal(
     job: Pick<
       SchedulerJob,
       'name' | 'target' | 'createdBy' | 'monitor' | 'projectId'
     >,
   ): string | undefined {
-    const id = ROUTINE_NAME.exec(job.name)?.[1];
+    const id = standingAgentIdForRoutine(job.name);
     if (!id) return undefined;
     if (!this.ports.enabled()) return PREVIEW_OFF;
     let agent: StoredAgent | undefined;
@@ -440,7 +706,7 @@ export class StandingAgentsService {
   }
 
   routinePrompt(jobName: string, prompt: string): string {
-    const id = ROUTINE_NAME.exec(jobName)?.[1];
+    const id = standingAgentIdForRoutine(jobName);
     if (!id) return prompt;
     try {
       const agent = this.store.read()[id];
@@ -465,7 +731,7 @@ export class StandingAgentsService {
         reason: string;
       }
     | undefined {
-    const id = ROUTINE_TURN.exec(clientTurnId)?.[1];
+    const id = standingAgentIdForRoutineTurn(clientTurnId);
     if (!id) return undefined;
     if (!this.ports.enabled())
       return {
@@ -497,6 +763,15 @@ export class StandingAgentsService {
       return {
         reasonCode: 'standing_agent_binding_unavailable',
         reason: HOME_FULL_ACCESS,
+      };
+    const runId = clientTurnId.slice(`standing-agent:${id}:scheduler:`.length);
+    const jobNamePrefix = `${STANDING_AGENT_ROUTINE_PREFIX}${id}-`;
+    if (
+      !this.ports.scheduler()?.containsClaimedBuiltinJob(runId, jobNamePrefix)
+    )
+      return {
+        reasonCode: 'standing_agent_binding_unavailable',
+        reason: BINDING_UNAVAILABLE,
       };
   }
 }

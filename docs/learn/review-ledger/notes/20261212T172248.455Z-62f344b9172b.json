@@ -1,0 +1,9 @@
+{
+  "revision": "0ceefd597a7efc3614ffb8a1da9cc4415628fd5f",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Followed the custom URL paste, explicit check, enable, sign-in and agent attachment paths in the dialog, account controls and saved server page. Verified shared OAuth, scoped approval, reconnect and ask-before-use attachment on Nightly. The new UI tests exercise address rejection and both authorization actions.","inputs":["docs/guides/connections.md","src-ui/src/views/integrations/AddToolServerDialog.tsx","src-ui/src/__tests__/AddToolServerDialog.test.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked both references to Connections. The change concerns adding a tool server and selecting Agents. Saved Station relationships, fresh pairing and workspace access instructions remain current.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

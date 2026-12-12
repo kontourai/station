@@ -19,6 +19,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { dismissOnEscape } from '../hooks/useMenuFocus';
 import { useMobileVisualViewport } from '../hooks/useMobileVisualViewport';
 import { tabStops, wrapTabFocus } from '../utils/focusable';
 import { ComposerTextarea } from './ComposerChoiceSummary';
@@ -31,6 +32,7 @@ import {
   OverlayLayerContext,
 } from './overlay-layer';
 import { useResponsiveSheetGesture } from './useResponsiveSheetGesture';
+import './ResponsiveDialogSurface.css';
 
 type InitialFocusPolicy = 'always' | 'desktop' | 'panel';
 /**
@@ -76,6 +78,8 @@ export interface ResponsiveDialogSurfaceProps {
   /** Respect focus a child already took while mounting. */
   preserveInitialFocus?: boolean;
   returnFocusTarget?: HTMLElement | null;
+  /** Set false when the caller restores or hands off focus on close. */
+  restoreFocusOnClose?: boolean;
   /** A compact composer popover can leave an already focused draft active. */
   preserveComposerFocus?: boolean;
   composerTextareaRef?: RefObject<HTMLTextAreaElement | null>;
@@ -95,16 +99,13 @@ export interface ResponsiveDialogSurfaceProps {
    * the un-anchored fallback (edge-docked, scrim-less on desktop).
    */
   anchorRef?: RefObject<HTMLElement | null>;
-  /**
-   * The shared phone-sheet drag handle. On by
-   * default; `false` for a consumer that owns its own grab gesture, so the
-   * sheet never carries two.
-   */
+  /** Defaults to enabled for ordinary dialogs. Opt in for a sheet that keeps its drag handle during confirmation. */
   sheetGesture?: boolean;
+  startFull?: boolean;
   /**
    * Desktop only: while a `popover` opened from inside this surface is open,
    * this panel hides and the child takes its place at this surface's anchor,
-   * so the two never show stacked (Run setup and its pickers). A click
+   * so the two never show stacked (the composer settings and its pickers). A click
    * outside the child closes both; Escape returns to this surface.
    */
   yieldToChildPopover?: boolean;
@@ -243,6 +244,7 @@ function ResponsiveDialogFrame({
   initialFocusPolicy = 'panel',
   preserveInitialFocus = false,
   returnFocusTarget,
+  restoreFocusOnClose = true,
   preserveComposerFocus = false,
   composerTextareaRef,
   dismissible = true,
@@ -250,7 +252,8 @@ function ResponsiveDialogFrame({
   layer,
   historyMode = 'entry',
   anchorRef,
-  sheetGesture = true,
+  sheetGesture = role === 'dialog',
+  startFull,
   yieldToChildPopover = false,
 }: ResponsiveDialogSurfaceProps) {
   const inheritedTextareaRef = useContext(ComposerTextarea);
@@ -311,15 +314,13 @@ function ResponsiveDialogFrame({
 
   onCloseRef.current = onClose;
 
-  // Drag the sheet up to expand it, down to close it. Only a dismissible,
-  // ordinary dialog on a phone: an alertdialog asks for a decision a stray
-  // swipe must not make for the user. A consumer with its own grab gesture
-  // opts out.
+  // Drag the sheet up to expand it, down to close it.
+  const sheetCanDrag = sheetGesture && isMobile && open && dismissible;
   const sheetHandle = useResponsiveSheetGesture({
-    enabled:
-      sheetGesture && isMobile && open && dismissible && role === 'dialog',
+    enabled: sheetCanDrag,
     overlayRef,
     panelRef,
+    startFull,
     onDismiss: () => onCloseRef.current(),
   });
 
@@ -493,7 +494,7 @@ function ResponsiveDialogFrame({
   // (archive#1206, #1245). The panel node is read at mount, not in the cleanup:
   // React nulls refs as it tears the tree down.
   useEffect(() => {
-    if (!open) return;
+    if (!open || !restoreFocusOnClose) return;
     // StrictMode replays effect cleanup while the dialog remains mounted.
     // Cancel that provisional restore before it can pull focus out of the
     // live dialog. A real unmount still schedules the normal return path.
@@ -503,7 +504,7 @@ function ResponsiveDialogFrame({
     return () => {
       restoreFrame.current = restoreReturnFocus(returnFocusRef.current, panel);
     };
-  }, [open]);
+  }, [open, restoreFocusOnClose]);
 
   // A control that is disabled or removed while it holds focus (a primary
   // button that goes off while its write is pending) strands focus on `body`,
@@ -580,9 +581,7 @@ function ResponsiveDialogFrame({
     if (event.defaultPrevented) return;
     if (event.key === 'Escape' && dismissible) {
       if (dismissLayerRef.current && !dismissLayerRef.current.isTop()) return;
-      event.preventDefault();
-      event.stopPropagation();
-      onClose();
+      dismissOnEscape(event, onClose);
       return;
     }
     if (event.key !== 'Tab' || preservedTextarea) return;
@@ -607,21 +606,21 @@ function ResponsiveDialogFrame({
     }
   };
 
-  const panelProps = {
-    ref: panelRef,
-    // A stable custom-appearance hook (APPEARANCE_HOOKS).
-    'data-surface': 'dialog',
-    className: `${panelClassName} responsive-surface-panel`.trim(),
-    style: panelStyle,
-    'aria-modal': preservedTextarea ? undefined : true,
-    'aria-label': ariaLabel,
-    'aria-labelledby': ariaLabelledBy,
-    'aria-describedby': ariaDescribedBy,
-    tabIndex: -1,
-    onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
-      if (!onPanelKeyDown?.(event)) containFocus(event);
-    },
-  };
+  const panelProps = open
+    ? {
+        'data-surface': 'dialog',
+        'aria-modal': preservedTextarea ? undefined : true,
+        'aria-label': ariaLabel,
+        'aria-labelledby': ariaLabelledBy,
+        'aria-describedby': ariaDescribedBy,
+        tabIndex: -1,
+        onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
+          if (!onPanelKeyDown?.(event)) containFocus(event);
+        },
+        ...panelAttributes,
+        role,
+      }
+    : { inert: true };
 
   // #1638/#1662: rendered at `document.body`, never where the consumer sits.
   //
@@ -711,6 +710,7 @@ function ResponsiveDialogFrame({
       // What this surface decided it is on this viewport, so a consumer
       // styles its sheet without restating the mobile media query.
       data-sheet={isMobile ? '' : undefined}
+      data-sheet-start-full={sheetCanDrag && startFull ? '' : undefined}
       data-anchored={anchorVars ? '' : undefined}
       data-anchor-side={anchorVars ? anchorSide : undefined}
       role="presentation"
@@ -740,25 +740,14 @@ function ResponsiveDialogFrame({
         {/* A closed surface stays mounted to keep its state, but it is not
             a dialog: no role, no modal claim, and nothing in it reachable
             (#4403 — the closed Coding tool sheet still read as one). */}
-        {!open ? (
-          <div
-            ref={attachPanel}
-            className={panelProps.className}
-            style={panelStyle}
-            inert
-          >
-            {children}
-          </div>
-        ) : (
-          <div
-            {...panelProps}
-            {...panelAttributes}
-            ref={attachPanel}
-            role={role}
-          >
-            {children}
-          </div>
-        )}
+        <div
+          {...panelProps}
+          ref={attachPanel}
+          className={`${panelClassName} responsive-surface-panel`.trim()}
+          style={panelStyle}
+        >
+          {children}
+        </div>
         {sheetHandle.showHandle && (
           <div {...sheetHandle.handleProps}>
             <span className="responsive-sheet-handle__grip" />

@@ -12,6 +12,7 @@ import {
   type MCPLocalConnectionCustody,
   MCPLocalCustodyError,
   type MCPToolInfo,
+  withMCPChildEnvironment,
 } from '@kontourai/station-shared/mcp';
 import {
   mcpToolDisabled,
@@ -21,6 +22,7 @@ import { DEFAULT_SERVER_PORT } from '@kontourai/station-shared/ports';
 import type { FetchLike } from '@modelcontextprotocol/client';
 import type { Tool } from '@voltagent/core';
 import type { ConfigLoader } from '../../domain/config-loader.js';
+import { readIntegrationInstanceId } from '../../domain/config-loader-storage.js';
 import { wrapPlatformMutationGatedTools } from '../../services/evidence/platform-mutation-gate.js';
 import { connectedAccountOwnerIdForTurnAccount } from '../../services/identity/connected-account-owner.js';
 import type { MCPToolProvenanceGeneration } from '../../services/orchestration/mcp-tool-provenance.js';
@@ -99,17 +101,15 @@ function withResolvedMCPEnvironment(
     resolvedEnv ?? toolDef.env,
   );
 
-  const child = {
-    ...toolDef,
-    args: (toolDef.args || []).map((arg) =>
-      arg === './' ? process.cwd() : arg,
-    ),
+  return withMCPChildEnvironment(
+    {
+      ...toolDef,
+      args: (toolDef.args || []).map((arg) =>
+        arg === './' ? process.cwd() : arg,
+      ),
+    },
     env,
-  };
-  // This clone is child-only. Do not let the shared portability normalizer
-  // mistake an already-resolved env for exportable binding metadata.
-  delete child.secretEnvRefs;
-  return child;
+  );
 }
 
 /**
@@ -488,6 +488,7 @@ export async function loadAgentTools(
   provenanceGeneration: MCPToolProvenanceGeneration,
   integrationSecretResolver: IntegrationSecretResolver | undefined,
   custody: MCPLocalConnectionCustody,
+  runtimeOwnedStation = false,
 ): Promise<Tool<any>[]> {
   const tools: Tool<any>[] = [];
 
@@ -497,6 +498,14 @@ export async function loadAgentTools(
 
   // Load each MCP server from catalog
   for (const entry of spec.tools.mcpServers) {
+    if (
+      entry === 'station-control' &&
+      !runtimeOwnedStation &&
+      agentSlug !== 'station'
+    ) {
+      continue;
+    }
+    const reviewed = spec.tools.mcpServerInstances?.[entry];
     let claim: MCPLocalClaim | undefined;
     let retained = false;
     // #1486: everything up to the `createMCPTools` call is Station's own code
@@ -511,6 +520,12 @@ export async function loadAgentTools(
       const toolId = entry;
       claim = custody.acquire(toolId, 'managed');
       const toolDef = await loadListedIntegration(configLoader, entry);
+      if (
+        reviewed &&
+        readIntegrationInstanceId(configLoader.getProjectHomeDir(), entry) !==
+          reviewed
+      )
+        continue;
       if (!claim.isCurrent()) throw new MCPLocalCustodyError('stale');
       if (toolDef === undefined) {
         // No status at all, not a stale failure from an earlier load: health

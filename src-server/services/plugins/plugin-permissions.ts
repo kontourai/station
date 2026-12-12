@@ -759,6 +759,17 @@ export function readPluginGrantRecord(
   return toGrantRecord(grantsStore(projectHomeDir).read()[pluginName]);
 }
 
+export function readPluginGrantRecords(
+  projectHomeDir: string,
+): ReadonlyMap<string, PluginGrantRecord> {
+  return new Map(
+    Object.entries(grantsStore(projectHomeDir).read()).map(([name, entry]) => [
+      name,
+      toGrantRecord(entry),
+    ]),
+  );
+}
+
 /** Server-owned artifact capture. Callers obtain it from installation authority,
  * never from request JSON; currentness includes a fresh physical digest check. */
 export interface CapturedPluginPermissionArtifact {
@@ -1101,6 +1112,7 @@ type ManifestPermissionDeclarations = Pick<
   | 'operationalEventSubscriptions'
   | 'chatChannels'
   | 'automationTriggers'
+  | 'standingAgentTemplates'
 >;
 
 export function requiredPermissionsForManifest(
@@ -1126,6 +1138,8 @@ export function requiredPermissionsForManifest(
   if (manifest.chatChannels?.length) permissions.add('chat.channels.register');
   if (manifest.automationTriggers?.length)
     permissions.add('automations.triggers.register');
+  if (manifest.standingAgentTemplates?.length)
+    permissions.add('standing-agents.templates.register');
   return [...permissions];
 }
 

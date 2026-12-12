@@ -57,10 +57,11 @@ import {
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '../../../');
 const INDEX_CSS_PATH = resolve(HERE, '../index.css');
+const COUNT_CSS_PATH = resolve(HERE, '../components/Count.css');
 const CONTROL_CSS_PATH = resolve(HERE, '../components/control-surfaces.css');
 
 function buildFixtureCss(): string {
-  const css = `${resolveCssImports(INDEX_CSS_PATH)}\n${resolveCssImports(CONTROL_CSS_PATH)}`;
+  const css = `${resolveCssImports(INDEX_CSS_PATH)}\n${resolveCssImports(CONTROL_CSS_PATH)}\n${resolveCssImports(COUNT_CSS_PATH)}`;
   assertNoImportsSurvive(css);
   return css;
 }
@@ -783,7 +784,7 @@ describe.skipIf(!chromiumAvailable)(
           );
           return await page.evaluate(() => {
             const badge = document.querySelector<HTMLElement>(
-              '.app-toolbar__notification-badge',
+              'button[aria-label^="Notifications"] .count-pill',
             );
             const bell = badge?.closest('button');
             if (!badge || !bell) throw new Error('no notification badge');

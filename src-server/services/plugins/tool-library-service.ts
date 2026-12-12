@@ -1,13 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import type { AgentSpec } from '@kontourai/station-contracts/agent';
+import type { AgentSpec, AgentTools } from '@kontourai/station-contracts/agent';
 import type {
   ProjectToolPolicy,
   ToolAccessRequest,
   ToolLibrarySource,
 } from '@kontourai/station-contracts/tool-library';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
+import {
+  mcpToolApprovalKey,
+  mcpToolApprovalPrefixes,
+  mcpWildcardMayMatchSource,
+  resolveAuthoredToolApproval,
+} from '@kontourai/station-shared/mcp-tool-selection';
 import { z } from 'zod/v3';
 import { integrationConfigExists } from '../../domain/config-loader-storage.js';
 import {
@@ -62,6 +68,253 @@ const stateSchema = z
   .strict();
 type State = z.infer<typeof stateSchema>;
 
+export function attachAskFirstToolSource(
+  agent: AgentSpec,
+  source: { id: string; instanceId: string },
+): AgentSpec | null {
+  const tools = agent.tools;
+  const attached = tools?.mcpServers.includes(source.id) === true;
+  const bound = tools?.mcpServerInstances?.[source.id];
+  if (attached && (bound === undefined || bound === source.instanceId))
+    return null;
+
+  const sourceRule = mcpToolApprovalKey(source.id);
+  const outsideSource = (rule: string) => !ruleForSource(rule, source.id);
+  return {
+    ...agent,
+    tools: {
+      ...tools,
+      mcpServers: [...new Set([...(tools?.mcpServers ?? []), source.id])],
+      mcpServerInstances: {
+        ...tools?.mcpServerInstances,
+        [source.id]: source.instanceId,
+      },
+      autoApprove: tools?.autoApprove?.filter(outsideSource),
+      unattendedAutoApprove:
+        tools?.unattendedAutoApprove?.filter(outsideSource),
+      askBeforeUse: [
+        ...(tools?.askBeforeUse ?? []).filter(outsideSource),
+        sourceRule,
+      ],
+    },
+  };
+}
+
+export interface AgentToolSourceIntent {
+  sourceReview?: Record<string, string>;
+  sourceConsent?: Record<string, string>;
+}
+
+export function assertToolSourceAvailable(
+  source: ToolLibrarySource | undefined,
+  allowed: boolean,
+): asserts source is ToolLibrarySource {
+  if (
+    !source?.installed ||
+    !source.enabled ||
+    !allowed ||
+    source.id === 'station-control'
+  )
+    throw new ToolLibraryRefusal(
+      'forbidden',
+      'This tool server is unavailable to the agent.',
+    );
+}
+
+function ruleForSource(rule: string, id: string): boolean {
+  return mcpToolApprovalPrefixes(id).some((prefix) => rule.startsWith(prefix));
+}
+
+export function guardUnreviewedToolGrants(
+  tools: AgentTools,
+  sourceIds: readonly string[],
+): AgentTools {
+  const unreviewed = sourceIds.filter(
+    (id) => !Object.hasOwn(tools.mcpServerInstances ?? {}, id),
+  );
+  const foreground = tools.autoApprove ?? [];
+  const unattended = tools.unattendedAutoApprove ?? [];
+  const guarded = unreviewed.filter((id) =>
+    [...foreground, ...unattended].some((rule) =>
+      mcpWildcardMayMatchSource(rule, id),
+    ),
+  );
+  if (!guarded.length) return tools;
+  const outside = (rule: string) =>
+    !guarded.some((id) => mcpWildcardMayMatchSource(rule, id));
+  return {
+    ...tools,
+    autoApprove: tools.autoApprove?.filter(outside),
+    unattendedAutoApprove: tools.unattendedAutoApprove?.filter(outside),
+    askBeforeUse: [
+      ...new Set([
+        ...(tools.askBeforeUse ?? []),
+        ...guarded.map((id) => mcpToolApprovalKey(id)),
+      ]),
+    ],
+  };
+}
+
+export function detachAgentToolSource(
+  tools: AgentTools,
+  id: string,
+): AgentTools {
+  const instances = { ...tools.mcpServerInstances };
+  delete instances[id];
+  const outside = (rule: string) => !ruleForSource(rule, id);
+  return {
+    ...tools,
+    mcpServers: tools.mcpServers.filter((server) => server !== id),
+    mcpServerInstances: instances,
+    available: tools.available?.filter(
+      (rule) => outside(rule) && rule !== `${id}/*`,
+    ),
+    autoApprove: tools.autoApprove?.filter(outside),
+    askBeforeUse: tools.askBeforeUse?.filter(outside),
+    unattendedAutoApprove: tools.unattendedAutoApprove?.filter(outside),
+  };
+}
+
+export async function reviewAgentToolSources(
+  previous: AgentTools | undefined,
+  draft: AgentTools,
+  intent: AgentToolSourceIntent | undefined,
+  reviewSource: (id: string) => Promise<{ instance: string; name: string }>,
+  options: {
+    revalidate?: boolean;
+    requireConsent?: boolean;
+    defaultAsk?: boolean;
+  } = {},
+): Promise<AgentTools> {
+  const { mcpServerInstances: _untrusted, ...tools } = draft;
+  const instances = new Map<string, string>();
+  let next = { ...tools };
+  for (const id of previous?.mcpServers ?? []) {
+    if (!tools.mcpServers.includes(id)) {
+      const { mcpServerInstances: _ignored, ...remaining } =
+        detachAgentToolSource(next, id);
+      next = remaining;
+    }
+  }
+  for (const id of tools.mcpServers) {
+    if (id === 'station-control') {
+      if (!previous?.mcpServers?.includes(id))
+        throw new ToolLibraryRefusal(
+          'forbidden',
+          'Station Control is provided by Station.',
+        );
+      continue;
+    }
+    const bound = previous?.mcpServerInstances?.[id];
+    const key = mcpToolApprovalKey(id);
+    const sourceIdentities = mcpToolApprovalPrefixes(id)
+      .filter((prefix) => !prefix.startsWith('mcp/'))
+      .map((prefix) => `${prefix}*`);
+    const sourceApproval = (config: AgentTools | undefined) =>
+      resolveAuthoredToolApproval(
+        sourceIdentities,
+        config?.autoApprove,
+        config?.askBeforeUse,
+        key,
+      );
+    const scopedWildcards = (config: AgentTools | undefined) =>
+      (config?.autoApprove ?? []).filter((rule) =>
+        mcpWildcardMayMatchSource(rule, id),
+      );
+    const incoming = scopedWildcards(next);
+    const previousWildcards = scopedWildcards(previous);
+    const addsWildcard = incoming.some(
+      (rule) => !previousWildcards.includes(rule),
+    );
+    const always = sourceApproval(next) === 'always' || incoming.length > 0;
+    const hasUnattendedWildcard = (config: AgentTools | undefined) =>
+      config?.unattendedAutoApprove?.some((rule) =>
+        mcpWildcardMayMatchSource(rule, id),
+      ) ?? false;
+    const unboundUnattended = !bound && hasUnattendedWildcard(next);
+    const fresh =
+      !previous?.mcpServers?.includes(id) || !!intent?.sourceReview?.[id];
+    const granting =
+      (always && (!bound || addsWildcard || fresh)) || unboundUnattended;
+    const explicitGrant = granting && !!intent?.sourceConsent?.[id];
+    if (!fresh && !granting && !options.revalidate) {
+      if (bound) instances.set(id, bound);
+      continue;
+    }
+    const legacyUnreviewed =
+      granting &&
+      !fresh &&
+      !explicitGrant &&
+      (previousWildcards.length > 0 ||
+        (unboundUnattended && hasUnattendedWildcard(previous))) &&
+      !addsWildcard;
+    if (legacyUnreviewed && !options.revalidate && !options.requireConsent)
+      continue;
+    const { instance, name } = await reviewSource(id);
+    if (bound && bound !== instance && !intent?.sourceReview?.[id])
+      throw new ToolLibraryRefusal(
+        'conflict',
+        'The tool server changed. Add it again to review access.',
+      );
+    if (intent?.sourceReview?.[id] && intent.sourceReview[id] !== instance)
+      throw new ToolLibraryRefusal(
+        'conflict',
+        'The tool server changed. Review it again.',
+      );
+    if (
+      granting &&
+      (!fresh || explicitGrant || options.requireConsent) &&
+      !legacyUnreviewed &&
+      intent?.sourceConsent?.[id] !== instance
+    )
+      throw new ToolLibraryRefusal(
+        'conflict',
+        `Confirm Run without asking for ${name} again.`,
+      );
+    if (legacyUnreviewed) {
+      if (options.requireConsent)
+        throw new ToolLibraryRefusal(
+          'conflict',
+          `Confirm Run without asking for ${name} again.`,
+        );
+      continue;
+    }
+    instances.set(id, instance);
+    if (!fresh) {
+      if (unboundUnattended)
+        next.unattendedAutoApprove = next.unattendedAutoApprove?.filter(
+          (rule) => !mcpWildcardMayMatchSource(rule, id),
+        );
+      continue;
+    }
+    const outside = (rule: string) =>
+      !ruleForSource(rule, id) && !mcpWildcardMayMatchSource(rule, id);
+    next.autoApprove = [
+      ...(next.autoApprove ?? []).filter(outside),
+      ...(explicitGrant && always
+        ? sourceApproval(next) === 'always'
+          ? [key]
+          : incoming.filter((rule) => ruleForSource(rule, id))
+        : []),
+    ];
+    next.askBeforeUse = [
+      ...(next.askBeforeUse ?? []).filter(
+        (rule) => outside(rule) || !rule.includes('*'),
+      ),
+      ...((explicitGrant && always) || options.defaultAsk === false
+        ? []
+        : [key]),
+    ];
+    next.unattendedAutoApprove = next.unattendedAutoApprove?.filter(outside);
+  }
+  return {
+    ...next,
+    ...(instances.size > 0
+      ? { mcpServerInstances: Object.fromEntries(instances) }
+      : {}),
+  };
+}
+
 export class ToolLibraryRefusal extends ProjectMembershipRefusal {
   constructor(
     readonly code: 'forbidden' | 'conflict' | 'unavailable',
@@ -69,6 +322,19 @@ export class ToolLibraryRefusal extends ProjectMembershipRefusal {
   ) {
     super(code);
     this.message = message;
+  }
+}
+
+export class ToolLibrarySourceRefusal extends ToolLibraryRefusal {
+  constructor(
+    projectName: string | undefined,
+    readonly sourceId: string,
+    sourceName = sourceId,
+  ) {
+    super(
+      'forbidden',
+      `${projectName?.trim() || 'This project'} doesn't allow ${sourceName}.`,
+    );
   }
 }
 
@@ -154,7 +420,11 @@ export class ToolLibraryService {
         ))
     );
   }
-  assertSources(projectId: string, sources: readonly string[]): void {
+  assertSources(
+    projectId: string,
+    sources: readonly string[],
+    projectName?: string,
+  ): void {
     const state = this.view(projectId);
     for (const source of sources)
       if (
@@ -166,10 +436,7 @@ export class ToolLibraryService {
             state.pluginServers[id]?.includes(source),
           ))
       )
-        throw new ToolLibraryRefusal(
-          'forbidden',
-          `This Project does not allow ${source}.`,
-        );
+        throw new ToolLibrarySourceRefusal(projectName, source);
   }
   async setShared(
     sourceId: string,
@@ -349,6 +616,7 @@ export class ToolLibraryService {
     spec: AgentSpec,
     projectId: string | undefined,
     additions: readonly string[] = [],
+    projectName?: string,
   ): void {
     const binding = this.agentBinding(slug);
     if (
@@ -359,7 +627,7 @@ export class ToolLibraryService {
     )
       throw new ToolLibraryRefusal(
         'forbidden',
-        'This Agent belongs to a different Project incarnation.',
+        "This agent's project changed. Open the agent again.",
       );
     if (!projectId) return;
     this.assertSources(
@@ -375,6 +643,7 @@ export class ToolLibraryService {
               integrationConfigExists(this.home, id),
           ),
       ),
+      projectName,
     );
   }
   agentBinding(slug: string) {

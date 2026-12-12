@@ -292,6 +292,38 @@ const CONSUMED_FLAGS: Record<
     });
     return submitted;
   },
+  delegationAttemptSettlement: async (deployment) => {
+    const attemptId = '57b79656-4ca1-4274-b4e4-624f0cf98332';
+    const taskId = 'task:6350406b-51fa-4a6a-8c28-604e39745b6b';
+    const turnId = 'accepted-turn';
+    const routes = orchestrationRoutes(
+      deployment,
+      {},
+      {
+        resolveInboundDelegationDevice: () => ({ id: 'original-grant' }),
+        lookupDelegationAttempt: async () => ({
+          attemptId,
+          state: 'accepted',
+          taskId,
+          turnId,
+        }),
+        observeDelegatedTask: async (input: { settlementTurnId?: string }) => ({
+          taskId,
+          resultSettlement: { turnId: input.settlementTurnId },
+        }),
+      },
+    );
+    const response = await routes.request(
+      `/delegations/${encodeURIComponent(taskId)}?includeSettlement=1&settlementAttemptId=${attemptId}`,
+    );
+    if (response.status === 403) return false;
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      success: true,
+      data: { taskId, resultSettlement: { turnId } },
+    });
+    return true;
+  },
   // GET /api/knowledge/memory/queue answers only where the Private memory
   // preview is bound, which is personal hosts; hosted deployments never bind it.
   privateMemoryReview: async ({ hosted }) => {
@@ -1535,6 +1567,7 @@ describe('consumed capability flags match what their routes serve', () => {
   const EXPECTED: Record<string, Record<'personal' | 'hosted', boolean>> = {
     peerChatTunnelV1: { personal: true, hosted: false },
     delegationLocalConversationV1: { personal: true, hosted: false },
+    delegationAttemptSettlement: { personal: true, hosted: false },
     conversationStationHandoff: { personal: true, hosted: false },
     childWorkSteering: { personal: true, hosted: true },
     privateMemoryReview: { personal: true, hosted: false },

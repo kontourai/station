@@ -7,9 +7,10 @@ describes the target behavior; an unchecked acceptance item is not shipped.
 Station has one workspace sidebar and three default content areas: Main,
 Related on the right, and Tools below. Left remains an advanced placement in
 Layout and pane controls. Saved arrangements and explicit plugin placements
-remain readable. By default, Chat's inbox belongs inside its surface. The
-[Chat workspace preview](chat-composer.md#chat-workspace-preview) uses the
-workspace sidebar for the desktop chat list.
+remain readable. Chat's inbox belongs inside its surface. The
+[Chat workspace preview](chat-composer.md#chat-workspace-preview) adds chats
+to the workspace sidebar and lets the dock show the inbox beside the
+conversation or in place of it, depending on available width.
 Related and Tools are shell siblings of Main.
 
 ## Relationship and placement

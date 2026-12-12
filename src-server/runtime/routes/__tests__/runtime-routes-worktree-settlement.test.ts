@@ -2024,7 +2024,7 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     });
   });
 
-  test('checkpoint diffs require mutation authority and Undo rechecks both the preview and caller at confirmation', async () => {
+  test('checkpoint patches and line comments require mutation authority and Undo rechecks the preview and caller', async () => {
     const { orchestration, call, homeDir, previews } = await setup();
     const repo = createRepository();
     const threadId = 'checkpoint-session';
@@ -2082,6 +2082,69 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     });
     expect(patch.json.data.patch).not.toContain('\u001b');
     expect(patch.json.data.patch).toContain('+settle');
+
+    const review = `${diff}&review=1`;
+    const comments = `${checkpoints}/${turnId}/comments`;
+    expect(await call(OPERATE, 'GET', review)).toMatchObject({
+      status: 404,
+      json: { code: 'feature_preview_disabled', previewId: 'chat-workspace' },
+    });
+    await previews.setEnabled('chat-workspace', true);
+    const observed = await call(OPERATE, 'GET', review);
+    expect(observed).toMatchObject({
+      status: 200,
+      json: {
+        data: {
+          revision: expect.stringMatching(/^[a-f0-9]{64}$/),
+          comments: [],
+        },
+      },
+    });
+    const input = {
+      revision: observed.json.data.revision,
+      filePath: 'README.md',
+      side: 'additions',
+      lineNumber: 1,
+      body: 'Preserve the original wording.',
+      authorId: 'untrusted-author',
+    };
+    await previews.setEnabled('chat-workspace', false);
+    expect(await call(OPERATE, 'POST', comments, input)).toMatchObject({
+      status: 404,
+      json: { code: 'feature_preview_disabled', previewId: 'chat-workspace' },
+    });
+    expect(existsSync(join(homeDir, 'turn-patch-comments'))).toBe(false);
+    await previews.setEnabled('chat-workspace', true);
+    expect(
+      await call(OPERATE, 'POST', comments, { ...input, lineNumber: 2 }),
+    ).toMatchObject({ status: 409 });
+    expect(
+      await call(OPERATE, 'POST', comments, {
+        ...input,
+        revision: '0'.repeat(64),
+      }),
+    ).toMatchObject({ status: 409 });
+    const created = await call(OPERATE, 'POST', comments, input);
+    expect(created).toMatchObject({
+      status: 201,
+      json: {
+        data: { authorId: LOCAL_OPERATOR_PRINCIPAL_ID, body: input.body },
+      },
+    });
+    expect(await call(OPERATE, 'GET', review)).toMatchObject({
+      status: 200,
+      json: { data: { comments: [created.json.data] } },
+    });
+    const denyComment = vi
+      .spyOn(orchestration, 'canUserMutateSession')
+      .mockReturnValue(false);
+    try {
+      expect(await call(OPERATE, 'POST', comments, input)).toMatchObject({
+        status: 404,
+      });
+    } finally {
+      denyComment.mockRestore();
+    }
 
     const preview = await call(
       OPERATE,

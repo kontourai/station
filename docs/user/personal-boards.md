@@ -79,14 +79,11 @@ while this device's Flow preview is on. A Board never approves work on your beha
 ## Build through chat
 
 Choose **Build with chat**. Station opens its new-chat picker without a Project
-and offers the Board context as a removable draft. Choose an Agent allowed to
-use Station Control, with `list_personal_boards`, `get_personal_board` and the
-mutating `propose_personal_board` action enabled. In the Agent's **Tools**
-section, choose **Add tools**, search for `propose_personal_board`, then open
-the matching source to select its actions and review their approval choices.
-Send your request after choosing the Agent.
-If Station Control is unavailable to your Agent, use the visual editor.
-The built-in Station assistant exposes these tools when ready and authorized.
+and offers the Board context as a removable draft. Choose Station Assistant
+when its runtime is ready and your chat can use Station Control. The chat
+uses `list_personal_boards`, `get_personal_board` and
+`propose_personal_board` to prepare changes for your review. Use the visual
+editor if those tools are unavailable.
 For example:
 
 > Make this my morning dashboard: pending decisions, active Tasks across my

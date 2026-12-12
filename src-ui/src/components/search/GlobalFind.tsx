@@ -343,7 +343,15 @@ export function GlobalFind({
   }
   visible.push(...byId.values());
   const hasMatches = visible.length > 0;
-  const ask = kind === 'All' && needle ? shell.ask : undefined;
+  const ask =
+    kind === 'All' &&
+    needle &&
+    !hasMatches &&
+    shell.settingsState === 'idle' &&
+    !inventory.isFetching &&
+    (needle.length < 2 || (ready && !search.isFetching))
+      ? shell.ask
+      : undefined;
   if (ask) {
     visible.push({
       id: ask.id,
@@ -424,7 +432,7 @@ export function GlobalFind({
         type="text"
         role="combobox"
         aria-label="Search"
-        placeholder="Search or jump to…"
+        placeholder="Search or run a command"
         value={query}
         aria-controls={listId}
         aria-expanded="true"

@@ -1,0 +1,7 @@
+{
+  "revision": "502f1cb624f72fc92b7467ada514c708e3ebeac2",
+
+  "notes": [
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed the merged overview. The server controls still open device pairing and updates for the selected server. Fleet and Other Stations have separate navigation rows, and neither changes the Desktop tray target.","inputs":["docs/guides/desktop-tray.md","src-ui/src/views/station/StationOverview.tsx"]}
+  ]
+}

@@ -49,6 +49,10 @@
   border-block-start: 1px solid var(--k-line);
 }
 
+.standing-agent-channel-action {
+  min-block-size: 44px;
+}
+
 .standing-agent-panel p,
 .standing-agent-panel dd {
   overflow-wrap: anywhere;

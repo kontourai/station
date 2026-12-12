@@ -32,3 +32,13 @@
   font-size: max(var(--st-meta), var(--st-chip-label-min));
   font-weight: var(--st-w-regular);
 }
+
+.count-pill--danger {
+  background: var(--st-danger-fill);
+  color: var(--st-on-danger-fill);
+}
+
+.count-pill--warning {
+  color: var(--st-warning-ink);
+  font-weight: var(--st-w-strong);
+}

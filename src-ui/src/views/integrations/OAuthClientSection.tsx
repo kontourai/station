@@ -168,7 +168,7 @@ export function OAuthClientSection({
 }
 
 /** The secret lives in a secret binding; this control never sees its value. */
-function OAuthClientSecretBinding({
+export function OAuthClientSecretBinding({
   integrationId,
   unavailable,
   issuerDeclared,

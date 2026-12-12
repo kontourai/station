@@ -766,7 +766,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'UX audit E5 (DESIGN §3): a CLI-engine agent\'s editor renders §3.4 Model options and none of §3.3 — no Model heading, no model-connection picker, no "Add provider" repair (Y2: nothing contradicts the chosen engine); a description edit round-trips through the PUT, the cleared pending state, a reload and a fresh API read; and at 390 the shared DetailHeader sticky footer keeps Save reachable and clickable at the bottom of a long form.',
+      'Check the CLI engine surface, save and reload a description, and reach Save on a phone. A separate approval edit preserves an existing shared model policy on an unsupported engine. Keyboard and touch open the saved list in both themes. This spec runs no shared model turns.',
     exceptions: [],
   },
   {

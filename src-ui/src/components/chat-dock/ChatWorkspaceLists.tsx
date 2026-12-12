@@ -2,6 +2,9 @@ import { INBOX_SCOPE_CURRENT_PROJECT } from '@kontourai/station-contracts/device
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useOptionalShortcutRegistry } from '../../contexts/KeyboardShortcutsContext';
+import { useNavigation } from '../../contexts/NavigationContext';
+import { useProjectAccents } from '../../hooks/useProjectAccents';
+import { useProjectIcons } from '../../hooks/useProjectIcons';
 import { isCurrentInboxItem } from '../../views/home/conversation-read-state';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { ActionOverflowMenu } from '../ActionOverflowMenu';
@@ -13,6 +16,7 @@ import { useChatSidebarSlots } from '../project-sidebar/chat-sidebar-slots';
 import { Empty, ErrorState, FilteredEmpty, SkeletonBlock } from '../state';
 import { useInboxGroups } from './useInboxGroups';
 import {
+  INBOX_STATUS_LABELS,
   INBOX_STATUSES,
   type InboxPanelControllerOptions,
   useInboxPanelController,
@@ -55,7 +59,7 @@ function SidebarFilters({ controller }: { controller: InboxController }) {
         })),
         ...INBOX_STATUSES.map((status, index) => ({
           key: status,
-          label: status,
+          label: INBOX_STATUS_LABELS[status],
           heading: index === 0 ? 'Status' : undefined,
           separatorBefore: index === 0,
           checked: statusFilter === status,
@@ -80,11 +84,15 @@ function SidebarRows({
   controller,
   activeChatSessionId,
   workFacts,
+  projectAccents,
+  projectIcons,
 }: {
   rows: ReturnType<typeof groupWorkspaceChats>[number]['rows'];
   controller: InboxController;
   activeChatSessionId: string | null;
   workFacts: InboxPanelControllerOptions['workFacts'];
+  projectAccents: ReadonlyMap<string, string>;
+  projectIcons: ReadonlyMap<string, string>;
 }) {
   const [count, setCount] = useState(SIDEBAR_PAGE_SIZE);
   const visibleIds = new Set(rows.slice(0, count).map(({ item }) => item.id));
@@ -111,6 +119,17 @@ function SidebarRows({
           activeChatSessionId={activeChatSessionId}
           now={controller.now}
           workFacts={workFacts}
+          projectName={
+            item.projectSlug
+              ? controller.scope.projectNames.get(item.projectSlug)
+              : undefined
+          }
+          projectAccent={
+            item.projectSlug ? projectAccents.get(item.projectSlug) : undefined
+          }
+          projectIcon={
+            item.projectSlug ? projectIcons.get(item.projectSlug) : undefined
+          }
           onActivate={controller.rowActions.onActivate}
         />
       ))}
@@ -159,8 +178,8 @@ export function ChatWorkspaceLists({
   sideChatInventory?: WorkspaceSideChatInventory;
   onShowPalette: (opener: HTMLElement) => void;
   onClosePalette: (restoreFocus: boolean) => void;
-  onSelectChat: (item: HomeWorkItem) => void;
-  onOpenInDock?: (item: HomeWorkItem) => void;
+  onSelectChat: (item: HomeWorkItem) => boolean | void;
+  onOpenInDock?: (item: HomeWorkItem) => boolean | void;
   onOpenDockConversation?: InboxPanelControllerOptions['onOpenConversation'];
   onNewChat: (
     project: { slug: string | null; name: string },
@@ -169,12 +188,20 @@ export function ChatWorkspaceLists({
   onSearchMessages: (query: string) => void;
 }) {
   const slots = useChatSidebarSlots();
+  const projectAccents = useProjectAccents();
+  const projectIcons = useProjectIcons();
   const searchShortcut = useOptionalShortcutRegistry()?.getDisplay(
     'dock.openConversation',
   );
   const [query, setQuery] = useState('');
   const [openError, setOpenError] = useState<string>();
-  const showRows = !isMobile || paletteOpen;
+  const pathname = useNavigation((state) => state.pathname);
+  const showSidebarRows =
+    pathname !== '/chats' && !pathname?.startsWith('/chats/');
+  const sidebarSlots = showSidebarRows
+    ? slots
+    : slots.filter(({ name }) => name.startsWith('start:'));
+  const showRows = (!isMobile && showSidebarRows) || paletteOpen;
   const controller = useInboxPanelController({
     ...options,
     items: showRows ? options.items : NO_ITEMS,
@@ -233,9 +260,9 @@ export function ChatWorkspaceLists({
       onOpenConversation: dock ? onOpenDockConversation : undefined,
       onOpenFailed: setOpenError,
       onActivated: () => {
-        if (dock && onOpenInDock) onOpenInDock(item);
-        else onSelectChat(item);
-        close(false);
+        const focusesChat =
+          dock && onOpenInDock ? onOpenInDock(item) : onSelectChat(item);
+        close(!focusesChat);
       },
     });
   };
@@ -243,6 +270,8 @@ export function ChatWorkspaceLists({
     controller,
     activeChatSessionId,
     workFacts: options.workFacts,
+    projectAccents,
+    projectIcons,
   };
   const byLocalProject = new Map(
     groups.flatMap((group) =>
@@ -258,7 +287,7 @@ export function ChatWorkspaceLists({
   return (
     <>
       {!isMobile &&
-        slots.map(({ name, element }) => {
+        sidebarSlots.map(({ name, element }) => {
           if (name === 'tools') {
             return createPortal(
               <div className="chat-sidebar-toolbar">
@@ -298,11 +327,11 @@ export function ChatWorkspaceLists({
                 {loadError && (
                   <ErrorState
                     variant="compact"
-                    title="Couldn't load chats"
+                    title="Couldn't load your chats"
                     action={
                       retry && (
                         <Button size="sm" onClick={retry}>
-                          Retry
+                          Try again
                         </Button>
                       )
                     }

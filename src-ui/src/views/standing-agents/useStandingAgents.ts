@@ -1,9 +1,14 @@
 import type {
+  StandingAgentChannelOption,
   StandingAgentInventory,
+  StandingAgentPlacement,
   StandingAgentRoutineLink,
 } from '@kontourai/station-contracts/standing-agents';
 import { getJson, mutateJson, useApiQuery } from '@kontourai/station-sdk';
-import type { ApiRequestScope } from '@kontourai/station-sdk/client';
+import {
+  type ApiRequestScope,
+  StationHttpError,
+} from '@kontourai/station-sdk/client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 const root = '/api/orchestration/standing-agents';
@@ -50,6 +55,35 @@ export function useStandingAgentRoutines(
           { requestScope: scope, signal },
         ),
       ),
+    { enabled },
+  );
+}
+
+type AgentDetails = {
+  placement: StandingAgentPlacement;
+  channels: StandingAgentChannelOption[];
+  'event-sources': { id: string; name: string }[];
+};
+
+export function useStandingAgentDetails<K extends keyof AgentDetails>(
+  scope: ApiRequestScope,
+  agentId: string,
+  key: K,
+  enabled: boolean,
+) {
+  return useApiQuery(
+    [...queryKey(scope), key, agentId],
+    async (signal) => {
+      const response = await getJson(
+        `${scope.apiBase}${root}/${encodeURIComponent(agentId)}/${key}`,
+        { requestScope: scope, signal },
+      );
+      if (response.status === 404)
+        throw new Error('Check Feature previews or update this Station.');
+      if (key === 'channels' && response.status === 403)
+        throw new StationHttpError(403);
+      return data<AgentDetails[K]>(response);
+    },
     { enabled },
   );
 }

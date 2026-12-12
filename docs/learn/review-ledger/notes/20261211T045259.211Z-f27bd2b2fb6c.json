@@ -1,0 +1,21 @@
+{
+  "revision": "c4eb0c9f4772c9d171f92e2a6e546387864bef7c",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked Agent & model against the engine-scoped picker. It presents an Agent group and a model list for the selected Agent. Choosing the other Agent's model leads to the Switch agent confirmation and retains the existing handoff and staging behavior.","inputs":["docs/user/getting-started.md","tests/child-transcript-chat.spec.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked cold boot and reload for a saved Agent with the explicit built-in Station connection. The UI creates this binding, the runtime builds the matching Agent, and the reserved Station Assistant continues to get a single instance. Configuration, readiness and the accepted execution remain distinct as documented.","inputs":["src-server/runtime/agents/agent-engine-classification.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Ran the three model-agent smoke cases. The desktop and phone journeys verify the identity from the create response, its selected route and live availability, then require the request for that exact Agent and model and the fixture's reply. The empty-provider case still requires its own repair.","inputs":["tests/agents-new-model-turn.spec.ts"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"Rechecked the tool-contrast case and the source for the 390 dark and 1440 light before and after captures. The new dialog assertion is confined to the separate active, parent and child tool-contrast test. The capture names, their actual captured states, and tool-result evidence are unaffected.","inputs":["tests/child-transcript-chat.spec.ts"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"Rechecked the tool-contrast case and the source for the 390 dark and 1440 light before and after captures. The new dialog assertion is confined to the separate active, parent and child tool-contrast test. The capture names, their actual captured states, and tool-result evidence are unaffected.","inputs":["tests/child-transcript-chat.spec.ts"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"Rechecked the tool-contrast case and the source for the 390 dark and 1440 light before and after captures. The new dialog assertion is confined to the separate active, parent and child tool-contrast test. The capture names, their actual captured states, and tool-result evidence are unaffected.","inputs":["tests/child-transcript-chat.spec.ts"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"Rechecked the tool-contrast case and the source for the 390 dark and 1440 light before and after captures. The new dialog assertion is confined to the separate active, parent and child tool-contrast test. The capture names, their actual captured states, and tool-result evidence are unaffected.","inputs":["tests/child-transcript-chat.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Rechecked the tool-contrast case and the source for the 390 dark and 1440 light before and after captures. The new dialog assertion is confined to the separate active, parent and child tool-contrast test. The capture names, their actual captured states, and tool-result evidence are unaffected.","inputs":["tests/child-transcript-chat.spec.ts"]}
+  ]
+}

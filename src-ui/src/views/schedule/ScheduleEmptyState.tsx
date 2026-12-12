@@ -7,7 +7,7 @@ import {
 import { PageSection } from '../../components/PageSection';
 import { browserTimeZone } from '../../components/scheduler/scheduleValue';
 import { Empty } from '../../components/state';
-import { scheduleSentence } from './automationRow';
+import { scheduleSentence } from '../../lib/scheduleSentence';
 import { getScheduleStarterTemplates } from './utils';
 import './automations-list.css';
 

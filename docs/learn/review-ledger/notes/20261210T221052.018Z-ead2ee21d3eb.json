@@ -1,0 +1,17 @@
+{
+  "revision": "cd2af85005ab320db25ef04c21dd78463a7341be",
+
+  "notes": [
+    {"path":"docs/guides/discord-gateway.md","note":"Reviewed completion and chunk delivery against the gateway. The stored relay is consumed before completion authorization can fail. Chunk authorization continues to record a refusal when current policy cannot be read.","inputs":["docs/guides/discord-gateway.md","src-server/services/discord/discord-gateway-service.ts"]},
+
+    {"path":"docs/guides/inbound-webhooks.md","note":"Checked signed routine acceptance, in-transaction admission, replay, busy and unavailable responses against the route and scheduler owners. The 202 response identifies the claimed run, and Automations reports its final outcome. No live webhook sender was used.","inputs":["docs/guides/inbound-webhooks.md","src-server/routes/webhooks/inbound-webhooks.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked Starter Work's scheduler intent preparation, activation, and exact-run inspection alongside the separate webhook claim path. Starter manual activation still waits on the tracked scheduler lifecycle.","inputs":["docs/guides/starter-work.md","src-server/services/scheduling/builtin-scheduler.ts","src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the Standing Agent routine, placement, and channel leaves and the linked webhook response contract. The scheduler's ordinary manual-run route still uses its existing receipt. Webhook wakes return the claimed run ID.","inputs":["docs/reference/api.md","src-server/services/scheduling/builtin-scheduler.ts","src-server/services/scheduling/scheduler-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked scheduler attempt correlation on the shared execution path. Webhook wakes use the same attempt identity, run log, and conversation handoff as other Standing Agent routine runs.","inputs":["docs/reference/config.md","src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked Standing Agent inspector guidance against home chat state, operator-only channel management, peer checks, and queued routine placement. The settings guide links to the updated webhook signing and run-state explanation.","inputs":["docs/user/settings.md","src-server/routes/orchestration/__tests__/standing-agents.routes.test.ts","src-server/services/orchestration/standing-agents-service.ts","src-ui/src/views/standing-agents/StandingAgentChannels.tsx","src-ui/src/views/standing-agents/__tests__/StandingAgentsView.test.tsx"]}
+  ]
+}

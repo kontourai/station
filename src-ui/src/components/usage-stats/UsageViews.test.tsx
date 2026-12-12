@@ -3,12 +3,23 @@
 import { defaultStorage } from '@kontourai/station-connect';
 import type { AuthorityObservation } from '@kontourai/station-contracts/authority-observation';
 import type {
+  EngineAccounts,
+  EngineAccountUsage,
+} from '@kontourai/station-contracts/engine-accounts';
+import type {
   UsageRollupGroupBy,
   UsageRollupRow,
 } from '@kontourai/station-contracts/usage-rollup';
 import type { UsageRollupQuery } from '@kontourai/station-sdk/usage-rollup-query';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { setShowEstimatedCosts } from '../../lib/cost-formatting';
 import {
@@ -21,6 +32,17 @@ import { defaultUsageView } from './usage-view-model';
 const fixture = vi.hoisted(() => ({
   observation: null as AuthorityObservation | null,
   agentEnabled: true,
+  partial: false,
+  useMuse: false,
+  enginesLoading: false,
+  accountMode: 'unavailable' as
+    | 'unavailable'
+    | 'matched'
+    | 'unmatched'
+    | 'opted-out',
+  planReads: vi.fn(),
+  projectsStatus: 'ready' as 'ready' | 'loading' | 'error',
+  retryProjects: vi.fn(),
   queries: [] as UsageRollupQuery[],
   splitQueries: [] as UsageRollupQuery[],
 }));
@@ -40,16 +62,23 @@ const groupKeys: Record<UsageRollupGroupBy, string> = {
 function results(query: UsageRollupQuery) {
   const group = query.groupBy ?? 'provider';
   const provider = query.provider ?? 'codex';
-  const split = Boolean(query.provider);
+  const split =
+    Boolean(query.provider) &&
+    group !== 'connection' &&
+    query.credentialProfileRef === undefined;
+  const connectionId =
+    fixture.accountMode !== 'unavailable' ? 'primary' : undefined;
   const row: UsageRollupRow = {
     key: `${group}:${groupKeys[group]}`,
     stationId: 'anderson',
     provider,
+    ...(group === 'project' ? { projectSlug: 'station' } : {}),
+    ...(group === 'connection' ? { connectionId } : {}),
     ...(group === 'agent'
       ? { agentId: 'reviewer', agentName: 'Build reviewer' }
       : {}),
-    inputTokens: split ? (provider === 'codex' ? 8 : 4) : 12,
-    outputTokens: split ? (provider === 'codex' ? 5 : 3) : 8,
+    inputTokens: split ? (provider === 'claude' ? 4 : 8) : 12,
+    outputTokens: split ? (provider === 'claude' ? 3 : 5) : 8,
     reportedCost: { amount: 0.25, currency: 'USD' },
     estimatedCost: {
       amount: 0.45,
@@ -57,14 +86,27 @@ function results(query: UsageRollupQuery) {
       pricingSnapshotId: 'published',
     },
     pricingStatus: 'priced',
-    receiptCount: split ? 1 : 2,
+    receiptCount:
+      split ||
+      (query.credentialProfileRef && fixture.accountMode === 'unmatched')
+        ? 1
+        : 2,
   };
+  if (fixture.partial && group === 'provider') {
+    delete row.inputTokens;
+    delete row.outputTokens;
+    delete row.reportedCost;
+    delete row.estimatedCost;
+  }
   return {
     rows: [row],
     coverage: [
       {
-        state: 'complete',
-        providers: [{ provider: 'claude' }, { provider: 'codex' }],
+        state: fixture.partial ? 'partial' : 'complete',
+        providers: [
+          { provider: 'claude' },
+          { provider: fixture.useMuse ? 'muse' : 'codex' },
+        ],
       },
     ],
   };
@@ -73,11 +115,61 @@ function results(query: UsageRollupQuery) {
 vi.mock('@kontourai/station-sdk/usage-rollup-query', () => ({
   useUsageRollupQuery(query: UsageRollupQuery) {
     fixture.queries.push(query);
-    return { data: results(query) };
+    if (query.groupBy === 'provider' && fixture.enginesLoading)
+      return { isLoading: true };
+    if (query.groupBy === 'project' && fixture.projectsStatus !== 'ready') {
+      return fixture.projectsStatus === 'loading'
+        ? { isLoading: true }
+        : {
+            error: new Error('Project usage unavailable'),
+            refetch: fixture.retryProjects,
+          };
+    }
+    return { isSuccess: true, data: results(query) };
   },
   async fetchUsageRollup(query: UsageRollupQuery) {
     fixture.splitQueries.push(query);
     return results(query);
+  },
+}));
+vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
+  useEngineAccountsQuery() {
+    const data: EngineAccounts = {
+      engine: 'codex',
+      activeProfileRef: 'work',
+      accounts: [
+        {
+          ref: 'work',
+          label: 'Work',
+          authState: 'authenticated',
+          login: 'device-code',
+          providerAllowance: {
+            accountKey: 'account',
+            provider: 'OpenAI',
+            notice: 'Provider allowance',
+            noticeRevision: '1',
+            enabled: fixture.accountMode !== 'opted-out',
+          },
+        },
+      ],
+    };
+    return { isSuccess: true, data };
+  },
+  useEngineAccountUsageQuery(
+    id: string,
+    ref: string | null,
+    _scope: unknown,
+    enabled: boolean,
+  ) {
+    if (enabled) fixture.planReads(id, ref);
+    const data: EngineAccountUsage = {
+      status: 'ok',
+      fetchedAt: '2026-12-09T00:00:00Z',
+      planLabel: 'Pro',
+      windows: [],
+      exhausted: false,
+    };
+    return { isSuccess: enabled, data };
   },
 }));
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
@@ -93,6 +185,12 @@ vi.mock('../../contexts/ApiBaseContext', () => ({
     authorityKey: 'anderson',
     isCurrent: () => true,
   }),
+}));
+vi.mock('../../hooks/useActiveStationName', () => ({
+  useActiveStationName: () => 'Anderson',
+}));
+vi.mock('../../contexts/NavigationContext', () => ({
+  useNavigation: () => ({ navigate: vi.fn() }),
 }));
 vi.mock('../../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects: [{ slug: 'station', name: 'Station' }] }),
@@ -119,11 +217,14 @@ function renderViews() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return render(<UsageViews />, {
-    wrapper: ({ children }) => (
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
-    ),
-  });
+  return {
+    ...render(<UsageViews />, {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    }),
+    client,
+  };
 }
 
 function change(label: string, value: string) {
@@ -142,6 +243,13 @@ beforeEach(() => {
   };
   setShowEstimatedCosts(true);
   fixture.agentEnabled = true;
+  fixture.partial = false;
+  fixture.useMuse = false;
+  fixture.enginesLoading = false;
+  fixture.accountMode = 'unavailable';
+  fixture.planReads.mockClear();
+  fixture.projectsStatus = 'ready';
+  fixture.retryProjects.mockClear();
   fixture.queries.length = 0;
   fixture.splitQueries.length = 0;
 });
@@ -194,7 +302,9 @@ test('each preset loads its grouping and displays its recorded identity', () => 
     fireEvent.click(screen.getByRole('tab', { name }));
     expect(screen.getByRole('tab', { name, selected: true })).toBeTruthy();
     expect(screen.getByRole('button', { name: label })).toBeTruthy();
-    expect(fixture.queries.at(-1)).toMatchObject({ groupBy, localOnly: true });
+    expect(fixture.queries).toContainEqual(
+      expect.objectContaining({ groupBy, localOnly: true }),
+    );
   }
 });
 
@@ -210,7 +320,13 @@ test('turning off the server preview hides the Agent preset and grouping', () =>
     screen.getByRole('tab', { name: 'By day', selected: true }),
   ).toBeTruthy();
   expect(fixture.queries.length).toBeGreaterThan(0);
-  expect(fixture.queries.every((query) => query.groupBy === 'day')).toBe(true);
+  expect(
+    fixture.queries.every((query) =>
+      ['day', 'project', 'provider', 'connection'].includes(
+        query.groupBy ?? '',
+      ),
+    ),
+  ).toBe(true);
 });
 
 test('saves a configured view and reopens it as a tab after remount', async () => {
@@ -293,17 +409,183 @@ test('Usage preference updates already mounted chat Details and Usage, keeping r
     </QueryClientProvider>,
   );
   change('Chart', 'table');
+  const table = within(screen.getByRole('table', { name: 'Tokens by day' }));
   const toggle = screen.getByRole('switch', {
     name: 'Show estimated costs',
     checked: true,
   });
-  expect(screen.getByText('$0.2500 · $0.4500 est.')).toBeTruthy();
+  expect(table.getByText('$0.2500 · $0.4500 est.')).toBeTruthy();
   expect(screen.getByText(/0\.075 credits.*\$0\.9500 est\./)).toBeTruthy();
   fireEvent.click(toggle);
   expect(screen.queryByText(/\$0\.(4500|9500)/)).toBeNull();
-  expect(screen.getByText('$0.2500')).toBeTruthy();
+  expect(table.getByText('$0.2500')).toBeTruthy();
   expect(screen.getByText(/0\.075 credits/)).toBeTruthy();
   fireEvent.click(toggle);
-  expect(screen.getByText('$0.2500 · $0.4500 est.')).toBeTruthy();
+  expect(table.getByText('$0.2500 · $0.4500 est.')).toBeTruthy();
   expect(screen.getByText(/\$0\.9500 est\./)).toBeTruthy();
+});
+
+test('Usage shows the local summary and cost provenance for each engine', async () => {
+  renderViews();
+  expect(screen.getByText('Recorded on Anderson.')).toBeTruthy();
+  expect(
+    screen.getByText('Busiest project').nextElementSibling?.textContent,
+  ).toBe('Station');
+  expect(
+    screen.getByText('Tokens, 14 days').nextElementSibling?.textContent,
+  ).toBe('20');
+  expect(
+    screen.getByText('Cost, 14 days').nextElementSibling?.textContent,
+  ).toBe('$0.2500 · $0.4500 est.');
+  expect(
+    screen.getByText('All reported tokens on outside engines'),
+  ).toBeTruthy();
+  expect(screen.getByText('100% of reported tokens')).toBeTruthy();
+  expect(
+    screen.getByText('Reported cost · Station estimate at API prices'),
+  ).toBeTruthy();
+  const breakdown = within(
+    screen.getByRole('table', {
+      name: 'Outside engines, by engine and provider',
+    }),
+  );
+  expect(breakdown.getByRole('rowheader', { name: 'Codex' })).toBeTruthy();
+  expect(
+    breakdown.getByText('Reported by Codex · Station estimate · API prices'),
+  ).toBeTruthy();
+  expect(screen.getByText('Show estimates')).toBeTruthy();
+  expect(
+    screen
+      .getByRole('link', { name: 'Privacy & sharing › Usage sharing' })
+      .getAttribute('href'),
+  ).toBe('/settings?view=telemetry&highlight=usage-telemetry');
+  expect(screen.getByRole('option', { name: 'Engine' })).toBeTruthy();
+  change('Split by', 'provider');
+  expect(screen.getByRole('option', { name: 'Stacked bars' })).toBeTruthy();
+  expect(await screen.findByRole('list', { name: 'Engines' })).toBeTruthy();
+  change('Chart', 'table');
+  const table = within(
+    await screen.findByRole('table', { name: 'Tokens by day' }),
+  );
+  expect(table.getByRole('columnheader', { name: 'Cost source' })).toBeTruthy();
+  expect(
+    table.getByText('Reported by Claude Code · Station estimate · API prices'),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('switch', { name: 'Show estimated costs' }));
+  expect(table.getByText('Reported by Claude Code')).toBeTruthy();
+  expect(table.queryByText(/Station estimate/)).toBeNull();
+  expect(breakdown.queryByText(/Station estimate/)).toBeNull();
+  expect(
+    screen.queryByText('Reported cost · Station estimate at API prices'),
+  ).toBeNull();
+});
+
+test('the busiest project tile shows progress and retries a project-rollup failure', () => {
+  fixture.projectsStatus = 'loading';
+  const view = renderViews();
+  expect(
+    screen.getByRole('status', { name: 'Loading project usage' }),
+  ).toBeTruthy();
+  expect(
+    screen.getByText('Busiest project').nextElementSibling?.textContent,
+  ).not.toContain('Not reported');
+  fixture.projectsStatus = 'error';
+  view.rerender(<UsageViews />);
+  expect(screen.getByText('Project usage is unavailable')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(fixture.retryProjects).toHaveBeenCalledOnce();
+  fixture.projectsStatus = 'ready';
+  view.rerender(<UsageViews />);
+  expect(
+    screen.getByText('Busiest project').nextElementSibling?.textContent,
+  ).toBe('Station');
+});
+
+test('partial outside-engine records preserve missing tokens and costs', () => {
+  fixture.partial = true;
+  renderViews();
+  expect(screen.getByText('Usage coverage is incomplete.')).toBeTruthy();
+  expect(screen.getByText('Engine share unavailable')).toBeTruthy();
+  const breakdown = within(
+    screen.getByRole('table', {
+      name: 'Outside engines, by engine and provider',
+    }),
+  );
+  expect(breakdown.getAllByRole('cell', { name: 'Not reported' })).toHaveLength(
+    2,
+  );
+});
+
+test('a current subscription uses the attributed, opted-in account', async () => {
+  fixture.accountMode = 'matched';
+  renderViews();
+  const breakdown = within(
+    screen.getByRole('table', {
+      name: 'Outside engines, by engine and provider',
+    }),
+  );
+  expect(
+    await breakdown.findByRole('cell', { name: 'OpenAI · Pro' }),
+  ).toBeTruthy();
+  expect(fixture.planReads).toHaveBeenCalledWith('primary', 'work');
+  expect(fixture.splitQueries).toContainEqual(
+    expect.objectContaining({
+      connectionId: 'primary',
+      credentialProfileRef: 'work',
+      localOnly: true,
+    }),
+  );
+});
+
+test.each(['unmatched', 'opted-out'] as const)(
+  'a %s account supplies no current subscription',
+  async (mode) => {
+    fixture.accountMode = mode;
+    const { client } = renderViews();
+    const breakdown = within(
+      screen.getByRole('table', {
+        name: 'Outside engines, by engine and provider',
+      }),
+    );
+    const attribution = () =>
+      client.getQueryCache().find({
+        queryKey: ['usage-engine-account-attribution'],
+        exact: false,
+      })?.state;
+    if (mode === 'unmatched') {
+      await waitFor(() => expect(attribution()?.status).toBe('success'));
+    } else {
+      expect(attribution()?.fetchStatus).toBe('idle');
+      expect(fixture.splitQueries).not.toContainEqual(
+        expect.objectContaining({ credentialProfileRef: 'work' }),
+      );
+    }
+    expect(breakdown.queryByRole('cell', { name: 'OpenAI · Pro' })).toBeNull();
+    expect(fixture.planReads).not.toHaveBeenCalled();
+  },
+);
+
+test('reserves the unavailable message until the engine rollup settles', () => {
+  fixture.enginesLoading = true;
+  renderViews();
+  expect(screen.getByText('Loading engine share…')).toBeTruthy();
+  expect(screen.queryByText('Engine share unavailable')).toBeNull();
+});
+
+test('Claude and Muse bars use the identities shown in the legend', async () => {
+  fixture.useMuse = true;
+  renderViews();
+  change('Split by', 'provider');
+  const legend = await screen.findByRole('list', { name: 'Engines' });
+  const plot = screen.getByRole('list', { name: 'Tokens by day' });
+  expect(
+    within(legend)
+      .getByText('Claude Code')
+      .querySelector('[data-series="claude"]'),
+  ).toBeTruthy();
+  expect(
+    within(legend).getByText('Muse Code').querySelector('[data-series="muse"]'),
+  ).toBeTruthy();
+  expect(plot.querySelector('[data-series="claude"]')).toBeTruthy();
+  expect(plot.querySelector('[data-series="muse"]')).toBeTruthy();
 });

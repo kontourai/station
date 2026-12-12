@@ -44,9 +44,9 @@ const guidanceChunk = vi.hoisted(() => {
   return { arrived, release: () => release() };
 });
 
-vi.mock('../../views/GuidanceView', async () => {
+vi.mock('../../views/SkillsPage', async () => {
   await guidanceChunk.arrived;
-  return { GuidanceView: () => <div>Slash commands list</div> };
+  return { SkillsPage: () => <div>Published skills list</div> };
 });
 
 /**
@@ -95,12 +95,9 @@ vi.mock('@kontourai/station-connect', () => ({
   useConnections: () => ({ activeConnection: null }),
 }));
 
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { splitPaneStorageKey } from '../../components/split-pane-metrics';
 import { DEGRADED_QUERY_TIMEOUT_MS } from '../../hooks/useDegradedQueryState';
 import type { NavigationView } from '../../types';
-import { GUIDANCE_TAB_MEMORY_KEY } from '../../views/guidance-tab';
 import { AppViewContent } from '../AppViewContent';
 import { resolvePageFrame } from '../page-frame-registry';
 import { RoutePendingSkeleton } from '../RoutePendingSkeleton';
@@ -176,11 +173,12 @@ describe('routePendingShape — read off the destination’s own frame', () => {
     // Asserted through the REAL route table, not a hand-written spec: the
     // claim is about what Plugins and Agents are declared to be.
     expect(shapeOf({ type: 'apps', tab: 'library' })).toBe('split-pane');
-    expect(shapeOf({ type: 'agents' })).toBe('split-pane');
     expect(shapeOf({ type: 'task', taskId: 't1' })).toBe('split-pane');
   });
 
   test('a single-column route’s placeholder is a region', () => {
+    expect(shapeOf({ type: 'agents' })).toBe('region');
+    expect(shapeOf({ type: 'agent-edit', slug: 'a' }, true)).toBe('region');
     expect(shapeOf({ type: 'settings' })).toBe('region');
     expect(shapeOf({ type: 'schedule' })).toBe('region');
     // `fill` without `flush`: a board owns its height but is not a list rail
@@ -192,44 +190,17 @@ describe('routePendingShape — read off the destination’s own frame', () => {
     expect(shapeOf({ type: 'home' })).toBe('unshaped');
   });
 
-  describe('Guidance — one frame, three tabs, two layouts', () => {
-    test('the Commands tab is a region, from the URL', () => {
-      // `guidance` always carries the shared SPLIT_PANE spec, and Skills is a
-      // split pane — but Commands renders a single-column PageRow list, so the
-      // spec alone classifies part of the route wrongly.
-      expect(shapeOf({ type: 'guidance', tab: 'commands' })).toBe('region');
-      expect(shapeOf({ type: 'guidance', tab: 'skills' })).toBe('split-pane');
-    });
-
-    test('and from the session memory when the URL does not say', () => {
-      // The same memory `GuidanceView` opens on. A placeholder that ignored it
-      // would draw a rail for a user whose remembered tab is Commands.
-      sessionStorage.setItem(GUIDANCE_TAB_MEMORY_KEY, 'commands');
-      expect(shapeOf({ type: 'guidance' })).toBe('region');
-      // A retired tab an older build could have left behind reads as the
-      // default, which is a split pane.
-      sessionStorage.setItem(GUIDANCE_TAB_MEMORY_KEY, 'playbooks');
-      expect(shapeOf({ type: 'guidance' })).toBe('split-pane');
-      sessionStorage.clear();
-      expect(shapeOf({ type: 'guidance' })).toBe('split-pane');
-    });
-
-    test('the URL wins over the memory, as it does in the view', () => {
-      sessionStorage.setItem(GUIDANCE_TAB_MEMORY_KEY, 'commands');
-      expect(shapeOf({ type: 'guidance', tab: 'skills' })).toBe('split-pane');
-    });
+  test('Your skills and Browse reserve the same split-pane shape', () => {
+    expect(shapeOf({ type: 'guidance', tab: 'skills' })).toBe('split-pane');
+    expect(shapeOf({ type: 'guidance', tab: 'browse' })).toBe('split-pane');
   });
 
   describe('below the mobile breakpoint a split pane shows one side', () => {
     test('a route that names a record opens on its detail', () => {
       // `SplitPaneLayout` picks the detail from `selectedId`, so an editor
       // route arrives as a full-width sheet, not as a list.
-      expect(shapeOf({ type: 'agent-edit', slug: 'a' }, true)).toBe(
-        'detail-sheet',
-      );
-      expect(shapeOf({ type: 'agent-new' }, true)).toBe('detail-sheet');
       expect(shapeOf({ type: 'connections-tool-edit', id: 't' }, true)).toBe(
-        'detail-sheet',
+        'region',
       );
       expect(shapeOf({ type: 'guidance', selectedId: 'skill-a' }, true)).toBe(
         'detail-sheet',
@@ -237,7 +208,6 @@ describe('routePendingShape — read off the destination’s own frame', () => {
     });
 
     test('a route that names none opens on its list', () => {
-      expect(shapeOf({ type: 'agents' }, true)).toBe('split-pane');
       expect(shapeOf({ type: 'apps', tab: 'library' }, true)).toBe(
         'split-pane',
       );
@@ -281,101 +251,9 @@ describe('routePendingShape — read off the destination’s own frame', () => {
     test('the same routes on a desktop viewport keep both panes', () => {
       // The discriminating half: without this, "always detail-sheet" would
       // pass every assertion above.
-      expect(shapeOf({ type: 'agent-edit', slug: 'a' })).toBe('split-pane');
       expect(shapeOf({ type: 'guidance', selectedId: 'skill-a' })).toBe(
         'split-pane',
       );
-    });
-  });
-
-  describe('a pane that was left collapsed comes back collapsed', () => {
-    function persistCollapsed(paneId: string) {
-      localStorage.setItem(
-        splitPaneStorageKey(paneId),
-        JSON.stringify({ width: 280, collapsed: true }),
-      );
-    }
-
-    test('the placeholder draws no rail for it', () => {
-      // `SplitPaneLayout` restores this on mount, so a placeholder that always
-      // drew a 280px rail would be a 252px jump the moment the chunk landed.
-      persistCollapsed('agents');
-      expect(shapeOf({ type: 'agents' })).toBe('detail-sheet');
-      expect(shapeOf({ type: 'agent-edit', slug: 'a' })).toBe('detail-sheet');
-    });
-
-    test('one pane’s collapse says nothing about another’s', () => {
-      persistCollapsed('agents');
-      expect(shapeOf({ type: 'connections-tools' })).toBe('split-pane');
-      // Plugins persists nothing at all — it mounts its pane without an id,
-      // so it always starts expanded.
-      expect(shapeOf({ type: 'apps', tab: 'library' })).toBe('split-pane');
-    });
-
-    test('an expanded or unreadable entry is not a collapse', () => {
-      localStorage.setItem(
-        splitPaneStorageKey('agents'),
-        JSON.stringify({ width: 300, collapsed: false }),
-      );
-      expect(shapeOf({ type: 'agents' })).toBe('split-pane');
-      localStorage.setItem(splitPaneStorageKey('agents'), 'not json');
-      expect(shapeOf({ type: 'agents' })).toBe('split-pane');
-    });
-
-    /**
-     * A source assertion, deliberately.
-     *
-     * The fact under test is that ONE string decides which persisted entry a
-     * pane writes and which one the placeholder reads. Rendering a view proves
-     * the pair agrees for whatever that view happens to pass today; it cannot
-     * prove nobody re-typed the literal in the next view, which is the only way
-     * this drifts — and it drifts silently, because a placeholder reading a key
-     * nobody writes just looks like a pane that was never collapsed.
-     *
-     * Checked in both directions: no literal anywhere, AND every shared
-     * constant actually reaching a `paneId`, so deleting the pane ids cannot
-     * turn this green.
-     */
-    test('every persisted pane id comes from the shared constant, never a literal', () => {
-      // `import.meta.url` is an http: URL under the jsdom environment, so this
-      // resolves from the run root instead — which `test:focused` pins and
-      // verifies before any test runs.
-      const srcRoot = join(process.cwd(), 'src-ui', 'src');
-      const files: string[] = [];
-      const walk = (dir: string) => {
-        for (const entry of readdirSync(dir, { withFileTypes: true })) {
-          const full = join(dir, entry.name);
-          if (entry.isDirectory()) {
-            if (entry.name !== '__tests__') walk(full);
-          } else if (full.endsWith('.tsx')) {
-            files.push(full);
-          }
-        }
-      };
-      walk(srcRoot);
-      expect(files.length).toBeGreaterThan(100);
-
-      const literals: string[] = [];
-      const wired = new Set<string>();
-      for (const file of files) {
-        const source = readFileSync(file, 'utf8');
-        for (const match of source.matchAll(/paneId=(\{?)([^\s>}]*)/g)) {
-          const value = match[2];
-          if (match[1] === '') {
-            literals.push(`${file.slice(srcRoot.length)} -> ${value}`);
-          } else {
-            wired.add(value);
-          }
-        }
-      }
-
-      expect(literals).toEqual([]);
-      expect([...wired].sort()).toEqual(['AGENTS_PANE_ID']);
-    });
-
-    test('collapse is a desktop affordance and is ignored on mobile', () => {
-      persistCollapsed('agents');
-      expect(shapeOf({ type: 'agents' }, true)).toBe('split-pane');
     });
   });
 });
@@ -395,7 +273,10 @@ describe('RoutePendingSkeleton renders the shape it resolved', () => {
 
   test('mobile editor route: a detail sheet, no rail', () => {
     mockViewportIsMobile(true);
-    const { container } = renderFor({ type: 'agent-edit', slug: 'a' });
+    const { container } = renderFor({
+      type: 'guidance',
+      selectedId: 'skill-a',
+    });
     expect(
       container.querySelector('.route-pending--detail-sheet'),
     ).not.toBeNull();
@@ -408,35 +289,29 @@ describe('RoutePendingSkeleton renders the shape it resolved', () => {
   });
 
   test('the same route on desktop: rail and detail', () => {
-    const { container } = renderFor({ type: 'agent-edit', slug: 'a' });
+    const { container } = renderFor({
+      type: 'guidance',
+      selectedId: 'skill-a',
+    });
     expect(
       container.querySelector('.route-pending--split-pane'),
     ).not.toBeNull();
     expect(container.querySelector('.route-pending__rail')).not.toBeNull();
   });
 
-  test('a persisted collapse on desktop: a detail sheet, no rail', () => {
+  test('the Agents list ignores the retired pane state', () => {
     localStorage.setItem(
       splitPaneStorageKey('agents'),
       JSON.stringify({ width: 280, collapsed: true }),
     );
     const { container } = renderFor({ type: 'agents' });
     expect(
-      container.querySelector('.route-pending--detail-sheet'),
+      container.querySelector('[role="status"][aria-busy="true"]'),
     ).not.toBeNull();
     expect(container.querySelector('.route-pending__rail')).toBeNull();
   });
 
   test('a region inside a flush frame keeps the frame’s x-origin', () => {
-    // Guidance's Commands tab is the one route that is both `flush` (declared
-    // for a rail that runs to the frame edge) and railless, so without this the
-    // placeholder sat 24px left of the list that replaced it.
-    const commands = renderFor({ type: 'guidance', tab: 'commands' });
-    expect(
-      commands.container.querySelector('.route-pending--inset'),
-    ).not.toBeNull();
-    commands.unmount();
-
     // A region in an ordinary frame is already inside the frame's padding, and
     // a second inset would indent it twice.
     const settings = renderFor({ type: 'settings' });
@@ -492,12 +367,7 @@ describe('the body while a route chunk is in flight (#3660)', () => {
     expect(container.textContent).toContain('Installed apps list');
     expect(visibleText(container)).not.toContain('Installed apps list');
 
-    //.and what replaced it holds the shape Agents will arrive in: a list
-    // rail beside a detail pane, not a generic full-width row list.
-    const placeholder = container.querySelector('.route-pending--split-pane');
-    expect(placeholder).not.toBeNull();
-    expect(placeholder?.querySelector('.route-pending__rail')).not.toBeNull();
-    expect(placeholder?.querySelector('.route-pending__detail')).not.toBeNull();
+    expect(container.querySelector('.route-pending__rail')).toBeNull();
 
     // Exactly one live region announces the wait, and it names the wait rather
     // than the route (the header already named the route).
@@ -583,10 +453,7 @@ describe('the body while a route chunk is in flight (#3660)', () => {
     expect(published.filter(Boolean)).toHaveLength(0);
   });
 
-  test('cold: Guidance’s Commands tab holds a region, not a rail (#3660 review M1)', async () => {
-    // `guidance` carries the shared SPLIT_PANE spec whatever the tab, so the
-    // frame alone would have drawn a rail here and then jumped to a
-    // single-column list. The tab is in the URL before the chunk exists.
+  test('cold: Browse reserves its split pane while Skills loads', async () => {
     const { container, rerender } = render(
       <AppViewContent
         {...baseProps}
@@ -598,19 +465,20 @@ describe('the body while a route chunk is in flight (#3660)', () => {
     rerender(
       <AppViewContent
         {...baseProps}
-        currentView={{ type: 'guidance', tab: 'commands' }}
+        currentView={{ type: 'guidance', tab: 'browse' }}
       />,
     );
 
-    expect(container.querySelector('.route-pending--split-pane')).toBeNull();
-    expect(container.querySelector('.skeleton-block')).not.toBeNull();
+    expect(
+      container.querySelector('.route-pending--split-pane'),
+    ).not.toBeNull();
     expect(visibleText(container)).not.toContain('Installed apps list');
 
     await act(async () => {
       guidanceChunk.release();
       await guidanceChunk.arrived;
     });
-    expect(await screen.findByText('Slash commands list')).toBeTruthy();
+    expect(await screen.findByText('Published skills list')).toBeTruthy();
   });
 
   // The Customize shell wraps every route, so crossing into or out of

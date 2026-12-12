@@ -92,7 +92,7 @@ const REQUIRED_CONTROL_KEYS = [
   'Toggle menu', // aria-label, .app-toolbar__sidebar-toggle
   'app-toolbar-connection', // data-testid, the connection chip
   'Notifications', // aria-label, the notification bell
-  'Search or jump to…', // aria-label, command palette
+  'Search or run a command', // aria-label, command palette
   'More actions', // aria-label, .app-toolbar__overflow-btn
 ] as const;
 
@@ -508,9 +508,8 @@ async function measureToolbarControls(page: Page): Promise<ToolbarMeasurement> {
           ?.querySelector<HTMLElement>('.app-toolbar__conn-label')
           ?.getBoundingClientRect().width ?? 0,
       notificationBadgeWidth:
-        toolbar
-          ?.querySelector('.app-toolbar__notification-badge')
-          ?.getBoundingClientRect().width ?? 0,
+        toolbar?.querySelector('.count-pill--danger')?.getBoundingClientRect()
+          .width ?? 0,
       homeLinks: Array.from(
         toolbar?.querySelectorAll<HTMLElement>('[role="link"]') ?? [],
       )
@@ -643,7 +642,7 @@ function assertToolbarPreconditions(
     ).toBe(true);
     // The palette now sits between the lockup and the Station control.
     const palette = measurement.controls.find(
-      (control) => control.key === 'Search or jump to…',
+      (control) => control.key === 'Search or run a command',
     );
     if (palette) {
       const rowGap = measurement.viewportWidth <= 360 ? 2 : 8;
@@ -818,6 +817,7 @@ for (const width of TOOLBAR_WIDTHS) {
             body: JSON.stringify(measurement),
             contentType: 'application/json',
           });
+          expect(measurement.notificationBadgeWidth).toBeGreaterThan(0);
           assertToolbarPreconditions(measurement, state.modifier);
           assertReachability(measurement);
           if (

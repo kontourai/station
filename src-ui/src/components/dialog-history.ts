@@ -1,3 +1,8 @@
+import {
+  markStationHistoryPage,
+  pushStationHistoryEntry,
+} from '../contexts/station-history-bridge';
+
 export const DIALOG_HISTORY_KEY = '__stationDialog';
 /** A navigation entry that shares a layer's marker and has its own index. */
 export const DIALOG_INDEXED_KEY = '__stationDialogIndexed';
@@ -192,10 +197,10 @@ function pushDialogEntry(id: string, token: string): boolean {
   }
   const state = withoutLayerMarker(window.history.state);
   delete state[DIALOG_CLOSED_KEY];
-  window.history.pushState(
+  pushStationHistoryEntry(
     { ...state, [DIALOG_HISTORY_KEY]: id },
-    '',
     window.location.href,
+    'layer',
   );
   return stamped;
 }
@@ -238,6 +243,7 @@ function collapseDialogLayer(indexed: boolean) {
   const kept = withoutLayerMarker(window.history.state);
   delete kept[DIALOG_BENEATH_KEY];
   replaceAdoptedEntry(kept, indexed ? null : adoptCollapsedEntry);
+  markStationHistoryPage();
 }
 
 /**

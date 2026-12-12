@@ -257,7 +257,15 @@ function projectStationEngineBinding<
   if (!isStationAgentIdentity(slug)) return record;
   const runtimeExecution = runtimeStationEngineExecution(agentMetadataMap);
   const projected = runtimeExecution
-    ? { ...record, execution: runtimeExecution }
+    ? {
+        ...record,
+        execution: record.execution?.sharedTurns
+          ? {
+              ...runtimeExecution,
+              sharedTurns: record.execution.sharedTurns,
+            }
+          : runtimeExecution,
+      }
     : withoutReservedStationBinding(record);
   return withStationAgentDisplayName(projected);
 }
@@ -685,6 +693,10 @@ export class AgentService {
   async updateAgent(
     slug: string,
     updates: Record<string, any>,
+    options?: {
+      reviewedToolSources?: true;
+      checkStoredExecution?: (current: AgentSpec['execution']) => void;
+    },
   ): Promise<AgentSpec> {
     await this.assertMutableAgent(slug);
     assertStationBindingNotSubmitted(slug, updates);
@@ -718,6 +730,7 @@ export class AgentService {
     try {
       await this.configLoader.loadAgent(slug);
     } catch {
+      options?.checkStoredExecution?.(undefined);
       // A from-scratch record has nothing to clear, and a persisted `null`
       // would be a second spelling of "absent" — the create path takes the
       // shape without the clear signals.
@@ -738,13 +751,44 @@ export class AgentService {
       typeof this.configLoader.getProjectHomeDir === 'function'
         ? this.configLoader.getProjectHomeDir()
         : undefined;
-    if (homeDir)
+    const recordChoices = async () => {
+      if (!homeDir) return;
       await this.recordPluginAgentEngineChoice(homeDir, slug, filtered);
-    if (homeDir)
       await this.recordPluginAgentApprovalChoice(homeDir, slug, filtered);
-    if (homeDir)
       await this.recordPluginToolApprovalChoice(homeDir, slug, filtered);
-    const result = await this.configLoader.updateAgent(slug, filtered);
+    };
+    const check = options?.checkStoredExecution;
+    // A plugin's operator choices are separate writes. Review the effective
+    // selection inside the persistence lock before recording any of them.
+    const prepareUpdate = async (stored: AgentSpec) => {
+      const current = homeDir
+        ? withPluginAgentOperatorOverrides(homeDir, slug, stored)
+        : stored;
+      if (
+        isStationAgentIdentity(slug) &&
+        runtimeStationEngineExecution(this.agentMetadataMap) &&
+        stored.execution?.sharedTurns
+      ) {
+        // Settings hides the stored model and account. Keep them private
+        // and unchanged when the editor changes the approval default.
+        check?.({ sharedTurns: stored.execution.sharedTurns });
+        filtered.execution = {
+          ...stored.execution,
+          approvalMode: filtered.execution?.approvalMode,
+        };
+      } else {
+        check?.(current.execution);
+      }
+      await recordChoices();
+      return filtered;
+    };
+    if (!check) await recordChoices();
+    const result = options
+      ? await this.configLoader.updateAgent(slug, filtered, {
+          ...(options.reviewedToolSources && { reviewedToolSources: true }),
+          ...(check && { prepareUpdate }),
+        })
+      : await this.configLoader.updateAgent(slug, filtered);
     agentOps.add(1, { operation: 'update', agent: slug });
     // The save response is a READ too: the editor loads it straight back into
     // its form and `agents.ts` validates capabilities against it, so it goes

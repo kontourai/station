@@ -4,6 +4,8 @@ export type SchedulerCapability =
   | 'daemon'
   | 'working-dir'
   | 'command'
+  | 'create-paused'
+  | 'proposal-approval-replay'
   /**
    * A create or a manual run sent again under the same `requestKey` is
    * answered with the first one, so a client may safely resend it after a
@@ -363,6 +365,7 @@ export interface SchedulerJob {
   provider: string;
   cron?: string;
   schedule?: SchedulerSchedule;
+  eventTrigger?: import('./inbound-webhook.js').InboundWebhookEventTrigger;
   prompt: string;
   agent?: string;
   /** Where each run lands; absent is a legacy Station-engine file run. */
@@ -421,8 +424,6 @@ export interface SchedulerJob {
     reasonsDiffered?: boolean;
   }>;
   enabled: boolean;
-  /** Accepted for compatibility and ignored: Station sends no start notice. */
-  notifyStart?: boolean;
   retryCount?: number;
   retryDelaySecs?: number;
   lastRun?: string;
@@ -479,13 +480,15 @@ export interface AddJobOpts {
   provider?: string;
   cron?: string;
   schedule?: SchedulerSchedule;
+  /** Server-only binding to an authenticated event source, with no timer. */
+  eventTrigger?: import('./inbound-webhook.js').InboundWebhookEventTrigger;
   prompt: string;
+  /** Whether automatic runs begin enabled. Defaults to true. */
+  enabled?: boolean;
   agent?: string;
   target?: SchedulerAutomationTarget;
   /** See {@link SchedulerJob.projectId}. */
   projectId?: string;
-  /** Server-only: create the schedule paused. */
-  enabled?: boolean;
   /** Server-only: the route records the admitted creator. */
   createdBy?: SchedulerAutomationCreator;
   /**
@@ -494,7 +497,6 @@ export interface AddJobOpts {
    * that timed out can be retried without a duplicate.
    */
   requestKey?: string;
-  notifyStart?: boolean;
   trustAllTools?: boolean;
   retryCount?: number;
   retryDelaySecs?: number;
@@ -522,7 +524,6 @@ export interface UpdateJobOpts {
   /** `null` removes the target, returning the job to a legacy file run. */
   target?: SchedulerAutomationTarget | null;
   enabled?: boolean;
-  notifyStart?: boolean;
   trustAllTools?: boolean;
   retryCount?: number;
   retryDelaySecs?: number;
@@ -593,6 +594,8 @@ export type SchedulerMutationResponse = Readonly<{ output: string }>;
 export type SchedulerCreateResponse = Readonly<{
   output: string;
   name?: string;
+  /** Stable identity of a job created by exact proposal approval. */
+  jobId?: string;
   /** The create repeated a request key and was answered with its first job. */
   replayed?: true;
 }>;

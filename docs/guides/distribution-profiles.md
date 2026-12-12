@@ -103,8 +103,8 @@ see the [Deployment Guide](./deployment.md).
 
 ## Marketplace sources
 
-Connected sources (Apps › Discover and the skill and agent catalogues) are a separate discovery input over the
-same installed plugin lifecycle. [Source management](../reference/api.md#manage-marketplaces)
+Connected sources provide entries for Apps › Discover, Skills › Browse and
+Customize › Tools › Add tool server › From the list. [Source management](../reference/api.md#manage-marketplaces)
 adds catalogs; it does not grant, install or enable every entry. Distribution
 profiles still decide which installed layouts a Project can use. Removing or
 disabling a marketplace preserves installed packages and profile policy.

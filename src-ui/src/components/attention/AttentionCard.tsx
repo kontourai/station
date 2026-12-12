@@ -8,6 +8,7 @@ import type {
   AttentionRequestReference,
 } from '@kontourai/station-contracts/attention';
 import type { PairingScope } from '@kontourai/station-contracts/environment-security';
+import { actionsFromApprovalDecisions } from '@kontourai/station-contracts/notification';
 import type {
   ApprovalAttentionItem,
   AttentionItem,
@@ -131,7 +132,14 @@ export function AttentionCard({
   onMarkDone?: (item: AttentionItem) => void;
 }) {
   const cardRef = useRef<HTMLElement>(null);
-  const menuMode = menuItems !== undefined;
+  const openOnly =
+    item.kind === 'approval'
+      ? item.source.notificationSource === 'approval-inbox' &&
+        !item.allowedDecisions?.length
+      : (item.kind === 'needs_input' || item.kind === 'review_pending') &&
+        item.peerRequestReference?.requestType === 'approval' &&
+        item.peerRequestReference.allowedDecisions === undefined;
+  const menuMode = menuItems !== undefined && !openOnly;
   const { apiBase } = useApiBase();
   const acknowledge = useAcknowledgeAttentionItemMutation(apiBase);
   const dismissNotification = useDismissNotificationMutation();
@@ -310,6 +318,13 @@ function AttentionAction({
         </StationToolLibraryProvider>
       );
     case 'approval':
+      if (
+        item.source.notificationSource === 'approval-inbox' &&
+        !item.allowedDecisions?.length
+      )
+        return item.openHref ? (
+          <OpenSessionLink href={item.openHref} label="Open" />
+        ) : null;
       // In the inbox (`dismissInMenu`), answered on the card through the
       // exact-request decision, the full request one "Details" away — the
       // same control the tray row uses. Other surfaces keep Inspect request.
@@ -729,7 +744,10 @@ function ApprovalActions({
   return (
     <>
       <div className="notice-actions">
-        {item.actions.map((action) => (
+        {(item.source.notificationSource === 'approval-inbox'
+          ? actionsFromApprovalDecisions(item.allowedDecisions)
+          : item.actions
+        ).map((action) => (
           <NoticeAction
             key={action.id}
             type="button"
@@ -870,26 +888,27 @@ function PeerRequestDecisionActions({
   return (
     <>
       <div className="notice-actions">
-        <NoticeAction
-          type="button"
-          className="notice-action--primary"
-          disabled={
-            !scope?.isCurrent() || mutation.isPending || mutation.isSuccess
-          }
-          onClick={() => mutation.mutate('accept')}
-        >
-          Allow
-        </NoticeAction>
-        <NoticeAction
-          type="button"
-          className="notice-action--danger"
-          disabled={
-            !scope?.isCurrent() || mutation.isPending || mutation.isSuccess
-          }
-          onClick={() => mutation.mutate('decline')}
-        >
-          Deny
-        </NoticeAction>
+        {(reference.allowedDecisions ?? []).map((choice) => {
+          const decision = choice.decision;
+          if (decision !== 'accept' && decision !== 'decline') return null;
+          return (
+            <NoticeAction
+              key={decision}
+              type="button"
+              className={
+                decision === 'accept'
+                  ? 'notice-action--primary'
+                  : 'notice-action--danger'
+              }
+              disabled={
+                !scope?.isCurrent() || mutation.isPending || mutation.isSuccess
+              }
+              onClick={() => mutation.mutate(decision)}
+            >
+              {choice.label}
+            </NoticeAction>
+          );
+        })}
       </div>
       <MutationError error={mutation.error} />
     </>

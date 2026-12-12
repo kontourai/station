@@ -1,0 +1,17 @@
+{
+  "revision": "76cf782558d8cc5854881f97c99b0ee074816871",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked the slow switch and recovery steps against the button and overflow copy in StationConnectingScreen and StationConnectionActions. The controls now say Manage stations in sentence case and still open the saved Stations list.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the updated Connections guide. The sentence-case label still opens the device-local saved Station list, and the setup links keep their existing destinations.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the recovery action inventory against the sentence-case Manage stations label. The same overflow owner, responsive wrapping, and mobile control floor still apply.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the recovery action inventory against the sentence-case Manage stations label. The same overflow owner, responsive wrapping, and mobile control floor still apply.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the recovery action inventory against the sentence-case Manage stations label. The same overflow owner, responsive wrapping, and mobile control floor still apply.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the recovery action inventory against the sentence-case Manage stations label. The same overflow owner, responsive wrapping, and mobile control floor still apply.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

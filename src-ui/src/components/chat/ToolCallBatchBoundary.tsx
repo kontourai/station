@@ -189,14 +189,20 @@ export function ToolCallBatchBoundary<P extends ToolCallLike>({
 }) {
   // Read once per mount: a boundary that mounted before the chunk loaded
   // keeps its lazy path, so it is not unmounted and remounted (losing an open
-  // sheet) the moment the chunk lands.
+  // disclosure) the moment the chunk lands.
   const [loaded] = useState(
     () =>
       loadedToolCallBatch as ComponentType<ToolCallBatchProps<P>> | undefined,
   );
   const [open, setOpen] = useState(false);
+  const disclosure = { open, toggle: () => setOpen((current) => !current) };
   if (loaded)
-    return createElement(loaded, { run, renderCall, renderInterlude });
+    return createElement(loaded, {
+      run,
+      renderCall,
+      renderInterlude,
+      disclosure,
+    });
   const load = loadToolCallBatch as unknown as () => Promise<{
     default: ComponentType<ToolCallBatchProps<P>>;
   }>;
@@ -207,7 +213,7 @@ export function ToolCallBatchBoundary<P extends ToolCallLike>({
       renderInterlude={renderInterlude}
       open={open}
       onToggle={() => {
-        setOpen((current) => !current);
+        disclosure.toggle();
         onRetry?.();
       }}
     />
@@ -216,7 +222,7 @@ export function ToolCallBatchBoundary<P extends ToolCallLike>({
   return (
     <LazyBoundary
       load={load}
-      componentProps={{ run, renderCall, renderInterlude }}
+      componentProps={{ run, renderCall, renderInterlude, disclosure }}
       pending={condensed()}
       // A chunk that cannot load keeps the run on one line; opening it shows
       // every call and retries the import.

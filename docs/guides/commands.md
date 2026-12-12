@@ -78,9 +78,9 @@ existing valid specification; this is not a complete Agent file:
 Keep the map key and `name` identical and lowercase. The catalog displays
 `name`; dispatch looks up the lowercase typed word in the map. Parameters have
 names, descriptions, an optional `required` declaration, and string defaults;
-they do not have a typed-value conversion system. The Agent editor currently
-displays authored commands and links to the catalog; it is not a parameter
-editor.
+they do not have a typed-value conversion system. Authored commands stay saved
+with the Agent and appear in the eligible chat command catalog. For this
+release, edit an Agent's authored command definitions through its configuration.
 
 ## Usage
 

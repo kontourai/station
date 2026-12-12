@@ -4,10 +4,14 @@ import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useProject } from '../../contexts/ProjectsContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { Button } from '../Button';
+import type { ChatTurnPatchTarget } from '../chat/ChatTurnPatchContext';
+import { SubagentTranscriptCard } from '../chat/SubagentTranscriptCard';
+import { foldTranscriptChildren } from '../chat/transcript-child-work';
 import {
   type SessionContextCardProps,
   SessionContextRows,
 } from '../chat-dock/SessionContextCard';
+import { ConversationConnectionProvider } from '../conversation/ConversationConnectionContext';
 import { ChatDetailsUsage } from '../conversation-stats/ContextPercentage';
 import {
   ResponsiveDialogHeader,
@@ -15,6 +19,13 @@ import {
 } from '../ResponsiveDialogSurface';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import { Tabs, tabElementId, tabPanelElementId } from '../Tabs';
+import {
+  type ChatInspectorData,
+  ChatInspectorDetails,
+} from './ChatInspectorDetails';
+import { useChatInspectorLineage } from './ChatInspectorLineage';
+import { ChatInspectorSetup } from './ChatInspectorSetup';
+import { ChatInspectorTurnPatch } from './ChatInspectorTurnPatch';
 import { DiffPanel } from './DiffPanel';
 import { FileContentViewer } from './FileContentViewer';
 import { FileTreePanel } from './FileTreePanel';
@@ -22,21 +33,41 @@ import { TerminalPanel } from './TerminalPanel';
 import { useTerminalSessionStore } from './terminalSessionStore';
 import './ChatCodingInspectorPanel.css';
 
-const chatInspectorTabs = [
-  { key: 'details', label: 'Details' },
+const detailTabs = [
+  { key: 'details', label: 'Overview' },
+  { key: 'setup', label: 'Setup' },
   { key: 'usage', label: 'Usage' },
-  { key: 'changes', label: 'Changes' },
+  { key: 'delegated', label: 'Delegated' },
+] as const;
+
+const workspaceTabs = [
+  { key: 'details', label: 'Details' },
   { key: 'files', label: 'Files' },
+  { key: 'changes', label: 'Changes' },
   { key: 'terminal', label: 'Terminal' },
 ] as const;
 
-export type ChatInspectorTab = (typeof chatInspectorTabs)[number]['key'];
+const classicTabs = [
+  workspaceTabs[0],
+  detailTabs[2],
+  workspaceTabs[2],
+  workspaceTabs[1],
+  workspaceTabs[3],
+] as const;
+
+export type ChatInspectorTab =
+  | (typeof detailTabs)[number]['key']
+  | (typeof workspaceTabs)[number]['key'];
 
 export function ChatInspectorPanel({
   id,
   tab,
+  chatWorkspace,
   onSelect,
   details,
+  data,
+  patch,
+  onClearPatch,
   project,
   inline,
   anchorRef,
@@ -45,8 +76,12 @@ export function ChatInspectorPanel({
 }: {
   id: string;
   tab: ChatInspectorTab;
+  chatWorkspace: boolean;
   onSelect: (tab: ChatInspectorTab) => void;
   details: SessionContextCardProps;
+  data: ChatInspectorData;
+  patch?: ChatTurnPatchTarget;
+  onClearPatch: () => void;
   project: { slug: string; workingDir: string; threadId?: string } | null;
   inline: boolean;
   anchorRef: RefObject<HTMLElement | null>;
@@ -55,6 +90,143 @@ export function ChatInspectorPanel({
 }) {
   const [filePath, setFilePath] = useState<string | null>(null);
   const usageOnPhone = useIsMobile() && tab === 'usage';
+  const git = details.gitStatus;
+  const tabs = chatWorkspace
+    ? workspaceTabs.map((item) =>
+        item.key === 'changes' && git?.isRepo && git.changes.length
+          ? { ...item, count: git.changes.length }
+          : item,
+      )
+    : classicTabs;
+  const mainTab =
+    chatWorkspace && detailTabs.some(({ key }) => key === tab)
+      ? 'details'
+      : tab;
+  const detailTabId = `${id}-details`;
+  const history = useChatInspectorLineage(
+    data.conversationId,
+    data.apiBase,
+    data.requestScope,
+    chatWorkspace && (tab === 'details' || tab === 'delegated'),
+  );
+  const work =
+    tab === 'delegated'
+      ? [...foldTranscriptChildren(history.data?.events)].filter(
+          ([, child]) =>
+            child.item.status !== 'running' || !details.details?.runningWork,
+        )
+      : [];
+  const renderPanel = (key: ChatInspectorTab) =>
+    key === 'details' && !chatWorkspace ? (
+      <div className="session-context-card chat-inspector__details">
+        <SessionContextRows
+          {...details}
+          onOpenChanges={() => onSelect('changes')}
+        />
+      </div>
+    ) : key === 'details' ? (
+      <ChatInspectorDetails
+        data={data}
+        details={details}
+        history={history}
+        checkout={
+          project
+            ? { projectSlug: project.slug, workingDir: project.workingDir }
+            : undefined
+        }
+        onOpenChanges={() => {
+          onClearPatch();
+          onSelect('changes');
+        }}
+      />
+    ) : key === 'setup' ? (
+      <ChatInspectorSetup data={data} details={details} />
+    ) : key === 'delegated' ? (
+      <div className="chat-inspector__details">
+        {details.details?.runningWork}
+        {history.isLoading ? (
+          <SkeletonBlock count={1} label="Loading delegated work" />
+        ) : history.isError ? (
+          <ErrorState
+            variant="compact"
+            title="Couldn’t read delegated work"
+            action={
+              <Button onClick={() => void history.refetch()}>Retry</Button>
+            }
+          />
+        ) : work.length > 0 ? (
+          <ConversationConnectionProvider
+            value={{
+              apiBase: data.apiBase,
+              requestScope: data.requestScope ?? undefined,
+              station: data.station,
+            }}
+          >
+            {work.map(([key, child]) => (
+              <SubagentTranscriptCard
+                key={key}
+                child={{ ...child, stationName: data.where }}
+              />
+            ))}
+          </ConversationConnectionProvider>
+        ) : !details.details?.runningWork ? (
+          <Empty
+            variant="compact"
+            label="Nothing here yet"
+            description="Work this chat delegates to other agents appears here."
+          />
+        ) : null}
+      </div>
+    ) : key === 'changes' && patch ? (
+      <>
+        <div className="chat-inspector__details">
+          <h3>Observed turn patch</h3>
+          {project && (
+            <Button variant="ghost" size="sm" onClick={onClearPatch}>
+              Working tree
+            </Button>
+          )}
+        </div>
+        <ChatInspectorTurnPatch target={patch} />
+      </>
+    ) : key === 'usage' ? (
+      <ChatDetailsUsage />
+    ) : !project ? (
+      <Empty variant="compact" label="This chat has no project folder" />
+    ) : key === 'terminal' ? (
+      project.threadId ? (
+        <ChatInspectorTerminal
+          projectSlug={project.slug}
+          workingDir={project.workingDir}
+          threadId={project.threadId}
+        />
+      ) : (
+        <Empty
+          variant="compact"
+          label="Start the chat before opening its terminal"
+        />
+      )
+    ) : key === 'changes' ? (
+      <DiffPanel projectSlug={project.slug} workingDir={project.workingDir} />
+    ) : filePath ? (
+      <>
+        <Button variant="ghost" onClick={() => setFilePath(null)}>
+          Back to files
+        </Button>
+        <FileContentViewer
+          projectSlug={project.slug}
+          workingDir={project.workingDir}
+          filePath={filePath}
+          onClose={() => setFilePath(null)}
+        />
+      </>
+    ) : (
+      <FileTreePanel
+        projectSlug={project.slug}
+        workingDir={project.workingDir}
+        onFileSelect={(intent) => setFilePath(intent.path)}
+      />
+    );
   const content = (
     <>
       {usageOnPhone ? (
@@ -72,72 +244,60 @@ export function ChatInspectorPanel({
       )}
       <Tabs
         id={id}
-        items={chatInspectorTabs}
-        activeKey={tab}
+        items={tabs}
+        activeKey={mainTab}
         onSelect={(key) => {
-          const selected = chatInspectorTabs.find((entry) => entry.key === key);
+          const selected = tabs.find((entry) => entry.key === key);
           if (selected) onSelect(selected.key);
         }}
         activation="manual"
         aria-label="Chat inspector"
-        fill
+        className="chat-inspector__tabs"
       />
-      {chatInspectorTabs.map(({ key }) => (
+      {tabs.map(({ key }) => (
         <div
           key={key}
           id={tabPanelElementId(id, key)}
           role="tabpanel"
           aria-labelledby={tabElementId(id, key)}
           className={`chat-inspector__panel${key === 'usage' ? ' chat-inspector__panel--usage' : ''}`}
-          hidden={tab !== key}
+          hidden={mainTab !== key}
         >
-          {tab !== key ? null : key === 'details' ? (
-            <div className="session-context-card chat-inspector__details">
-              <SessionContextRows
-                {...details}
-                onOpenChanges={() => onSelect('changes')}
-              />
-            </div>
-          ) : key === 'usage' ? (
-            <ChatDetailsUsage />
-          ) : !project ? (
-            <Empty variant="compact" label="This chat has no project folder" />
-          ) : key === 'terminal' ? (
-            project.threadId ? (
-              <ChatInspectorTerminal
-                projectSlug={project.slug}
-                workingDir={project.workingDir}
-                threadId={project.threadId}
-              />
-            ) : (
-              <Empty
-                variant="compact"
-                label="Start the chat before opening its terminal"
-              />
-            )
-          ) : key === 'changes' ? (
-            <DiffPanel
-              projectSlug={project.slug}
-              workingDir={project.workingDir}
-            />
-          ) : filePath ? (
+          {mainTab !== key ? null : chatWorkspace && key === 'details' ? (
             <>
-              <Button variant="ghost" onClick={() => setFilePath(null)}>
-                Back to files
-              </Button>
-              <FileContentViewer
-                projectSlug={project.slug}
-                workingDir={project.workingDir}
-                filePath={filePath}
-                onClose={() => setFilePath(null)}
+              <Tabs
+                id={detailTabId}
+                items={detailTabs}
+                activeKey={tab}
+                onSelect={(selected) => {
+                  const detail = detailTabs.find(
+                    (item) => item.key === selected,
+                  );
+                  if (detail) onSelect(detail.key);
+                }}
+                activation="manual"
+                aria-label="Chat details"
+                className="chat-inspector__tabs"
               />
+              {detailTabs.map(({ key: detail }) => (
+                <div
+                  key={detail}
+                  id={tabPanelElementId(detailTabId, detail)}
+                  role="tabpanel"
+                  aria-labelledby={tabElementId(detailTabId, detail)}
+                  className={
+                    detail === 'usage'
+                      ? 'chat-inspector__panel--usage'
+                      : undefined
+                  }
+                  hidden={tab !== detail}
+                >
+                  {tab === detail && renderPanel(detail)}
+                </div>
+              ))}
             </>
           ) : (
-            <FileTreePanel
-              projectSlug={project.slug}
-              workingDir={project.workingDir}
-              onFileSelect={(intent) => setFilePath(intent.path)}
-            />
+            renderPanel(key)
           )}
         </div>
       ))}

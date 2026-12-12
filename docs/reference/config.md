@@ -688,6 +688,7 @@ Defines a single agent. The directory name is the agent's slug.
 | `ui` | object | no | UI configuration including quick prompts |
 | `skills` | string[] | no | Skill IDs available to this agent |
 | `execution` | object | no | Runtime, provider, and optional model dispatch policy |
+| `execution.sharedTurns` | object | no | Saved declaration for shared Tasks. Version `station.agent-shared-turns/v1`, mode `model-only`, and `allowedModelIds` with 1–160 distinct IDs of up to 512 characters each. Shared requests remain unavailable. See [Inspect shared Task models](../guides/agent-configuration.md#inspect-shared-task-models). |
 | `project` | string | no | Owning Project slug; absent means global scope. The Project must exist when the value is introduced. |
 | `audience` | object | no | Who besides the operator may list, read and use the Agent (`station.agent-audience/v1`). Absent means operator only. See [audience](#audience). |
 | `delegation` | object | no | Limits on the tasks this Agent delegates (`delegate_task`, `send_message`). See [delegation](#delegation). |
@@ -846,6 +847,7 @@ external-engine approval are separate; see the [Agent guide](../guides/agent-con
 | field | type | description |
 |---|---|---|
 | `mcpServers` | string[] | IDs of MCP server integrations to connect (defined in `<STATION_HOME>/integrations/<id>/integration.json`) |
+| `mcpServerInstances` | object | Station-managed map from an integration ID to the reviewed installation instance. Ordinary Agent updates preserve these bindings. A replacement needs a new review. |
 | `mcpMode` | `add` / `replace` | Preserve harness MCP integrations or replace their configured list. Omission retains legacy engine behavior. Harness built-in tools remain. |
 | `mcpLoading` | `on-demand` / `always` | Claude native tool-search setting; omission preserves the harness default. |
 | `available` | string[] | Loaded-tool filter. Omitted or `["*"]` includes all loaded tools; `[]` includes none. The VoltAgent loader matches runtime/original MCP names through its mapping; Strands matches runtime/mapped original names and trailing-`*` prefixes. |

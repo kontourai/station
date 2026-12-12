@@ -5201,6 +5201,7 @@ describe('a chat an automation rule started (#5869)', () => {
       undefined,
       () => true,
       { select: ({ enabled }: { enabled: () => boolean }) => enabled() } as any,
+      undefined,
       hold,
     );
     return { app, eventStore, createTargetConversation, source };

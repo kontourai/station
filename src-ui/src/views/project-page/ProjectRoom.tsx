@@ -2860,7 +2860,7 @@ function ProjectRoomAgentPanel({
         handle?.state === 'published' || handle?.state === 'cancelled';
       if (!settled) {
         setNotice(
-          'Finish or clear the current Agent request before asking again.',
+          'Finish or clear the active Agent request before asking again.',
         );
         return;
       }

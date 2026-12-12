@@ -826,7 +826,7 @@ test('a foreign chat’s code layout is its own Project’s, not the future defa
   // The bar carries no branch badge any more (the context card's Branch row
   // does); the composer menu's Open in Coding still follows the chat's Project.
   expect(
-    document.querySelector('.chat-dock__project-context .git-badge'),
+    document.querySelector('.chat-dock__project-context .git-tooltip-anchor'),
   ).toBeNull();
 
   fireEvent.click(

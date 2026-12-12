@@ -117,10 +117,10 @@ describe('the skills list', () => {
   ] as any[];
 
   test('narrows to command skills when asked', () => {
-    expect(filterSkills(skills, '', true).map((skill) => skill.name)).toEqual([
-      'release-check',
-    ]);
-    expect(filterSkills(skills, '', false)).toHaveLength(2);
+    expect(
+      filterSkills(skills, '', 'command').map((skill) => skill.name),
+    ).toEqual(['release-check']);
+    expect(filterSkills(skills, '')).toHaveLength(2);
   });
 
   test('rows carry the command word and the run count', () => {

@@ -23,6 +23,7 @@ import {
 import { useListRefresh } from '../components/refresh/ListRefresh';
 import { conversationStateKey } from '../connections/station-state';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
+import { NavigationProvider } from '../contexts/NavigationContext';
 import { navigationStore } from '../contexts/navigation-store';
 import { toastStore } from '../contexts/ToastContext';
 import { deviceSettingsStore } from '../lib/device-settings-store';
@@ -267,6 +268,7 @@ function mount(
         </ChatSidebarSlotsProvider>
       </AuthorityPersistenceContext.Provider>
     </QueryClientProvider>,
+    { wrapper: NavigationProvider },
   );
   return { failures, acknowledge, unmount: rendered.unmount };
 }
@@ -389,14 +391,14 @@ test('the sidebar status filter persists into the phone Chats panel', async () =
     await sidebar.findByRole('button', { name: /second selection/i }),
   ).toBeTruthy();
   await user.click(sidebar.getByRole('button', { name: 'Filter chats' }));
-  await user.click(screen.getByRole('menuitemradio', { name: 'Running' }));
+  await user.click(screen.getByRole('menuitemradio', { name: 'Working' }));
   expect(
     sidebar.queryByRole('button', { name: /second selection/i }),
   ).toBeNull();
   act(() => deviceSettingsStore.reloadFromStorage());
   await user.click(screen.getByRole('button', { name: 'Phone view' }));
   const phone = within(screen.getByRole('region', { name: 'Chats' }));
-  expect(phone.getByText('Running')).toBeTruthy();
+  expect(phone.getByText('Working')).toBeTruthy();
   expect(phone.queryByRole('button', { name: /second selection/i })).toBeNull();
   await user.click(phone.getByRole('button', { name: 'Clear filters' }));
   expect(phone.getByRole('button', { name: /second selection/i })).toBeTruthy();
@@ -476,7 +478,9 @@ test('a resolved side chat follows its parent in the sidebar and palette', async
       </AuthorityPersistenceContext.Provider>
     </QueryClientProvider>
   );
-  const rendered = renderWithIsolatedConnections(view(new Map()));
+  const rendered = renderWithIsolatedConnections(view(new Map()), {
+    wrapper: NavigationProvider,
+  });
   const sidebar = screen.getByRole('complementary', { name: 'Project chats' });
   const archive = within(sidebar).getByRole('region', {
     name: 'Archived workshop',

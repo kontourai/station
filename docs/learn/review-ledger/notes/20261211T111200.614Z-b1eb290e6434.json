@@ -1,0 +1,57 @@
+{
+  "revision": "4717c8121c25d178e93156af26a819973f39874b",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Checked the route diff against its cited orchestration, API, authority and delivery contracts. Patch comment bookkeeping runs only after foreground or inbox acceptance and logs persistence failures when the configured logger supports warnings.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked the route diff against its cited orchestration, API, authority and delivery contracts. Patch comment bookkeeping runs only after foreground or inbox acceptance and logs persistence failures when the configured logger supports warnings.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked the route diff against its cited orchestration, API, authority and delivery contracts. Patch comment bookkeeping runs only after foreground or inbox acceptance and logs persistence failures when the configured logger supports warnings.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the route diff against its cited orchestration, API, authority and delivery contracts. Patch comment bookkeeping runs only after foreground or inbox acceptance and logs persistence failures when the configured logger supports warnings.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the route diff against its cited orchestration, API, authority and delivery contracts. Patch comment bookkeeping runs only after foreground or inbox acceptance and logs persistence failures when the configured logger supports warnings.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the route diff against its cited orchestration, API, authority and delivery contracts. Patch comment bookkeeping runs only after foreground or inbox acceptance and logs persistence failures when the configured logger supports warnings.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the route diff against its cited orchestration, API, authority and delivery contracts. Patch comment bookkeeping runs only after foreground or inbox acceptance and logs persistence failures when the configured logger supports warnings.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Checked the route diff against its cited orchestration, API, authority and delivery contracts. Patch comment bookkeeping runs only after foreground or inbox acceptance and logs persistence failures when the configured logger supports warnings.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the route diff against its cited orchestration, API, authority and delivery contracts. Patch comment bookkeeping runs only after foreground or inbox acceptance and logs persistence failures when the configured logger supports warnings.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the route diff against its cited orchestration, API, authority and delivery contracts. Patch comment bookkeeping runs only after foreground or inbox acceptance and logs persistence failures when the configured logger supports warnings.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the route diff against its cited orchestration, API, authority and delivery contracts. Patch comment bookkeeping runs only after foreground or inbox acceptance and logs persistence failures when the configured logger supports warnings.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the route diff against its cited orchestration, API, authority and delivery contracts. Patch comment bookkeeping runs only after foreground or inbox acceptance and logs persistence failures when the configured logger supports warnings.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the route diff against its cited orchestration, API, authority and delivery contracts. Patch comment bookkeeping runs only after foreground or inbox acceptance and logs persistence failures when the configured logger supports warnings.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the route diff against its cited orchestration, API, authority and delivery contracts. Patch comment bookkeeping runs only after foreground or inbox acceptance and logs persistence failures when the configured logger supports warnings.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the route diff against its cited orchestration, API, authority and delivery contracts. Patch comment bookkeeping runs only after foreground or inbox acceptance and logs persistence failures when the configured logger supports warnings.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the route diff against its cited orchestration, API, authority and delivery contracts. Patch comment bookkeeping runs only after foreground or inbox acceptance and logs persistence failures when the configured logger supports warnings.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the route diff against its cited orchestration, API, authority and delivery contracts. Patch comment bookkeeping runs only after foreground or inbox acceptance and logs persistence failures when the configured logger supports warnings.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the route diff against its cited orchestration, API, authority and delivery contracts. Patch comment bookkeeping runs only after foreground or inbox acceptance and logs persistence failures when the configured logger supports warnings.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked the route diff against its cited orchestration, API, authority and delivery contracts. Patch comment bookkeeping runs only after foreground or inbox acceptance and logs persistence failures when the configured logger supports warnings.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the route diff against its cited orchestration, API, authority and delivery contracts. Patch comment bookkeeping runs only after foreground or inbox acceptance and logs persistence failures when the configured logger supports warnings.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the route diff against its cited orchestration, API, authority and delivery contracts. Patch comment bookkeeping runs only after foreground or inbox acceptance and logs persistence failures when the configured logger supports warnings.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the route diff against its cited orchestration, API, authority and delivery contracts. Patch comment bookkeeping runs only after foreground or inbox acceptance and logs persistence failures when the configured logger supports warnings.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Checked the route diff against its cited orchestration, API, authority and delivery contracts. Patch comment bookkeeping runs only after foreground or inbox acceptance and logs persistence failures when the configured logger supports warnings.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Checked the route diff against its cited orchestration, API, authority and delivery contracts. Patch comment bookkeeping runs only after foreground or inbox acceptance and logs persistence failures when the configured logger supports warnings.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the failure and receipt projection claims against the typed dispatch barriers. Accepted, refused, removed and partial comment context cases passed.","inputs":["src-server/routes/orchestration/__tests__/provider-failure-projection.routes.test.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the failure and receipt projection claims against the typed dispatch barriers. Accepted, refused, removed and partial comment context cases passed.","inputs":["src-server/routes/orchestration/__tests__/provider-failure-projection.routes.test.ts"]}
+  ]
+}

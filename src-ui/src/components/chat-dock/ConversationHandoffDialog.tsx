@@ -945,7 +945,7 @@ export function ConversationHandoffDialog({
               >
                 {onStage && !retained
                   ? targetId === currentAgentId && !executionPreset
-                    ? 'Keep current Agent'
+                    ? 'Keep this Agent'
                     : `Use ${chatWorkspace && executionPreset ? (engineLabel ?? 'default engine') : targetName} on Send`
                   : state === 'pending'
                     ? executionPreset

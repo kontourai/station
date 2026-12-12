@@ -12,11 +12,13 @@ import {
   useState,
 } from 'react';
 import { Button } from '../components/Button';
+import { StationConnectingScreen } from '../components/StationConnectingScreen';
 import { ErrorState, SkeletonBlock } from '../components/state';
 import {
   useApiBase,
   useHostRequestAuthorityScope,
 } from '../contexts/ApiBaseContext';
+import { RequiredSlotRecoveryKernel } from './RequiredSlotRenderRecovery';
 import {
   loadBuiltinChat,
   loadBuiltinHome,
@@ -76,6 +78,7 @@ export function ShellBootBoundary({
   const recovery = useShellRecovery(scope);
   const connection = JSON.stringify([connectionId, apiBase]);
   const [openedConnection, setOpenedConnection] = useState<string>();
+  const [renderRecovery, setRenderRecovery] = useState(false);
   const previouslyAdmitted = admittedConnection === connection;
   const explicit = window.location.pathname === SAFE_MODE_PATH;
   const bootRequested =
@@ -86,8 +89,10 @@ export function ShellBootBoundary({
     staleTime: Infinity,
     enabled: !explicit && !bootRequested && !previouslyAdmitted,
   });
-  const safeMode = explicit || bootRequested || Boolean(defaults.data);
-  const needsFreshDocument = safeMode && shellNeedsCleanRecoveryDocument();
+  const safeMode =
+    explicit || bootRequested || Boolean(defaults.data) || renderRecovery;
+  const needsFreshDocument =
+    renderRecovery || (safeMode && shellNeedsCleanRecoveryDocument());
   const admitBundles =
     !safeMode &&
     (previouslyAdmitted || (defaults.isSuccess && recovery.isSuccess));
@@ -120,21 +125,33 @@ export function ShellBootBoundary({
   if (canOpenApp && openedConnection !== connection)
     setOpenedConnection(connection);
 
-  if (!showApp && !recoveryFailed)
-    return <SkeletonBlock label="Loading Station" />;
+  if (!showApp)
+    return (
+      <StationConnectingScreen
+        key={connection}
+        recovery={
+          recoveryFailed
+            ? 'Unable to check Station recovery'
+            : 'Checking Station recovery…'
+        }
+        onRetry={recoveryFailed ? () => void recovery.refetch() : undefined}
+      />
+    );
 
   return (
     <>
       {recoveryFailed && (
         <ErrorState
-          variant={showApp ? 'compact' : 'prominent'}
+          variant="compact"
           title="Unable to check Station recovery"
           action={
             <Button onClick={() => void recovery.refetch()}>Retry</Button>
           }
         />
       )}
-      {showApp && children}
+      <RequiredSlotRecoveryKernel enterSafeMode={() => setRenderRecovery(true)}>
+        {children}
+      </RequiredSlotRecoveryKernel>
       {admitBundles && pluginBootstrap}
     </>
   );

@@ -16,6 +16,7 @@ import { resolveConversationTranscriptSource } from '../../runtime/conversation/
 import { sanitizeConversationMessagesUIBlockProvenance } from '../../runtime/conversation/ui-block-provenance.js';
 import { isPrincipalScopedAgentRequest } from '../../security/station-control-request-authority.js';
 import { runtimeAgentKey } from '../../services/agents/runtime-agent-identity.js';
+import { approvalMessagesForViewer } from '../../services/orchestration/approval-choices.js';
 import type { ForkConversationTranscriptRead } from '../../services/orchestration/conversation-fork-context.js';
 import type { Logger } from '../../utils/logger.js';
 
@@ -123,6 +124,7 @@ export function createConversationMessageReader({
     request: Request,
     slug: string,
     conversationId: string,
+    ownerChat?: boolean,
   ): Promise<ConversationMessageRead | null>;
 } {
   /**
@@ -291,6 +293,7 @@ export function createConversationMessageReader({
     conversationId: string,
     resolvedAuthority?: SessionReadAuthority,
     requireStoredOwner = false,
+    ownerChat = false,
   ): Promise<ConversationMessageRead> => {
     const runtimeSlug = runtimeAgentKey(slug);
     const authority = resolvedAuthority ?? authorityFor(request);
@@ -319,7 +322,10 @@ export function createConversationMessageReader({
     // The serve-boundary sanitizer (see `sanitizeServedMessages`): required
     // for stored messages, an idempotent belt for projected ones.
     return {
-      messages: sanitizeServedMessages(messages),
+      messages: approvalMessagesForViewer(
+        sanitizeServedMessages(messages),
+        ownerChat,
+      ),
       source: sources.has('store') ? 'store' : 'orchestration',
     };
   };
@@ -328,6 +334,7 @@ export function createConversationMessageReader({
     request: Request,
     slug: string,
     conversationId: string,
+    ownerChat = false,
   ): Promise<ConversationMessageRead | null> {
     const authority = authorityFor(request);
     const runtimeSlug = runtimeAgentKey(slug);
@@ -364,6 +371,7 @@ export function createConversationMessageReader({
       conversationId,
       authority,
       runtimeKnown || recordedAgent !== undefined,
+      ownerChat,
     );
   }
 

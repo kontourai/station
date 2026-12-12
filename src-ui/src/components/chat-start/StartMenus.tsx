@@ -1,10 +1,8 @@
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import React, { type RefObject, useCallback, useRef, useState } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
-import {
-  type ExecutionStation,
-  useExecutionStationCatalog,
-} from '../../hooks/useExecutionStationCatalog';
+import { type ExecutionStation } from '../../hooks/useExecutionStationCatalog';
+import { useStationModelCatalog } from '../../hooks/useStationModelCatalog';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import {
   type EffectiveModelSource,
@@ -51,6 +49,9 @@ import { ContextPickerOptions, CwdBreadcrumb } from './ContextPickerOptions';
 import '../chat/chat.css';
 import '../control-surfaces.css';
 import './StartComposer.css';
+
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
+import { AGENT_MODEL_LABEL } from '../../hooks/useAgentModelLabel';
 
 const SessionModelPicker = React.lazy(() =>
   import('../session/SessionModelPicker').then((module) => ({
@@ -532,7 +533,7 @@ export function StartModelPicker({
   return (
     <ResponsiveDialogSurface
       layer={layer}
-      ariaLabel="Model"
+      ariaLabel={AGENT_MODEL_LABEL}
       ariaLabelledBy={titleId}
       onClose={onClose}
       historyMode="entry"
@@ -588,8 +589,9 @@ function StationScopedModelPicker(
     onEnvironmentChange: (id: string) => void;
   },
 ) {
+  const chatWorkspace = useChatWorkspacePreview().enabled;
   const environmentId = props.choice?.environmentId ?? 'current';
-  const catalog = useExecutionStationCatalog(
+  const catalog = useStationModelCatalog(
     props.profile,
     environmentId,
     props.projectSelected,
@@ -607,7 +609,7 @@ function StationScopedModelPicker(
   return (
     <ResponsiveDialogSurface
       layer={props.layer}
-      ariaLabel="Engine & model"
+      ariaLabel={AGENT_MODEL_LABEL}
       ariaLabelledBy={titleId}
       onClose={props.onClose}
       historyMode="entry"
@@ -670,6 +672,7 @@ function StationScopedModelPicker(
             </>
           }
           models={models}
+          agentEngineScoped={chatWorkspace}
           loading={remote ? catalog.loading : props.loading}
           providers={modelPickerProviders(models, props.modelConnections)}
           currentProviderId={
@@ -677,7 +680,9 @@ function StationScopedModelPicker(
             (remote ? undefined : props.defaultModel?.providerId)
           }
           currentModel={props.choice?.modelId}
-          currentExecutionAgentId={props.choice?.executionAgentId}
+          currentExecutionAgentId={
+            remote ? catalog.profileExecutionAgentId : undefined
+          }
           defaultModel={props.defaultModel?.id ?? undefined}
           defaultSourceLabel={modelResetSourceLabel(
             props.defaultModel?.source,

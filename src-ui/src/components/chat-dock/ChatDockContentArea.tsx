@@ -1,9 +1,10 @@
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
-import { type ComponentProps, memo } from 'react';
+import { type ComponentProps, type ContextType, memo } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
 import type { NewChatIntent } from '../../lib/newChatIntent';
 import type { ChatSession, FileAttachment } from '../../types';
 import { useAutomationChatHeld } from '../automationNewItems';
+import { ChatTurnPatchContext } from '../chat/ChatTurnPatchContext';
 import type {
   ForkTurnSource,
   MessageResendRequest,
@@ -37,6 +38,7 @@ const loadSkillExperiencePanel = () =>
 
 interface ChatDockContentAreaProps {
   activeSession: ChatSession | null;
+  onOpenTurnPatch?: ContextType<typeof ChatTurnPatchContext>;
   /**
    * #5592: with no chat open the desktop dock shows its New chat draft
    * instead of an empty card. With no Agents the card remains and says so.
@@ -129,6 +131,7 @@ interface ChatDockContentAreaProps {
 
 function ChatDockContentAreaImpl({
   activeSession,
+  onOpenTurnPatch = null,
   transcriptSnapshotRef,
   onLatestForkSource,
   connection,
@@ -193,7 +196,7 @@ function ChatDockContentAreaImpl({
         pending={<SkeletonList label="Opening saved chat" />}
       />
     );
-  return (
+  const content = (
     <div className="chat-dock__content-area">
       {isHistoryOpen && (
         <>
@@ -346,6 +349,11 @@ function ChatDockContentAreaImpl({
         </div>
       </div>
     </div>
+  );
+  return (
+    <ChatTurnPatchContext.Provider value={onOpenTurnPatch}>
+      {content}
+    </ChatTurnPatchContext.Provider>
   );
 }
 

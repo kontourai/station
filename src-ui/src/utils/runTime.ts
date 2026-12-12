@@ -14,7 +14,12 @@
  */
 export function runInstant(
   at: number,
-  parts: { weekday?: boolean; date?: boolean; zone?: boolean } = {},
+  parts: {
+    weekday?: boolean;
+    date?: boolean;
+    zone?: boolean;
+    timeZone?: string;
+  } = {},
 ): string {
   const date = new Date(at);
   if (Number.isNaN(date.getTime())) return 'Invalid Date';
@@ -23,6 +28,7 @@ export function runInstant(
     ...(parts.date ? { day: 'numeric', month: 'short' } : {}),
     hour: 'numeric',
     minute: '2-digit',
+    timeZone: parts.timeZone,
     ...(parts.zone ? { timeZoneName: 'short' } : {}),
   });
 }

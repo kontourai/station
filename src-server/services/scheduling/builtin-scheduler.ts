@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { type Schedule, validateSchedule } from '@kontourai/ephemeris';
+import { isInboundWebhookTokenId } from '@kontourai/station-contracts/inbound-webhook';
 import {
   AUTOMATION_RUN_POLICY,
   SCHEDULER_EXECUTION_LIMITS,
@@ -63,6 +64,7 @@ import {
   SchedulerStorageCorruptError,
   SchedulerStorageUnavailableError,
   type SchedulerUnavailable,
+  type SchedulerWebhookAdmission,
   type StoredSchedulerJob,
 } from './scheduler-ledger.js';
 
@@ -90,6 +92,13 @@ export class SchedulerJobConflictError extends Error {
 }
 
 /** A request key was sent again for a different request. */
+export interface SchedulerProposalCreate {
+  readonly id: string;
+  readonly key: string;
+  readonly personId: string;
+  readonly replayOnly: boolean;
+}
+
 export class SchedulerRequestKeyReusedError extends Error {
   constructor() {
     super('That request key was already used for a different request.');
@@ -453,7 +462,11 @@ export class BuiltinScheduler implements ISchedulerProvider {
   readonly id = 'built-in';
   readonly displayName = 'Built-in Scheduler';
   /** `request-key-replay`: a create or a manual run sent again under its request key is answered with the first. */
-  readonly capabilities: SchedulerCapability[] = ['request-key-replay'];
+  readonly capabilities: SchedulerCapability[] = [
+    'request-key-replay',
+    'create-paused',
+    'proposal-approval-replay',
+  ];
   /** A manual run's key is answered with its run for this long. */
   readonly requestKeyReplayMs = RUN_REQUEST_KEY_RETENTION_MS;
 
@@ -933,18 +946,20 @@ export class BuiltinScheduler implements ISchedulerProvider {
       return;
     }
     this.lastTickAt = Date.now();
-    for (const receipt of receipts) {
-      void this.executeJob(receipt).catch(() =>
-        this.observe(() =>
-          this.options.logger?.warn('Scheduler execution lifecycle failed', {
-            jobId: receipt.jobId,
-            runId: receipt.id,
-            targetKind: receipt.job.target?.kind ?? 'untargeted',
-            errorClass: 'SchedulerExecutionError',
-          }),
-        ),
-      );
-    }
+    for (const receipt of receipts) this.executeInBackground(receipt);
+  }
+
+  private executeInBackground(receipt: SchedulerDispatchReceipt): void {
+    void this.executeJob(receipt).catch(() =>
+      this.observe(() =>
+        this.options.logger?.warn('Scheduler execution lifecycle failed', {
+          jobId: receipt.jobId,
+          runId: receipt.id,
+          targetKind: receipt.job.target?.kind ?? 'untargeted',
+          errorClass: 'SchedulerExecutionError',
+        }),
+      ),
+    );
   }
 
   /** Single-flight: a slow poll is never overlapped by the next tick's. */
@@ -1985,6 +2000,12 @@ export class BuiltinScheduler implements ISchedulerProvider {
 
   // ── ISchedulerProvider ──
 
+  readProposalReceipt(proposalId: string, personId: string, key: string) {
+    return this.requireRead(
+      this.ledger.readProposalReceipt(proposalId, personId, key),
+    );
+  }
+
   async listJobs(): Promise<SchedulerJob[]> {
     return this.requireRead(this.ledger.listViews()).map((job) => {
       if (!job.monitor || !job.unattendedPrincipal) return job;
@@ -2026,13 +2047,14 @@ export class BuiltinScheduler implements ISchedulerProvider {
    */
   async createJob(
     opts: AddJobOpts,
-    initiallyDisabled = false,
+    approval?: SchedulerProposalCreate,
   ): Promise<{
     readonly output: string;
     readonly name: string;
+    readonly jobId?: string;
     readonly replayed?: true;
   }> {
-    return this.storeNewJob(opts, initiallyDisabled);
+    return this.storeNewJob(opts, approval);
   }
 
   /**
@@ -2043,10 +2065,11 @@ export class BuiltinScheduler implements ISchedulerProvider {
    */
   private storeNewJob(
     opts: AddJobOpts,
-    initiallyDisabled = false,
+    approval?: SchedulerProposalCreate,
   ): {
     readonly output: string;
     readonly name: string;
+    readonly jobId?: string;
     readonly replayed?: true;
   } {
     const displayName = opts.displayName?.trim() || undefined;
@@ -2056,6 +2079,15 @@ export class BuiltinScheduler implements ISchedulerProvider {
     if (opts.cron !== undefined && opts.schedule !== undefined) {
       throw new Error('Use either cron or schedule, not both');
     }
+    if (
+      opts.eventTrigger !== undefined &&
+      (opts.eventTrigger.kind !== 'inbound-webhook' ||
+        !isInboundWebhookTokenId(opts.eventTrigger.tokenId) ||
+        opts.cron !== undefined ||
+        opts.schedule !== undefined ||
+        opts.target?.kind !== 'conversation')
+    )
+      throw new Error('An event trigger requires a conversation and no timer');
     if (opts.monitor) {
       // Validate at the durable configuration boundary, not after a timer
       // wakes. This also keeps the fixed-host/SSRF policy out of UI-only code.
@@ -2076,11 +2108,11 @@ export class BuiltinScheduler implements ISchedulerProvider {
       ...(displayName ? { displayName } : {}),
       cron: opts.cron,
       schedule,
+      ...(opts.eventTrigger ? { eventTrigger: opts.eventTrigger } : {}),
       prompt: opts.prompt,
       // A monitor has exactly one Task-Agent authority: monitor.agentId.
       // Never persist a second scheduler-level agent that could diverge.
       agent: opts.monitor ? undefined : opts.agent,
-      notifyStart: opts.notifyStart,
       retryCount: opts.retryCount,
       retryDelaySecs: opts.retryDelaySecs,
       ...(target ? { target } : {}),
@@ -2093,7 +2125,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
             budget: normalizeMonitorBudget(opts.monitor.budget),
           }
         : undefined,
-      enabled: !initiallyDisabled && (opts.enabled ?? true),
+      enabled: opts.enabled !== false,
       createdAt,
     });
     // An explicit slug is the caller's identity: a taken one is refused. A
@@ -2104,33 +2136,62 @@ export class BuiltinScheduler implements ISchedulerProvider {
       : schedulerJobSlugCandidates(displayName!);
     // A key is bound to the creator and to what was asked, so it replays only
     // the same request from the same person.
-    const request =
-      typeof opts.requestKey === 'string' && opts.requestKey
+    const fingerprintFields = {
+      name: opts.name?.trim() || undefined,
+      displayName,
+      cron: opts.cron,
+      schedule,
+      eventTrigger: opts.eventTrigger,
+      prompt: opts.prompt,
+      agent: opts.agent,
+      retryCount: opts.retryCount ?? 0,
+      retryDelaySecs: opts.retryDelaySecs ?? 0,
+      target,
+      projectId,
+      monitor: opts.monitor
         ? {
-            key: opts.requestKey,
+            ...opts.monitor,
+            budget: normalizeMonitorBudget(opts.monitor.budget),
+          }
+        : undefined,
+      trustAllTools: opts.trustAllTools === true,
+    };
+    if (approval && opts.createdBy?.userId !== approval.personId)
+      throw new SchedulerRequestKeyReusedError();
+    const key = approval?.key ?? opts.requestKey;
+    const request =
+      typeof key === 'string' && key
+        ? {
+            key,
             scope: opts.createdBy?.userId ?? '',
             fingerprint: createRequestFingerprint({
-              name: opts.name?.trim() || undefined,
-              displayName,
-              cron: opts.cron,
-              schedule,
-              prompt: opts.prompt,
-              agent: opts.agent,
-              // What the job will do, defaults applied: an omitted field and
-              // the same value sent explicitly are one request.
-              notifyStart: opts.notifyStart === true,
-              retryCount: opts.retryCount ?? 0,
-              retryDelaySecs: opts.retryDelaySecs ?? 0,
-              target,
-              projectId,
-              monitor: opts.monitor
-                ? {
-                    ...opts.monitor,
-                    budget: normalizeMonitorBudget(opts.monitor.budget),
-                  }
-                : undefined,
-              trustAllTools: opts.trustAllTools === true,
+              ...fingerprintFields,
+              enabled: opts.enabled !== false,
+              ...(approval
+                ? { action: 'approve-proposal', proposalId: approval.id }
+                : {}),
             }),
+            ...(approval
+              ? {
+                  proposal: {
+                    id: approval.id,
+                    replayOnly: approval.replayOnly,
+                  },
+                }
+              : opts.enabled === false
+                ? {}
+                : {
+                    compatibleFingerprints: [
+                      createRequestFingerprint(fingerprintFields),
+                      ...[false, true].map((notifyStart) =>
+                        createRequestFingerprint({
+                          ...fingerprintFields,
+                          notifyStart,
+                        }),
+                      ),
+                    ],
+                    allowLegacyFingerprint: true,
+                  }),
           }
         : undefined;
     for (const name of candidates) {
@@ -2142,10 +2203,15 @@ export class BuiltinScheduler implements ISchedulerProvider {
         return {
           output: `Job '${result.name}' created`,
           name: result.name,
+          ...(approval ? { jobId: result.jobId } : {}),
           replayed: true,
         };
       if (result.kind !== 'exists')
-        return { output: `Job '${name}' created`, name };
+        return {
+          output: `Job '${name}' created`,
+          name,
+          ...(approval ? { jobId: result.jobId } : {}),
+        };
     }
     throw opts.name?.trim()
       ? new SchedulerJobConflictError(opts.name)
@@ -2404,6 +2470,11 @@ export class BuiltinScheduler implements ISchedulerProvider {
       throw new Error(PROJECT_JOB_EXCLUSIVE_MESSAGE);
   }
 
+  containsClaimedJob(runId: string, jobNamePrefix: string): boolean {
+    const found = this.ledger.containsClaimedJob(runId, jobNamePrefix);
+    return found.kind === 'available' && found.value;
+  }
+
   /** #5069: why a manual run of this job is refused now, if it is. */
   private heldRunRefusal(target: string): string | undefined {
     const predicate = this.heldJobPredicate();
@@ -2564,6 +2635,28 @@ export class BuiltinScheduler implements ISchedulerProvider {
     return this.executeManualClaim(target, claimed.receipt);
   }
 
+  startWebhookEvent(target: string, admission: SchedulerWebhookAdmission) {
+    if (this.stopping) throw new Error('Scheduler is stopping');
+    const claimed = this.ledger.claimManual(
+      target,
+      Date.now(),
+      undefined,
+      undefined,
+      admission,
+    );
+    if (claimed.kind === 'unavailable') throw storageError(claimed);
+    if (claimed.kind === 'busy') return { outcome: 'busy' } as const;
+    if (claimed.kind !== 'claimed') return;
+    const { receipt } = claimed;
+    const runId = createScheduleRunId(
+      this.id,
+      receipt.job.name,
+      `${receipt.id}-${receipt.attempt}`,
+    );
+    this.executeInBackground(receipt);
+    return { outcome: 'started', runId } as const;
+  }
+
   prepareStarterManualIntent(operationId: string): PreparedStarterScheduledRun {
     const now = Date.now();
     const job: StoredSchedulerJob = {
@@ -2572,7 +2665,6 @@ export class BuiltinScheduler implements ISchedulerProvider {
       prompt: SCHEDULER_STARTER_CHECK_PROMPT,
       agent: 'station',
       enabled: false,
-      notifyStart: false,
       retryCount: 0,
       createdAt: new Date(now).toISOString(),
     };

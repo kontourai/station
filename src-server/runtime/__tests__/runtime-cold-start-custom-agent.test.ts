@@ -788,17 +788,6 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
 
   it('codex-tool-families preview: off by default; on, a qualified Codex header credential starts at the family index and keeps it after a switch-off', async () => {
     home = await createSchemaHome('station-codex-tool-families-');
-    const agentDir = join(home, 'agents', 'families-test');
-    mkdirSync(agentDir, { recursive: true });
-    writeFileSync(
-      join(agentDir, 'agent.json'),
-      JSON.stringify({
-        name: 'Families Test',
-        prompt: 'Test agent.',
-        model: 'anthropic.test-model',
-        tools: { mcpServers: ['station-control'] },
-      }),
-    );
     routeMocks.armRoutesConfigured();
     runtime = new StationRuntime({
       projectHomeDir: home,
@@ -883,7 +872,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
             provider: 'codex',
             threadId: 'families-resolve',
             cwd: home,
-            metadata: { agentSlug: 'families-test' },
+            metadata: { agentSlug: 'station' },
           });
         return (
           resolved.metadata?.capabilityDelivery?.stationInstructions
@@ -914,7 +903,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
   // call pending, and none may move the session's launch fingerprint.
   it('a reload Station causes by itself leaves a running Codex session, its fingerprint and its tools alone', async () => {
     home = await createSchemaHome('station-codex-no-person-reload-');
-    const agentDir = join(home, 'agents', 'reload-test');
+    const agentDir = join(home, 'agents', 'station');
     mkdirSync(agentDir, { recursive: true });
     writeFileSync(
       join(agentDir, 'agent.json'),
@@ -922,7 +911,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         name: 'Reload Test',
         prompt: 'Test agent.',
         model: 'anthropic.test-model',
-        tools: { mcpServers: ['station-control', 'github'] },
+        tools: { mcpServers: ['github'] },
       }),
     );
     const githubDir = join(home, 'integrations', 'github');
@@ -995,7 +984,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       provider: 'codex' as const,
       threadId,
       cwd: home,
-      metadata: { agentSlug: 'reload-test', conversationId: threadId },
+      metadata: { agentSlug: 'station', conversationId: threadId },
     };
     const input = {
       ...base,
@@ -1003,7 +992,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     };
     expect(
       input.agent.toolServers.map((server: any) => server.id).sort(),
-    ).toEqual(['github', 'station-control']);
+    ).toEqual(expect.arrayContaining(['github', 'station-control']));
     const started = adapter.startSession(input);
     await emit(child, {
       id: (await wire('initialize')).id,
@@ -1059,7 +1048,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     const decide = () =>
       record.launchPolicy(
         { toolName: 'mcp__github__list', toolCallId: 'x', toolArgs: {} },
-        { agentSlug: 'reload-test', conversationId: threadId },
+        { agentSlug: 'station', conversationId: threadId },
         { interaction: 'external' },
       );
     const assertUntouched = async (trigger: string) => {

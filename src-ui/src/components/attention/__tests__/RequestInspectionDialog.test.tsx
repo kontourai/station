@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
+
 import {
   attentionRequestQueryKey,
   setClientCredentialResolver,
 } from '@kontourai/station-sdk';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -13,6 +15,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { storedEventDigest } from '../../../../../src-server/services/orchestration/event-content-spill';
 import { RequestInspectionDialog } from '../RequestInspectionDialog';
 
 const reference = {
@@ -36,6 +39,7 @@ const open = {
   openedAt: '2026-09-04T00:00:00Z',
   answerability: { answerable: true },
   canRespond: true,
+  allowedDecisions: approvalDecisions({ onceLabel: 'Approve once' }),
 };
 const response = (data: unknown) =>
   new Response(JSON.stringify({ success: true, data }), {
@@ -74,6 +78,95 @@ afterEach(() => {
   vi.unstubAllGlobals();
   setClientCredentialResolver(undefined);
 });
+test.each([
+  { version: 'current', changesBeforeClick: false },
+  { version: 'changed before click', changesBeforeClick: true },
+])(
+  'an exact inspector gates Approve once on the $version complete content binding',
+  async ({ changesBeforeClick }) => {
+    const request = {
+      method: 'request.opened',
+      eventId: reference.requestEventId,
+      requestId: reference.requestId,
+      threadId: reference.threadId,
+      title: open.title,
+      payload: { toolName: 'Bash' },
+    };
+    const tool = {
+      method: 'tool.started',
+      arguments: { command: 'fixture command shown in the inspector' },
+    };
+    const sha = storedEventDigest(request, [tool]);
+    let actualDigest = sha;
+    let release!: () => void;
+    const bindingGate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const fetch = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      if (init?.method === 'POST') return response(null);
+      if (String(_url).endsWith('/content-binding')) {
+        await bindingGate;
+        return response({
+          request,
+          bound: [tool],
+          required: true,
+          requestEventId: reference.requestEventId,
+          viewedContentDigest: sha,
+        });
+      }
+      return response({ ...open, approvalContentDigest: actualDigest });
+    });
+    vi.stubGlobal('fetch', fetch);
+    const { client } = mount();
+    const approve = await screen.findByRole<HTMLButtonElement>('button', {
+      name: 'Approve once',
+    });
+    expect(approve.disabled).toBe(true);
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Deny' }).disabled,
+    ).toBe(false);
+    fireEvent.click(approve);
+    expect(fetch.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(
+      false,
+    );
+    await act(async () => release());
+    await screen.findByText(/fixture command shown in the inspector/);
+    expect(approve.disabled).toBe(false);
+    if (changesBeforeClick) {
+      actualDigest = 'sha256-' + '0'.repeat(64);
+      await act(async () => {
+        // The response is in the inspection cache before React has painted
+        // its disabled state. This click still reaches the mounted handler.
+        await client.refetchQueries({
+          queryKey: attentionRequestQueryKey(reference, authority),
+          exact: true,
+        });
+        expect(
+          client.getQueryData(attentionRequestQueryKey(reference, authority)),
+        ).toMatchObject({ approvalContentDigest: actualDigest });
+        expect(approve.disabled).toBe(false);
+        fireEvent.click(approve);
+      });
+      expect(client.getMutationCache().getAll()).toHaveLength(0);
+      await screen.findByText('Open the chat to load the full request.');
+      expect(approve.disabled).toBe(true);
+      expect(fetch.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(
+        false,
+      );
+      return;
+    }
+    fireEvent.click(approve);
+    await waitFor(() => {
+      const post = fetch.mock.calls.find(([, init]) => init?.method === 'POST');
+      expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({
+        decision: 'accept',
+        expectedRequestEventId: reference.requestEventId,
+        viewedContentDigest: sha,
+      });
+    });
+  },
+);
+
 test('does not expose a cached approval before fresh exact inspection', async () => {
   let resolve!: (value: Response) => void;
   vi.stubGlobal(

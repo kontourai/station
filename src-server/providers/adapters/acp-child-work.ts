@@ -14,6 +14,10 @@
  * child-work registry (`startAcpChild` / `updateAcpChild` /
  * `settleAcpChild`) so a re-sent start changes nothing and every settle is of
  * a child a snapshot listed.
+ *
+ * ACP's `session/prompt` stop reason belongs to the prompted session. The
+ * child reporters here supply terminal status, tool status or result text
+ * without a structured model stop reason for the child.
  */
 import crypto from 'node:crypto';
 import {

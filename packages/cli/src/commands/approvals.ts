@@ -25,6 +25,10 @@
  */
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import {
+  type AllowedApprovalDecision,
+  readAllowedApprovalDecisions,
+} from '@kontourai/station-contracts/input-request';
 import type { RequestAnswerability } from '@kontourai/station-contracts/orchestration';
 import {
   normalizeRequestAnswerability,
@@ -46,18 +50,16 @@ import {
   printJsonMode,
   requirePositional,
 } from './core-api.js';
+import { terminalApprovalDecisions } from './operate/keys.js';
 import {
   consumeSseFrames,
   resolveApprovalsAgentProvider,
   sessionProviderMatches,
 } from './session-client.js';
 
-const VALID_DECISIONS: ApprovalDecision[] = [
-  'accept',
-  'acceptForSession',
-  'decline',
-  'cancel',
-];
+const VALID_DECISIONS = terminalApprovalDecisions().map(
+  ({ decision }) => decision,
+);
 
 interface PendingApproval {
   threadId: string;
@@ -69,6 +71,9 @@ interface PendingApproval {
    * request this listing showed and refuses one that has changed since.
    */
   requestEventId?: string;
+  singleCallApproval?: true;
+  approvalOnceUnavailable?: true;
+  allowedDecisions?: AllowedApprovalDecision[];
   title: string;
   toolName?: string;
   ageMs?: number;
@@ -215,6 +220,7 @@ function derivePendingApprovals(
         ? { requestEventId: event.eventId }
         : {}),
       title: typeof event.title === 'string' ? event.title : '',
+      allowedDecisions: readAllowedApprovalDecisions(event.allowedDecisions),
       toolName:
         typeof payload?.toolName === 'string' ? payload.toolName : undefined,
       ageMs: createdAt ? Date.now() - Date.parse(createdAt) : undefined,

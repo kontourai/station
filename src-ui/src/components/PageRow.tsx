@@ -30,6 +30,7 @@ interface PageRowProps {
    * desktop (a phone taps the whole row and draws none).
    */
   to?: string;
+  onNavigate?: () => void;
   /**
    * Makes the whole row a button that runs this, for a choice that does not
    * leave the page. It is the same row as `to`: the title is the control and is
@@ -55,6 +56,7 @@ export function PageRow({
   icon,
   tag,
   to,
+  onNavigate,
   onSelect,
 }: PageRowProps) {
   const heading = title ?? label;
@@ -86,6 +88,7 @@ export function PageRow({
                 to={to}
                 className="page-row__link"
                 aria-describedby={describedBy}
+                onNavigate={onNavigate}
               >
                 {heading}
               </InlineLink>

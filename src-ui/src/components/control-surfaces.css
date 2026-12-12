@@ -294,26 +294,6 @@
   color: var(--accent-primary);
 }
 
-.app-toolbar__notification-badge {
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--st-radius-pill);
-  /* Danger as a solid fill under white text is --error-fill's job, not
-     --status-error's: --status-error aliases the FOREGROUND token, and white
-     on dark's #ff6b6b measures 2.78:1 (station#1125's exact defect, reached
-     via the alias rather than via --error-text, which is why the #1125 sweep
-     did not reach it). --error-fill is 4.98:1 in both themes. */
-  background: var(--error-fill);
-  color: white;
-  font-size: var(--k-text-xs);
-  font-weight: var(--st-w-strong);
-  line-height: 1;
-}
-
 /* A held status dot must reach the name hint rather than WebKit's
    text-selection callout. Keep scrolling and pinch zoom available. */
 .app-toolbar__conn {
@@ -1361,7 +1341,7 @@
   overflow-wrap: anywhere;
 }
 
-/* The next-send destination stays visible while Run setup is closed. */
+/* The next-send destination stays visible while composer settings is closed. */
 .chat-input__next-turn-notice,
 .chat-input__composer-notice {
   display: block;
@@ -2182,8 +2162,8 @@
   flex: 0 0 auto;
 }
 /* A phone's empty draft has nothing to send or steer, so Send and its
-   Steer/Queue segment take no room until there is text: the toolbar's Run
-   setup label gets the width. Stop trails them, so it does not move when
+   Steer/Queue segment take no room until there is text: the toolbar's
+   composer settings label gets the width. Stop trails them, so it does not move when
    they appear. */
 .chat-input__submit-controls[data-concealed] {
   display: none;
@@ -2499,13 +2479,17 @@
 
 .chat-input__activity:has(.agent-schedule-notes) {
   flex: 1 1 100%;
-  align-items: flex-end;
+  flex-wrap: wrap;
 }
 
 .chat-input__activity > .agent-schedule-notes {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
   margin: 0;
+}
+
+.chat-input__activity > .agent-schedule-notes:has(.agent-schedule-card) {
+  flex-basis: 100%;
 }
 
 .chat-input__activity .agent-schedule-notes__note,
@@ -2536,7 +2520,7 @@
         .chat-input__submit-controls:not([data-concealed])
     )
     > .composer-choices.chat-input__settings {
-    flex: 1 1 min(50%, 210px);
+    flex: 1 1 var(--chat-setup-basis, min(50%, 210px));
   }
 
   :root:has(.windows-caption)
@@ -2576,7 +2560,7 @@
 
   .chat-input__activity:not(
     :has(
-      .chat-status-pill,
+      .chat-status-pill__island[data-active],
       .chat-scroll-to-bottom,
       .agent-schedule-notes,
       .chat-check-backs
@@ -2589,7 +2573,11 @@
      shown (see data-composer-priority), so it cannot hold this row open. */
   .chat-dock__body[data-composer-priority]
     .chat-input__activity:not(
-      :has(.chat-status-pill, .agent-schedule-notes, .chat-check-backs)
+      :has(
+        .chat-status-pill__island[data-active],
+        .agent-schedule-notes,
+        .chat-check-backs
+      )
     ) {
     display: none;
   }
@@ -2679,38 +2667,6 @@ div.chat-input
   margin-inline-start: 0;
 }
 
-@container (max-width: 420px) {
-  .composer-choices.chat-input__settings
-    > .choice-trigger.composer-choice.chat-input__model-btn--workspace {
-    flex: 0 1 auto;
-    min-width: var(--touch-target-min, 44px);
-  }
-
-  .composer-choices:has(> .chat-input__model-btn--workspace)
-    > .choice-trigger.composer-run-control {
-    flex: none;
-    gap: var(--k-space-1);
-  }
-
-  .composer-choices:has(> .chat-input__model-btn--workspace)
-    > .composer-run-control
-    > :is(.chat-input__chip-stack, .composer-run-control__notice) {
-    display: none;
-  }
-
-  .composer-choices:has(> .chat-input__model-btn--workspace)
-    > .composer-run-control:has(.composer-run-control__notice)
-    .composer-run-control__marks::after {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline-end: 0;
-    width: var(--k-space-1);
-    aspect-ratio: 1;
-    border-radius: var(--st-radius-pill);
-    background: var(--k-caution);
-    content: "";
-  }
-}
 .chat-input__meta:not(
   :has(
     .chat-input__next-turn-notice,

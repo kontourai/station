@@ -30,6 +30,7 @@ import {
   type MessagePart,
 } from './conversation-message.js';
 import {
+  CLAUDE_TRANSCRIPT_NAMESPACE,
   EXTENSION_TRANSCRIPT_MARKER_PART_TYPE,
   EXTENSION_TRANSCRIPT_MARKER_TEXT,
   extensionTranscriptMarker,
@@ -44,12 +45,8 @@ import {
   inputRequestUrlFromRequestEvent,
 } from './input-request.js';
 import {
-  toolRequestAllGrantFromPayload,
   toolRequestDisplayName,
   toolRequestFromPayload,
-  toolRequestRuleGrantFromPayload,
-  toolRequestServerGrantFromPayload,
-  toolRequestSessionGrantFromPayload,
 } from './tool-request-preview.js';
 
 import { assembleTurnProvenanceEnvelopes } from './turn-provenance-fold.js';
@@ -291,6 +288,8 @@ export interface ProjectRuntimeEventsOptions {
    * repeat the text the window already shows.
    */
   partialTurnStartEventIds?: ReadonlySet<string>;
+  /** The caller has reached the oldest turn in a contiguous transcript. */
+  includesFirstTurn?: boolean;
 }
 
 /**
@@ -449,7 +448,9 @@ function createRuntimeMessageProjection(
   // parallel record) keeps the canonical event stream the only store —
   // the envelope is a projection, exactly like the messages themselves.
   const envelopesByTurn = new Map<string, TurnProvenanceEnvelope>(
-    assembleTurnProvenanceEnvelopes(events).map((envelope) => [
+    assembleTurnProvenanceEnvelopes(events, {
+      includesFirstTurn: options.includesFirstTurn,
+    }).map((envelope) => [
       turnKey(envelope.sessionId, envelope.turnId)!,
       envelope,
     ]),
@@ -533,16 +534,8 @@ function createRuntimeMessageProjection(
     if (typeof toolName === 'string' && toolName.trim())
       target.approvalToolName = toolName;
     else delete target.approvalToolName;
-    target.approvalSessionGrant = toolRequestSessionGrantFromPayload(
-      ev.payload,
-    );
-    target.approvalServerGrant = toolRequestServerGrantFromPayload(ev.payload);
-    const ruleGrant = toolRequestRuleGrantFromPayload(ev.payload);
-    if (ruleGrant) target.approvalRuleGrant = ruleGrant;
-    else delete target.approvalRuleGrant;
-    if (toolRequestAllGrantFromPayload(ev.payload))
-      target.approvalAllGrant = true;
-    else delete target.approvalAllGrant;
+    if (ev.allowedDecisions) target.allowedDecisions = ev.allowedDecisions;
+    else delete target.allowedDecisions;
     // docs/design/event-content-spill.md: what a surface must load whole
     // before it offers Allow.
     if (!standingUnresolved) {
@@ -1048,7 +1041,18 @@ function createRuntimeMessageProjection(
   ) => {
     const marker = extensionTranscriptMarker(ev.namespace, ev.type);
     if (!marker) return;
-    holdOrPushMarker(ev, EXTENSION_TRANSCRIPT_MARKER_TEXT[marker]);
+    const label = EXTENSION_TRANSCRIPT_MARKER_TEXT[marker];
+    if (
+      ev.namespace === CLAUDE_TRANSCRIPT_NAMESPACE &&
+      ev.payload !== null &&
+      typeof ev.payload === 'object' &&
+      'beforeProviderContent' in ev.payload &&
+      ev.payload.beforeProviderContent === true
+    ) {
+      if (!standingUnresolved) pushTranscriptMarker(ev, label, false);
+    } else {
+      holdOrPushMarker(ev, label);
+    }
   };
   const holdOrPushMarker = (
     ev: { eventId?: string; createdAt?: string },
@@ -1172,12 +1176,25 @@ function createRuntimeMessageProjection(
           break;
         }
         if (turnOpen) emitAssistantTurn();
+        const noticeType = ev.metadata?.claudeTaskNotice;
+        const notice =
+          typeof noticeType === 'string' &&
+          ev.eventId?.startsWith('attached:claude:')
+            ? extensionTranscriptMarker(CLAUDE_TRANSCRIPT_NAMESPACE, noticeType)
+            : undefined;
+        if (notice && !standingUnresolved)
+          pushTranscriptMarker(
+            ev,
+            EXTENSION_TRANSCRIPT_MARKER_TEXT[notice],
+            false,
+          );
         turnOpen = true;
         turnIdentity = ev.turnId;
         turnSessionId = ev.threadId;
-        providerSender = isProviderTriggeredTurn(ev)
-          ? { kind: 'provider', sessionId: ev.threadId, engine: ev.provider }
-          : undefined;
+        providerSender =
+          notice || isProviderTriggeredTurn(ev)
+            ? { kind: 'provider', sessionId: ev.threadId, engine: ev.provider }
+            : undefined;
         turnAnchorEventId = ev.eventId;
         turnSeenInPart =
           options.partialTurnStartEventIds?.has(ev.eventId) ?? false;
@@ -1201,7 +1218,7 @@ function createRuntimeMessageProjection(
         // model without its own reportedModel invalidates any carried-over
         // sessionReportedModel — it belongs to the prior model generation.
         noteModelGeneration(turnModel, turnReportedModel);
-        if (standingUnresolved) break;
+        if (standingUnresolved || notice) break;
         const userParts: MessagePart[] = [];
         const turnInput = agentMessageInput({
           ...ev,
@@ -1463,6 +1480,9 @@ function createRuntimeMessageProjection(
         // `handleToolCompletedEvent` applies the identical rule).
         const policyDenied = ev.policyDenied === true;
         const completed = terminalToolsByEventId.get(ev.eventId);
+        const mcpAppPreview = ev.mcpAppResourceUri
+          ? { version: 1 as const, sessionId: ev.threadId, eventId: ev.eventId }
+          : undefined;
         const namedTurnKey =
           ev.turnId === undefined ? undefined : turnKey(ev.threadId, ev.turnId);
         // station#1558: the carried map is consulted last, so a call still
@@ -1523,6 +1543,8 @@ function createRuntimeMessageProjection(
           existing.output = ev.output;
           if (ev.spilledContent) existing.contentThreadId = ev.threadId;
           if (ev.htmlReply) existing.htmlReply = ev.htmlReply;
+          if (mcpAppPreview) existing.mcpAppPreview = mcpAppPreview;
+          else delete existing.mcpAppPreview;
           const refusal = stationControlRefusalView(ev.stationControlRefusal);
           if (refusal) existing.stationControlRefusal = refusal;
           const artifact = claudeArtifactLinkOfEvent(ev);
@@ -1533,6 +1555,7 @@ function createRuntimeMessageProjection(
           if (ev.outputReceipt?.truncated) existing.outputTruncated = true;
           existing.error = spillableDisplayText(ev.error);
           existing.sourceEventId = ev.eventId;
+          existing.completedAt = ev.createdAt;
           existing.cancelled = isCancelled;
           // A superseded `unresolved` row must not keep Station's own "no
           // result was reported" sentence as the body of a call that now
@@ -1606,13 +1629,16 @@ function createRuntimeMessageProjection(
             type: 'tool-invocation',
             toolCallId: ev.toolCallId,
             sourceEventId: ev.eventId,
+            completedAt: ev.createdAt,
             toolName: ev.toolName,
             ...(ev.toolKind !== undefined ? { toolKind: ev.toolKind } : {}),
             purpose: ev.purpose,
+            ...(ev.stationDelivery ? { args: ev.stationDelivery } : {}),
             state: derivedState,
             output: ev.output,
             ...(ev.spilledContent ? { contentThreadId: ev.threadId } : {}),
             ...(ev.htmlReply ? { htmlReply: ev.htmlReply } : {}),
+            ...(mcpAppPreview ? { mcpAppPreview } : {}),
             ...(claudeArtifactLinkOfEvent(ev)
               ? { claudeArtifact: claudeArtifactLinkOfEvent(ev) }
               : {}),

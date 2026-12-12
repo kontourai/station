@@ -4159,6 +4159,17 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'PATCH', path: '/api/orchestration/standing-agents/:id' },
     { method: 'DELETE', path: '/api/orchestration/standing-agents/:id' },
     { method: 'POST', path: '/api/orchestration/standing-agents/:id/start' },
+    { method: 'GET', path: '/api/orchestration/standing-agents/:id/placement' },
+    {
+      method: 'GET',
+      path: '/api/orchestration/standing-agents/:id/event-sources',
+    },
+    { method: 'GET', path: '/api/orchestration/standing-agents/:id/channels' },
+    { method: 'POST', path: '/api/orchestration/standing-agents/:id/channels' },
+    {
+      method: 'DELETE',
+      path: '/api/orchestration/standing-agents/:id/channels',
+    },
     { method: 'GET', path: '/api/orchestration/standing-agents/:id/routines' },
     { method: 'POST', path: '/api/orchestration/standing-agents/:id/routines' },
     {
@@ -4300,6 +4311,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // authority. No station-control tool names either leaf.
     { method: 'GET', path: '/api/tasks/:taskId/resume' },
     { method: 'POST', path: '/api/tasks/:taskId/resume' },
+    // The operator reads retained results from the Task's own lead.
+    { method: 'GET', path: '/api/tasks/:taskId/remote-delegations' },
     // #5064 a person reopens a Task the Project Overview auto-resolved. It
     // writes one timestamp (`overviewReopenedAt`) on that Task's own record:
     // no status transition, no dispatch, no external or provider effect, and
@@ -4519,6 +4532,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/tool-library/catalog' },
     { method: 'GET', path: '/api/tool-library/requests' },
     { method: 'POST', path: '/api/tool-library/add' },
+    { method: 'POST', path: '/api/tool-library/attachments' },
     { method: 'POST', path: '/api/tool-library/sources/:id/discover' },
     { method: 'POST', path: '/api/tool-library/requests' },
     { method: 'POST', path: '/api/tool-library/requests/:id/:action' },
@@ -4831,6 +4845,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // Detail and GET-shaped MCP-UI decisions are explicit rules above.
     { method: 'GET', path: '/integrations' },
     { method: 'POST', path: '/integrations' },
+    { method: 'POST', path: '/integrations/reviewed' },
+    { method: 'POST', path: '/integrations/:id/environment' },
     { method: 'DELETE', path: '/integrations/:id' },
     { method: 'PUT', path: '/integrations/:id' },
     // These lifecycle leaves mutate only this Station's integration definition
@@ -5245,6 +5261,10 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     {
       method: 'GET',
       path: '/api/orchestration/sessions/:threadId/checkpoints',
+    },
+    {
+      method: 'POST',
+      path: '/api/orchestration/sessions/:threadId/checkpoints/:turnId/comments',
     },
     {
       method: 'POST',
@@ -5773,6 +5793,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/registry/integrations' },
     { method: 'DELETE', path: '/api/registry/integrations/:id' },
     { method: 'POST', path: '/api/registry/integrations/install' },
+    { method: 'GET', path: '/api/registry/integrations/review' },
+    { method: 'POST', path: '/api/registry/integrations/install-reviewed' },
     { method: 'GET', path: '/api/registry/integrations/installed' },
     { method: 'POST', path: '/api/registry/integrations/sync' },
     { method: 'GET', path: '/api/registry/layouts' },
@@ -6064,6 +6086,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // only the operator credential, so a paired device that reaches it with
     // the family read scope is refused there; the scope is the floor.
     { method: 'GET', path: '/api/plugins/recovery-backups' },
+    // The catalog handler also requires the operator as a person.
+    { method: 'GET', path: '/api/plugins/operational-contributions' },
     // The plugin family scope admits the request. The recovery handler checks
     // the caller and reserves changes to browser admission for the operator.
     { method: 'GET', path: '/api/plugins/safe-mode' },

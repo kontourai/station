@@ -1,0 +1,17 @@
+{
+  "revision": "7340c5a14edf764950ba50a63e6c60e1d734c3b9",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked that New chat uses its existing preview flags for the opened model picker. The historical captures show the resting composer.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked that New chat uses its existing preview flags for the opened model picker. The historical captures show the resting composer.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked that New chat uses its existing preview flags for the opened model picker. The historical captures show the resting composer.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Checked that New chat uses its existing preview flags for the opened model picker. The historical captures show the resting composer.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Checked that New chat uses its existing preview flags for the opened model picker. The historical captures show the resting composer.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked that New chat uses its existing preview flags for the opened model picker. The historical captures show the resting composer.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]}
+  ]
+}

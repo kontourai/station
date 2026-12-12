@@ -1,0 +1,29 @@
+{
+  "revision": "42a65eafc8269d7916dddd5c238ab4c10469d3a9",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The merged scheduler contract has one optional enabled flag. The create route admits an explicit pause and the scheduler fingerprints paused requests separately while defaulting an omitted flag to enabled.","inputs":["docs/architecture/module-map.md","packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/design/automations.md","note":"The merged scheduler contract has one optional enabled flag. The create route admits an explicit pause and the scheduler fingerprints paused requests separately while defaulting an omitted flag to enabled.","inputs":["docs/design/automations.md","packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"The shared stack selector limits transient cards to one on a phone and two on a desktop. Overflow continues to open the notification history.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/NotificationContainer.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"The Project row retains its Project and chat ownership, and the disclosure caret tracks the same expansion state on the Projects and Chats presentations.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The kit Provider picker preserves the same selection, unavailable option state, and model binding writes in the Agent editor.","inputs":["docs/guides/agent-configuration.md","src-ui/src/views/agent-editor/AgentEditorModelSection.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"The merged scheduler contract has one optional enabled flag. The create route admits an explicit pause and the scheduler fingerprints paused requests separately while defaulting an omitted flag to enabled.","inputs":["docs/reference/api.md","packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The merged scheduler contract has one optional enabled flag. The create route admits an explicit pause and the scheduler fingerprints paused requests separately while defaulting an omitted flag to enabled.","inputs":["docs/reference/contracts.md","packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The merged scheduler contract has one optional enabled flag. The create route admits an explicit pause and the scheduler fingerprints paused requests separately while defaulting an omitted flag to enabled.","inputs":["docs/reference/shared.md","packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The merged scheduler contract has one optional enabled flag. The create route admits an explicit pause and the scheduler fingerprints paused requests separately while defaulting an omitted flag to enabled.","inputs":["docs/reference/station-docs.md","packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"The Project row retains its Project and chat ownership, and the disclosure caret tracks the same expansion state on the Projects and Chats presentations.","inputs":["docs/reviews/workspace-map-20261015/README.md","src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"The merged runtime retains current-principal checks and the device-access request routes cited in Settings. The shared Tool library review and scheduler receipt wiring use distinct routes.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"The capture records the OAuth sign-in comparison. The kit Select only replaces the transport field control while keeping the same options and change handler. The OAuth sign-in panel and recorded comparison are unchanged.","inputs":["docs/learn/media/oauth-mcp-sign-in-comparison.png","src-ui/src/views/integrations/IntegrationEditorPanel.tsx"]}
+  ]
+}

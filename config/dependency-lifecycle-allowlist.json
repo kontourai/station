@@ -251,8 +251,8 @@
       "lock": "pnpm-lock.yaml",
       "path": "node_modules/protobufjs",
       "name": "protobufjs",
-      "version": "7.6.5",
-      "integrity": "sha512-/FPD0nUc9jH6rfFjji9IBqOz4pcSE3CsT1m7Ep6Mdb0LxSUMj8hgl6GomOvZzpNpAqqGaXA0P3VSrZLFzIhQrw==",
+      "version": "7.6.6",
+      "integrity": "sha512-dYDWdjSl5RNb7SgPxGQcRU+GtvP7s2fpkrY0r432PcOIaZ0/rBcxEZnQN67iJhFuQiVw754JDoPruPCNdGsbjg==",
       "hooks": [
         { "name": "postinstall", "command": "node scripts/postinstall" }
       ],
@@ -265,7 +265,7 @@
         "capability": "protobufjs",
         "proof": "no-build-fallback"
       },
-      "purl": "pkg:npm/protobufjs@7.6.5",
+      "purl": "pkg:npm/protobufjs@7.6.6",
       "reviewedAt": "2026-11-24",
       "expiresAt": "2027-02-22",
       "recheck": "dependency refresh, advisory, or platform build change",

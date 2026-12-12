@@ -31,12 +31,13 @@ import {
   useHomeStartProject,
   useStartSelection,
 } from '../../hooks/useStartSelection';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import {
   dispatchNewChatIntent,
   type NewChatHandoff,
+  type NewChatIntent,
   type NewChatStartBinding,
   type NewChatStartSelection,
+  openNewChatDraft,
   type StartAutopilot,
   startBindingRefusal,
 } from '../../lib/newChatIntent';
@@ -69,7 +70,6 @@ import {
   withProjectRunLocations,
   workspaceHintText,
 } from '../modals/new-chat-modal-utils';
-import { VISUAL_SKILLS_PREVIEW_ID } from '../skill-experiences/SkillExperiencePicker';
 import { describeReadFailure, SkeletonList } from '../state';
 import { engineAgentFor, signInTargetFor } from './first-run-sign-in';
 import { useFirstRunStart, useHomeAutopilotStation } from './first-run-start';
@@ -242,9 +242,6 @@ export function HomeStartComposer({
     });
     return () => cancelAnimationFrame(frame);
   }, [projectSlug, dockHoldsComposer]);
-  const visualSkillsEnabled = useSurfaceVisibilityFlags().has(
-    VISUAL_SKILLS_PREVIEW_ID,
-  );
   const draftStore = useMemo(() => {
     if (!projectSlug) return homeDraftStore;
     const key = JSON.stringify([namespace, projectSlug]);
@@ -409,12 +406,15 @@ export function HomeStartComposer({
   const [feedback, setFeedback] = useState<string | null>(null);
   const inFlight = useRef(false);
   const mounted = useRef(true);
-  useEffect(
-    () => () => {
+  const startScope = JSON.stringify([namespace, projectSlug]);
+  const currentStartScope = useRef(startScope);
+  currentStartScope.current = startScope;
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
       mounted.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
 
   // First run: an engine that is installed but not signed in turns Start into
   // "Sign in and start". The chip shows that engine, and the message waits here
@@ -702,7 +702,7 @@ export function HomeStartComposer({
     const sentFiles = startFiles;
     const sentPick = approvalPick;
     const sentAutopilot = autopilot;
-    const accepted = dispatchNewChatIntent({
+    const intent: NewChatIntent = {
       startWithDefault: true,
       initialPrompt: prompt,
       ...(sentFiles.length ? { initialFiles: sentFiles } : {}),
@@ -758,14 +758,25 @@ export function HomeStartComposer({
           );
         }
       },
-    });
-    if (!accepted) {
-      noDock();
-      return;
-    }
+    };
+    const isCurrentStart = () =>
+      mounted.current && currentStartScope.current === startScope;
     inFlight.current = true;
     setPending(true);
     setNotice(null);
+    void openNewChatDraft(
+      intent,
+      () => setDockState(true),
+      undefined,
+      isCurrentStart,
+    ).then((accepted) => {
+      if (accepted) return;
+      inFlight.current = false;
+      if (bound) firstRun?.declineDefault();
+      if (!mounted.current) return;
+      setPending(false);
+      if (isCurrentStart()) noDock();
+    });
   };
 
   // The sign-in sheet says "Your message is kept" while there is one to keep.
@@ -960,16 +971,12 @@ export function HomeStartComposer({
         onClearProject={() => chooseProject(GLOBAL_CONTEXT)}
         onOpenProject={(trigger) => setMenu({ kind: 'project', trigger })}
         overflowActions={[
-          ...(visualSkillsEnabled
-            ? [
-                {
-                  key: 'skills',
-                  label: 'Use a visual skill',
-                  haspopup: 'dialog' as const,
-                  onSelect: () => handOff({ kind: 'skills' }),
-                },
-              ]
-            : []),
+          {
+            key: 'skills',
+            label: 'Use a visual skill',
+            haspopup: 'dialog' as const,
+            onSelect: () => handOff({ kind: 'skills' }),
+          },
           ...promptLinkActions,
         ]}
         canStart={canStart}

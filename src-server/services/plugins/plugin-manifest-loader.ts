@@ -9,6 +9,7 @@ import {
   type PluginAutomationTriggerEntry,
   type PluginChatChannelEntry,
   type PluginManifest,
+  parsePluginStandingAgentTemplate,
 } from '@kontourai/station-contracts/plugin';
 import { RESERVED_EVENT_SENTINEL_PLUGIN_NAMES } from '@kontourai/station-contracts/plugin-visibility';
 import { parseRequiredSlotAssignments } from '@kontourai/station-contracts/required-slots';
@@ -278,6 +279,7 @@ function readAgentPluginManifest(
       'operationalEventSubscriptions',
       'chatChannels',
       'automationTriggers',
+      'standingAgentTemplates',
       'providers',
       'integrations',
       'tools',
@@ -570,6 +572,41 @@ function parsePluginManifest(
       1,
     );
     candidate.automationTriggers = triggers;
+  }
+  if (candidate.standingAgentTemplates !== undefined) {
+    const templates = candidate.standingAgentTemplates;
+    if (
+      !Array.isArray(templates) ||
+      templates.length > MAX_PLUGIN_OPERATIONAL_SOURCES
+    )
+      invalidManifest(
+        'invalid-manifest',
+        'Invalid standingAgentTemplates array',
+      );
+    const agentIds = Array.isArray(candidate.agents)
+      ? candidate.agents.map((agent: unknown) =>
+          agent && typeof agent === 'object' && 'slug' in agent
+            ? agent.slug
+            : undefined,
+        )
+      : [];
+    const ids = new Set<string>();
+    candidate.standingAgentTemplates = templates.map(
+      (entry: unknown, index) => {
+        const template = parsePluginStandingAgentTemplate(entry);
+        if (
+          !template ||
+          ids.has(template.id) ||
+          agentIds.filter((id) => id === template.agentId).length !== 1
+        )
+          invalidManifest(
+            'invalid-manifest',
+            `Invalid standingAgentTemplates entry at index ${index}`,
+          );
+        ids.add(template.id);
+        return template;
+      },
+    );
   }
   if (candidate.operationalEventSubscriptions !== undefined) {
     if (!Array.isArray(candidate.operationalEventSubscriptions)) {

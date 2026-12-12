@@ -223,14 +223,15 @@ test.describe('Dock bar bounds (#4401)', () => {
       await enableChatWorkspacePreview(page);
       await page.goto('/projects/dev?chat=conv-1&dock=open');
       const dock = page.locator('#chat-dock');
-      const title = dock.getByRole('button', {
-        name: `Switch chat: ${LONG_TITLE}`,
-        exact: true,
-      });
+      const title = dock
+        .getByText(LONG_TITLE, { exact: true })
+        .and(dock.locator('.chat-workspace-header__title > span'));
       await expect(title).toBeVisible();
-      await dock.getByRole('button', { name: 'More', exact: true }).click();
+      await dock.getByRole('button', { name: 'Move the dock' }).click();
       await page
-        .getByRole('menuitemradio', { name: `Move to ${region}` })
+        .getByRole('menuitemradio', {
+          name: region === 'right' ? 'Right' : 'Left',
+        })
         .click();
       await expect(dock).toHaveAttribute('data-region', region);
       await page.setViewportSize({ width: 900, height: 800 });

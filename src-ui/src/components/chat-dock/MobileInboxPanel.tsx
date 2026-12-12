@@ -10,6 +10,7 @@ import {
 } from '../../contexts/DeviceSettingsContext';
 import { useOnline } from '../../hooks/useOnline';
 import { useRowFocusPreservation } from '../../hooks/useRowFocusPreservation';
+import { useSheetGesturesPreview } from '../../hooks/useSheetGesturesPreview';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { Button } from '../Button';
 import { CloseGlyph, MessageGlyph } from '../icons/Glyph';
@@ -26,13 +27,13 @@ import {
   HeldReadNote,
   SkeletonList,
 } from '../state';
-import { useSheetGesturesPreview } from '../useResponsiveSheetGesture';
 import { InboxGroupList, type InboxGroupListProps } from './ChatDockInboxRows';
 import { InboxEmpty } from './InboxEmpty';
 import { MobileInboxSelection } from './MobileInboxSelection';
 import { MobileInboxTools } from './MobileInboxTools';
 
 import {
+  INBOX_STATUS_LABELS,
   type InboxPanelControllerOptions,
   useInboxPanelController,
 } from './useInboxPanelController';
@@ -42,6 +43,7 @@ import './MobileInboxPanel.css';
 function MobileInboxPanelImpl({
   open,
   toolsHost,
+  backInHeader = false,
   onNewChat,
   tasks,
   openChatSessionIds,
@@ -54,7 +56,6 @@ function MobileInboxPanelImpl({
   onOpenHistory,
   agentsLoaded,
   authority,
-  taskQuestionsEnabled,
   status,
   onOpenSearchPalette,
   searchPaletteOpen,
@@ -76,6 +77,7 @@ function MobileInboxPanelImpl({
 }: {
   open: boolean;
   toolsHost?: HTMLDivElement | null;
+  backInHeader?: boolean;
   onNewChat?: () => void;
   tasks: HomeWorkItem[];
   openChatSessionIds?: string[];
@@ -86,7 +88,6 @@ function MobileInboxPanelImpl({
   /** station#1297: rehydrates a session with no live tab into the chat
    *  overlay — mirrors `useChatDockActions`' `openConversation`. */
   authority?: InboxPanelControllerOptions['authority'];
-  taskQuestionsEnabled?: boolean;
   status?: InboxPanelControllerOptions['status'];
   onOpenSearchPalette?: (trigger: HTMLElement) => void;
   searchPaletteOpen?: boolean;
@@ -151,7 +152,6 @@ function MobileInboxPanelImpl({
     items: tasks,
     open,
     authority,
-    taskQuestionsEnabled,
     status,
     panelRef,
     openChatSessionIds,
@@ -227,7 +227,7 @@ function MobileInboxPanelImpl({
       onRefresh={
         refresh && retryable ? () => void refresh.run(true) : undefined
       }
-      onBack={activeChatSessionId ? onClose : undefined}
+      onBack={!backInHeader && activeChatSessionId ? onClose : undefined}
       activity={
         open &&
         refresh && (
@@ -331,7 +331,9 @@ function MobileInboxPanelImpl({
               scope.effectiveValue === 'all'
                 ? null
                 : scope.options.get(scope.effectiveValue),
-              statusFilter === 'All statuses' ? null : statusFilter,
+              statusFilter === 'All statuses'
+                ? null
+                : INBOX_STATUS_LABELS[statusFilter],
             ]
               .filter(Boolean)
               .join(' · ')}
@@ -386,7 +388,7 @@ function MobileInboxPanelImpl({
           {online && showLoadError && !hasVisibleItems ? (
             <ErrorState
               variant="compact"
-              title="Couldn't load chats"
+              title="Couldn't load your chats"
               onRetry={
                 refresh && retryable ? () => void refresh.run(true) : undefined
               }

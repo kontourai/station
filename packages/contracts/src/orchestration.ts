@@ -7,6 +7,7 @@ import type { ConnectionRecoveryProjection } from './connection-recovery.js';
 import type { ConversationPullRequestLinkObservation } from './conversation-pull-request-links.js';
 import type { HarnessQuestionAnswers } from './harness-questions.js';
 import type {
+  AllowedApprovalDecision,
   InputRequestContent,
   SessionGrantScope,
 } from './input-request.js';
@@ -920,6 +921,8 @@ export interface OrchestrationPeerPendingRequest {
    * older Station).
    */
   callerCanRespond?: boolean;
+  approvalOnceUnavailable?: true;
+  allowedDecisions?: AllowedApprovalDecision[];
   /** When this Station observed it on the paired Station's status read. */
   observedAt: string;
 }

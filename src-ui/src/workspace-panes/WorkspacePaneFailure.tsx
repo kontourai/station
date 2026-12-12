@@ -2,7 +2,7 @@ import {
   redactSecrets,
   redactStackLocations,
 } from '@kontourai/station-shared/redaction';
-import { useState } from 'react';
+import { type Ref, useState } from 'react';
 import { Button } from '../components/Button';
 import { ErrorState } from '../components/state';
 import { copyToClipboard } from '../lib/clipboard';
@@ -102,14 +102,23 @@ export function WorkspacePaneFailure({
   detail,
   context,
   onRetry,
+  trustedActions,
   className,
 }: {
   paneName: string;
   detail?: WorkspacePaneFailureDetail;
   context?: WorkspacePaneFailureContext;
-  onRetry: () => void;
   className?: string;
-}) {
+} & (
+  | { onRetry: () => void; trustedActions?: never }
+  | {
+      onRetry?: never;
+      trustedActions: Record<
+        'retry' | 'back' | 'dismiss',
+        Ref<HTMLButtonElement>
+      >;
+    }
+)) {
   const [copied, setCopied] = useState<'idle' | 'copied' | 'failed'>('idle');
   const text = detailText(paneName, detail);
   const back = context?.back;
@@ -125,7 +134,8 @@ export function WorkspacePaneFailure({
           <button
             type="button"
             className="workspace-pane-failure__dismiss"
-            onClick={context.dismiss.onDismiss}
+            ref={trustedActions?.dismiss}
+            onClick={trustedActions ? undefined : context.dismiss.onDismiss}
           >
             {context.dismiss.label}
           </button>
@@ -149,13 +159,22 @@ export function WorkspacePaneFailure({
             )
           }
           action={
-            <Button variant="primary" onClick={primaryBack?.onBack ?? onRetry}>
+            <Button
+              variant="primary"
+              ref={trustedActions?.retry}
+              onClick={primaryBack?.onBack ?? onRetry}
+            >
               {primaryBack?.label ?? 'Retry'}
             </Button>
           }
         />
         {context?.preferRetry && back && (
-          <Button onClick={back.onBack}>{back.label}</Button>
+          <Button
+            ref={trustedActions?.back}
+            onClick={trustedActions ? undefined : back.onBack}
+          >
+            {back.label}
+          </Button>
         )}
         {/* Inside the card, under its actions: the raw error belongs to
             this failure, not to the page around it. */}

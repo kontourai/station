@@ -1,0 +1,7 @@
+{
+  "revision": "5406d23b6bb6add0ef51077d0afccfea6459191c",
+
+  "notes": [
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the Header command entry against its caller and the isolated Station capture. The visible and accessible search label is Search or run a command. The keyboard shortcut still uses the active binding, and the phone control remains a search icon.","inputs":["docs/guides/keyboard-shortcuts.md"]}
+  ]
+}

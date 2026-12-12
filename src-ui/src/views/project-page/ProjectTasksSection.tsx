@@ -29,6 +29,7 @@ import type { FormEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useAutomationNewItemsEnabled } from '../../components/automationNewItems';
 import { Button } from '../../components/Button';
+import { HideableHeldReadNote } from '../../components/notifications/HideableHeldReadNote';
 import { PageSection } from '../../components/PageSection';
 import { ProjectTaskBoard } from '../../components/ProjectTaskBoard';
 import {
@@ -42,7 +43,6 @@ import {
   describeReadFailure,
   Empty,
   ErrorState,
-  HeldReadNote,
   READ_FAILURE_FALLBACK,
   readFailureRetryable,
   SkeletonBlock,
@@ -62,6 +62,7 @@ import { requestTaskShaping } from '../../lib/task-shaping';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
 import { openSessionFromSummary } from '../../utils/openSession';
 import { absoluteTime } from '../../utils/relativeTime';
+import { describeStationFailure } from '../../utils/stationFailure';
 import {
   LocalTaskDetail,
   ProviderItemDetail,
@@ -189,6 +190,7 @@ export function ProjectTasksSection({
   slug,
   active = true,
   projectId,
+  projectName,
   projectWorkingDirectory,
   gitStatus,
   agents,
@@ -198,6 +200,7 @@ export function ProjectTasksSection({
   slug: string;
   active?: boolean;
   projectId?: string;
+  projectName?: string;
   projectWorkingDirectory?: string;
   gitStatus?: GitStatusResult | null;
   agents?: string[];
@@ -888,9 +891,18 @@ export function ProjectTasksSection({
                 shared note ("From {time} · Refresh"), or "Offline · from
                 {time}" with no action while there is no network. */}
             {presentation === 'list' && !taskReadFailed && (
-              <HeldReadNote
+              <HideableHeldReadNote
                 since={tasksUpdatedAt}
                 failed={Boolean(tasksError)}
+                warning={{
+                  id: `project-tasks:${projectId ?? slug}`,
+                  label: `Tasks for ${projectName ?? 'this Project'} could not be refreshed`,
+                  facts: [
+                    tasksError
+                      ? describeStationFailure(tasksError).title
+                      : undefined,
+                  ],
+                }}
                 retrying={tasksFetching}
                 onRefresh={
                   readFailureRetryable(tasksError)

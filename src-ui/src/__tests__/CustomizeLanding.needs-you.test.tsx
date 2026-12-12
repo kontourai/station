@@ -446,7 +446,7 @@ describe('a fresh Station', () => {
     const step = (label: string) =>
       screen.getByRole('link', { name: label }).getAttribute('href');
     expect(step('New agent')).toBe('/agents/new');
-    expect(step('Browse skills')).toBe('/registry/skills');
+    expect(step('Browse skills')).toBe('/skills?tab=browse');
     expect(step('Add a provider')).toBe('/customize/providers/new');
     expect(step('Add tool server')).toBe('/customize/tools/new');
     expect(step('Set up search')).toBe('/customize/knowledge');

@@ -136,7 +136,7 @@ describe('MCP subregistry entries (#3483)', () => {
       />,
     );
     const facts = screen.getByTestId('registry-mcp-facts');
-    expect(within(facts).getByText('Station qualified')).toBeTruthy();
+    expect(within(facts).getByText('Checked by Station')).toBeTruthy();
     expect(within(facts).getByText('OAuth sign-in')).toBeTruthy();
     expect(within(facts).getByText('https://mcp.linear.app/mcp')).toBeTruthy();
     const add = screen.getByRole('button', { name: 'Add' });
@@ -166,7 +166,7 @@ describe('MCP subregistry entries (#3483)', () => {
         .map((li) => li.textContent),
     ).toEqual(gmail.mcpServer.unavailable);
     for (const label of [
-      'Checked, not available yet',
+      'Not available yet',
       'OAuth with your own client',
       'Developer Preview',
       'Untrusted content',
@@ -193,7 +193,7 @@ describe('MCP subregistry entries (#3483)', () => {
         actions={noopActions}
       />,
     );
-    expect(screen.getByText('Checked, not available yet')).toBeTruthy();
+    expect(screen.getByText('Not available yet')).toBeTruthy();
     expect(screen.getByText('Unavailable')).toBeTruthy();
   });
 });

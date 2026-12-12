@@ -1,5 +1,4 @@
 import type { DeploymentAuthenticationConfiguration } from '@kontourai/station-contracts/deployment-authentication';
-import { isProjectKnowledgeRoot } from '@kontourai/station-contracts/knowledge-store';
 import { sessionLifecycleOutcome } from '@kontourai/station-contracts/session-lifecycle';
 import { analyticsHomeExportActivation } from '../../analytics/analytics-activation.js';
 import { ReviewedTariffConfigurationService } from '../../analytics/reviewed-tariff-config.js';
@@ -17,6 +16,8 @@ import { OpenCodeSessionSource } from '../../providers/sessions/opencode-session
 import { createConversationMessageReader } from '../../routes/chat/conversation-message-reader.js';
 import { agentTerminalsFor } from '../../services/acp/acp-session-terminals.js';
 import { engineSignIn } from '../../services/acp/engine-sign-in.js';
+import type { ChatAppCore } from '../../services/chat-apps/chat-app-core.js';
+import type { HostConfiguredChatChannelAdapter } from '../../services/chat-apps/chat-channel-adapter-registry.js';
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
 import { lanListenersFor } from '../../services/connections/lan-listener.js';
 import { NativeSurfaceRegistry } from '../../services/connections/native-surface-registry.js';
@@ -61,8 +62,10 @@ import {
   pluginActivationCompositionPermit,
   preparePluginActivationComposition,
 } from '../../services/plugins/plugin-activation-composition.js';
+import { PluginBrowserRecovery } from '../../services/plugins/plugin-browser-recovery.js';
 import { createLocalPluginInstallationHost } from '../../services/plugins/plugin-installation-local.js';
 import type { PluginInstallationHost } from '../../services/plugins/plugin-installation-service.js';
+import { PluginOperationalContributions } from '../../services/plugins/plugin-operational-contributions.js';
 import {
   createLocalRegistryTrustPolicyAuthority,
   type RegistryTrustPolicyAuthority,
@@ -78,7 +81,7 @@ import { ProjectManifestStore } from '../../services/projects/project-manifest-s
 import { createProjectMembershipRuntime } from '../../services/projects/project-membership-runtime.js';
 import { createProjectNativeToolLoader } from '../../services/projects/project-native-tools.js';
 import { hasProjectS3Sources } from '../../services/projects/project-s3-sources.js';
-import { projectMcpServers } from '../../services/projects/project-tools.js';
+import { resolveProjectMcpServers } from '../../services/projects/project-tools.js';
 import { NativeRelayEnrollmentJournal } from '../../services/relay/native-relay-enrollment-journal.js';
 import { ConnectionSigningKeyStore } from '../../services/ssh/connection-signing-key-store.js';
 import {
@@ -355,6 +358,7 @@ import {
   composeProjectWorkingRuntime,
   type ProjectWorkingRuntime,
 } from '../project-working-configuration-runtime.js';
+import { externalMcpWildcardRequiresConsent } from '../tools/tool-approval.js';
 import { isAutoApprovedExternalTool } from '../tools/tool-executor.js';
 import { composeLocalMedia } from './local-media-runtime.js';
 
@@ -664,6 +668,8 @@ export interface StationRuntimeOptions {
   authentication?: DeploymentAuthenticationConfiguration;
   localAccounts?: LocalAccountConfiguration;
   pluginInstallationHost?: PluginInstallationHost;
+  /** Trusted host registrations. Package manifests cannot load a transport. */
+  chatChannelAdapters?: readonly HostConfiguredChatChannelAdapter[];
   projectHomeDir?: string;
   port?: number;
   host?: string;
@@ -752,6 +758,9 @@ export class StationRuntime {
   /** One persistent grant store shared by default and persisted managed agents. */
   private readonly unattendedGrantStore: UnattendedGrantStore;
   private readonly discordGatewayService: DiscordGatewayService;
+  readonly chatApps: ChatAppCore;
+  private readonly pluginBrowserRecovery: PluginBrowserRecovery;
+  private readonly pluginOperationalContributions: PluginOperationalContributions;
   private readonly resolveUnattendedGrant: NonNullable<
     AgentHooksDeps['resolveUnattendedGrant']
   >;
@@ -1407,6 +1416,7 @@ export class StationRuntime {
     {};
   private voiceService!: VoiceSessionService;
   private voiceWsAttached = false;
+  private runtimeVoiceAgentProvisioned = false;
   private acpBridge: ACPManager;
   private feedbackService: FeedbackService;
   private environmentSecurityService: EnvironmentSecurityService;
@@ -1790,8 +1800,24 @@ export class StationRuntime {
     generation: PreToolPolicyGeneration,
   ): StagedPreToolPolicyEvaluator {
     const spec = generation.spec;
+    const requiresSourceConsent = (toolName: string) =>
+      externalMcpWildcardRequiresConsent(
+        toolName,
+        input.agent,
+        toolNameProvenance,
+        spec.tools?.unattendedAutoApprove,
+      );
     return createStagedPreToolPolicyEvaluator({
-      spec,
+      spec: {
+        ...spec,
+        tools: input.agent?.askBeforeUse
+          ? {
+              mcpServers: [],
+              ...spec.tools,
+              askBeforeUse: input.agent.askBeforeUse,
+            }
+          : spec.tools,
+      },
       pullRequestWatchPolicy: this.pullRequestWatchPolicy,
       autopilotActive: (invocation: import('../types.js').InvocationContext) =>
         this.orchestrationService?.isAutopilotActiveFor(
@@ -1801,15 +1827,24 @@ export class StationRuntime {
         const policy = new ToolLibraryService(
           this.configLoader.getProjectHomeDir(),
         );
+        const projectSlug = input.metadata?.projectSlug;
+        const project =
+          typeof projectSlug === 'string'
+            ? this.projectService.getProject(projectSlug)
+            : spec.project
+              ? this.projectService.getProject(spec.project)
+              : undefined;
         policy.assertAgent(
           input.agent!.slug,
           spec,
-          typeof input.metadata?.projectSlug === 'string'
-            ? this.projectService.getProject(input.metadata.projectSlug).id
-            : spec.project
-              ? this.projectService.getProject(spec.project).id
-              : undefined,
-          input.agent?.toolServers?.map((server) => server.id) ?? [],
+          project?.id,
+          input.agent?.toolServers
+            ?.filter(
+              (server) =>
+                server.id !== 'station-control' || !server.coordinatorDerived,
+            )
+            .map((server) => server.id) ?? [],
+          project?.name,
         );
       },
       agentPolicyService: getAgentPolicyService(this.logger),
@@ -1832,7 +1867,12 @@ export class StationRuntime {
       },
       resolveUnattendedGrant: this.resolveUnattendedGrant,
       toolNameMapping: this.toolNameMapping,
+      toolApprovalRules: (tool) =>
+        requiresSourceConsent(tool.toolName)
+          ? { mcpServers: [], askBeforeUse: [tool.toolName] }
+          : undefined,
       isGranted: (tool) =>
+        !requiresSourceConsent(tool.toolName) &&
         isAutoApprovedExternalTool(
           tool.toolName,
           input.agent?.autoApprove,
@@ -2303,6 +2343,25 @@ export class StationRuntime {
           logger: this.logger,
           projectHomeDir,
         });
+      this.pluginBrowserRecovery = new PluginBrowserRecovery(
+        projectHomeDir,
+        process.env.STATION_SHELL_SAFE_MODE === '1',
+      );
+      this.pluginOperationalContributions = new PluginOperationalContributions({
+        homeDir: projectHomeDir,
+        journal:
+          this.orchestrationEventStore.createPackageMcpAdmissionJournal(),
+        recovery: this.pluginBrowserRecovery,
+        preview: this.featurePreviews.bind({
+          id: 'plugin-operational-contributions',
+          label: 'Plugin operational contributions',
+          description:
+            'Discover consented Automation triggers and Standing Agent templates, and enable consented Chat-App transports supplied by this host.',
+        }),
+      });
+      this.chatApps = this.pluginOperationalContributions.createChatAppCore(
+        options.chatChannelAdapters,
+      );
       this.unattendedGrantStore = new UnattendedGrantStore(projectHomeDir);
       // #2377 slice C2b: a bound Discord conversation on a saved Environment
       // forwards through the remote seam, as the routes do. Built once, here;
@@ -2320,6 +2379,7 @@ export class StationRuntime {
       this.discordGatewayService = new DiscordGatewayService({
         homeDir: projectHomeDir,
         logger: this.logger,
+        chatApps: this.chatApps,
         // #4519: Discord commands come from off this machine.
         ...(this.managedPolicy &&
         !managedPolicyAllowsRemoteClients(this.managedPolicy.summary)
@@ -4455,6 +4515,7 @@ export class StationRuntime {
           provenanceGeneration!,
           this.secretBindingAdministration,
           this.mcpCustody,
+          true,
         )),
         // The built-in default bypasses persisted-agent framework loading.
         // Add only the private native tool here, never through MCP/public
@@ -4541,8 +4602,10 @@ export class StationRuntime {
     await bootstrapRuntimeVoiceAgent({
       agentSpecs: this.agentSpecs.values(),
       configLoader: this.configLoader,
-      createVoltAgentInstance: async (slug) =>
-        this.createVoltAgentInstance(slug),
+      createVoltAgentInstance: async (slug) => {
+        this.runtimeVoiceAgentProvisioned = true;
+        return this.createVoltAgentInstance(slug);
+      },
       agentTools: this.agentTools,
       logger: this.logger,
     });
@@ -5013,15 +5076,14 @@ export class StationRuntime {
             const policy = new ToolLibraryService(
               this.configLoader.getProjectHomeDir(),
             );
-            policy.assertAgent(
-              slug,
-              spec,
-              typeof input.metadata?.projectSlug === 'string'
-                ? this.projectService.getProject(input.metadata.projectSlug).id
+            const projectSlug = input.metadata?.projectSlug;
+            const project =
+              typeof projectSlug === 'string'
+                ? this.projectService.getProject(projectSlug)
                 : spec.project
-                  ? this.projectService.getProject(spec.project).id
-                  : undefined,
-            );
+                  ? this.projectService.getProject(spec.project)
+                  : undefined;
+            policy.assertAgent(slug, spec, project?.id, [], project?.name);
           },
           // #2377 slice D: Station's own engine derives its station-control
           // caller from the same records as in-process Claude.
@@ -5044,14 +5106,10 @@ export class StationRuntime {
             const slug = input.metadata?.projectSlug;
             if (typeof slug !== 'string' || !slug) return [];
             const project = this.projectService.getProject(slug);
-            const roots = await this.knowledgeStoreProvider.listRoots();
-            return projectMcpServers(
+            return resolveProjectMcpServers(
               project,
-              roots.some((root) => isProjectKnowledgeRoot(root, project.id)) ||
-                hasProjectS3Sources(
-                  this.configLoader.getProjectHomeDir(),
-                  project.id,
-                ),
+              this.knowledgeStoreProvider,
+              this.configLoader.getProjectHomeDir(),
             );
           },
           skillService: this.skillService,
@@ -6184,6 +6242,8 @@ export class StationRuntime {
       getMcpUiFrameOrigin: () => this.mcpUiFrameServer?.origin,
       getPluginFrameOrigin: () => this.mcpUiFrameServer?.origin,
       featurePreviews: this.featurePreviews,
+      pluginBrowserRecovery: this.pluginBrowserRecovery,
+      pluginOperationalContributions: this.pluginOperationalContributions,
       localV1GatewayPreview: this.localV1GatewayPreview,
       providerFailoverEnabled: this.providerFailoverEnabled,
       stationAgentPromptPolicy: this.stationAgentPromptPolicy,
@@ -6231,7 +6291,7 @@ export class StationRuntime {
       validateProjectTools: (slug, spec, project, servers) =>
         new ToolLibraryService(
           this.configLoader.getProjectHomeDir(),
-        ).assertAgent(slug, spec, project.id, servers),
+        ).assertAgent(slug, spec, project.id, servers, project.name),
       agentSpecs: this.agentSpecs,
       getProject: (slug) => this.projectService.getProject(slug),
       listRoots: () => this.knowledgeStoreProvider.listRoots(),
@@ -6397,6 +6457,8 @@ export class StationRuntime {
           invocation.sessionId ?? invocation.conversationId ?? '',
         ) === true,
       agentSlug,
+      runtimeOwnedStation:
+        agentSlug === 'station-voice' && this.runtimeVoiceAgentProvisioned,
       validateProjectTools: (
         slug: string,
         spec: AgentSpec,
@@ -6420,7 +6482,7 @@ export class StationRuntime {
         const policy = new ToolLibraryService(
           this.configLoader.getProjectHomeDir(),
         );
-        policy.assertAgent(slug, spec, project?.id, additions);
+        policy.assertAgent(slug, spec, project?.id, additions, project?.name);
       },
       appConfig,
       configLoader: composition

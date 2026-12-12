@@ -40,6 +40,41 @@ export type ExtensionTranscriptMarkerEmitter =
 
 export const CLAUDE_TRANSCRIPT_NAMESPACE = 'claude-transcript';
 
+export function claudeTaskNotification(
+  content: unknown,
+  promptSource: unknown,
+  origin: unknown,
+) {
+  if (promptSource === 'typed' || promptSource === 'sdk') return undefined;
+  const kind =
+    origin && typeof origin === 'object' && 'kind' in origin
+      ? origin.kind
+      : undefined;
+  // Older transcripts only identify the notice by its standalone wrapper.
+  const isNotice =
+    typeof kind !== 'string' || kind.length === 0
+      ? typeof content === 'string' &&
+        content.trimStart().startsWith('<task-notification>') &&
+        content.trimEnd().endsWith('</task-notification>')
+      : kind === 'task-notification';
+  if (!isNotice) return undefined;
+  const status =
+    typeof content === 'string'
+      ? /^<status>([^<\r\n]*)<\/status>\r?$/m.exec(content)?.[1]
+      : undefined;
+  switch (status) {
+    case 'completed':
+      return 'background-task-finished';
+    case 'failed':
+      return 'background-task-failed';
+    case 'killed':
+    case 'stopped':
+      return 'background-task-stopped';
+    default:
+      return 'background-task-update';
+  }
+}
+
 /** Station's own workload notices (`codex-adapter-transport.ts`). */
 export const WORKLOAD_TRANSCRIPT_NAMESPACE = 'station-workload';
 export const WORKLOAD_COMMAND_OOM_KILLED_TYPE = 'command-oom-killed';

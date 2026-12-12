@@ -345,7 +345,11 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
         duration: 0,
         recallText: 'The local Station could not restart.',
         actions: [
-          { label: 'Retry', onClick: () => handleRestartBundledServer() },
+          {
+            label: 'Retry',
+            touchTarget: true,
+            onClick: () => handleRestartBundledServer(),
+          },
         ],
       });
       if (noticeId) restartNoticeId.current = noticeId;

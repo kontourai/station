@@ -107,10 +107,19 @@ On a phone: A bottom sheet at 86% height, one column, with 44px rows. The footer
 2. **"Go to": Home, Automations, each project, each app, Customize and its six items, the Station page, Discover apps, Settings ⌘,.** Today the palette lists about 80 entries, including retired routes and every Connections tab. _(layout; slice 2.18)_
 3. **The Station page is reachable by its name.** One place for devices and other Stations. _(copy; slice 2.18)_
 4. **"Actions": New chat ⌘N, New project, Connect a device, Add a provider. More appear when typing.** Today's palette lists 80 entries at once. The common actions lead, and the rest appear as you type. _(layout; slice 2.18)_
-5. **"Ask": "Ask Station about …" opens a new chat with the text.** Chat can do what screens do. No such fallthrough exists in the palette today. _(new screen state; slice 2.18)_
+5. **"Ask": "Ask Station about …" opens a new chat draft when the unfiltered search has no matches.** _(new screen state; slice 2.18, updated for Board 5)_
 6. **Footer hints: ↑↓ Move, ↵ Open, ⌘↵ Open beside, ">" for actions only.** _(layout; slice 2.18)_
 
-Amended while building (slice 2.18): the shortcuts shown are the app's own bindings, so New chat reads ⌘T (Ctrl+T), not ⌘N. The footer spells Enter as a word ("Enter", "⌘Enter"), because "↵" is outside the bundled fonts and would fall back to a host font. ⌘Enter opens an app beside the page; any other row opens as Enter does. Rows have no icons in the first release: the Customize item marks load with the Customize page, and the palette is in the first bundle. A row's keyboard chords are hidden wherever the footer is.
+Amended while building (slice 2.18): New chat shows the app's own binding,
+⌘T (Ctrl+T). The footer spells Enter as a word ("Enter", "⌘Enter") because
+"↵" is outside the bundled fonts. ⌘Enter opens an app beside the page. Any
+other row opens as Enter does. A row's keyboard chords are hidden wherever
+the footer is.
+
+Board 5 adds Settings pages and synonyms, the focused chat's permission
+picker, pending approvals, and Copy link for the current chat or page under the
+Chat workspace preview. The palette uses sidebar marks, Project avatars and
+app icons. Copy link is also available with ⌘C (Ctrl+C) when no text is selected.
 
 ## Feature calls
 

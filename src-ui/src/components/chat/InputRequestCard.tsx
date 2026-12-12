@@ -265,7 +265,7 @@ export function InputRequestCard({
           ? `Sent to ${form.requester}`
           : done === 'decline'
             ? `Declined ${form.requester}’s request`
-            : `Cancelled ${form.requester}’s request`}
+            : `Canceled ${form.requester}’s request`}
       </section>
     );
 

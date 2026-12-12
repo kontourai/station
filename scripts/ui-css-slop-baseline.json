@@ -166,7 +166,7 @@
       "radius-literal": 2
     },
     "src-ui/src/components/coding-layout/CodingLayout.css": {
-      "radius-literal": 8,
+      "radius-literal": 7,
       "infinite-animation": 2
     },
     "src-ui/src/components/coding-layout/CodingWorkbench.css": {
@@ -420,7 +420,7 @@
       "radius-literal": 1
     },
     "src-ui/src/views/page-layout.css": {
-      "radius-literal": 9,
+      "radius-literal": 8,
       "heavy-weight": 2,
       "shadow-literal": 1,
       "numeric-z-index": 1

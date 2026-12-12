@@ -43,6 +43,24 @@ export const MAX_BOARD_WIDGETS = 200;
 export const MAX_BOARD_TABS = 50;
 /** Bound for a widget `name` / tab `title` — mirrors `SpatialBoardStore`'s text bound. */
 export const MAX_BOARD_TEXT_BYTES = 512;
+export const MCP_APP_PREVIEW_WIDGET_PREFIX = 'mcp-app-preview:';
+
+/** A Station-stamped completion in its original execution Session. */
+export interface McpAppPreviewReference {
+  readonly version: 1;
+  readonly sessionId: string;
+  readonly eventId: string;
+}
+
+/** The bounded recorded input and result, served under current Session access. */
+export interface RecordedMcpAppPreview {
+  readonly reference: McpAppPreviewReference;
+  readonly toolRef: string;
+  readonly resourceUri: string;
+  readonly args?: unknown;
+  readonly result: unknown;
+  readonly actions?: { readonly board?: BoardReference };
+}
 
 export interface BoardTab {
   readonly id: string;
@@ -71,6 +89,7 @@ export interface BoardWidget {
   readonly block: UIBlock;
   /** The retained page behind a visual-reply widget. Reads still need Session access. */
   readonly htmlReply?: HtmlReplyReference;
+  readonly mcpAppPreview?: McpAppPreviewReference;
   /** Monotonic content revision. */
   readonly revision: number;
   /** Random per put — the materialization identity. */
@@ -122,19 +141,38 @@ function utf8ByteLength(value: string): number {
   return new TextEncoder().encode(value).length;
 }
 
-function isSafeBoardIdComponent(value: unknown): value is string {
+export function isMcpAppPreviewReference(
+  value: unknown,
+): value is McpAppPreviewReference {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const ref = value as Record<string, unknown>;
+  return (
+    Object.keys(ref).length === 3 &&
+    ref.version === 1 &&
+    isBoundedBoardId(ref.sessionId) &&
+    isBoundedBoardId(ref.eventId)
+  );
+}
+
+function isBoundedBoardId(value: unknown): value is string {
   if (typeof value !== 'string') return false;
   if (value.length === 0) return false;
   if (utf8ByteLength(value) > MAX_BOARD_ID_BYTES) return false;
-  // Exact-value rejection regardless of anything else about the string —
-  // the two literal path-traversal tokens.
-  if (value === '.' || value === '..') return false;
-  // No path separator, and no control character (incl. NUL) anywhere.
   for (let i = 0; i < value.length; i += 1) {
     const code = value.charCodeAt(i);
     if (code < 32 || code === 127) return false;
   }
-  return !value.includes('/') && !value.includes('\\');
+  return true;
+}
+
+function isSafeBoardIdComponent(value: unknown): value is string {
+  return (
+    isBoundedBoardId(value) &&
+    value !== '.' &&
+    value !== '..' &&
+    !value.includes('/') &&
+    !value.includes('\\')
+  );
 }
 
 export function isBoardReference(value: unknown): value is BoardReference {

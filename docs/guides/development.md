@@ -1280,7 +1280,7 @@ verification-policy, lint, governance and typecheck invariants. It is not
 the full static/build chain or full Vitest corpus.
 Hosted CI splits that work: `fast-checks-plan` selects once, zero to sixteen planned
 `fast-checks-shard` jobs run the affected tests, and `fast-checks-statics` runs
-the fixed invariants plus browser/performance smoke and the UI bundle budget.
+the fixed invariants plus browser/performance smoke and the entry CSS budget.
 The `fast-checks` result combines job outcomes with exact-plan shard receipts;
 the required `Source verification policy` context reconciles it (the
 [ruleset](#landing-a-pull-request) lists required contexts). A failing shard also annotates each failed test and uploads its
@@ -1293,6 +1293,64 @@ Follow the [local feedback rule](testing.md#what-counts-as-tested).
 GitHub's merge queue verifies the synthesized latest-main candidate.
 Do not run `npm run full:regression`
 locally merely because `main` moved.
+
+### Cold Home first paint
+
+The `Cold Home first paint` check in `PR: CI` builds the merge group's exact
+base and composed candidate. Against the base, the candidate may start zero
+extra JavaScript requests and zero extra normalized encoded JavaScript bytes
+before the Home composer paints. The probe runs seven cold Chromium pairs
+with throttled network and CPU. For each asset and repeat request, including
+modulepreloads and prefetches, the probe compares how often it starts before
+the marker on each side. Two to five early starts on either side make the
+request ambiguous and exclude its cost from both totals. Six or seven early
+starts count when the other side has at most one early start. If both sides
+have six or seven, their normalized byte sizes still count. Vite content
+hashes are normalized before measuring full Brotli-11 body sizes. The report
+lists each ambiguous request with both counts and warns when it was never
+early on the base. It also includes raw transfer sizes and composer paint
+time for each sample. [#6061](https://github.com/kontourai/station/issues/6061)
+
+The marker is the second consecutive animation frame in which the Home
+composer is visible within the viewport and the startup frame is absent.
+The probe serves production assets on an OS-assigned loopback port with
+fixture API responses. Browser cache and service workers are disabled.
+
+To reproduce, run the following in both the base and candidate worktrees:
+
+```bash
+npm run dependencies:ci
+STATION_BUILD_UI_DIR=dist-ui-first-paint npm run build:ui
+```
+
+Then run the same probe from the candidate worktree:
+
+```bash
+npm run install:playwright:ci
+npm run ui:first-paint -- <base-worktree>/dist-ui-first-paint dist-ui-first-paint [report.json]
+```
+
+If a feature needs more JavaScript before Home paints, explain the increase
+in its PR and get the owner's approval. A designated maintainer applies
+`first-paint-approved`, and a designated maintainer submits an approving
+review on the current PR head. The single-PR queue check verifies that head
+against GitHub's queue entry and checks the latest review state per reviewer.
+A new head needs a fresh approval. The check records the increase and
+approval together. Set the designated GitHub logins in the repository
+variable `STATION_FIRST_PAINT_APPROVERS`.
+
+For the initial hosted qualification, dispatch
+`Cold Home first-paint A/A` with a full main SHA. One dispatch starts ten
+independent comparisons that build that commit twice. Review ten passing jobs
+and their sample artifacts before requiring `Cold Home first paint`. GitHub
+enables the dispatch once the workflow exists on the default branch.
+
+The web build prints normalized and raw gzip entry sizes. The 450,000-byte
+normalized JS figure is a reporting reference. The build still checks the
+entry asset graph, dependency provenance and entry CSS ceiling. The PR entry
+bundle delta remains available for attribution.
+
+### Local and hosted evidence
 
 Prefer live acceptance before arming auto-merge for a change to a user journey
 or integration when the affected runtime is available. Exercise a representative

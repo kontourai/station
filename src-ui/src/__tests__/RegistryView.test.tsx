@@ -15,6 +15,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { useRegistryItemsQuery } from '../../../packages/sdk/src/query-domains/catalog';
 import type { RegistryItem } from '../components/registry/registryCatalogModel';
 import * as remotePluginBundleConsent from '../core/remotePluginBundleConsent';
+import { BrowseSkills } from '../views/skills/BrowseSkills';
 
 const registrySources = vi.hoisted(() => [] as Array<Record<string, unknown>>);
 const catalogRecovery = vi.hoisted(() => ({
@@ -312,6 +313,9 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   useRegistryItemsQuery: catalogRecovery.useItems,
   useRegistrySkillActionMutation: () => makeMutation('skills'),
+  useRegistrySkillReviewQuery: () => ({
+    data: { markdown: 'Instructions', digest: 'e'.repeat(64) },
+  }),
 }));
 
 vi.mock('@kontourai/station-connect', () => ({
@@ -328,6 +332,7 @@ vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({
     navigate: navigateMock,
   }),
+  useNavigationActions: () => ({ navigate: navigateMock }),
 }));
 
 vi.mock('../contexts/ApiBaseContext', () => ({
@@ -468,28 +473,26 @@ function reviewPluginInstall() {
 
 test('keeps an inspected catalog selection after a catalog refresh changes the available revision', async () => {
   const { RegistryView } = await import('../views/RegistryView');
-  const view = render(<RegistryView initialTab="skills" />);
+  const view = render(<RegistryView initialTab="integrations" />);
   fireEvent.click(
-    screen.getByRole('button', { name: 'View Skill One details' }),
+    screen.getByRole('button', { name: 'View Integration One details' }),
   );
-  const original = registryItems.skills[0]!.id;
-  registryItems.skills[0]!.id = 'skill-one-new-revision';
+  const original = registryItems.integrations[0]!.id;
+  registryItems.integrations[0]!.id = 'integration-one-new-revision';
   try {
-    view.rerender(<RegistryView initialTab="skills" />);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Install to workspace' }),
-    );
+    view.rerender(<RegistryView initialTab="integrations" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
     await waitFor(() =>
       expect(mutationCalls).toContainEqual(
         expect.objectContaining({
-          tab: 'skills',
+          tab: 'integrations',
           id: original,
           action: 'install',
         }),
       ),
     );
   } finally {
-    registryItems.skills[0]!.id = original;
+    registryItems.integrations[0]!.id = original;
   }
 });
 
@@ -570,35 +573,21 @@ describe('RegistryView', () => {
     expect(mutationCalls).toEqual([]);
   });
 
-  test('keeps unsupported skill details visible without offering installation or blocking a valid sibling', () => {
-    render(<RegistryView initialTab="skills" />);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'View Prototype details' }),
-    );
-    const detail = screen.getByTestId('registry-detail');
-    expect(within(detail).queryByText('Available')).toBeNull();
+  test('keeps an unsupported skill readable while a valid sibling can be added', () => {
+    render(<BrowseSkills />);
+    fireEvent.click(screen.getByRole('button', { name: /Prototype/ }));
     expect(
-      within(detail).getByText(
+      screen.getByText(
         'This skill uses a name reserved by Station. Ask its publisher for a supported name before installing.',
       ),
     ).toBeTruthy();
-    const unavailable = within(detail).getByRole('button', {
-      name: 'Unavailable',
-    });
-    expect(unavailable).toHaveProperty('disabled', true);
-    fireEvent.click(unavailable);
-    expect(mutationCalls).toEqual([]);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'View Skill One details' }),
-    );
-    fireEvent.click(
-      within(screen.getByTestId('registry-detail')).getByRole('button', {
-        name: 'Install to workspace',
-      }),
-    );
-    expect(mutationCalls).toEqual([
-      { tab: 'skills', id: 'skill-one', action: 'install' },
-    ]);
+    expect(
+      screen.getByRole('button', { name: 'Add to my skills' }),
+    ).toHaveProperty('disabled', true);
+    fireEvent.click(screen.getByRole('button', { name: /Skill One/ }));
+    expect(
+      screen.getByRole('button', { name: 'Add to my skills' }),
+    ).toHaveProperty('disabled', false);
   });
 
   // Each catalogue is its own page: its picker lists sources of the page's
@@ -655,7 +644,8 @@ describe('RegistryView', () => {
   test('Browse skills lists only skill sources, and choosing one keeps the page', () => {
     registrySources.push(...SOURCES);
     try {
-      render(<RegistryView initialTab="skills" />);
+      render(<BrowseSkills />);
+      fireEvent.click(screen.getByRole('button', { name: 'Sources…' }));
       const picker = screen.getByLabelText('Source') as HTMLSelectElement;
       expect([...picker.options].map((option) => option.value)).toEqual([
         'all',
@@ -663,9 +653,12 @@ describe('RegistryView', () => {
       ]);
       fireEvent.change(picker, { target: { value: 'skills-only' } });
       expect(picker.value).toBe('skills-only');
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Close skill sources' }),
+      );
       expect(navigateMock).not.toHaveBeenCalled();
       expect(
-        screen.getByRole('textbox', { name: 'Search skills' }),
+        screen.getByPlaceholderText('Search published skills…'),
       ).toBeTruthy();
     } finally {
       registrySources.length = 0;
@@ -689,28 +682,20 @@ describe('RegistryView', () => {
     },
   );
 
-  test('Discover comes first: management opens from the toolbar instead of sitting above the catalog', () => {
-    render(<RegistryView initialTab="skills" />);
-    const browse = screen.getByLabelText('Source');
-    const tabs = screen.getByRole('textbox', { name: 'Search skills' });
-    const follows = (a: Node, b: Node) =>
-      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(follows(browse, tabs)).toBe(true);
-    // No source list between browsing and the catalog.
+  test('Browse keeps source management in its own dialog', () => {
+    render(<BrowseSkills />);
+    expect(screen.queryByLabelText('Source')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Sources…' }));
     expect(
-      screen.queryByText(/^Manage sources/, { selector: 'summary' }),
-    ).toBeNull();
-    const manage = screen.getByRole('button', { name: /^Manage sources/ });
-    expect(follows(manage, tabs)).toBe(true);
-    fireEvent.click(manage);
-    expect(screen.getByRole('dialog', { name: 'Manage sources' })).toBeTruthy();
+      within(
+        screen.getByRole('dialog', { name: 'Skill sources' }),
+      ).getByLabelText('Source'),
+    ).toBeTruthy();
   });
 
   test('a catalog card shows a short Details label and names the item for assistive tech', () => {
     render(<RegistryView />);
-    const button = screen.getByRole('button', {
-      name: `View ${registryItems.skills[0]!.displayName} details`,
-    });
+    const button = screen.getByRole('button', { name: 'View Coding details' });
     expect(button.textContent).toBe('Details');
   });
 
@@ -762,14 +747,12 @@ describe('RegistryView', () => {
     expect(within(detail).queryByText('Selected agent')).toBeNull();
   });
 
-  test('offers a route to installed skill management from the skills tab', () => {
-    render(<RegistryView initialTab="skills" />);
-
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Manage Installed Skills' }),
-    );
-
-    expect(navigateMock).toHaveBeenCalledWith('/guidance?tab=skills');
+  test('opens a published skill at its installed Skill page', () => {
+    installedByTab.skills.add('skill-one');
+    render(<BrowseSkills />);
+    fireEvent.click(screen.getByRole('button', { name: /Skill One/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    expect(navigateMock).toHaveBeenCalledWith('/skills/skill-one');
   });
 
   test('re-syncs the rendered tab when the route prop changes after mount (Back/Forward)', () => {
@@ -829,7 +812,7 @@ describe('RegistryView', () => {
 
   test('shows in-app empty-state guidance, not a terminal command', () => {
     emptyTabs.add('skills');
-    render(<RegistryView />);
+    render(<RegistryView initialTab="skills" />);
 
     expect(screen.getByText('No skills in your sources yet.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Manage plugins' })).toBeNull();
@@ -840,7 +823,7 @@ describe('RegistryView', () => {
   });
 
   test('filters registry items and explains and clears a no-match state', () => {
-    render(<RegistryView />);
+    render(<RegistryView initialTab="skills" />);
 
     fireEvent.change(screen.getByLabelText('Search skills'), {
       target: { value: 'prototype' },
@@ -1247,11 +1230,11 @@ describe('RegistryView', () => {
     expect(pluginRegistryReload).not.toHaveBeenCalled();
   });
 
-  // The agent catalogue is gone: the page opens on skills by default, and
-  // nothing installs an agent entry from here.
-  test('opens on Browse skills when no page is named', () => {
+  test('opens on Browse layouts when no registry page is named', () => {
     render(<RegistryView />);
-    expect(screen.getByRole('textbox', { name: 'Search skills' })).toBeTruthy();
+    expect(
+      screen.getByRole('textbox', { name: 'Search layouts' }),
+    ).toBeTruthy();
     expect(screen.queryByRole('textbox', { name: 'Search agents' })).toBeNull();
   });
 

@@ -122,6 +122,7 @@ describe('settings catalog search', () => {
       'surface-trust',
       'station-routes',
       'chat-return-behavior',
+      'reply-signature',
       // Hidden for the first release: shown only with Developer tools on.
       'device-setup',
       'device-hosts',
@@ -142,6 +143,11 @@ describe('settings catalog search', () => {
         chatWorkspaceEnabled: true,
       }).map(({ id }) => id),
     ).toEqual(['chat-return-behavior']);
+    expect(
+      matchingSettingsRows('Reply signature', {
+        chatWorkspaceEnabled: true,
+      }).map(({ id }) => id),
+    ).toEqual(['reply-signature']);
     expect(desktop.find((command) => command.id === 'settings:theme')).toEqual(
       expect.objectContaining({ view: 'appearance', highlight: 'theme' }),
     );

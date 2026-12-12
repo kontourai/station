@@ -11,6 +11,12 @@
   overflow-y: auto;
 }
 
+.chat-dock.is-collapsed
+  .workspace-pane-host__panel--dock
+  .workspace-pane-failure {
+  visibility: hidden;
+}
+
 /* One card, one reading width: the state family's error, its actions, and the
    raw details under them. */
 .workspace-pane-failure__card {

@@ -92,18 +92,37 @@ export function formatUsdBreakdown(
 
 type Cost = { amount: number; currency: string };
 
+function formatChatCost({ amount, currency }: Cost): string {
+  if (currency === 'USD' && amount > 0 && amount < 0.01)
+    return formatUsd(amount);
+  try {
+    return new Intl.NumberFormat(undefined, {
+      style: 'currency',
+      currency,
+      maximumFractionDigits: amount > 0 && amount < 0.01 ? 4 : 2,
+    }).format(amount);
+  } catch {
+    return `${amount.toFixed(2)} ${currency}`;
+  }
+}
+
 export function formatCostBuckets(
   reported: readonly Cost[] | undefined,
   estimated: readonly Cost[] | undefined,
   showEstimates: boolean,
+  presentation?: 'signature' | 'details',
 ): string | undefined {
+  const formatBucket = (bucket: Cost, source: 'reported' | 'estimated') => {
+    if (!presentation) return formatCost(bucket, source, showEstimates);
+    const amount = formatChatCost(bucket);
+    if (source === 'estimated') return `${amount} est.`;
+    return presentation === 'details' ? `${amount} reported` : amount;
+  };
   return (
     [
-      ...(reported ?? []).map((bucket) =>
-        formatCost(bucket, 'reported', showEstimates),
-      ),
-      ...(estimated ?? []).map((bucket) =>
-        formatCost(bucket, 'estimated', showEstimates),
+      ...(reported ?? []).map((bucket) => formatBucket(bucket, 'reported')),
+      ...(showEstimates ? (estimated ?? []) : []).map((bucket) =>
+        formatBucket(bucket, 'estimated'),
       ),
     ]
       .filter(Boolean)

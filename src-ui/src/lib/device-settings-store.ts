@@ -269,6 +269,20 @@ const COMPOSITE_BOOLEAN_FIELDS: Readonly<Record<string, readonly string[]>> = {
     'autoFloatAgentBrowserSessions',
   ],
   chatDetailsCollapsed: ['setup', 'usage', 'work'],
+  chatRowDetails: [
+    'subagents',
+    'pullRequests',
+    'issues',
+    'browserTabs',
+    'engine',
+  ],
+  sidebarSections: [
+    'openChatsCollapsed',
+    'openChatsHidden',
+    'draftsCollapsed',
+    'draftsHidden',
+  ],
+  replySignature: ['model', 'cost', 'duration', 'tokens', 'time'],
   inboxSections: [
     'pinned',
     'snoozed',
@@ -280,12 +294,6 @@ const COMPOSITE_BOOLEAN_FIELDS: Readonly<Record<string, readonly string[]>> = {
     'settled',
     'drafts',
     'external',
-  ],
-  sidebarSections: [
-    'openChatsCollapsed',
-    'openChatsHidden',
-    'draftsCollapsed',
-    'draftsHidden',
   ],
 };
 
@@ -557,7 +565,7 @@ function validateImportedValue<K extends keyof DeviceSettings>(
         )
           return { valid: false };
       }
-      const fields = COMPOSITE_BOOLEAN_FIELDS[definition.key as string];
+      const fields = COMPOSITE_BOOLEAN_FIELDS[definition.key];
       const structurallyValid =
         !fields ||
         fields.every(

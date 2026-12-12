@@ -30,6 +30,7 @@ export const TRUST_ROOTS = Object.freeze([
   'scripts/main-health-schedules.mjs',
   'scripts/issue-availability.mjs',
   'scripts/source-availability-driver.mjs',
+  'scripts/source-size-baseline.json',
   'scripts/lib/github-merged-issue-facts.mjs',
   'scripts/label-manifest.mjs',
   'scripts/generate-issue-lifecycle-reference.mjs',

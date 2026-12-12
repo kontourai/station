@@ -31,7 +31,22 @@ function goalUsage(goal: SessionGoal): string | undefined {
   return parts.length > 0 ? parts.join(' · ') : undefined;
 }
 
-export function SessionGoalControl({ sessionId }: { sessionId: string }) {
+const goalStatusLabel = {
+  active: 'Active',
+  paused: 'Paused',
+  blocked: 'Blocked',
+  'usage-limited': 'Usage limit reached',
+  'budget-limited': 'Budget reached',
+  complete: 'Complete',
+} satisfies Record<SessionGoal['status'], string>;
+
+export function SessionGoalControl({
+  sessionId,
+  inInspector,
+}: {
+  sessionId: string;
+  inInspector?: boolean;
+}) {
   const flags = useSurfaceVisibilityFlags();
   const scope = useHostRequestAuthorityScope();
   if (!scope || !flags.has('session-goals') || !sessionId) return null;
@@ -40,6 +55,7 @@ export function SessionGoalControl({ sessionId }: { sessionId: string }) {
       key={`${scope.apiBase}:${scope.authorityKey}:${sessionId}`}
       sessionId={sessionId}
       scope={scope}
+      inInspector={inInspector}
     />
   );
 }
@@ -47,8 +63,10 @@ export function SessionGoalControl({ sessionId }: { sessionId: string }) {
 function GoalSurface({
   sessionId,
   scope,
+  inInspector,
 }: {
   sessionId: string;
+  inInspector?: boolean;
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 }) {
   const query = useSessionGoalQuery(sessionId, scope);
@@ -83,6 +101,21 @@ function GoalSurface({
     }
   };
   const data = query.data;
+  const goal = data?.state === 'available' ? data.goal : null;
+  const tokenBudget = goal?.tokenBudget;
+  const tokensUsed = goal?.tokensUsed;
+  const showBudget =
+    inInspector &&
+    data?.state === 'available' &&
+    data.capability.implementation === 'engine' &&
+    data.capability.tokenBudget === 'enforced-by-implementation' &&
+    typeof tokenBudget === 'number' &&
+    tokenBudget > 0 &&
+    tokensUsed !== undefined;
+  const tokens = new Intl.NumberFormat(undefined, {
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  });
   return (
     <section className="chat-settings-modal__section" aria-label="Session goal">
       <h4>Session goal</h4>
@@ -103,19 +136,40 @@ function GoalSurface({
       ) : data?.state === 'available' ? (
         <>
           <p>
-            {data.capability.implementation === 'engine'
-              ? 'Engine-owned'
-              : 'Station-owned'}
-            {' · '}
-            <StatusChip>{data.goal?.status ?? 'No goal'}</StatusChip>
+            {!inInspector &&
+              (data.capability.implementation === 'engine'
+                ? 'Engine-owned · '
+                : 'Station-owned · ')}
+            <StatusChip>
+              {data.goal
+                ? inInspector
+                  ? goalStatusLabel[data.goal.status]
+                  : data.goal.status
+                : 'No goal'}
+            </StatusChip>
           </p>
           {data.goal && (
             <>
               <p>{data.goal.objective}</p>
-              {goalUsage(data.goal) && <p>{goalUsage(data.goal)}</p>}
+              {showBudget ? (
+                <div>
+                  <div>
+                    Token budget {tokens.format(tokensUsed)} of{' '}
+                    {tokens.format(tokenBudget)}
+                  </div>
+                  <meter
+                    aria-label="Token budget"
+                    value={tokensUsed}
+                    max={tokenBudget}
+                  />
+                  <div>The engine enforces the budget.</div>
+                </div>
+              ) : (
+                goalUsage(data.goal) && <p>{goalUsage(data.goal)}</p>
+              )}
             </>
           )}
-          {data.capability.operations.includes('set') && (
+          {!inInspector && data.capability.operations.includes('set') && (
             <p>
               Save a paused objective. Automatic goal execution is not available
               in Station yet.

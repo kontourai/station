@@ -730,7 +730,7 @@ function outsideAuthorsWarning(
               ),
           ),
         ]);
-  return `People outside the repository can start this, up to its limit of ${maxStartsPerHour} runs an hour: ${who}. The Agent will read what they wrote, in a chat that cannot be copied or read by another chat’s Agent.`;
+  return `People outside the repository can start this, up to its limit of ${maxStartsPerHour} runs an hour: ${who}. The Agent will read what they wrote, in a chat other chats’ Agents can’t read, and that can’t be forked or shared.`;
 }
 
 /** What a new item rule's card calls its item; absent for workflow runs. */

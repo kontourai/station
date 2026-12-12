@@ -30,6 +30,7 @@ import type {
   ExternalMonitorConfig,
   ExternalMonitorState,
 } from '@kontourai/station-contracts/external-monitor';
+import { isInboundWebhookTokenId } from '@kontourai/station-contracts/inbound-webhook';
 import {
   AUTOMATION_RUN_POLICY,
   SCHEDULER_RECENT_OUTCOMES_LIMIT,
@@ -83,9 +84,11 @@ export interface StoredSchedulerJob {
   displayName?: string;
   cron?: string;
   schedule?: Schedule;
+  eventTrigger?: SchedulerJob['eventTrigger'];
   prompt: string;
   agent?: string;
   enabled: boolean;
+  // Old starter rows wrote false. Their stored definition still validates.
   notifyStart?: boolean;
   retryCount?: number;
   retryDelaySecs?: number;
@@ -322,6 +325,9 @@ export interface SchedulerRequestKey {
   readonly scope: string;
   /** A digest of the normalized request, so another intent cannot reuse it. */
   readonly fingerprint: string;
+  readonly compatibleFingerprints?: readonly string[];
+  readonly allowLegacyFingerprint?: boolean;
+  readonly proposal?: { id: string; replayOnly: boolean };
 }
 
 /** The newest manual runs one job remembers keys for. */
@@ -356,6 +362,11 @@ export type SchedulerClaimOutcome =
   | { kind: 'busy' }
   | SchedulerUnavailable;
 
+export type SchedulerWebhookAdmission = {
+  tokenId: string;
+  allows(job: StoredSchedulerJob): boolean;
+};
+
 export const SCHEDULER_STARTER_MANUAL_INTENT_CAPACITY = 100;
 export const SCHEDULER_STARTER_CHECK_JOB_NAME = 'station-starter-check';
 export const SCHEDULER_STARTER_CHECK_EVERY_MS = 86_400_000;
@@ -377,9 +388,9 @@ export type SchedulerStarterManualClaimOutcome =
   | SchedulerUnavailable;
 
 export type SchedulerCreateOutcome =
-  | { kind: 'created' }
+  | { kind: 'created'; jobId?: string }
   /** The key already created this job (same intent): answer it again. */
-  | { kind: 'replayed'; name: string }
+  | { kind: 'replayed'; name: string; jobId?: string }
   /** The key was used for a different request. */
   | { kind: 'key-reused' }
   | { kind: 'exists' }
@@ -703,6 +714,15 @@ export interface SchedulerLedger {
   ): SchedulerUpdateOutcome;
   remove(name: string, expectedJobId?: string): SchedulerRemoveOutcome;
   list(): SchedulerReadOutcome<StoredSchedulerJob[]>;
+  readProposalReceipt(
+    proposalId: string,
+    personId: string,
+    key: string,
+  ): SchedulerReadOutcome<{ name: string; jobId: string } | undefined>;
+  containsClaimedJob(
+    runId: string,
+    jobNamePrefix: string,
+  ): SchedulerReadOutcome<boolean>;
   listViews(now?: number): SchedulerReadOutcome<SchedulerJob[]>;
   rowIssues(): SchedulerReadOutcome<SchedulerRowIssue[]>;
   /**
@@ -719,6 +739,7 @@ export interface SchedulerLedger {
     now: number,
     expectedJobId?: string,
     requestKey?: string,
+    webhook?: SchedulerWebhookAdmission,
   ): SchedulerClaimOutcome;
   claimStarterManualIntent(
     operationId: string,
@@ -1333,21 +1354,53 @@ class SqliteSchedulerLedger implements SchedulerLedger {
         // so two requests cannot both pass it, and the primary key refuses
         // a second binding whatever process makes it.
         if (request) {
+          const approved = this.db
+            .prepare(
+              `SELECT proposal_id, scope, request_key, fingerprint, job_name, job_id
+               FROM scheduler_proposal_creates
+              WHERE proposal_id = ? OR (scope = ? AND request_key = ?)`,
+            )
+            .get(request.proposal?.id ?? null, request.scope, request.key) as
+            | {
+                proposal_id: string;
+                scope: string;
+                request_key: string;
+                fingerprint: string;
+                job_name: string;
+                job_id: string;
+              }
+            | undefined;
+          if (approved) {
+            return request.proposal?.id === approved.proposal_id &&
+              request.scope === approved.scope &&
+              request.key === approved.request_key &&
+              request.fingerprint === approved.fingerprint
+              ? {
+                  kind: 'replayed',
+                  name: approved.job_name,
+                  jobId: approved.job_id,
+                }
+              : { kind: 'key-reused' };
+          }
+          if (request.proposal?.replayOnly) return { kind: 'key-reused' };
           const bound = this.db
             .prepare(
-              `SELECT k.fingerprint AS fingerprint, j.name AS name
+              `SELECT k.fingerprint AS fingerprint, j.name AS name, j.job_id AS jobId
                  FROM scheduler_request_keys k
                  JOIN scheduler_jobs j ON j.job_id = k.job_id
                 WHERE k.kind = 'create' AND k.scope = ? AND k.request_key = ?`,
             )
             .get(request.scope, request.key) as
-            | { fingerprint: string; name: string }
+            | { fingerprint: string; name: string; jobId: string }
             | undefined;
           if (bound)
-            return bound.fingerprint === request.fingerprint ||
-              bound.fingerprint === LEGACY_REQUEST_FINGERPRINT
-              ? ({ kind: 'replayed', name: bound.name } as const)
-              : ({ kind: 'key-reused' } as const);
+            return !request.proposal &&
+              (bound.fingerprint === request.fingerprint ||
+                request.compatibleFingerprints?.includes(bound.fingerprint) ||
+                (request.allowLegacyFingerprint &&
+                  bound.fingerprint === LEGACY_REQUEST_FINGERPRINT))
+              ? { kind: 'replayed', name: bound.name }
+              : { kind: 'key-reused' };
         }
         const existing = this.rowForJob(job.name);
         if (existing) return { kind: 'exists' };
@@ -1364,7 +1417,24 @@ class SqliteSchedulerLedger implements SchedulerLedger {
             job.createdAt,
             job.lastRunMs ?? null,
           );
-        if (request)
+        if (request?.proposal) {
+          // This identity outlives the job. Deleting a job cannot make a
+          // late approval recreate it or hand back a recycled name.
+          this.db
+            .prepare(
+              `INSERT INTO scheduler_proposal_creates
+               (proposal_id, scope, request_key, fingerprint, job_name, job_id)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+            )
+            .run(
+              request.proposal.id,
+              request.scope,
+              request.key,
+              request.fingerprint,
+              job.name,
+              jobId,
+            );
+        } else if (request)
           this.db
             .prepare(
               `INSERT INTO scheduler_request_keys(
@@ -1378,7 +1448,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
               request.fingerprint,
               Date.now(),
             );
-        return { kind: 'created' };
+        return { kind: 'created', ...(request?.proposal ? { jobId } : {}) };
       });
     } catch (error) {
       return unavailableFrom(error);
@@ -1565,6 +1635,21 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     return this.read(() => this.listUnsafe());
   }
 
+  containsClaimedJob(
+    runId: string,
+    jobNamePrefix: string,
+  ): SchedulerReadOutcome<boolean> {
+    return this.read(
+      () =>
+        this.db
+          .prepare(
+            `SELECT 1 FROM scheduler_claims JOIN scheduler_jobs USING (job_id)
+              WHERE run_id = ? AND instr(job_name, ?) = 1`,
+          )
+          .get(runId, jobNamePrefix) !== undefined,
+    );
+  }
+
   private readJobRows() {
     const rows = this.db
       .prepare(
@@ -1621,13 +1706,33 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     return this.readJobRows().jobs.map(({ job }) => job);
   }
 
+  readProposalReceipt(proposalId: string, personId: string, key: string) {
+    return this.read(
+      () =>
+        this.db
+          .prepare(
+            `SELECT job_name AS name, job_id AS jobId
+           FROM scheduler_proposal_creates
+           WHERE proposal_id = ? AND scope = ? AND request_key = ?`,
+          )
+          .get(proposalId, personId, key) as
+          | { name: string; jobId: string }
+          | undefined,
+    );
+  }
+
   listViews(now = Date.now()): SchedulerReadOutcome<SchedulerJob[]> {
     return this.read(() =>
       this.readJobRows().jobs.map(({ jobId, job }) => {
         const last = this.logsUnsafe(job.name, 1).at(-1);
         const scheduled = job.enabled ? toScheduledJob(job) : null;
         const next = scheduled ? nextOccurrence(scheduled.schedule, now) : null;
-        const { createdBy, failureCountResetAt, ...rest } = job;
+        const {
+          createdBy,
+          failureCountResetAt,
+          notifyStart: _notifyStart,
+          ...rest
+        } = job;
         const lastSuccessAt = this.lastSuccessUnsafe(jobId);
         const pausedItself = job.enabled
           ? undefined
@@ -1760,6 +1865,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     now: number,
     expectedJobId?: string,
     requestKey?: string,
+    webhook?: SchedulerWebhookAdmission,
   ): SchedulerClaimOutcome {
     const refused = this.refuseIfCorrupt();
     if (refused) return refused;
@@ -1769,6 +1875,14 @@ class SqliteSchedulerLedger implements SchedulerLedger {
         if (
           !row ||
           (expectedJobId !== undefined && row.job_id !== expectedJobId)
+        )
+          return { kind: 'not-found' };
+        const job = parseStoredJob(row.data);
+        if (
+          webhook &&
+          (!job.enabled ||
+            job.eventTrigger?.tokenId !== webhook.tokenId ||
+            !webhook.allows(job))
         )
           return { kind: 'not-found' };
         // A key that already started a run is answered with that run, and
@@ -1823,12 +1937,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
           return { kind: 'claimed', receipt: recovered };
         }
         if (this.claimRow(row.job_id)) return { kind: 'busy' };
-        const receipt = this.insertClaim(
-          parseStoredJob(row.data),
-          row.revision,
-          now,
-          true,
-        );
+        const receipt = this.insertClaim(job, row.revision, now, true);
         bind(receipt.id);
         return { kind: 'claimed', receipt };
       });
@@ -4890,7 +4999,12 @@ function parseStoredJob(value: string): StoredSchedulerJob {
   if (
     !parsed ||
     typeof parsed.name !== 'string' ||
-    typeof parsed.prompt !== 'string'
+    typeof parsed.prompt !== 'string' ||
+    (parsed.eventTrigger !== undefined &&
+      (parsed.eventTrigger?.kind !== 'inbound-webhook' ||
+        !isInboundWebhookTokenId(parsed.eventTrigger.tokenId) ||
+        parsed.cron !== undefined ||
+        parsed.schedule !== undefined))
   )
     throw new MalformedSchedulerJob('invalid-job');
   return parsed;
@@ -4914,7 +5028,7 @@ function validStarterManualJob(job: StoredSchedulerJob): boolean {
     job.prompt === SCHEDULER_STARTER_CHECK_PROMPT &&
     job.agent === 'station' &&
     job.enabled === false &&
-    job.notifyStart === false &&
+    job.notifyStart !== true &&
     job.retryCount === 0 &&
     job.cron === undefined &&
     job.lastRunMs === undefined &&
@@ -4935,7 +5049,6 @@ function starterJobDefinitionMatches(
     name: job.name,
     prompt: job.prompt,
     agent: job.agent,
-    notifyStart: job.notifyStart,
     retryCount: job.retryCount,
     retryDelaySecs: job.retryDelaySecs,
     cron: job.cron,
@@ -5100,6 +5213,15 @@ const SCHEDULER_LEDGER_SCHEMA = `
   ${requestKeysTableSql('scheduler_request_keys')}
   CREATE INDEX IF NOT EXISTS scheduler_request_keys_job
     ON scheduler_request_keys(job_id);
+  CREATE TABLE IF NOT EXISTS scheduler_proposal_creates (
+    proposal_id TEXT PRIMARY KEY,
+    scope TEXT NOT NULL,
+    request_key TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    job_name TEXT NOT NULL,
+    job_id TEXT NOT NULL,
+    UNIQUE(scope, request_key)
+  );
   CREATE TABLE IF NOT EXISTS scheduler_starter_manual_intents (
     operation_id TEXT PRIMARY KEY,
     job_id TEXT NOT NULL,

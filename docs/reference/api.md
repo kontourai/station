@@ -1090,6 +1090,12 @@ is sent with the verified project folder; if that Station answers
 `working-directory-not-granted`, the caller gets a fixed message naming a Project
 or the grant.
 
+A stored-environment migration accepts the current `executionReview` with the
+binding selections. Confirm the local launch settings before submitting it.
+Station turns the server off and checks the bound environment before deleting
+the previous credential entries. The server stays off until a separate enable
+action.
+
 ## Flow gate evaluation
 
 `POST /api/projects/:slug/flow/runs/:runId/evaluate` returns Flow's committed
@@ -1220,6 +1226,23 @@ and whole-home transfer.
 
 `GET /api/orchestration/sessions/:threadId/automation-hold` returns
 `{ held }` for a Session the caller can read. Otherwise it returns 404.
+
+## Task remote delegations
+
+`GET /api/tasks/:taskId/remote-delegations` returns up to 20 recent attempts
+for the Task's lead conversation on a personal Station. The read requires
+the Remote delegation recovery preview, the current Station operator in
+person, and access to the Task and conversation. The response is private
+and uncached.
+
+Each attempt identifies the original runner and attempt ID and records
+`unknown`, `refused` or `accepted` evidence. An accepted entry includes the
+runner's Task and turn IDs and the bounded delivery text if the original
+turn's result is retained. For a prepared attempt with matching Git evidence,
+`evidence.workspaceRevision` contains `resourceId`, `scheme: 'git-commit'`,
+`value` (the full object ID), and `checkedAt`. `more` indicates older attempts
+were omitted.
+The read queries the coordinator's records and sends no request to the runner.
 
 ## A Task's worktree
 
@@ -2429,7 +2452,10 @@ POST /agents
 
 The [Agent routes](../../src-server/routes/agents/agents.ts) validate the body,
 persist the definition through AgentService, and queue runtime reconciliation.
-Creation can succeed with a non-blocking availability warning. Raising the
+An Agent can be created with empty instructions. New attachments must be
+permitted for the Agent and able to ask for approval. Station Control is
+reserved for its authorized delivery paths. Creation can succeed with a
+non-blocking availability warning. Raising the
 effective default approval posture to full access requires its separate authority.
 That includes creating an Agent which inherits a Station default of `never`,
 or clearing an Agent override so that it inherits that default. Updating an
@@ -2490,7 +2516,25 @@ processed.
 PUT /agents/:slug
 ```
 
-**Request Body**: Partial agent configuration (same structure as create)
+Send the agent fields being edited. A normal save cannot change the owning
+Project of an Agent with a Project-member audience. The editor submits the
+previous tool settings when it changes tools. If another write changes them
+first, the server refuses the stale update with HTTP `409`. Granting access to
+current and future tools requires confirmation for the reviewed server
+instance.
+
+When replacing `execution`, the current Agent editor sends the saved
+`execution.sharedTurns` as `editorSave.expectedSharedTurns`. An empty
+`editorSave` on that write means the editor saw no policy. The server checks
+the policy and, when present, its engine, provider and model selection under
+the Agent file lock. A mismatch returns HTTP `409` with `persisted: false`.
+Reload the Agent before editing again. Older hosts can reject the new
+intent with HTTP `400`. Retrying without it loses the comparison.
+
+Direct clients that omit `editorSave` retain the existing replacement
+semantics. A client that sends a partial `execution` object can remove
+fields it omits. This check protects against stale editor saves. The host
+still decides who may update an Agent.
 
 **Response**:
 ```jsonc
@@ -2897,6 +2941,11 @@ reads this catalog through [useAgentToolsQuery](../../packages/sdk/src/query-dom
 POST /agents/:slug/tools
 ```
 
+The attachment is checked against the Agent's engine and owning Project.
+Station Control is reserved and returns 403. Source-wide approval requires
+confirmation of the installed instance through the Agent editor save route.
+Detaching removes the source's saved approval rules and instance binding.
+
 **Request Body**:
 ```json
 {
@@ -3188,10 +3237,12 @@ POST /api/me/layouts/:layoutSlug/promote
 { "projectSlug": "project-slug" }
 ```
 
-The body names only the destination Project. This is a move: it preserves the
-Board's ID, slug, and creation time, publishes under the Project owner, then
-deletes the personal record. A missing Project returns 404, and a different
-layout already occupying that slug returns 409.
+The body names only the destination Project. The move keeps the Board's name,
+ID, and creation time. It uses the existing slug if available, or the first
+available numbered suffix, starting at `-2`. The response contains the
+published Project Layout and its actual slug. The personal record is deleted
+after publication. A missing Project returns 404. A concurrent change that
+prevents publication returns 409 and keeps the personal Board.
 
 Before publication, the service uses the same
 [layout admission](../../src-server/routes/projects/project-layout-admission.ts)
@@ -3205,10 +3256,11 @@ before destination authorization.
 
 Create-then-delete preserves the record if the process stops between writes,
 but can temporarily leave both copies. Repeating promotion recognizes the
-matching ID and equivalent admitted content at the destination before finishing
-the personal deletion. If either copy was edited, promotion returns 409 and
-retains both. A pending dashboard proposal also returns 409 until applied or
-dismissed. This recovery is not a transaction spanning both stores.
+matching ID and equivalent admitted content at the destination, including at
+an alternate slug, before finishing the personal deletion. If either copy was
+edited, promotion returns 409 and retains both. A pending dashboard proposal
+also returns 409 until applied or dismissed. This recovery is not a transaction
+spanning both stores.
 
 ### Custom appearance
 
@@ -6271,6 +6323,18 @@ unavailable installation omits both fields. When the manifest's command
 declarations failed validation, `commands` is empty and
 `commandsRejected: { reason }` says why; the plugin itself still loads.
 
+### Discover Plugin Operational Contributions
+
+`GET /api/plugins/operational-contributions` requires the Station operator
+acting as a person. A successful response has `success: true` and the
+`PluginOperationalContributionCatalog` fields `automationTriggers` and
+`standingAgentTemplates`. Each row identifies its owning `pluginId` and
+local declaration `id`. The route sends `Cache-Control: no-store` and checks
+current installation, validation, and digest-bound grants on each request.
+Grant data that cannot be read returns 503. With the preview off, the route
+returns 404 with `code: "feature_preview_disabled"`. Discovery carries no
+execution authority. See [operational source declarations](../guides/plugins.md#operational-source-declarations).
+
 ### Plugin Command Effects
 
 ```http
@@ -6844,6 +6908,68 @@ MCP subregistry carry `mcpServer` (auth mode, derived qualification and the
 reasons Add is refused); `mcpSources` lists each subregistry source's freshness,
 last error and refused entries ([design](../design/mcp-subregistry-curation.md)).
 
+### Review and Add a Tool Server
+
+`POST /api/integrations/reviewed` accepts a credential-free transport definition
+and creates the local installation off. A duplicate ID is a conflict. Local
+program choice needs command authority. Literal headers, credential-like
+arguments, and credential-bearing addresses are refused. The response includes
+the local installation identity and an opaque execution receipt.
+
+`POST /api/integrations/reviewed` may declare `secureArgumentNames` for
+references already in `args`. The server stays off. Send their values through
+`POST /api/integrations/:id/environment` before checking the saved launch.
+That route accepts `executionReview` and `values`. When Advanced Save also
+changes the program, include `launch: {command, args}` in the same request.
+An optional `removeKeys` array names stored variables to remove. The
+execution receipt must match the saved program before the change.
+
+Station expands secure `${NAME}` references once in the child's arguments at
+spawn. References can appear inside a value. Unbacked references pass through
+as typed where the argument contains no refused credential syntax. Stored
+arguments, receipts, reads and ordinary export hold the original reference.
+Expanded values appear on the program's command line while it runs. If a
+referenced secure field has no resolved value, the launch fails before the
+program starts. Station reads expansion values from the resolved tool server
+environment only.
+
+List and detail reads return `hiddenArgumentIndexes` when they replace an
+older literal credential or a non-string argument with the fixed marker.
+Other string arguments keep their original positions and values. Saved launch
+arguments must be strings. An unexpected classification error hides every
+argument, refuses writes that change the launch, and stops a local program
+before it starts. A portable export without secrets withholds the argument
+list when any entry is hidden. An unexpected classification error withholds arguments
+in either export mode.
+
+Installing or updating a Station plugin that bundles
+`integrations/<id>/integration.json` runs the same launch checks before
+publishing a new or changed command or argument list. Bundles can reference a
+secure field already on the server or declare the name in `requiredEnvNames`.
+An invalid launch refuses the publication and preserves the previous
+integration definitions.
+
+The server can still run a stored definition with an older literal credential.
+With command-choice authorization, send
+`moveArguments: [{index, name}]` and the current receipt to the environment
+route. Indexes are zero-based. Each named secure field receives the original
+argument under the definition lock and the argument is replaced with its
+reference. The definition turns off and returns a new execution receipt.
+Ordinary `PUT` with `removeSecretEnvKeys` also turns the server off.
+A launch-changing `PUT` confirms the change with `data: {enabled: false}`.
+
+Use the current receipt for `POST /api/integrations/:id/reconnect` or an
+explicit enable request. The receipt identifies the exact execution settings
+and installation. An explicit check may start a local program with Station's
+effective permissions while the server stays off. The response describes the
+probe outcome.
+
+`GET /api/registry/integrations/review?id=…&source=…` returns reviewed launch
+metadata and a revision receipt. `POST /api/registry/integrations/install-reviewed`
+checks `id`, `source` and `revision` against current catalogue metadata and
+publishes the definition off. It uses the provider’s metadata read. Checking,
+turning on and attaching to an Agent are separate actions.
+
 ### List Installed Integrations (Registry)
 
 `GET /api/registry/integrations/installed` is operator-only and returns the
@@ -6960,6 +7086,14 @@ effects. `__proto__` is rejected by the route's directory-name schema with its
 ordinary validation 400 envelope before the custom reserved-name code runs. The
 provider and SkillService retain their independent storage-name guards.
 
+Browse reads `GET /api/registry/skills/:id/content?review=1` with the
+source-qualified ID. This returns the original Markdown and its `digest`.
+Include that value as `reviewedMarkdownDigest` in the install request. The
+staged file must match it, and the exact catalogue and package revision must
+still resolve before publication. Station strips publisher-authored global
+offer and legacy Agent scope from staged packages. A later local edit can
+offer an enabled command to every Agent.
+
 An unsupported-format package raises a typed refusal at the GitHub acquisition
 owner before package bytes are written. Existing SkillService cleanup removes its
 transient stage; the API returns 400 with `code: "unsupported-skill-format"`, without
@@ -7061,6 +7195,19 @@ person-gated removal transaction. Pending runtime activation returns 202 with
 ---
 
 ## Scheduler
+
+Standing Agent routines use the built-in scheduler for run history. Manage
+them through `/api/orchestration/standing-agents/:id/routines`. Creation takes
+`name` and `prompt` with either `cron` in UTC or
+`eventTrigger: {kind: "inbound-webhook", tokenId}`. Signed webhook delivery
+uses the [existing inbound route](../guides/inbound-webhooks.md#wake-a-standing-agent-routine).
+
+The Standing Agent's `GET /:id/placement` leaf reports the assigned
+Station's status and the availability of routine management. The
+`GET /:id/channels` leaf lists eligible and retained Reach from channels.
+The operator binds or unbinds an exact `{kind, id}` on that leaf using
+`POST` or `DELETE`. These leaves require the Standing Agents preview and
+current access to the caller's own Standing Agent.
 
 The [scheduler routes](../../src-server/routes/operations/scheduler.ts) call
 [SchedulerService](../../src-server/services/scheduling/scheduler-service.ts),
@@ -7216,6 +7363,12 @@ A body with `displayName` and no `name` gets the first unused slug of
 `schedulerJobSlugCandidates` (the slug the name suggests, then `-2` up to
 `SCHEDULER_JOB_SLUG_ATTEMPTS`), checked against every job, including those
 the caller cannot list; when all are taken it is 409 `job_name_taken`.
+Send `enabled: false` to create a paused automation on the built-in
+scheduler. The provider advertises `create-paused` in
+`GET /scheduler/providers`. Other providers refuse paused creation with
+`scheduler_paused_create_unsupported` before storing a job. Automatic runs
+stay paused until enabled. **Run now** remains a separately authorized action.
+
 Hosts that support this advertise the
 `schedulerJobDisplayName` capability flag. Use either legacy
 `cron` or the `schedule` union, not both. Other schedule variants are
@@ -7235,7 +7388,7 @@ same person, for the same request, is answered with the first job
 (`replayed: true` in `data`) and stores no second one, so a client that lost the
 answer to a timeout may send it again. "The same request" is read as what the
 job will do: a field left out and the same field sent at its default
-(`notifyStart: false`, `retryCount: 0`, `retryDelaySecs: 0`,
+(`enabled: true`, `retryCount: 0`, `retryDelaySecs: 0`,
 `trustAllTools: false`) are one request, and the name and display name are
 compared trimmed. The same key with a different request is refused 409
 `code: "request_key_reused"` with `persisted: false`, and nothing is stored. The
@@ -7245,10 +7398,18 @@ returned by any read. It is removed when the job is deleted, by the route or by
 any older build that enforces foreign keys. A job made by an earlier build that
 stored its key inside the job's own data has that key moved into the table the
 first time this build opens the ledger, under a fingerprint that matches any
-request: that key answers its job whatever it is sent with, and creates no
-second one. A Station that does not know the field ignores it, so a client
+ordinary enabled request: that key answers its job and creates no
+second one. It cannot prove a proposal approval or a paused create. A Station that does not know the field ignores it, so a client
 sends a key again only when `GET /scheduler/providers` lists the
 `request-key-replay` capability.
+
+Exact approval of a chat proposal also supplies `proposalId`. Only a person
+who can act in the proposing conversation and the job’s destination can
+approve. An altered body must go through ordinary creation. The built-in
+provider advertises `proposal-approval-replay`. With that capability, the
+same person can replay the same approval with its request key. The approval
+receipt includes the actual job’s `name` and `jobId` and remains tied to it
+after deletion. A current access check applies before replay.
 
 A refusal this route makes before it stores anything carries
 `persisted: false`: `job_name_taken` (409), `request_key_reused` (409), and a
@@ -7705,6 +7866,12 @@ is observed at the request; CPU may come from the shared sampler cache and keeps
 its own sample time/age. Older hosts omit `resources`. A missing CPU probe still
 returns 503; unknown CPU load is never fabricated as zero. These observations
 do not grant execution authority or influence admission.
+
+With **Station Fleet** enabled, the personal Station operator can also receive
+`data.resources.storage` with `totalBytes` and `availableBytes` on the volume
+containing the Station home. Available space excludes blocks reserved from the
+Station process. A slow or failed probe omits the field. The response includes
+no directory name or per-Project quota.
 
 `data.workloads` reports workload enforcement state, configured budgets, active
 scopes, recent outcomes and available slice measurements. A recent outcome's
@@ -8232,8 +8399,12 @@ but a deployment account). Anything out of reach is `404` `session_not_found`.
   `turn-settled|idle`, `timeoutMs` is 1–50,000 (default 30,000), and
   `afterEventCursor` is allowed only with `turn-settled`. Its answer is
   `{sessionId, settled, timedOut, alreadyIdle?, state, openTurnId?,
-  settledTurn?, interruptedTurn?, eventCursor, superseded?,
-  currentSessionId?}`. `interruptedTurn` (`{turnId, sequence}`) names a turn a
+  settledTurn?, interruptedTurn?, waitingOnPerson?, eventCursor, superseded?,
+  currentSessionId?}`. `waitingOnPerson` (`{count, requests: [{requestId,
+  type?, title?}]}`, newest three, titles bounded) is present only while
+  `state` is `running` and the Session has unresolved approval or input
+  requests ([#6292](https://github.com/kontourai/station/issues/6292)): the
+  turn will not move until someone answers them. `interruptedTurn` (`{turnId, sequence}`) names a turn a
   restart-recovery abort closed, when that is the newest way a turn ended after
   the cursor. With no cursor (`idle`), it counts only while nothing is running.
   It ends a `turn-settled` wait with `settled: true` and no `settledTurn`,

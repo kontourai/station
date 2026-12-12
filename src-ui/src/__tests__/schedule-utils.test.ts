@@ -8,7 +8,7 @@ import {
   WEEKDAY_MORNING_CRON,
   weekdayMorningSchedule,
 } from '../components/scheduler/scheduleValue';
-import { scheduleSentence } from '../views/schedule/automationRow';
+import { scheduleSentence } from '../lib/scheduleSentence';
 import { getScheduleStarterTemplates } from '../views/schedule/utils';
 
 describe('schedule utils', () => {

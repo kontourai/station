@@ -40,8 +40,14 @@
   min-inline-size: var(--chat-header-hit);
   min-block-size: var(--chat-header-hit);
   padding: 0;
+  border: 0;
+  background: transparent;
   border-radius: var(--k-radius-sm);
   color: inherit;
+}
+
+.chat-workspace-header button:hover {
+  background: var(--k-panel-raised);
 }
 
 .chat-workspace-header button:focus-visible {
@@ -66,7 +72,7 @@
   display: flex;
   align-items: center;
   flex: 1 1 auto;
-  min-inline-size: 40%;
+  min-inline-size: 0;
   gap: var(--k-space-1);
 }
 
@@ -77,6 +83,7 @@
   justify-content: flex-start;
   gap: var(--k-space-1);
   min-inline-size: 0;
+  padding-inline: var(--k-space-1);
   font-weight: 600;
 }
 
@@ -109,45 +116,9 @@
   gap: var(--k-space-1);
 }
 
-.chat-workspace-header .chat-workspace-header__status {
-  flex-shrink: 0;
-  gap: var(--k-space-1);
-  padding-inline: var(--k-space-2);
-  border-radius: var(--st-radius-pill);
-  color: var(--k-text-muted);
-  background: var(--k-bg);
-}
-
-.chat-workspace-header__status[data-tone="active"],
-.chat-workspace-header__status[data-tone="positive"] {
-  color: var(--k-positive);
-}
-
-.chat-workspace-header__status[data-tone="caution"] {
-  color: var(--st-warning-ink);
-}
-
-.chat-workspace-header__status[data-tone="broken"] {
-  color: var(--st-danger-ink);
-}
-
-.chat-workspace-header__status-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
-}
-
 .chat-workspace-header .chat-workspace-header__changes {
   gap: var(--k-space-1);
   padding-inline: var(--k-space-2);
-  border: 1px solid var(--k-line);
-}
-
-.chat-workspace-header .chat-workspace-header__status[data-compact] {
-  padding-inline: 0;
-  border-color: transparent;
-  background: transparent;
 }
 
 /* The dock toggle's chevron points the way the dock will move — toward its
@@ -189,30 +160,14 @@
   min-width: 0;
 }
 
-.region-chrome:has(.chat-workspace-header) > .chat-dock__header-actions,
 .region-chrome:has(.chat-workspace-header) .chat-dock__title-spacer {
   display: none;
 }
 
-.region-chrome[data-chat-header-drag] {
-  cursor: grab;
-}
-
-.region-chrome[data-chat-header-drag]:active {
-  cursor: grabbing;
-}
-
-.dock-placement-targets[data-wide] .dock-placement-target--left,
-.dock-placement-targets[data-wide] .dock-placement-target--right {
-  width: 28vw;
-  height: calc(100dvh - 72px);
-  top: 56px;
-  transform: none;
-}
-
-.dock-placement-targets[data-wide] .dock-placement-target--bottom {
-  width: 39vw;
-  height: 40dvh;
+.region-chrome[data-preview-chat] .chat-dock__placement-grab {
+  display: inline-flex;
+  opacity: 1;
+  pointer-events: auto;
 }
 
 /* A subagent on screen: the breadcrumb (‹ Parent / Subagent) takes the

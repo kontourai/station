@@ -228,6 +228,7 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
         'chatDockAutoHide',
         'chatDockHeight',
         'chatDockWidth',
+        'chatInboxWidth',
 
         'diffStyle',
         'diffWrap',
@@ -235,6 +236,7 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
         'inboxStatus',
         'inboxOpen',
         'inboxSections',
+        'chatRowDetails',
         'chatDetailsCollapsed',
         'projectSidebarCollapsed',
         'projectSidebarWidth',
@@ -248,6 +250,7 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
         'chatShowReasoning',
         'chatShowToolDetails',
         'showEstimatedCosts',
+        'replySignature',
         'chatFontSize',
         'dockSlotPlacement',
         // station#1954:

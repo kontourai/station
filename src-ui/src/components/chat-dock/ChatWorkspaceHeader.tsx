@@ -1,6 +1,6 @@
 import {
+  type ReactNode,
   type RefObject,
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -9,7 +9,6 @@ import { createPortal } from 'react-dom';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import type { DockShellChrome } from '../../hooks/useDockShellChrome';
 import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
-import { regionLabel } from '../../regions/region-model';
 import { useRegionChromeSlots } from '../../workspace-panes/RegionChromeSlots';
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
 import { AutomationChatChip } from '../AutomationChatMarker';
@@ -39,6 +38,7 @@ import {
 } from '../icons/Glyph';
 import { useChildChatTrail } from './ChildChatNavigationContext';
 import type { ChatWorkspaceAction } from './chatHeaderActions';
+import { inboxToggleLabel } from './inbox-toggle-label';
 import { SideChatBackLink, type SideChatParentLink } from './SideChatBackLink';
 import './ChatWorkspaceHeader.css';
 
@@ -52,21 +52,25 @@ interface ChatWorkspaceHeaderProps {
   automationHeld?: boolean;
   isMobile: boolean;
   fullscreen: boolean;
-  paletteOpen: boolean;
-  paletteId: string;
   paletteAnchor: RefObject<HTMLDivElement | null>;
-  onSwitchChat: (opener: HTMLElement) => void;
-  onBack: () => void;
+  inbox?: {
+    column: boolean;
+    open: boolean;
+    needsYou: number;
+    working: number;
+    unread: number;
+    trigger: RefObject<HTMLButtonElement | null>;
+    onToggle: () => void;
+  };
   details?: {
-    status: { word: string; text: string; tone: string } | null;
     open: boolean;
     inline?: boolean;
-    controlsId?: string;
     trigger: RefObject<HTMLButtonElement | null>;
     onOpen: (trigger: HTMLElement) => void;
   };
   changes?: { count: number; open: boolean; onOpen: () => void };
   actions: readonly ChatWorkspaceAction[];
+  notice?: ReactNode;
 }
 
 const glyphs: Record<string, typeof InfoGlyph> = {
@@ -99,8 +103,10 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
   const header = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(Number.POSITIVE_INFINITY);
   const absorb =
-    !fullscreen && !isMobile ? slots?.regionMenu?.absorb : undefined;
-  useEffect(() => absorb?.(), [absorb]);
+    !fullscreen && !isMobile && slots?.leading
+      ? slots.regionMenu?.absorb
+      : undefined;
+  useLayoutEffect(() => absorb?.(), [absorb]);
   useLayoutEffect(() => {
     if (slots && !slots.leading && !fullscreen && !isMobile) return;
     const element = header.current;
@@ -122,35 +128,14 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
 
   const docked = !fullscreen && !isMobile;
   const canMaximize = (docked || isMobile) && chrome.canMaximize;
-  const maximizeFolded = width <= 480;
-  const compactStatus = width <= 400;
   const compactChanges = !isMobile && width <= 560;
-  const showChats = isMobile || width > 270;
   const MaximizeGlyph = chrome.isDockMaximized ? RestoreGlyph : ExpandGlyph;
   const maximizeLabel = chrome.isDockMaximized ? 'Restore size' : 'Maximize';
   const changeLabel = changes
     ? `${changes.count} ${changes.count === 1 ? 'file' : 'files'}`
     : undefined;
   const changesFolded = width <= (isMobile ? 360 : 330);
-  const folded: OverflowAction[] = isMobile
-    ? []
-    : [
-        {
-          key: 'chats',
-          label: 'Chats',
-          glyph: <InboxGlyph />,
-          haspopup: 'dialog',
-          expanded: props.paletteOpen,
-          onSelect: props.onSwitchChat,
-        },
-      ];
-  if (canMaximize && maximizeFolded)
-    folded.push({
-      key: 'maximize',
-      label: maximizeLabel,
-      glyph: <MaximizeGlyph />,
-      onSelect: chrome.toggleDockMaximize,
-    });
+  const folded: OverflowAction[] = [];
   if (changes && changesFolded)
     folded.push({
       key: 'folded-changes',
@@ -202,21 +187,6 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
         : thisChat;
     section.push(action.group === 'show' ? { ...row, toggle: true } : row);
   }
-  if (docked && chrome.availableDockSlotPlacements.length > 1) {
-    layout.unshift({
-      key: 'move-region',
-      label: 'Move to',
-      glyph: <SidebarGlyph />,
-      onSelect: () => {},
-      choices: chrome.availableDockSlotPlacements.map((placement) => ({
-        key: placement,
-        label: `Move to ${regionLabel(placement).toLowerCase()}`,
-        glyph: <SidebarGlyph data-placement={placement} />,
-        checked: placement === chrome.effectiveDockSlotPlacement,
-        onSelect: () => chrome.commitDockPlacement(placement),
-      })),
-    });
-  }
   layout.push(
     ...(
       slots?.regionMenu?.actions.filter((action) =>
@@ -242,9 +212,7 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
     header,
     slots,
     docked,
-    showMaximize: canMaximize && !maximizeFolded,
-    showChats,
-    compactStatus,
+    showMaximize: canMaximize,
     compactChanges,
     MaximizeGlyph,
     maximizeLabel,
@@ -255,17 +223,31 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
 }
 
 export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
-  const model = useChatHeaderModel(props);
   const coarse = useCoarsePointer();
-  const { isMobile, chrome } = props;
+  const { isMobile, chrome, inbox } = props;
   // A subagent on screen covers this chat. The bar names it as the parent's
   // child, with the way back, and drops the parent's own status and changes:
   // they describe the chat underneath, not the one being read. A phone swaps
   // to the dock's mobile header for the child, so this is the wider bar's.
   const trail = useChildChatTrail();
   const childTrail = isMobile ? null : trail;
-  const changes = childTrail ? undefined : props.changes;
-  const details = childTrail ? undefined : props.details;
+  const compactInboxOpen = Boolean(inbox && !inbox.column && inbox.open);
+  const changes = childTrail || compactInboxOpen ? undefined : props.changes;
+  const details = childTrail || compactInboxOpen ? undefined : props.details;
+  const model = useChatHeaderModel({ ...props, changes, details });
+  const inboxLabel =
+    inbox &&
+    (compactInboxOpen
+      ? 'Back to chat'
+      : isMobile
+        ? 'Back to Chats'
+        : inboxToggleLabel(
+            inbox.open,
+            inbox.needsYou,
+            inbox.working,
+            inbox.unread,
+          ));
+  const title = compactInboxOpen ? 'Chats' : props.title;
   const header = (
     <div
       ref={model.header}
@@ -274,31 +256,42 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       data-touch={isMobile || coarse || undefined}
       data-surface="chat-header"
       data-testid={isMobile ? 'chat-dock-mobile-header' : undefined}
-      onPointerDown={isMobile ? chrome.onHeaderDragPointerDown : undefined}
-      onClickCapture={isMobile ? chrome.onHeaderDragClickCapture : undefined}
+      onPointerDown={(event) => {
+        if (!event.currentTarget.contains(event.target as Node)) return;
+        if (
+          !isMobile &&
+          (props.fullscreen ||
+            (event.target instanceof Element &&
+              event.target.closest('button, a, [data-no-dock-drag]')))
+        )
+          return;
+        chrome.onHeaderDragPointerDown(event);
+      }}
+      onClickCapture={chrome.onHeaderDragClickCapture}
       data-dock-drag-surface=""
     >
-      {model.showChats && (
+      {inbox && (
         <button
+          ref={inbox.trigger}
           type="button"
-          className="chat-workspace-header__chats"
-          aria-label={isMobile ? 'Back to Chats' : 'Chats'}
-          aria-haspopup={isMobile ? undefined : 'dialog'}
-          aria-expanded={isMobile ? undefined : props.paletteOpen}
-          aria-controls={
-            isMobile || !props.paletteOpen ? undefined : props.paletteId
-          }
+          className="chat-workspace-header__chats chat-dock__inbox-toggle"
+          aria-label={inboxLabel}
+          title={inboxLabel}
+          aria-expanded={inbox.open}
+          data-unread={!inbox.open && inbox.unread > 0 ? '' : undefined}
           data-reveal-chat=""
-          onClick={
-            isMobile
-              ? props.onBack
-              : (event) => props.onSwitchChat(event.currentTarget)
-          }
+          data-working-chat-origin=""
+          onClick={inbox.onToggle}
         >
-          {isMobile ? <ArrowLeftGlyph /> : <SidebarGlyph />}
+          {isMobile || compactInboxOpen ? <ArrowLeftGlyph /> : <SidebarGlyph />}
+          {!inbox.open && inbox.working > 0 && (
+            <span className="chat-dock__inbox-working" aria-hidden="true">
+              {inbox.working}
+            </span>
+          )}
         </button>
       )}
-      {props.parentChat && (
+      {props.parentChat && !compactInboxOpen && (
         <div className="chat-workspace-header__leading">
           <SideChatBackLink parent={props.parentChat} />
         </div>
@@ -307,55 +300,17 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
         className="chat-workspace-header__title-zone"
         ref={props.paletteAnchor}
       >
-        {childTrail ? (
+        {childTrail && !compactInboxOpen ? (
           <div className="chat-workspace-header__child">{childTrail}</div>
         ) : (
-          <button
-            type="button"
-            className="chat-workspace-header__title"
-            aria-label={`Switch chat: ${props.title}`}
-            aria-haspopup="dialog"
-            aria-expanded={props.paletteOpen}
-            aria-controls={props.paletteOpen ? props.paletteId : undefined}
-            data-working-chat-origin=""
-            data-reveal-chat=""
-            onClick={(event) => props.onSwitchChat(event.currentTarget)}
-          >
-            <span>{props.title}</span>
-            {(isMobile || props.showMeta) && props.meta && (
-              <small>{props.meta}</small>
-            )}
-            {!isMobile && <ArrowDownGlyph />}
-          </button>
+          <div className="chat-workspace-header__title">
+            <span title={title}>{title}</span>
+            {!compactInboxOpen &&
+              (isMobile || props.showMeta) &&
+              props.meta && <small>{props.meta}</small>}
+          </div>
         )}
         {props.automationHeld && <AutomationChatChip />}
-        {details && (
-          <button
-            ref={details.trigger}
-            type="button"
-            className="chat-workspace-header__status"
-            data-compact={isMobile || model.compactStatus || undefined}
-            data-tone={details.status?.tone}
-            aria-label={
-              details.status ? `Details: ${details.status.text}` : 'Details'
-            }
-            aria-expanded={details.open}
-            aria-controls={details.controlsId}
-            aria-haspopup={details.inline ? undefined : 'dialog'}
-            title={
-              details.status ? `This chat: ${details.status.text}` : 'This chat'
-            }
-            onClick={(event) => details.onOpen(event.currentTarget)}
-          >
-            <span
-              className="chat-workspace-header__status-dot"
-              aria-hidden="true"
-            />
-            {!isMobile && !model.compactStatus && (
-              <span>{details.status?.word ?? 'Details'}</span>
-            )}
-          </button>
-        )}
       </div>
       <div className="chat-workspace-header__actions">
         {changes && !model.changesFolded && (
@@ -373,14 +328,17 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
             </span>
           </button>
         )}
-        <ActionOverflowMenu
-          label="More"
-          actions={model.rows}
-          presentation={isMobile ? 'sheet' : 'menu'}
-          sheetTitle={props.title}
-          showIndicators
-          triggerClassName="chat-workspace-header__more"
-        />
+        {!compactInboxOpen && (
+          <ActionOverflowMenu
+            label="More"
+            actions={model.rows}
+            presentation={isMobile ? 'sheet' : 'menu'}
+            sheetTitle={title}
+            showIndicators
+            triggerRef={details?.trigger}
+            triggerClassName="chat-workspace-header__more"
+          />
+        )}
         {model.showMaximize && (
           <button
             type="button"
@@ -412,9 +370,14 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       </div>
     </div>
   );
-  if (model.docked && model.slots)
-    return model.slots.leading
-      ? createPortal(header, model.slots.leading)
-      : null;
-  return header;
+  const inlineHeader =
+    model.docked && model.slots
+      ? model.slots.leading && createPortal(header, model.slots.leading)
+      : header;
+  return (
+    <>
+      {inlineHeader}
+      {props.notice}
+    </>
+  );
 }

@@ -300,6 +300,70 @@ accepting their timings. Missing data or a failed request fails the scenario;
 there are no pass/fail latency thresholds. This measures server HTTP reads,
 not browser rendering or engine invocation.
 
+For a populated home, run `npm run perf:server-scenario -- --busy` (#6305).
+It adds 500 completed turns to each of 120 other sessions. The seed verifies
+251,000 events across the same 1,000 sessions, including each session start.
+In `fixture`, `events` counts the primary history and `totalEvents` covers the home.
+After the usual phases, `concurrentReads` runs 120 rounds. Each starts a
+20-turn window for the next populated session and a public handshake, adding
+a session list read every tenth round starting with the first. A round waits
+for all its responses. The runner checks the latest completed turn and the
+handshake contract and Station identity. A failure invalidates the run.
+
+Compare `readCounters.beforeIdle` with `afterIdle` and `beforeConcurrent` with
+`afterConcurrent`. Subtract the earlier totals for each purpose to find reads,
+thread-scoped reads, build time, refolded and reused projections, and refreshed
+and reused counts. A missing purpose has had no reads. Maximums are cumulative.
+The samples use the serving worker’s diagnostics outside the timed phases.
+Only numeric read counters enter the receipt. `seedMs` times the fixture writer,
+which groups text events in batches of up to 200 and writes attachments separately.
+
+Read `concurrentReads.handshakeMs` for the sample count, nearest-rank p50 and
+p99, and maximum round-trip time. The phase's `latencyMs` covers the entire
+batch. Client JSON parsing and scheduling can affect those observations.
+Compare them with the serving process's event-loop delay.
+
+The `streaming` phase repeats those requests while a separate EventStore
+connection commits one text delta per round to the primary session. Each round
+waits for its write. The final HTTP window must contain the start, all 120
+deltas in order and the completion. Compare `afterConcurrent` with
+`afterStreaming` for the read costs as the history grows. This controlled
+writer exercises SQLite and serving-worker freshness. Live engine dispatch,
+event delivery to subscribers and browser interactions need separate evidence.
+
+For each phase, `eventLoopDelayMs.stallsOverOneSecond` counts gaps longer than
+one second between 10 ms probe ticks, including the gap to sampling.
+`stallsPerHour` is null until that phase has an hour of observations. For a
+completed phase at or above an hour, the runner divides the count by the
+actual observed hours (`elapsedMs / 3600000`).
+
+To observe an hour of concurrent streaming, use a quiet host.
+
+```sh
+npm run perf:server-scenario -- --busy --stream-seconds=3600
+```
+
+Add `--idle-seconds=3600` for a full idle hour on the same fixture before the
+read and streaming phases. Each flag accepts 1–3600 whole seconds. Without
+these flags idle lasts 60 seconds and streaming ends after the original batch.
+
+`--stream-seconds` requires `--busy` and adds `phases.sustainedStreaming`.
+The [runner](../../scripts/bench/server-scenario-sustained.mjs) uses one
+continuous serving-worker probe across successive 120-round batches. Each
+batch starts a new writer and a distinct turn. It checks every committed
+delta through the HTTP window before accepting the batch, finishing the
+last batch even if it crosses the requested duration. The observation includes
+writer setup, final reads and probe settlement. Existing request, probe and
+writer deadlines still apply. Compare the pooled `handshakeMs.p99` with the
+target below 1,000 ms (#5739). For each purpose, subtract `afterStreaming`
+from `afterSustained` and divide the read delta by elapsed seconds to get
+reads per second. Compare reuse and refresh deltas over the same interval.
+
+Check `outcome` first. A failed request or incomplete batch fails the run.
+`sustained` records the requested duration, the last verified `observedMs`,
+`completedBatches` and any `pendingBatch`. Retain failed receipts and report
+missing time separately. Only completed runs supply qualification evidence.
+
 Receipts and bounded server logs land under
 `.kontourai/server-scenario/<exact-source-SHA>/<run-id>/`. A receipt records the
 source SHA, harness identity and server bundle digest, hardware/Node/load,
@@ -596,6 +660,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`ecosystem-packaging.yml`](../../.github/workflows/ecosystem-packaging.yml) | Ecosystem packaging dry-run | **PR: Ecosystem packaging** | reused by `Delivery validation`; manual dispatch. |
 | [`fresh-home-walkthrough.yml`](../../.github/workflows/fresh-home-walkthrough.yml) | Fresh-home walkthrough | **Nightly: Fresh-home walkthrough** | UTC schedule: `0 10 * * *`; manual dispatch. |
 | [`full-regression.yml`](../../.github/workflows/full-regression.yml) | Hosted full regression | **Main: Full qualification** | reused by `Main: Publish packages`, `Main: Qualification`, `PR: CI`, `Release: Publish`, `Release: Stage`. |
+| [`first-paint-aa.yml`](../../.github/workflows/first-paint-aa.yml) | Cold Home first-paint qualification | **Cold Home first-paint A/A** | Manual dispatch against a pinned main SHA. Ten independent hosted A/A comparisons. |
 | [`gallery-pr-check.yml`](../../.github/workflows/gallery-pr-check.yml) | Gallery PR check | **PR: Gallery** | PR events, capturing the head merged into the current base (capture skipped for drafts and the release PR); merge queue (capture skipped). |
 | [`install-smoke.yml`](../../.github/workflows/install-smoke.yml) | Portable Install Smoke | **PR: Install smoke** | reused by `Delivery validation`; manual dispatch. |
 | [`interactive-workspace-performance.yml`](../../.github/workflows/interactive-workspace-performance.yml) | Interactive Workspace Performance | **Tool: Interactive workspace performance** | manual dispatch. |
@@ -1272,16 +1337,21 @@ ceilings in [`source-size-baseline.json`](../../scripts/source-size-baseline.jso
   to a file at its ceiling, remove or extract at least as many lines. An
   extraction into newly written code still uses the default ceilings.
   The gate compares proposed ceilings with the common ancestor of the branch
-  and `origin/main` once that ancestor has enforcement enabled. A
-  `Baseline` row flags a proposed ceiling above what the ancestor permits.
+  and `origin/main` once that ancestor has enforcement enabled. A branch
+  must keep enforcement enabled and merge `origin/main` if it predates the
+  switch. A `Baseline` row identifies the setting or ceiling to fix in
+  the baseline JSON.
   If the log says the comparison was skipped, fetch `origin/main` and
   enough history to resolve the common ancestor.
 
 Stage file renames and moved code so Git and the scanner can see their new
-paths. A Git-detected rename carries the file ceiling over, and a uniquely
-identified function can carry its ceiling to another file when its old
-definition is removed. Run the update command to record the new paths. In
-enforced mode those moves inherit the previous ceilings.
+paths. A Git-detected rename carries the file ceiling over. When a recorded
+function disappears from its original scope, a unique same-scope match above
+700 lines can inherit its ceiling. A newly added file can use its largest
+transferred function ceiling if that exceeds 1,000 lines. The whole file,
+including imports and other code, must fit within that ceiling. The source
+file gives up the transferred lines, down to the 1,000-line default. Run
+the update command to record the new paths and measured sizes.
 
 The owner enables enforcement in a follow-up PR when the queue is ready.
 Merge current `origin/main`, run the update command while still in advisory
@@ -3683,8 +3753,9 @@ Each allocated slice runs inside its twenty-minute completion budget and
 writes a receipt (an empty slice passes explicitly with an `empty`
 receipt); `fast-checks-statics` runs `ci:fast` with
 `STATION_CI_FAST_SCOPE=statics` plus the browser smoke, performance smoke and
-UI bundle budget, enforced by the fresh browser startup build rather than a
-second standalone UI build. `fast-checks` requires successful plan/statics jobs.
+entry CSS budget, enforced by the fresh browser startup build. The separate
+[Cold Home first paint](development.md#cold-home-first-paint) job measures
+pre-paint JavaScript on the exact merge-group pair. `fast-checks` requires successful plan/statics jobs.
 The `aggregate` command independently validates empty-plan omission or proves
 that each allocated shard ran its exact slice. Each nonempty resource group also
 compares Vitest’s reported file identities with its planned files; missing,

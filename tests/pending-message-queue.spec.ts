@@ -83,11 +83,23 @@ const test = testWithReadyEngine.extend<{ activeQueue: QueueProbe }>({
         execution: { agentConnectionId: readyEngine.id },
       });
       await waitForSeededAgent(authenticatedRequest, slug);
-      await page.goto(`/agents/${slug}`);
-      await page
-        .locator('.agent-inline-editor')
-        .getByRole('button', { name: 'Chat', exact: true })
-        .click();
+      // Startup of the live stream can refresh the draft's connection reads.
+      // Wait for the browser to connect before using Start.
+      await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            response.ok() &&
+            response.request().method() === 'GET' &&
+            new URL(response.url()).pathname === '/api/orchestration/events',
+        ),
+        (async () => {
+          await page.goto(`/agents/${slug}`);
+          await page
+            .locator('.agent-inline-editor')
+            .getByRole('button', { name: 'Chat', exact: true })
+            .click();
+        })(),
+      ]);
       const draft = page
         .getByRole('region', { name: 'New chat', exact: true })
         .getByRole('form', { name: 'Start work', exact: true });
@@ -100,7 +112,9 @@ const test = testWithReadyEngine.extend<{ activeQueue: QueueProbe }>({
           exact: true,
         })
         .fill(openingPrompt);
-      await draft.getByRole('button', { name: 'Start', exact: true }).click();
+      const start = draft.getByRole('button', { name: 'Start', exact: true });
+      await expect(start).toBeEnabled();
+      await start.click();
       const composer = page
         .getByRole('group', { name: 'Message composer', exact: true })
         .getByRole('textbox');

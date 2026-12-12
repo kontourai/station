@@ -179,7 +179,7 @@ interface WorkState {
   hideSupported: boolean;
   /** Hidden third-party Session thread id to when it was hidden. */
   hidden: Readonly<Record<string, string>>;
-  query: { isError: boolean; refetch(): unknown };
+  query: { isError: boolean; dataUpdatedAt?: number; refetch(): unknown };
   change: {
     isPending: boolean;
     mutate(input: { conversationId: string; settled: boolean }): void;

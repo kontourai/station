@@ -250,32 +250,34 @@ test.describe('compatibility-aware reconnect', () => {
 
     state.healthy = true;
     state.bootId = 'boot-2';
-    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await test.step('Daily · Reconnect to verified new boot', async () => {
+      await page.evaluate(() => window.dispatchEvent(new Event('online')));
 
-    // Connected again: the name alone, with no state word before "Station
-    // menu". Every chip state ends in "Station menu", so only the whole name
-    // says the Station recovered.
-    await expect(
-      page.getByRole('button', { name: STATION_CHIP_CONNECTED_NAME }),
-    ).toBeVisible();
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const profiles = JSON.parse(
-            localStorage.getItem('station-connect-connections') ?? '[]',
-          ) as Array<{ lastBootId?: string }>;
-          return profiles[0]?.lastBootId;
-        }),
-      )
-      .toBe('boot-2');
-    // Recovered in place: the same document, not a reload.
-    expect(
-      await page.evaluate(
-        () =>
-          (window as typeof window & { __reconnectSentinel?: true })
-            .__reconnectSentinel,
-      ),
-    ).toBe(true);
+      // Connected again: the name alone, with no state word before "Station
+      // menu". Every chip state ends in "Station menu", so only the whole name
+      // says the Station recovered.
+      await expect(
+        page.getByRole('button', { name: STATION_CHIP_CONNECTED_NAME }),
+      ).toBeVisible();
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const profiles = JSON.parse(
+              localStorage.getItem('station-connect-connections') ?? '[]',
+            ) as Array<{ lastBootId?: string }>;
+            return profiles[0]?.lastBootId;
+          }),
+        )
+        .toBe('boot-2');
+      // Recovered in place: the same document, not a reload.
+      expect(
+        await page.evaluate(
+          () =>
+            (window as typeof window & { __reconnectSentinel?: true })
+              .__reconnectSentinel,
+        ),
+      ).toBe(true);
+    });
   });
 
   test('keeps the toolbar chip and its Retry usable on a phone viewport', async ({

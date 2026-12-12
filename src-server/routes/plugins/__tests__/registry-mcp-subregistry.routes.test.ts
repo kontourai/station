@@ -1,8 +1,15 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
+import { argumentRuleRepresentatives } from '../../../../packages/contracts/src/__tests__/tool-server-arguments.fixture.js';
 import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
+import {
+  clearAll,
+  registerIntegrationRegistryProvider,
+} from '../../../providers/registries/registry.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { readIntegrationOrigin } from '../../../services/plugins/integration-origin.js';
 import { createRegistryRoutes } from '../registry.js';
@@ -120,4 +127,91 @@ describe('Registry routes over the curated MCP subregistry', () => {
       version: '1.0.2',
     });
   });
+});
+
+test('reviewed catalogue Add refuses a changed or blocked source and publishes once, turned off', async () => {
+  const { app, configLoader, home } = setup();
+  const id = 'fixture-catalogue-tool';
+  const source = 'fixture-marketplace';
+  const installer = vi.fn();
+  let args = ['fixture-v1'];
+  let unavailable = false;
+  let blocked = false;
+  registerIntegrationRegistryProvider({
+    registryKey: source,
+    listAvailable: async () =>
+      unavailable
+        ? []
+        : [
+            {
+              id,
+              installed: false,
+              mcpServer: {
+                name: 'test.example/catalogue-tool',
+                schema: 'fixture-schema',
+                version: '1.0.0',
+                authMode: 'none',
+                unavailable: [],
+                qualification: { state: blocked ? 'blocked' : 'qualified' },
+              },
+            },
+          ],
+    listInstalled: async () => [],
+    install: installer,
+    uninstall: vi.fn(),
+    getToolDef: async (requested) =>
+      requested === id
+        ? { id, kind: 'mcp', command: 'fixture-program', args, enabled: true }
+        : null,
+    sync: vi.fn(),
+  });
+  const review = () =>
+    app.request(`/integrations/review?id=${id}&source=${source}`);
+  const add = (revision: string) =>
+    app.request('/integrations/install-reviewed', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, source, revision, enabled: true }),
+    });
+  try {
+    const first = await review();
+    expect(first.status, await first.clone().text()).toBe(200);
+    const initialRevision = (await json(first)).data.revision;
+    args = ['fixture-v2'];
+    expect((await add(initialRevision)).status).toBe(409);
+    expect(configLoader.saveIntegration).not.toHaveBeenCalled();
+    unavailable = true;
+    expect((await review()).status).toBe(409);
+    expect((await add(initialRevision)).status).toBe(409);
+    expect(configLoader.saveIntegration).not.toHaveBeenCalled();
+
+    unavailable = false;
+    const availableRevision = (await json(await review())).data.revision;
+    blocked = true;
+    expect((await review()).status).toBe(409);
+    expect((await add(availableRevision)).status).toBe(409);
+    expect(configLoader.saveIntegration).not.toHaveBeenCalled();
+
+    blocked = false;
+    const freshRevision = (await json(await review())).data.revision;
+    expect((await add(freshRevision)).status).toBe(201);
+    expect((await add(freshRevision)).status).toBe(409);
+    expect(await configLoader.loadIntegration(id)).toMatchObject({
+      args: ['fixture-v2'],
+      enabled: false,
+      executionReviewRequired: true,
+    });
+    const file = join(home, 'integrations', id, 'integration.json');
+    const original = await readFile(file);
+    for (const row of argumentRuleRepresentatives) {
+      args = row.args;
+      const response = await add(freshRevision);
+      expect(response.status, row.rule).toBe(400);
+      expect(await response.text()).not.toContain(row.sentinel);
+      expect(await readFile(file)).toEqual(original);
+    }
+    expect(installer).not.toHaveBeenCalled();
+  } finally {
+    clearAll();
+  }
 });

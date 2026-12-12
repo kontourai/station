@@ -21,6 +21,7 @@ export {
   useProjectS3ProfilesQuery,
   useProjectS3SourcesQuery,
 } from './query-domains/projectS3Sources';
+export { useTaskRemoteDelegationsQuery } from './query-domains/taskRemoteDelegations';
 export {
   fetchTaskWriteBack,
   type TaskWriteBackEntry,
@@ -184,6 +185,8 @@ export {
   type LayoutRegistryActionInput,
   materializeKitProjectLayout,
   type RegistryCatalogTab,
+  useAddReviewedRegistryToolServerMutation,
+  useAddReviewedToolServerMutation,
   useApplyIntegrationToolsMutation,
   useDecideIntegrationTrustReviewMutation,
   useDeleteIntegrationMutation,
@@ -205,9 +208,12 @@ export {
   useRegistryLayoutActionMutation,
   useRegistrySkillActionMutation,
   useRegistrySkillContentQuery,
+  useRegistrySkillReviewQuery,
   useRegistrySourceActionMutation,
   useRegistrySourcesQuery,
+  useReviewedRegistryToolServerQuery,
   useSaveIntegrationMutation,
+  useSaveToolServerEnvironmentMutation,
   useSetIntegrationEnabledMutation,
   useSetIntegrationRenderPermissionMutation,
   useStartIntegrationOAuthMutation,

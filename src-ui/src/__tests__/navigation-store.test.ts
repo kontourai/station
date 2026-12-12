@@ -1177,7 +1177,7 @@ describe('the Customize page by address', () => {
   const ITEMS = [
     ['/customize', { type: 'customize' }],
     ['/agents', { type: 'agents' }],
-    ['/guidance?tab=skills', { type: 'guidance', tab: 'skills' }],
+    ['/skills', { type: 'guidance', tab: 'skills' }],
     ['/customize/engines', { type: 'connections-engines' }],
     ['/customize/providers', { type: 'connections-models' }],
     ['/customize/tools', { type: 'connections-tools' }],

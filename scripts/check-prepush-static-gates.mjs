@@ -149,6 +149,7 @@ const STATIC_GATE_INPUT_FILES = Object.freeze([
   'package.json',
   'pnpm-lock.yaml',
   'docs/architecture/module-map.md',
+  'docs/glossary.md',
   'biome.json',
   'src-desktop/tauri.conf.json',
 ]);

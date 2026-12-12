@@ -506,6 +506,9 @@ export function conversationAutomationsFrom(
     )
     .map((job) => ({
       name: job.name,
+      ...(job.unattendedPrincipal
+        ? { jobId: job.unattendedPrincipal.jobId }
+        : {}),
       enabled: job.enabled,
       ...(job.nextRun ? { nextRun: job.nextRun } : {}),
       ...(job.lastRun ? { lastRun: job.lastRun } : {}),

@@ -46,10 +46,10 @@ function setup({
   if (includeOtherStation)
     store.add('Other Station', 'https://other.station.example.test');
   store.setActive(current.id);
-  render(
+  const mounted = render(
     <ConnectionsProvider store={store}>
       <ConnectionManagerModalContent
-        onClose={vi.fn()}
+        onClose={() => mounted.unmount()}
         checkHealth={vi.fn(async () => false)}
         allowManualCredentials={allowManualCredentials}
         hostAppName={hostAppName}
@@ -167,6 +167,52 @@ describe('Connection Manager paired devices', () => {
       screen.getByRole('heading', { name: 'Devices with access' }),
     ).toBeTruthy();
     await screen.findByText(/No devices are paired with this Station yet/);
+  });
+
+  it('closes a directly opened pairing dialog after approving a device and pressing Done', async () => {
+    const pending = {
+      requestId: 'phone-request',
+      offerId: 'phone-offer',
+      deviceName: 'Casey phone',
+      scope: 'orchestration:read',
+      createdAt: Date.now(),
+      expiresAt: Date.now() + 60_000,
+      source: 'same-origin',
+      status: 'pending',
+    };
+    let approved = false;
+    const authenticatedRequest: typeof fetch = vi.fn(async (input) => {
+      switch (new URL(String(input)).pathname) {
+        case '/api/pairing/requests':
+          return Response.json({
+            requests: [
+              { ...pending, status: approved ? 'confirmed' : 'pending' },
+            ],
+          });
+        case '/api/pairing/requests/phone-request/confirm':
+          approved = true;
+          return Response.json({ ...pending, status: 'confirmed' });
+        case '/api/pairing/devices':
+          return Response.json({ devices: [] });
+        default:
+          return new Response(null, { status: 404 });
+      }
+    });
+    setup({ initialPanel: 'pair-host', authenticatedRequest });
+
+    fireEvent.change(
+      await screen.findByRole('textbox', {
+        name: 'Number shown on the device',
+      }),
+      {
+        target: { value: '123456' },
+      },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    await screen.findByText('Approved — waiting for device');
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('threads the native credential policy to paired-device management', async () => {

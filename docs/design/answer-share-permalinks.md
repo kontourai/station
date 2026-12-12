@@ -209,7 +209,8 @@ Two further re-authorizations happen on the same read:
   `readSessionMessages`), so a share can never outlive the sharer's own standing
   on the session.
 - **Most observed value slots pass through unchanged.** Engine, model, tool
-  summary and usage facts form the shared receipt. `contextInjection` is an
+  summary and usage facts form the shared receipt. The reply signature’s cost
+  and duration stay on the operator-side transcript. `contextInjection` is an
   exception: an observed record names internal source filenames, so the share
   projection replaces it with `restricted-for-this-viewer`. An absent field
   stays absent and an already-unavailable field keeps its reason.

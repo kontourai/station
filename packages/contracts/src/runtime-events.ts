@@ -6,6 +6,7 @@ import type { ClientOrigin } from './client-origin.js';
 import type { CoordinatorForegroundTurnContext } from './coordinator.js';
 import type { CustomAppearanceProposalReference } from './custom-appearance.js';
 import type { HtmlReplyReference } from './html-reply.js';
+import type { AllowedApprovalDecision } from './input-request.js';
 import type { PrincipalRef } from './principal.js';
 import {
   type ApprovalMode,
@@ -869,6 +870,13 @@ export interface ToolCompletedEvent extends CanonicalRuntimeEventBase {
   /** Exact appearance proposal identity retained before output excerpts or spill. */
   appearanceProposal?: CustomAppearanceProposalReference;
   method: 'tool.completed';
+  /** Station authors this for confirmed automatic delegation results. */
+  stationDelivery?: {
+    sessionId: string;
+    requestKey: string;
+    text: string;
+    recipientAnchor?: false;
+  };
   /** Station stamps this from an already-open tool definition, never from result metadata. */
   mcpAppResourceUri?: string;
   itemId: string;
@@ -983,6 +991,10 @@ export interface ToolCompletedEvent extends CanonicalRuntimeEventBase {
  * that turn is aborted (`@kontourai/station-shared/request-settlement`).
  */
 export interface RequestOpenedEvent extends CanonicalRuntimeEventBase {
+  /** Host-authored choices. Absent on older peers means unavailable. */
+  allowedDecisions?: AllowedApprovalDecision[];
+  /** Set by Station's own log reader. Adapter events cannot set this. */
+  approvalOrigin?: 'server-log';
   method: 'request.opened';
   requestId: string;
   /** False for an asynchronous question; absent retains blocking behavior. */
@@ -1792,5 +1804,9 @@ export type ProviderRuntimeErrorBody = Omit<
 >;
 
 export type ProviderRuntimeEvent =
-  | Exclude<CanonicalRuntimeEvent, RuntimeErrorEvent | ContentHostImagesEvent>
+  | Exclude<
+      CanonicalRuntimeEvent,
+      RuntimeErrorEvent | ContentHostImagesEvent | ToolCompletedEvent
+    >
+  | Omit<ToolCompletedEvent, 'stationDelivery'>
   | ProviderRuntimeErrorEvent;

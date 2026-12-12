@@ -1,10 +1,12 @@
 # UI scope
 
-Read [the module map](../docs/architecture/module-map.md) and the relevant design document before changing a surface. Keep UI state and navigation contract-driven; use canonical state primitives and the unsaved-changes guard where a view owns dirty state. Do not introduce a product claim the backing runtime cannot prove.
+Before changing a surface, read the [module map](../docs/architecture/module-map.md) and relevant design. Use contract fields for UI state and canonical navigation and state primitives. Guard dirty views and make only claims the runtime can prove.
 
-Use React Query for remote data fetching through the existing SDK query hooks; do not add bespoke fetch lifecycle state. Before deriving a count, status, eligibility rule or label, reuse its contract field or shared selector, and name any filtered or actionable subset explicitly. Project layout navigation must flow through canonical `setLayout`; a Project entry without a layout uses canonical `setProject`. Do not mutate local routes to bypass either seam. `useUnsavedGuard` registers dirty state with the navigation store: call canonical `navigate` directly for route changes, and reserve its explicit `guard` callback for local state changes. Wrapping a registered route in that same guard asks twice and can lose the pending action.
+Fetch remote data through existing React Query SDK hooks. Reuse contract fields or shared selectors for counts, status, eligibility and labels, and name filtered or actionable subsets. Use canonical `setLayout` for layout navigation and `setProject` for Project entries without a layout. `useUnsavedGuard` registers dirty state with the navigation store. Call canonical `navigate` for route changes and reserve `guard` for local state changes. Guarding a registered route twice can lose the pending action.
 
 Cover changed user-visible behavior at the narrowest appropriate layer.
+For cold Home loading changes before composer paint, pass the merge queue's [Cold Home first paint](../docs/guides/development.md#cold-home-first-paint) check. Measure with `npm run ui:first-paint`.
+Entry JS size is a report. Follow the guide's owner-approved path for an intended increase.
 
 ## Conversation boundaries
 
@@ -33,7 +35,7 @@ structural rules: keep real consumer/action and two-Station isolation tests.
 The syntax/file baseline may only shrink with `--update`; never add an exception
 for a new surface or move inherited debt to another filename.
 
-For performance and test cleanup, use the [journey profiling and mutation route](../docs/guides/testing.md#fixture-fidelity-and-test-effectiveness). Measure mounted behavior before memoizing or caching. Use canonical identity keys, bounded collections and batched I/O. Preserve snapshot authority and freshness. DOM/source-string assertions cannot prove CSS layout, hit testing or writability.
+For performance and test cleanup, use [journey profiling and mutation](../docs/guides/testing.md#fixture-fidelity-and-test-effectiveness). Measure mounted behavior before memoizing or caching. Use canonical identity keys, bounded collections and batched I/O. Preserve snapshot authority and freshness. Use browser evidence for CSS layout, hit testing and writability.
 
 Reuse `.choice-trigger`, `.choice-caret` and `ArrowDownGlyph` for compact pickers. Keep picker behavior in its owner. `ResponsiveDialogSurface` supplies behavior and geometry. Consumers own overlay, background and foreground styles. Preserve visible keyboard focus and 44px mobile targets. Check every affected caller at narrow widths and in both themes.
 
@@ -68,7 +70,7 @@ Applies to `src-ui`, `packages/basis-pane` and `packages/board-pane`.
 | Disclosure | `DisclosureToggle` for a folded list section | No published primitive; a native `button` with `aria-expanded` |
 | Key/value, table | No primitive; semantic `dl`/`table` with `--k-*` tokens | Same |
 
-`ui-css-slop:ratchet` caps literal spacing, uppercase, letter spacing, small `em` sizes and CSS chip roots. `lint:component-style` caps literal alerts outside state owners. Use `ReadFailure` or `ErrorState`.
+`ui-css-slop:ratchet` caps literal spacing, uppercase, tracking, reduced type sizes and chip roots. `lint:component-style` caps alert roles outside state owners, including in Connect. Use `ReadFailure` or `ErrorState`.
 
 Layout, touch targets and dialogs: [responsive UI](../docs/guides/responsive-ui.md). Data ownership, tones and styling: [frontend patterns](../docs/patterns/frontend.md).
 

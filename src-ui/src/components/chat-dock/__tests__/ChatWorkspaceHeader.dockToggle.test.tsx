@@ -30,11 +30,16 @@ function renderHeader(
       title="A chat"
       isMobile={false}
       fullscreen={false}
-      paletteOpen={false}
-      paletteId="palette"
       paletteAnchor={createRef()}
-      onSwitchChat={vi.fn()}
-      onBack={vi.fn()}
+      inbox={{
+        column: true,
+        open: false,
+        needsYou: 0,
+        working: 0,
+        unread: 0,
+        trigger: createRef(),
+        onToggle: vi.fn(),
+      }}
       actions={[]}
     />,
   );

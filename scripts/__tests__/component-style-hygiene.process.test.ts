@@ -67,6 +67,71 @@ test('the CLI accepts canonical untracked source and refuses new recipe debt and
   expect(refused.stdout).toContain(
     'Literal alerts outside state owners: 1 (baseline 0)',
   );
+  const connect = join(cwd, 'packages/connect/src/react/Pairing.tsx');
+  mkdirSync(resolve(connect, '..'), { recursive: true });
+  writeFileSync(connect, '<section role="alert">Pairing failed.</section>');
+  writeFileSync(
+    source,
+    `<>
+      <aside role={failed ? 'alert' : 'status'} />
+      <output {...(failed ? { role: 'alert' } : {})} />
+      <p role={mode === 'alert' ? 'status' : 'log'} />
+      <p {...{ title: 'alert', role: 'status' }} />
+    </>`,
+  );
+  writeFileSync(
+    join(cwd, 'src-ui/src/boot.ts'),
+    `screen.setAttribute('role', 'alert');
+     screen.setAttribute('title', 'alert');
+     screen.setAttribute('role', 'status');`,
+  );
+  writeFileSync(css, '.action { padding: var(--k-space-2); }');
+  const roles = run();
+  expect(roles.error).toBeUndefined();
+  expect(roles.status, roles.stderr).toBe(1);
+  for (const finding of [
+    'packages/connect/src/react/Pairing.tsx: literal-alert:section (+1)',
+    'src-ui/src/Action.tsx: literal-alert:aside (+1)',
+    'src-ui/src/Action.tsx: literal-alert:output (+1)',
+    'src-ui/src/boot.ts: literal-alert:setAttribute (+1)',
+  ]) {
+    expect(roles.stderr).toContain(finding);
+  }
+  expect(roles.stdout).toContain(
+    'Literal alerts outside state owners: 4 (baseline 0)',
+  );
+
+  writeFileSync(connect, '<section role="status" />');
+  writeFileSync(
+    join(cwd, 'src-ui/src/boot.ts'),
+    "screen.setAttribute('role', 'status');",
+  );
+  for (const [jsx, site] of [
+    ["const p = { role: 'alert' }; <p {...p} />;", 'p'],
+    ["const ROLE = 'alert'; <aside role={ROLE} />;", 'aside'],
+    ["React.createElement('p', { role: 'alert' }, 'Error');", 'createElement'],
+    ["screen.role = 'alert';", 'role-assignment'],
+  ]) {
+    writeFileSync(source, jsx);
+    const seeded = run();
+    expect(seeded.error).toBeUndefined();
+    expect(seeded.status, seeded.stderr).toBe(1);
+    expect(seeded.stderr).toContain(
+      `src-ui/src/Action.tsx: literal-alert:${site} (+1)`,
+    );
+  }
+  writeFileSync(
+    source,
+    `
+    const ROLE = 'alert';
+    const render = (ROLE) => <p role={ROLE} />;
+    const p = { role: 'status' };
+    <aside {...p} />;
+    React.createElement('p', { title: 'alert' });
+    screen.title = 'alert';
+  `,
+  );
+  expect(run().status).toBe(0);
   writeFileSync(baseline, JSON.stringify({ version: 1, files: null }));
   const malformed = run();
   expect(malformed.error).toBeUndefined();

@@ -1,8 +1,8 @@
 /**
  * A page-side audit of every control's touch target under `#root`, for
  * `page.evaluate`. A target is the control's box widened by an absolutely
- * positioned `::before`/`::after` (the sheets' 44px hit-area idiom, centred on
- * the control), then CUT by every ancestor that hides overflow — a hit area a
+ * positioned `::before`/`::after`, then CUT by every ancestor that hides
+ * overflow — a hit area a
  * clipping ancestor hides receives no touch, so an unclipped measure would
  * pass a control a finger cannot press. Reports controls a clip hides
  * entirely (laid out but unreachable), targets under 44px either way, and
@@ -18,8 +18,8 @@
  *
  * Known limits, not modelled: a `clip-path` or `contain: paint` ancestor
  * clips without hiding overflow, so its cut is not applied; and a hit-area
- * pseudo-element is assumed centred on its control (the idiom here), so an
- * offset one is measured as if it were centred.
+ * pseudo-element is assumed centred on its control unless it fills a
+ * positioned ancestor, as stretched row links do.
  */
 import { STABLE_ANCHOR_SOURCE } from './stable-anchor';
 
@@ -114,19 +114,45 @@ export const HIT_TARGET_AUDIT = `(() => {
   });
   const all = interactive.map((el) => {
     const r = el.getBoundingClientRect();
-    let w = r.width, h = r.height;
-    for (const pseudo of ['::before', '::after']) {
-      const cs = getComputedStyle(el, pseudo);
-      if (cs.content !== 'none' && cs.position === 'absolute') {
-        const pw = parseFloat(cs.width), ph = parseFloat(cs.height);
-        if (pw > w) w = pw;
-        if (ph > h) h = ph;
-      }
-    }
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     const x = { lo: -Infinity, hi: Infinity, reach: null };
     const y = { lo: -Infinity, hi: Infinity, reach: null };
-    const painted = { l: cx - w / 2, r: cx + w / 2, t: cy - h / 2, b: cy + h / 2 };
+    const target = { l: r.left, r: r.right, t: r.top, b: r.bottom };
+    for (const pseudo of ['::before', '::after']) {
+      const cs = getComputedStyle(el, pseudo);
+      if (cs.content === 'none' || cs.position !== 'absolute') continue;
+      const width = parseFloat(cs.width), height = parseFloat(cs.height);
+      // A stretched link fills its containing block. Centring that same
+      // rectangle on the title would displace the hit area into nearby rows.
+      const container = el.offsetParent;
+      if (container &&
+          getComputedStyle(el).position === 'static' &&
+          cs.top === '0px' && cs.right === '0px' &&
+          cs.bottom === '0px' && cs.left === '0px' &&
+          cs.margin === '0px' && cs.transform === 'none' &&
+          Math.abs(width - container.clientWidth) < 1 &&
+          Math.abs(height - container.clientHeight) < 1) {
+        const box = container.getBoundingClientRect();
+        const scaleX = box.width / container.offsetWidth;
+        const scaleY = box.height / container.offsetHeight;
+        const left = box.left + (container.clientLeft - container.scrollLeft) * scaleX;
+        const top = box.top + (container.clientTop - container.scrollTop) * scaleY;
+        target.l = Math.min(target.l, left);
+        target.r = Math.max(target.r, left + width * scaleX);
+        target.t = Math.min(target.t, top);
+        target.b = Math.max(target.b, top + height * scaleY);
+      } else {
+        if (width > target.r - target.l) {
+          target.l = cx - width / 2;
+          target.r = cx + width / 2;
+        }
+        if (height > target.b - target.t) {
+          target.t = cy - height / 2;
+          target.b = cy + height / 2;
+        }
+      }
+    }
+    const painted = { ...target };
     for (let a = el.parentElement; a; a = a.parentElement) {
       const cs = getComputedStyle(a);
       const ar = a.getBoundingClientRect();
@@ -144,8 +170,8 @@ export const HIT_TARGET_AUDIT = `(() => {
       step(y, cs.overflowY, ar.top, ar.bottom, a.scrollHeight > a.clientHeight + 1);
       if (a === root) break;
     }
-    const l = Math.max(cx - w / 2, x.lo), rr = Math.min(cx + w / 2, x.hi);
-    const t = Math.max(cy - h / 2, y.lo), b = Math.min(cy + h / 2, y.hi);
+    const l = Math.max(target.l, x.lo), rr = Math.min(target.r, x.hi);
+    const t = Math.max(target.t, y.lo), b = Math.min(target.b, y.hi);
     const reachSpan = (axis) => (axis.reach ? axis.reach[1] - axis.reach[0] : Infinity);
     // A control a clip hides entirely is not on screen to press: it is
     // reported, not skipped, so a clip that swallows a control fails the audit.

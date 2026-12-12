@@ -1,0 +1,91 @@
+{
+  "revision": "e92d9a6d11291f3af710c082273061123ac1aa9d",
+
+  "notes": [
+    {"path":"deploy/public-ingress/README.md","note":"Checked the runtime diff against ingress and deployment isolation. Project naming changes the message for an already denied tool source. Listener and route isolation stay in their existing owners.","inputs":["deploy/public-ingress/README.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Checked the historical ADR against the edited Session API paragraph. It records the managed chat routing decision. The new event marker describes an approval choice within that route, and does not restate or renew the historical rollout.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","docs/reference/session-api.md"]},
+
+    {"path":"docs/architecture.md","note":"Checked instance startup and the orchestration handoff. The runtime passes display names from the existing Project lookup, which still supplies the authorization ID.","inputs":["docs/architecture.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the Tool Library, runtime and Claude source owners. Project naming stays with the policy caller. The adapter and shared reader agree on the scope of the approval event.","inputs":["docs/architecture/module-map.md","src-server/providers/adapters/claude-adapter.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/tool-library-runtime.ts","src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Updated the documented one-call exception and checked the real Claude callback, approval decoders and approval receipt against it. The earlier provider experiments remain dated.","inputs":["docs/conformance/tool-policy-delivery.md","packages/shared/src/tool-request-preview.ts","src-server/providers/__tests__/claude-adapter.test.ts","src-server/providers/adapters/claude-adapter.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Checked session ownership and adapter custody against the approval diff. The callback still answers under the existing verified session and publishes an individual-call marker only for source consent.","inputs":["docs/contexts/agent-runtime/CONTEXT.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"Checked the Station browser grant against the Claude adapter changes. The browser remains in process and the new one-call case applies to generic legacy-wildcard MCP consent.","inputs":["docs/design/agent-interaction-capabilities.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked Claude profile startup and repair ownership against the diff. The behavior change applies at tool approval and the Project ID comes from the same runtime lookup as before.","inputs":["docs/design/connections-onboarding.md","src-server/providers/adapters/claude-adapter.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"Checked execution scope and tenancy composition. The runtime gets a display name from the already selected Project record and authorization still uses the exact ID.","inputs":["docs/design/hosted-execution-isolation.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked the original tool and form custody flows. The Project label affects a source denial, while the approved tool-call route and MCP form decisions retain their existing behavior.","inputs":["docs/design/mcp-ui-host.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked approval authority and Device enrollment against the runtime diff. This change narrows offerings on a tool request and adds no Device permission or passkey rule.","inputs":["docs/design/operator-device-access.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Checked installation and publication composition. The change formats an existing denied-source outcome and uses the existing source attachment authority.","inputs":["docs/design/plugin-installation-lifecycle.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"Checked current Project and person identity at the authorization seam. The Project ID continues to select policy and the display label is used in the denial.","inputs":["docs/design/principals.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked the Project binding and source-ceiling behavior against changed runtime and Tool Library paths. A stale binding still refuses, and the named and unnamed recovery fixtures check the full source refusal.","inputs":["docs/design/project-membership.md","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/tool-library-runtime.ts","src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Checked registry trust, owner admission and runtime setup. A denial now carries a Project label without changing source trust or selection.","inputs":["docs/design/registry-trust-policy.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Checked dispatch admission, retries and the runtime host. The diff acts in Project tool authorization and does not change task identity or retry behavior.","inputs":["docs/design/task-dispatcher.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked Task Room admission and runtime composition. The updated Project tool refusal still follows the same binding and source policy.","inputs":["docs/design/task-room-agent-requests.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Updated Keep them to explain that legacy-wildcard approvals cover a single call. The real callback emits no session choices, and the recovery tests exercise both Project-label cases.","inputs":["docs/guides/agent-configuration.md","src-server/providers/adapters/claude-adapter.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/tool-library-runtime.ts","src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked MCP setup and engine repair against the adapter and runtime diff. The engine still has its own configuration, and Station offers a single-call decision on an unreviewed wildcard request.","inputs":["docs/guides/connections.md","src-server/providers/adapters/claude-adapter.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked actor and Project binding checks for dedicated Tool Library Save. The engine-label fallback and updated Project message only change the explanation on refusal.","inputs":["docs/guides/deployment-authentication.md","src-server/runtime/routes/tool-library-runtime.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked deployment startup and profile separation against runtime composition. The source policy keeps the same Project identity lookup, and no host or resource binding changes.","inputs":["docs/guides/deployment.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked local runtime, Claude source home and connection ownership. The adapter change is limited to the scope of a post-launch approval.","inputs":["docs/guides/development.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Checked the gateway startup and tool approval delivery described here. The runtime change is in Project tool validation. It adds no gateway commands or ability to answer tool approval there.","inputs":["docs/guides/discord-gateway.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked runtime preview and authorization composition. The new limit belongs to the existing tool request and uses no added preview.","inputs":["docs/guides/feature-previews.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked Project Knowledge access and source permission claims against the Tool Library service. The same source ceiling is applied, with a readable Project name on denial.","inputs":["docs/guides/knowledge.md","src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the cited runtime path for operator and Device verification. Project display-name propagation occurs in tool policy and takes no change to passkey inputs.","inputs":["docs/guides/operator-passkeys.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked plugin registration, lifecycle and tool enforcement. The existing source policy remains responsible for eligibility and only the Project label in its refusal changes.","inputs":["docs/guides/plugins.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked Claude tool passthrough, delegation and approval order. A legacy wildcard consent request approves one tool call and adds no standing or delegated grant.","inputs":["docs/guides/self-configuring-agent.md","src-server/providers/adapters/claude-adapter.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked first-run and provider readiness. The changed behavior applies when Claude asks for tool consent after launch. Connection creation and repair use the same paths.","inputs":["docs/guides/starter-work.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Checked the inventory against the updated Agent guide. The per-call approval scope does not change the persisted Agent identity or supported connection fields.","inputs":["docs/plans/agent-identity-supported-surface-inventory.md","docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the stated proof boundaries against the callback fixture and runtime change. It proves the Station callback and choice decoding with a mocked vendor SDK. Live provider qualification remains separate.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/providers/__tests__/claude-adapter.test.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked Tool Library authoring and admissions for the changed runtime routes. Existing HTTP statuses and exact Project ID checks remain, and a refusal carries public display wording.","inputs":["docs/reference/api.md","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/tool-library-runtime.ts","src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked persisted source scopes and approval settings against the Tool Library and runtime changes. Existing config still selects the same Project and consent fields.","inputs":["docs/reference/config.md","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/tool-library-runtime.ts","src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked Project policy and runtime event composition against the changed bootstrap. The Project identifier remains the authorization input and its display name accompanies denial text.","inputs":["docs/reference/contracts.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked approval timeout and runtime environment references. The changed scope uses existing request data and adds no timeout or environment setting.","inputs":["docs/reference/env-vars.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked Task Room acceptance dispatch against the runtime diff. The changed code formats source refusals and leaves Task cursor data and dispatch intact.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Documented the singleCallApproval marker and older per-tool client behavior. The real Claude callback fixtures check both the offered choices and the one-call response without forwarded preferences.","inputs":["docs/reference/session-api.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked lifecycle and runtime attribution references. Project labels appear only in the tool permission refusal and add no telemetry field, path or timer.","inputs":["docs/reference/usage-telemetry.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked exact Project authority and source eligibility around the changed route and Tool Library service. The same IDs and current actor authorize writes. The denial uses available Project display text.","inputs":["docs/security/remote-access-threat-model.md","src-server/runtime/routes/tool-library-runtime.ts","src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the Board proposal route and the cited Tool Library source policy. Personal Board actions retain their existing authorization, and the changed message concerns an Agent's Project tool source.","inputs":["docs/user/personal-boards.md","src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked global settings and Agent tool configuration references against the runtime. The new denial wording uses the current Project record and adds no setting.","inputs":["docs/user/settings.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Checked the example's reviewed plugin and dispatch scope. The runtime copy change neither changes its installation flow nor extends its historical evidence.","inputs":["examples/fieldwork-review/README.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked examples of existing permissions and direct Claude setup. Station's one-call scope concerns only a legacy wildcard requiring fresh source consent.","inputs":["examples/self-configuring-agent/README.md","src-server/providers/adapters/claude-adapter.ts"]}
+  ]
+}

@@ -403,7 +403,7 @@ describe('header', () => {
     expect(
       header.querySelector('.sessions-detail__status.status-pill--active')
         ?.textContent,
-    ).toBe('Running');
+    ).toBe('Working');
     fireEvent.click(
       within(header).getByRole('button', { name: 'More session actions' }),
     );

@@ -9,6 +9,18 @@
     "src-ui/src/components/ServerOlderLaunchCheck.tsx"
   ],
   "screens": {
+    "station-overview-dark-desktop": [
+      "src-ui/src/views/station/StationOverview.tsx"
+    ],
+    "station-overview-light-desktop": [
+      "src-ui/src/views/station/StationOverview.tsx"
+    ],
+    "station-overview-dark-mobile": [
+      "src-ui/src/views/station/StationOverview.tsx"
+    ],
+    "station-overview-light-mobile": [
+      "src-ui/src/views/station/StationOverview.tsx"
+    ],
     "connect-request-waiting-dark-desktop": [
       "src-ui/src/components/OnboardingGate.tsx"
     ],
@@ -366,9 +378,13 @@
       "src-ui/src/views/connections-hub/ConnectStationDialog.tsx"
     ],
     "home": ["src-ui/src/views/HomeView.tsx"],
-    "agents": ["src-ui/src/views/AgentsView.tsx"],
+    "agents": [
+      "src-ui/src/views/AgentsView.tsx",
+      "src-ui/src/views/agent-editor/AgentsListPage.tsx",
+      "src-ui/src/views/agent-editor/AgentsListPage.css"
+    ],
     "skills": [
-      "src-ui/src/views/GuidanceView.tsx",
+      "src-ui/src/views/SkillsPage.tsx",
       "src-ui/src/views/SkillsView.tsx"
     ],
     "registry": [
@@ -417,11 +433,19 @@
     "agent-editor": ["src-ui/src/views/AgentsView.tsx"],
     "agent-editor-not-runnable": ["src-ui/src/views/AgentsView.tsx"],
     "mobile-home": ["src-ui/src/views/HomeView.tsx"],
-    "mobile-agents": ["src-ui/src/views/AgentsView.tsx"],
+    "mobile-agents": [
+      "src-ui/src/views/AgentsView.tsx",
+      "src-ui/src/views/agent-editor/AgentsListPage.tsx",
+      "src-ui/src/views/agent-editor/AgentsListPage.css"
+    ],
     "mobile-agent-editor-save-footer": ["src-ui/src/views/AgentsView.tsx"],
     "mobile-agent-editor-project-control": ["src-ui/src/views/AgentsView.tsx"],
     "mobile-settings-overview": ["src-ui/src/views/SettingsView.tsx"],
-    "agents-empty": ["src-ui/src/views/AgentsView.tsx"],
+    "agents-empty": [
+      "src-ui/src/views/AgentsView.tsx",
+      "src-ui/src/views/agent-editor/AgentsListPage.tsx",
+      "src-ui/src/views/agent-editor/AgentsListPage.css"
+    ],
     "command-palette-empty": ["src-ui/src/views/HomeView.tsx"],
     "motion-reduced-navigation": ["src-ui/src/views/AgentsView.tsx"],
     "motion-reduced-schedule-loading": ["src-ui/src/views/ScheduleView.tsx"],

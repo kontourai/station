@@ -72,6 +72,7 @@ function stateProblems(value: unknown): string[] {
  * choice, but it can never make a removed consumer appear in the UI.
  */
 export class FeaturePreviewRegistry {
+  readonly stationFleet: FeaturePreviewSelector;
   private readonly consumers = new Map<string, FeaturePreviewDefinition>();
   private readonly generations = new Map<string, number>();
   private readonly listeners = new Set<
@@ -88,14 +89,6 @@ export class FeaturePreviewRegistry {
       label: 'Task review',
       description:
         'Review Task plans, outputs and Screens with anchored comments and send them to the lead agent.',
-    });
-    // Chat-only: Continue is an ordinary send through the chat's own send
-    // path, so no server branch reads this choice.
-    this.rememberConsumer({
-      id: 'continue-interrupted-turn',
-      label: 'Continue after restart',
-      description:
-        'Offer Continue on a chat turn a Station restart cut off. It sends the agent a short note to pick up where it stopped.',
     });
     this.rememberConsumer({
       id: 'several-model-start',
@@ -116,12 +109,6 @@ export class FeaturePreviewRegistry {
         'Inspect Project tool setup and follow Task work to its artifacts and receipts.',
     });
     this.rememberConsumer({
-      id: 'inbox-task-questions',
-      label: 'Inbox Task questions',
-      description:
-        'Show open-question counts and open the Task Plan from the Inbox.',
-    });
-    this.rememberConsumer({
       id: 'global-find',
       label: 'Global find',
       description:
@@ -132,11 +119,23 @@ export class FeaturePreviewRegistry {
       label: 'Task collaboration',
       description: 'Show member names and presence in shared Task rooms.',
     });
-    this.rememberConsumer({
+    this.stationFleet = this.bind({
       id: 'station-fleet-dashboard',
       label: 'Station Fleet',
       description:
         'See connection health and available activity for this Station and its enrolled execution hosts.',
+    });
+    this.rememberConsumer({
+      id: 'navigation-history',
+      label: 'Back and Forward',
+      description:
+        'Move between recently visited pages from the desktop toolbar.',
+    });
+    this.rememberConsumer({
+      id: 'ops-cockpit',
+      label: 'Ops Cockpit',
+      description:
+        'Show work lanes and Standing Agents in the installed Ops Cockpit reference layout.',
     });
     this.rememberConsumer({
       id: 'chat-workspace',
@@ -167,15 +166,6 @@ export class FeaturePreviewRegistry {
       label: 'Inline browser activity',
       description:
         'Watch an agent browser beside its tool calls in a conversation, or move the same session to a floating view or Browser pane. Recording remains an explicit action.',
-    });
-    // Consumed by the start composers' "Use a visual skill" entry points. The
-    // inventory route and authoring contract stay unconditional: hiding the
-    // entry points does not change what an installed plugin may declare.
-    this.rememberConsumer({
-      id: 'visual-skills',
-      label: 'Visual skills',
-      description:
-        'Offer installed visual skills when starting a chat: guided question rounds and optional plugin panes around a bundled Skill.',
     });
     this.rememberConsumer({
       id: 'integration-content-trust',

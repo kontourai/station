@@ -27,6 +27,7 @@ For runtime helpers, use explicit subpaths:
 - `@kontourai/station-shared/remote-address-guard` — Node-only private and loopback address rules and `createAddressPinnedFetch`, which resolves each hostname once per connection, refuses any private answer unless allowed, and connects only to the checked addresses
 - `@kontourai/station-shared/mcp-tool-selection` — browser-safe original/qualified/runtime MCP identities and selection matching
 - `@kontourai/station-shared/thread-usage-tree` — the conversation usage tree fold and the per-engine rules for how a subagent's usage relates to its parent's
+- `@kontourai/station-shared/usage-pricing-snapshot` — prices a usage observation from a captured snapshot for the receipt and reply projections. It preserves currency and price provenance without a catalog read.
 - `@kontourai/station-shared/display-text` — browser-safe display form for untrusted text on a one-line surface: bidi controls removed, control characters as spaces, the line split approval surfaces share, and code-point truncation
 - `@kontourai/station-shared/display-reveal` — for raw views: `revealHiddenCharacters` and friends show hidden characters as visible `«U+XXXX»` tokens (a separate subpath so the one-line display form can ship in an entry bundle without it)
 - `@kontourai/station-shared/release-version-order` — browser-safe Station release order (`compareStationReleaseVersions`), plus `clientVersionInHostOrder`, which writes a client build's version in the host stream's shape so a client can compare itself with the server it reaches
@@ -213,7 +214,7 @@ to its source.
 | Cursor `cursor/ask_question` (ACP) | `form` | `src-server/providers/adapters/harness-questions.ts` | choice/multi-choice fields; options named by id; no header, custom answer or secret |
 | Grok `_x.ai/ask_user_question` (ACP) | `form` | `src-server/providers/adapters/harness-questions.ts` | choice/multi-choice fields, at least one option each, distinct question texts; no header, custom answer or secret |
 | MCP `elicitation/create` (form mode) | `form` | `@kontourai/station-shared/mcp-elicitation` | the MCP restricted schema; no header, custom answer or secret |
-| Tool approvals (every engine) | `decision` | `approvalDecisionBody`, derived at read time | allow once, allow for the session where a grant is offered, deny |
+| Tool approvals (every engine) | `decision` | `approvalDecisionBody`, derived at read time | deny, plus one-call and session choices where the adapter and request support them |
 
 ACP permission requests are approvals and use the `decision` row. No other
 source is implemented.
@@ -1477,9 +1478,14 @@ await manager.closeAll();
 | omitted | inferred as `stdio` if `command` is set |
 
 Stdio children inherit the host process environment plus the definition's
-overrides and optional working directory. Streamable HTTP applies literal
-headers only at the configured origin, lets SDK headers take precedence, and
-refuses redirects. The SSE constructor receives the OAuth provider but not
+overrides and optional working directory. In launch arguments, Station
+expands only references identified as secure by the caller, using the
+definition's resolved environment values. A missing or empty secure value
+stops launch before a child starts. An unexpected argument classification
+error also stops launch before the child receives any arguments.
+
+Streamable HTTP applies literal headers only at the configured origin, lets
+SDK headers take precedence, and refuses redirects. The SSE constructor receives the OAuth provider but not
 `ToolDef.headers`; do not assume the transports have identical header behavior.
 These are low-level transport choices, not installation consent.
 

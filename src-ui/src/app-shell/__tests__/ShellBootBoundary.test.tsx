@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 
+import type { WorkspacePaneInstanceId } from '@kontourai/station-contracts/workspace-pane';
 import {
   cleanup,
   fireEvent,
@@ -7,7 +8,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 const apiBase = 'http://station.example.test';
@@ -18,11 +19,16 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../../contexts/ApiBaseContext', () => ({
-  useApiBase: () => ({ apiBase, connectionId: 'station' }),
-  useHostRequestAuthorityScope: () =>
-    mocks.authorityKey
+  useApiBase: () => {
+    const { apiBase, activeConnection } = stationConnect.useConnections();
+    return { apiBase, connectionId: activeConnection?.id };
+  },
+  useHostRequestAuthorityScope: () => {
+    const { apiBase } = stationConnect.useConnections();
+    return mocks.authorityKey
       ? { apiBase, authorityKey: mocks.authorityKey }
-      : undefined,
+      : undefined;
+  },
 }));
 
 vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
@@ -42,10 +48,12 @@ vi.mock('../../components/chat-dock/ChatDock', () => ({
 let ShellBootBoundary: typeof import('../ShellBootBoundary').ShellBootBoundary;
 let admission: typeof import('../shellBootAdmission');
 let reactQuery: typeof import('@tanstack/react-query');
+let stationConnect: typeof import('@kontourai/station-connect');
 beforeEach(async () => {
   // Each case starts a fresh document's module state.
   vi.resetModules();
   reactQuery = await import('@tanstack/react-query');
+  stationConnect = await import('@kontourai/station-connect');
   admission = await import('../shellBootAdmission');
   ({ ShellBootBoundary } = await import('../ShellBootBoundary'));
   mocks.authorityKey = 'initial';
@@ -62,6 +70,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -83,20 +92,34 @@ function AppProbe() {
   );
 }
 
-function renderShell() {
+function BrokenPane(): never {
+  throw new Error('Late pane failed');
+}
+
+function createConnections() {
+  const store = new stationConnect.ConnectionStore();
+  const station = store.add('Studio', apiBase);
+  store.setActive(station.id);
+  return store;
+}
+
+function renderShell(store = createConnections()) {
   const { QueryClient, QueryClientProvider } = reactQuery;
+  const { ConnectionsProvider } = stationConnect;
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  const shell = () => (
-    <QueryClientProvider client={client}>
-      <ShellBootBoundary pluginBootstrap={<span>Plugin discovery</span>}>
-        <AppProbe />
-      </ShellBootBoundary>
-    </QueryClientProvider>
+  const shell = (children: ReactNode = <AppProbe />) => (
+    <ConnectionsProvider store={store} seedDefault={false}>
+      <QueryClientProvider client={client}>
+        <ShellBootBoundary pluginBootstrap={<span>Plugin discovery</span>}>
+          {children}
+        </ShellBootBoundary>
+      </QueryClientProvider>
+    </ConnectionsProvider>
   );
   const view = render(shell());
-  return () => view.rerender(shell());
+  return (children?: ReactNode) => view.rerender(shell(children));
 }
 
 test('a server boot request opens the standalone Safe mode view', async () => {
@@ -144,10 +167,51 @@ test('a failed initial recovery read offers a retry before opening the App', asy
   ).toBeTruthy();
   expect(screen.queryByRole('textbox', { name: 'Draft' })).toBeNull();
   expect(admission.shellAdmitsPluginBundles()).toBe(false);
-  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(screen.getByRole('button', { name: 'Manage stations' })).toBeTruthy();
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
   await screen.findByRole('textbox', { name: 'Draft' });
   expect(admission.shellAdmitsPluginBundles()).toBe(true);
 });
+
+test.each(['pending', 'failed'])(
+  'can return to the previous Station while the selected Station’s recovery check is %s',
+  async (state) => {
+    const store = createConnections();
+    const previous = store.add('Office', 'http://office.example.test');
+    const { recordStationUse } = await import('../../lib/recentStations');
+    recordStationUse(previous.id);
+    let finishRecovery!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => {
+      finishRecovery = resolve;
+    });
+    mocks.fetchRecovery.mockImplementation((url: string) =>
+      url.startsWith(previous.url) ? recoveryResponse(false) : pending,
+    );
+
+    try {
+      renderShell(store);
+      await waitFor(() =>
+        expect(mocks.fetchRecovery).toHaveBeenCalledWith(
+          `${apiBase}/api/plugins/safe-mode`,
+          expect.anything(),
+        ),
+      );
+      if (state === 'failed') {
+        finishRecovery(new Response(null, { status: 503 }));
+        await screen.findByText('Unable to check Station recovery');
+      }
+      expect(screen.queryByRole('textbox', { name: 'Draft' })).toBeNull();
+      expect(admission.shellAdmitsPluginBundles()).toBe(false);
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Back to Office' }),
+      );
+      await screen.findByRole('textbox', { name: 'Draft' });
+      expect(store.getActive()?.id).toBe(previous.id);
+    } finally {
+      finishRecovery(recoveryResponse(false));
+    }
+  },
+);
 
 test('the first scoped recovery read preserves the mounted App and its draft', async () => {
   mocks.authorityKey = undefined;
@@ -229,4 +293,46 @@ test('entering Safe mode after plugin admission replaces the document', async ()
   await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/safe-mode'));
   expect(admission.shellAdmitsPluginBundles()).toBe(false);
   expect(screen.queryByRole('heading', { name: 'Safe mode' })).toBeNull();
+});
+
+test('renderer failure diagnostics have no authority over shell admission', async () => {
+  const { reportRequiredSlotFailure } = await import(
+    '../../workspace-panes/requiredSlotRecovery'
+  );
+  renderShell();
+  const draft = await screen.findByRole('textbox', { name: 'Draft' });
+  expect(admission.shellAdmitsPluginBundles()).toBe(true);
+
+  reportRequiredSlotFailure('home');
+
+  expect(mocks.replace).not.toHaveBeenCalled();
+  expect(screen.getByRole('textbox', { name: 'Draft' })).toBe(draft);
+  expect(admission.shellAdmitsPluginBundles()).toBe(true);
+});
+
+test('a late recovery registration leaves render failures with the ordinary pane boundary', async () => {
+  const { registerBuiltinRecovery, RequiredSlotRenderBoundary } = await import(
+    '../RequiredSlotRenderRecovery'
+  );
+  const { WorkspacePaneFrame } = await import(
+    '../../workspace-panes/WorkspacePaneFrame'
+  );
+  const rerender = renderShell();
+  await screen.findByText('Plugin discovery');
+
+  const registration = registerBuiltinRecovery('Home');
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  rerender(
+    <WorkspacePaneFrame
+      instanceId={'late-pane' as WorkspacePaneInstanceId}
+      paneName="Late pane"
+    >
+      <RequiredSlotRenderBoundary registration={registration}>
+        <BrokenPane />
+      </RequiredSlotRenderBoundary>
+    </WorkspacePaneFrame>,
+  );
+  await screen.findByRole('region', { name: 'Late pane unavailable' });
+  expect(mocks.replace).not.toHaveBeenCalled();
+  expect(admission.shellAdmitsPluginBundles()).toBe(true);
 });

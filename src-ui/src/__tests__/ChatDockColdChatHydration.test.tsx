@@ -19,6 +19,8 @@
  */
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import type { ConnectionQuotaResult } from '@kontourai/station-contracts/connection-quota';
+import type { ApiRequestScope } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -31,6 +33,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ChatWorkspacePreviewContext } from '../app-shell/chat-workspace-preview';
+import { RequiredSlotRecoveryKernel } from '../app-shell/RequiredSlotRenderRecovery';
 import { resolveViewFromPath } from '../app-shell/routing';
 import {
   ChatWorkspacePane,
@@ -47,12 +50,18 @@ import { navigationStore } from '../contexts/navigation-store';
 import { dispatchNewChatIntent } from '../lib/newChatIntent';
 import type { ChatSession } from '../types';
 import { RegionPaneHost } from '../workspace-panes/RegionPaneHost';
-import { subscribeRequiredSlotFailures } from '../workspace-panes/requiredSlotRecovery';
 import {
   entryState,
   reportHistoryPositions,
 } from './fixtures/history-traversals';
 
+const accountRead = vi.hoisted(
+  (): {
+    scope?: ApiRequestScope & { isCurrent: () => boolean };
+    quota?: ConnectionQuotaResult;
+    quotaReads: number;
+  } => ({ quotaReads: 0 }),
+);
 const renderFault = vi.hoisted(() => ({ enabled: false }));
 /** The conversation the dock showed before a deep link asked for another. */
 const shown = vi.hoisted(() => ({
@@ -79,7 +88,7 @@ vi.mock('../contexts/useShowSurface', () => ({
 
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://test.local' }),
-  useHostRequestAuthorityScope: () => undefined,
+  useHostRequestAuthorityScope: () => accountRead.scope,
 }));
 
 vi.mock('../contexts/AgentsContext', () => {
@@ -236,6 +245,10 @@ vi.mock('../components/chat-dock/useChatDockViewModel', () => ({
       throw new Error('injected real Chat render failure');
     }
     return {
+      chatEngineConnection: accountRead.scope
+        ? { id: 'future-engine-local', name: 'Future engine' }
+        : undefined,
+      conversationAgents: [],
       activeSession: shown.session,
       activeChatAgent: undefined,
       activeChatModelLabel: undefined,
@@ -275,11 +288,37 @@ vi.mock('../components/chat/ShareIntakeController', () => ({
   ShareIntakeController: () => null,
 }));
 
+vi.mock('@kontourai/station-sdk/engine-accounts', async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import('@kontourai/station-sdk/engine-accounts')
+    >();
+  return {
+    ...actual,
+    useEngineAccountsQuery: (id: string) =>
+      id === 'future-engine-local'
+        ? { isError: true, error: new actual.EngineAccountRequestError(404) }
+        : {},
+    useEngineAccountUsageQuery: () => ({}),
+  };
+});
+
 vi.mock('@kontourai/station-sdk', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('@kontourai/station-sdk')>();
   return {
     ...actual,
+    getJson: async (...args: Parameters<typeof actual.getJson>) => {
+      if (
+        args[0] ===
+          'http://test.local/api/connections/future-engine-local/quota' &&
+        accountRead.quota
+      ) {
+        accountRead.quotaReads++;
+        return Response.json(accountRead.quota);
+      }
+      return actual.getJson(...args);
+    },
     fetchConversationById: (...args: unknown[]) =>
       fetchConversationById(...args),
     telemetry: { track: () => {} },
@@ -309,6 +348,9 @@ function params() {
 }
 
 beforeEach(() => {
+  accountRead.scope = undefined;
+  accountRead.quota = undefined;
+  accountRead.quotaReads = 0;
   renderFault.enabled = false;
   shown.session = null;
   shown.sessions = [];
@@ -373,7 +415,7 @@ function ChatsRoute() {
   return (
     <ChatWorkspacePreviewContext.Provider
       value={{
-        enabled: true,
+        enabled: preview.enabled,
         foldLeft: false,
         foldRight: false,
         foldSidebar: false,
@@ -519,8 +561,18 @@ describe('a warm deep link while another conversation is shown', () => {
   });
 });
 
-function mountExistingRouteChat({ mobile = false, changes = false } = {}) {
-  preview.enabled = true;
+function mountExistingRouteChat({
+  mobile = false,
+  changes = false,
+  chatWorkspace = true,
+  provider,
+}: {
+  mobile?: boolean;
+  changes?: boolean;
+  chatWorkspace?: boolean;
+  provider?: ChatSession['provider'];
+} = {}) {
+  preview.enabled = chatWorkspace;
   shown.mobile = mobile;
   shown.changes = changes;
   const session: Partial<ChatSession> = {
@@ -529,6 +581,7 @@ function mountExistingRouteChat({ mobile = false, changes = false } = {}) {
     agentSlug: agentId('claude'),
     agentName: 'Claude',
     title: 'Original chat',
+    provider,
     projectSlug: 'project',
     messages: [],
     attachments: [],
@@ -598,12 +651,20 @@ test('the Chats inspector opens Changes and clears the prior chip on a failed ro
   await act(async () => {
     await vi.dynamicImportSettled();
   });
+  expect(screen.queryByRole('tab', { name: 'Details' })).toBeNull();
+  const list = await screen.findByRole('complementary', { name: 'Chats' });
+  const workspace = list.closest('.chat-dock__workspace');
+  expect(workspace?.contains(screen.getByTestId('reader'))).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'More' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Details' }));
   const details = await screen.findByRole('tab', { name: 'Details' });
   expect(details.getAttribute('aria-selected')).toBe('true');
   expect(screen.getByRole('button', { name: 'Changes: 1 file' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: '1 changed file' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Changes: 1 file' }));
   expect(
-    screen.getByRole('tab', { name: 'Changes' }).getAttribute('aria-selected'),
+    screen
+      .getByRole('tab', { name: /^Changes\s*1$/ })
+      .getAttribute('aria-selected'),
   ).toBe('true');
 
   fetchConversationById.mockResolvedValue(null);
@@ -614,26 +675,41 @@ test('the Chats inspector opens Changes and clears the prior chip on a failed ro
   expect(window.location.pathname).toBe('/chats/missing-conversation');
 });
 
-test('the Usage route selects the inspector tab for the open conversation', async () => {
-  mountExistingRouteChat();
-  expect(
-    (await screen.findByRole('tab', { name: 'Details' })).getAttribute(
-      'aria-selected',
-    ),
-  ).toBe('true');
-  act(() => navigationStore.navigate('/usage/conversation-original'));
-  expect(
-    (await screen.findByRole('tab', { name: 'Usage' })).getAttribute(
-      'aria-selected',
-    ),
-  ).toBe('true');
-  const tab = within(screen.getByRole('tabpanel', { name: 'Usage' }));
-  expect(tab.getByText('1,200')).toBeTruthy();
-  expect(tab.getByText('Tool calls').nextElementSibling?.textContent).toBe('4');
-  expect(
-    screen.queryByRole('dialog', { name: 'Conversation Statistics' }),
-  ).toBeNull();
-});
+test.each([false, true])(
+  'the Usage route selects the inspector tab with Chat workspace %s',
+  async (chatWorkspace) => {
+    mountExistingRouteChat({ chatWorkspace });
+    if (chatWorkspace) {
+      await act(async () => {
+        await vi.dynamicImportSettled();
+      });
+      expect(screen.queryByRole('tab', { name: 'Details' })).toBeNull();
+    } else {
+      expect(
+        (await screen.findByRole('tab', { name: 'Details' })).getAttribute(
+          'aria-selected',
+        ),
+      ).toBe('true');
+    }
+    act(() => navigationStore.navigate('/usage/conversation-original'));
+    expect(
+      (await screen.findByRole('tab', { name: 'Usage' })).getAttribute(
+        'aria-selected',
+      ),
+    ).toBe('true');
+    expect(Boolean(screen.queryByRole('tab', { name: 'Delegated' }))).toBe(
+      chatWorkspace,
+    );
+    const tab = within(screen.getByRole('tabpanel', { name: 'Usage' }));
+    expect(tab.getByText('1,200')).toBeTruthy();
+    expect(tab.getByText('Tool calls').nextElementSibling?.textContent).toBe(
+      '4',
+    );
+    expect(
+      screen.queryByRole('dialog', { name: 'Conversation Statistics' }),
+    ).toBeNull();
+  },
+);
 
 test('Chats exits the opening state and offers Retry when the Agent catalog is unavailable', async () => {
   shown.agentsLoaded = false;
@@ -675,11 +751,10 @@ test.each([false, true])(
       expect(
         screen.queryByRole('button', { name: 'Chat settings' }),
       ).toBeNull();
-      fireEvent.click(screen.getByRole('button', { name: 'More' }));
-      fireEvent.click(screen.getByRole('menuitem', { name: 'Chats' }));
-      expect(
-        await screen.findByRole('dialog', { name: 'Open chat' }),
-      ).toBeTruthy();
+      const chats = screen.getByRole('button', { name: /^Show chats\b/ });
+      expect(chats.getAttribute('aria-expanded')).toBe('false');
+      fireEvent.click(chats);
+      expect(chats.getAttribute('aria-expanded')).toBe('true');
     } else {
       expect(
         await screen.findByRole('button', {
@@ -691,7 +766,7 @@ test.each([false, true])(
   },
 );
 
-test('real Chat render crashes preserve frame recovery, diagnose on the third catch, and Close clears the URL', async () => {
+test('a built-in Chat render error in the hydrated dock offers kernel recovery actions', async () => {
   const locks = Object.getOwnPropertyDescriptor(navigator, 'locks');
   Object.defineProperty(navigator, 'locks', {
     configurable: true,
@@ -703,8 +778,7 @@ test('real Chat render crashes preserve frame recovery, diagnose on the third ca
       ) => callback({}),
     },
   });
-  const signal = vi.fn();
-  const unsubscribe = subscribeRequiredSlotFailures(signal);
+  const enterSafeMode = vi.fn();
   const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
   navigationStore.navigate('/', { chat: null, dock: 'open', maximize: null });
   try {
@@ -714,19 +788,20 @@ test('real Chat render crashes preserve frame recovery, diagnose on the third ca
           new QueryClient({ defaultOptions: { queries: { retry: false } } })
         }
       >
-        <KeyboardShortcutsProvider>
-          <NavigationProvider>
-            <RegionPaneHost
-              renderChatPane={renderAmbientChatPane}
-              chatPaneFailureContext={ambientChatPaneFailureContext}
-            />
-          </NavigationProvider>
-        </KeyboardShortcutsProvider>
+        <RequiredSlotRecoveryKernel enterSafeMode={enterSafeMode}>
+          <KeyboardShortcutsProvider>
+            <NavigationProvider>
+              <RegionPaneHost
+                renderChatPane={renderAmbientChatPane}
+                chatPaneFailureContext={ambientChatPaneFailureContext}
+              />
+            </NavigationProvider>
+          </KeyboardShortcutsProvider>
+        </RequiredSlotRecoveryKernel>
       </QueryClientProvider>,
     );
     await screen.findByRole('region', { name: 'Chat dock' });
-    // Let persistence hydrate before crashing: the host replaces its frame
-    // with its own failure record on this production path.
+    // Exercise the dock after the workspace host has restored its document.
     await waitFor(() =>
       expect(
         Object.keys(localStorage).some((key) =>
@@ -745,35 +820,65 @@ test('real Chat render crashes preserve frame recovery, diagnose on the third ca
     expect(
       within(failure).getByRole('button', { name: 'Minimize' }),
     ).toBeTruthy();
-    expect(signal).not.toHaveBeenCalled();
-    fireEvent.click(within(failure).getByRole('button', { name: 'Retry' }));
-    await screen.findByRole('region', { name: 'Chat unavailable' });
-    expect(signal).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    await waitFor(() =>
-      expect(signal).toHaveBeenCalledExactlyOnceWith({
-        slot: 'chat',
-        defaultFiller: 'builtin:workspace-chat',
-        reason: 'repeated-render-failure',
-      }),
+    fireEvent.click(
+      within(failure).getByRole('button', { name: 'Close this chat' }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Close this chat' }));
-    await screen.findByRole('region', { name: 'Chat dock' });
-    expect(navigationStore.getSnapshot().activeChat).toBeNull();
-    expect(new URL(location.href).searchParams.get('chat')).toBeNull();
-    act(() => navigationStore.setActiveChat('conversation-crash'));
-    await screen.findByRole('region', { name: 'Chat unavailable' });
-    // Clearing the conversation kept this pane occurrence and its diagnostic history.
-    expect(signal).toHaveBeenCalledTimes(1);
-    for (let retry = 0; retry < 2; retry++) {
-      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-      await screen.findByRole('region', { name: 'Chat unavailable' });
-      expect(signal).toHaveBeenCalledTimes(1);
-    }
+    expect(within(failure).getByRole('button', { name: 'Retry' })).toBeTruthy();
+    expect(enterSafeMode).not.toHaveBeenCalled();
+    expect(navigationStore.getSnapshot().activeChat).toBe('conversation-crash');
   } finally {
-    unsubscribe();
     consoleError.mockRestore();
     if (locks) Object.defineProperty(navigator, 'locks', locks);
     else delete (navigator as { locks?: unknown }).locks;
   }
 });
+
+test.each([10080, 300])(
+  'Details shows a limit only for a weekly account window (%s minutes)',
+  async (windowDurationMins) => {
+    accountRead.scope = {
+      apiBase: 'http://test.local',
+      authorityKey: 'owner',
+      isCurrent: () => true,
+    };
+    accountRead.quota = {
+      kind: 'snapshot',
+      snapshot: {
+        provider: 'openai',
+        connectionId: 'future-engine-local',
+        accountScope: 'global',
+        source: 'provider-reported',
+        observedAt: '2026-12-11T08:00:00Z',
+        windows: [
+          {
+            id: 'account-allowance',
+            scope: 'account',
+            windowDurationMins,
+            observedAt: '2026-12-11T08:00:00Z',
+            usedPercent: 38,
+          },
+          {
+            id: 'seven_day_opus',
+            windowDurationMins: 10080,
+            observedAt: '2026-12-11T08:00:00Z',
+            usedPercent: 80,
+          },
+        ],
+      },
+    };
+    mountExistingRouteChat({ provider: 'openai' });
+    await screen.findByTestId('reader');
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Details' }));
+    const usage = within(await screen.findByRole('region', { name: 'Usage' }));
+    await waitFor(() =>
+      expect(usage.queryByText('Loading engine account')).toBeNull(),
+    );
+    expect(accountRead.quotaReads).toBe(1);
+    if (windowDurationMins === 10080) {
+      expect(usage.getByText('62% week left')).toBeTruthy();
+    } else {
+      expect(usage.queryByText('Weekly limit')).toBeNull();
+    }
+  },
+);

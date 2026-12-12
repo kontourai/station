@@ -11,8 +11,10 @@
 }
 
 .message-action-bar button {
+  position: static;
   display: grid;
   place-items: center;
+  flex: none;
   width: var(--message-action-hit);
   min-height: var(--message-action-hit);
   padding: 0;
@@ -27,10 +29,25 @@
 .message-action-bar__meta {
   order: -1;
   min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: var(--k-space-1);
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
   font-size: var(--st-meta);
+}
+
+.message-action-bar__meta > :is(span, time) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  padding-inline: var(--k-space-1);
+  border-radius: var(--st-radius-control);
+  background: var(--st-neutral-soft);
+  color: var(--k-text-muted);
 }
 
 .message-row.message-row--workspace-answer {

@@ -521,7 +521,7 @@ describe('HomeSurface composition', () => {
     ).toBeTruthy();
     const recent = screen.getByRole('region', { name: 'Recent work' });
     expect(
-      within(recent).getByRole('heading', { name: 'Running · 1' }),
+      within(recent).getByRole('heading', { name: 'Working · 1' }),
     ).toBeTruthy();
     // The one-list constraint, pinned: an item appears exactly once in the
     // list. Two recent-work lists is the failure this composition exists to

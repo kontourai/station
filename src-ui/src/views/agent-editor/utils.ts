@@ -46,10 +46,16 @@ export function removeIntegration(
   const prefix = `${integrationId}_`;
   const approvalPrefix = mcpToolApprovalKey(integrationId, '');
   const servers = new Set(form.tools.mcpServers);
+  const review = { ...form.toolSourceReview };
+  const consent = { ...form.toolSourceConsent };
+  delete review[integrationId];
+  delete consent[integrationId];
   servers.delete(integrationId);
   return {
     ...form,
     toolsAvailableEdited: true,
+    toolSourceReview: review,
+    toolSourceConsent: consent,
     tools: {
       ...form.tools,
       mcpServers: [...servers],

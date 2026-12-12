@@ -1,0 +1,15 @@
+{
+  "revision": "2661ebf91dd0778f5352e60782fae1faf86dd348",
+
+  "notes": [
+    {"path":"docs/guides/code-hygiene.md","note":"Checked singular CSS chip root matching and the executable positive control for plural layout wrappers. The stylesheet scope and suffixed and camelCase chip cases still hold.","inputs":["docs/guides/code-hygiene.md"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Checked that a plural wrapper passes while singular BEM, bare, suffixed and camelCase chips still fail in the seeded CLI fixture. The baseline shrinks with the selector change.","inputs":["scripts/ui-css-slop.mjs"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked that a plural wrapper passes while singular BEM, bare, suffixed and camelCase chips still fail in the seeded CLI fixture. The baseline shrinks with the selector change.","inputs":["scripts/ui-css-slop.mjs"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the review avatar sizing and starter offset with wide initials. The wrapper follows the main face width while the starter sits outside it. Review thread navigation and evidence still use the same owners.","inputs":["src-ui/src/views/task-workspace/review/TaskReviewLayout.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked Chromium measuring the bundled Hanken font for MW and DM at 85%, 100% and 125%, including intrinsic text width, overflow, shape, and starter position. The existing chip and toolbar sizing assertions remain applicable.","inputs":["src-ui/src/__tests__/minimum-text-size.browser.test.tsx"]}
+  ]
+}

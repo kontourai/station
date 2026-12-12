@@ -177,7 +177,9 @@ describe('gallery screen sources', () => {
   });
 
   it('routes UI source by import closure', () => {
-    expect(isGalleryUiPath('src-ui/src/views/ScheduleView.css')).toBe(true);
+    expect(
+      isGalleryUiPath('src-ui/src/views/schedule/automation-page.css'),
+    ).toBe(true);
     expect(
       isGalleryUiPath('packages/basis-pane/src/SessionInventory.tsx'),
     ).toBe(true);
@@ -185,13 +187,13 @@ describe('gallery screen sources', () => {
     expect(isGalleryUiPath('src-ui/src/lib/queryPersistence.ts')).toBe(false);
     const coverage = galleryCoverage({
       changedPaths: [
-        'src-ui/src/views/ScheduleView.css',
+        'src-ui/src/views/schedule/automation-page.css',
         'docs/guides/testing.md',
       ],
     });
     expect(coverage?.paths).toEqual([
       {
-        path: 'src-ui/src/views/ScheduleView.css',
+        path: 'src-ui/src/views/schedule/automation-page.css',
         scope: 'screens',
         screens: expect.arrayContaining(['schedule', 'overlay-add-job-modal']),
       },

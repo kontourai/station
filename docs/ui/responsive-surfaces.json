@@ -100,12 +100,6 @@
       "evidence": "src-ui/src/__tests__/ShareTargetPickerModal.test.tsx"
     },
     {
-      "path": "src-ui/src/components/chat/ToolCallBatchSheet.tsx",
-      "strategy": "covered",
-      "contract": "ResponsiveDialogSurface",
-      "evidence": "src-ui/src/__tests__/ToolCallBatch.test.tsx opens the batch sheet, asserts every individual call is revealed, and pins the close control as a named button"
-    },
-    {
       "path": "src-ui/src/components/coding-layout/NewTerminalModal.tsx",
       "strategy": "covered",
       "contract": "Dialog",
@@ -204,11 +198,6 @@
       "path": "src-ui/src/components/scheduler/JobFormModal.tsx",
       "strategy": "covered",
       "evidence": "tests/schedule-runs.spec.ts"
-    },
-    {
-      "path": "src-ui/src/components/session/ChatModelPopover.tsx",
-      "strategy": "covered",
-      "evidence": "ChatInputArea owns the ResponsiveDialogSurface. ChatInputArea.test.tsx opens the preview picker and checks same-engine selections and disabled external models. The Windows Chromium fixture shows the desktop popover and the 390px phone sheet."
     },
     {
       "path": "src-ui/src/components/status/ChatAgentsSheet.tsx",

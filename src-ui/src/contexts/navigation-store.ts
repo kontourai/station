@@ -3,7 +3,10 @@ import {
   type SurfaceDeepLinkIntent,
 } from '@kontourai/station-contracts/surface-deep-link';
 import { MAX_WORKSPACE_PANE_IDENTITY_SEGMENT_LENGTH } from '@kontourai/station-contracts/workspace-pane-layout-adapter';
-import { getLegacyPathRedirect } from '../app-shell/routing';
+import {
+  getLegacyPathRedirect,
+  resolveViewFromPath,
+} from '../app-shell/routing';
 import {
   adoptDialogFragmentEntry,
   DIALOG_HISTORY_KEY,
@@ -14,14 +17,29 @@ import {
 } from '../components/dialog-history';
 import { hasChatMessageHash } from '../lib/chat-message-link';
 import { deviceSettingsStore } from '../lib/device-settings-store';
+import { localManagementDestination } from '../lib/local-management-destination';
 import { noteLocationCommitted } from '../lib/page-presses';
-import { type DockMode, normalizeDockMode } from '../types';
+import {
+  type DockMode,
+  type NavigationView,
+  normalizeDockMode,
+} from '../types';
 import {
   type OpenFilePreviewIntent,
   parseOpenFilePreviewIntent,
   serializeOpenFilePreviewIntent,
 } from '../workspace-panes/openFilePreviewIntent';
-import { MAIN_PAGE_HISTORY_KEY } from './main-page-history';
+import {
+  MAIN_PAGE_HISTORY_KEY,
+  mainPageOf,
+  stampMainPage,
+} from './main-page-history';
+import {
+  bindStationHistory,
+  markStationHistoryPage,
+  observeStationHistoryPop,
+  pushStationHistoryEntry,
+} from './station-history-bridge';
 import {
   clearSurfaceDeepLinkParams,
   parseSurfaceDeepLink,
@@ -29,6 +47,8 @@ import {
 
 /** An exact temporary return location, owned and restored by this navigator. */
 export type NavigationLocation = Readonly<{ pathname: string; search: string }>;
+
+export type ActiveChatHistory = 'visit' | 'replace' | 'replace-empty';
 
 function canonicalSearch(search: string): string {
   const params = new URLSearchParams(search);
@@ -326,7 +346,9 @@ class NavigationStore {
   private transcriptChatLinkState: unknown;
   private restoringPop = false;
   private replayingPop = false;
-  private pendingPopDelta: number | undefined;
+  private pendingPop:
+    | { delta: number; destination: NavigationView }
+    | undefined;
   /**
    * True from the moment a guarded traversal is being travelled back
    * (`history.go(-delta)`) until that bounce lands. The entry the browser is
@@ -359,6 +381,10 @@ class NavigationStore {
    * a reload the neighbours are unknown, which callers treat as "not mine".
    */
   private readonly entryLocations = new Map<number, NavigationLocation>();
+  private readonly navigationGuardKeeps = new Map<
+    symbol,
+    (destination: NavigationView) => boolean
+  >();
   private readonly navigationGuardOwners = new Map<symbol, string>();
   private readonly guardOwnerListeners = new Set<(owner: string) => void>();
   /** Whether any registered guard protects `owner`'s content (it is dirty). */
@@ -563,6 +589,7 @@ class NavigationStore {
 
   private handlePopState = (event: PopStateEvent) => {
     this.departedHistoryIndex = this.historyIndex;
+    const browserDelta = observeStationHistoryPop(event);
     const targetIndex = historyIndex(event.state);
     if (targetIndex !== undefined && targetIndex !== this.historyIndex)
       this.navigationGeneration = {};
@@ -575,13 +602,17 @@ class NavigationStore {
     }
     if (this.restoringPop) {
       this.restoringPop = false;
-      const delta = this.pendingPopDelta;
-      this.pendingPopDelta = undefined;
-      if (delta !== undefined) {
-        this.runNavigationGuards(() => {
-          this.replayingPop = true;
-          window.history.go(delta);
-        });
+      const pending = this.pendingPop;
+      this.pendingPop = undefined;
+      if (pending) {
+        this.runNavigationGuards(
+          () => {
+            this.replayingPop = true;
+            window.history.go(pending.delta);
+          },
+          undefined,
+          { destination: pending.destination },
+        );
       }
       return;
     }
@@ -656,13 +687,23 @@ class NavigationStore {
     ) {
       if (
         !this.navigationGuardBypass &&
-        this.navigationGuards.size > 0 &&
+        (oldUrl.pathname === currentUrl.pathname
+          ? this.navigationGuards.size > 0
+          : this.hasBlockingGuardFor(
+              resolveViewFromPath(currentUrl.pathname + currentUrl.search),
+            )) &&
         targetIndex !== undefined &&
         !isSameMountedSettingsTraversal
       ) {
-        const delta = targetIndex - this.historyIndex;
-        if (delta !== 0) {
-          this.pendingPopDelta = delta;
+        const indexDelta = targetIndex - this.historyIndex;
+        if (indexDelta !== 0) {
+          const delta = browserDelta || indexDelta;
+          this.pendingPop = {
+            delta,
+            destination: resolveViewFromPath(
+              currentUrl.pathname + currentUrl.search,
+            ),
+          };
           this.restoringPop = true;
           window.history.go(-delta);
           return;
@@ -834,7 +875,16 @@ class NavigationStore {
   wouldNavigationGuardBlock(pathname: string): boolean {
     if (this.navigationGuards.size === 0) return false;
     const target = parseNavigationTarget(pathname, window.location.href);
-    return target.pathname !== window.location.pathname;
+    if (target.pathname === window.location.pathname) return false;
+    return this.hasBlockingGuardFor(
+      resolveViewFromPath(target.pathname + target.search),
+    );
+  }
+
+  private hasBlockingGuardFor(destination: NavigationView): boolean {
+    return [...this.navigationGuards.keys()].some(
+      (identity) => !this.navigationGuardKeeps.get(identity)?.(destination),
+    );
   }
 
   /**
@@ -850,9 +900,12 @@ class NavigationStore {
       cancelNavigation?: () => void,
     ) => void,
     owner?: string | null,
+    keeps?: (destination: NavigationView) => boolean,
   ): () => void {
     this.guardGeneration = {};
     this.navigationGuards.set(identity, guard);
+    if (keeps) this.navigationGuardKeeps.set(identity, keeps);
+    else this.navigationGuardKeeps.delete(identity);
     if (owner) {
       this.navigationGuardOwners.set(identity, owner);
       for (const listener of [...this.guardOwnerListeners]) listener(owner);
@@ -860,6 +913,7 @@ class NavigationStore {
     return () => {
       if (this.navigationGuards.get(identity) !== guard) return;
       this.navigationGuards.delete(identity);
+      this.navigationGuardKeeps.delete(identity);
       this.navigationGuardOwners.delete(identity);
       // An approved form may become clean while preparation awaits. Removal
       // only loosens the guard set; additions/replacements revoke admission.
@@ -879,15 +933,20 @@ class NavigationStore {
     cancelled?: () => void,
     options: {
       owner?: string;
+      destination?: NavigationView;
       skipGuard?: { identity: symbol; owner: string };
     } = {},
   ): void {
-    const { owner, skipGuard } = options;
+    const { owner, destination, skipGuard } = options;
     const guards = [...this.navigationGuards.entries()]
       .filter(
         ([identity]) =>
           (owner === undefined ||
             this.navigationGuardOwners.get(identity) === owner) &&
+          !(
+            destination &&
+            this.navigationGuardKeeps.get(identity)?.(destination)
+          ) &&
           !(
             skipGuard !== undefined &&
             identity === skipGuard.identity &&
@@ -980,7 +1039,15 @@ class NavigationStore {
               this.guardGeneration === guards &&
               captured.current(),
           },
-          (proceed, cancel) => this.runNavigationGuards(proceed, cancel),
+          (proceed, cancel) => {
+            const target = parseNavigationTarget(
+              pathname,
+              window.location.href,
+            );
+            this.runNavigationGuards(proceed, cancel, {
+              destination: resolveViewFromPath(target.pathname + target.search),
+            });
+          },
           () => {
             if (this.isNavigating) return false;
             const previousBypass = this.navigationGuardBypass;
@@ -1018,14 +1085,18 @@ class NavigationStore {
       !this.navigationGuardBypass &&
       this.wouldNavigationGuardBlock(pathname)
     ) {
-      this.runNavigationGuards(() => {
-        this.navigationGuardBypass = true;
-        try {
-          this.navigate(pathname, params, options);
-        } finally {
-          this.navigationGuardBypass = false;
-        }
-      });
+      this.runNavigationGuards(
+        () => {
+          this.navigationGuardBypass = true;
+          try {
+            this.navigate(pathname, params, options);
+          } finally {
+            this.navigationGuardBypass = false;
+          }
+        },
+        undefined,
+        { destination: resolveViewFromPath(target.pathname + target.search) },
+      );
       return;
     }
     if (this.isNavigating) return;
@@ -1154,9 +1225,12 @@ class NavigationStore {
     // Likewise `main`'s page stamp: it says what the entry being LEFT showed.
     // The region model stamps the destination itself when it is `/`.
     delete nextHistoryState[MAIN_PAGE_HISTORY_KEY];
-    if (options?.replace)
+    if (options?.replace) {
       window.history.replaceState(nextHistoryState, '', url.toString());
-    else window.history.pushState(nextHistoryState, '', url.toString());
+      if (!nextHistoryState[DIALOG_HISTORY_KEY]) markStationHistoryPage();
+    } else {
+      pushStationHistoryEntry(nextHistoryState, url.toString());
+    }
     // The moment a link's URL is committed, before any route renders it: a
     // press after this is the person using the arriving page.
     noteLocationCommitted();
@@ -1295,19 +1369,28 @@ class NavigationStore {
     const leavingConnectionId = this.stationLocationOwner;
     if (leavingConnectionId === connectionId) return;
     this.stationLocationOwner = connectionId;
-    if (leavingConnectionId === null || typeof window === 'undefined') return;
+    if (typeof window === 'undefined') return;
+    if (leavingConnectionId === null) {
+      bindStationHistory(connectionId);
+      return;
+    }
     const enteringId = connectionId;
     const memory = readStationLocations();
-    memory[leavingConnectionId] = {
-      pathname: window.location.pathname,
-      search: window.location.search,
-      lastProject: this.lastProject,
-      lastProjectLayout: this.lastProjectLayout,
-      dockProject: deviceSettingsStore.get('chatDockProjectSlug'),
-      savedAt: Date.now(),
-    };
+    // A host launcher opened this tab directly on a local page. It never
+    // showed that page on the previously selected Station.
+    const management = localManagementDestination();
+    if (!management) {
+      memory[leavingConnectionId] = {
+        pathname: window.location.pathname,
+        search: window.location.search,
+        lastProject: this.lastProject,
+        lastProjectLayout: this.lastProjectLayout,
+        dockProject: deviceSettingsStore.get('chatDockProjectSlug'),
+        savedAt: Date.now(),
+      };
+      writeStationLocations(memory);
+    }
     const entering = memory[enteringId];
-    writeStationLocations(memory);
     this.lastProject = entering?.lastProject ?? null;
     this.lastProjectLayout = entering?.lastProjectLayout ?? null;
     try {
@@ -1324,7 +1407,8 @@ class NavigationStore {
     else deviceSettingsStore.reset('chatDockProjectSlug');
     // A path, not an absolute URL: the place belongs to this document, so it
     // never carries an origin that could differ from the document's own.
-    const place = `${entering?.pathname ?? '/'}${entering?.search ?? ''}`;
+    const place =
+      management ?? `${entering?.pathname ?? '/'}${entering?.search ?? ''}`;
     const state = withoutDialogStamps(window.history.state ?? {});
     state[NAVIGATION_INDEX_KEY] = this.historyIndex;
     delete state[TRANSCRIPT_CHAT_LINK_KEY];
@@ -1332,6 +1416,7 @@ class NavigationStore {
     delete state[MAIN_PAGE_HISTORY_KEY];
     delete state[DIALOG_HISTORY_KEY];
     window.history.replaceState(state, '', place);
+    bindStationHistory(connectionId);
     noteLocationCommitted();
     this.commitState(this.parseUrl(), true);
     this.notify();
@@ -1421,11 +1506,20 @@ class NavigationStore {
       this.updateParams(clearSurfaceDeepLinkParams());
   }
 
-  setActiveChat(id: string | null) {
-    this.updateParams({
+  setActiveChat(id: string | null, intent?: ActiveChatHistory) {
+    const params = {
       ...(isTranscriptChatLinkEntry() && clearSurfaceDeepLinkParams()),
       chat: id,
-    });
+    };
+    if (intent === 'visit' && id !== this.state.activeChat) {
+      const path = window.location.pathname;
+      const mainPage =
+        path === '/' ? mainPageOf(window.history.state) : undefined;
+      this.navigate(path, params);
+      if (mainPage) stampMainPage(mainPage);
+    } else {
+      this.updateParams(params);
+    }
   }
 
   setActiveTab(tabId: string | null) {

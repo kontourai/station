@@ -174,10 +174,12 @@ interface ChatDockMobileHeaderProps {
   extentToggle?: ChatDockMobileExtentToggle | null;
   onNewChat: () => void;
   overflow: ChatDockMobileOverflowActions;
+  notice?: ReactNode;
 }
 
 /** Project and conversation context stay directly operable; secondary actions use the sheet. */
 export function ChatDockMobileHeader({
+  notice,
   inboxActive = false,
   inboxToolsHostRef,
   hasConversation = true,
@@ -239,7 +241,7 @@ export function ChatDockMobileHeader({
   ]
     .filter(Boolean)
     .join(', ');
-  return (
+  const header = (
     <div
       className={`chat-dock__header chat-dock__mobile-header${childTrail ? ' chat-dock__mobile-header--child' : ''}`}
       data-center-chats={
@@ -496,5 +498,11 @@ export function ChatDockMobileHeader({
         )
       )}
     </div>
+  );
+  return (
+    <>
+      {header}
+      {notice}
+    </>
   );
 }

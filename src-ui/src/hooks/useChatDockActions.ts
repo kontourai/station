@@ -6,6 +6,7 @@ import type { AgentData } from '../contexts/AgentsContext';
 import { useApiBase } from '../contexts/ApiBaseContext';
 import { activeChatDurableId } from '../contexts/active-chats-state';
 import { useNavigation } from '../contexts/NavigationContext';
+import { stationHistoryActive } from '../contexts/station-history-bridge';
 import { useDismissPhoneLayer } from '../contexts/useDismissPhoneLayer';
 import type { FileAttachment } from '../types';
 import {
@@ -88,6 +89,8 @@ export function useChatDockActions({
   const setActiveChat = useCallback(
     (id: string | null, history?: 'replace' | 'replace-empty') => {
       if (onSelectChat) onSelectChat(id, history);
+      else if (id && history === undefined && stationHistoryActive())
+        setDockChat(id, 'visit');
       else setDockChat(id);
     },
     [onSelectChat, setDockChat],

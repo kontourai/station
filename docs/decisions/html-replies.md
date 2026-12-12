@@ -86,11 +86,13 @@ Kept copies contain the prepared HTML bytes. Opening a downloaded copy in a
 browser runs it outside Station's iframe sandbox and CSP, where scripts can
 execute and make network requests. Treat the download as untrusted HTML.
 
-MCP App previews are separate follow-up work under #6044. Downgrading to a
-build from before this preview can make the affected Board unreadable to its
+The same switch offers **Open beside** and **Pin to Board** for
+[read-only MCP App transcript previews](mcp-app-transcript-previews.md#trusted-preview-actions).
+Downgrading to a build from before either change can make the affected Board unreadable to its
 strict `board-store` parser and the Task output index unreadable to its strict
-`task-output` parser. Older builds reject the `htmlReply` widget key and the
-`html-reply` output source shape, respectively.
+`task-output` parser. Older Board readers reject widget keys they predate,
+including `htmlReply` and `mcpAppPreview`. Older Task output readers reject the
+`html-reply` output source shape.
 
 ## Limits and residual risks
 

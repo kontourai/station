@@ -683,8 +683,8 @@ test('a literal command, chat title and matched work precede a Settings keyword 
     task,
     message,
     settings,
-    results.getByRole('option', { name: 'Ask Station about “cobalt”' }),
   ]);
+  expect(results.queryByRole('option', { name: /^Ask Station/ })).toBeNull();
 });
 
 test('a disabled global find option cannot run by click or Enter', async () => {

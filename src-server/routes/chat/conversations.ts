@@ -1,3 +1,5 @@
+import { mayAnswerServerLogRequest } from '../../security/coding-authority.js';
+import { grantedPairingScope } from '../../security/pairing-route-scopes.js';
 /**
  * Conversation Routes - conversation and message management
  */
@@ -741,11 +743,12 @@ export function createConversationRoutes(
    * (a narrow composition), that request is refused like an off preview.
    */
   sideChatsPreview?: FeaturePreviewSelector,
+  isRequestPrincipalCurrent?: (request: Request) => boolean,
   /**
-   * #5869: a chat an automation rule started whose content stays in it is
-   * never forked, as a fork, a side chat or an edit and resend, and its
-   * messages are not given to another chat's Agent. Absent (a narrow
-   * composition), no chat is held.
+   * #5869: a held chat (one an automation rule started) is never forked,
+   * as a fork, a side chat or an edit and resend, and its messages are not
+   * given to another chat's Agent. Absent (a narrow composition), no chat is
+   * held.
    */
   automationChatHold?: Pick<
     AutomationChatHoldReader,
@@ -2558,6 +2561,11 @@ export function createConversationRoutes(
         c.req.raw,
         slug,
         conversationId,
+        mayAnswerServerLogRequest(
+          c.req.raw,
+          isRequestPrincipalCurrent,
+          grantedPairingScope(c),
+        ),
       );
       if (!read)
         return c.json({ success: false, error: 'Conversation not found' }, 404);

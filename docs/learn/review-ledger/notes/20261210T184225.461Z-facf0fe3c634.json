@@ -1,0 +1,13 @@
+{
+  "revision": "3ee23f241f16335d47177cf0bd65cd5b38412787",
+
+  "notes": [
+    {"path":"docs/README.md","note":"Reviewed the user documentation map and its public site boundary. The map now links Skills, and both public manifests include that same individual end-user guide. The Pages build emitted the Skills page and verified its generated links.","inputs":["docs/README.md","docs/pages/public-docs.json"]},
+
+    {"path":"docs/guides/documentation.md","note":"Checked the Corpus publication and related-content guidance against the manifest delta. The Skills guide is now an individual public document. The built-on package list, topics, related-content mapping and hosted workflow pin are unchanged.","inputs":["docs/guides/documentation.md","corpus.json"]},
+
+    {"path":"docs/pages/README.md","note":"Checked Skills in both public document manifests in the same order and section. The Pages build emitted the Skills guide and verified its links. The Corpus gate passed reachability and freshness against the current main base. Hosted publication remains unverified.","inputs":["docs/pages/README.md","corpus.json","docs/pages/public-docs.json"]},
+
+    {"path":"docs/user/skills.md","note":"Checked the current Skills entry, Your skills and Browse tabs, command filter and offer switch, source and readable details, local authoring and import, and registry add and remove against the owning views and routes. The isolated Chromium run covered the normal Skills and Browse journeys, and the Pages build emitted the guide. Live external registries and sending an Agent turn were outside the run.","inputs":["docs/user/skills.md","src-server/routes/agents/skills.ts","src-server/routes/plugins/registry.ts","src-ui/src/__tests__/SkillsView.launch.test.tsx","src-ui/src/views/SkillsPage.tsx","src-ui/src/views/SkillsView.tsx","src-ui/src/views/skills/BrowseSkills.tsx","tests/registry.spec.ts","tests/skills.spec.ts"]}
+  ]
+}

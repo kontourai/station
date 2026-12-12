@@ -66,6 +66,10 @@ the top, so the screen underneath still shows. Its body reads at body size in
 the page's ink. A dialog that wants another phone shape owns it in its own
 sheet class.
 
+Use `startFull` on a dismissible `Dialog` whose phone form should open at full
+height with its footer visible. Its body scrolls within the docked sheet.
+[Initial Full height stylesheet](../../src-ui/src/components/ResponsiveDialogSurface.css).
+
 The `Dialog` body is a keyboard stop only while its content overflows it, so a
 short confirmation tabs through its own controls and a long body can still be
 scrolled from the keyboard. It follows the content as it changes, including a
@@ -96,6 +100,10 @@ Compact composer popovers may opt into `preserveComposerFocus`. If a pointer
 press leaves the draft textarea focused, the surface opens without moving focus
 and Escape dismisses it from the draft. A keyboard-focused trigger opens the
 modal surface with its usual focus management.
+
+A surface that owns focus on close can set `restoreFocusOnClose={false}`.
+Open chat uses this to return focus to its opener on dismissal and move focus
+to the selected chat's composer when it becomes ready.
 
 A consumer may keep its content mounted with `open={false}` to preserve a
 pending decision. The closed surface is hidden, is not a `dialog` (no role, no
@@ -171,16 +179,16 @@ its sheet together. Desktop keeps the feature's inline card.
 
 ### Sheet drag handle
 
-A phone-width surface renders a
-drag handle centred over its panel's top edge
-([`useResponsiveSheetGesture`](../../src-ui/src/components/useResponsiveSheetGesture.ts),
-snap math in [`sheetSnap.ts`](../../src-ui/src/components/sheetSnap.ts)). It
-appears only while the panel is measured within 12px of its overlay's bottom
-edge, so floating cards and centred dialogs get none, and only for a
-dismissible `role="dialog"`: never for an `alertdialog`. The handle is a
-sibling of the panel, not a child, so consumer markup, scrolling and controls
-are untouched; its 44px hit area is 120px wide so it covers no title or close
-control.
+On a phone, a dismissible dialog shows a drag handle when the panel rests
+within 12px of the bottom of its overlay. Floating cards and centred dialogs
+omit it. The handle defaults to off for alerts. A surface can opt in with
+`sheetGesture`, as the [approval mode sheet](../../src-ui/src/components/badges/ComposerModeSheet.tsx)
+does to keep the handle visible during confirmation.
+
+[`useResponsiveSheetGesture`](../../src-ui/src/components/useResponsiveSheetGesture.ts)
+positions the handle above the panel as a sibling, with a 120px by 44px hit
+area clear of the title and close control. [`sheetSnap.ts`](../../src-ui/src/components/sheetSnap.ts)
+chooses the resting height.
 
 Dragging up grows the panel, past the consumer's own `max-height`, to Full:
 from where the panel rests up to the top safe area plus `--k-space-4`. Dragging
@@ -399,7 +407,7 @@ Station type roles to the published Kontour UI tokens: inside the sheet
 (18px). Those kit tokens follow the person's Text size like the roles do. Desktop density remains owned by each surface; the
 person's Comfortable or Compact choice sets only the base text tokens and
 never shrinks a touch target ([density and motion](theming.md#density-and-motion)).
-Desktop and mobile Chats list cards allow two lines for the title. The
+With the Chat workspace preview off, Chats list cards allow two lines for the title. The
 metadata reads project first, then agent, as it does on Home. The status
 column shows elapsed time, a scheduled time, or recency. On Chats, Inbox and
 Home rows, an active turn uses compact elapsed time such as `1m` or `1h 34m`.
@@ -409,6 +417,14 @@ detects silence, the status reads **No progress** and the time slot shows
 elapsed and quiet time, as in `34m · quiet 5m`. If only the start of silence
 is known, the slot shows `quiet 5m`. The hover card shows the same durations
 as the row. Screen readers get the durations in words.
+
+With the Chat workspace preview on, Chats rows put the project and run time
+above the title. Another machine, a branch that differs from its recorded
+comparison base, and a failure reason appear below the title when available.
+**Row details** in the list chooses which indicators appear at the lower right.
+The choice is saved on this device. Issues and browser tabs are optional reads
+and start off. The phone layout uses one line for the title and keeps approvals
+and swipe actions in the list.
 
 A task opens from its row. Its work-chat disclosure stays separate. A desktop row's ⋯ menu
 appears on hover or keyboard focus. Open Search from its icon or the narrow header menu. **New chat** floats over the Chats list. This list replaces the title-triggered Chats and tasks sheet
@@ -541,7 +557,9 @@ labelled actions. A `PageRow` takes the same chip in its
 
 The menu is
 [`ActionOverflowMenu`](../../src-ui/src/components/ActionOverflowMenu.tsx),
-which the dock header's More menu also uses. It is placed from measured
+which the dock header's More menu also uses. A creation menu can use its
+primary caret trigger, as **New skill** does. The page header gives that
+trigger the full available width on a phone. The menu is placed from measured
 geometry: below its trigger when it fits, otherwise on the side with more
 room, capped to that room with internal scroll, kept inside the viewport
 gutters, and re-placed once per frame on scroll and resize; it closes when its

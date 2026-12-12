@@ -1,0 +1,9 @@
+{
+  "revision": "c94360b06f6b91c094ffe35159a8a73deeb4326d",
+
+  "notes": [
+    {"path":"docs/design/station-connection.md","note":"Checked the owner, member and guest history qualification against the Task room history route, live presence projection, and retained-page Retry. The owner fixture waits for its published participant before serving history so the startup announcement does not race manual Retry. Exact cursor, attempt count, retained history text, and filtered internal error assertions remain. The check covers Chromium and disposable Stations.","inputs":["tests/conversation-surfaces.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the owner, member and guest history qualification against the Task room history route, live presence projection, and retained-page Retry. The owner fixture waits for its published participant before serving history so the startup announcement does not race manual Retry. Exact cursor, attempt count, retained history text, and filtered internal error assertions remain. The check covers Chromium and disposable Stations.","inputs":["tests/conversation-surfaces.spec.ts"]}
+  ]
+}

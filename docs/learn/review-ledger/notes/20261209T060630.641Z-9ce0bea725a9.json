@@ -1,0 +1,85 @@
+{
+  "revision": "1f701ea4408537679347e6694464d23f97f84736",
+
+  "notes": [
+    {"path":"deploy/public-ingress/README.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["deploy/public-ingress/README.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/architecture.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/architecture/module-map.md","src-server/routes/agents/agents.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed fixture-tested Project coordinator delivery and policy enforcement for ordinary Agent tools. A binding-only save validates the destination and preserves the saved tool settings, including implicit connection defaults.","inputs":["docs/conformance/tool-policy-delivery.md","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/orchestration/session-agent-resolution.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/contexts/evidence-governance/CONTEXT.md","src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/design/agent-engine-unification.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/design/agent-engine-unification.md","src-server/services/orchestration/session-agent-resolution.ts"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"Reviewed the mounted Overview and Tools changes. The final browser checks exercise visual alignment and the existing settings actions. The documented tool and approval contracts were checked against the updated component.","inputs":["docs/design/agent-interaction-capabilities.md","src-server/services/orchestration/session-agent-resolution.ts","src-ui/src/views/agent-editor/AgentEditorToolsTab.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/design/connections-onboarding.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/design/hosted-execution-isolation.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/design/mcp-ui-host.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/design/operator-device-access.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/design/plugin-installation-lifecycle.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/design/principals.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/design/project-membership.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/design/registry-trust-policy.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/design/task-dispatcher.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/design/task-room-agent-requests.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed fixture-tested Project coordinator delivery and policy enforcement for ordinary Agent tools. A binding-only save validates the destination and preserves the saved tool settings, including implicit connection defaults.","inputs":["docs/guides/agent-configuration.md","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/orchestration/session-agent-resolution.ts","src-ui/src/views/agent-editor/AgentEditorToolsTab.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/guides/connections.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/guides/deployment.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/guides/discord-gateway.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/guides/feature-previews.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/guides/operator-passkeys.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/guides/plugins.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/guides/responsive-ui.md","src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/guides/self-configuring-agent.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/guides/theming.md","src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/patterns/backend.md","src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/patterns/frontend.md","src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/routes/agents/agents.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed fixture-tested Project coordinator delivery and policy enforcement for ordinary Agent tools. A binding-only save validates the destination and preserves the saved tool settings, including implicit connection defaults.","inputs":["docs/reference/api.md","src-server/routes/agents/agents.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/reference/config.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/reference/contracts.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/reference/env-vars.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed the mounted Overview and Tools changes. The final browser checks exercise visual alignment and the existing settings actions. The documented tool and approval contracts were checked against the updated component.","inputs":["docs/reference/station-docs.md","src-server/services/orchestration/session-agent-resolution.ts","src-ui/src/views/agent-editor/AgentEditorToolsTab.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/reference/usage-telemetry.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["docs/user/settings.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Reviewed the follow-up changes in the cited sources. Tool policy checks keep role-provided Control scoped to the designated session and retain implicit engine tool defaults for older profiles. The document’s other cited paths use their existing contracts.","inputs":["examples/fieldwork-review/README.md","src-server/runtime/bootstrap/station-runtime.ts"]}
+  ]
+}

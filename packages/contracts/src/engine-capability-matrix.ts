@@ -1484,7 +1484,7 @@ export const ENGINE_CAPABILITY_MATRICES: Record<
       evidence: 'sharedStagedPolicy',
       toolIdentity: 'self-reported',
       coverageLimit:
-        'Only calls that invoke requestPermission and report a tool name enter this policy seam.',
+        'Rules apply when the engine asks for approval and names the tool.',
       adapterModule: 'acp-adapter',
     },
     // `acp-adapter.ts` builds ACP image `ContentBlock`s — but only when THIS
@@ -1630,7 +1630,7 @@ export const ENGINE_CAPABILITY_MATRICES: Record<
       evidence: 'sharedStagedPolicy',
       toolIdentity: 'self-reported',
       coverageLimit:
-        "Only calls OpenCode asks permission for and names a tool for enter this policy seam, over ACP or OpenCode's own server.",
+        'Rules apply when OpenCode asks for approval and names the tool.',
       adapterModule: 'acp-adapter',
     },
     // Native: images go as `POST .../prompt` `files` (data URIs), as

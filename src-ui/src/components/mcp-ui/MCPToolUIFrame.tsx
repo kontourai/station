@@ -184,7 +184,9 @@ export function sessionInventoryV2OpenLinkCapability(
 export interface MCPToolUIFrameProps {
   component: MCPToolUILayoutComponentRef;
   /** Transcript-only display: no replay, resource forwarding, or app actions. */
-  transcriptResult?: { result: CallToolResult };
+  transcriptResult?: { result: CallToolResult; resourceUri?: string };
+  /** A host-rendered sibling of the read-only iframe. */
+  transcriptActions?: ReactNode;
   fallbackComponent?: FallbackComponent;
   fallbackComponentName?: string;
   /**
@@ -287,6 +289,7 @@ const STATUS_COPY: Record<
 export function MCPToolUIFrame({
   component,
   transcriptResult,
+  transcriptActions,
   fallbackComponent,
   fallbackComponentName,
   onResolutionStatus,
@@ -320,6 +323,7 @@ export function MCPToolUIFrame({
         baseUrl,
         refParts as MCPToolRefParts,
         !!transcriptResult,
+        transcriptResult?.resourceUri ? requestAuthority : undefined,
       ),
     enabled: !!refParts && !nativeIframeBlocked,
     retry: false,
@@ -351,8 +355,20 @@ export function MCPToolUIFrame({
     shouldTryEmbeddedPresentation,
   ]);
 
+  if (transcriptResult?.resourceUri && !nativeIframeBlocked) {
+    if (resolution.isLoading)
+      return <SkeletonBlock label="Loading MCP App preview" />;
+    if (
+      resolution.isError ||
+      (resolution.data?.status !== 'success' &&
+        resolution.data?.status !== 'render_revoked')
+    )
+      return <p role="status">This MCP App preview is unavailable.</p>;
+  }
+
   if (
     transcriptResult &&
+    !transcriptResult.resourceUri &&
     (resolution.isError ||
       (resolution.data?.status !== 'success' &&
         resolution.data?.status !== 'render_revoked'))
@@ -404,6 +420,12 @@ export function MCPToolUIFrame({
   }
 
   const data = resolution.data;
+  if (
+    transcriptResult?.resourceUri &&
+    data?.status === 'success' &&
+    (data.resourceUri ?? data.url) !== transcriptResult.resourceUri
+  )
+    return <p role="status">This MCP App preview is unavailable.</p>;
 
   // mcp-ui.dev embedded-dialect fallback. A SEP-1865 resolve needs a declared
   // `_meta.ui.resourceUri`; servers shipping the older mcp-ui.dev convention
@@ -457,6 +479,7 @@ export function MCPToolUIFrame({
         refParts={refParts as MCPToolRefParts}
         baseUrl={baseUrl}
         resourceUri={data.resourceUri ?? data.url}
+        transcriptActions={transcriptActions}
         frameOrigin={config?.mcpUiFrameOrigin}
         resolutionIdentity={resolutionIdentity}
         paneIdentity={paneIdentity}
@@ -597,6 +620,7 @@ function mcpUiToolCallDecision(
 function MCPToolUISandbox({
   component,
   transcriptResult,
+  transcriptActions,
   refParts,
   baseUrl,
   resourceUri,
@@ -617,6 +641,7 @@ function MCPToolUISandbox({
 }: {
   component: MCPToolUILayoutComponentRef;
   transcriptResult?: MCPToolUIFrameProps['transcriptResult'];
+  transcriptActions?: ReactNode;
   refParts: MCPToolRefParts;
   baseUrl: string;
   resourceUri?: string;
@@ -693,7 +718,13 @@ function MCPToolUISandbox({
       baseUrl,
     ],
     queryFn: () =>
-      fetchMCPToolUIResource(baseUrl, refParts, mode, isTranscript),
+      fetchMCPToolUIResource(
+        baseUrl,
+        refParts,
+        mode,
+        isTranscript,
+        transcriptResult?.resourceUri ? requestAuthority : undefined,
+      ),
     enabled: true,
     retry: false,
   });
@@ -1273,6 +1304,12 @@ function MCPToolUISandbox({
       );
     return <MCPToolUIStatus status="loading" ref={component.ref} />;
   }
+  if (
+    transcriptResult?.resourceUri &&
+    resource.data &&
+    resource.data.uri !== transcriptResult.resourceUri
+  )
+    return <p role="status">This MCP App preview is unavailable.</p>;
   if (resource.isError || typeof resource.data?.text !== 'string') {
     return (
       <MCPToolUIStatus
@@ -1321,6 +1358,7 @@ function MCPToolUISandbox({
         title={`MCP tool UI: ${component.ref}`}
         style={{ height }}
       />
+      {isTranscript && transcriptActions}
       <ConfirmModal
         isOpen={!!pendingCall}
         title="Approve MCP tool call"
@@ -1647,11 +1685,12 @@ async function fetchMCPToolUIResolution(
   apiBase: string,
   refParts: MCPToolRefParts,
   transcript = false,
+  requestScope?: ReturnType<typeof useHostRequestAuthorityScope>,
 ): Promise<MCPToolUIResolution> {
   const response = await getJson(
     `${apiBase}/integrations/${encodeURIComponent(refParts.serverId)}/ui/${encodeURIComponent(refParts.toolName)}`,
     transcript
-      ? { headers: { 'x-station-mcp-transcript': 'preview' } }
+      ? { headers: { 'x-station-mcp-transcript': 'preview' }, requestScope }
       : undefined,
   );
   const { data } = await readMCPEnvelope<MCPToolUIResolution>(
@@ -1666,6 +1705,7 @@ async function fetchMCPToolUIResource(
   refParts: MCPToolRefParts,
   mode: 'declared' | 'embedded' = 'declared',
   transcript = false,
+  requestScope?: ReturnType<typeof useHostRequestAuthorityScope>,
 ): Promise<MCPToolUIResourceContent> {
   // 'declared' reads the SEP-1865 resource (resources/read); 'embedded' calls
   // the tool and extracts its mcp-ui.dev embedded UI resource.
@@ -1673,7 +1713,7 @@ async function fetchMCPToolUIResource(
   const response = await getJson(
     `${apiBase}/integrations/${encodeURIComponent(refParts.serverId)}/ui/${encodeURIComponent(refParts.toolName)}/${path}`,
     transcript
-      ? { headers: { 'x-station-mcp-transcript': 'preview' } }
+      ? { headers: { 'x-station-mcp-transcript': 'preview' }, requestScope }
       : undefined,
   );
   const { data } = await readMCPEnvelope<MCPToolUIResourceContent>(

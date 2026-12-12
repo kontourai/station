@@ -1,4 +1,10 @@
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { isCanonicalPluginId } from '@kontourai/station-contracts/plugin';
 import { assertRequiredSlotDefaultMutable } from '@kontourai/station-contracts/required-slots';
@@ -25,10 +31,17 @@ export class PluginBrowserRecovery {
   }
 
   isDisabled(name: string): boolean {
-    return (
-      isCanonicalPluginId(name) &&
-      existsSync(join(this.disabledDirectory, `plugin-${name}`))
-    );
+    if (!isCanonicalPluginId(name)) return false;
+    try {
+      lstatSync(join(this.disabledDirectory, `plugin-${name}`));
+      return true;
+    } catch (error) {
+      return !(
+        error instanceof Error &&
+        'code' in error &&
+        error.code === 'ENOENT'
+      );
+    }
   }
 
   setEnabled(name: string, enabled: boolean): void {

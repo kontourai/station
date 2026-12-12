@@ -126,6 +126,7 @@ export interface SkillProvenance {
   catalog?: RegistryCatalogSelection & {
     source: string;
     contentDigest: string;
+    reviewedMarkdownDigest?: string;
     installedAt: string;
   };
   createdFrom?: SkillSourceContext;
@@ -895,7 +896,10 @@ export interface SkillRegistryProvider {
   ): Promise<InstallResult>;
   uninstall(id: string, targetDir: string): Promise<InstallResult>;
   update?(id: string): Promise<InstallResult>;
-  getContent?(id: string): Promise<string | null>;
+  getContent?(
+    id: string,
+    options?: { original?: boolean },
+  ): Promise<string | null>;
 }
 
 /** Rows and package claims from one fresh observation of a catalog revision. */

@@ -8,7 +8,7 @@
 }
 
 /* This chat's autopilot in the composer row: a quiet toolbar pill like the
-   Run setup trigger beside it. The painted surface stays quiet; the hit area
+   the composer settings trigger beside it. The painted surface stays quiet; the hit area
    remains 44px. On, it takes the caution ink and says how long is left. */
 .choice-trigger.autopilot-chip {
   flex: 0 1 auto;

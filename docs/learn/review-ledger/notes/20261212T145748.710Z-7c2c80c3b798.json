@@ -1,0 +1,19 @@
+{
+  "revision": "228d330c650b91195552ab3a2b64662a2b3dd0c1",
+
+  "notes": [
+    {"path":"docs/guides/mobile-release.md","note":"Traced configuration through the lazy mobile import, pinned request and response origins, immutable version check, channel and HTTPS action URL. Updated the implementation link. A reader can still accept an HTTPS action on a different host, while publishing has its own allowlist.","inputs":["docs/guides/mobile-release.md","src-ui/src/__tests__/CoreUpdateLaunchCheck.test.tsx","src-ui/src/components/CoreUpdateLaunchCheck.tsx","src-ui/src/lib/nativeUpdateFeed.ts"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Reviewed mobile launch, native release and store-entry guidance against the launch guard and extracted feed reader. Only a configured mobile client loads the feed parser. The installed build, provider origin, HTTPS, redirect, channel and version checks still precede a notice. This changes no publisher, store approval, action allowlist or signing step.","inputs":["src-ui/src/components/CoreUpdateLaunchCheck.tsx"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed mobile launch, native release and store-entry guidance against the launch guard and extracted feed reader. Only a configured mobile client loads the feed parser. The installed build, provider origin, HTTPS, redirect, channel and version checks still precede a notice. This changes no publisher, store approval, action allowlist or signing step.","inputs":["src-ui/src/components/CoreUpdateLaunchCheck.tsx"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Reviewed mobile launch, native release and store-entry guidance against the launch guard and extracted feed reader. Only a configured mobile client loads the feed parser. The installed build, provider origin, HTTPS, redirect, channel and version checks still precede a notice. This changes no publisher, store approval, action allowlist or signing step.","inputs":["src-ui/src/components/CoreUpdateLaunchCheck.tsx"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Reviewed mounted checks for mobile feed provenance, version ordering, cancellation before loading and refusal of a different feed origin. The simulated feed cases do not establish delivery to a device or store approval.","inputs":["src-ui/src/__tests__/CoreUpdateLaunchCheck.test.tsx"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed mounted checks for mobile feed provenance, version ordering, cancellation before loading and refusal of a different feed origin. The simulated feed cases do not establish delivery to a device or store approval.","inputs":["src-ui/src/__tests__/CoreUpdateLaunchCheck.test.tsx"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Reviewed mounted checks for mobile feed provenance, version ordering, cancellation before loading and refusal of a different feed origin. The simulated feed cases do not establish delivery to a device or store approval.","inputs":["src-ui/src/__tests__/CoreUpdateLaunchCheck.test.tsx"]}
+  ]
+}

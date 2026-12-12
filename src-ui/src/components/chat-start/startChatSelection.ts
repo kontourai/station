@@ -1,6 +1,7 @@
 import { createContext } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
 import type { ChatUIState } from '../../contexts/active-chats-state';
+import { selectAgentModelLabel } from '../../hooks/useAgentModelLabel';
 import type { SkillExperienceDraft } from '../../lib/skill-experience-draft';
 import type {
   ApprovalMode,
@@ -45,8 +46,12 @@ export function comparisonModelLabel(
   model: string | undefined,
   effort?: string,
 ) {
-  if (!model || model === MODEL_NOT_REPORTED) return undefined;
-  return effort ? `${model} · ${effortLabel(effort)}` : model;
+  return (
+    selectAgentModelLabel({
+      model: model === MODEL_NOT_REPORTED ? undefined : model,
+      effort: effort ? effortLabel(effort) : undefined,
+    }).modelAndEffort || undefined
+  );
 }
 
 // Keep the positional callback for existing NewChatModal callers.

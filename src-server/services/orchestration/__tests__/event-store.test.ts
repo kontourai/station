@@ -8263,6 +8263,54 @@ describe('EventStore', () => {
       }
     });
 
+    test('batched first prompts use the history index without ranking later turns', () => {
+      const ids = ['prompt-a', 'prompt-b'];
+      const createdAt = '2026-08-20T00:00:00.000Z';
+      for (const threadId of [...ids, 'unrequested']) {
+        store.upsertSession({
+          provider: 'claude',
+          threadId,
+          status: 'ready',
+          createdAt,
+          updatedAt: createdAt,
+        });
+        for (const [i, prompt] of [
+          '   ',
+          'First',
+          'Later',
+          'Latest',
+        ].entries()) {
+          store.appendEvent({
+            eventId: `${threadId}-event-${i}`,
+            provider: 'claude',
+            threadId,
+            turnId: `${threadId}-turn-${i}`,
+            createdAt,
+            method: 'turn.started',
+            prompt,
+          });
+        }
+      }
+      const reads = capturePreparedStatements(store, () => {
+        const rows = store.listSessionProjectionEventsForThreads(ids);
+        expect([...rows.keys()]).toEqual(ids);
+        for (const threadId of ids) {
+          const first = rows
+            .get(threadId)
+            ?.find((row) => row.id === `${threadId}-event-1`);
+          expect(first?.sequence).toBe(2);
+          expect(first?.payload).toMatchObject({ threadId, prompt: 'First' });
+        }
+      });
+      const prompts = reads.filter(({ sql }) =>
+        sql.includes("trim(json_extract(payload, '$.prompt'))"),
+      );
+      expect(prompts).toHaveLength(1);
+      const plan = capturedPlan(store, prompts[0]);
+      expect(plan).toContain('idx_events_history_projection');
+      expect(plan).not.toMatch(/CO-ROUTINE|TEMP B-TREE/);
+    });
+
     // archive#4466 review remediation: an earlier JS-side mirror of
     // `firstTurnStartedWithPrompt`'s predicate used `.trim()`/`typeof`,
     // which diverges from SQLite's `trim()` (strips ONLY ASCII 0x20, not

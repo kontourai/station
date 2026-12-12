@@ -1,0 +1,7 @@
+{
+  "revision": "cbe54fcd0b7ee9e26423228875a754534c1c1461",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed shared Escape handling in the anchored-menu hook and the Agent name field. The menu still checks that it owns the top dismiss layer before consuming Escape. The inline name field consumes Escape while focused and keeps the unsaved draft. The documented menu, backdrop, and focus behavior still matches.","inputs":["docs/guides/responsive-ui.md","src-ui/src/hooks/useMenuFocus.ts"]}
+  ]
+}
