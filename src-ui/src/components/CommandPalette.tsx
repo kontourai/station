@@ -514,15 +514,26 @@ export function CommandPalette() {
   const { data: attention } = useAttentionQuery(apiBase, {
     enabled: open && chatWorkspace,
   });
-  const approvalCount =
+  const pendingApprovals =
     open && chatWorkspace
       ? (attention?.items ?? []).filter(
           (item) =>
             item.kind === 'approval' &&
             isPendingAttentionItem(item) &&
             isApprovalLivePending(item),
-        ).length
-      : 0;
+        )
+      : [];
+  const approvalCount = pendingApprovals.length;
+  // An execution or registry approval can also belong to a Task. Count
+  // durable chats only when the host chat store resolves every approval.
+  const waitingChats = new Set(
+    pendingApprovals.map(({ sessionId }) =>
+      sessionId
+        ? activeChatsStore.getChatForExecutionSession(sessionId)?.conversationId
+        : undefined,
+    ),
+  );
+  const waitingChatCount = waitingChats.has(undefined) ? 0 : waitingChats.size;
   // Captured once per render for the plugin command effect coordinator
   // (station#1418/#1419 review round 2, HIGH): a settlement retried after a
   // Station switch must authenticate for the SAME Station its admission was
@@ -926,6 +937,8 @@ export function CommandPalette() {
         });
       }
       if (approvalCount > 0) {
+        const count = waitingChatCount || approvalCount;
+        const label = waitingChatCount ? 'chat' : 'approval';
         list.push({
           id: 'action:review-approvals',
           label: 'Review pending approvals',
@@ -937,9 +950,9 @@ export function CommandPalette() {
             'waiting for approval',
           ],
           detail:
-            approvalCount === 1
-              ? '1 approval is waiting on you'
-              : `${approvalCount} approvals are waiting on you`,
+            count === 1
+              ? `1 ${label} is waiting on you`
+              : `${count} ${label}s are waiting on you`,
           run: () => navigate('/notifications', { category: 'approval' }),
         });
       }
@@ -1116,22 +1129,25 @@ export function CommandPalette() {
         matchContiguous: chatWorkspace,
         icon:
           setting.view === 'permissions' ? <ShieldGlyph /> : <SettingsGlyph />,
-        detail: !setting.highlight
-          ? `Settings › ${setting.label}`
-          : settingsLocaleFormatter
-            ? setting.unavailable
-              ? settingsLocaleFormatter.formatMessage(
-                  setting.unavailableReason === 'desktop'
-                    ? 'unavailableDesktop'
-                    : 'unavailableMobile',
-                  locale,
-                )
-              : settingsScopeDetail(
-                  setting.scope,
-                  locale,
-                  settingsLocaleFormatter.formatMessage,
-                )
-            : '',
+        detail:
+          chatWorkspace && setting.id === 'settings:section:permissions'
+            ? 'Settings › Permissions · default mode, allowed commands, network'
+            : !setting.highlight
+              ? `Settings › ${setting.label}`
+              : settingsLocaleFormatter
+                ? setting.unavailable
+                  ? settingsLocaleFormatter.formatMessage(
+                      setting.unavailableReason === 'desktop'
+                        ? 'unavailableDesktop'
+                        : 'unavailableMobile',
+                      locale,
+                    )
+                  : settingsScopeDetail(
+                      setting.scope,
+                      locale,
+                      settingsLocaleFormatter.formatMessage,
+                    )
+                : '',
         closeOnRun: !setting.unavailable,
         disabled: setting.unavailable,
         run: () => {
@@ -1388,6 +1404,7 @@ export function CommandPalette() {
     copyLink,
     permissionCommand,
     approvalCount,
+    waitingChatCount,
   ]);
 
   // A leading `>` narrows the search to the Actions.
@@ -1422,8 +1439,16 @@ export function CommandPalette() {
     if (actionsOnly || !askText) return undefined;
     return {
       id: ASK_COMMAND_ID,
-      label: `Ask Station about “${askText}”`,
+      label: chatWorkspace
+        ? `Ask Station: “${askText}”`
+        : `Ask Station about “${askText}”`,
       group: ASK_GROUP,
+      detail: chatWorkspace
+        ? 'Open a new chat draft with your question'
+        : undefined,
+      shortcut: chatWorkspace
+        ? formatShortcutChord(['cmd'], 'Enter')
+        : undefined,
       icon: chatWorkspace ? <SparkleGlyph /> : undefined,
       // A draft in a new chat, never a sent turn: the person reads it first.
       run: () => {
@@ -1440,15 +1465,32 @@ export function CommandPalette() {
       (legacySearch?.query === query && !legacySearch.isFetching));
   const groups = useMemo<PaletteGroup[]>(() => {
     if (isEmptyQuery) return emptyQueryGroups(commands);
+    if (!chatWorkspace || actionsOnly) {
+      return [
+        {
+          label: actionsOnly ? ACTIONS_GROUP : '',
+          commands: ask ? [...listed, { ...ask, score: 0 }] : listed,
+        },
+      ];
+    }
+    if (listed.length === 0) {
+      return ask && canOfferAsk
+        ? [{ label: 'No matching commands', commands: [{ ...ask, score: 0 }] }]
+        : [];
+    }
+    const settings = listed.filter((command) =>
+      command.id.startsWith('settings:'),
+    );
+    const actions = listed.filter((command) => command.group === ACTIONS_GROUP);
+    const other = listed.filter(
+      (command) =>
+        !command.id.startsWith('settings:') && command.group !== ACTIONS_GROUP,
+    );
     return [
-      {
-        label: actionsOnly ? ACTIONS_GROUP : '',
-        commands:
-          ask && (!chatWorkspace || (listed.length === 0 && canOfferAsk))
-            ? [...listed, { ...ask, score: 0 }]
-            : listed,
-      },
-    ];
+      { label: settings[0]?.group ?? '', commands: settings },
+      { label: ACTIONS_GROUP, commands: actions },
+      { label: '', commands: other },
+    ].filter((group) => group.commands.length > 0);
   }, [
     isEmptyQuery,
     commands,
@@ -1476,6 +1518,11 @@ export function CommandPalette() {
 
   const onKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
+      if (
+        chatWorkspace &&
+        (e.target !== searchRef.current || isComposingKeyEvent(e))
+      )
+        return;
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         if (ordered.length) {
@@ -1494,7 +1541,7 @@ export function CommandPalette() {
         if (selected) runCommand(selected, { beside: e.metaKey || e.ctrlKey });
       }
     },
-    [ordered, activeIndex, runCommand],
+    [ordered, activeIndex, chatWorkspace, runCommand],
   );
 
   if (!open) return null;
@@ -1721,7 +1768,16 @@ export function CommandPalette() {
                   </div>
                 )}
                 <ul
-                  role="presentation"
+                  role={
+                    chatWorkspace && !isEmptyQuery && group.label
+                      ? 'group'
+                      : 'presentation'
+                  }
+                  aria-label={
+                    chatWorkspace && !isEmptyQuery
+                      ? group.label || undefined
+                      : undefined
+                  }
                   className={`command-palette__group-rows${
                     // Go to and Actions are short, quiet rows: two columns where
                     // there is room, one on a phone (`navigation-22`).
@@ -1789,6 +1845,7 @@ export function CommandPalette() {
                           </span>
                         ) : !isEmptyQuery &&
                           !actionsOnly &&
+                          (!chatWorkspace || !group.label) &&
                           cmd.id !== ASK_COMMAND_ID ? (
                           <span className="command-palette__option-group">
                             {cmd.group}

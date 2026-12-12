@@ -1,3 +1,4 @@
+import type { ApprovalAttentionItem } from '@kontourai/station-contracts/attention';
 /**
  * @vitest-environment jsdom
  */
@@ -2418,10 +2419,24 @@ describe('CommandPalette regrouped (navigation-22)', () => {
           target: { value: 'why is my engine offline' },
         });
         const ask = await screen.findByRole('option', {
-          name: 'Ask Station about “why is my engine offline”',
+          name: chatWorkspace
+            ? /^Ask Station: “why is my engine offline”/
+            : 'Ask Station about “why is my engine offline”',
         });
         expect(screen.getAllByRole('option')).toEqual([ask]);
-        fireEvent.click(ask);
+        if (chatWorkspace) {
+          expect(
+            within(ask).getByText('Open a new chat draft with your question'),
+          ).toBeTruthy();
+          expect(within(ask).getByText(/^(⌘|Ctrl\+)Enter$/)).toBeTruthy();
+          const input = screen.getByRole('combobox');
+          expect(input.getAttribute('aria-activedescendant')).toBe(ask.id);
+          fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+          expect(received).toEqual([]);
+          fireEvent.keyDown(input, { key: 'Enter', metaKey: true });
+        } else {
+          fireEvent.click(ask);
+        }
 
         expect(received).toEqual([
           expect.objectContaining({
@@ -2542,6 +2557,72 @@ describe('CommandPalette regrouped (navigation-22)', () => {
     expect(footer.textContent).toContain('Type > for actions only');
   });
 });
+
+test.each([false, true])(
+  'groups permission results and reports waiting chats only for resolvable approvals (unknown approval: %s)',
+  async (unknownApproval) => {
+    const chatId = 'waiting-chat';
+    const conversationId = 'waiting-conversation';
+    const approval = (
+      id: string,
+      sessionId?: string,
+    ): ApprovalAttentionItem => ({
+      id,
+      kind: 'approval',
+      title: 'Allow command',
+      createdAt: '2026-12-12T00:00:00Z',
+      updatedAt: '2026-12-12T00:00:00Z',
+      sessionId,
+      source: { notificationId: id, notificationSource: 'approval-inbox' },
+      actions: [{ id: 'approve', label: 'Approve' }],
+    });
+    activeChatsStore.initChat(chatId, {
+      conversationId,
+      title: 'Waiting chat',
+    });
+    attentionProjection = {
+      items: [
+        approval('approval-1', chatId),
+        approval('approval-2', conversationId),
+        ...(unknownApproval ? [approval('approval-3', 'unknown')] : []),
+      ],
+    };
+    try {
+      await renderCommandPalette({ chatWorkspace: true });
+      open();
+      await typeQuery('permis');
+      const groups = screen.getAllByRole('group');
+      expect(groups[0]).toBe(screen.getByRole('group', { name: 'Settings' }));
+      expect(groups[1]).toBe(screen.getByRole('group', { name: 'Actions' }));
+      expect(
+        within(groups[0]).getByRole('option', {
+          name: /^Permissions.*default mode, allowed commands, network/,
+        }),
+      ).toBeTruthy();
+      expect(
+        within(groups[1]).getByRole('option', {
+          name: unknownApproval
+            ? /Review pending approvals.*3 approvals are waiting on you/
+            : /Review pending approvals.*1 chat is waiting on you/,
+        }),
+      ).toBeTruthy();
+      expect(screen.queryByRole('option', { name: /^Ask Station/ })).toBeNull();
+
+      await typeQuery('>permis');
+      const input = screen.getByRole('combobox');
+      expect(screen.queryByRole('group', { name: 'Settings' })).toBeNull();
+      expect(input.getAttribute('aria-activedescendant')).toBe(
+        screen.getByRole('option', { name: /^Review pending approvals/ }).id,
+      );
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(navigateMock).toHaveBeenCalledExactlyOnceWith('/notifications', {
+        category: 'approval',
+      });
+    } finally {
+      activeChatsStore.removeChat(chatId);
+    }
+  },
+);
 
 test('permission search finds the Settings page and opens the active chat’s existing mode picker', async () => {
   const chatId = 'palette-permission-chat';
