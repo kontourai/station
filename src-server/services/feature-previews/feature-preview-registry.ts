@@ -142,7 +142,7 @@ export class FeaturePreviewRegistry {
       id: 'chat-workspace',
       label: 'Chat workspace',
       description:
-        'Use four-corner chat rows, customize Row details, open Chats beside the conversation on wide screens, and respond to inline approvals in Inbox.',
+        'Use four-corner chat rows and customize Row details. In wide docks, open Chats beside the conversation. Inline Inbox approvals also work with this preview off.',
     });
     this.rememberConsumer({
       id: 'pull-request-workspace',
