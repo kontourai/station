@@ -1647,6 +1647,70 @@ test('two paired contributors publish and refine an approved agent answer throug
   expect(sent[1]).toContain('Friday at 10.');
   expect(sent[1]).toContain('Add am or pm.');
   expect(sent[1]).not.toContain(input.prompt);
+  const selected = {
+    threadId: opened.thread.threadId,
+    ordinal: 1,
+    body: comment.body,
+  };
+  const requestReview = {
+    ...input,
+    operationId: 'review-zone',
+    prompt: 'Address the selected feedback.',
+    target: { kind: 'thread', thread: accepted.record.thread },
+    context: { ...input.context, results: [first] },
+    review: [selected],
+  };
+  for (const candidate of [
+    { ...requestReview, review: [{ ...selected, body: 'forged' }] },
+    { ...requestReview, context: { ...input.context, results: [revised] } },
+    { ...requestReview, review: [selected, selected] },
+    { ...requestReview, target: { kind: 'new-thread' } },
+  ])
+    expect((await f.request(alice, requests, post(candidate))).status).toBe(
+      404,
+    );
+  await f.featurePreviews.setEnabled('task-review', false);
+  expect((await f.request(alice, requests, post(requestReview))).status).toBe(
+    404,
+  );
+  await f.featurePreviews.setEnabled('task-review', true);
+  expect(sent).toHaveLength(2);
+  // A lost acceptance followed by a same-key retry can produce only one reply.
+  const lost = await f.request(alice, requests, post(requestReview));
+  expect(lost.status).toBe(200);
+  await lost.body?.cancel();
+  expect(await read(alice, requests, post(requestReview))).toMatchObject({
+    kind: 'accepted',
+    replayed: true,
+  });
+  const addressed = await published(bob, alice, 3);
+  expect(sent).toHaveLength(3);
+  expect(sent[2]).toContain(comment.body);
+  expect(sent[2]).not.toContain(reply.body);
+  expect(sent[2]).not.toContain(selected.threadId);
+  expect(sent[2]).not.toContain(bob.principal.id);
+  for (const person of [alice, bob]) {
+    expect(await read(person, review, options(person))).toMatchObject({
+      reference: first,
+      threads: [
+        {
+          threadId: selected.threadId,
+          agentReplies: [
+            {
+              reference: addressed,
+              agentId,
+              requesterId: alice.principal.id,
+              ordinals: [1],
+            },
+          ],
+        },
+      ],
+    });
+  }
+  expect(await read(bob, reviewPath(revised), options(bob))).toEqual({
+    reference: revised,
+    threads: [],
+  });
   const delayed = await f.request(bob, review, options(bob));
   expect(delayed.status).toBe(200);
   await f.membership.service.changeMember(

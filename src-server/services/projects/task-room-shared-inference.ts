@@ -9,6 +9,7 @@ import {
   generateSharedOllamaText,
 } from '../../runtime/frameworks/shared-ollama.js';
 import { PROJECT_TASK_ROOM_LIMITS } from '../orchestration/project-task-room-history.js';
+import { selectSharedAnswerReviewText } from './shared-answer-review-selection.js';
 import {
   recoverSharedAgentApproval,
   type SharedAgentBinding,
@@ -23,12 +24,14 @@ import {
   resolveSharedTaskRoomResult,
   type SharedResultReadAuthority,
 } from './task-room-shared-result.js';
+import type { sharedTaskRequester } from './task-room-shared-service.js';
 import type { TaskRoomWorkModule } from './task-room-work-module.js';
 
 type Original = SharedOriginal<SharedAgentBinding>;
 type Outcome = SharedAdvanceOutcome<SharedAgentBinding>;
 type Receiver = Parameters<typeof recoverSharedAgentApproval>[0] & {
   work: TaskRoomWorkModule;
+  review?: Parameters<typeof sharedTaskRequester>[0]['review'];
   signal: AbortSignal;
   localModels(signal: AbortSignal): Promise<ReadonlySet<string>>;
   resultAuthority(
@@ -79,6 +82,7 @@ export function sharedTurnCommand({
 function modelTurn(
   placed: Extract<Outcome, { kind: 'prepared' }>,
   instructions: string,
+  selectedComments?: string,
 ) {
   const { context, intent } = placed.original;
   const { title, description, text } = context.brief;
@@ -95,6 +99,7 @@ function modelTurn(
         content: JSON.stringify({
           brief: { title, description, text },
           selectedAnswers: context.results.map((answer) => answer.markdown),
+          ...(selectedComments && { selectedComments }),
           request: intent.prompt,
         }),
       },
@@ -174,7 +179,31 @@ export async function runSharedTaskInference(
     if (placed.kind === 'dispatch') return unknown;
     if (placed.kind !== 'prepared') return placed;
     // Only the durable capture returned by placement is eligible for use.
-    const turn = modelTurn(placed, approval.instructions);
+    let selectedComments: string | undefined;
+    let reviewCurrent = () => true;
+    if (intent.review) {
+      const { review } = receiver;
+      const reference = intent.context.results[0];
+      const selection = intent.review;
+      if (!reference || !review?.current())
+        return { kind: 'denied', reason: 'access' };
+      const target = { reference, shareId: binding.shareId };
+      selectedComments = await selectSharedAnswerReviewText(
+        review.module,
+        {
+          ...target,
+          actorId: binding.actorId,
+          current: () => review.current() && approval.current(binding, intent),
+          read: () => read(reference),
+        },
+        selection,
+      );
+      if (!selectedComments) return { kind: 'denied', reason: 'access' };
+      reviewCurrent = () =>
+        review.current() &&
+        review.module.sharedCommentsStillOpen(target, selection);
+    }
+    const turn = modelTurn(placed, approval.instructions, selectedComments);
     if (!fitsSharedOllamaTurn(turn)) {
       const refused = await advance({
         kind: 'refuse',
@@ -183,10 +212,10 @@ export async function runSharedTaskInference(
       });
       return refused.kind === 'refused' ? refused : unknown;
     }
-    if (!approval.current(binding, intent))
+    if (!approval.current(binding, intent) || !reviewCurrent())
       return { kind: 'denied', reason: 'access' };
     const installed = await receiver.localModels(receiver.signal);
-    if (!approval.current(binding, intent))
+    if (!approval.current(binding, intent) || !reviewCurrent())
       return { kind: 'denied', reason: 'access' };
     if (!installed.has(intent.modelId)) {
       const refused = await advance({
@@ -200,7 +229,7 @@ export async function runSharedTaskInference(
     const claim = await receiver.claim(
       structuredClone(command),
       inferenceDigest,
-      () => approval.current(binding, intent),
+      () => approval.current(binding, intent) && reviewCurrent(),
     );
     if (!claim) return unknown;
     const { sessionId, turnId } = claim;
@@ -214,11 +243,15 @@ export async function runSharedTaskInference(
     )
       return unknown;
     const current = () =>
-      claim.current() === true && approval.current(binding, intent);
+      claim.current() === true &&
+      approval.current(binding, intent) &&
+      reviewCurrent();
     const dispatched = await advance(
       { kind: 'dispatch', inferenceDigest },
       (candidate, saved) =>
-        claim.current() === true && approval.current(candidate, saved),
+        claim.current() === true &&
+        approval.current(candidate, saved) &&
+        reviewCurrent(),
     );
     if (
       dispatched.kind !== 'dispatch' ||
@@ -254,7 +287,9 @@ export async function runSharedTaskInference(
       inferenceDigest,
       publication: { kind: 'published', reference: published.reference },
       authoritative: (candidate, saved) =>
-        claim.current() === true && approval.current(candidate, saved),
+        claim.current() === true &&
+        approval.current(candidate, saved) &&
+        reviewCurrent(),
     });
     return settled.kind === 'settled' ? settled : unknown;
   } catch {

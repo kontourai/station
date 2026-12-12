@@ -18,6 +18,7 @@ interface Host
     | 'owners'
     | 'access'
     | 'readBrief'
+    | 'review'
   > {
   previews: FeaturePreviewRegistry;
   room: ProjectTaskRoomRuntime;
@@ -48,9 +49,16 @@ export function createSharedTaskHost(ports: Host) {
   // Reconciliation uses a fresh check of the *original* actor and compute.
   function scope() {
     const epoch = generation();
+    const reviewEpoch = previews.generation('task-review');
     const active = () => generation() === epoch && enabled();
     const sources: Omit<Owners, 'bridge'> = {
       ...ports,
+      review: ports.review && {
+        module: ports.review.module,
+        current: () =>
+          previews.generation('task-review') === reviewEpoch &&
+          ports.review?.current() === true,
+      },
       localModels: installedSharedOllamaModels,
       enabled: active,
       generations,

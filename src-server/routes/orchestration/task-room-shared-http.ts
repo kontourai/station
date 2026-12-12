@@ -173,8 +173,11 @@ export function sharedTaskHttp(
           read: () => reader.result(reference),
         };
         if (c.req.method === 'GET') {
-          const threads = await review.module.readSharedAnswer(access);
-          return current() ? { reference, threads } : undefined;
+          const threads = reader.reviewedThreads(
+            reference,
+            await review.module.readSharedAnswer(access),
+          );
+          return threads && current() ? { reference, threads } : undefined;
         }
         if (c.req.method !== 'POST') return;
         const value = await command(c.req.raw);

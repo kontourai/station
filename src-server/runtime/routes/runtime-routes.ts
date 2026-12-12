@@ -2080,6 +2080,7 @@ export function configureRuntimeRoutes(
   });
   let projectTaskRoomRuntime: ProjectTaskRoomRuntime | undefined;
   let reviewEnabled = () => false;
+  let sharedReviewModule: TaskReviewModule | undefined;
   let sharedAgentHost: ReturnType<typeof createSharedTaskHost> | undefined;
   let keepAnswersInBrief: (() => boolean) | undefined;
   let taskCaptureService: TaskBrowserCapture | undefined;
@@ -7581,6 +7582,7 @@ export function configureRuntimeRoutes(
         return answers;
       },
     });
+    sharedReviewModule = taskReviewModule;
     context.app.route(
       '/api/tasks',
       createTaskWriteBackRoutes({
@@ -8665,6 +8667,10 @@ export function configureRuntimeRoutes(
     !isHostedTenantExecutionRequired()
   ) {
     sharedAgentHost = createSharedTaskHost({
+      review: sharedReviewModule && {
+        module: sharedReviewModule,
+        current: () => reviewEnabled(),
+      },
       events: context.orchestrationEventStore,
       room: projectTaskRoomRuntime,
       agents: context.agentService,

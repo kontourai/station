@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
+import type { SharedAnswerReviewThread } from '@kontourai/station-contracts/task-review';
 import {
   isSharedAgentRequest,
   isSharedWithdrawalCommand,
@@ -14,6 +15,8 @@ import {
 } from '@kontourai/station-contracts/task-room-work';
 import type { AgentService } from '../agents/agent-service.js';
 import { captureSharedTaskStanding } from '../identity/shared-task-standing.js';
+import { selectSharedAnswerReviewText } from './shared-answer-review-selection.js';
+import type { TaskReviewModule } from './task-review-module.js';
 import {
   reserveSharedTaskAgent,
   type SharedAgentBinding,
@@ -39,6 +42,13 @@ type Owners = Pick<
   | 'currentThread'
 > & {
   enabled(): boolean;
+  review?: {
+    module: Pick<
+      TaskReviewModule,
+      'readSharedAnswer' | 'sharedCommentsStillOpen'
+    >;
+    current(): boolean;
+  };
   catalog: Pick<AgentService, 'listAgents'>;
   localModels(signal: AbortSignal): Promise<ReadonlySet<string>>;
   bridge(): boolean;
@@ -225,6 +235,40 @@ export function sharedTaskRequester(
           : [],
       );
     },
+    reviewedThreads(
+      reference: SharedResultRef,
+      threads: readonly SharedAnswerReviewThread[],
+    ) {
+      const turns = rows();
+      if (!turns || !current() || !sources.review?.current()) return;
+      return threads.map((thread) => {
+        const agentReplies = turns.flatMap(
+          ({ original: { binding, intent }, disposition }) => {
+            if (
+              disposition?.kind !== 'published' ||
+              !intent.review ||
+              !belongs(binding) ||
+              !isDeepStrictEqual(intent.context.results[0], reference)
+            )
+              return [];
+            const ordinals = intent.review
+              .filter((item) => item.threadId === thread.threadId)
+              .map((item) => item.ordinal);
+            return ordinals.length
+              ? [
+                  {
+                    agentId: intent.agentId,
+                    requesterId: binding.actorId,
+                    reference: disposition.reference,
+                    ordinals,
+                  },
+                ]
+              : [];
+          },
+        );
+        return agentReplies.length ? { ...thread, agentReplies } : thread;
+      });
+    },
     list() {
       if (!current()) return;
       const turns = rows();
@@ -266,6 +310,26 @@ export function sharedTaskRequester(
         )
       )
         return;
+      const reviewCurrent = () =>
+        !intent.review || sources.review?.current() === true;
+      if (!reviewCurrent()) return;
+      if (intent.review && !requestById(operationId)) {
+        const reference = intent.context.results[0];
+        const authority = reference && resultAuthority(reference);
+        if (!sources.review || !reference || !authority) return;
+        const selected = await selectSharedAnswerReviewText(
+          sources.review.module,
+          {
+            reference,
+            shareId,
+            actorId,
+            current: () => current() && reviewCurrent(),
+            read: () => resolveSharedTaskRoomResult(reference, authority),
+          },
+          intent.review,
+        );
+        if (!selected || !reviewCurrent()) return;
+      }
       const accepted = await reserveSharedTaskAgent({
         access: sources.access,
         owners: sources.owners,
@@ -273,7 +337,8 @@ export function sharedTaskRequester(
         agents: sources.agents,
         providers: sources.providers,
         generations: sources.generations,
-        currentThread: sources.currentThread,
+        currentThread: (target) =>
+          reviewCurrent() && sources.currentThread(target),
         request,
         intent,
         thread,

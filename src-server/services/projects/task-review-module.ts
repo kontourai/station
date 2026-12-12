@@ -38,6 +38,7 @@ import {
 import {
   isSharedResultRef,
   type SharedResultRef,
+  type SharedReviewSelectionItem,
 } from '@kontourai/station-contracts/task-room-work';
 import { z } from 'zod/v3';
 import type { TaskReviewAccess } from '../orchestration/project-task-room-runtime.js';
@@ -739,6 +740,31 @@ export class TaskReviewModule {
           )
         : undefined,
     };
+  }
+
+  /** Synchronous check inside the single-use provider dispatch guard. */
+  sharedCommentsStillOpen(
+    target: SharedAnswerReviewTarget,
+    selected: readonly SharedReviewSelectionItem[],
+  ): boolean {
+    const entries = this.deps.store.listSharedAnswerEntries(target);
+    return selected.every(({ threadId, ordinal, body }) => {
+      const row = entries.find(
+        (entry) =>
+          entry.status === 'available' && entry.thread.threadId === threadId,
+      );
+      if (
+        row?.status !== 'available' ||
+        deriveThreadState(row.thread.events) !== 'open'
+      )
+        return false;
+      const event = row.thread.events[ordinal - 1];
+      return (
+        event?.ordinal === ordinal &&
+        (event.kind === 'comment' || event.kind === 'reply') &&
+        event.body === body
+      );
+    });
   }
 
   async readSharedAnswer(
