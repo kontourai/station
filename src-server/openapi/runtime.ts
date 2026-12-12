@@ -2,19 +2,9 @@ import { createHash } from 'node:crypto';
 import type { HonoServerConfig } from '@voltagent/server-hono';
 import { API_DOCS_PATH } from '../runtime/routes/api-docs-launch.js';
 import { requiredExternalSurfaceCapability } from '../security/pairing-route-scopes.js';
-import { buildOpenApiSpec, pathParameters } from './spec.js';
+import { buildOpenApiSpec, httpMethods, pathParameters } from './spec.js';
 
 type App = Parameters<NonNullable<HonoServerConfig['configureApp']>>[0];
-const methods = [
-  'get',
-  'post',
-  'put',
-  'patch',
-  'delete',
-  'head',
-  'options',
-] as const;
-
 const groups = [
   [
     'server',
@@ -117,48 +107,51 @@ const groups = [
   ['people and sharing', 'me', 'presence', 'client-presence', 'shares'],
 ];
 
+const orchestrationTopics = new Map([
+  ['delegations', 'fleet and remote work'],
+  ['station-control', 'Station Control'],
+  ['sessions', 'sessions'],
+  ['session-groups', 'sessions'],
+  ['chat', 'conversations'],
+]);
+
+function projectTopic(section: string) {
+  if (['memory', 'knowledge', 'learning'].includes(section))
+    return 'knowledge and files';
+  if (
+    ['work-items', 'flow', 'workflow', 'readiness', 'operating-state'].includes(
+      section,
+    )
+  )
+    return 'project work';
+  if (
+    [
+      'agents',
+      'skills',
+      'plugins',
+      'integrations',
+      'working-configuration',
+    ].includes(section)
+  )
+    return 'project setup';
+  return undefined;
+}
+
 function topic(path: string) {
   const [family, resource, section] = path
     .replace(/^\/(api\/)?/, '')
     .split('/');
   if (family === 'orchestration') {
-    if (resource === 'delegations') return 'fleet and remote work';
-    if (resource === 'station-control') return 'Station Control';
-    if (resource === 'sessions' || resource === 'session-groups')
-      return 'sessions';
-    if (resource === 'chat') return 'conversations';
+    const tag = orchestrationTopics.get(resource);
+    if (tag) return tag;
   }
   if (section === 'room' || resource === 'presence')
     return 'people and sharing';
-  if (
-    section === 'reviews' ||
-    section === 'review' ||
-    section === 'diff-comments'
-  )
+  if (['reviews', 'review', 'diff-comments'].includes(section))
     return 'reviews';
   if (family === 'projects') {
-    if (['memory', 'knowledge', 'learning'].includes(section))
-      return 'knowledge and files';
-    if (
-      [
-        'work-items',
-        'flow',
-        'workflow',
-        'readiness',
-        'operating-state',
-      ].includes(section)
-    )
-      return 'project work';
-    if (
-      [
-        'agents',
-        'skills',
-        'plugins',
-        'integrations',
-        'working-configuration',
-      ].includes(section)
-    )
-      return 'project setup';
+    const tag = projectTopic(section);
+    if (tag) return tag;
   }
   if (path.includes('/conversations')) return 'conversations';
   return (
@@ -211,6 +204,21 @@ function access(method: string, path: string) {
 
 // Use the registered methods as the inventory. VoltAgent's default enhancer
 // also publishes middleware and assigns invented JSON responses to plain Hono routes.
+function* mountedRoutes(app: App) {
+  const templates = new Map<string, string>();
+  for (const route of app.routes) {
+    const method = httpMethods.find((m) => m === route.method.toLowerCase());
+    // Wildcards and regular-expression matchers are not OpenAPI path templates.
+    if (!method || /[?*{}()]/.test(route.path)) continue;
+    const template = route.path.replace(/:([\w-]+)/g, '{$1}');
+    // Hono dispatches in order. Two parameter spellings describe one URL.
+    const key = template.replace(/\{[^}]+\}/g, '{}');
+    const path = templates.get(key) ?? template;
+    templates.set(key, path);
+    yield { route, method, path };
+  }
+}
+
 function runtimeDocument(app: App) {
   const reviewed = buildOpenApiSpec(
     'Browse the HTTP routes mounted on this Station. Some require a feature preview, an additional grant or a particular deployment. **Try it out** sends real requests to this server.',
@@ -220,24 +228,12 @@ function runtimeDocument(app: App) {
     info: reviewed.info,
   });
   const paths: Record<string, Record<string, unknown>> = {};
-  const templates = new Map<string, string>();
   const topics = new Set<string>();
-  for (const route of app.routes) {
-    const method = methods.find((m) => m === route.method.toLowerCase());
-    // Wildcards and regular-expression matchers are not OpenAPI path templates.
-    if (!method || /[?*{}()]/.test(route.path)) continue;
-    const template = route.path.replace(/:([\w-]+)/g, '{$1}');
-    // Hono dispatches in order. Two parameter spellings describe one URL.
-    const key = template.replace(/\{[^}]+\}/g, '{}');
-    const path = templates.get(key) ?? template;
-    templates.set(key, path);
+  for (const { route, method, path } of mountedRoutes(app)) {
     paths[path] ??= {};
     const item = paths[path];
     if (item[method]) continue;
-    const curated =
-      method === 'patch' || method === 'head' || method === 'options'
-        ? undefined
-        : reviewed.paths[path]?.[method];
+    const curated = reviewed.paths[path]?.[method];
     const operation = curated ?? framework.paths?.[path]?.[method];
     const tag = curated?.tags[0] ?? topic(path);
     topics.add(tag);

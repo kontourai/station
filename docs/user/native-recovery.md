@@ -204,11 +204,17 @@ tray-only launch can suppress activation. While readiness is pending, content
 reveal is deferred; macOS may show the native startup cover described above.
 Once ready, the same reveal authority focuses the window.
 
-The tray is a different surface: it reports the currently selected local
-backend. For an installed service it can offer service actions; for a
-Desktop-owned sidecar it labels the built-in service and does not use service
-controls. Neither a tray click nor a second launch proves that startup readiness
-completed.
+The [desktop tray](../guides/desktop-tray.md) controls the local Station
+server even when you are viewing a remote Station. Choose **Refresh server
+status** to check it now. **Restart built-in server…** is available while the
+server is running or after automatic retries run out. It stays disabled during
+transitions and when a home or policy problem needs fixing first. For an
+installed service, use **Start installed service** or **Stop installed
+service…** when available. Stop and Restart ask for confirmation because they
+can disconnect other devices.
+
+Opening the tray or launching Desktop again does not confirm that startup
+has completed.
 
 ## When Station on your phone stops starting
 

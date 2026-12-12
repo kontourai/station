@@ -23,7 +23,7 @@ server's own API origin and credentials.
 - The authenticated `/doc` response lists concrete HTTP operations registered
   on that server. Station adds reviewed schemas and available framework
   descriptions. **Route listing only** means the request and response shapes
-  still need to be checked in the [route implementation](../../src-server/routes/).
+  still need to be checked in the route handler under `src-server/`.
   Wildcard handlers and middleware are omitted.
 - Swagger UI at `/ui` loads that document from the same origin. It needs
   access to the pinned Swagger UI assets on jsDelivr. When

@@ -17,7 +17,17 @@ import {
   skillOutcomeSchema,
 } from '../routes/schemas/schemas.js';
 
-type HttpMethod = 'delete' | 'get' | 'post' | 'put';
+export const httpMethods = [
+  'get',
+  'post',
+  'put',
+  'patch',
+  'delete',
+  'head',
+  'options',
+] as const;
+
+type HttpMethod = (typeof httpMethods)[number];
 
 type Operation = {
   operationId: string;
