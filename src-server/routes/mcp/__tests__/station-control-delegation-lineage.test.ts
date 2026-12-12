@@ -352,8 +352,9 @@ let home: string;
 let agentService: AgentService;
 let store: EventStore;
 let recoveryEnabled = false;
+let replaceLocalResponse: (() => Response) | undefined;
 let onHandshake: (() => void) | undefined;
-const peerTaskId = 'task:17798b04-a066-4e88-b8e2-9860db065ea1';
+let peerTaskId: string;
 
 beforeAll(async () => {
   const logger = {
@@ -433,17 +434,18 @@ beforeAll(async () => {
     });
   });
   peerApp.post('/api/orchestration/*', async (c) => {
+    const body = await c.req.json();
     peerReceived.push({
       path: c.req.path,
       authorization: c.req.header('authorization') ?? null,
-      body: await c.req.json(),
+      body,
     });
     if (peerRefusal)
       return c.json(peerRefusal.body as never, peerRefusal.status as never);
     // A slow peer: hold the answer past the route's bound.
     if (peerStallMs > 0)
       await new Promise((resolve) => setTimeout(resolve, peerStallMs));
-    if (peerReceived.at(-1)!.body.attemptId) {
+    if (body.attemptId) {
       return c.json({
         success: true,
         data: {
@@ -470,7 +472,7 @@ beforeAll(async () => {
         },
       });
     }
-    const requestedConversation = peerReceived.at(-1)!.body.conversationId;
+    const requestedConversation = body.conversationId;
     return c.json({
       success: true,
       data: {
@@ -569,7 +571,11 @@ beforeAll(async () => {
   });
   app.use('/api/orchestration/delegations', async (c, next) => {
     const caller = sources.resolveCaller(c.req.raw);
-    if (caller?.sessionId.startsWith('prepared-')) return guard(c, next);
+    if (caller?.sessionId.startsWith('prepared-')) {
+      const refusal = await guard(c, next);
+      if (!refusal && replaceLocalResponse) c.res = replaceLocalResponse();
+      return refusal;
+    }
     if (caller?.sessionId === 'session-child')
       bindStationControlRequestAuthority(c.req.raw, {
         kind: 'caller',
@@ -627,7 +633,9 @@ beforeEach(() => {
   __resetStationControlMcpTokensForTests();
   __resetStationControlStdioEntryForTests();
   peerReceived.length = 0;
+  peerTaskId = `task:${crypto.randomUUID()}`;
   recoveryEnabled = false;
+  replaceLocalResponse = undefined;
   onHandshake = undefined;
   delegateTask.mockClear();
   executeForegroundMessage.mockClear();
@@ -1151,6 +1159,48 @@ describe('prepared Project delegation through a verified in-process tool', () =>
     expect(changed.error).toBe(true);
     expect(peerReceived).toHaveLength(1);
   });
+  test.each(['truncated', 'incomplete'])(
+    'a lost local reply (%s) after acceptance keeps the request key and prevents a second dispatch',
+    async (fault) => {
+      recoveryEnabled = true;
+      const clientTurnId = `lost-local-${fault}`;
+      replaceLocalResponse = () =>
+        fault === 'truncated'
+          ? new Response('private transport detail')
+          : Response.json({ success: true, data: { taskId: peerTaskId } });
+      const lost = await send(clientTurnId);
+      expect(peerReceived).toHaveLength(1);
+      const attemptId = peerReceived[0]!.body.attemptId;
+      expect(
+        store
+          .peerDelegationAttemptStore()
+          .list(LOCAL_OPERATOR_PRINCIPAL_ID, 'prepared-owner-conversation')
+          .attempts,
+      ).toContainEqual(
+        expect.objectContaining({
+          attemptId,
+          evidence: expect.objectContaining({ state: 'accepted' }),
+        }),
+      );
+      expect(lost.error).toBe(true);
+      expect(lost.text).not.toContain('private transport detail');
+      expect(JSON.parse(lost.text)).toMatchObject({
+        success: false,
+        outcome: 'indeterminate',
+        retryable: false,
+        details: { clientTurnId, environmentId: PEER_ENVIRONMENT_ID },
+        error: expect.stringContaining('Remote delegations'),
+      });
+      replaceLocalResponse = undefined;
+      const previous = await send(clientTurnId);
+      expect(JSON.parse(previous.text)).toMatchObject({
+        code: 'delegation_attempt_indeterminate',
+        details: { attemptId, environmentId: PEER_ENVIRONMENT_ID },
+      });
+      expect(peerReceived).toHaveLength(1);
+    },
+  );
+
   test('a missing receipt keeps its original attempt on a retry even after the preview closes', async () => {
     recoveryEnabled = true;
     peerRefusal = { status: 503, body: { success: false } };

@@ -73,8 +73,11 @@ have the matching checkout. Omit local workspace, session, navigation and
 appearance options. Station chooses the attempt ID. A guest account or an
 unbound caller cannot request this placement.
 
-After an uncertain response, check **Remote delegations** on the calling
-Task. Keep the original key and request together. The
+After an uncertain response, check **Overview → Remote delegations** on the
+calling Task while the preview is enabled. If the tool loses its local reply,
+the result includes the original `clientTurnId` and `environmentId`. The
+remote Task may already exist. Keep that key with the original request and
+avoid starting it again under a new key. The
 [CLI's prepared request](../reference/cli.md#require-a-source-version-before-execution)
 requires its own attempt ID and uses the explicit lookup protocol.
 

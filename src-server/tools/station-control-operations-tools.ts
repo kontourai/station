@@ -1109,7 +1109,7 @@ export function registerOperationsTools(
                   }
                 : {}),
             }),
-          });
+          }).catch(() => undefined);
           if (reply?.code === 'execution_preparation_attempt_required')
             return {
               success: false,
@@ -1118,11 +1118,30 @@ export function registerOperationsTools(
                 'Check the Remote delegation recovery preview and choose a paired Station. Station assigns the attempt ID.',
             };
           if (reply?.success === false) return reply;
-          if (reply?.success !== true || !reply.data?.taskId)
-            throw new Error(
-              'Start unconfirmed. Check Remote delegations on the calling Task before trying again.',
-            );
-          return reply.data;
+          const handle = reply?.data;
+          if (
+            reply?.success !== true ||
+            handle?.status !== 'dispatched' ||
+            typeof handle.taskId !== 'string' ||
+            !handle.taskId.trim() ||
+            typeof handle.turnId !== 'string' ||
+            !handle.turnId.trim()
+          ) {
+            // The sender may have recorded acceptance before its local reply
+            // was lost. Only it knows the attempt ID. Keep the caller's key.
+            return {
+              success: false,
+              outcome: 'indeterminate',
+              retryable: false,
+              details: {
+                clientTurnId: input.clientTurnId,
+                environmentId: input.environmentId,
+              },
+              error:
+                'Start unconfirmed. Check Remote delegations on the calling Task. Do not resend under a new key.',
+            };
+          }
+          return handle;
         }
         const task = await delegateTask({
           prompt: input.prompt,
