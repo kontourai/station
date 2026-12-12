@@ -4,6 +4,7 @@ import {
 } from '@kontourai/station-sdk';
 import { Select } from '@kontourai/ui/react';
 import { useRef, useState } from 'react';
+import { Button } from '../../components/Button';
 import {
   Empty,
   ErrorState,
@@ -193,11 +194,19 @@ export function FeaturePreviewsSection() {
                   clearLabel="Clear filters"
                   onClear={clear}
                 />
+              ) : needle || enabledOnly ? (
+                <div className="settings__row-controls">
+                  <span className="settings__field-hint">
+                    {count} of {catalog.length} previews
+                  </span>
+                  <Button variant="ghost" tone="link" size="sm" onClick={clear}>
+                    Clear filters
+                  </Button>
+                </div>
               ) : (
                 <p className="settings__field-hint">
-                  {needle || enabledOnly
-                    ? `${count} of ${catalog.length} previews`
-                    : `${catalog.filter((item) => item.enabled).length} of ${catalog.length} previews enabled`}
+                  {catalog.filter((item) => item.enabled).length} of{' '}
+                  {catalog.length} previews enabled
                 </p>
               )}
             </div>

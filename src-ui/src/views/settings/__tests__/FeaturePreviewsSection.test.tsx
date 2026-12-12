@@ -217,6 +217,8 @@ describe('FeaturePreviewsSection', () => {
     expect(
       screen.getByRole('switch', { name: 'Enable Coordinator chat' }),
     ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getAllByRole('switch')).toHaveLength(3);
     expect(state.query.refetch).not.toHaveBeenCalled();
     expect(state.mutate).not.toHaveBeenCalled();
     state.query.data[0]!.enabled = false;
