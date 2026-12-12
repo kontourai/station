@@ -1,0 +1,33 @@
+{
+  "revision": "9b5abae46a99e73e40b1785a2505559c2644800d",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Reviewed the accepted-send cache invalidation. It targets active or loaded historical Session review entries for the sending Station and authority. The cached plain diff has no comment state and remains reusable. Send and receipt behavior are unchanged.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the accepted-send cache invalidation. It targets active or loaded historical Session review entries for the sending Station and authority. The cached plain diff has no comment state and remains reusable. Send and receipt behavior are unchanged.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Reviewed the accepted-send cache invalidation. It targets active or loaded historical Session review entries for the sending Station and authority. The cached plain diff has no comment state and remains reusable. Send and receipt behavior are unchanged.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the accepted-send cache invalidation. It targets active or loaded historical Session review entries for the sending Station and authority. The cached plain diff has no comment state and remains reusable. Send and receipt behavior are unchanged.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Reviewed the accepted-send cache invalidation. It targets active or loaded historical Session review entries for the sending Station and authority. The cached plain diff has no comment state and remains reusable. Send and receipt behavior are unchanged.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the accepted-send cache invalidation. It targets active or loaded historical Session review entries for the sending Station and authority. The cached plain diff has no comment state and remains reusable. Send and receipt behavior are unchanged.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/guides/commands.md","note":"Reviewed the accepted-send cache invalidation. It targets active or loaded historical Session review entries for the sending Station and authority. The cached plain diff has no comment state and remains reusable. Send and receipt behavior are unchanged.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the accepted-send cache invalidation. It targets active or loaded historical Session review entries for the sending Station and authority. The cached plain diff has no comment state and remains reusable. Send and receipt behavior are unchanged.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the accepted-send cache invalidation. It targets active or loaded historical Session review entries for the sending Station and authority. The cached plain diff has no comment state and remains reusable. Send and receipt behavior are unchanged.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the accepted-send cache invalidation. It targets active or loaded historical Session review entries for the sending Station and authority. The cached plain diff has no comment state and remains reusable. Send and receipt behavior are unchanged.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Reviewed the accepted-send cache invalidation. It targets active or loaded historical Session review entries for the sending Station and authority. The cached plain diff has no comment state and remains reusable. Send and receipt behavior are unchanged.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the accepted-send cache invalidation. It targets active or loaded historical Session review entries for the sending Station and authority. The cached plain diff has no comment state and remains reusable. Send and receipt behavior are unchanged.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Reviewed the accepted-send cache invalidation. It targets active or loaded historical Session review entries for the sending Station and authority. The cached plain diff has no comment state and remains reusable. Send and receipt behavior are unchanged.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/guides/commands.md","note":"Checked the real React Query cache fixture for accepted inbox placement. It covers current and historical review refresh and asserts that plain diff, unrelated Session, other authority, other Station, and transcript keys remain valid.","inputs":["src-ui/src/__tests__/useActiveChatSessionMessaging.test.ts"]}
+  ]
+}
