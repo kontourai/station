@@ -1,0 +1,7 @@
+{
+  "revision": "c7cc7cfe18e6bb3d7e29b4f6d21833815eeb4c83",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the public getting-started route against the Pages inventory and reviewed the GitHub link to the repository-only workspace checkpoints guide. The preview and marked revisions have the same behavior.","inputs":["docs/user/getting-started.md"]}
+  ]
+}
