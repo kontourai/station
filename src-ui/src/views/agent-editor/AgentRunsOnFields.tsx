@@ -25,7 +25,9 @@ type RunsOnFieldsProps = Pick<
 >;
 
 export function AgentRunsOnFields(props: RunsOnFieldsProps) {
-  const { form, locked, setForm } = props;
+  const { form, setForm } = props;
+  const policy = form.execution.sharedTurns;
+  const locked = props.locked || !!policy;
   const { data: engines = [] } = useEngineConnectionsQuery();
   const connection = engines.find(
     (engine) => engine.id === form.execution.agentConnectionId,
@@ -42,10 +44,33 @@ export function AgentRunsOnFields(props: RunsOnFieldsProps) {
 
   return (
     <div className="content-stack">
-      <AgentEditorEngineSelection {...props} agentConnections={engines} />
+      {policy && (
+        <details>
+          <summary>
+            Shared Task models · {policy.allowedModelIds.length} saved
+          </summary>
+          <ul>
+            {policy.allowedModelIds.map((model) => (
+              <li key={model}>
+                <bdi>{model}</bdi>
+              </li>
+            ))}
+          </ul>
+          <p>
+            Shared requests are unavailable. The saved policy locks the engine
+            and model.
+          </p>
+        </details>
+      )}
+      <AgentEditorEngineSelection
+        {...props}
+        locked={locked}
+        agentConnections={engines}
+      />
       {station ? (
         <AgentEditorModelSection
           {...props}
+          locked={locked}
           modelChoices={models}
           part="route"
         />

@@ -158,6 +158,45 @@ function fixture(
 }
 
 describe('Agent audience at the server boundary (#3276 R1)', () => {
+  test('preserves a reviewed shared model policy and refuses a stale save after withdrawal', async () => {
+    const { create, update, configLoader } = fixture();
+    const sharedTurns = {
+      version: 'station.agent-shared-turns/v1',
+      mode: 'model-only',
+      allowedModelIds: ['model-a', 'model-b'],
+    };
+    const execution = { modelConnectionId: 'local-models', sharedTurns };
+    expect((await create({ slug: 'writer', execution })).status).toBe(201);
+    const approvalEdit = {
+      execution: { ...execution, approvalMode: 'ask' },
+      editorSave: { expectedSharedTurns: sharedTurns },
+    };
+    expect((await update('writer', approvalEdit)).status).toBe(200);
+    expect((await configLoader.loadAgent('writer')).execution).toEqual(
+      approvalEdit.execution,
+    );
+    for (const change of [
+      { modelConnectionId: 'different' },
+      { agentConnectionId: 'codex' },
+      { modelId: 'different' },
+      { sharedTurns: { ...sharedTurns, allowedModelIds: ['model-c'] } },
+    ]) {
+      const refused = await update('writer', {
+        ...approvalEdit,
+        execution: { ...approvalEdit.execution, ...change },
+      });
+      expect(refused.status).toBe(409);
+      expect((await configLoader.loadAgent('writer')).execution).toEqual(
+        approvalEdit.execution,
+      );
+    }
+    expect((await update('writer', { execution: null })).status).toBe(200);
+    const stale = await update('writer', approvalEdit);
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({ persisted: false });
+    expect((await configLoader.loadAgent('writer')).execution).toBeUndefined();
+  });
+
   test('a member audience on a Project-owned Agent is persisted as declared', async () => {
     const { configLoader, create } = fixture();
     const audience = {

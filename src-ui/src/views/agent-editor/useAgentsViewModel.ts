@@ -362,6 +362,7 @@ export function useAgentsViewModel({
       execution: {
         ...fields.execution,
         approvalMode: undefined,
+        sharedTurns: undefined,
       },
     };
   }, [defaultAgent]);

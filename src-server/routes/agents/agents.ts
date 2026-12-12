@@ -64,8 +64,9 @@ function validateSkills(
   return null;
 }
 
-const editorToolIntent = z
+const editorIntent = z
   .object({
+    expectedSharedTurns: z.record(z.unknown()).optional(),
     expectedTools: z.record(z.unknown()).nullable().optional(),
     sourceReview: z.record(z.string().uuid()).optional(),
     sourceConsent: z.record(z.string().uuid()).optional(),
@@ -664,15 +665,13 @@ export function createAgentRoutes(
       try {
         const slug = param(c, 'slug');
         const { editorSave: submittedIntent, ...updates } = getBody(c);
-        const parsedIntent = editorToolIntent
-          .optional()
-          .safeParse(submittedIntent);
+        const parsedIntent = editorIntent.optional().safeParse(submittedIntent);
         if (!parsedIntent.success)
           return c.json(
             {
               success: false,
               persisted: false,
-              error: 'Review this agent’s tools and try again.',
+              error: 'Review this agent’s settings and try again.',
             },
             400,
           );
@@ -742,6 +741,34 @@ export function createAgentRoutes(
                   ? await agentService.getAgent(slug)
                   : undefined;
               if (previous) {
+                const expected = editorSave?.expectedSharedTurns;
+                if (
+                  expected &&
+                  (!isDeepStrictEqual(
+                    expected,
+                    previous.execution?.sharedTurns,
+                  ) ||
+                    !isDeepStrictEqual(
+                      expected,
+                      updates.execution?.sharedTurns,
+                    ) ||
+                    updates.execution?.modelConnectionId !==
+                      previous.execution?.modelConnectionId ||
+                    updates.execution?.agentConnectionId !==
+                      previous.execution?.agentConnectionId ||
+                    updates.execution?.modelId !== previous.execution?.modelId)
+                )
+                  throw new AgentWriteRefused(
+                    c.json(
+                      {
+                        success: false,
+                        persisted: false,
+                        error:
+                          'Shared model access changed. Reload the agent before saving.',
+                      },
+                      409,
+                    ),
+                  );
                 if (
                   previous.audience &&
                   previous.audience.kind !== 'operator' &&

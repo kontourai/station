@@ -2,6 +2,8 @@ import { describe, expect, test } from 'vitest';
 import type { Tool } from '../types';
 import {
   buildAgentPayload,
+  buildAgentUpdatePayload,
+  cloneableAgentFields,
   formFromAgent,
 } from '../views/agent-editor/agentsViewUtils';
 import type { AgentFormData } from '../views/agent-editor/types';
@@ -260,6 +262,54 @@ describe('agent-editor utils', () => {
 // DELETED by any unrelated edit. Nothing in this editor sets a credential
 // profile — a user pins one from the CLI — so a rename must not unpin the
 // agent's account and drop it back to the connection's, with no signal.
+describe('shared model policy in the Agent editor', () => {
+  const sharedTurns = {
+    version: 'station.agent-shared-turns/v1',
+    mode: 'model-only',
+    allowedModelIds: ['writer:latest', 'editor:7b'],
+  } as const;
+  const source = {
+    slug: 'writer',
+    name: 'Writer',
+    execution: { modelConnectionId: 'local-models', sharedTurns },
+  };
+
+  test('a rename skips execution while an approval edit preserves the exact saved allowlist', () => {
+    const saved = formFromAgent(source);
+    expect(
+      buildAgentUpdatePayload({ ...saved, name: 'Editor' }, saved),
+    ).toEqual({ name: 'Editor' });
+    const patch = buildAgentUpdatePayload(
+      {
+        ...saved,
+        execution: { ...saved.execution, approvalMode: 'ask' },
+      },
+      saved,
+    );
+    expect(patch).toMatchObject({
+      execution: { ...source.execution, approvalMode: 'ask' },
+      editorSave: { expectedSharedTurns: sharedTurns },
+    });
+  });
+
+  test('a clone, a new Agent seeded from an existing form and a connection alone grant no shared requests', () => {
+    expect(cloneableAgentFields(source).execution).not.toHaveProperty(
+      'sharedTurns',
+    );
+    expect(
+      buildAgentPayload(formFromAgent(source), { isCreating: true }).execution,
+    ).not.toHaveProperty('sharedTurns');
+    expect(
+      buildAgentPayload(
+        formFromAgent({
+          slug: 'writer',
+          execution: { modelConnectionId: 'local-models' },
+        }),
+      ).execution,
+    ).not.toHaveProperty('sharedTurns');
+  });
+});
+
 describe('credential profile round-trip through the agent editor', () => {
   const pinnedAgent = {
     slug: 'work-agent',

@@ -160,6 +160,69 @@ test.describe('Agent editor', () => {
   });
 });
 
+test.describe('Existing shared model policy', () => {
+  test.use({ hasTouch: true });
+  test('an approval edit preserves a policy on an unsupported engine after reopening', async ({
+    page,
+    authenticatedRequest,
+    cliAgent,
+  }, testInfo) => {
+    const sharedTurns = {
+      version: 'station.agent-shared-turns/v1',
+      mode: 'model-only',
+      allowedModelIds: ['writer:latest', 'editor:7b'],
+    };
+    const execution = { agentConnectionId: ENGINE_ID, sharedTurns };
+    const seeded = await authenticatedRequest.put(`/agents/${cliAgent}`, {
+      data: { execution },
+    });
+    expect(seeded.ok()).toBe(true);
+    expect(
+      (await readAgent(authenticatedRequest, cliAgent)).execution,
+    ).toMatchObject(execution);
+    await page.goto(`/agents/${cliAgent}/permissions`);
+    const mode = page.getByRole('combobox', {
+      name: 'Approval mode',
+      exact: true,
+    });
+    await expect(mode).toBeVisible({ timeout: 20_000 });
+    await mode.selectOption('ask');
+    const save = page.getByRole('button', { name: /^Save(?: changes)?$/ });
+    const saved = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PUT' &&
+        new URL(response.url()).pathname === `/agents/${cliAgent}`,
+    );
+    await save.click();
+    expect((await saved).ok()).toBe(true);
+    await page.reload();
+    await expect(mode).toHaveValue('ask');
+    expect(
+      (await readAgent(authenticatedRequest, cliAgent)).execution,
+    ).toMatchObject({ ...execution, approvalMode: 'ask' });
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(`/agents/${cliAgent}/runs-on`);
+      const summary = page.getByText('Shared Task models · 2 saved');
+      await expect(summary).toBeVisible({ timeout: 20_000 });
+      if (width === 390) await summary.tap();
+      else await summary.press('Enter');
+      for (const model of sharedTurns.allowedModelIds)
+        await expect(page.getByText(model, { exact: true })).toBeVisible();
+      await expect(
+        page.getByText(/Shared requests are unavailable/),
+      ).toBeVisible();
+      await expect(page.getByLabel('Engine', { exact: true })).toBeDisabled();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      await page.screenshot({
+        path: testInfo.outputPath(`agent-shared-models-${width}.png`),
+      });
+    }
+  });
+});
+
 test.describe('Agent editor at 390x844', () => {
   const slug = 'e2e-editor-phone';
   test.use({
