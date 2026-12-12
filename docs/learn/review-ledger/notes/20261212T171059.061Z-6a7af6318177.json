@@ -1,0 +1,49 @@
+{
+  "revision": "5691ad8fe8c69ecedeb3471659dd77c94d4e2016",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the Close tab section against the two tab owners and AppKit fallback. The abstraction review's linkage to the settings and shortcut guide remains accurate.","inputs":["docs/guides/keyboard-shortcuts.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the close-only native dispatch allowlist, live Browser keyboard capture and complementary focus conditions. The global registry continues to resolve saved bindings, context conditions and modal guards for the other registered actions.","inputs":["src-ui/src/contexts/KeyboardShortcutsContext.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Reviewed the close-only native dispatch allowlist, live Browser keyboard capture and complementary focus conditions. The global registry continues to resolve saved bindings, context conditions and modal guards for the other registered actions.","inputs":["src-ui/src/contexts/KeyboardShortcutsContext.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reviewed the close-only native dispatch allowlist, live Browser keyboard capture and complementary focus conditions. The global registry continues to resolve saved bindings, context conditions and modal guards for the other registered actions.","inputs":["src-ui/src/contexts/KeyboardShortcutsContext.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Close tab advertises its binding while the dock is mounted and disables dispatch when hidden. Browser focus masks the Chat binding. Existing Chat creation, switching and cancellation handlers remain separate.","inputs":["src-ui/src/hooks/useChatDockKeyboardShortcuts.ts"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"The test fixture dispatches normal and native close events through the provider with real Browser tab and Chat shortcut registrations, checks conflict reporting, and observes the Browser close request and selected-tab change. It covers renderer decline without asserting native OS behavior.","inputs":["src-ui/src/__tests__/useChatDockKeyboardShortcuts.imported.test.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"The macOS event monitor keeps its main-window, modifier, startup and sheet predicates. Its renderer offer is now accepted by either eligible tab owner. On a decline, it uses AppKit performClose on the original main window.","inputs":["src-desktop/src/chat_close_shortcut.rs"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed focused Browser tab-close registration and the mutation of the selected tab. Browser declines the close chord if its preview is unavailable or the view is read-only. The Browser access, session and replay boundaries described in the recorded documents are unaffected.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserTabs.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reviewed focused Browser tab-close registration and the mutation of the selected tab. Browser declines the close chord if its preview is unavailable or the view is read-only. The Browser access, session and replay boundaries described in the recorded documents are unaffected.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserTabs.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the existing dock visibility predicate and the two Active work panel mounts. The optional panel loads on demand with the same props, close, file-opening and focus-return targets. The modal background remains mounted with its established inert and aria-hidden predicates. This does not change conversation ownership, placement, policy or API calls.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed the existing dock visibility predicate and the two Active work panel mounts. The optional panel loads on demand with the same props, close, file-opening and focus-return targets. The modal background remains mounted with its established inert and aria-hidden predicates. This does not change conversation ownership, placement, policy or API calls.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the existing dock visibility predicate and the two Active work panel mounts. The optional panel loads on demand with the same props, close, file-opening and focus-return targets. The modal background remains mounted with its established inert and aria-hidden predicates. This does not change conversation ownership, placement, policy or API calls.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed the existing dock visibility predicate and the two Active work panel mounts. The optional panel loads on demand with the same props, close, file-opening and focus-return targets. The modal background remains mounted with its established inert and aria-hidden predicates. This does not change conversation ownership, placement, policy or API calls.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reviewed the existing dock visibility predicate and the two Active work panel mounts. The optional panel loads on demand with the same props, close, file-opening and focus-return targets. The modal background remains mounted with its established inert and aria-hidden predicates. This does not change conversation ownership, placement, policy or API calls.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the existing dock visibility predicate and the two Active work panel mounts. The optional panel loads on demand with the same props, close, file-opening and focus-return targets. The modal background remains mounted with its established inert and aria-hidden predicates. This does not change conversation ownership, placement, policy or API calls.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the existing dock visibility predicate and the two Active work panel mounts. The optional panel loads on demand with the same props, close, file-opening and focus-return targets. The modal background remains mounted with its established inert and aria-hidden predicates. This does not change conversation ownership, placement, policy or API calls.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the existing dock visibility predicate and the two Active work panel mounts. The optional panel loads on demand with the same props, close, file-opening and focus-return targets. The modal background remains mounted with its established inert and aria-hidden predicates. This does not change conversation ownership, placement, policy or API calls.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the existing dock visibility predicate and the two Active work panel mounts. The optional panel loads on demand with the same props, close, file-opening and focus-return targets. The modal background remains mounted with its established inert and aria-hidden predicates. This does not change conversation ownership, placement, policy or API calls.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed the existing dock visibility predicate and the two Active work panel mounts. The optional panel loads on demand with the same props, close, file-opening and focus-return targets. The modal background remains mounted with its established inert and aria-hidden predicates. This does not change conversation ownership, placement, policy or API calls.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the existing dock visibility predicate and the two Active work panel mounts. The optional panel loads on demand with the same props, close, file-opening and focus-return targets. The modal background remains mounted with its established inert and aria-hidden predicates. This does not change conversation ownership, placement, policy or API calls.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed the existing dock visibility predicate and the two Active work panel mounts. The optional panel loads on demand with the same props, close, file-opening and focus-return targets. The modal background remains mounted with its established inert and aria-hidden predicates. This does not change conversation ownership, placement, policy or API calls.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the responsive Active work panel after splitting its eager inert-background wrapper into a separate component. The dialog primitive and return-focus behavior remain the same.","inputs":["src-ui/src/components/chat-dock/ActiveWorkContextFrame.tsx"]}
+  ]
+}

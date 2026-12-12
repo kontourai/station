@@ -1,0 +1,7 @@
+{
+  "revision": "94e9566daa7b3a0c3878f3bb2b9f0bd7eab35314",
+
+  "notes": [
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Traced the two primary-W bindings through the renderer and the macOS event offer. Browser and Chat use complementary focus rules. A hidden Chat keeps the setting discoverable while dispatch remains disabled. The macOS callback calls AppKit performClose when the renderer declines. The renderer tests exercise the DOM event and Browser tab mutation. This note does not establish physical macOS keyboard behavior.","inputs":["docs/guides/keyboard-shortcuts.md","src-desktop/src/chat_close_shortcut.rs","src-ui/src/__tests__/useChatDockKeyboardShortcuts.imported.test.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/contexts/KeyboardShortcutsContext.tsx","src-ui/src/hooks/useChatDockKeyboardShortcuts.ts","src-ui/src/workspace-panes/browser-pane/BrowserTabs.tsx"]}
+  ]
+}
