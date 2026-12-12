@@ -80,15 +80,18 @@
   margin-inline-start: auto;
 }
 
-@media (max-width: 640px) {
-  .shared-answer .turn-provenance__label {
-    flex-basis: 42%;
-  }
+.shared-answer .turn-provenance__label {
+  flex-basis: min(42%, 11rem);
+}
 
-  .shared-answer .turn-provenance__facts--metadata .turn-provenance__row {
-    flex-direction: column;
-    gap: var(--k-space-1);
-  }
+.shared-answer .turn-provenance__facts--metadata .turn-provenance__row {
+  flex-wrap: wrap;
+  row-gap: var(--k-space-1);
+}
+
+.shared-answer .turn-provenance__value--id {
+  flex: 1 1 21rem;
+  min-inline-size: 0;
 }
 
 .shared-answer__block {

@@ -177,8 +177,9 @@ function ShareAction({
               : minted.copied
                 ? 'Share link copied.'
                 : 'Copy this link now.'}{' '}
-            Link {minted.id.slice(-8)} · Expires{' '}
-            {formatDateTime(minted.expiresAt, 'in 7 days')}. Revoke in Settings.
+            Link {minted.id.slice(-8)} expires{' '}
+            {formatDateTime(minted.expiresAt, 'in 7 days')}. Revoke it in
+            Settings.
           </span>
           {/* Shown once and never re-fetchable: the server stores only a
               digest of the token, so this element is the only place the link

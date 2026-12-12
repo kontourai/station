@@ -173,7 +173,7 @@ test('an unpaired reader can open exactly one chat answer until revocation or ex
     await copy.click();
     await expect(copy).toBeEnabled();
     await expect(
-      dialog.getByText(/Expires .*Revoke in Settings/),
+      dialog.getByText(/expires .*Revoke it in Settings/),
     ).toBeVisible();
     expect((await output.textContent()) === permalink).toBe(true);
     const row = await dialog.locator('.share-answer__row').boundingBox();

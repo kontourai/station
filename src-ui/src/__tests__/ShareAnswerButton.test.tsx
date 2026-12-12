@@ -196,7 +196,7 @@ describe('ShareAnswerButton', () => {
 
     expect(
       await screen.findByText(
-        /Share link copied\. Link a1b2c3d4 · Expires .*2030/,
+        /Share link copied\. Link a1b2c3d4 expires .*2030/,
       ),
     ).toBeTruthy();
     // The link stays rendered — a self-dismissing notification would take the
@@ -280,9 +280,7 @@ describe('ShareAnswerButton', () => {
       screen.getByText(/Anyone with the link.*reader’s own computer/),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Share answer/ }));
-    await screen.findByText(
-      /Copy this link now. Link a1b2c3d4 · Expires .*2030/,
-    );
+    await screen.findByText(/Copy this link now. Link a1b2c3d4 expires .*2030/);
     const link = screen.getByLabelText('Answer link').textContent;
     fireEvent.click(screen.getByRole('button', { name: /Copy link/ }));
     await screen.findByText(/Share link copied/);
