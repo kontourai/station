@@ -543,13 +543,16 @@ test.each(['unmatched', 'opted-out'] as const)(
         name: 'Outside engines, by engine and provider',
       }),
     );
+    const attribution = () =>
+      client.getQueryCache().find({
+        queryKey: ['usage-engine-account-attribution'],
+      })?.state;
     if (mode === 'unmatched') {
-      await waitFor(() =>
-        expect(
-          client.getQueryCache().find({
-            queryKey: ['usage-engine-account-attribution'],
-          })?.state.status,
-        ).toBe('success'),
+      await waitFor(() => expect(attribution()?.status).toBe('success'));
+    } else {
+      expect(attribution()?.fetchStatus).toBe('idle');
+      expect(fixture.splitQueries).not.toContainEqual(
+        expect.objectContaining({ credentialProfileRef: 'work' }),
       );
     }
     expect(breakdown.queryByRole('cell', { name: 'OpenAI · Pro' })).toBeNull();
