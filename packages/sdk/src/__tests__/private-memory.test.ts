@@ -36,6 +36,39 @@ afterEach(() => {
 });
 
 describe('private memory client', () => {
+  test('pins reads and changes to the encoded conversation and confirms the saved mode', async () => {
+    const fetch = vi.fn(async (_url: string, _init?: RequestInit) =>
+      ok({ mode: 'normal' }),
+    );
+    fetch
+      .mockResolvedValueOnce(ok({ mode: 'normal' }))
+      .mockResolvedValueOnce(ok({ mode: 'read-only' }))
+      .mockResolvedValueOnce(ok({ mode: 'unknown' }));
+    vi.stubGlobal('fetch', fetch);
+    const client = createPrivateMemoryClient({
+      apiBase: 'http://station.test',
+    });
+    const id = 'chat/one?#';
+    expect(await client.chatMode(id)).toEqual({ mode: 'normal' });
+    expect(await client.setChatMode(id, 'read-only')).toEqual({
+      mode: 'read-only',
+    });
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(
+      Array(2).fill(
+        'http://station.test/api/knowledge/memory/chats/chat%2Fone%3F%23',
+      ),
+    );
+    const init = fetch.mock.calls[1][1]!;
+    expect(init.method).toBe('PUT');
+    expect(JSON.parse(String(init.body))).toEqual({ mode: 'read-only' });
+    await expect(client.chatMode(id)).rejects.toMatchObject({
+      failure: 'unavailable',
+    });
+    await expect(client.setChatMode(id, 'temporary')).rejects.toMatchObject({
+      failure: 'unavailable',
+    });
+  });
+
   test('reads the queue and posts a decision with only the decision fields', async () => {
     const fetchMock = vi.fn(async (url: string, _init?: RequestInit) =>
       url.endsWith('/queue')

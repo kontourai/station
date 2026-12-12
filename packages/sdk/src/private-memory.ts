@@ -1,10 +1,13 @@
-import type {
-  MemoryBrief,
-  MemoryDecisionRequest,
-  MemoryDecisionResult,
-  MemoryMeasurement,
-  MemoryQueue,
-  MemoryRecall,
+import {
+  CHAT_MEMORY_MODES,
+  type ChatMemoryMode,
+  type ChatMemorySettings,
+  type MemoryBrief,
+  type MemoryDecisionRequest,
+  type MemoryDecisionResult,
+  type MemoryMeasurement,
+  type MemoryQueue,
+  type MemoryRecall,
 } from '@kontourai/station-contracts/knowledge-memory';
 import { hasCapability } from './capability.js';
 import { getJson, mutateJson } from './client/http.js';
@@ -85,13 +88,47 @@ async function read<T>(response: Response): Promise<T> {
   );
 }
 
+async function readChatMode(
+  response: Response,
+  expected?: ChatMemoryMode,
+): Promise<ChatMemorySettings> {
+  const data = await read<ChatMemorySettings>(response);
+  if (
+    !CHAT_MEMORY_MODES.includes(data?.mode) ||
+    (expected && data.mode !== expected)
+  ) {
+    throw new PrivateMemoryRequestError(
+      'unavailable',
+      response.status,
+      'Station could not confirm the private memory setting.',
+    );
+  }
+  return { mode: data.mode };
+}
+
 export function createPrivateMemoryClient(options: ClientOptions) {
   const base = `${options.apiBase}/api/knowledge/memory`;
   const request = (signal?: AbortSignal) => ({
     ...(options.requestScope ? { requestScope: options.requestScope } : {}),
     ...(signal ? { signal } : {}),
   });
+  const chat = (conversationId: string) =>
+    `${base}/chats/${encodeURIComponent(conversationId)}`;
   return {
+    /** Private memory setting for this recorded chat, independent of chat history. */
+    chatMode: async (conversationId: string, signal?: AbortSignal) =>
+      readChatMode(await getJson(chat(conversationId), request(signal))),
+    setChatMode: async (
+      conversationId: string,
+      mode: ChatMemoryMode,
+      signal?: AbortSignal,
+    ) =>
+      readChatMode(
+        await mutateJson(chat(conversationId), 'PUT', request(signal), {
+          mode,
+        }),
+        mode,
+      ),
     /** Routed changes waiting for a person, and decided ones, with their evidence. */
     queue: async (signal?: AbortSignal) =>
       read<MemoryQueue>(await getJson(`${base}/queue`, request(signal))),
