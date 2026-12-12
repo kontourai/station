@@ -641,8 +641,8 @@ show what **Start** will use:
   without a project** to **Home folder** (a sandboxed Codex chat still gets
   a private folder). The setting applies to new chats; a chat that already
   ran keeps its folder.
-- **⋯** holds **Use a visual skill** while the **Visual skills** Feature
-  Preview is on, and **Copy link to this draft** while
+- **⋯** holds **Use a visual skill** (in New Chat, once a visual skill is
+  installed), and **Copy link to this draft** while
   [**Prompt links**](settings.md#feature-previews) is on.
 
 With [**Start on several models**](settings.md#feature-previews) enabled, open
@@ -1298,10 +1298,6 @@ initials. A row for work on another Station shows
 neither, since its project belongs to that Station.
 
 ### Prepare a visual skill
-
-Visual skills are a Feature Preview: turn on **Visual skills** in
-**Settings → Advanced → Feature previews** first. Off, the start composer and
-the agent list offer none, even if one is installed.
 
 Choose **⋯** then **Use a visual skill** in the start composer to browse
 installed visual skills, including when only one Agent is ready. A card describes its purpose, example and owning plugin. Choose

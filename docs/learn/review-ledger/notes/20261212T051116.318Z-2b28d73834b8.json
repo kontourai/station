@@ -1,0 +1,13 @@
+{
+  "revision": "972eb3554211086879eb7a7b68f43bb8b92d50ab",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the action inventory move to StationConnectionActions. It preserves ActionRow wrapping, the shared mobile control floor, and overflow ownership. Focused switch and recovery tests exercise the actions. The responsive surface ratchet passed.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the action inventory move to StationConnectionActions. It preserves ActionRow wrapping, the shared mobile control floor, and overflow ownership. Focused switch and recovery tests exercise the actions. The responsive surface ratchet passed.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the action inventory move to StationConnectionActions. It preserves ActionRow wrapping, the shared mobile control floor, and overflow ownership. Focused switch and recovery tests exercise the actions. The responsive surface ratchet passed.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the action inventory move to StationConnectionActions. It preserves ActionRow wrapping, the shared mobile control floor, and overflow ownership. Focused switch and recovery tests exercise the actions. The responsive surface ratchet passed.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

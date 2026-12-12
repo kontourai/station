@@ -30,9 +30,11 @@ Use a default-off Feature Preview for the integrated sender recovery user journe
 The calling Task's Overview can show retained attempts from its lead Session
 while Remote delegation recovery is enabled. The operator can compare the
 runner, original attempt and accepted turn, and read the retained result for
-that turn. Prepared workspace receipts and continuation require a subsequent
-integration. Use the [attempt claims guide](../guides/delegation-attempt-claims.md#see-remote-work-on-the-task)
-for the operator workflow.
+that turn. A prepared attempt can show the requested Git commit once the runner
+confirms it checked the matching resource and revision before start. See the
+[attempt claims guide](../guides/delegation-attempt-claims.md#see-remote-work-on-the-task)
+for the operator workflow. Operator-authorized continuation still requires a
+successor Session and evidence that late results cannot settle it.
 
 Keep the README headline and product promise in the existing [differentiators](../strategy/differentiators.md) record. Use these additions as supporting copy once the associated proof exists.
 

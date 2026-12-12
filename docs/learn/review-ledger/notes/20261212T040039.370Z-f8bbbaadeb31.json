@@ -1,0 +1,17 @@
+{
+  "revision": "3079635422e9e572940cc7c2cd5faa36ea84887f",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the passive connection label at the live transcript edge. Existing chat status markup, replay and repair controls retain their behavior. The stylesheet lets the passive label use reserved transcript space in the regular composer layout without changing the loaded JavaScript.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the passive connection label at the live transcript edge. Existing chat status markup, replay and repair controls retain their behavior. The stylesheet lets the passive label use reserved transcript space in the regular composer layout without changing the loaded JavaScript.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the passive connection label at the live transcript edge. Existing chat status markup, replay and repair controls retain their behavior. The stylesheet lets the passive label use reserved transcript space in the regular composer layout without changing the loaded JavaScript.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the passive connection label at the live transcript edge. Existing chat status markup, replay and repair controls retain their behavior. The stylesheet lets the passive label use reserved transcript space in the regular composer layout without changing the loaded JavaScript.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the passive connection label at the live transcript edge. Existing chat status markup, replay and repair controls retain their behavior. The stylesheet lets the passive label use reserved transcript space in the regular composer layout without changing the loaded JavaScript.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the passive connection label at the live transcript edge. Existing chat status markup, replay and repair controls retain their behavior. The stylesheet lets the passive label use reserved transcript space in the regular composer layout without changing the loaded JavaScript.","inputs":["src-ui/src/components/chat/chat.css"]}
+  ]
+}
