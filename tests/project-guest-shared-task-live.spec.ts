@@ -133,72 +133,8 @@ test.describe
         'Private ordinary Task marker',
       );
       const messageMarker = 'Can you check the rollout window?';
-      const openRoom = await fetch(
-        `${live.api}/api/tasks/${encodeURIComponent(sharedTask.id)}/room`,
-        { headers: operatorHeaders },
-      );
-      expect(
-        openRoom.status,
-        `Room open failed: ${await openRoom.clone().text()}`,
-      ).toBe(200);
-      await openRoom.text();
-      const message = await fetch(
-        `${live.api}/api/tasks/${encodeURIComponent(sharedTask.id)}/room/messages`,
-        {
-          method: 'POST',
-          headers: operatorHeaders,
-          body: JSON.stringify({
-            proposalId: 'guest-acceptance-message',
-            text: messageMarker,
-          }),
-        },
-      );
-      expect(
-        message.status,
-        `Message post failed: ${await message.clone().text()}`,
-      ).toBe(200);
-      await message.text();
       const documentMarker =
         'The rollout is scheduled for Friday at 10 am. Please check the time and flag anything we should change.';
-      const planResponse = await fetch(
-        `${live.api}/api/tasks/${encodeURIComponent(sharedTask.id)}/room/edit-plan`,
-        {
-          method: 'POST',
-          headers: operatorHeaders,
-          body: JSON.stringify({
-            intentId: 'guest-acceptance-document',
-            desiredText: documentMarker,
-            selection: { anchor: 0, focus: 0 },
-          }),
-        },
-      );
-      expect(
-        planResponse.status,
-        `Plan post failed: ${await planResponse.clone().text()}`,
-      ).toBe(200);
-      const planEnvelope = (await planResponse.json()) as {
-        data?: { intentId: string; digest: string };
-        intentId?: string;
-        digest?: string;
-      };
-      const plan = planEnvelope.data ?? planEnvelope;
-      expect(plan.intentId).toBeTruthy();
-      expect(plan.digest).toBeTruthy();
-      const batch = await fetch(
-        `${live.api}/api/tasks/${encodeURIComponent(sharedTask.id)}/room/batches`,
-        {
-          method: 'POST',
-          headers: operatorHeaders,
-          body: JSON.stringify({
-            intentId: plan.intentId,
-            intentDigest: plan.digest,
-          }),
-        },
-      );
-      expect(
-        batch.status,
-        `Batch post failed: ${await batch.clone().text()}`,
-      ).toBe(200);
       const enabled = await changeProjectAccess(
         live.api,
         shared.slug,
@@ -211,6 +147,31 @@ test.describe
       await operator.goto(
         `${live.ui}/tasks/${encodeURIComponent(sharedTask.id)}`,
       );
+      await operator
+        .getByRole('tab', { name: 'Conversation', exact: true })
+        .click();
+      await operator
+        .getByRole('textbox', { name: 'Message the Task' })
+        .fill(messageMarker);
+      await operator.getByRole('button', { name: 'Send to task room' }).click();
+      await expect(
+        operator.getByRole('list', { name: 'Task room history' }),
+      ).toContainText(messageMarker);
+      await operator.getByRole('tab', { name: 'Plan', exact: true }).click();
+      await operator
+        .getByRole('button', { name: 'Edit brief', exact: true })
+        .click();
+      const savedBrief = operator.waitForResponse(
+        `**/api/tasks/${encodeURIComponent(sharedTask.id)}/room/batches`,
+      );
+      await operator
+        .getByRole('textbox', { name: 'Task brief', exact: true })
+        .fill(documentMarker);
+      const saved = await savedBrief;
+      expect(saved.status()).toBe(200);
+      expect(await saved.json()).toMatchObject({
+        data: { kind: 'committed', text: documentMarker },
+      });
       await operator.getByText('Share · Private', { exact: true }).click();
       await operator
         .getByRole('button', { name: 'Share Task', exact: true })
