@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
+import { waitForPickerPaint } from './approval-picker-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 // The production Agent & model and approval picker, opened from their real
@@ -88,9 +89,7 @@ test('the approval picker replaces Agent & model and stays inside the chat colum
       await approval.click({ force: width === 390 });
       const sheet = page.getByRole('dialog', { name: 'Approval mode' });
       await sheet.getByRole('radiogroup').waitFor();
-      await page.evaluate(() =>
-        Promise.all(document.getAnimations().map((a) => a.finished)),
-      );
+      await waitForPickerPaint(page);
       await page.screenshot({ path: `${out}/approval-${width}-${theme}.png` });
       if (width >= 1440) {
         const geometry = await page.evaluate(() => {
@@ -201,11 +200,7 @@ test('the Codex reviewer disclosure is visible and keyboard-accessible in the ap
           'Codex approval reviewer: Automatic.',
         );
         await disclosure.waitFor({ state: 'visible' });
-        await page.evaluate(() =>
-          Promise.all(
-            document.getAnimations().map((animation) => animation.finished),
-          ),
-        );
+        await waitForPickerPaint(page);
         const box = await disclosure.boundingBox();
         expect(box).not.toBeNull();
         expect(box!.x).toBeGreaterThanOrEqual(0);

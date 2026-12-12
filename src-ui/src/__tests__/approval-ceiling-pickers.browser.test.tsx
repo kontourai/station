@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
+import { waitForPickerPaint } from './approval-picker-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 // #4518 fix round: the production start chip (with its open picker), the ACP
@@ -84,10 +85,8 @@ async function eachViewport(
     );
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
+      await waitForPickerPaint(page);
       await check(`${width}px ${theme}`);
-      await page.evaluate(() =>
-        Promise.all(document.getAnimations().map((a) => a.finished)),
-      );
       await page.screenshot({ path: `${out}/${name}-${width}-${theme}.png` });
     }
   }
