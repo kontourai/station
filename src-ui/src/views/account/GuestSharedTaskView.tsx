@@ -34,6 +34,7 @@ import {
   useIsPageFramed,
   usePageHeader,
 } from '../../components/page-frame';
+import { StatusChip } from '../../components/StatusChip';
 import { Empty, SkeletonBlock, SkeletonList } from '../../components/state';
 import { Tabs, tabElementId, tabPanelElementId } from '../../components/Tabs';
 import { navigationStore } from '../../contexts/navigation-store';
@@ -105,7 +106,6 @@ export function GuestSharedTaskView({
     [onSelectShare],
   );
   const [tab, setTab] = useState('Brief');
-  const [notice, setNotice] = useState<string>();
   const taskTriggers = useRef(new Map<string, HTMLLIElement>());
   const onScopeLostRef = useRef(onScopeLost);
   onScopeLostRef.current = onScopeLost;
@@ -273,21 +273,14 @@ export function GuestSharedTaskView({
     !!selectedShareId && tasks.isSuccess && selected === undefined;
   const scopeLost =
     publicationMissing ||
+    historyProjection.outcome === 'not-found' ||
+    document.data?.kind === 'not-found' ||
     [tasks.error, history.error, document.error].some(
       (error) => error instanceof GuestSharedScopeLost,
     );
   useEffect(() => {
     if (scopeLost) onScopeLostRef.current();
   }, [scopeLost]);
-  const taskUnshared =
-    historyProjection.outcome === 'not-found' ||
-    document.data?.kind === 'not-found';
-  useEffect(() => {
-    if (!taskUnshared) return;
-    selectShare();
-    setNotice('This Task is no longer shared. Shared Tasks were refreshed.');
-    void tasks.refetch();
-  }, [taskUnshared, tasks, selectShare]);
   useEffect(
     () => () => {
       for (const queryKey of [
@@ -315,7 +308,6 @@ export function GuestSharedTaskView({
   );
 
   const refreshTasks = () => {
-    setNotice(undefined);
     void tasks.refetch();
     if (selected) {
       void history.refetch();
@@ -358,7 +350,6 @@ export function GuestSharedTaskView({
           <h4 id="shared-tasks-title">Shared Tasks</h4>
           {!framed && refreshAction}
         </div>
-        {notice && <p role="status">{notice}</p>}
         {tasks.data.length === 0 ? (
           <Empty
             variant="compact"
@@ -376,10 +367,14 @@ export function GuestSharedTaskView({
                 }}
               >
                 <PageRow
+                  className="account-entry__choice"
                   title={summary.task.title}
-                  description={taskStatusLabel(summary.task.status)}
+                  status={
+                    <StatusChip>
+                      {taskStatusLabel(summary.task.status)}
+                    </StatusChip>
+                  }
                   onSelect={() => {
-                    setNotice(undefined);
                     selectShare(summary.shareId);
                     setTab('Brief');
                   }}
@@ -456,7 +451,7 @@ export function GuestSharedTaskView({
             {tab === 'Brief' && document.isError && (
               <p role="alert">Shared document is unavailable.</p>
             )}
-            {document.data?.kind === 'snapshot' ? (
+            {document.isSuccess && document.data.kind === 'snapshot' ? (
               <div
                 className="account-entry__shared-document task-room-brief-rendered"
                 hidden={tab !== 'Brief'}
@@ -468,7 +463,7 @@ export function GuestSharedTaskView({
                   {document.data.text}
                 </LazyMarkdown>
               </div>
-            ) : document.data && tab === 'Brief' ? (
+            ) : document.isSuccess && tab === 'Brief' ? (
               <p role="status">{documentState(document.data.kind)}</p>
             ) : null}
           </div>

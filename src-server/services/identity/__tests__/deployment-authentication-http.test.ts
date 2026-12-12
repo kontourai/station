@@ -53,9 +53,9 @@ export async function createStationAuthenticationProvider(host) {
       const cookie = request.headers.get('cookie');
       if (!cookie) return {kind:'absent'};
       if (cookie === 'fixture_account=outage') throw new Error('PRIVATE_PROVIDER_FAILURE');
-      if (cookie !== 'fixture_account=valid' || revoked) return {kind:'invalid',reason:'revoked'};
+      if (!['fixture_account=valid', 'fixture_account=second'].includes(cookie) || revoked) return {kind:'invalid',reason:'revoked'};
       return {kind:'authenticated',session:{
-        subject:'person-opaque',displayName:'Fixture Person',sessionId:'non-secret-record',
+        subject:cookie === 'fixture_account=second' ? 'teammate' : 'person-opaque',displayName:'Fixture Person',sessionId:cookie === 'fixture_account=second' ? 'second-record' : 'non-secret-record',
         authenticatedAt:new Date(Date.now()-1000).toISOString(),
         expiresAt:new Date(Date.now()+60000).toISOString(),contacts:[]
       }};
@@ -166,6 +166,54 @@ describe('operator authentication module through production HTTP composition', (
         .status,
     ).toBe(401);
   });
+  test('two guests behind one peer have separate session read budgets and retain the sign-in path', async () => {
+    const { app } = await harness();
+    const session = (id: string) =>
+      app.request(`${origin}/api/account-auth/session`, {
+        headers: { cookie: `fixture_account=${id}` },
+      });
+    for (let i = 0; i < 120; i++) {
+      expect((await session('valid')).status).toBe(200);
+      expect((await session('second')).status).toBe(200);
+    }
+    expect((await session('valid')).status).toBe(429);
+    expect((await session('second')).status).toBe(429);
+    expect((await app.request(`${origin}/api/account-auth`)).status).toBe(200);
+  });
+
+  test('repeated excess session reads still consume the shared peer allowance', async () => {
+    const { app } = await harness();
+    const session = (id: string) =>
+      app.request(`${origin}/api/account-auth/session`, {
+        headers: { cookie: `fixture_account=${id}` },
+      });
+    for (let i = 0; i < 120; i++)
+      expect((await session('valid')).status).toBe(200);
+    for (let i = 0; i < 119; i++)
+      expect((await session('valid')).status).toBe(429);
+    expect((await session('second')).status).toBe(200);
+    expect((await session('valid')).status).toBe(429);
+    const blocked = await session('second');
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers.get('Retry-After'))).toBeGreaterThan(0);
+  });
+
+  test('a verified session read refunds only itself, preserving failed and concurrent attempt limits', async () => {
+    const { app } = await harness();
+    const session = (id: string) =>
+      app.request(`${origin}/api/account-auth/session`, {
+        headers: { cookie: `fixture_account=${id}` },
+      });
+    for (let i = 0; i < 119; i++)
+      expect((await session('expired')).status).toBe(401);
+    expect((await session('valid')).status).toBe(200);
+    const checks = await Promise.all([session('expired'), session('expired')]);
+    expect(checks.map((r) => r.status).sort()).toEqual([401, 429]);
+    const denied = await session('valid');
+    expect(denied.status).toBe(429);
+    expect(Number(denied.headers.get('Retry-After'))).toBeGreaterThan(0);
+  });
+
   test('bounds invalid account attempts before provider verification on protected routes', async () => {
     const { app, authentication } = await harness();
     const responses = await Promise.all(

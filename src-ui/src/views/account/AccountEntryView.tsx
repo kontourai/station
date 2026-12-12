@@ -358,6 +358,20 @@ export function AccountEntryView({
       mutation.reset();
     }
   }
+  function openSharedProjects() {
+    if (!invitation || busy) return;
+    // A used link cannot prove who joined. Forget just this invitation and
+    // ask the current account for its own catalogue, with no Task selected.
+    clearAccountEntryContinuation(invitation);
+    rememberSharedWork();
+    setDestination(undefined);
+    setInvitation(undefined);
+    setEmail('');
+    setName('');
+    changeMode('sign-in');
+    void client.resetQueries({ queryKey: ['account', apiBase, 'session'] });
+  }
+
   async function join() {
     if (!invitation) return;
     setError(undefined);
@@ -462,11 +476,21 @@ export function AccountEntryView({
       </Button>
     ) : undefined;
 
+  const stationAddress = (
+    <span className="account-entry__address">
+      Station address <bdi>{new URL(apiBase).origin}</bdi>
+    </span>
+  );
   const accountControls = (
     <>
       {passkeyPanel}
       {endpoint('logout') && (
-        <Button disabled={busy} onClick={() => void signOut()}>
+        <Button
+          variant="ghost"
+          className="account-entry__sign-out"
+          disabled={busy}
+          onClick={() => void signOut()}
+        >
           Sign out
         </Button>
       )}
@@ -504,12 +528,14 @@ export function AccountEntryView({
         <PageFrame
           routeIdentity="account-entry"
           spec={{
-            eyebrow: 'Station',
+            eyebrow: guestHome
+              ? 'Station'
+              : (descriptor.data?.displayName ?? 'Station'),
             title: pageTitle(),
-            subtitle: `${descriptor.data?.displayName ?? 'Your Station account'} · ${new URL(apiBase).host}`,
+            subtitle: stationAddress,
             width: 'narrow',
             body: 'flow',
-            className: sharedTask
+            className: guestHome
               ? 'page-frame--mobile-inline-actions'
               : undefined,
           }}
@@ -555,11 +581,25 @@ export function AccountEntryView({
           ) : invitation && mode !== 'reset' && preview.isError ? (
             <ErrorState
               title="Invitation unavailable"
-              description="It may have expired, been accepted, or been cancelled. Ask the inviter for a new link."
+              description="Invitations are single-use. If you haven’t joined yet, ask the sender for a new link."
               action={
-                <Button onClick={() => void preview.refetch()}>
-                  Check invitation again
-                </Button>
+                <div className="account-entry__shared-state">
+                  <Button
+                    variant="primary"
+                    disabled={busy}
+                    onClick={openSharedProjects}
+                  >
+                    Open shared Projects
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    tone="link"
+                    disabled={busy}
+                    onClick={() => void preview.refetch()}
+                  >
+                    Check invitation again
+                  </Button>
+                </div>
               }
             />
           ) : session.isPending ? (
@@ -621,6 +661,7 @@ export function AccountEntryView({
               {destination?.projectId && !invitation ? (
                 <details className="account-entry__task-account">
                   <summary>Account · {session.data.principal.display}</summary>
+                  {stationAddress}
                   {accountControls}
                 </details>
               ) : (

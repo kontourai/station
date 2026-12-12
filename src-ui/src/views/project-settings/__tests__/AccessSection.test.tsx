@@ -113,7 +113,7 @@ afterEach(() => {
   setClientCredentialResolver(undefined);
   vi.unstubAllGlobals();
 });
-function mount(invitationShareId?: string) {
+function mount(invitationShareId?: string, onSharingEnabled?: () => void) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -124,6 +124,7 @@ function mount(invitationShareId?: string) {
         slug="example"
         projectId="local-one"
         invitationShareId={invitationShareId}
+        onSharingEnabled={onSharingEnabled}
       />
     </QueryClientProvider>,
   );
@@ -370,6 +371,7 @@ describe('enabling sharing with an operator passkey step-up (#4306)', () => {
     enablement: Response | (() => Response),
     statuses: string[],
     enableResponse?: Response,
+    discloseOff = false,
   ) {
     let shared = false;
     const calls: string[] = [];
@@ -385,7 +387,12 @@ describe('enabling sharing with an operator passkey step-up (#4306)', () => {
         return shared
           ? reply(view())
           : Response.json(
-              { error: { code: 'project_access_forbidden' } },
+              {
+                error: { code: 'project_access_forbidden' },
+                ...(discloseOff
+                  ? { details: { sharing: 'off', canEnable: true } }
+                  : {}),
+              },
               { status: 403 },
             );
       if (url.pathname === '/api/projects/example/access/enable')
@@ -432,6 +439,35 @@ describe('enabling sharing with an operator passkey step-up (#4306)', () => {
       await screen.findByText('Collaborator', {}, { timeout: 5000 }),
     ).toBeTruthy();
     expect(calls).toContain('GET /api/pairing/device-access-transactions/tx-1');
+  }, 10_000);
+
+  test('Task setup returns to publication review only after passkey approval', async () => {
+    const calls = route(
+      reply({ enable: 'operator-passkey' }),
+      ['pending', 'approved'],
+      undefined,
+      true,
+    );
+    const onSharingEnabled = vi.fn();
+    vi.stubGlobal(
+      'open',
+      vi.fn(() => ({ location: { replace: vi.fn() }, close: vi.fn() })),
+    );
+    mount(undefined, onSharingEnabled);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Enable Project sharing' }),
+    );
+    await screen.findByRole('link', { name: 'Review sharing change' });
+    expect(onSharingEnabled).not.toHaveBeenCalled();
+    await waitFor(() => expect(onSharingEnabled).toHaveBeenCalledOnce(), {
+      timeout: 5000,
+    });
+    expect(calls.filter((call) => call.startsWith('POST'))).toEqual([
+      'POST /api/projects/example/access/enable',
+    ]);
+    expect(
+      screen.queryByRole('button', { name: 'Create invitation' }),
+    ).toBeNull();
   }, 10_000);
 
   test('identity conflict closes the pre-opened review and offers account recovery', async () => {
@@ -683,10 +719,12 @@ test('a Task invitation requires the original publication and shows only current
     'checked',
     true,
   );
+  const replyCondition = 'The operator enables replies per browser';
+  expect(screen.getByText(replyCondition)).toBeTruthy();
   fireEvent.click(screen.getByRole('radio', { name: 'Viewer' }));
   expect(screen.getByText('Read-only')).toBeTruthy();
   expect(screen.getByText(/messages and files in Project rooms/)).toBeTruthy();
-  expect(screen.queryByText(/Reply with/)).toBeNull();
+  expect(screen.queryByText(replyCondition)).toBeNull();
   fireEvent.click(screen.getByRole('radio', { name: 'Project admin' }));
   expect(screen.getByText(/Manage members and shared layouts/)).toBeTruthy();
   const create = screen.getByRole('button', { name: 'Create invitation' });

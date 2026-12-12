@@ -1,7 +1,7 @@
 import { useConnections } from '@kontourai/station-connect';
 import { ANSWER_SHARE_PERMALINK_PATH } from '@kontourai/station-contracts/answer-share';
 import { setClientOriginResolver } from '@kontourai/station-sdk/client-origin';
-import React, { lazy } from 'react';
+import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { buildInfo } from './build-info';
 import { BrandingThemeBridge } from './components/BrandingThemeBridge';
@@ -151,17 +151,6 @@ const loadMobileConnectionStartup = async () => {
 // Voice providers subscribe through VoiceProviderContext, so they can load off
 // the startup bundle and notify the mounted tree when registration completes.
 void import('./providers/voice/index');
-
-/**
- * The shared-answer permalink page (archive#1423) is lazy so none of it — nor
- * its CSS — lands in the entry chunk every operator loads. Only the one-line
- * predicate below is paid on first paint.
- */
-const SharedAnswerView = lazy(() =>
-  import('./views/share/SharedAnswerView').then((module) => ({
-    default: module.SharedAnswerView,
-  })),
-);
 
 // The recovery boundary mounts this bootstrap under the authority query
 // client only after plugin admission. Keep its client bundle off first paint.
@@ -373,31 +362,18 @@ function renderApp(): void {
     );
   }
   ReactDOM.createRoot(document.getElementById('root')!).render(
-    isAccountPath ? (
-      <React.StrictMode>
-        <StartupHandoff />
-        <NativeRendererMountCommit />
+    <React.StrictMode>
+      <StartupHandoff />
+      <NativeRendererMountCommit />
+      {isAccountPath ? (
         <LazyBoundary
           load={loadAccountEntry}
           componentProps={{ apiBase: window.location.origin }}
           pending={<SkeletonBlock label="Loading sign-in" />}
         />
-      </React.StrictMode>
-    ) : isSharedAnswerPath ? (
-      <React.StrictMode>
-        <StartupHandoff />
-        <NativeRendererMountCommit />
-        {/* The boundary is eager (it must exist to catch the page's own chunk
-          failing to load) and carries no stylesheet, so the entry cost is a
-          few hundred bytes rather than the share page's CSS. */}
-        <SharedAnswerBoundary>
-          <SharedAnswerView />
-        </SharedAnswerBoundary>
-      </React.StrictMode>
-    ) : (
-      <React.StrictMode>
-        <StartupHandoff />
-        <NativeRendererMountCommit />
+      ) : isSharedAnswerPath ? (
+        <SharedAnswerBoundary />
+      ) : (
         <PlatformBootstrap>
           <KeyboardShortcutsProvider>
             <WebOfflineShell />
@@ -516,8 +492,8 @@ function renderApp(): void {
           </KeyboardShortcutsProvider>
           <WindowsDesktopCaption />
         </PlatformBootstrap>
-      </React.StrictMode>
-    ),
+      )}
+    </React.StrictMode>,
   );
 }
 

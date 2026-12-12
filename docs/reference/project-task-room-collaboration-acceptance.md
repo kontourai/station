@@ -3,11 +3,15 @@
 `tests/project-task-room-collaboration.spec.ts` is the retained real-browser acceptance fixture for the personal Station Task room. It starts an isolated production server/UI, creates a Project and Task through shipped HTTP/UI entry points, pairs a second browser as a distinct device, and targets the rendered Task workspace rather than injected pane props.
 
 In the [guest Task journey](../../tests/project-guest-shared-task-live.spec.ts),
-the operator sends a message, edits the brief, publishes the Task and invites
-a Commenter. The operator compares roles by keyboard and checks which of
+the operator sends a message and edits the brief in a private Task.
+**Share** opens setup. Enabling the Project must leave its invitation and
+publication lists empty. The operator reviews the audience, publishes
+just this Task and invites a Commenter. The operator compares roles by keyboard and checks which of
 two published Tasks the link opens. An unpublished Task in the same Project
 stays out of the list. The recipient sees the role before sign-in without
-any of the three Task titles. A second browser creates an account, accepts the invitation and
+any of the three Task titles. The operator also copies a member link. Its
+fragment must contain only the Project and publication IDs. Before joining,
+a signed-out browser sees sign-in and no invitation or Brief. A second browser creates an account, accepts the invitation and
 requests access. The operator reviews the request in **Devices** and selects
 the guest's Project access. The isolated home has no trusted consent origin.
 The test checks the command offered by the dialog and runs the host CLI with
@@ -18,27 +22,48 @@ a read-only Task. The operator finds the browser by its approved account,
 checks its current grant and chooses **Participate in shared Projects**.
 The test saves each theme through Appearance and reopens Devices at 390 and
 1440 pixels. The list and editor must agree on the saved grant each time.
+The waiting Commenter must see **Can reply** and an editable composer
+without a reload or another click.
 
 A third browser accepts a Viewer invitation to the same publication with
-a different account. Both browsers get participation permission. A Viewer
+a different account. Reopen the used invitation and choose **Open shared
+Projects** with Enter. Reloading must leave the Viewer in the Project list
+without showing the invitation or its former Task.
+The Viewer can reopen the member link without another
+invitation or approval. Both browsers get participation permission. A Viewer
 must see who can change their role, have no reply field and receive
 `404 Room not found` for a well-formed write to the visible Task.
 The Commenter sends a reply and keeps an unsent draft through the
-operator's response. The Viewer must see both messages.
+operator's response. The Viewer must see both messages. The Commenter
+returns from the Task to its Project and the Project list, then reopens
+the same Brief with the keyboard. The unpublished Task must stay absent.
+The Project must offer **My access** without making an administration request
+or showing a panel about controls the Commenter cannot use.
+
+Closing the invitation returns focus to the sharing button and leaves the
+operator's Brief editor reachable. Save a new time while both guests read
+the Brief. Both must see the change within 15 seconds without reloading.
+The Commenter's unsent text and keyboard focus must survive the update.
+Before saving, the Commenter cancels navigation and keeps the draft.
+A later withdrawal must clear the view even with an unsent reply, without
+asking whether to discard it. After a fresh access check, the Viewer can
+choose **Browse shared Tasks** to find the other publication. Losing Project
+membership must also remove that action and the Project name.
 
 | When the operator chooses **Revoke sharing** | What must disappear before navigation |
 | --- | --- |
 | Commenter reading Chat | Visible messages and the editable reply field |
 | Viewer reading Brief | Visible brief text |
 
-Both browsers reopen their saved links and see the recovery state. History
+The test gives each open view 15 seconds to clear, less than one idle
+heartbeat. Both browsers reopen their saved links and see the recovery state. History
 requests from the Commenter return 404. The other published Task stays in
 the list. Removing the Commenter from the Project separately leaves the
 account and approved Device active.
 
 Run the [multiplayer checks](../plans/multiplayer-validation.md#run-the-local-checks).
-The fixture uses the operator API to create the Project and Tasks, enable
-sharing, publish the second Task, invite the Viewer, change the Viewer’s
+The fixture uses the operator API to create the Project and Tasks,
+publish the second Task, invite the Viewer, change the Viewer’s
 browser permission, check Device identity and remove membership.
 The guest accounts and browser approvals are real. Automation leaves
 first-time human use, offline clients and suspended browsers unverified.

@@ -31,7 +31,10 @@ const execFileAsync = promisify(execFile);
 const NODE_BIN = dirname(process.execPath);
 // Station owns four adjacent listeners. The UI uses the fifth port.
 const LIVE_STATION_PORT_COUNT = 5;
-let preferredLiveStationPort = 6610 + (process.pid % 64) * 10;
+// Workers from parallel checkouts can spend minutes building between the
+// probe and bind. Spread their first choices across disjoint low blocks,
+// below Linux's usual ephemeral range, and still probe all five listeners.
+let preferredLiveStationPort = 12_000 + (process.pid % 1_800) * 10;
 const allocatedLiveStationPorts = new Set<number>();
 
 async function allocateLiveStationPorts(): Promise<number> {

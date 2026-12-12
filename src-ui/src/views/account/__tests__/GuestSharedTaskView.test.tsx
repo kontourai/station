@@ -234,7 +234,8 @@ test.each(['project-a', 'alpha'])(
       await screen.findByRole('textbox', { name: 'Reply to this Task' }),
     ).toBeTruthy();
     expect(screen.queryByText('Still read-only')).toBeNull();
-    expect(accessReads).toEqual(['viewer', 'commenter']);
+    expect(await screen.findByText('Commenter · Can reply')).toBeTruthy();
+    expect(accessReads).toEqual(['viewer', 'commenter', 'commenter']);
   },
 );
 
@@ -266,6 +267,7 @@ test('a live Brief update preserves focus and draft until access is withdrawn', 
   const publication = summary('project-a', 'alpha', 'Shared planning');
   let published = true;
   let text = 'Friday at ten';
+  let throttled = false;
   const documentShares: Array<string | null> = [];
   let historyReads = 0;
   let stream: ReadableStreamDefaultController<Uint8Array> | undefined;
@@ -278,6 +280,7 @@ test('a live Brief update preserves focus and draft until access is withdrawn', 
     if (path === `/api/tasks/${taskId}/room`) return discoveredRoom(true);
     if (path.endsWith('/document')) {
       documentShares.push(url.searchParams.get('share'));
+      if (throttled) return new Response(null, { status: 429 });
       if (!published)
         return Response.json({ error: 'Missing' }, { status: 404 });
       return success({
@@ -325,6 +328,15 @@ test('a live Brief update preserves focus and draft until access is withdrawn', 
     stream!.enqueue(
       new TextEncoder().encode('event: document-changed\ndata: {}\n\n'),
     );
+  throttled = true;
+  signalBrief();
+  expect(
+    await screen.findByText('Shared document is unavailable.'),
+  ).toBeTruthy();
+  expect(screen.queryByText('Friday at ten')).toBeNull();
+  expect(onScopeLost).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(composer);
+  throttled = false;
   text = 'Friday at eleven';
   signalBrief();
   expect(await screen.findByText('Friday at eleven')).toBeTruthy();
@@ -336,6 +348,7 @@ test('a live Brief update preserves focus and draft until access is withdrawn', 
   signalBrief();
   await waitFor(() => expect(onScopeLost).toHaveBeenCalledOnce());
   expect(documentShares).toEqual([
+    publication.shareId,
     publication.shareId,
     publication.shareId,
     publication.shareId,
@@ -574,15 +587,12 @@ test('an unshared Task hides a concurrently delivered document snapshot', async 
       return new Response(null, { status: 500 });
     }),
   );
-  mount();
+  const { onScopeLost } = mount();
   fireEvent.click(
     await screen.findByRole('button', { name: 'Shared planning' }),
   );
-  expect(
-    await screen.findByText(
-      'This Task is no longer shared. Shared Tasks were refreshed.',
-    ),
-  ).toBeTruthy();
+  await waitFor(() => expect(onScopeLost).toHaveBeenCalledOnce());
+  expect(screen.queryByText('Shared planning')).toBeNull();
   expect(screen.queryByText('Must be hidden')).toBeNull();
   expect(
     screen.queryByRole('region', { name: 'Shared planning shared content' }),

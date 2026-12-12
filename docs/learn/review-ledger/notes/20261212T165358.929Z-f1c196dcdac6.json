@@ -1,0 +1,59 @@
+{
+  "revision": "f4225a23b2c2f2cbb8b499c92d4deb4fedfb6b4c",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked invitation continuation cleanup, explicit acceptance, current account and independent browser approval. Opening shared Projects from an unavailable invitation discards the stale destination and never requests access or accepts membership by itself. The return row requires a fresh matching Project.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/account/AccountEntryView.tsx","src-ui/src/views/account/GuestDeviceOnboarding.tsx","src-ui/src/views/account/GuestSharedTaskView.tsx","src-ui/src/views/account/__tests__/GuestDeviceOnboarding.test.tsx","src-ui/src/views/account/__tests__/GuestSharedTaskView.test.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Traced the Viewer reopening the consumed link, keyboard return and reload, two active withdrawals, removed membership and the retained browser. The new steps describe assertions to perform. Account creation, CLI comparison and prior sharing prerequisites remain explicit.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/account/GuestSharedTaskView.tsx","src-ui/src/workspace-panes/TaskRoomEditorPane.tsx","tests/project-guest-shared-task-live.spec.ts"]},
+
+    {"path":"README.md","note":"Checked setup, integration, package review and first-run references against the revised browser entry instructions. The new recovery choices reuse the configured local sign-in, membership and browser checks. No reachability, new provider or automatic enrollment claim follows.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked setup, integration, package review and first-run references against the revised browser entry instructions. The new recovery choices reuse the configured local sign-in, membership and browser checks. No reachability, new provider or automatic enrollment claim follows.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked setup, integration, package review and first-run references against the revised browser entry instructions. The new recovery choices reuse the configured local sign-in, membership and browser checks. No reachability, new provider or automatic enrollment claim follows.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the form reset and explicit return to the current account after a used invitation. Existing acceptance, redirection, automation, introductory guidance and single-use semantics are unchanged.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the form reset and explicit return to the current account after a used invitation. Existing acceptance, redirection, automation, introductory guidance and single-use semantics are unchanged.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the form reset and explicit return to the current account after a used invitation. Existing acceptance, redirection, automation, introductory guidance and single-use semantics are unchanged.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the form reset and explicit return to the current account after a used invitation. Existing acceptance, redirection, automation, introductory guidance and single-use semantics are unchanged.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked catalogue identity, denied account and Device paths and the pairing controls. A withdrawal rechecks the account before showing a return action. Local collaboration, setup, machine relationships, integration and speech guidance still use the same approval model.","inputs":["src-ui/src/views/account/GuestDeviceOnboarding.tsx"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked catalogue identity, denied account and Device paths and the pairing controls. A withdrawal rechecks the account before showing a return action. Local collaboration, setup, machine relationships, integration and speech guidance still use the same approval model.","inputs":["src-ui/src/views/account/GuestDeviceOnboarding.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked catalogue identity, denied account and Device paths and the pairing controls. A withdrawal rechecks the account before showing a return action. Local collaboration, setup, machine relationships, integration and speech guidance still use the same approval model.","inputs":["src-ui/src/views/account/GuestDeviceOnboarding.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked catalogue identity, denied account and Device paths and the pairing controls. A withdrawal rechecks the account before showing a return action. Local collaboration, setup, machine relationships, integration and speech guidance still use the same approval model.","inputs":["src-ui/src/views/account/GuestDeviceOnboarding.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked catalogue identity, denied account and Device paths and the pairing controls. A withdrawal rechecks the account before showing a return action. Local collaboration, setup, machine relationships, integration and speech guidance still use the same approval model.","inputs":["src-ui/src/views/account/GuestDeviceOnboarding.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the document and history responses, stale publication removal, query cleanup and deliberate navigation. A missing publication now exits through the same access check as a refused read. Reply rights and the content available to each account do not expand.","inputs":["src-ui/src/views/account/GuestSharedTaskView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the document and history responses, stale publication removal, query cleanup and deliberate navigation. A missing publication now exits through the same access check as a refused read. Reply rights and the content available to each account do not expand.","inputs":["src-ui/src/views/account/GuestSharedTaskView.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the document and history responses, stale publication removal, query cleanup and deliberate navigation. A missing publication now exits through the same access check as a refused read. Reply rights and the content available to each account do not expand.","inputs":["src-ui/src/views/account/GuestSharedTaskView.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked retained, replaced and removed Projects and the pending catalogue read. Controlled tests cover recovery after an access change without claiming a physical browser or a successful membership change.","inputs":["src-ui/src/views/account/__tests__/GuestDeviceOnboarding.test.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The controlled missing-history response checks that the prior Task disappears and passes control to the account-checked catalogue. It exercises no new approval route.","inputs":["src-ui/src/views/account/__tests__/GuestSharedTaskView.test.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"The controlled missing-history response checks that the prior Task disappears and passes control to the account-checked catalogue. It exercises no new approval route.","inputs":["src-ui/src/views/account/__tests__/GuestSharedTaskView.test.tsx"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the shared answer fallback. Token-based spacing preserves the fragment-aware Reload action when the lazy view is unavailable. An answer link still grants no Project access.","inputs":["src-ui/src/views/share/SharedAnswerBoundary.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the failed Brief read, read-only editor and reload action against starter and dated walkthrough guidance. The alert and status explain the pause without changing saved content, sharing or write access. Historical captures remain unchanged.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the failed Brief read, read-only editor and reload action against starter and dated walkthrough guidance. The alert and status explain the pause without changing saved content, sharing or write access. Historical captures remain unchanged.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Checked the failed Brief read, read-only editor and reload action against starter and dated walkthrough guidance. The alert and status explain the pause without changing saved content, sharing or write access. Historical captures remain unchanged.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the failed Brief read, read-only editor and reload action against starter and dated walkthrough guidance. The alert and status explain the pause without changing saved content, sharing or write access. Historical captures remain unchanged.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the failed Brief read, read-only editor and reload action against starter and dated walkthrough guidance. The alert and status explain the pause without changing saved content, sharing or write access. Historical captures remain unchanged.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed browser assertions for returning from a consumed link, disappearance of Task text and controls, explicit keyboard navigation to another publication, and removal of the Project shortcut after revocation. The guide keeps these checks separate from human and live shared-model qualification.","inputs":["tests/project-guest-shared-task-live.spec.ts"]}
+  ]
+}

@@ -14,6 +14,7 @@ export async function workFixture(width: number, theme: 'dark' | 'light') {
     import {ConversationConnectionProvider} from './src-ui/src/components/conversation/ConversationConnectionContext';
     import {AuthorityPersistenceContext} from './src-ui/src/contexts/AuthorityPersistenceContext';
     import {ChatMessageList} from './src-ui/src/components/chat/ChatMessageList';
+    import {useSessionEventWindow} from './src-ui/src/hooks/orchestration/useSessionEventWindow';
     import {requestTurnBrowser} from './src-ui/src/components/chat/transcript-turn-browser-events';
     import {conversationCapabilitiesFromAuthority} from './src-ui/src/connections/station-connection';
     const scope={apiBase:'http://station.test',authorityKey:'reader-one',isCurrent:()=>true};
@@ -27,17 +28,38 @@ export async function workFixture(width: number, theme: 'dark' | 'light') {
     const events=data.flatMap(({turnId,sessionId,request},i)=>['turn.started','content.text-delta'].map((method,j)=>({event:{method,threadId:sessionId,turnId,eventId:i+'-'+j,provider:'claude',createdAt:'2026-01-01T00:00:00Z',prompt:request,delta:answers[i-80]??'A recorded result.'}})));
     const messages=data.flatMap(({turnId,sessionId,request},i)=>['user','assistant'].map((role,j)=>({id:i+'-'+j,role,turnId,sessionId,content:j?answers[i-80]??'A recorded result.':request,timestamp:1000+i*2+j})));
     const session={id:'work',conversationId:'chat',agentSlug:'dev-agent',agentName:'Dev Agent',title:'Settings',input:'',attachments:[],queuedMessages:[],inputHistory:[],status:'idle',createdAt:1,updatedAt:1,source:'manual'};
+    const history=events.slice(-10).map((entry,i)=>({...entry,sequence:i+1}));
+    window.pageCursors=[];
     window.reads=[];
     setClientCredentialResolver(()=>({origin:scope.apiBase,requestAuthority:scope,transport:async(input)=>{
       const url=new URL(input);window.reads.push(url.pathname+url.search);
       let result;
       if(url.pathname.endsWith('/turn-directory'))result={session:{turnCount:data.length,conversationId:'chat'},turns:[...data].reverse(),nextCursor:null};
+      else if(url.pathname.endsWith('/event-window')){
+        const older=url.searchParams.has('cursor');
+        if(older)window.pageCursors.push(url.searchParams.get('cursor'));
+        if(older && window.pageCursors.length===1)return Response.json({success:false,error:'History unavailable'},{status:503});
+        result={protocolVersion:1,conversationId:'chat',watermark:history.length,events:older?history.slice(0,4):history.slice(4),nextCursor:older?undefined:'earlier'};
+      }
       else if(url.pathname.endsWith('/feature-previews'))result=[{id:'parallel-worktree',enabled:true},{id:'chat-workspace',enabled:true}];
       else if(url.searchParams.has('diff'))result={patch:'',revision:'r1',comments:[]};
       else if(url.pathname.endsWith('/checkpoints'))result=data.flatMap((t,i)=>url.pathname.includes('/'+t.sessionId+'/')?[{turnId:t.turnId,changedFiles:{status:'available',files:files[i-80]?[files[i-80]]:[]}}]:[]);
       else return new Response('{}',{status:404});
       return Response.json({success:true,data:result});
     }}));
+    function PagedReader(){
+      const reader=useSessionEventWindow(scope.apiBase,'chat',0,undefined,connection,{conversationId:'chat',project:null});
+      if(!reader.settled)return null;
+      const loaded=new Set(reader.events.map(({event})=>event.eventId));
+      return <>
+        <span hidden data-read={reader.loading?'loading':reader.error?'failed':'ready'}/>
+        <ChatMessageList activeSession={{...session,messages:messages.filter(m=>loaded.has(m.id))}}
+          readerHistory={reader.settled&&!reader.loading&&!reader.revalidating&&!reader.catchingUp?'ready':'waiting'}
+          readerPositionKey={reader.readerPositionKey} approvalEvents={reader.events} approvalEventsSettled={reader.settled}
+          fontSize={14} showReasoning={false} showToolDetails={false}
+          hasOlderMessages={reader.hasMore} historyLoading={reader.loading} onLoadOlder={reader.loadOlder}/>
+      </>;
+    }
     function App(){
       const [mode,setMode]=useState('before');
       const [count,setCount]=useState(161);
@@ -50,7 +72,7 @@ export async function workFixture(width: number, theme: 'dark' | 'light') {
        <ConversationConnectionProvider value={connection}>
        <ChatWorkspacePreviewContext.Provider value={{...DEFAULT_CHAT_WORKSPACE_PREVIEW,enabled:mode!=='before'}}>
         {mode!=='left'&&<div data-mode={mode} className="chat-dock__body" style={{height:'100dvh',display:'flex',flexDirection:'column'}}>
-          <ChatMessageList activeSession={{...session,messages:messages.slice(0,count).map((m,i)=>i===165?{...m,content:m.content+tail}:m)}} readerHistory="ready" readerPositionKey="reader-one" approvalEvents={events.slice(0,count)} approvalEventsSettled={true} fontSize={14} showReasoning={false} showToolDetails={false} hasOlderMessages={true}/>
+          {mode==='paged'?<PagedReader/>:<ChatMessageList activeSession={{...session,messages:messages.slice(0,count).map((m,i)=>i===165?{...m,content:m.content+tail}:m)}} readerHistory="ready" readerPositionKey="reader-one" approvalEvents={events.slice(0,count)} approvalEventsSettled={true} fontSize={14} showReasoning={false} showToolDetails={false} hasOlderMessages={true}/>}
         </div>}
        </ChatWorkspacePreviewContext.Provider>
        </ConversationConnectionProvider>
@@ -70,12 +92,13 @@ export async function workFixture(width: number, theme: 'dark' | 'light') {
   await fixture.page.addStyleTag({
     content:
       appCss() +
-      resolveCssImports(
-        resolve(
-          import.meta.dirname,
-          '../components/chat/TranscriptTurnBrowser.css',
-        ),
-      ),
+      [
+        '../components/chat/TranscriptTurnBrowser.css',
+        '../components/state/state-family.css',
+        '../../../packages/sdk/src/components/ErrorState.css',
+      ]
+        .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
+        .join('\n'),
   });
   return fixture;
 }

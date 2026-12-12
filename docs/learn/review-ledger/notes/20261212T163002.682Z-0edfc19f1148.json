@@ -1,0 +1,13 @@
+{
+  "revision": "4c4ed8d8ebc3796034eb1c33484e93531f850e1c",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Checked the shared Task history event stream addition against the terminal socket and integration entry points. The authenticated HTTP discussion and document notifications do not change the terminal transport, credit protocol, external tools, source API or integration verification requirements.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the shared Task history event stream addition against the terminal socket and integration entry points. The authenticated HTTP discussion and document notifications do not change the terminal transport, credit protocol, external tools, source API or integration verification requirements.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the optional saved Brief callback, exact publication reads and disconnect behavior against the integration guide and SDK instructions. The callback stays on the shared Task client and introduces no barrel, package or import path changes. Terminal output and plugin integration are unaffected.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the optional saved Brief callback, exact publication reads and disconnect behavior against the integration guide and SDK instructions. The callback stays on the shared Task client and introduces no barrel, package or import path changes. Terminal output and plugin integration are unaffected.","inputs":["docs/reference/sdk.md"]}
+  ]
+}
