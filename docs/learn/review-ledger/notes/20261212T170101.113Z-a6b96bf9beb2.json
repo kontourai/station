@@ -1,0 +1,127 @@
+{
+  "revision": "b5bf56a00abd0cdc4524b628495bcecc2a70750b",
+
+  "notes": [
+    {"path":"docs/architecture/modules/orchestration.md","note":"Traced checkpoint comment creation and accepted sends through the tenant-scoped file lock. The route rechecks persisted Session existence, membership, principal, and authority before writing. The EventStore schedules cleanup only after commit, and cleanup serializes with writers. The SQLite commit and file removal have separate crash and failure boundaries.","inputs":["docs/architecture/modules/orchestration.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Reviewed the checkpoint and accepted foreground send callers. Patch comment writes recheck current principal, persisted Session existence and per-Session authority, and the send also rechecks accepting and reviewed Session membership. The send, receipt, and error contracts still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the checkpoint and accepted foreground send callers. Patch comment writes recheck current principal, persisted Session existence and per-Session authority, and the send also rechecks accepting and reviewed Session membership. The send, receipt, and error contracts still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the checkpoint and accepted foreground send callers. Patch comment writes recheck current principal, persisted Session existence and per-Session authority, and the send also rechecks accepting and reviewed Session membership. The send, receipt, and error contracts still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the checkpoint and accepted foreground send callers. Patch comment writes recheck current principal, persisted Session existence and per-Session authority, and the send also rechecks accepting and reviewed Session membership. The send, receipt, and error contracts still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the checkpoint and accepted foreground send callers. Patch comment writes recheck current principal, persisted Session existence and per-Session authority, and the send also rechecks accepting and reviewed Session membership. The send, receipt, and error contracts still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the checkpoint and accepted foreground send callers. Patch comment writes recheck current principal, persisted Session existence and per-Session authority, and the send also rechecks accepting and reviewed Session membership. The send, receipt, and error contracts still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the checkpoint and accepted foreground send callers. Patch comment writes recheck current principal, persisted Session existence and per-Session authority, and the send also rechecks accepting and reviewed Session membership. The send, receipt, and error contracts still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Reviewed the checkpoint and accepted foreground send callers. Patch comment writes recheck current principal, persisted Session existence and per-Session authority, and the send also rechecks accepting and reviewed Session membership. The send, receipt, and error contracts still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the checkpoint and accepted foreground send callers. Patch comment writes recheck current principal, persisted Session existence and per-Session authority, and the send also rechecks accepting and reviewed Session membership. The send, receipt, and error contracts still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the checkpoint and accepted foreground send callers. Patch comment writes recheck current principal, persisted Session existence and per-Session authority, and the send also rechecks accepting and reviewed Session membership. The send, receipt, and error contracts still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the checkpoint and accepted foreground send callers. Patch comment writes recheck current principal, persisted Session existence and per-Session authority, and the send also rechecks accepting and reviewed Session membership. The send, receipt, and error contracts still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the checkpoint and accepted foreground send callers. Patch comment writes recheck current principal, persisted Session existence and per-Session authority, and the send also rechecks accepting and reviewed Session membership. The send, receipt, and error contracts still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the checkpoint and accepted foreground send callers. Patch comment writes recheck current principal, persisted Session existence and per-Session authority, and the send also rechecks accepting and reviewed Session membership. The send, receipt, and error contracts still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the checkpoint and accepted foreground send callers. Patch comment writes recheck current principal, persisted Session existence and per-Session authority, and the send also rechecks accepting and reviewed Session membership. The send, receipt, and error contracts still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the checkpoint and accepted foreground send callers. Patch comment writes recheck current principal, persisted Session existence and per-Session authority, and the send also rechecks accepting and reviewed Session membership. The send, receipt, and error contracts still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the checkpoint and accepted foreground send callers. Patch comment writes recheck current principal, persisted Session existence and per-Session authority, and the send also rechecks accepting and reviewed Session membership. The send, receipt, and error contracts still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the checkpoint and accepted foreground send callers. Patch comment writes recheck current principal, persisted Session existence and per-Session authority, and the send also rechecks accepting and reviewed Session membership. The send, receipt, and error contracts still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the checkpoint and accepted foreground send callers. Patch comment writes recheck current principal, persisted Session existence and per-Session authority, and the send also rechecks accepting and reviewed Session membership. The send, receipt, and error contracts still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Reviewed the checkpoint and accepted foreground send callers. Patch comment writes recheck current principal, persisted Session existence and per-Session authority, and the send also rechecks accepting and reviewed Session membership. The send, receipt, and error contracts still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed the checkpoint and accepted foreground send callers. Patch comment writes recheck current principal, persisted Session existence and per-Session authority, and the send also rechecks accepting and reviewed Session membership. The send, receipt, and error contracts still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the checkpoint and accepted foreground send callers. Patch comment writes recheck current principal, persisted Session existence and per-Session authority, and the send also rechecks accepting and reviewed Session membership. The send, receipt, and error contracts still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed the checkpoint and accepted foreground send callers. Patch comment writes recheck current principal, persisted Session existence and per-Session authority, and the send also rechecks accepting and reviewed Session membership. The send, receipt, and error contracts still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Reviewed the checkpoint and accepted foreground send callers. Patch comment writes recheck current principal, persisted Session existence and per-Session authority, and the send also rechecks accepting and reviewed Session membership. The send, receipt, and error contracts still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Reviewed the checkpoint and accepted foreground send callers. Patch comment writes recheck current principal, persisted Session existence and per-Session authority, and the send also rechecks accepting and reviewed Session membership. The send, receipt, and error contracts still apply.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the checkpoint comment store and deletion observer. Serialized post-commit removal covers both primary and recovery values, including a concurrent write that read its authorization before deletion committed.","inputs":["src-server/services/checkpoints/turn-patch-comments.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Reviewed the deletion observer and persisted Session lookup. The observer captures tenant placement before deletion, schedules cleanup after commit, and continues to publish Session deletion. The lookup sees durable state even if another process deleted the Session.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the deletion observer and persisted Session lookup. The observer captures tenant placement before deletion, schedules cleanup after commit, and continues to publish Session deletion. The lookup sees durable state even if another process deleted the Session.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the deletion observer and persisted Session lookup. The observer captures tenant placement before deletion, schedules cleanup after commit, and continues to publish Session deletion. The lookup sees durable state even if another process deleted the Session.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the deletion observer and persisted Session lookup. The observer captures tenant placement before deletion, schedules cleanup after commit, and continues to publish Session deletion. The lookup sees durable state even if another process deleted the Session.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Reviewed the deletion observer and persisted Session lookup. The observer captures tenant placement before deletion, schedules cleanup after commit, and continues to publish Session deletion. The lookup sees durable state even if another process deleted the Session.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Reviewed the deletion observer and persisted Session lookup. The observer captures tenant placement before deletion, schedules cleanup after commit, and continues to publish Session deletion. The lookup sees durable state even if another process deleted the Session.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed the deletion observer and persisted Session lookup. The observer captures tenant placement before deletion, schedules cleanup after commit, and continues to publish Session deletion. The lookup sees durable state even if another process deleted the Session.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed the deletion observer and persisted Session lookup. The observer captures tenant placement before deletion, schedules cleanup after commit, and continues to publish Session deletion. The lookup sees durable state even if another process deleted the Session.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Reviewed the deletion observer and persisted Session lookup. The observer captures tenant placement before deletion, schedules cleanup after commit, and continues to publish Session deletion. The lookup sees durable state even if another process deleted the Session.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Reviewed the deletion observer and persisted Session lookup. The observer captures tenant placement before deletion, schedules cleanup after commit, and continues to publish Session deletion. The lookup sees durable state even if another process deleted the Session.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Reviewed the deletion observer and persisted Session lookup. The observer captures tenant placement before deletion, schedules cleanup after commit, and continues to publish Session deletion. The lookup sees durable state even if another process deleted the Session.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the deletion observer and persisted Session lookup. The observer captures tenant placement before deletion, schedules cleanup after commit, and continues to publish Session deletion. The lookup sees durable state even if another process deleted the Session.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the deletion observer and persisted Session lookup. The observer captures tenant placement before deletion, schedules cleanup after commit, and continues to publish Session deletion. The lookup sees durable state even if another process deleted the Session.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the deletion observer and persisted Session lookup. The observer captures tenant placement before deletion, schedules cleanup after commit, and continues to publish Session deletion. The lookup sees durable state even if another process deleted the Session.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the deletion observer and persisted Session lookup. The observer captures tenant placement before deletion, schedules cleanup after commit, and continues to publish Session deletion. The lookup sees durable state even if another process deleted the Session.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the deletion observer and persisted Session lookup. The observer captures tenant placement before deletion, schedules cleanup after commit, and continues to publish Session deletion. The lookup sees durable state even if another process deleted the Session.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the deletion observer and persisted Session lookup. The observer captures tenant placement before deletion, schedules cleanup after commit, and continues to publish Session deletion. The lookup sees durable state even if another process deleted the Session.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the deletion observer and persisted Session lookup. The observer captures tenant placement before deletion, schedules cleanup after commit, and continues to publish Session deletion. The lookup sees durable state even if another process deleted the Session.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the deletion observer and persisted Session lookup. The observer captures tenant placement before deletion, schedules cleanup after commit, and continues to publish Session deletion. The lookup sees durable state even if another process deleted the Session.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the deletion observer and persisted Session lookup. The observer captures tenant placement before deletion, schedules cleanup after commit, and continues to publish Session deletion. The lookup sees durable state even if another process deleted the Session.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the deletion observer and persisted Session lookup. The observer captures tenant placement before deletion, schedules cleanup after commit, and continues to publish Session deletion. The lookup sees durable state even if another process deleted the Session.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the deletion observer and persisted Session lookup. The observer captures tenant placement before deletion, schedules cleanup after commit, and continues to publish Session deletion. The lookup sees durable state even if another process deleted the Session.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the deletion observer and persisted Session lookup. The observer captures tenant placement before deletion, schedules cleanup after commit, and continues to publish Session deletion. The lookup sees durable state even if another process deleted the Session.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the deletion observer and persisted Session lookup. The observer captures tenant placement before deletion, schedules cleanup after commit, and continues to publish Session deletion. The lookup sees durable state even if another process deleted the Session.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed the deletion observer and persisted Session lookup. The observer captures tenant placement before deletion, schedules cleanup after commit, and continues to publish Session deletion. The lookup sees durable state even if another process deleted the Session.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the deletion observer and persisted Session lookup. The observer captures tenant placement before deletion, schedules cleanup after commit, and continues to publish Session deletion. The lookup sees durable state even if another process deleted the Session.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the deletion observer and persisted Session lookup. The observer captures tenant placement before deletion, schedules cleanup after commit, and continues to publish Session deletion. The lookup sees durable state even if another process deleted the Session.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the deletion observer and persisted Session lookup. The observer captures tenant placement before deletion, schedules cleanup after commit, and continues to publish Session deletion. The lookup sees durable state even if another process deleted the Session.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the foreground route fixture for accepted, refused, and mixed-authority lineage cases. It checks persisted review state and leaves broader provider failure projection evidence as recorded.","inputs":["src-server/routes/orchestration/__tests__/provider-failure-projection.routes.test.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the foreground route fixture for accepted, refused, and mixed-authority lineage cases. It checks persisted review state and leaves broader provider failure projection evidence as recorded.","inputs":["src-server/routes/orchestration/__tests__/provider-failure-projection.routes.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the ownership cleanup fixture. Committed deletion serializes with create and sent-marker writes, respects tenant and Session scope, and leaves the comment store available after a deletion refusal.","inputs":["src-server/services/orchestration/__tests__/ownership-cascade.test.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the ownership cleanup fixture. Committed deletion serializes with create and sent-marker writes, respects tenant and Session scope, and leaves the comment store available after a deletion refusal.","inputs":["src-server/services/orchestration/__tests__/ownership-cascade.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the ownership cleanup fixture. Committed deletion serializes with create and sent-marker writes, respects tenant and Session scope, and leaves the comment store available after a deletion refusal.","inputs":["src-server/services/orchestration/__tests__/ownership-cascade.test.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Inspected the regenerated Workspace checkpoints topic. Its patch comment lineage and post-commit cleanup text matches the canonical orchestration module.","inputs":["src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/guides/commands.md","note":"Reviewed the foreground inbox placement fixture for current and historical Session review refresh. The cache assertions cover unrelated Session, Station, authority, and transcript keys.","inputs":["src-ui/src/__tests__/useActiveChatSessionMessaging.test.ts"]}
+  ]
+}
