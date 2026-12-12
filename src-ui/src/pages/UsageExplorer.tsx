@@ -344,14 +344,14 @@ export function UsageExplorer({
   return (
     <>
       <div className="account-banner">
-        <span className="account-badge">
+        <span className="account-scope-icon">
           {current === 'Across Stations' ? <GlobeGlyph /> : <MonitorGlyph />}
         </span>
         <div>
           <small>Reporting scope</small>
           <h2>
             {current === 'Across Stations'
-              ? 'Across Stations'
+              ? 'All authorized Stations'
               : station || 'Connected Station'}
           </h2>
         </div>

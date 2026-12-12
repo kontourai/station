@@ -40,7 +40,10 @@ export function AccountRows({
   return (
     <>
       <div className="account-menu-summary">
-        <span className="account-menu-avatar" aria-hidden="true">
+        <span
+          className="app-toolbar__overflow-initials account-menu-avatar"
+          aria-hidden="true"
+        >
           {avatar || initials}
         </span>
         <strong>{name}</strong>

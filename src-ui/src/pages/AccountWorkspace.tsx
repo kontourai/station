@@ -145,7 +145,7 @@ function StationView({ page }: { page: 'usage' | 'access' }) {
     <>
       {station && (
         <div className="account-banner">
-          <span className="account-badge">
+          <span className="account-scope-icon">
             <ShieldGlyph />
           </span>
           <div>
