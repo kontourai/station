@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { parentPort } from 'node:worker_threads';
 import { crc32, deflateSync } from 'node:zlib';
 import { getOrchestrationDatabasePath } from '@scenario/database-path';
 import { EventStore } from '@scenario/event-store';
@@ -117,7 +119,46 @@ function seedHistory(id, prefix, turns, images) {
   flush();
 }
 
-try {
+// The isolated writer appends through a second EventStore connection. Each
+// acknowledgment follows commit, so the next read round sees a newer history.
+async function stream(port, rounds) {
+  const turnId = 'perf-stream';
+  const event = {
+    ...base,
+    threadId,
+    turnId,
+    createdAt: new Date().toISOString(),
+  };
+  store.appendEvent({
+    ...event,
+    eventId: `${turnId}-start`,
+    method: 'turn.started',
+    prompt: 'Stream a deterministic answer',
+    metadata: { userId: principal.id },
+  });
+  port.postMessage('ready');
+  for (let i = 0; i < rounds; i++) {
+    const [round] = await once(port, 'message');
+    assert.equal(round, i);
+    store.appendEvent({
+      ...event,
+      eventId: `${turnId}-${i}`,
+      method: 'content.text-delta',
+      itemId: `${turnId}-answer`,
+      delta: `Part ${i}. `,
+    });
+    if (i === rounds - 1)
+      store.appendEvent({
+        ...event,
+        eventId: `${turnId}-end`,
+        method: 'turn.completed',
+        finishReason: 'stop',
+      });
+    port.postMessage(i);
+  }
+}
+
+function seed() {
   for (let i = 0; i < options.sessions; i += 1) {
     const id = i === 0 ? threadId : `perf-session-${i}`;
     store.upsertSession({
@@ -186,6 +227,11 @@ try {
       threadId,
     }),
   );
+}
+
+try {
+  if (parentPort) await stream(parentPort, options.rounds);
+  else seed();
 } finally {
   store.close();
 }

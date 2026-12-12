@@ -321,9 +321,21 @@ which groups text events in batches of up to 200 and writes attachments separate
 Read `concurrentReads.handshakeMs` for the sample count, nearest-rank p50 and
 p99, and maximum round-trip time. The phase's `latencyMs` covers the entire
 batch. Client JSON parsing and scheduling can affect those observations.
-Compare them with the serving process's event-loop delay. This workload
-measures overlapping reads on a seeded home. It does not stream live turns,
-measure browser interactions or establish hourly stall rates.
+Compare them with the serving process's event-loop delay.
+
+The `streaming` phase repeats those requests while a separate EventStore
+connection commits one text delta per round to the primary session. Each round
+waits for its write. The final HTTP window must contain the start, all 120
+deltas in order and the completion. Compare `afterConcurrent` with
+`afterStreaming` for the read costs as the history grows. This controlled
+writer exercises SQLite and serving-worker freshness. Live engine dispatch,
+event delivery to subscribers and browser interactions need separate evidence.
+
+For each phase, `eventLoopDelayMs.stallsOverOneSecond` counts gaps longer than
+one second between 10 ms probe ticks, including the gap to sampling. Report
+the count alongside `elapsedMs`. A short sample cannot establish an hourly
+rate. For an hour or more of comparable observations, divide the total count
+by total observed hours.
 
 Receipts and bounded server logs land under
 `.kontourai/server-scenario/<exact-source-SHA>/<run-id>/`. A receipt records the

@@ -27,6 +27,7 @@ test('real-server scenario records observed phases and reads seeded images and s
     images: 20,
   });
   expect(receipt.phases.concurrentReads).toBeUndefined();
+  expect(receipt.phases.streaming).toBeUndefined();
   expect(receipt.phases.sessionDetail.eventCount).toBe(121);
   expect(receipt.phases.eventWindow).toMatchObject({
     imageCount: 20,
@@ -78,6 +79,18 @@ test('busy scenario serves populated histories and concurrent public handshakes'
     listReads: 2,
     handshakeMs: { samples: 11 },
   });
+  expect(receipt.phases.streaming).toMatchObject({
+    requests: 24,
+    windowReads: 11,
+    listReads: 2,
+    handshakeMs: { samples: 11 },
+    eventLoopDelayMs: { stallsOverOneSecond: expect.any(Number) },
+  });
+  const streaming = counters.afterStreaming['session-list'];
+  expect(streaming.reads - after.reads).toBe(2);
+  expect(streaming.projectionRefolded - after.projectionRefolded).toBe(2);
+  expect(streaming.countRefreshed - after.countRefreshed).toBe(2);
+  expect(streaming.projectionReused - after.projectionReused).toBe(8);
   const latency = phase.handshakeMs!;
   expect(latency.p50).toBeGreaterThan(0);
   expect(latency.p99).toBeGreaterThanOrEqual(latency.p50);
