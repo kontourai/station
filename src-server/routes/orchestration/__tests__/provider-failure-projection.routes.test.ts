@@ -382,7 +382,7 @@ describe('foreground patch comment delivery', () => {
       const acceptingComment = refusedComment
         ? await createComment(executionSessionId, 'Review the final wording.')
         : undefined;
-      const readComment = (threadId = scope.threadId) =>
+      const readComment = (threadId: string = scope.threadId) =>
         store.list({ ...scope, threadId }, observation.revision)[0];
       if (
         outcome === 'member leaves lineage while waiting' ||
