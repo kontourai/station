@@ -4411,6 +4411,23 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // The personal Activity roster composes only current, visibility-filtered
     // room publications and an identity-free connected-client aggregate.
     { method: 'GET', path: '/api/live-activity' },
+    // Reading the compute catalog and private request status also requires a
+    // participating browser. A read-only Device must not request compute.
+    {
+      method: 'GET',
+      path: '/api/tasks/:taskId/room/agent-requests/shared-capabilities',
+    },
+    { method: 'GET', path: '/api/tasks/:taskId/room/agent-requests/shared' },
+    { method: 'GET', path: '/api/tasks/:taskId/room/agent-results/shared' },
+    {
+      method: 'GET',
+      path: '/api/tasks/:taskId/room/agent-results/:sessionId/:turnId',
+    },
+    { method: 'POST', path: '/api/tasks/:taskId/room/agent-requests/shared' },
+    {
+      method: 'DELETE',
+      path: '/api/tasks/:taskId/room/agent-requests/shared/:operationId',
+    },
     { method: 'POST', path: '/api/tasks/:taskId/room/messages' },
     // Human review appends to the caller's authorized personal Task room;
     // it neither invokes an agent nor changes Task/workflow acceptance.
