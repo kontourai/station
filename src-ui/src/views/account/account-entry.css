@@ -1,4 +1,5 @@
 @import "../../components/people/InvitationAccess.css";
+@import "../../components/Segmented.css";
 
 .account-entry {
   min-height: 100dvh;
@@ -44,6 +45,35 @@
   border-radius: 6px;
   color: var(--text-primary);
   background: var(--bg-primary);
+}
+.account-entry__invitation {
+  display: grid;
+  gap: var(--k-space-3);
+  padding: var(--k-space-4);
+  background: var(--st-sunken);
+  border-radius: var(--st-radius-card);
+}
+.account-entry__invitation p {
+  margin: 0;
+}
+.account-entry__expiry,
+.account-entry__links details {
+  color: var(--st-text-muted);
+  font-size: var(--k-text-sm);
+}
+.account-entry__modes {
+  display: flex;
+  min-inline-size: 0;
+}
+.account-entry__modes .segmented__option {
+  min-height: 44px;
+  height: auto;
+  white-space: normal;
+  padding: var(--k-space-1) var(--k-space-2);
+}
+.account-entry__links summary {
+  cursor: pointer;
+  line-height: 44px;
 }
 .account-entry__links {
   display: flex;

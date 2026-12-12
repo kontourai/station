@@ -400,9 +400,9 @@ test.describe
         await guest.getByRole('button', { name: 'Create an account' }).click();
         await guest.getByLabel('Username').fill('room.contributor');
         await guest.getByLabel('Password').fill('Room-actions-Aa1!234567');
-        await guest.getByRole('button', { name: 'Create account' }).click();
-        await guest.getByLabel('Password').fill('Room-actions-Aa1!234567');
-        await guest.getByRole('button', { name: 'Sign in' }).click();
+        await guest
+          .getByRole('button', { name: 'Create account and sign in' })
+          .click();
         await guest.getByRole('button', { name: 'Accept invitation' }).click();
         await guest
           .getByRole('button', { name: 'Request access for this browser' })

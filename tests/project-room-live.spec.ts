@@ -624,9 +624,9 @@ async function inviteContributor(browser: Browser) {
   await guest.getByRole('button', { name: 'Create an account' }).click();
   await guest.getByLabel('Username').fill('lin.contributor');
   await guest.getByLabel('Password').fill('Room-live-Aa1!234567');
-  await guest.getByRole('button', { name: 'Create account' }).click();
-  await guest.getByLabel('Password').fill('Room-live-Aa1!234567');
-  await guest.getByRole('button', { name: 'Sign in' }).click();
+  await guest
+    .getByRole('button', { name: 'Create account and sign in' })
+    .click();
   await guest.getByRole('button', { name: 'Accept invitation' }).click();
   await guest
     .getByRole('button', { name: 'Request access for this browser' })

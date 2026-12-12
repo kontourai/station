@@ -138,9 +138,9 @@ test.describe
         await guest.getByRole('button', { name: 'Create an account' }).click();
         await guest.getByLabel('Username').fill('guest.admin');
         await guest.getByLabel('Password').fill('Guest-admin-Aa1!234567');
-        await guest.getByRole('button', { name: 'Create account' }).click();
-        await guest.getByLabel('Password').fill('Guest-admin-Aa1!234567');
-        await guest.getByRole('button', { name: 'Sign in' }).click();
+        await guest
+          .getByRole('button', { name: 'Create account and sign in' })
+          .click();
         await guest.getByRole('button', { name: 'Accept invitation' }).click();
         await guest
           .getByRole('button', { name: 'Request access for this browser' })

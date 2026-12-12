@@ -147,8 +147,7 @@ export function AccountEntryView({
   const passkey = useMutation({ gcTime: 0, mutationFn: runPasskeyCeremony });
   const busy = mutation.isPending || passkey.isPending;
   const login = descriptor.data?.login;
-  const createAndSignIn =
-    !!initialFlow.invitationShareId && login?.kind === 'username-password';
+  const createAndSignIn = !!invitation && login?.kind === 'username-password';
   const endpoint = (operation: string) =>
     descriptor.data?.endpoints.find(
       (candidate) =>
@@ -491,7 +490,12 @@ export function AccountEntryView({
                 <strong>{ROLE_NAMES[invitationView.role]}</strong>.
               </p>
               <InvitationAccess role={invitationView.role} />
-              <p>Expires {formatDateTime(invitationView.expiresAt)}.</p>
+              <p className="account-entry__expiry">
+                Expires{' '}
+                <time dateTime={invitationView.expiresAt}>
+                  {formatDateTime(invitationView.expiresAt)}
+                </time>
+              </p>
               {invitationView.recipientEmail && (
                 <p>
                   Use an account with the verified email{' '}
@@ -612,6 +616,36 @@ export function AccountEntryView({
                   void submit();
                 }}
               >
+                {invitation &&
+                  login.signUpPath &&
+                  (mode === 'sign-in' || mode === 'register') && (
+                    <fieldset
+                      className="segmented account-entry__modes"
+                      disabled={busy}
+                    >
+                      <legend className="sr-only">Station account</legend>
+                      <button
+                        type="button"
+                        className="segmented__option"
+                        aria-pressed={mode === 'sign-in'}
+                        onClick={() =>
+                          mode !== 'sign-in' && changeMode('sign-in')
+                        }
+                      >
+                        Existing account
+                      </button>
+                      <button
+                        type="button"
+                        className="segmented__option"
+                        aria-pressed={mode === 'register'}
+                        onClick={() =>
+                          mode !== 'register' && changeMode('register')
+                        }
+                      >
+                        Create an account
+                      </button>
+                    </fieldset>
+                  )}
                 {mode === 'register' && login.kind === 'email-password' && (
                   <label>
                     Your name
@@ -653,6 +687,11 @@ export function AccountEntryView({
                     <input
                       type="password"
                       required
+                      placeholder={
+                        mode === 'sign-in'
+                          ? undefined
+                          : 'At least 12 characters'
+                      }
                       minLength={mode === 'sign-in' ? undefined : 12}
                       maxLength={128}
                       value={password}
@@ -688,24 +727,20 @@ export function AccountEntryView({
               )}
               <div className="account-entry__links">
                 {login.kind === 'username-password' && mode === 'sign-in' && (
-                  <p>
-                    Need help signing in? Ask the Station operator for a
-                    recovery link.
-                  </p>
+                  <details>
+                    <summary>Need help signing in?</summary>
+                    <p>Ask the Station operator for a recovery link.</p>
+                  </details>
                 )}
-                {invitation && login.signUpPath && mode === 'sign-in' && (
-                  <Button
-                    disabled={busy}
-                    onClick={() => changeMode('register')}
-                  >
-                    Create an account
-                  </Button>
-                )}
-                {mode !== 'sign-in' && (
-                  <Button disabled={busy} onClick={() => changeMode('sign-in')}>
-                    Back to sign in
-                  </Button>
-                )}
+                {mode !== 'sign-in' &&
+                  (mode !== 'register' || !invitation || !login.signUpPath) && (
+                    <Button
+                      disabled={busy}
+                      onClick={() => changeMode('sign-in')}
+                    >
+                      Back to sign in
+                    </Button>
+                  )}
                 {mode === 'sign-in' && endpoint('request-recovery') && (
                   <Button
                     variant="ghost"

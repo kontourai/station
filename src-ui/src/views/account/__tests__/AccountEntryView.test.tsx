@@ -506,50 +506,106 @@ describe('invitation entry through real account SDK requests', () => {
     ).toBeTruthy();
   });
 
-  test('username registration needs no email and keeps sign-in and acceptance explicit', async () => {
-    provider = {
-      ...descriptor,
-      login: {
-        kind: 'username-password',
-        signInPath: '/sign-in/username',
-        signUpPath: '/sign-up/username',
-      },
-      endpoints: [
-        {
-          path: '/sign-in/username',
-          methods: ['POST'],
-          operation: 'begin-login',
-        },
-        { path: '/sign-up/username', methods: ['POST'], operation: 'register' },
-        { path: '/sign-out', methods: ['POST'], operation: 'logout' },
-      ],
-    };
+  test('switching account mode keeps the identifier but clears the password and never submits', async () => {
     mount();
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Create an account' }),
-    );
-    fireEvent.change(screen.getByLabelText('Username'), {
-      target: { value: 'collaborator' },
-    });
-    fireEvent.change(screen.getByLabelText('Password'), {
-      target: { value: 'a local test password' },
-    });
-    expect(screen.queryByLabelText('Email address')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
-    await screen.findByText(
-      'Account created. Sign in to accept your invitation.',
-    );
+    await screen.findByLabelText('Email address');
+    await enterCredentials();
+    const create = screen.getByRole('button', { name: 'Create an account' });
+    const existing = screen.getByRole('button', { name: 'Existing account' });
+    expect(existing.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(create);
+    expect(create.getAttribute('aria-pressed')).toBe('true');
     expect(
-      calls.find((call) => call.path.endsWith('/sign-up/username'))?.body,
-    ).toEqual({
-      username: 'collaborator',
-      password: 'a local test password',
-    });
-    expect(calls.some((call) => call.path.endsWith('/accept-invitation'))).toBe(
-      false,
-    );
-    expect(screen.queryByText('Forgot password?')).toBeNull();
+      (screen.getByLabelText('Email address') as HTMLInputElement).value,
+    ).toBe('invitee@example.test');
+    const password = screen.getByLabelText('Password') as HTMLInputElement;
+    expect(password.value).toBe('');
+    expect(password.autocomplete).toBe('new-password');
+    fireEvent.change(password, { target: { value: 'new-example-password' } });
+    fireEvent.click(existing);
+    expect(existing.getAttribute('aria-pressed')).toBe('true');
+    expect(password.value).toBe('');
+    expect(password.autocomplete).toBe('current-password');
+    expect(
+      calls.some((call) => /sign-(up|in)|accept-invitation/.test(call.path)),
+    ).toBe(false);
   });
+
+  test.each([false, true])(
+    'username registration signs in once and waits for acceptance (sign-in failure %s)',
+    async (fails) => {
+      signInFails = fails;
+      provider = {
+        ...descriptor,
+        login: {
+          kind: 'username-password',
+          signInPath: '/sign-in/username',
+          signUpPath: '/sign-up/username',
+        },
+        endpoints: [
+          {
+            path: '/sign-in/username',
+            methods: ['POST'],
+            operation: 'begin-login',
+          },
+          {
+            path: '/sign-up/username',
+            methods: ['POST'],
+            operation: 'register',
+          },
+          { path: '/sign-out', methods: ['POST'], operation: 'logout' },
+        ],
+      };
+      mount();
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Create an account' }),
+      );
+      fireEvent.change(screen.getByLabelText('Username'), {
+        target: { value: 'collaborator' },
+      });
+      fireEvent.change(screen.getByLabelText('Password'), {
+        target: { value: 'a local test password' },
+      });
+      expect(screen.queryByLabelText('Email address')).toBeNull();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Create account and sign in' }),
+      );
+      if (fails) {
+        await screen.findByRole('alert');
+        expect(
+          screen.getByText(
+            'Account created. Sign in to accept your invitation.',
+          ),
+        ).toBeTruthy();
+        expect(
+          (screen.getByLabelText('Password') as HTMLInputElement).value,
+        ).toBe('');
+        expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
+      } else {
+        await screen.findByRole('button', { name: 'Accept invitation' });
+      }
+      const logins = calls.filter((call) =>
+        call.path.endsWith('/sign-in/username'),
+      );
+      expect(logins).toHaveLength(1);
+      expect(logins[0].headers.has('x-station-invitation')).toBe(false);
+      expect(logins[0].headers.has('authorization')).toBe(false);
+      expect(logins[0].body).toEqual({
+        username: 'collaborator',
+        password: 'a local test password',
+      });
+      expect(
+        calls.find((call) => call.path.endsWith('/sign-up/username'))?.body,
+      ).toEqual({
+        username: 'collaborator',
+        password: 'a local test password',
+      });
+      expect(
+        calls.some((call) => call.path.endsWith('/accept-invitation')),
+      ).toBe(false);
+      expect(screen.queryByText('Forgot password?')).toBeNull();
+    },
+  );
 
   test('sign-in leaves acceptance explicit and never uses ambient operator credentials', async () => {
     mount();
