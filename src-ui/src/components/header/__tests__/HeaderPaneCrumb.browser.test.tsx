@@ -113,10 +113,12 @@ afterAll(async () => {
 
 afterEach(cleanup);
 
-function headerMarkup(view: NavigationView): string {
-  const { container } = render(
+async function headerMarkup(view: NavigationView): Promise<string> {
+  const { container, findByRole, findByText } = render(
     <Header currentView={view} onNavigate={() => undefined} />,
   );
+  await findByRole('link', { name: 'Demo Project' });
+  if (view.type === 'workspace-pane') await findByText('Browser');
   return container.innerHTML;
 }
 
@@ -168,7 +170,12 @@ async function crumb(
 for (const theme of ['dark', 'light'] as const) {
   for (const width of [1440, 390]) {
     test(`a pane route's top bar names its project and pane (${width}px, ${theme})`, async () => {
-      const facts = await crumb(headerMarkup(PANE), width, theme, 'pane-crumb');
+      const facts = await crumb(
+        await headerMarkup(PANE),
+        width,
+        theme,
+        'pane-crumb',
+      );
       expect(facts.crumbShown).toBe(true);
       expect(facts.text).toBe('Demo Project › Browser');
       expect(facts.currentName).toBe('page');
@@ -178,7 +185,7 @@ for (const theme of ['dark', 'light'] as const) {
 }
 
 test("a project route's crumb stays a desktop affordance", async () => {
-  const markup = headerMarkup({ type: 'project', slug: 'demo' });
+  const markup = await headerMarkup({ type: 'project', slug: 'demo' });
   expect((await crumb(markup, 1440, 'dark', 'project-crumb')).text).toBe(
     'Demo Project',
   );
@@ -188,7 +195,7 @@ test("a project route's crumb stays a desktop affordance", async () => {
 });
 
 test('reserves the Windows caption area in the header that sits at the top right', async () => {
-  const { container } = render(
+  const { container, findByText } = render(
     <div className="app">
       <div className="app__main">
         <Header currentView={PANE} onNavigate={() => undefined} />
@@ -203,6 +210,7 @@ test('reserves the Windows caption area in the header that sits at the top right
       </div>
     </div>,
   );
+  await findByText('Browser');
   const caption = renderToStaticMarkup(<WindowsCaption />);
   for (const [width, ratio, theme] of [
     [1440, 1, 'light'],
