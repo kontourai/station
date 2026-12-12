@@ -1155,6 +1155,12 @@ describe('pairing-route-scopes: table-driven lookups', () => {
     ['GET', '/api/tasks/task-1/room/history', 'orchestration:read'],
     ['GET', '/api/tasks/task-1/room/document', 'orchestration:read'],
     ['GET', '/api/tasks/task-1/room/events', 'orchestration:read'],
+    ['GET', '/api/tasks/task-1/room/agent-requests', 'orchestration:read'],
+    [
+      'HEAD',
+      '/api/tasks/task-1/room/agent-results/sessionId/turnId',
+      'orchestration:operate',
+    ],
     [
       'GET',
       '/api/tasks/task-1/room/agent-requests/shared-capabilities',
