@@ -166,6 +166,9 @@ export function Dialog({
   hideClose = false,
 }: DialogProps) {
   const centered = mobilePlacement === 'center';
+  const overlay = centered
+    ? 'modal-overlay'
+    : 'station-dialog__overlay responsive-sheet';
   const titleId = useId();
   const bodyRef = useRef<HTMLElement>(null);
   const bodyScrolls = useOverflows(bodyRef);
@@ -184,7 +187,7 @@ export function Dialog({
       initialFocusRef={initialFocusRef}
       initialFocusPolicy={initialFocusPolicy}
       returnFocusTarget={returnFocusTarget}
-      overlayClassName={`${centered ? 'modal-overlay' : 'station-dialog__overlay responsive-sheet'} ${overlayClassName}`.trim()}
+      overlayClassName={`${overlay} ${overlayClassName}`.trim()}
       panelClassName={`station-dialog station-dialog--${size}${centered ? ' modal-dialog' : ''} ${panelClassName}`.trim()}
     >
       <div className="station-dialog__header">
