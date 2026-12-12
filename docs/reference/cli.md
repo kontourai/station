@@ -1188,9 +1188,11 @@ Leave the default `read-only` access for inspecting work. In a new chat,
 ask for recent Station conversations. Use `list_conversations` for recent
 chats including file-backed history and `list_sessions` to page through
 recorded Sessions across Projects. A recent list can report more items
-without a cursor. For older chats, use `list_agents`, then call
-`list_conversations` for each `agentSlug` with `source` set to `runtime` and
-again with `store`. Follow each source’s `nextCursor` separately.
+without a cursor. For all recorded chats, follow `list_sessions` pages until
+`nextCursor` is empty and collect distinct `conversationId` values. Filtering
+by Agent can miss chats without an Agent binding. For additional file history,
+use `list_agents` and page `list_conversations` for each `agentSlug` with
+`source` set to `store`. Keep each Agent’s cursor separate.
 Follow `prevCursor` from `read_conversation` for older
 messages. `search_conversations` reports source coverage. Other reads are
 `get_session_digest`, `wait_for_session`, `list_agents` and `list_projects`.

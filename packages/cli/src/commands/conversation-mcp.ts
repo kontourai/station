@@ -97,7 +97,7 @@ export function createConversationMcpServer(
 
   register(
     'list_conversations',
-    'Recent chats across agents. For complete history, use list_agents and page each agentSlug twice, once per source (runtime and store). Keep cursors separate. The combined recent list may have no cursor.',
+    'Recent chats across agents. For all recorded chats, page list_sessions and deduplicate conversationId. For additional file history, use list_agents then page each agentSlug with source=store. The default agent filter (runtime) can omit chats without an agent binding.',
     {
       limit,
       cursor,
@@ -138,7 +138,7 @@ export function createConversationMcpServer(
   );
   register(
     'list_sessions',
-    'List Session activity across Projects, newest first. Follow nextCursor until null. Multiple Sessions can belong to one conversation.',
+    'Page through all visible recorded Sessions across Projects, including chats without an agent binding. Follow nextCursor until null. Use each distinct conversationId with read_conversation.',
     { limit, cursor, projectSlug: id.optional() },
     (query, opts) => listSessionActivity(base, query, opts),
   );
