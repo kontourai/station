@@ -1857,6 +1857,14 @@ first: `unsupported` means the host predates the routes or never serves them
 there is no memory, or you may not read it), `invalid` or `unavailable`. A decision
 request carries no reviewer: the host decides who is reviewing from the request.
 
+Use `propose({requestKey, draft: {topic, value}})` for an owner-written
+memory or `draft: {replaces, value}` to correct a current reviewed claim.
+Both return the proposal ID in `id` and require a separate review decision.
+For a recorded chat, `chatMode(conversationId)` and
+`setChatMode(conversationId, mode)` return the server-confirmed `{mode}`.
+See [private memory](api.md#private-memory-preview) for availability and
+the first-message route.
+
 ### Project memory client
 
 `listProjectMemory`, `getProjectMemoryNote`, `createProjectMemoryNote`,

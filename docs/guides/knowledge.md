@@ -311,11 +311,37 @@ Corpus provides a cascade preview, but Station does not show it yet.
 Erasure remains unavailable until index cleanup and recovery are fenced
 ([#4593](https://github.com/kontourai/station/issues/4593)).
 
+### Choose what a chat remembers
+
+On a personal Station with **Private memory** on, open **More → Private
+memory** in your chat. A saved choice follows the conversation when you
+change engines or restart Station.
+
+| Choice | Use confirmed private memories | Allow new private memories from this chat |
+| --- | --- | --- |
+| Normal | Yes | Yes |
+| Don’t remember this chat | Yes | No |
+| Temporary | No | No |
+
+All three keep chat history. The choice applies to future private memory
+requests. It cannot withdraw context already sent to an engine. Project
+instructions, Task state, ordinary sources, shell access and the engine's own
+history are separate. You can still write a memory yourself in Settings.
+
 ### Review, recall and brief
 
-With the preview on, **Settings → Your knowledge → Your
-saved memories** does three things with what your agents have
-learned about you and your work:
+In **Settings → Your knowledge → Your saved memories**, choose **Add
+memory**, enter a topic and a statement, and choose **Send for review**.
+Open **Review** and choose **Remember** or **Don’t save**. Station uses
+your words as evidence and creates your private store on the first draft.
+
+To replace something, search for it and choose **Correct**. Edit the
+statement, send it for review, then compare the two versions. **Keep
+current** leaves the old version active. **Use new** changes what future
+briefings include. Both versions remain searchable with links to each
+other. Only the current reviewed version offers **Correct**.
+
+For memories from other sources:
 
 - **You check the doubtful ones.** Station asks you only when a new memory
   disagrees with an older one, replaces something Station remembers, came from a
@@ -337,9 +363,9 @@ learned about you and your work:
   the preview is off or the entries changed, your message goes ahead
   without the reserved brief. Earlier turns remain in the engine’s history.
 
-Only you, signed in at this Station, can approve a memory. If an agent or another
-device tries, Station saves it as a note and the memory keeps waiting for you. A
-replacement reaches new chats only after you confirm it. The exact list of who
+Only the owner at the host or on a qualifying paired device can confirm a
+memory. An agent’s review is recorded as a note and the memory keeps
+waiting for you. A replacement reaches new chats only after you confirm it. The exact list of who
 counts is in the [threat model](../security/remote-access-threat-model.md).
 
 How it works, for integrators:
@@ -402,8 +428,8 @@ Known limits:
   several people could see is therefore queued too: you decide it, and it still
   shows in search meanwhile. The envelope's own record of its source is ignored,
   because it cannot be checked. Real source custody is the Surface work above.
-- **Replacements aren't checked.** Search shows what a memory replaces, but
-  Station doesn't yet confirm that the replacement is valid.
+- **Corrections.** Owner-written replacements must target a current reviewed
+  claim. An external producer’s proposed link alone cannot confirm a correction.
 - **External engines.** Station attaches the brief to the model input for a new
   local session. The typed message, Station's replay input and repository files
   exclude the brief. Station redacts known credential formats before delivery.

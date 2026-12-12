@@ -1,5 +1,5 @@
 import { CHAT_MEMORY_MODES } from '@kontourai/station-contracts/knowledge-memory';
-import { Hono } from 'hono';
+import { type Context, Hono } from 'hono';
 import {
   type ChatMemoryPolicy,
   chatMemorySettings,
@@ -23,7 +23,7 @@ export function createChatMemoryRoutes(deps: {
       );
     return c.json({ success: true, data: { modes: CHAT_MEMORY_MODES } });
   });
-  app.on(['GET', 'PUT'], '/memory/chats/:conversationId', async (c) => {
+  const settings = async (c: Context) => {
     c.header('Cache-Control', 'no-store');
     if (!deps.enabled()) return c.json(MEMORY_PREVIEW_DISABLED, 404);
     const id = c.req.param('conversationId');
@@ -72,6 +72,8 @@ export function createChatMemoryRoutes(deps: {
         503,
       );
     }
-  });
+  };
+  app.get('/memory/chats/:conversationId', settings);
+  app.put('/memory/chats/:conversationId', settings);
   return app;
 }

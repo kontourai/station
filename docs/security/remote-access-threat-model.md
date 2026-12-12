@@ -405,9 +405,9 @@ preview retains the store and withholds it from Knowledge reads.
 Review, recall and the session brief read under the same rule and delivery-time
 recheck.
 
-Only the signed-in person, working directly on their Station, can promote a
-memory. A decision sent through an agent tool call, Station's internal token or a
-delegated device is saved as a note and changes nothing. Station works out who is
+The operator at the host may submit a private draft. Only the operator in
+person or a qualifying owner device can promote a memory. Decisions from
+agents, the internal token or a delegated device have no promotion authority. Station works out who is
 reviewing from the request; a request body that names a reviewer is refused.
 
 The brief holds only memory a person confirmed, and it is sent to the chat's model
@@ -418,6 +418,16 @@ caller, named thread) may say who owns a session; the browser proxy carries the
 same token but cannot. A conversation is briefed once, when its first message
 reaches the model; a refused or replayed message does not use it up. A restart
 can brief a long-running conversation once more.
+
+A [chat preference](../../src-server/knowledge-store/chat-memory-policy.ts)
+is keyed by owner and durable conversation. The restricted first-send route
+requires a local, person-authored message. Older hosts cannot silently discard
+the choice by accepting a normal first send. Temporary mode blocks new private
+briefs, private-root reads from that agent and private pitfall warnings.
+Read-only and temporary modes refuse proposals attributed to the chat. These
+checks use Station's recorded session identity and submitted source references.
+They do not inspect the provenance of manually retyped notes, delete the chat,
+clear context already delivered to a provider or confine independent tools.
 
 When the default-off experimental S3 flag is enabled, separate Knowledge leaves
 admit current Project readers to source metadata, a bounded selected-prefix page

@@ -822,7 +822,11 @@ describe('#2493: who may start a session unconfined', () => {
       target: { environment: { kind: 'current' }, agent: 'claude-agent' },
       initialChatMemoryMode: 'temporary',
     };
-    const reply = await f.request(headers, path, body);
+    const unreported = await f.request(headers, path, body);
+    expect(unreported.status, unreported.text).toBe(403);
+    expect(f.initializeChatMemory).not.toHaveBeenCalled();
+    const composer = { ...headers, 'x-station-client-origin': '1;web' };
+    const reply = await f.request(composer, path, body);
     expect(reply.status, reply.text).toBe(200);
     const id = reply.body.data.conversationId;
     const owner = f.service.sessionRecordedOwnerId(id);
@@ -836,7 +840,7 @@ describe('#2493: who may start a session unconfined', () => {
     expect(f.chatMemory.allowsRead(owner!, id)).toBe(false);
     expect(f.claude.turns).toHaveLength(1);
     expect(f.claude.turns[0]).not.toHaveProperty('initialChatMemoryMode');
-    const override = await f.request(headers, path, {
+    const override = await f.request(composer, path, {
       ...body,
       conversationId: id,
       initialChatMemoryMode: 'read-only',
