@@ -1,15 +1,17 @@
 import type { ChildWorkTerminalDisplayStatus } from '@kontourai/station-contracts/child-work';
 import type { BackgroundTaskNotice } from '../../contexts/active-chats-state';
 import { childWorkSummaryLabel } from '../../utils/child-work-display';
-import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
-import { LiveStatusGlyph, workStatusGlyph } from '../status/LiveStatusGlyph';
+import {
+  LiveStatusGlyph,
+  type LiveStatusGlyphKind,
+} from '../status/LiveStatusGlyph';
 import { LazyMarkdown } from './LazyMarkdown';
 import './BackgroundTaskNoticeCard.css';
 
 interface NoticeStatusPresentation {
   /** Visible status text. It carries the meaning; the glyph only marks it. */
   text: string;
-  glyph: string;
+  glyph: LiveStatusGlyphKind | '?';
   tone: 'success' | 'danger' | 'muted' | 'warning';
 }
 
@@ -20,17 +22,17 @@ const NOTICE_STATUS: Record<
 > = {
   completed: {
     text: 'Task finished',
-    glyph: WORK_STATUS_WORDS.idle,
+    glyph: 'done',
     tone: 'success',
   },
   failed: {
     text: 'Task failed',
-    glyph: WORK_STATUS_WORDS.failed,
+    glyph: 'failed',
     tone: 'danger',
   },
   cancelled: {
     text: 'Task canceled',
-    glyph: WORK_STATUS_WORDS.canceled,
+    glyph: 'canceled',
     tone: 'muted',
   },
   'stopped-unconfirmed': {
@@ -45,7 +47,7 @@ const NOTICE_STATUS: Record<
   },
   interrupted: {
     text: 'Task interrupted',
-    glyph: '!',
+    glyph: 'attention',
     tone: 'warning',
   },
 };
@@ -66,7 +68,6 @@ export function BackgroundTaskNoticeCard({
   notice: BackgroundTaskNotice;
 }) {
   const status = NOTICE_STATUS[notice.status] ?? NOTICE_STATUS.unresolved;
-  const kind = workStatusGlyph(status.glyph);
   const { title, summary } = notice;
   const summaryRestatesTitle = Boolean(
     title &&
@@ -85,8 +86,8 @@ export function BackgroundTaskNoticeCard({
           className={`task-notice__status task-notice__status--${status.tone}`}
         >
           <span className="task-notice__glyph" aria-hidden="true">
-            {kind ? (
-              <LiveStatusGlyph kind={kind} animate={false} />
+            {status.glyph !== '?' ? (
+              <LiveStatusGlyph kind={status.glyph} animate={false} />
             ) : (
               status.glyph
             )}
