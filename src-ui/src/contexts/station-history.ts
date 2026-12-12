@@ -2,7 +2,7 @@ import { attachStationHistory } from './station-history-bridge';
 
 let detach: (() => void) | undefined;
 
-type EntryKind = 'page' | 'layer';
+type EntryKind = 'page' | 'layer' | 'fragment';
 
 type Trail = {
   id: string;
@@ -73,7 +73,9 @@ function restore(): Trail | undefined {
       Number.isSafeInteger(saved.start) &&
       Array.isArray(saved.entries) &&
       saved.entries.length <= MAX_ENTRIES &&
-      saved.entries.every((kind) => kind === 'page' || kind === 'layer')
+      saved.entries.every(
+        (kind) => kind === 'page' || kind === 'layer' || kind === 'fragment',
+      )
     )
       return saved;
   } catch {
@@ -153,11 +155,7 @@ function handleHashChange() {
   } catch {
     return;
   }
-  appendEntry(
-    current,
-    position,
-    current.entries[fragment.position - current.start],
-  );
+  appendEntry(current, position, 'fragment');
   lastPosition = position;
   save();
   publish();

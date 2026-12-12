@@ -127,7 +127,7 @@ test('chat visits survive reload and branch locally in a legacy WebView', async 
   }
 });
 
-test('a native fragment visit preserves the desktop history trail', async () => {
+test('desktop Back skips native fragments and still guards the destination', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(fixture);
   try {
     const back = page.getByRole('button', { name: 'Go back in Station' });
@@ -140,8 +140,22 @@ test('a native fragment visit preserves the desktop history trail', async () => 
     await back.click();
     await browserExpect(page).toHaveURL('http://station.test/');
     await forward.click();
-    await forward.click();
+    await browserExpect(page).toHaveURL(/\/projects$/);
+    await browserExpect(forward).toBeDisabled();
+    await page.goForward();
     await browserExpect(page).toHaveURL(/\/projects#recent$/);
+
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    await page.getByRole('button', { name: 'Open settings' }).click();
+    await browserExpect(page).toHaveURL((url) => url.pathname === '/settings');
+    const settingsUrl = page.url();
+    await page.getByRole('textbox', { name: 'Draft' }).fill('Keep me');
+    await back.click();
+    const guard = page.getByRole('dialog', { name: 'Unsaved Changes' });
+    await browserExpect(guard).toBeVisible();
+    await browserExpect(page).toHaveURL(settingsUrl);
+    await guard.getByRole('button', { name: 'Discard' }).click();
+    await browserExpect(page).toHaveURL(/\/projects$/);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
