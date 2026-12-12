@@ -231,43 +231,39 @@ describe('AnswerSharesSection', () => {
           .getByRole('button', { name: 'Revoke share of turn turn-2' })
           .hasAttribute('disabled'),
       ).toBe(false);
-      expect(
-        screen.getAllByText('Live — anyone with the link can read this answer'),
-      ).toHaveLength(2);
+      expect(screen.getAllByText('Live')).toHaveLength(2);
       expect(fixture.requests).toEqual(['share-1']);
     } finally {
       fixture.dispose();
     }
   });
 
-  it('describes a live share as live, in a sentence rather than a status word', () => {
+  it('identifies live links and explains the reader scope once', () => {
     sharesQuery.data = [share({ state: 'active' })];
     const { container } = render(<AnswerSharesSection />);
+    expect(screen.getByRole('status').textContent).toBe('Live');
     expect(container.textContent).toContain(
-      'Live — anyone with the link can read this answer',
+      'Anyone with a live link can read that answer.',
     );
   });
 
-  it('describes a revoked share as revoked, and says the link now says so', () => {
+  it('keeps the revoked record without a revoke action', () => {
     sharesQuery.data = [
       share({ state: 'revoked', revokedAt: '2026-08-02T00:00:00.000Z' }),
     ];
     const { container } = render(<AnswerSharesSection />);
-    expect(container.textContent).toContain(
-      'Revoked — the link now says so and shows nothing',
-    );
+    expect(screen.getByRole('status').textContent).toBe('Revoked');
     // A revoked share keeps its row rather than vanishing, so the operator
     // can see what they turned off and when.
-    expect(container.textContent).toContain('revoked');
+    expect(container.textContent).toContain('Original expiry');
     expect(screen.queryByRole('button', { name: /Revoke/ })).toBeNull();
   });
 
   it('describes an expired share as expired', () => {
     sharesQuery.data = [share({ state: 'expired' })];
-    const { container } = render(<AnswerSharesSection />);
-    expect(container.textContent).toContain(
-      'Expired — the link now says so and shows nothing',
-    );
+    render(<AnswerSharesSection />);
+    expect(screen.getByRole('status').textContent).toBe('Expired');
+    expect(screen.queryByRole('button', { name: /Revoke/ })).toBeNull();
   });
 
   it('takes two deliberate clicks to revoke', () => {
@@ -289,7 +285,13 @@ describe('AnswerSharesSection', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Revoke share of turn turn-1' }),
     );
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Cancel' }),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: /Revoke share/ }),
+    );
     expect(revokeMutate).not.toHaveBeenCalled();
     expect(
       screen.getByRole('button', { name: 'Revoke share of turn turn-1' }),

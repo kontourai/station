@@ -41,11 +41,10 @@ says the answer is no longer available.
 
 ## Revoke a link
 
-Open **Settings → Privacy & sharing → Shared answers**. Each link shows its
-label (or "Answer from turn …"), whether it is live, revoked or expired, and
-when it was created and expires. Choose **Revoke**, then **Confirm**. The link
-stops working immediately. Anyone who opens it again sees that it was
-revoked. People who already opened it may still have a copy.
+Open **Settings → Privacy & sharing → Shared answers**. Find the **Live**
+link by label and creation time. Expand **Turn** to check the full identifier.
+Choose **Revoke**, then **Confirm**. Reopening the link now shows **Revoked**
+and hides the answer. People who already opened it may still have a copy.
 
 Revoked and expired links stay in the list. You cannot copy a link again,
 rename it, or extend it from Settings.

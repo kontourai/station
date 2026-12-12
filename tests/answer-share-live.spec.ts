@@ -278,17 +278,69 @@ test('an unpaired reader can open exactly one chat answer until revocation or ex
     await expect(
       settings.getByRole('button', { name: /^Revoke share of turn / }),
     ).toHaveCount(1);
-    await expect(settings.getByText(/^Live /)).toBeVisible();
-    await settings
-      .getByRole('button', {
-        name: `Revoke share of turn ${turnId}`,
+    await expect(settings.getByText('Live', { exact: true })).toBeVisible();
+    const revoke = settings.getByRole('button', {
+      name: `Revoke share of turn ${turnId}`,
+      exact: true,
+    });
+    for (const width of [1440, 390]) {
+      await operator.setViewportSize({ width, height: 844 });
+      const details = settings
+        .locator('summary')
+        .filter({ hasText: turnId.slice(-8) });
+      await details.click();
+      await expect(settings.getByText(turnId, { exact: true })).toBeVisible();
+      await details.click();
+      await revoke.press('Enter');
+      const cancel = settings.getByRole('button', {
+        name: 'Cancel',
         exact: true,
-      })
-      .click();
+      });
+      const confirm = settings.getByRole('button', {
+        name: 'Confirm',
+        exact: true,
+      });
+      await expect(cancel).toBeFocused();
+      const group = settings.getByRole('group', {
+        name: `Link for turn ${turnId}`,
+      });
+      const bounds = await group.evaluate((node) => {
+        const [first, last] = node.querySelectorAll('button');
+        const a = first.getBoundingClientRect();
+        const b = last.getBoundingClientRect();
+        const row = node.parentElement!.getBoundingClientRect();
+        return {
+          height: Math.min(a.height, b.height),
+          gap: b.left - a.right,
+          edge: Math.abs(row.right - b.right),
+          right: row.right,
+        };
+      });
+      expect(bounds.height).toBeGreaterThanOrEqual(44);
+      expect(bounds.gap).toBeGreaterThanOrEqual(0);
+      expect(bounds.edge).toBeLessThanOrEqual(1);
+      expect(bounds.right).toBeLessThanOrEqual(width);
+      await expect(confirm).toBeVisible();
+      for (const theme of ['light', 'dark']) {
+        await operator
+          .locator('html')
+          .evaluate(
+            (root, value) => root.setAttribute('data-theme', value),
+            theme,
+          );
+        await settings.screenshot({
+          path: testInfo.outputPath(`settings-${width}-${theme}.png`),
+        });
+      }
+      await cancel.press('Enter');
+      await expect(revoke).toBeFocused();
+    }
+    await revoke.click();
     await settings
       .getByRole('button', { name: 'Confirm', exact: true })
       .click();
-    await expect(settings.getByText(/^Revoked /)).toBeVisible();
+    await expect(settings.getByText('Revoked', { exact: true })).toBeVisible();
+    await expect(revoke).toHaveCount(0);
 
     // The reader already received the first copy. Revocation governs new reads.
     const reopened = await reader.newPage();

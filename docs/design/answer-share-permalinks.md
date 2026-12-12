@@ -288,14 +288,16 @@ idempotent and does not move the recorded moment.
   is reported **inline and stays on screen** — not in a toast, because the token
   exists exactly once and a self-dismissing notification could take the only
   copy of a capability with it. A failed clipboard write is never reported as a
-  copy.
+  copy. **Copy link** retries the same URL while the disclosure is open. The
+  sender sees a warning for a loopback origin before sharing.
 - **Request pairing**: when sharing requires this browser to pair, request
   access from the Provenance dialog. The status points to **Devices with
   access** for approval and asks the person to share again afterwards. The
   six-digit number sits below that status for whoever approves to enter.
-- **Manage**: Settings → Privacy & sharing → *Shared answers*, listing every share with
-  its live/revoked/expired state in a sentence, and a two-click inline revoke
-  (`PairedDeviceList`'s idiom). The list never shows a token or its digest.
+- **Manage** links in Settings → Privacy & sharing → *Shared answers*.
+  Each row shows Live, Revoked or Expired. Expand the turn to check its
+  full identifier. Only live links offer **Revoke**, then **Confirm**.
+  The list never shows a token or its digest.
 
 ## 8. Out of scope for v1, and recorded residuals
 
