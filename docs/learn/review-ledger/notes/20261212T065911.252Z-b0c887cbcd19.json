@@ -1,0 +1,11 @@
+{
+  "revision": "1afdf161f16a3db1fe3d9b0c50cdd805f2b6439a",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"The field now reads Fleet name. Verified the dialog label, input limit, optional blank value and exact request retry. The shorter messages still distinguish reconnecting a Device from adding a task destination.","inputs":["docs/guides/connections.md","src-ui/src/__tests__/ConnectStationDialog.test.tsx","src-ui/src/views/connections-hub/ConnectStationDialog.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the abbreviated operator terminal warning and same-Station guidance. The terminal command can still replace a saved connection, while the enrollment dialog only adds one. Scope and ownership guidance is unchanged.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md","src-ui/src/__tests__/ConnectStationDialog.test.tsx","src-ui/src/views/connections-hub/ConnectStationDialog.tsx","src-ui/src/views/station/StationOtherStations.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"The recovery dialog names the optional field Fleet name. A retry keeps the same request. Duplicate handling, approval and independent Device pairing remain as documented.","inputs":["docs/reference/connect.md","src-ui/src/__tests__/ConnectStationDialog.test.tsx","src-ui/src/views/connections-hub/ConnectStationDialog.tsx"]}
+  ]
+}
