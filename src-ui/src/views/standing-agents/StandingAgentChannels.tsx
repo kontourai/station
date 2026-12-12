@@ -3,7 +3,11 @@ import {
   type ApiRequestScope,
   StationHttpError,
 } from '@kontourai/station-sdk/client';
+import { useId } from 'react';
 import { Button } from '../../components/Button';
+import { PageRow } from '../../components/PageRow';
+import { PageSection } from '../../components/PageSection';
+import { StatusChip } from '../../components/StatusChip';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { describeStationFailure } from '../../utils/stationFailure';
 import {
@@ -18,16 +22,28 @@ export function StandingAgentChannels({
   agent: StandingAgentRecord;
   scope: ApiRequestScope;
 }) {
+  const audience = useId();
   const available = agent.home.started && agent.host.kind === 'local';
   const query = useStandingAgentDetails(scope, agent.id, 'channels', available);
   const mutation = useStandingAgentMutation(scope);
   const operatorManaged =
     query.error instanceof StationHttpError && query.error.status === 403;
-  const channels = operatorManaged ? undefined : query.data;
+  const channels = available && !query.isError ? query.data : undefined;
 
   return (
-    <section className="content-stack">
-      <h2>Reach from</h2>
+    <PageSection
+      title="Reach from"
+      className="page-section--embedded"
+      region
+      description={
+        channels?.length ? (
+          <span id={audience}>
+            Everyone in the channel sees replies. They may include home chat
+            history and agent notes.
+          </span>
+        ) : null
+      }
+    >
       {agent.host.kind === 'peer' ? (
         <p>Open the home chat on its Station to manage channels.</p>
       ) : !agent.home.started ? (
@@ -48,35 +64,39 @@ export function StandingAgentChannels({
         <Empty label="Set up a Discord channel for this chat" />
       ) : null}
       {channels?.map(({ id, kind, label, state, bound }) => (
-        <div
-          className="standing-agent-routine content-stack"
+        <PageRow
           key={`${kind}:${id}`}
-        >
-          <strong>{label}</strong>
-          <p>
-            {state === 'disabled'
-              ? 'Disabled'
-              : state === 'unauthorized'
-                ? 'Access required'
-                : bound
-                  ? 'Bound'
-                  : 'Available'}
-          </p>
-          <Button
-            className="standing-agent-channel-action"
-            aria-label={`${bound ? 'Unbind' : 'Bind'} ${label}`}
-            disabled={mutation.isPending || (!bound && state !== 'available')}
-            onClick={() =>
-              mutation.mutate({
-                method: bound ? 'DELETE' : 'POST',
-                path: `/${encodeURIComponent(agent.id)}/channels`,
-                body: { id, kind },
-              })
-            }
-          >
-            {bound ? 'Unbind' : 'Bind'}
-          </Button>
-        </div>
+          className="page-row--control-inline"
+          label={label}
+          statusPlacement="label"
+          status={
+            state === 'disabled' ? (
+              <StatusChip tone="neutral">Disabled</StatusChip>
+            ) : state === 'unauthorized' ? (
+              <StatusChip tone="caution">Access required</StatusChip>
+            ) : bound ? (
+              <StatusChip tone="positive">Bound</StatusChip>
+            ) : (
+              <StatusChip tone="neutral">Available</StatusChip>
+            )
+          }
+          control={
+            <Button
+              aria-label={`${bound ? 'Unbind' : 'Bind'} ${label}`}
+              aria-describedby={bound ? undefined : audience}
+              disabled={mutation.isPending || (!bound && state !== 'available')}
+              onClick={() =>
+                mutation.mutate({
+                  method: bound ? 'DELETE' : 'POST',
+                  path: `/${encodeURIComponent(agent.id)}/channels`,
+                  body: { id, kind },
+                })
+              }
+            >
+              {bound ? 'Unbind' : 'Bind'}
+            </Button>
+          }
+        />
       ))}
       {mutation.error ? (
         <ErrorState
@@ -85,6 +105,6 @@ export function StandingAgentChannels({
           variant="compact"
         />
       ) : null}
-    </section>
+    </PageSection>
   );
 }
