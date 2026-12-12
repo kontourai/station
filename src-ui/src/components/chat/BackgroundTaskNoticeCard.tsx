@@ -1,7 +1,8 @@
 import type { ChildWorkTerminalDisplayStatus } from '@kontourai/station-contracts/child-work';
 import type { BackgroundTaskNotice } from '../../contexts/active-chats-state';
 import { childWorkSummaryLabel } from '../../utils/child-work-display';
-import { STATUS_GLYPH_BY_STATE } from '../status/StatusGlyph';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
+import { LiveStatusGlyph, workStatusGlyph } from '../status/LiveStatusGlyph';
 import { LazyMarkdown } from './LazyMarkdown';
 import './BackgroundTaskNoticeCard.css';
 
@@ -24,17 +25,17 @@ const NOTICE_STATUS: Record<
 > = {
   completed: {
     text: 'Task finished',
-    glyph: STATUS_GLYPH_BY_STATE.Completed.glyph,
+    glyph: WORK_STATUS_WORDS.idle,
     tone: 'success',
   },
   failed: {
     text: 'Task failed',
-    glyph: STATUS_GLYPH_BY_STATE.Failed.glyph,
+    glyph: WORK_STATUS_WORDS.failed,
     tone: 'danger',
   },
   cancelled: {
     text: 'Task canceled',
-    glyph: STATUS_GLYPH_BY_STATE.Stopped.glyph,
+    glyph: WORK_STATUS_WORDS.canceled,
     tone: 'muted',
   },
   'stopped-unconfirmed': {
@@ -49,7 +50,7 @@ const NOTICE_STATUS: Record<
   },
   interrupted: {
     text: 'Task interrupted',
-    glyph: STATUS_GLYPH_BY_STATE.Stopped.glyph,
+    glyph: '!',
     tone: 'warning',
   },
 };
@@ -70,6 +71,7 @@ export function BackgroundTaskNoticeCard({
   notice: BackgroundTaskNotice;
 }) {
   const status = NOTICE_STATUS[notice.status] ?? NOTICE_STATUS.unresolved;
+  const kind = workStatusGlyph(status.glyph);
   const { title, summary } = notice;
   const summaryRestatesTitle = Boolean(
     title &&
@@ -88,7 +90,11 @@ export function BackgroundTaskNoticeCard({
           className={`task-notice__status task-notice__status--${status.tone}`}
         >
           <span className="task-notice__glyph" aria-hidden="true">
-            {status.glyph}
+            {kind ? (
+              <LiveStatusGlyph kind={kind} animate={false} />
+            ) : (
+              status.glyph
+            )}
           </span>
           {status.text}
         </span>

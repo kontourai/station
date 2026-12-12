@@ -355,7 +355,12 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
             status={
               <>
                 {running && (
-                  <StatusChip running>{WORK_STATUS_WORDS.working}</StatusChip>
+                  <StatusChip
+                    tone="active"
+                    workStatus={WORK_STATUS_WORDS.working}
+                  >
+                    {WORK_STATUS_WORDS.working}
+                  </StatusChip>
                 )}
                 {status && <StatusChip tone="caution">{status}</StatusChip>}
                 {!descriptionId && preservation && (

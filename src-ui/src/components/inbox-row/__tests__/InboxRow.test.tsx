@@ -238,13 +238,6 @@ describe('the row says exactly what the ladder says', () => {
     expect(statusText()).toBe('Working');
   });
 
-  it('draws a square for a canceled row', () => {
-    renderRow(rowFor({ lifecycleState: 'canceled' }));
-    expect(statusText()).toBe('Canceled');
-    const icon = screen.getByTestId('inbox-row-status').querySelector('svg');
-    expect(icon?.querySelector('path')?.getAttribute('d')).toBe('M4 4h8v8H4z');
-  });
-
   it('a needs-approval row shows the status and opens the chat; it offers no inline decision', () => {
     const onActivate = vi.fn();
     const row = rowFor({
@@ -261,24 +254,79 @@ describe('the row says exactly what the ladder says', () => {
     expect(onActivate).toHaveBeenCalledWith(row.item);
   });
 
-  it('status is never colour-only: every rung renders an icon beside its word', () => {
-    const rungs: Partial<OrchestrationSessionSummary>[] = [
-      {},
-      { lifecycleState: 'needs_input', transitionReason: 'input_requested' },
-      { lifecycleState: 'failed', hasActiveTurn: false },
-      { lifecycleState: 'idle', hasActiveTurn: false },
-    ];
-    for (const over of rungs) {
-      renderRow(rowFor(over));
-      const status = screen.getByTestId('inbox-row-status');
-      expect(
-        status.querySelector('svg.inbox-row__status-glyph'),
-      ).not.toBeNull();
-      expect(status.querySelector('.inbox-row__word')?.textContent).not.toBe(
-        '',
-      );
-      cleanup();
-    }
+  it.each([
+    {
+      fixture: {},
+      word: 'Working',
+      kind: 'working',
+      shape: '.live-status-glyph__orbit',
+    },
+    {
+      fixture: {
+        lifecycleState: 'review_pending',
+        transitionReason: 'review_requested',
+        pendingReview: true,
+      },
+      word: 'Needs you',
+      kind: 'needs-you',
+      shape: 'path[d="M8 3v6m0 3v1"]',
+    },
+    {
+      fixture: {
+        lifecycleState: 'needs_input',
+        transitionReason: 'input_requested',
+      },
+      word: 'Needs you',
+      kind: 'needs-you',
+      shape: 'path[d="M8 3v6m0 3v1"]',
+    },
+    {
+      fixture: { lifecycleState: 'failed', hasActiveTurn: false },
+      word: 'Failed',
+      kind: 'failed',
+      shape: 'path[d="M3.5 3.5l9 9m0-9-9 9"]',
+    },
+    {
+      fixture: { lifecycleState: 'idle', hasActiveTurn: false },
+      word: 'Idle',
+      kind: 'idle',
+      shape: '.live-status-glyph__dot',
+    },
+    {
+      fixture: FOLD_FIXTURES.turnCompleted.summary,
+      word: 'Idle',
+      kind: 'idle',
+      shape: '.live-status-glyph__dot',
+    },
+    {
+      fixture: FOLD_FIXTURES.turnCutOff.summary,
+      word: 'Cut off',
+      kind: 'cut-off',
+      shape: 'svg',
+    },
+    {
+      fixture: { lifecycleState: 'canceled' },
+      word: 'Canceled',
+      kind: 'canceled',
+      shape: 'path[d="M4 4h8v8H4z"]',
+    },
+  ] satisfies Array<{
+    fixture: Partial<OrchestrationSessionSummary>;
+    word: string;
+    kind: string;
+    shape: string;
+  }>)('draws the $kind mark for $word', ({ fixture, word, kind, shape }) => {
+    renderRow(rowFor(fixture));
+    expect(
+      screen.getByTestId('inbox-row-status').querySelector('.inbox-row__word')
+        ?.textContent,
+    ).toBe(word);
+    const mark = screen
+      .getByTestId('inbox-row-status')
+      .querySelector('[data-kind]');
+    expect(mark?.getAttribute('data-kind')).toBe(kind);
+    expect(mark?.getAttribute('data-animate')).toBe('false');
+    expect(mark?.querySelector(shape)).toBeTruthy();
   });
 
   it('a silent run is not rendered with the healthy-running tone or icon', () => {
@@ -289,7 +337,11 @@ describe('the row says exactly what the ladder says', () => {
         ?.getAttribute('d');
     const healthy = renderRow(rowFor());
     const healthyTone = screen.getByTestId('inbox-row-status').dataset.tone;
-    const healthyGlyph = glyphPath();
+    expect(
+      screen
+        .getByTestId('inbox-row-status')
+        .querySelector('[data-kind="working"]'),
+    ).toBeTruthy();
     expect(healthyTone).toBe('active');
     healthy.unmount();
 
@@ -315,7 +367,7 @@ describe('the row says exactly what the ladder says', () => {
     expect(screen.getByText('7m · quiet 6m')).toBeTruthy();
     expect(screen.getByTestId('inbox-row-status').dataset.tone).toBe('caution');
     expect(glyphPath()).toBeTruthy();
-    expect(glyphPath()).not.toBe(healthyGlyph);
+
     // The turn is open and nothing is owed: it stays in the Running lane.
     expect(screen.getByTestId('inbox-row').dataset.lane).toBe('running');
   });

@@ -1,4 +1,5 @@
 import { formatDuration } from '../../utils/relativeTime';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import {
   type WorkStatus,
   type WorkStatusRung,
@@ -6,24 +7,18 @@ import {
 } from '../../views/home/work-status';
 import { ElapsedDuration } from '../ElapsedDuration';
 import {
-  CloseGlyph,
   EditGlyph,
-  glyph,
-  HandGlyph,
   InboxGlyph,
   InfoGlyph,
   LockGlyph,
   MonitorGlyph,
-  MoonGlyph,
   OutboxGlyph,
   PeopleGlyph,
-  PlayGlyph,
-  QuestionGlyph,
-  ShieldGlyph,
   TargetGlyph,
   TimeGlyph,
   WarningGlyph,
 } from '../icons/Glyph';
+import { LiveStatusGlyph, workStatusGlyph } from '../status/LiveStatusGlyph';
 import type { InboxRowChip, InboxRowChipKind } from './inbox-row-chips';
 import { WorkRunDuration } from './WorkRunDuration';
 
@@ -32,36 +27,45 @@ import { WorkRunDuration } from './WorkRunDuration';
  * both say it. Exhaustive over the ladder's rungs; a new rung fails typecheck
  * here rather than rendering iconless.
  */
-const CanceledGlyph = /* @__PURE__ */ glyph('M4 4h8v8H4z');
-
 const RUNG_GLYPHS: Record<
   WorkStatusRung,
-  (props: { className?: string }) => React.ReactElement
+  ((props: { className?: string }) => React.ReactElement) | string
 > = {
-  approval: ShieldGlyph,
-  answer: QuestionGlyph,
-  waiting: HandGlyph,
+  approval: WORK_STATUS_WORDS.needsYou,
+  answer: WORK_STATUS_WORDS.needsYou,
+  waiting: WORK_STATUS_WORDS.needsYou,
   queued: OutboxGlyph,
   blocked: LockGlyph,
   interrupted: WarningGlyph,
-  failed: CloseGlyph,
-  stopped: CanceledGlyph,
+  failed: WORK_STATUS_WORDS.failed,
+  stopped: WORK_STATUS_WORDS.canceled,
   unanswerable: InfoGlyph,
   childWork: PeopleGlyph,
   // A clock, never the play triangle: this run is not visibly progressing.
   quiet: TimeGlyph,
   scheduled: TimeGlyph,
-  running: PlayGlyph,
+  running: WORK_STATUS_WORDS.working,
   draft: EditGlyph,
-  done: MoonGlyph,
-  cutOff: WarningGlyph,
-  idle: MoonGlyph,
+  done: WORK_STATUS_WORDS.idle,
+  cutOff: WORK_STATUS_WORDS.cutOff,
+  idle: WORK_STATUS_WORDS.idle,
   external: MonitorGlyph,
 };
 
 export function InboxRowStatusGlyph({ rung }: { rung: WorkStatusRung }) {
   const Glyph = RUNG_GLYPHS[rung];
-  return <Glyph className="inbox-row__status-glyph" />;
+  if (typeof Glyph !== 'string')
+    return <Glyph className="inbox-row__status-glyph" />;
+  const kind = workStatusGlyph(Glyph);
+  return (
+    kind && (
+      <LiveStatusGlyph
+        kind={kind}
+        animate={false}
+        className="inbox-row__status-glyph"
+      />
+    )
+  );
 }
 
 export function WorkStatusLineText({ status }: { status: WorkStatus }) {

@@ -195,6 +195,7 @@ export function CodingTerminalPanel({
                   {status && (
                     <StatusChip
                       tone={status.tone}
+                      workStatus={status.text}
                       className="coding-layout__terminal-tab-status"
                     >
                       {status.text}

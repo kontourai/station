@@ -311,7 +311,7 @@ function ProjectOverviewRow({
         )}
       </button>
       <span className="project-overview__trailing">
-        <StatusChip tone={TASK_TONE[tone].badge}>
+        <StatusChip tone={TASK_TONE[tone].badge} workStatus={placement.word}>
           {placement.note === 'not-queued'
             ? `${placement.word} · Not queued`
             : placement.word}

@@ -79,8 +79,6 @@
 :root[data-page-hidden] .live-status-glyph *,
 :root[data-page-hidden] .chat-status-pill,
 :root[data-page-hidden] .chat-status-pill *,
-:root[data-page-hidden] .workflow-plan-panel__runtime-dot--live,
-:root[data-page-hidden] .workflow-plan-panel__runtime-dot--live::after,
 :root[data-page-hidden] .voice-pill,
 :root[data-page-hidden] .voice-pill::after,
 :root[data-page-hidden] .browser-pane__chip-dot::after {
@@ -171,7 +169,7 @@ button.chat-status-pill {
   border-color: transparent;
 }
 .chat-status-pill[data-tone="active"] .live-status-glyph {
-  color: var(--accent-primary);
+  color: var(--success-text);
 }
 .chat-status-pill[data-tone="attention"] {
   border-color: color-mix(
@@ -181,7 +179,12 @@ button.chat-status-pill {
   );
   color: var(--text-primary);
 }
-.chat-status-pill[data-tone="attention"] .live-status-glyph {
+.chat-status-pill[data-tone="attention"]
+  .live-status-glyph[data-kind="needs-you"] {
+  color: var(--accent-primary);
+}
+.chat-status-pill[data-tone="attention"]
+  .live-status-glyph:not([data-kind="needs-you"]) {
   color: var(--warning-text);
 }
 .chat-status-pill[data-tone="broken"] {

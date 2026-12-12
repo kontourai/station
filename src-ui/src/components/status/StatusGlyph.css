@@ -27,10 +27,6 @@
   color: var(--color-warning);
 }
 
-.status-glyph--success {
-  color: var(--color-success);
-}
-
 .status-glyph--danger {
   color: var(--color-error);
 }
