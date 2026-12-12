@@ -23,11 +23,7 @@ import {
   SharedTaskHistoryList,
 } from '../../components/conversation/SharedTaskHistoryList';
 import { IconButton } from '../../components/IconButton';
-import {
-  ArrowLeftGlyph,
-  CloseGlyph,
-  RefreshGlyph,
-} from '../../components/icons/Glyph';
+import { CloseGlyph, RefreshGlyph } from '../../components/icons/Glyph';
 import { PageRow } from '../../components/PageRow';
 import {
   PageFrameActions,
@@ -38,6 +34,7 @@ import { StatusChip } from '../../components/StatusChip';
 import { Empty, SkeletonBlock, SkeletonList } from '../../components/state';
 import { Tabs, tabElementId, tabPanelElementId } from '../../components/Tabs';
 import { navigationStore } from '../../contexts/navigation-store';
+import { GuestNavigationActions } from './GuestNavigationActions';
 import { GuestTaskPresence, GuestTypingStatus } from './GuestTaskPresence';
 import { GuestTaskReply } from './GuestTaskReply';
 import {
@@ -451,13 +448,14 @@ export function GuestSharedTaskView({
         >
           {framedTask ? (
             <>
-              <PageFrameActions>
-                {presenceAction}
-                {refreshAction}
-              </PageFrameActions>
-              <Button variant="ghost" tone="link" onClick={returnToTasks}>
-                <ArrowLeftGlyph /> Shared Tasks
-              </Button>
+              {presenceAction && (
+                <PageFrameActions>{presenceAction}</PageFrameActions>
+              )}
+              <GuestNavigationActions
+                backTo="Tasks"
+                onBack={returnToTasks}
+                onRefresh={refreshTasks}
+              />
             </>
           ) : (
             <div className="account-entry__shared-task-heading">

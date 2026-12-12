@@ -9,6 +9,7 @@ import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/Checkbox';
 import { Dialog } from '../../components/Dialog';
+import { DocumentGlyph, SparkleGlyph } from '../../components/icons/Glyph';
 import { StatusChip } from '../../components/StatusChip';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 
@@ -167,10 +168,20 @@ export function GuestReviewSelection({
             <>
               <details>
                 <summary>Task brief and selected answer</summary>
-                <strong>{brief.title}</strong>
-                {brief.description && <p>{brief.description}</p>}
-                <pre>{brief.text}</pre>
-                <pre>{text}</pre>
+                <figure>
+                  <figcaption>
+                    <DocumentGlyph /> Task brief
+                  </figcaption>
+                  <strong>{brief.title}</strong>
+                  {brief.description && <p>{brief.description}</p>}
+                  <pre>{brief.text}</pre>
+                </figure>
+                <figure>
+                  <figcaption>
+                    <SparkleGlyph /> Selected answer
+                  </figcaption>
+                  <pre>{text}</pre>
+                </figure>
               </details>
               <pre>{selection}</pre>
               <label htmlFor={promptId}>

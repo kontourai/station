@@ -1113,7 +1113,17 @@ test('preview names the selected revision and omits the original answer', async 
   fireEvent.click(within(dialog).getByText('Task brief and selected answer'));
   const details = within(dialog).getByText('Updated answer').closest('details');
   expect(details?.open).toBe(true);
-  expect(details?.textContent).toContain(brief.text);
+  const sources = within(dialog).getAllByRole('figure');
+  expect(
+    sources.map((figure) => [
+      figure.querySelector('figcaption')?.textContent?.trim(),
+      figure.querySelector('pre')?.textContent,
+    ]),
+  ).toEqual([
+    ['Task brief', brief.text],
+    ['Selected answer', 'Updated answer'],
+  ]);
+  expect(within(sources[0]!).getByText(brief.title)).toBeTruthy();
   expect(dialog.textContent).not.toContain(markdown);
   expect(result.commands).toEqual([]);
 });

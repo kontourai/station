@@ -217,17 +217,37 @@ fieldset.guest-agent__history,
   display: grid;
   gap: var(--k-space-2);
 }
-.guest-review-selection details pre + pre {
+.guest-review-selection figure + figure {
   margin-block-start: var(--k-space-2);
 }
-.guest-review-selection pre,
+.guest-review-selection figure {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--k-space-1);
+}
+.guest-review-selection figcaption {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  color: var(--st-text-muted);
+  font-size: var(--k-text-sm);
+  font-weight: var(--st-w-medium);
+}
+.guest-review-selection figure p,
+.guest-review-selection pre {
+  margin: 0;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.guest-review-selection > pre,
+.guest-review-selection figure,
 .guest-review-selection blockquote {
   margin: 0;
   padding: var(--k-space-3);
   border-radius: var(--st-radius-control);
   color: var(--st-text);
   background: var(--st-sunken);
-  font: inherit;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

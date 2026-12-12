@@ -182,8 +182,7 @@
 .account-entry__actions > .button,
 .account-entry__passkeys .button,
 .account-entry__guest-access > .button,
-.account-entry__guest-heading > .button,
-.account-entry__guest-home--task .account-entry__shared-task-detail > .button {
+.account-entry__guest-heading > .button {
   min-block-size: 44px;
 }
 .account-entry__reply-access .page-row__control {
@@ -498,9 +497,6 @@
   margin-inline-start: auto;
 }
 
-.account-entry__guest-home--task .account-entry__shared-task-detail > .button {
-  justify-self: start;
-}
 .account-entry__guest-home + .account-entry__account {
   margin-block-start: var(--k-space-4);
 }
