@@ -904,6 +904,18 @@ provider, the preview also uses local search for unpinned queries. A local
 response includes `index.mode` set to `local`, `skippedRoots` and
 `scanLimitReached` in the index report. An empty selection searches no roots.
 
+For the `markdown-folder` adapter, send the operator-selected `storeRoot` to
+`POST /api/knowledge/roots/validate`. Return its `folderIdentity` as
+`expectedFolderIdentity` with that path to `POST /api/knowledge/roots`.
+A missing or changed identity returns 409. The server pins the opaque
+`folderIdentity` and rechecks it when serving file content. Keep this field in
+the observed registration for disconnect. Folder records are read-only.
+Use `localRegistrationId` for pinned search. An indexed folder query or a
+folder-specific rebuild returns 400. Rebuilding all roots skips folders.
+Unpinned mixed queries combine live text matches with indexed results.
+`index.incompleteRoots` identifies partially readable sources. A search
+limited to an unavailable folder returns 503. See [live folder limits](../guides/knowledge.md#search-a-live-folder-or-obsidian-vault).
+
 `POST /api/knowledge/roots/:rootId/records` accepts `expectedRegistrationId`.
 A mismatch or a registry unable to pin that registration returns 409 before
 creation. Older hosts may ignore the field. Check preview availability

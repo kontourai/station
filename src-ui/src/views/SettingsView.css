@@ -1019,12 +1019,13 @@
 
 /* ── Mobile touch targets ── */
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
-  .settings__section .page-row {
+  .settings__section .page-row:not(.page-row--control-inline) {
     flex-direction: column;
     align-items: stretch;
   }
-  .settings__section .page-row__aside,
-  .settings__section .page-row__control {
+  .settings__section
+    :where(.page-row:not(.page-row--control-inline))
+    :is(.page-row__aside, .page-row__control) {
     width: auto;
     max-width: 100%;
     align-self: flex-start;

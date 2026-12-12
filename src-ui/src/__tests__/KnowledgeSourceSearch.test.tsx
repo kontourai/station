@@ -213,6 +213,12 @@ test('the source picker pins the selected registration, clears evidence on remov
   fireEvent.click(screen.getByRole('button', { name: 'Copy citation' }));
   await screen.findByText('Copied');
   expect(state.copy).toHaveBeenCalledWith('Saved title [root:release / item1]');
+  const ids = screen.getByRole('button', { name: 'Source IDs' });
+  expect(ids.getAttribute('aria-expanded')).toBe('false');
+  expect(screen.queryByText(hit.recordId)).toBeNull();
+  fireEvent.click(ids);
+  expect(screen.getByText(hit.recordId)).toBeTruthy();
+  expect(screen.getByText(project.id)).toBeTruthy();
   state.roots.mockReturnValue({
     data: [root, { ...project, registrationId: 'replacement' }],
   });
@@ -221,6 +227,38 @@ test('the source picker pins the selected registration, clears evidence on remov
   expect(screen.queryByRole('searchbox')).toBeNull();
   expect(screen.getByText(/Source changed/)).toBeTruthy();
   expect(state.search).toHaveBeenCalledTimes(2);
+});
+
+test('a Markdown folder searches current files even with an index, keeping partial matches visible', async () => {
+  const authority = { apiBase: 'http://station.test', authorityKey: 'owner' };
+  state.roots.mockReturnValue({
+    data: [{ ...root, adapterId: 'markdown-folder' }],
+  });
+  state.search.mockResolvedValueOnce({
+    index: { mode: 'local', incompleteRoots: [root.id] },
+    results: [hit],
+  });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <KnowledgeSearchPanel indexReady authority={authority} />
+    </QueryClientProvider>,
+  );
+  expect(screen.queryByLabelText('Search method')).toBeNull();
+  const search = screen.getByRole('searchbox');
+  fireEvent.change(search, { target: { value: 'original' } });
+  fireEvent.keyDown(search, { key: 'Enter' });
+  await screen.findByText('Partial results. Some files couldn’t be read.');
+  expect(screen.getByText(hit.title)).toBeTruthy();
+  expect(state.search).toHaveBeenCalledWith(
+    authority.apiBase,
+    {
+      rootIds: [root.id],
+      localRegistrationId: root.registrationId,
+      query: 'original',
+      topK: 5,
+    },
+    { requestScope: authority },
+  );
 });
 
 test('never presents a partial scan or an unverified source as a clean miss', async () => {

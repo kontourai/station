@@ -84,7 +84,17 @@
 .project-sources__actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: end;
   gap: var(--k-space-3);
+}
+.project-sources__actions > label {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.project-sources__actions > :is(p, button) {
+  margin-block: 0;
+  align-content: center;
+  min-height: 44px;
 }
 
 .project-sources__form textarea {

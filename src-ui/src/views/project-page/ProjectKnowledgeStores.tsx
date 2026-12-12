@@ -1,6 +1,7 @@
 import {
   isProjectKnowledgeRoot,
   type KnowledgeStoreRoot,
+  MARKDOWN_FOLDER_ADAPTER_ID,
 } from '@kontourai/station-contracts/knowledge-store';
 import {
   KnowledgeRecallBrowser,
@@ -84,7 +85,9 @@ function Store({
     >
       <summary>{root.displayName}</summary>
       {open && <KnowledgeSourceSearch root={root} />}
-      {open && <StoreRecords root={root} authority={authority} />}
+      {open && root.adapterId !== MARKDOWN_FOLDER_ADAPTER_ID && (
+        <StoreRecords root={root} authority={authority} />
+      )}
     </details>
   );
 }

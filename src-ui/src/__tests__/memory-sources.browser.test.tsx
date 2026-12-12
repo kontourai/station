@@ -72,7 +72,11 @@ test('source results and Standing Agent notes fit narrow panes with keyboard and
     await search.fill('atlas-1187');
     await search.press('Enter');
     await page.getByText('Deployment checklist').click();
+    const sourceIds = page.getByRole('button', { name: 'Source IDs' });
+    expect(await page.getByText('rollback-steps').count()).toBe(0);
+    await sourceIds.click();
     await page.getByText('rollback-steps').waitFor();
+    await sourceIds.click();
     await add.click();
     const note = page.getByRole('textbox', {
       name: 'Memory note 1',
@@ -115,6 +119,7 @@ test('source results and Standing Agent notes fit narrow panes with keyboard and
           page.getByLabel('Search method'),
           page.getByLabel('Knowledge source'),
           page.getByRole('button', { name: 'Copy citation' }),
+          sourceIds,
         ]) {
           const box = (await item.boundingBox())!;
           expect(box.x).toBeGreaterThanOrEqual(0);

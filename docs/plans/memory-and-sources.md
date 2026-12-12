@@ -63,8 +63,8 @@ partial results in both themes at 390px and 1440px, plus narrow desktop panes.
    key for recovery. Check repeated wakes, simultaneous routines, permission
    changes and an interrupted delivery. Keep private home chats separate from
    the narrower context used for external replies.
-5. **Bring existing sources.** Add read-only plain folders and ordinary
-   Obsidian Markdown before write-back. Test unchanged files byte for byte.
+5. **Bring existing sources.** [Live Markdown folders](../guides/knowledge.md#search-a-live-folder-or-obsidian-vault) cover read-only plain folders and ordinary
+   Obsidian Markdown. Keep the byte-for-byte check for unchanged files.
    Extend to repositories, Notion, Confluence, Drive, GitHub, Linear, MCP and
    custom providers through explicit read, search, citation, change and write
    capabilities. Verify live permissions, pagination, incremental refresh,
@@ -83,8 +83,8 @@ partial results in both themes at 390px and 1440px, plus narrow desktop panes.
 
 | Evidence | What it can establish |
 | --- | --- |
-| [Onboarding smoke](../../tests/knowledge-onboarding-smoke.spec.ts) | Browser and isolated host, personal Markdown copy, direct record lookup, source picker, citation IDs, empty result and preview toggle. Vault connection alone leaves ordinary Markdown recall unverified. |
-| [Mounted routes](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts) | Caller and Project checks through the local server. Native MCP search before and after publishing a Task decision. No model reasoning. |
+| [Onboarding smoke](../../tests/knowledge-onboarding-smoke.spec.ts) | Browser and isolated host, personal Markdown copy, direct record lookup, source picker, citation IDs, empty result and preview toggle. The live folder journey checks an ordinary vault note, a change on disk and disconnect separately from the writable Kit connection. |
+| [Mounted routes](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts) | Caller and Project checks through the local server. Native MCP search before and after publishing a Task decision, live folder reads, scope, preview disable and disconnect. No model reasoning. |
 | [Source and inspector browser](../../src-ui/src/__tests__/memory-sources.browser.test.tsx) | Production picker, search and Standing Agent note controls with fixture data, hit testing and keyboard focus in both themes. |
 | [Index route](../../src-server/routes/knowledge/__tests__/knowledge-index.routes.test.ts) | Pinned and ordinary search over the same SQLite index with a deterministic embedding fixture. |
 | [Project settings browser](../../src-ui/src/__tests__/project-coordination-settings.browser.test.tsx) | Production controls, routed API fixtures, draft protection and layout. |

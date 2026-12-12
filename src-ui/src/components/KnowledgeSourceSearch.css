@@ -13,8 +13,13 @@
   box-sizing: border-box;
 }
 .knowledge-source-search__controls > *,
+.knowledge-source-search .disclosure-toggle,
 .knowledge-source-search summary {
   min-height: 44px;
+}
+.knowledge-source-search .disclosure-toggle {
+  font-size: var(--st-body);
+  color: var(--k-text-muted);
 }
 .knowledge-source-search summary {
   cursor: pointer;
@@ -72,5 +77,29 @@
 }
 .knowledge-source-search code {
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.knowledge-folder {
+  min-width: 0;
+  flex: 1 1 100%;
+}
+
+.knowledge-folder .page-row {
+  border: 0;
+}
+
+.knowledge-folder details {
+  min-width: 0;
+}
+
+.knowledge-folder .page-row summary {
+  cursor: pointer;
+  min-height: 44px;
+  align-content: center;
+}
+
+.knowledge-folder .page-row code {
+  color: var(--k-text-muted);
   overflow-wrap: anywhere;
 }
