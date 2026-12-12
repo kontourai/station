@@ -13,6 +13,7 @@
  */
 
 import { resolve } from 'node:path';
+import AxeBuilder from '@axe-core/playwright';
 import { chromium } from '@playwright/test';
 import { cleanup, render } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -347,10 +348,11 @@ test('clearing the shortcut leaves the search button named without a keycap', ()
 });
 
 test('the visible search label and its shortcut match the accessible name', async () => {
-  const page = await browser.newPage({
+  const context = await browser.newContext({
     viewport: { width: 1440, height: 120 },
   });
   try {
+    const page = await context.newPage();
     shortcut.display = 'Ctrl+K';
     await page.setContent(
       `<!doctype html><html data-theme="light"><head><style>${css}</style></head><body>${headerMarkup(PANE)}</body></html>`,
@@ -366,29 +368,15 @@ test('the visible search label and its shortcut match the accessible name', asyn
     const evidence = process.env.STATION_UI_EVIDENCE_DIR;
     if (evidence)
       await page.screenshot({ path: `${evidence}/palette-shortcut.png` });
-    await page.addScriptTag({
-      path: resolve(
-        import.meta.dirname,
-        '../../../../../node_modules/axe-core/axe.min.js',
-      ),
-    });
-    const result = await page.evaluate(async () => {
-      const { axe } = window as unknown as { axe: typeof import('axe-core') };
-      const audit = await axe.run(
-        document.querySelector<HTMLElement>('.app-toolbar__palette-entry')!,
-        { runOnly: ['label-content-name-mismatch'] },
-      );
-      return {
-        violations: audit.violations.map((v) => v.id),
-        passes: audit.passes.map((v) => v.id),
-      };
-    });
-    expect(result).toEqual({
-      violations: [],
-      passes: ['label-content-name-mismatch'],
-    });
+    const rule = 'label-content-name-mismatch';
+    const audit = await new AxeBuilder({ page })
+      .include('.app-toolbar__palette-entry')
+      .withRules([rule])
+      .analyze();
+    expect(audit.violations).toEqual([]);
+    expect(audit.passes.map((pass) => pass.id)).toEqual([rule]);
   } finally {
     shortcut.display = '';
-    await page.close();
+    await context.close();
   }
 });
