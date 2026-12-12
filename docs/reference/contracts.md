@@ -2808,8 +2808,29 @@ anchor, 4,000 for `body`, 500 for `reason` and 512 for `operationId`.
 `SharedAnswerReviewThread` contains `threadId`, `anchor`, `state` (`open` or
 `resolved`) and ordered `events`. Each event has `actorId`, `createdAt` and
 `kind`. The opening `comment` and each `reply` carry a body. Resolution and
-reopening use the reasons above. The projection omits operation IDs, global
-ordinals and delivery details.
+reopening use the reasons above. The projection omits stored operation IDs
+and global thread ordinals.
+
+For an explicit refinement, `@kontourai/station-contracts/task-room-work`
+allows `SharedAgentRequest.review` with one to eight `SharedReviewSelectionItem`
+objects. Omit the field for ordinary requests. A selection requires
+`target.kind: 'thread'` and exactly one `context.results` reference in that
+conversation.
+
+| Field | Meaning |
+| --- | --- |
+| `threadId` | UUID of an open review thread on that exact answer |
+| `ordinal` | One-based position in its full `events` array, including state changes |
+| `body` | Exact text of the `comment` or `reply` at that position |
+
+Each thread and ordinal pair must be unique. `sharedReviewSelectionText`
+preserves selection order and limits the formatted text to 8,192 UTF-8 bytes,
+including the heading, numbering and JSON escaping. It returns `undefined`
+for invalid input. The server verifies the selection against stored events.
+
+A thread read can include `agentReplies`. Each entry gives the published
+`reference`, `agentId`, `requesterId` and selected `ordinals` in that thread.
+These links add no events and leave the review state unchanged.
 
 ## Immutable Task output review
 

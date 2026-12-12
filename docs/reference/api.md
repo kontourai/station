@@ -1961,13 +1961,26 @@ Success returns HTTP 200 with `{success: true, data}`.
 | POST | `/review` | `SharedAnswerReviewCreate` | `{reference, thread}` |
 | POST | `/review/:threadId` | `SharedAnswerReviewAppend` | `{reference, thread}` |
 
-The [commands](contracts.md#shared-answer-comments) cover only that published
-answer. A disabled preview returns 404 with `feature_preview_disabled`. A
-mismatched account, selection or publication returns a generic 404.
+The [review commands](contracts.md#shared-answer-comments) cover only that
+published answer. A disabled preview on these routes returns 404 with
+`feature_preview_disabled`. A mismatched account, selection or publication
+returns a generic 404.
 The [response guard](../../src-server/services/projects/project-response-guard.ts)
 rechecks access and preview state as it releases the uncached body. A response
 can stop after the 200 headers. [Read the thread again](sdk.md#shared-answer-comments)
 before acting on an uncertain write.
+
+To send feedback, use `POST /api/tasks/:taskId/room/agent-requests/shared?share=<uuid>`
+with the existing thread, one exact answer, a new prompt and the optional
+[`review` selection](contracts.md#shared-answer-comments). Use the original
+Agent and model. Supply `expectedActorId` in the request body. Both previews
+must be on. Invalid selections and disabled review can return a generic 404
+on this route.
+
+An `accepted` response records the request. After publication, `GET /review`
+relative to the source answer adds `agentReplies` to each selected thread.
+Follow the returned reference through the exact answer route. Comment
+mutations return the human thread without these links.
 
 ## Personal Task room agent requests
 

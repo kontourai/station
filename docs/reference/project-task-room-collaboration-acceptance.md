@@ -185,13 +185,23 @@ in Project settings and checks the saved audience, connection and model.
 | Both promoted to Contributor | Each account can open **Ask agent**. One asks about the edited Brief. Both read the same published answer naming Friday at 11. |
 | [Quote and reply](../../tests/helpers/guest-answer-review.ts) | The writer selects the answer in **Plain text** and uses Enter on **Quote selection** and **Post comment**. The reviewer taps **Comments**, sees the same quote and note, then taps **Reply** and **Post reply**. The writer sees the reply. |
 | Resolve and reopen | The writer resolves with a reason. The reviewer sees the reason and reopens by touch. Both see the reopened thread. Capture both browsers at 390 and 1440 pixels without horizontal overflow. Use light mode for the writer and dark mode for the reviewer. |
-| Second person refines | The reviewer chooses **Refine this answer** and writes a new request. Both see the same revision with a new turn and requester in the original Agent thread. Its comments are empty. Selecting **Answer 1** restores the original note and reply. |
+| Preview one note | The reviewer opens **Choose comments** and selects only “Please credit Support.” **Preview request** includes that note and omits the reply. Expand **Task brief and original answer**. Only one answer exists. |
+| Send feedback | Add instructions and choose **Send comments to agent**. Inspect the submitted request for the opening note at ordinal 1 and no reply. Require a new acceptance. |
+| Follow the result | Both readers see the Agent and requester on the open source thread. **View answer 2** opens the same revised answer with a new turn in the original conversation. Its comments are empty. **Answer 1** restores the original note and reply. |
 | Roles restored | The demoted Viewer loses the answer and comments. The remaining Contributor retains answer access. Both can still read the Brief after both previews are disabled. |
 
-Separately, the [member route suite](../../src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts)
-checks rejection of mismatched actors, quotes and answer references, withheld
-response bodies after a preview cycle or role downgrade, and exclusion of
-comments from ordinary refinement.
+Separate controlled tests check boundaries the browser journey cannot establish.
+
+- [Member routes](../../src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts)
+  reject mismatched actors, quotes and answer versions, and withhold response
+  bodies after a preview cycle or role downgrade. Inspect model input for
+  no comments in ordinary refinement and only the chosen note in an explicit
+  request. Verify one publication after a lost acknowledgement.
+- [Inbox recovery](../../src-server/services/identity/__tests__/local-account-provider.test.ts)
+  checks withdrawal and resolution while waiting, then a new request after
+  reopening. Restoring the inbox must produce one linked reply.
+- [Selection checks](../../src-server/services/projects/__tests__/shared-answer-review-selection.test.ts)
+  cover event order, size, exact text and all-or-nothing rejection.
 
 Report the model, host, actual browser locations, assistance, revision and
 outcome. This extension cannot establish unassisted setup or two human users.

@@ -95,15 +95,27 @@ As a Contributor, open **Ask agent** and choose a numbered answer.
 
 | To | Choose |
 | --- | --- |
-| Comment on the answer | **Comments** → write a note → **Post comment** |
+| Comment on the answer | **Comments** → write a note → **Post comment**. For another thread, choose **Add comment**. |
 | Quote a passage | Select text → **Quote selection** → write a note → **Post comment**. For repeated text, select the occurrence in **Plain text**. |
 | Respond to a teammate | **Reply** → write a response → **Post reply** |
 | Close or revisit a thread | **Resolve** → give a reason → **Resolve thread**, or **Reopen** → **Reopen thread** |
 
-Resolving a thread leaves the Task status unchanged. To ask the Agent for a change,
-choose **Refine this answer** and write the request. Station keeps comments
-on the version you reviewed. To revisit that discussion, choose the earlier
-numbered answer, then **Comments**.
+Resolving a thread leaves the Task status unchanged. **Refine this answer**
+starts a request without comments. Any eligible Contributor can also send
+selected comments, including a teammate's, to the original Agent and model.
+
+1. Open **Comments → Choose comments**. Select up to eight notes or replies
+   from open threads on this answer.
+2. Choose **Preview request**. Check the selected text, Agent and model.
+   Expand **Task brief and selected answer** to inspect the context.
+3. Write **Instructions for agent** and choose **Send comments to agent**.
+   If the selection changed, choose again. For an unconfirmed send, use
+   **Check request**. You can withdraw while the request is waiting.
+
+After publication, the source thread shows the Agent and whether you or a
+teammate requested the reply. Choose **View answer** to open it. The new
+revision starts without comments. Sending leaves the source thread open.
+To revisit the discussion, choose the earlier numbered answer, then **Comments**.
 
 ### MCP Tool Configuration
 

@@ -1304,6 +1304,20 @@ history and unique thread IDs. A failed read leaves the comments unknown.
 If a write lacks a matching acknowledgement, read again before acting.
 Never replay it automatically.
 
+For explicit feedback, build [`review`](contracts.md#shared-answer-comments)
+from the chosen events in open threads. Preserve each `threadId`, the event's
+index in the full history plus one, and its exact `body`. Preview
+`sharedReviewSelectionText(review)` from `@kontourai/station-contracts/task-room-work`.
+Stop if it returns `undefined`.
+
+Pass `review` to `submitSharedTaskRoomAgentRequest` as part of the request
+with the original Agent and model, an existing thread target and
+`context.results: [reference]`. Keep the whole request for reconciliation.
+Read the source review again to discover `agentReplies`. The client rejects
+repeated or earlier turns, links outside the conversation and ordinals
+that do not identify comments or replies. Verify the linked Markdown with
+`fetchSharedTaskRoomResult`.
+
 ### Project Room coordinator
 
 `@kontourai/station-sdk/project-room-coordinator` reaches the `#general`
