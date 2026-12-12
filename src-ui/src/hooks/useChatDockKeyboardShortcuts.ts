@@ -7,7 +7,7 @@ import { useCancelMessage } from './useActiveChatSessions';
 import { useKeyboardShortcut } from './useKeyboardShortcut';
 
 const DOCK_WHEN = { not: 'composerFocused' } as const;
-const NEW_CHAT_WHEN = { not: 'browserFocused' } as const;
+const BROWSER_UNFOCUSED = { not: 'browserFocused' } as const;
 
 function useDockShortcut(
   id: string,
@@ -83,7 +83,7 @@ export function useChatDockKeyboardShortcuts({
     },
     true,
     0,
-    NEW_CHAT_WHEN,
+    BROWSER_UNFOCUSED,
   );
 
   useKeyboardShortcut(
@@ -106,10 +106,13 @@ export function useChatDockKeyboardShortcuts({
     ['cmd'],
     'Close tab',
     () => {
-      if (!onCloseCurrent) return false;
+      if (!closeTabVisible || !onCloseCurrent) return false;
       onCloseCurrent();
     },
-    closeTabVisible,
+    true,
+    0,
+    BROWSER_UNFOCUSED,
+    !closeTabVisible,
   );
 
   // Session switching shortcuts (⌘1-9)

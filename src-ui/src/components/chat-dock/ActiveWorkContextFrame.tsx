@@ -1,5 +1,4 @@
 import type { GitStatusResult } from '@kontourai/station-sdk';
-import type { ReactNode } from 'react';
 import type { ChatSession, FileAttachment } from '../../types';
 import {
   ResponsiveDialogCloseButton,
@@ -8,24 +7,6 @@ import {
 import { Empty } from '../state';
 
 export type ActiveWorkPanel = 'files' | 'context';
-
-export function ActiveWorkModalBoundary({
-  active,
-  children,
-}: {
-  active: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      className="chat-dock__modal-background"
-      inert={active ? true : undefined}
-      aria-hidden={active ? true : undefined}
-    >
-      {children}
-    </div>
-  );
-}
 
 interface ActiveWorkContextFrameProps {
   panel: ActiveWorkPanel;

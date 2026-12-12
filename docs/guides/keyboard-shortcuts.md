@@ -98,10 +98,11 @@ transcript does not cancel a running turn.
 ## Close a chat tab
 
 In the Station desktop app, press **⌘W** on macOS or **Ctrl+W** on Windows
-and Linux to close the visible chat tab. On macOS, **⌘W** falls back to the
-normal window-close behavior when Chat has no tab to close or the shortcut
-is unavailable. In a browser, use the chat’s **Close** button if the browser
-captures the shortcut.
+and Linux to close the visible chat tab. When the Browser pane has focus,
+the shortcut goes to Browser. On macOS, **⌘W** uses the normal window-close
+behavior when neither tab shortcut handles it. **⌘X** and **Ctrl+X** still
+cut selected text. In a web browser, use the chat’s **Close** button if the
+browser captures the shortcut.
 
 ## Return in chat
 

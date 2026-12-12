@@ -491,7 +491,7 @@ describe('BrowserPane honest states', () => {
     },
   );
 
-  test('tab shortcuts consume their chords without acting when the preview is off', async () => {
+  test('tab opening chords stay reserved and Close tab falls through when the preview is off', async () => {
     preview.enabled = false;
     const station = fakeStation({
       'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
@@ -533,7 +533,7 @@ describe('BrowserPane honest states', () => {
         cancelable: true,
       });
       tab.dispatchEvent(event);
-      expect(event.defaultPrevented).toBe(true);
+      expect(event.defaultPrevented).toBe(key !== 'w');
     }
     expect(station.calls.some((call) => call.method !== 'GET')).toBe(false);
   });

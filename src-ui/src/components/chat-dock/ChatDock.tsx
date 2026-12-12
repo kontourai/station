@@ -275,11 +275,8 @@ import { WorkspaceStationState } from '../notifications/StationConditions';
 import { SkillShortcutRegistrar } from '../SkillShortcutRegistrar';
 import { SplitPaneCompanion } from '../SplitPaneLayout';
 import { ErrorState, SkeletonBlock } from '../state';
-import {
-  ActiveWorkContextFrame,
-  ActiveWorkModalBoundary,
-  type ActiveWorkPanel,
-} from './ActiveWorkContextFrame';
+import type { ActiveWorkPanel } from './ActiveWorkContextFrame';
+import { ActiveWorkModalBoundary } from './ActiveWorkModalBoundary';
 import {
   BackgroundDraftStart,
   type BackgroundDraftStartRequest,
@@ -513,6 +510,11 @@ const loadSessionContextSheet = () =>
   import('./SessionContextSheet').then((module) => ({
     default: module.SessionContextSheet,
   }));
+const loadActiveWorkContextFrame = () =>
+  import('./ActiveWorkContextFrame').then((module) => ({
+    default: module.ActiveWorkContextFrame,
+  }));
+
 const loadChatDockSessionInventoryHost = () =>
   import('./ChatDockWorkspaceControls').then((module) => ({
     default: module.ChatDockSessionInventoryHost,
@@ -6799,30 +6801,29 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         !importedSessionId &&
                         activeSession?.projectSlug &&
                         !isMobile && (
-                          <ActiveWorkContextFrame
-                            panel={activeWorkPanel}
-                            isMobile={false}
-                            session={activeSession}
-                            gitStatus={gitStatus}
-                            canOpenFiles={!!sessionCodingLayout}
-                            onClose={() => setActiveWorkPanel(null)}
-                            onOpenFile={(file) => {
-                              if (sessionCodingLayout) {
-                                setLayout(
-                                  activeSession.projectSlug!,
-                                  sessionCodingLayout.slug,
-                                  {
-                                    openFilePreviewIntent: {
-                                      projectSlug: activeSession.projectSlug!,
-                                      path: file,
-                                    },
-                                  },
-                                );
-                              }
+                          <LazyBoundary
+                            load={loadActiveWorkContextFrame}
+                            shareAcrossMounts
+                            pending={null}
+                            componentProps={{
+                              panel: activeWorkPanel,
+                              isMobile: false,
+                              session: activeSession,
+                              gitStatus,
+                              canOpenFiles: !!sessionCodingLayout,
+                              onClose: () => setActiveWorkPanel(null),
+                              onOpenFile: (file) => {
+                                if (sessionCodingLayout) {
+                                  setLayout(
+                                    activeSession.projectSlug!,
+                                    sessionCodingLayout.slug,
+                                    { openFilePreviewIntent: { path: file } },
+                                  );
+                                }
+                              },
+                              onOpenProjectContext: () =>
+                                setProject(activeSession.projectSlug!),
                             }}
-                            onOpenProjectContext={() =>
-                              setProject(activeSession.projectSlug!)
-                            }
                           />
                         )}
                       {workspaceShown &&
@@ -7472,35 +7473,35 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                 )}
               </ActiveWorkModalBoundary>
               {activeWorkPanel && activeSession?.projectSlug && isMobile && (
-                <ActiveWorkContextFrame
-                  panel={activeWorkPanel}
-                  isMobile
-                  session={activeSession}
-                  gitStatus={gitStatus}
-                  canOpenFiles={!!sessionCodingLayout}
-                  returnFocusTarget={mobileChatActionsTrigger(
-                    activeWorkPanelTriggerRef.current ??
-                      composerMenuTriggerRef.current,
-                  )}
-                  onClose={() => setActiveWorkPanel(null)}
-                  onOpenFile={(file) => {
-                    setActiveWorkPanel(null);
-                    if (sessionCodingLayout) {
-                      setLayout(
-                        activeSession.projectSlug!,
-                        sessionCodingLayout.slug,
-                        {
-                          openFilePreviewIntent: {
-                            projectSlug: activeSession.projectSlug!,
-                            path: file,
-                          },
-                        },
-                      );
-                    }
-                  }}
-                  onOpenProjectContext={() => {
-                    setActiveWorkPanel(null);
-                    setProject(activeSession.projectSlug!);
+                <LazyBoundary
+                  load={loadActiveWorkContextFrame}
+                  shareAcrossMounts
+                  pending={null}
+                  componentProps={{
+                    panel: activeWorkPanel,
+                    isMobile,
+                    session: activeSession,
+                    gitStatus,
+                    canOpenFiles: !!sessionCodingLayout,
+                    returnFocusTarget: mobileChatActionsTrigger(
+                      activeWorkPanelTriggerRef.current ??
+                        composerMenuTriggerRef.current,
+                    ),
+                    onClose: () => setActiveWorkPanel(null),
+                    onOpenFile: (file) => {
+                      setActiveWorkPanel(null);
+                      if (sessionCodingLayout) {
+                        setLayout(
+                          activeSession.projectSlug!,
+                          sessionCodingLayout.slug,
+                          { openFilePreviewIntent: { path: file } },
+                        );
+                      }
+                    },
+                    onOpenProjectContext: () => {
+                      setActiveWorkPanel(null);
+                      setProject(activeSession.projectSlug!);
+                    },
                   }}
                 />
               )}

@@ -12,7 +12,7 @@ const OFFER_CLOSE_TAB: &str = r#"
 "#;
 
 // The native menu must keep Close Window for clicks, the startup cover, and
-// other windows. Offer only the focused main window's plain Cmd-W to Chat.
+// other windows. Offer only the focused main window's plain Cmd-W to the tab shortcuts.
 pub(super) fn install(app: AppHandle, marker: MainThreadMarker) {
     let handler = block2::RcBlock::new(move |event: NonNull<NSEvent>| -> *mut NSEvent {
         // SAFETY: AppKit supplies an NSEvent valid for the duration of this block.
@@ -55,7 +55,7 @@ pub(super) fn install(app: AppHandle, marker: MainThreadMarker) {
             if window
                 .eval_with_callback(OFFER_CLOSE_TAB, move |handled| {
                     if handled != "true" {
-                        close_window(&fallback);
+                        perform_window_close(&fallback);
                     }
                 })
                 .is_err()
@@ -76,8 +76,15 @@ pub(super) fn install(app: AppHandle, marker: MainThreadMarker) {
     }
 }
 
-fn close_window(window: &WebviewWindow) {
-    if let Err(error) = window.close() {
+fn perform_window_close(window: &WebviewWindow) {
+    let target = window.clone();
+    if let Err(error) = window.run_on_main_thread(move || {
+        if let Ok(handle) = target.ns_window() {
+            // SAFETY: Tauri supplies an autoreleased NSWindow on the main thread.
+            let native = unsafe { &*handle.cast::<objc2_app_kit::NSWindow>() };
+            native.performClose(None);
+        }
+    }) {
         log::warn!("Could not close the Station window: {error}");
     }
 }

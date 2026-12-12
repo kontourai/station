@@ -6,10 +6,8 @@ import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { GitStatusResult } from '@kontourai/station-sdk';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import {
-  ActiveWorkContextFrame,
-  ActiveWorkModalBoundary,
-} from '../components/chat-dock/ActiveWorkContextFrame';
+import { ActiveWorkContextFrame } from '../components/chat-dock/ActiveWorkContextFrame';
+import { ActiveWorkModalBoundary } from '../components/chat-dock/ActiveWorkModalBoundary';
 import type { ChatSession } from '../types';
 
 afterEach(cleanup);

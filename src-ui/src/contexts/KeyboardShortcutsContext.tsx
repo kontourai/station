@@ -380,7 +380,10 @@ function editingChordOwnsKey(
     effectiveChordSignature(shortcut),
   );
   if (!editingId) return false;
-  if (shortcut.id === 'dock.closeTab' && editingId === 'editing.cut')
+  if (
+    editingId === 'editing.cut' &&
+    (shortcut.id === 'dock.closeTab' || shortcut.id === 'browser.closeTab')
+  )
     return true;
   if (isTextEntryTarget(targetElement)) return true;
   if (editingId !== 'editing.copy' && editingId !== 'editing.cut') return false;
@@ -412,7 +415,8 @@ export function shouldIgnoreShortcut(
   if (
     !desktopQuit &&
     targetElement?.closest('[data-live-surface-keyboard]') &&
-    shortcut.id !== 'browser.screenshot'
+    shortcut.id !== 'browser.screenshot' &&
+    shortcut.id !== 'browser.closeTab'
   )
     return true;
   if (!desktopQuit && isModalDialogOpen(ownerDocument)) return true;
@@ -484,8 +488,28 @@ export function KeyboardShortcutsProvider({
     for (const listener of listenersRef.current) listener();
   }, []);
 
+  // A hidden dock keeps Close tab discoverable while another Chat placement
+  // may own the visible tab. Restore the remaining registration on unmount.
+  const chatCloseRegistrations = useRef(new Set<KeyboardShortcut>());
   const register = useCallback(
     (shortcut: KeyboardShortcut) => {
+      if (shortcut.id === 'dock.closeTab') {
+        const registrations = chatCloseRegistrations.current;
+        const update = () => {
+          const remaining = Array.from(registrations).reverse();
+          const current =
+            remaining.find((entry) => !entry.disabled) ?? remaining[0];
+          if (current) shortcutsRef.current.set(shortcut.id, current);
+          else shortcutsRef.current.delete(shortcut.id);
+          publish();
+        };
+        registrations.add(shortcut);
+        update();
+        return () => {
+          registrations.delete(shortcut);
+          update();
+        };
+      }
       shortcutsRef.current.set(shortcut.id, shortcut);
       publish();
       return () => {
@@ -514,7 +538,7 @@ export function KeyboardShortcutsProvider({
       return {
         ...shortcut,
         ...override,
-        disabled: false,
+        disabled: shortcut.id === 'dock.closeTab' && shortcut.disabled,
       };
     },
     [overrides, skillOverrides],
@@ -624,12 +648,20 @@ export function KeyboardShortcutsProvider({
   }, []);
 
   useEffect(() => {
-    const dispatchKey = (e: KeyboardEvent, onlyId?: string) => {
+    const dispatchKey = (
+      e: KeyboardEvent,
+      scope?: 'closeTab' | 'browserCloseTab',
+    ) => {
       const shortcuts = orderShortcuts(shortcutsRef.current.values());
       let reserved: Map<string, string> | null = null;
       const eventKey = normalizeShortcutKey(e.key);
       for (const registered of shortcuts) {
-        if (onlyId && registered.id !== onlyId) continue;
+        if (
+          scope &&
+          registered.id !== 'browser.closeTab' &&
+          (scope !== 'closeTab' || registered.id !== 'dock.closeTab')
+        )
+          continue;
         const shortcut = resolveShortcut(registered);
         if (
           shortcut.disabled ||
@@ -670,10 +702,10 @@ export function KeyboardShortcutsProvider({
 
     const handleKeyDown = (event: KeyboardEvent) => dispatchKey(event);
     const handleNativeClose = (event: Event) => {
-      if (event instanceof KeyboardEvent) dispatchKey(event, 'dock.closeTab');
+      if (event instanceof KeyboardEvent) dispatchKey(event, 'closeTab');
     };
 
-    const handlePageScreenshot = (event: KeyboardEvent) => {
+    const handleLiveSurfaceShortcut = (event: KeyboardEvent) => {
       if (
         !(event.target instanceof Element) ||
         !event.target.closest('[data-live-surface-keyboard]')
@@ -684,17 +716,25 @@ export function KeyboardShortcutsProvider({
         : event.ctrlKey && !event.metaKey;
       if (
         primary &&
+        !event.shiftKey &&
+        !event.altKey &&
+        event.key.toLowerCase() === 'w'
+      ) {
+        dispatchKey(event, 'browserCloseTab');
+      }
+      if (
+        primary &&
         event.shiftKey &&
         !event.altKey &&
         event.key.toLowerCase() === 's'
       )
         handleKeyDown(event);
     };
-    window.addEventListener('keydown', handlePageScreenshot, true);
+    window.addEventListener('keydown', handleLiveSurfaceShortcut, true);
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('station:desktop-close-tab', handleNativeClose);
     return () => {
-      window.removeEventListener('keydown', handlePageScreenshot, true);
+      window.removeEventListener('keydown', handleLiveSurfaceShortcut, true);
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener(
         'station:desktop-close-tab',

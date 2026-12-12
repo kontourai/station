@@ -1,12 +1,40 @@
 /** @vitest-environment jsdom */
-import { fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import type { BrowserSessionView } from '@kontourai/station-contracts/workspace-browser-pane';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterAll, afterEach, beforeEach, expect, test, vi } from 'vitest';
+import {
+  findShortcutConflicts,
   KeyboardShortcutsProvider,
   setShortcutContext,
+  useShortcutRegistry,
 } from '../contexts/KeyboardShortcutsContext';
+import { useKeyboardShortcut } from '../hooks/useKeyboardShortcut';
 import { useChatDockKeyboardShortcuts } from '../hooks/useChatDockKeyboardShortcuts';
 import { writeShortcutOverrides } from '../settings/shortcutPreferences';
+
+import { browserPaneApi } from '../workspace-panes/browser-pane/browserPaneApi';
+import { BrowserTabs } from '../workspace-panes/browser-pane/BrowserTabs';
+
+const platform = vi.hoisted(() => {
+  const original = Object.getOwnPropertyDescriptor(navigator, 'platform');
+  Object.defineProperty(navigator, 'platform', {
+    value: 'MacIntel',
+    configurable: true,
+  });
+  return original;
+});
+afterAll(() => {
+  if (platform) Object.defineProperty(navigator, 'platform', platform);
+  else Reflect.deleteProperty(navigator, 'platform');
+});
 
 const state = vi.hoisted(() => ({ cancel: vi.fn() }));
 
@@ -27,6 +55,7 @@ beforeEach(() => {
 afterEach(() => {
   writeShortcutOverrides({});
   setShortcutContext('composerFocused', false);
+  setShortcutContext('browserFocused', false);
 });
 
 function Dock({
@@ -60,17 +89,34 @@ function Dock({
   );
 }
 
-function mountShortcuts(onCloseCurrent?: () => void, closeTabVisible = true) {
+let registry: ReturnType<typeof useShortcutRegistry>;
+function RegistryProbe() {
+  registry = useShortcutRegistry();
+  return null;
+}
+
+function OtherShortcut({ handler }: { handler: () => void }) {
+  useKeyboardShortcut('example.close', 'w', ['cmd'], 'Example close', handler);
+  return null;
+}
+
+function mountShortcuts(
+  onCloseCurrent?: () => void,
+  closeTabVisible = true,
+  children?: ReactNode,
+) {
   const onNewChat = vi.fn();
   const isMac = navigator.platform.toUpperCase().includes('MAC');
 
   render(
     <KeyboardShortcutsProvider>
+      <RegistryProbe />
       <Dock
         onCloseCurrent={onCloseCurrent}
         closeTabVisible={closeTabVisible}
         onNewChat={onNewChat}
       />
+      {children}
     </KeyboardShortcutsProvider>,
   );
   return {
@@ -146,3 +192,128 @@ test.each([
     if (close) expect(close).not.toHaveBeenCalled();
   },
 );
+
+test.each(['keydown', 'station:desktop-close-tab'])(
+  '%s sends a shared chord to the focused Browser tab, then to Chat after focus moves',
+  async (eventType) => {
+    const closeChat = vi.fn();
+    const selected: BrowserSessionView = {
+      browserSessionId: 'selected',
+      projectId: 'project-station',
+      projectSlug: 'station',
+      principalKey: 'operator',
+      reach: 'operator',
+      url: 'https://example.com/',
+      viewport: { width: 1280, height: 800, deviceScaleFactor: 1 },
+      generation: 1,
+      state: 'live',
+      createdAt: '2026-12-12T00:00:00.000Z',
+      updatedAt: '2026-12-12T00:00:00.000Z',
+      history: { entries: [], total: 0 },
+      activity: { agentDriven: false },
+    };
+    const requests = vi.fn((input: URL | RequestInfo, init?: RequestInit) =>
+      Promise.resolve(
+        Response.json({
+          success: true,
+          data:
+            init?.method === 'DELETE'
+              ? { ...selected, state: 'closed' }
+              : [selected],
+        }),
+      ),
+    );
+    const changeTabs = vi.fn();
+    const apiBase = 'https://station.test';
+    const client = new QueryClient();
+    const { press } = mountShortcuts(
+      closeChat,
+      true,
+      <QueryClientProvider client={client}>
+        <div
+          onFocus={() => setShortcutContext('browserFocused', true)}
+          onBlur={() => setShortcutContext('browserFocused', false)}
+        >
+          <BrowserTabs
+            apiBase={apiBase}
+            api={browserPaneApi(apiBase, requests)}
+            projectSlug="station"
+            ids={['selected', 'remaining']}
+            selected="selected"
+            onSelect={vi.fn()}
+            onChange={changeTabs}
+            browserFocused
+            experienceEnabled
+          />
+          <textarea aria-label="Browser page" data-live-surface-keyboard="" />
+        </div>
+      </QueryClientProvider>,
+    );
+    const page = screen.getByRole('textbox', { name: 'Browser page' });
+    const transcript = screen.getByRole('button', { name: 'Transcript' });
+    act(() => page.focus());
+
+    expect(
+      findShortcutConflicts(registry.getAllShortcuts()).find(
+        ({ chord }) => chord === 'cmd+w',
+      ),
+    ).toMatchObject({
+      ambiguous: false,
+      shortcuts: [{ id: 'dock.closeTab' }, { id: 'browser.closeTab' }],
+    });
+    expect(press(page, 'w', eventType)).toBe(false);
+    await waitFor(() =>
+      expect(requests.mock.calls).toContainEqual([
+        `${apiBase}/api/browser/sessions/selected`,
+        expect.objectContaining({ method: 'DELETE' }),
+      ]),
+    );
+    await waitFor(() =>
+      expect(changeTabs).toHaveBeenCalledWith(['remaining'], 'remaining'),
+    );
+    expect(closeChat).not.toHaveBeenCalled();
+
+    act(() => transcript.focus());
+    expect(press(transcript, 'w', eventType)).toBe(false);
+    expect(closeChat).toHaveBeenCalledOnce();
+  },
+);
+
+test('native close yields to AppKit with a hidden dock and an unrelated matching action', () => {
+  const closeChat = vi.fn();
+  const otherAction = vi.fn();
+  writeShortcutOverrides({ 'dock.closeTab': { key: 'w', modifiers: ['cmd'] } });
+  const { press } = mountShortcuts(
+    closeChat,
+    false,
+    <OtherShortcut handler={otherAction} />,
+  );
+  expect(registry.getAllShortcuts()).toContainEqual(
+    expect.objectContaining({ id: 'dock.closeTab', disabled: true }),
+  );
+  const transcript = screen.getByRole('button', { name: 'Transcript' });
+  expect(press(transcript, 'w', 'station:desktop-close-tab')).toBe(true);
+  expect(closeChat).not.toHaveBeenCalled();
+  expect(otherAction).not.toHaveBeenCalled();
+  expect(press(transcript, 'w')).toBe(false);
+  expect(otherAction).toHaveBeenCalledOnce();
+});
+
+test('a hidden dock mounting after visible Chat leaves the tab shortcut available', () => {
+  const closeChat = vi.fn();
+  const closeHidden = vi.fn();
+  const { press } = mountShortcuts(
+    closeChat,
+    true,
+    <Dock
+      onCloseCurrent={closeHidden}
+      closeTabVisible={false}
+      onNewChat={vi.fn()}
+    />,
+  );
+  expect(
+    press(screen.getAllByRole('button', { name: 'Transcript' })[0], 'w'),
+  ).toBe(false);
+  expect(closeChat).toHaveBeenCalledOnce();
+  expect(closeHidden).not.toHaveBeenCalled();
+});
