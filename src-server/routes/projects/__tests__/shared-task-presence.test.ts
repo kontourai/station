@@ -598,7 +598,14 @@ test('typing requires discussion, a current visit and monotonic signals without 
   await h.read(alice, start);
   expect((await h.read(bob)).people).toEqual([{ ...before[0], typing: true }]);
   const legacy = await h.request(bob, undefined, { legacy: true });
-  expect((await legacy.json()).data.people).toEqual(before);
+  expect(legacy.status).toBe(200);
+  expect(await legacy.json()).toMatchObject({
+    success: true,
+    data: { people: before },
+  });
+  expect(
+    await (await h.request(bob, undefined, { legacy: true })).text(),
+  ).not.toContain('"typing"');
   const held = await h.request(bob);
   await h.read(alice, { ...start, sequence: 3, typing: false });
   await expect(held.text()).rejects.toThrow(/authorization ended/);
