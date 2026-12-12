@@ -38,7 +38,13 @@
 
     "src-server/services/projects/project-identity-service.ts",
 
-    "src-ui/src/hooks/useNewProjectSubmit.ts"
+    "src-ui/src/hooks/useNewProjectSubmit.ts",
+
+    "src-ui/src/views/project-settings/TaskConnectionsSection.tsx",
+
+    "src-ui/src/views/project-settings/AttachTaskProject.tsx",
+
+    "src-ui/src/__tests__/project-task-connections.browser.test.tsx"
   ],
 
   "checks": [

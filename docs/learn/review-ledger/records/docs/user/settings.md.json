@@ -180,7 +180,13 @@
 
     "src-ui/src/components/chat/ReplySignatureCustomization.tsx",
 
-    "src-ui/src/components/chat/reply-signature-fields.ts"
+    "src-ui/src/components/chat/reply-signature-fields.ts",
+
+    "config/feature-previews/owner-task-connections.json",
+
+    "config/feature-previews/linked-conversation-history.json",
+
+    "src-ui/src/views/station/FleetMap.tsx"
   ],
 
   "checks": [

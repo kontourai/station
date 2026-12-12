@@ -428,7 +428,11 @@
 
     "packages/contracts/src/setup-bundle.ts",
 
-    "packages/contracts/src/__tests__/setup-bundle.test.ts"
+    "packages/contracts/src/__tests__/setup-bundle.test.ts",
+
+    "packages/contracts/src/contribution.ts",
+
+    "packages/contracts/src/work-item-provider.ts"
   ],
 
   "checks": [

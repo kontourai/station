@@ -692,7 +692,17 @@
 
     "packages/contracts/src/project-worktree-sizes.ts",
 
-    "src-server/services/infra/station-storage.ts"
+    "src-server/services/infra/station-storage.ts",
+
+    "src-server/routes/projects/fleet-placement-routes.ts",
+
+    "src-server/routes/orchestration/work-items.ts",
+
+    "src-server/routes/projects/project-contribution-routes.ts",
+
+    "src-server/routes/system/linked-conversation-history.ts",
+
+    "src-server/routes/environments/peer-credential-routes.ts"
   ],
 
   "checks": [

@@ -140,7 +140,15 @@
 
     "src-ui/src/hooks/useTaskConnectionAccess.ts",
 
-    "src-server/runtime/routes/__tests__/runtime-routes-agent-audience.test.ts"
+    "src-server/runtime/routes/__tests__/runtime-routes-agent-audience.test.ts",
+
+    "src-ui/src/views/station/FleetMap.tsx",
+
+    "src-ui/src/views/station/RunnerCapacityControls.tsx",
+
+    "src-ui/src/views/project-page/FlowFleetDispatch.tsx",
+
+    "src-server/services/projects/flow-fleet-dispatch.ts"
   ],
 
   "checks": [

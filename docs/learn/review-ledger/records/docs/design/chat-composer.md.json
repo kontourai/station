@@ -396,7 +396,13 @@
 
     "src-server/services/agents/agent-definition-fingerprint.ts",
 
-    "src-server/services/agents/__tests__/agent-definition-fingerprint.test.ts"
+    "src-server/services/agents/__tests__/agent-definition-fingerprint.test.ts",
+
+    "src-ui/src/components/chat-dock/FleetPlacement.tsx",
+
+    "src-ui/src/components/chat-dock/useFleetPlacement.ts",
+
+    "src-ui/src/__tests__/FleetPlacement.browser.test.tsx"
   ],
 
   "checks": [
