@@ -10,6 +10,7 @@ import type { IStorageAdapter } from '../domain/storage-adapter.js';
 import { createOutsideAgentMcpServer } from '../routes/outside-agent/mcp-routes.js';
 import { outsideAgentTokenAudience } from '../security/outside-agent-token-audience.js';
 import type { OutsideActiveWorkDeps } from '../services/outside-agent/active-work.js';
+import type { OutsidePublicCatalog } from '../services/outside-agent/catalog.js';
 import type { OutsideConversationSearchDeps } from '../services/outside-agent/conversation-search.js';
 import { OutsideAgentManagementService } from '../services/outside-agent/management-service.js';
 import { DAY } from '../services/outside-agent/oauth-records.js';
@@ -40,6 +41,7 @@ export async function outsideMcpFixture(
     home: string;
     projects: ProjectConfig[];
   }) => Promise<Pick<IStorageAdapter, 'listLayouts' | 'projectRevision'>>,
+  publicCatalog?: OutsidePublicCatalog,
 ) {
   const home = temp('outside-r4a-');
   const clock = { now: 1_800_000_000_000 };
@@ -93,6 +95,7 @@ export async function outsideMcpFixture(
     store,
     validateGrant: (g) => service.validateGrant(g),
     projects: source,
+    publicCatalog,
     layoutStorage: await setupLayouts?.({ home, projects }),
     activeWork: workDeps,
     ...(workDeps?.transcripts

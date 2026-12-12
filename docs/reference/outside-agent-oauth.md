@@ -52,6 +52,17 @@ bounded replay queues are local to this single transport owner. See the
 [isolated R4a receipt](../design/outside-agent-mcp-r4a-evidence.md) for executed
 faults, real-client checks and topology/release limits.
 
+With a [public catalog source](../../src-server/services/outside-agent/catalog.ts),
+the isolated server can also offer `list_agents`, `get_agent`, `list_models`,
+`list_skills`, `list_registry_skills` and `list_registry_integrations`.
+The source must check audience and plugin visibility for the grant-derived
+caller and supply an explicit global or stable Project scope per entry.
+The adapter rechecks the grant and filters by exact scope before selecting
+public fields. It returns Agent names and slugs, model IDs and optional model
+names, local skill names, and registry IDs. A foreign Agent looks absent.
+The only supported selector is the slug on `get_agent`. An unavailable
+source returns a generic error. The released runtime supplies no source.
+
 The isolated layout composition can also offer `list_project_layouts`.
 It checks the grant's stable Project identity before taking the Project read
 lock, under the lock before reading layouts, and again before publication.

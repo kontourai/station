@@ -25,6 +25,10 @@ import {
   type createOutsideActiveWorkReader,
   MAX_OUTSIDE_ACTIVE_WORK_CURSOR,
 } from './active-work.js';
+import {
+  type OutsidePublicCatalog,
+  registerOutsideCatalog,
+} from './catalog.js';
 import type { createOutsideConversationSearchReader } from './conversation-search.js';
 import type { Records } from './oauth-records.js';
 
@@ -59,6 +63,7 @@ function unknown(): never {
 export function createOutsideMcpDispatch(input: {
   current(): Records['grant'];
   projects: Pick<ProjectService, 'listProjects' | 'getProject'>;
+  publicCatalog?: OutsidePublicCatalog;
   layoutStorage?: Pick<IStorageAdapter, 'projectRevision' | 'listLayouts'>;
   listActiveWork?: ReturnType<typeof createOutsideActiveWorkReader>;
   searchConversations?: ReturnType<
@@ -148,6 +153,8 @@ export function createOutsideMcpDispatch(input: {
         });
       },
     };
+  if (input.publicCatalog)
+    registerOutsideCatalog(registry, catalog, input.publicCatalog, caller);
   registerProjectReadTools(registry, {
     async list() {
       const approved = caller('list_projects').projectScope;
