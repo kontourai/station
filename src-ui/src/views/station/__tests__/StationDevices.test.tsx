@@ -65,9 +65,6 @@ vi.mock('../../../hooks/useActiveStationName', () => ({
 vi.mock('../../../hooks/useIsMobile', () => ({
   useIsMobile: () => state.isMobile,
 }));
-vi.mock('../../../components/page-frame', () => ({
-  PageFrameActions: ({ children }: { children: React.ReactNode }) => children,
-}));
 
 // Each has its own tests; here they are markers, so these stay about the devices
 // table and still prove the page mounts them, in order, below it.
@@ -96,6 +93,9 @@ import {
   PAIRING_SCOPE_PRESETS,
 } from '@kontourai/station-contracts/environment-security';
 import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
+import { resolvePageFrame } from '../../../app-shell/page-frame-registry';
+import { PageFrame } from '../../../components/page-frame';
+import { consumePendingConnectionsModal } from '../../../lib/connectionModalEvents';
 import { StationDevices } from '../StationDevices';
 
 const READ_ONLY = PAIRING_SCOPE_PRESETS['read-only'].join(' ');
@@ -194,6 +194,35 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('Devices with access', () => {
+  it.each([true, false])(
+    'opens host pairing from the device header (mobile %s)',
+    (mobile) => {
+      state.isMobile = mobile;
+      state.devices = [];
+      const spec = resolvePageFrame({ type: 'station', section: 'devices' });
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <PageFrame spec={spec} routeIdentity="station">
+            <StationDevices />
+          </PageFrame>
+        </QueryClientProvider>,
+      );
+      const button = screen.getByRole('button', {
+        name: PAIRING_LABELS.connectDevice,
+      });
+      const label = mobile ? 'Connect' : PAIRING_LABELS.connectDevice;
+      expect(button.textContent).toBe(label);
+      expect(
+        button.closest('.page-frame--mobile-inline-actions .page__actions'),
+      ).toBeTruthy();
+      expect(
+        screen.getByText(`Choose ${label} to add a phone or computer.`),
+      ).toBeTruthy();
+      fireEvent.click(button);
+      expect(consumePendingConnectionsModal()).toEqual({ mode: 'pair-host' });
+    },
+  );
+
   it('shows Allowed addresses, then nearby discovery, below the devices (station-17 changes 2 and 3)', () => {
     renderDevices();
     const table = screen.getByRole('table');

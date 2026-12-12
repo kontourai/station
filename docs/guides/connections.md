@@ -3386,12 +3386,12 @@ as before. The route has the authority of creating the code and refuses agents
 <a id="the-connect-a-device-screen"></a>
 ## The Connect a device screen
 
-**Connect a device** (the Station menu, the Station page's **Devices with
-access**, the Overview, the Computers chooser and the command palette all open
-it) takes its pairing address from `GET /api/system/routes`, the addresses this
-Station reports it is reached on, and opens straight to a code on the best one
-([routes](../../packages/connect/src/core/pairingRoutes.ts)). The screen shows,
-top to bottom:
+Open **Connect a device** from the Station menu, Overview, **Devices with
+access**, the Computers chooser or the command palette. On a phone, tap
+**Connect** beside **Devices with access**.
+
+The screen opens with a code for the [best pairing address](../../packages/connect/src/core/pairingRoutes.ts)
+the Station reports through `GET /api/system/routes`. From the top, it shows
 
 - **Reach this Station through**, only when there are several HTTPS addresses,
   each with a short hint. With one, its address is shown under the code.

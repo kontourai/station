@@ -23,7 +23,7 @@ import { useStationPeopleQuery } from '@kontourai/station-sdk';
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '../../components/Button';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
-import { PageCreateAction } from '../../components/PageCreateAction';
+import { PageFrameActions } from '../../components/page-frame';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useThisStationName } from '../../hooks/useActiveStationName';
@@ -508,6 +508,7 @@ export function StationDevices() {
     () => null,
   );
   const isMobile = useIsMobile();
+  const connectLabel = isMobile ? 'Connect' : PAIRING_LABELS.connectDevice;
   const { query, devices } = useDevicesWithAccess();
   const people = useStationPeopleQuery();
   const admin = useDeviceAdmin();
@@ -633,7 +634,7 @@ export function StationDevices() {
       <Empty
         variant="compact"
         label="Devices appear here once you approve them"
-        description="Choose Connect a device to add a phone or computer."
+        description={`Choose ${connectLabel} to add a phone or computer.`}
       />
     );
   else {
@@ -702,11 +703,17 @@ export function StationDevices() {
     confirmRemove !== null && confirmRemove.id === thisDeviceId;
   return (
     <div className="station-section">
-      <PageCreateAction
-        label={PAIRING_LABELS.connectDevice}
-        phone="inline"
-        onClick={() => openConnectionsModal({ mode: 'pair-host' })}
-      />
+      <PageFrameActions>
+        <Button
+          className="station-devices__connect"
+          variant="primary"
+          size={isMobile ? 'md' : 'sm'}
+          aria-label={PAIRING_LABELS.connectDevice}
+          onClick={() => openConnectionsModal({ mode: 'pair-host' })}
+        >
+          {connectLabel}
+        </Button>
+      </PageFrameActions>
       <PendingAccessRequests focusRequest={request} />
       {body}
       {devices && devices.length > 0 ? (
