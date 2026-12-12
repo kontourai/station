@@ -120,7 +120,7 @@ export function SessionModelPicker({
       agents: readonly AgentData[];
       onSelect: (agent: AgentData) => void;
     };
-    slug: string;
+    slug?: string;
     name: string;
   };
   conversationFooter?: {

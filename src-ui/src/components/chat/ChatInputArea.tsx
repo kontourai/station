@@ -1591,11 +1591,11 @@ export function ChatInputArea({
         <SessionModelPicker
           hostTitleId={modelPickerTitleId}
           agentPicker={
-            chatWorkspace
+            chatWorkspace && agentLabel
               ? {
                   choices: modelAgentChoices,
-                  slug: modelAgentSlug ?? agentSlug,
-                  name: agentLabel ?? agentSlug,
+                  slug: modelAgentSlug,
+                  name: agentLabel,
                 }
               : undefined
           }
