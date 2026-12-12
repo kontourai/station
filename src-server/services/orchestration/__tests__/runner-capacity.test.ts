@@ -217,6 +217,58 @@ describe('portable runner slots on the durable provider boundary', () => {
     }
   });
 
+  test('rebuilding an older prepared boundary retains exact runner slots and the operator policy', () => {
+    const file = join(makeTempDir('runner-rebuild-'), 'store.db');
+    const original = new EventStore(file);
+    try {
+      // No session event can reconstruct the marker on this prepared turn.
+      expect(reserve(original, 'portable').prepare()).toEqual({
+        kind: 'applied',
+      });
+      expect(reserve(original, 'ordinary', false).prepare()).toEqual({
+        kind: 'applied',
+      });
+      expect(
+        original.runnerCapacity.update(
+          { ...limited, draining: true },
+          () => true,
+        ),
+      ).toMatchObject({ revision: 1, active: 1 });
+    } finally {
+      original.close();
+    }
+    const predecessor = new DatabaseSync(file);
+    try {
+      predecessor.exec(
+        'ALTER TABLE orchestration_turn_boundaries DROP COLUMN prepared_settlement',
+      );
+    } finally {
+      predecessor.close();
+    }
+    const reopened = new EventStore(file);
+    try {
+      expect(reopened.runnerCapacity.read()).toMatchObject({
+        revision: 1,
+        maxConcurrent: 1,
+        draining: true,
+        active: 1,
+        available: 0,
+      });
+      expect(
+        reopened['db']
+          .prepare(
+            'SELECT thread_id, portable_runner FROM orchestration_turn_boundaries ORDER BY thread_id',
+          )
+          .all(),
+      ).toEqual([
+        { thread_id: 'ordinary', portable_runner: 0 },
+        { thread_id: 'portable', portable_runner: 1 },
+      ]);
+    } finally {
+      reopened.close();
+    }
+  });
+
   test('upgrading a home counts existing portable work without forgetting the limit on reopen', () => {
     const db = new DatabaseSync(':memory:');
     try {
@@ -241,6 +293,11 @@ describe('portable runner slots on the durable provider boundary', () => {
         available: 0,
         revision: 1,
       });
+      // Recover a previous rebuild that lost the marker but left the policy.
+      db.exec(
+        'ALTER TABLE orchestration_turn_boundaries DROP COLUMN portable_runner',
+      );
+      ensureRunnerCapacity(db);
       ensureRunnerCapacity(db);
       expect(capacity.read()).toMatchObject({
         active: 2,
@@ -257,7 +314,11 @@ describe('portable runner slots on the durable provider boundary', () => {
   test('missing policy refuses portable work and cannot silently reset a limit', () => {
     const store = new EventStore(':memory:');
     try {
-      store['db'].exec('DELETE FROM orchestration_runner_policy');
+      store['db'].exec(`
+        DELETE FROM orchestration_runner_policy;
+        ALTER TABLE orchestration_turn_boundaries DROP COLUMN portable_runner;
+      `);
+      ensureRunnerCapacity(store['db']);
       expect(() => store.runnerCapacity.read()).toThrow(
         expect.objectContaining({ code: 'receiver_capacity_unavailable' }),
       );
