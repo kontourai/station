@@ -5,18 +5,133 @@ import {
   changeProjectAccess,
   getProjectAccess,
 } from '@kontourai/station-sdk/project-access-client';
-import { expect } from '@playwright/test';
+import { shareProjectTask } from '@kontourai/station-sdk/project-shared-tasks';
+import { expect, type Page } from '@playwright/test';
 import { localLabEnvironment } from '../scripts/lib/local-collaboration-process.mjs';
 import { readE2EOperatorCredential } from './helpers/e2e-operator-credential';
 import { test } from './helpers/fixture-audit';
 import {
   allocateLiveStation,
+  approveGuestBrowserOnHost,
   requestGuestBrowserAccess,
   startStation,
   stationRootForLiveHome,
   stopStation,
 } from './helpers/live-station-task';
 import { pairBrowser } from './live/helpers/station-instance.mjs';
+
+type Theme = 'light' | 'dark';
+type Capture = (name: string, page: Page) => Promise<void>;
+
+async function reviewInvitation(
+  operator: Page,
+  otherTitle: string,
+  unpublishedTitle: string,
+  setOperatorTheme: (page: Page, theme: Theme) => Promise<void>,
+  capture: Capture,
+) {
+  const taskUrl = operator.url();
+  const inviteDialog = operator.getByRole('dialog', {
+    name: 'Review the launch checklist',
+  });
+  for (const theme of ['light', 'dark'] as const) {
+    await setOperatorTheme(operator, theme);
+    await operator.goto(taskUrl);
+    await operator.getByText('Shared with Project', { exact: true }).click();
+    await operator.getByRole('button', { name: 'Invite a teammate' }).click();
+    await expect(operator.locator('html')).toHaveAttribute('data-theme', theme);
+    await inviteDialog.getByText('2 published Tasks', { exact: true }).click();
+    const list = inviteDialog.getByRole('list', {
+      name: 'Published Tasks',
+    });
+    await expect(list).toContainText(otherTitle);
+    await expect(list).not.toContainText(unpublishedTitle);
+    await expect(
+      list.getByRole('listitem').filter({ hasText: 'Link opens here' }),
+    ).toContainText('Review the launch checklist');
+    const commenter = inviteDialog.getByRole('radio', {
+      name: 'Commenter',
+    });
+    await expect(commenter).toBeChecked();
+    await commenter.press('ArrowLeft');
+    await expect(
+      inviteDialog.getByRole('radio', { name: 'Viewer' }),
+    ).toBeChecked();
+    await expect(
+      inviteDialog.getByText('Read-only', { exact: true }),
+    ).toBeVisible();
+    await commenter.check();
+    await expect(
+      inviteDialog.getByText(/Reply with browser permission/),
+    ).toBeVisible();
+    for (const width of [390, 1440]) {
+      await operator.setViewportSize({ width, height: 900 });
+      await expect(commenter).toBeChecked();
+      const choices = await inviteDialog
+        .getByRole('radio')
+        .evaluateAll((inputs) =>
+          inputs.map((input) => {
+            const label = input.closest('label')!.getBoundingClientRect();
+            const radio = input.getBoundingClientRect();
+            return {
+              row: Math.round(label.top),
+              height: label.height,
+              offset: Math.abs(
+                radio.top + radio.height / 2 - label.top - label.height / 2,
+              ),
+            };
+          }),
+        );
+      expect(choices).toHaveLength(4);
+      expect(new Set(choices.map(({ row }) => row)).size).toBe(2);
+      for (const choice of choices) {
+        expect(choice.height).toBeGreaterThanOrEqual(44);
+        expect(choice.offset).toBeLessThanOrEqual(1);
+      }
+      await expect(
+        inviteDialog.getByText(/all published Tasks in this Project/),
+      ).toBeVisible();
+      expect(
+        await inviteDialog.evaluate(
+          (node) => node.scrollWidth - node.clientWidth,
+        ),
+      ).toBeLessThanOrEqual(1);
+      await capture(`invite-${width}-${theme}.png`, operator);
+    }
+  }
+}
+async function reviewOffer(
+  guest: Page,
+  inviteUrl: string,
+  privateTitles: string[],
+  setGuestTheme: (theme: Theme) => Promise<void>,
+  capture: Capture,
+) {
+  await guest.goto(inviteUrl);
+  for (const theme of ['light', 'dark'] as const) {
+    await setGuestTheme(theme);
+    await guest.goto('about:blank');
+    await guest.goto(inviteUrl);
+    await expect(guest.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(guest.getByText('Commenter', { exact: true })).toBeVisible();
+    await expect(
+      guest.getByText(/all published Tasks in this Project/),
+    ).toBeVisible();
+    for (const title of privateTitles) {
+      await expect(guest.getByText(title)).toHaveCount(0);
+    }
+    for (const width of [390, 1440]) {
+      await guest.setViewportSize({ width, height: 900 });
+      await expect(
+        guest.getByRole('button', { name: 'Create an account' }),
+      ).toBeVisible();
+      expect(
+        await guest.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      await capture(`offer-${width}-${theme}.png`, guest);
+    }
+  }
+}
 
 test.describe
   .serial('real guest shared Task acceptance (#488/#497)', () => {
@@ -122,7 +237,9 @@ test.describe
           response.status,
           `Task creation failed: ${envelope.error ?? 'unknown error'}`,
         ).toBe(201);
-        return envelope.data as { id: string; createdAt: string };
+        if (!envelope.data?.id || !envelope.data.createdAt)
+          throw new Error('Task creation returned no Task identity');
+        return envelope.data;
       };
       const sharedTask = await createTask(
         shared.slug,
@@ -133,72 +250,8 @@ test.describe
         'Private ordinary Task marker',
       );
       const messageMarker = 'Can you check the rollout window?';
-      const openRoom = await fetch(
-        `${live.api}/api/tasks/${encodeURIComponent(sharedTask.id)}/room`,
-        { headers: operatorHeaders },
-      );
-      expect(
-        openRoom.status,
-        `Room open failed: ${await openRoom.clone().text()}`,
-      ).toBe(200);
-      await openRoom.text();
-      const message = await fetch(
-        `${live.api}/api/tasks/${encodeURIComponent(sharedTask.id)}/room/messages`,
-        {
-          method: 'POST',
-          headers: operatorHeaders,
-          body: JSON.stringify({
-            proposalId: 'guest-acceptance-message',
-            text: messageMarker,
-          }),
-        },
-      );
-      expect(
-        message.status,
-        `Message post failed: ${await message.clone().text()}`,
-      ).toBe(200);
-      await message.text();
       const documentMarker =
         'The rollout is scheduled for Friday at 10 am. Please check the time and flag anything we should change.';
-      const planResponse = await fetch(
-        `${live.api}/api/tasks/${encodeURIComponent(sharedTask.id)}/room/edit-plan`,
-        {
-          method: 'POST',
-          headers: operatorHeaders,
-          body: JSON.stringify({
-            intentId: 'guest-acceptance-document',
-            desiredText: documentMarker,
-            selection: { anchor: 0, focus: 0 },
-          }),
-        },
-      );
-      expect(
-        planResponse.status,
-        `Plan post failed: ${await planResponse.clone().text()}`,
-      ).toBe(200);
-      const planEnvelope = (await planResponse.json()) as {
-        data?: { intentId: string; digest: string };
-        intentId?: string;
-        digest?: string;
-      };
-      const plan = planEnvelope.data ?? planEnvelope;
-      expect(plan.intentId).toBeTruthy();
-      expect(plan.digest).toBeTruthy();
-      const batch = await fetch(
-        `${live.api}/api/tasks/${encodeURIComponent(sharedTask.id)}/room/batches`,
-        {
-          method: 'POST',
-          headers: operatorHeaders,
-          body: JSON.stringify({
-            intentId: plan.intentId,
-            intentDigest: plan.digest,
-          }),
-        },
-      );
-      expect(
-        batch.status,
-        `Batch post failed: ${await batch.clone().text()}`,
-      ).toBe(200);
       const enabled = await changeProjectAccess(
         live.api,
         shared.slug,
@@ -208,19 +261,101 @@ test.describe
       expect(enabled.kind).toBe('enabled');
       if (enabled.kind !== 'enabled')
         throw new Error('Sharing was not enabled');
+      const otherTitle = 'Published support rotation';
+      const unpublishedTitle = 'Private budget draft';
+      const other = await createTask(shared.slug, otherTitle);
+      await createTask(shared.slug, unpublishedTitle);
+      const second = await shareProjectTask(
+        live.api,
+        shared.slug,
+        {
+          project: enabled.view.scope,
+          task: { id: other.id, createdAt: other.createdAt },
+        },
+        operatorOptions,
+      );
+      expect(second.kind).toBe('shared');
       await operator.goto(
         `${live.ui}/tasks/${encodeURIComponent(sharedTask.id)}`,
       );
+      await operator
+        .getByRole('tab', { name: 'Conversation', exact: true })
+        .click();
+      await operator
+        .getByRole('textbox', { name: 'Message the Task' })
+        .fill(messageMarker);
+      await operator.getByRole('button', { name: 'Send to task room' }).click();
+      await expect(
+        operator.getByRole('list', { name: 'Task room history' }),
+      ).toContainText(messageMarker);
+      await operator.getByRole('tab', { name: 'Plan', exact: true }).click();
+      await operator
+        .getByRole('button', { name: 'Edit brief', exact: true })
+        .click();
+      const savedBrief = operator.waitForResponse(
+        `**/api/tasks/${encodeURIComponent(sharedTask.id)}/room/batches`,
+      );
+      await operator
+        .getByRole('textbox', { name: 'Task brief', exact: true })
+        .fill(documentMarker);
+      const saved = await savedBrief;
+      expect(saved.status()).toBe(200);
+      expect(await saved.json()).toMatchObject({
+        data: { kind: 'committed', text: documentMarker },
+      });
       await operator.getByText('Share · Private', { exact: true }).click();
       await operator
         .getByRole('button', { name: 'Share Task', exact: true })
         .click();
-      await operator.getByRole('button', { name: 'Invite a teammate' }).click();
+      const evidenceDir = process.env.STATION_GUEST_ACCEPTANCE_EVIDENCE_DIR;
+      const retainCapture = (name: string) => {
+        if (!evidenceDir) return;
+        mkdirSync(evidenceDir, { recursive: true });
+        cpSync(testInfo.outputPath(name), join(evidenceDir, name));
+      };
+      const capture = async (name: string, page: typeof operator) => {
+        await page.screenshot({
+          path: testInfo.outputPath(name),
+          fullPage: true,
+        });
+        retainCapture(name);
+      };
+      const setOperatorTheme = async (
+        page: typeof operator,
+        theme: 'light' | 'dark',
+      ) => {
+        // The operator shell restores account preferences on each navigation.
+        await page.goto(`${live.ui}/appearance`);
+        const mode = page.getByRole('radiogroup', {
+          name: 'Mode',
+          exact: true,
+        });
+        const savedTheme = page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === '/api/me/preferences' &&
+            response.request().method() === 'PATCH' &&
+            response.request().postDataJSON()?.theme === theme,
+        );
+        await mode
+          .getByText(theme === 'light' ? 'Light' : 'Dark', { exact: true })
+          .click();
+        expect(await (await savedTheme).json()).toMatchObject({
+          success: true,
+          data: { values: { theme } },
+        });
+      };
       const inviteDialog = operator.getByRole('dialog', {
         name: 'Review the launch checklist',
       });
-      await expect(inviteDialog.getByLabel('Project role')).toHaveValue(
-        'commenter',
+      await expect(
+        operator.getByRole('button', { name: 'Invite a teammate' }),
+      ).toBeVisible();
+      await reviewInvitation(
+        operator,
+        otherTitle,
+        unpublishedTitle,
+        setOperatorTheme,
+        capture,
       );
       await inviteDialog
         .getByRole('button', { name: 'Create invitation' })
@@ -241,13 +376,26 @@ test.describe
         viewport: { width: 1440, height: 900 },
       });
       const guest = await guestContext.newPage();
+      const setGuestTheme = (theme: 'light' | 'dark') =>
+        guest.evaluate((value) => {
+          localStorage.setItem(
+            'station-device-settings-v1',
+            JSON.stringify({ version: 2, values: { theme: value } }),
+          );
+        }, theme);
       const guestAuthorization: string[] = [];
       guest.on('request', (request) => {
         const value = request.headers().authorization;
         if (value) guestAuthorization.push(value);
       });
       try {
-        await guest.goto(inviteUrl);
+        await reviewOffer(
+          guest,
+          inviteUrl,
+          [otherTitle, unpublishedTitle, 'Review the launch checklist'],
+          setGuestTheme,
+          capture,
+        );
         await guest.getByRole('button', { name: 'Create an account' }).click();
         await guest.getByLabel('Username').fill('guest.viewer');
         await guest.getByLabel('Password').fill('Guest-acceptance-Aa1!234567');
@@ -257,40 +405,31 @@ test.describe
         await guest.getByRole('button', { name: 'Accept invitation' }).click();
         const pairingRequest = await requestGuestBrowserAccess(guest);
 
-        const deadline = Date.now() + 15_000;
-        let requestId = '';
-        while (!requestId && Date.now() < deadline) {
-          const pending = await fetch(`${live.api}/api/pairing/requests`, {
-            headers: { Authorization: `Bearer ${operatorCredential}` },
-          });
-          expect(pending.status).toBe(200);
-          const body = (await pending.json()) as {
-            requests?: Array<{
-              requestId: string;
-              requireAccountBinding?: true;
-              accountCandidate?: unknown;
-            }>;
-          };
-          const candidate = body.requests?.find(
-            (value) => value.requireAccountBinding && value.accountCandidate,
-          );
-          requestId = candidate?.requestId ?? '';
-          if (!requestId)
-            await new Promise((resolve) => setTimeout(resolve, 100));
-        }
-        expect(requestId).toBe(pairingRequest.requestId);
-        const confirmation = await fetch(
-          `${live.api}/api/pairing/requests/${encodeURIComponent(requestId)}/confirm`,
-          {
-            method: 'POST',
-            headers: operatorHeaders,
-            body: JSON.stringify({
-              bindAccountIdentity: true,
-              matchNumber: pairingRequest.matchNumber,
-            }),
-          },
-        );
-        expect(confirmation.status).toBe(200);
+        const number = guest.getByText(/^\d{3} \d{3}$/);
+        await expect(number).toBeVisible();
+        const shown = (await number.textContent())!.replaceAll(' ', '');
+        expect(shown).toBe(pairingRequest.matchNumber);
+
+        // A second tab of the same operator browser leaves the Task open.
+        const devices = await operator.context().newPage();
+        await devices.goto(`${live.ui}/station/devices`);
+        await devices
+          .getByRole('list', { name: 'Devices asking for access' })
+          .getByRole('button', { name: 'Review', exact: true })
+          .click();
+        await devices
+          .getByRole('radio', { name: /Use guest\.viewer’s Project access/ })
+          .check();
+        await devices
+          .getByRole('button', { name: 'Continue', exact: true })
+          .click();
+        await expect(
+          devices.getByText(
+            `station environment access approve ${pairingRequest.requestId} --bind-account`,
+            { exact: true },
+          ),
+        ).toBeVisible();
+        await approveGuestBrowserOnHost(live, pairingRequest.requestId, shown);
 
         await expect(
           guest.getByRole('button', { name: 'All shared Projects' }),
@@ -308,6 +447,7 @@ test.describe
           expect(response.status).toBe(200);
           return (await response.json()).devices as Array<{
             id: string;
+            name: string;
             revokedAt: number | null;
             principalBinding?: { kind?: string };
           }>;
@@ -320,29 +460,13 @@ test.describe
         expect(accountBoundDevices).toHaveLength(1);
         const admittedDeviceId = accountBoundDevices[0].id;
 
-        // Explicit caller-owned evidence retention: when the caller exports
-        // STATION_GUEST_ACCEPTANCE_EVIDENCE_DIR, each capture is copied there
-        // synchronously right after it is taken, because the canonical runner
-        // deletes passing-run Playwright output roots. Without it, captures
-        // stay in the runner-owned Playwright output as before.
-        const evidenceDir = process.env.STATION_GUEST_ACCEPTANCE_EVIDENCE_DIR;
-        const retainCapture = (name: string) => {
-          if (!evidenceDir) return;
-          mkdirSync(evidenceDir, { recursive: true });
-          cpSync(testInfo.outputPath(name), join(evidenceDir, name));
-        };
-        const capture = async (name: string) => {
-          await guest.screenshot({
-            path: testInfo.outputPath(name),
-            fullPage: true,
-          });
-          retainCapture(name);
-        };
         const readLayout = () =>
           guest.evaluate(() => {
             const surface = document.querySelector('.account-entry');
             const targets = [
-              ...document.querySelectorAll('.account-entry button'),
+              ...document.querySelectorAll(
+                '.account-entry button, .account-entry summary',
+              ),
             ].filter((element) => {
               const box = element.getBoundingClientRect();
               return box.width > 0 && box.height > 0;
@@ -372,26 +496,104 @@ test.describe
           await expect(guest.getByText(documentMarker)).toBeVisible();
         };
 
+        const replyBox = guest.getByRole('textbox', {
+          name: 'Reply to this Task',
+        });
+        const checkAccess = guest.getByRole('button', {
+          name: 'Check reply access',
+        });
+        const reloadTheme = async (theme: 'light' | 'dark') => {
+          await setGuestTheme(theme);
+          await guest.reload();
+          await expect(guest.locator('html')).toHaveAttribute(
+            'data-theme',
+            theme,
+          );
+          await expect(
+            guest.getByRole('button', { name: 'All shared Projects' }),
+          ).toBeVisible({ timeout: 15_000 });
+          await expect(guest.getByText(documentMarker)).toBeVisible();
+        };
         await openSharedTaskContent();
+        for (const theme of ['dark', 'light'] as const) {
+          if (theme === 'light') await reloadTheme(theme);
+          await expect(guest.locator('html')).toHaveAttribute(
+            'data-theme',
+            theme,
+          );
+          await expect(
+            guest.getByText('Read-only', { exact: true }),
+          ).toBeVisible();
+          await expect(
+            guest.getByText(/Participate in shared Projects/),
+          ).toBeVisible();
+          await expect(replyBox).toHaveCount(0);
+          await checkAccess.focus();
+          await expect(checkAccess).toBeFocused();
+          await capture(`guest-read-only-wide-${theme}.png`, guest);
+          await guest.setViewportSize({ width: 390, height: 844 });
+          await expect(checkAccess).toBeInViewport();
+          const layout = await readLayout();
+          expect(layout.horizontalOverflow).toBe(false);
+          expect(layout.smallestTarget).toBeGreaterThanOrEqual(44);
+          await capture(`guest-read-only-narrow-${theme}.png`, guest);
+          await guest.setViewportSize({ width: 1440, height: 900 });
+        }
+        await reloadTheme('dark');
         await guest.getByRole('tab', { name: 'Chat', exact: true }).click();
+        await checkAccess.press('Enter');
+        await expect(guest.getByText('Still read-only')).toBeVisible();
+        await expect(replyBox).toHaveCount(0);
+        await devices.goto(`${live.ui}/station/devices`);
+        // Two browsers on the same computer have almost identical device names.
+        const guestDevice = devices
+          .getByRole('row')
+          .or(devices.getByRole('listitem'))
+          .filter({
+            has: devices.getByText('Account: guest.viewer', { exact: true }),
+          });
+        await expect(guestDevice).toContainText(accountBoundDevices[0].name);
+        const changeAccess = guestDevice.getByRole('button', {
+          name: /^Change access for /,
+        });
+        const participate = devices.getByRole('radio', {
+          name: /Participate in shared Projects.*every shared Project/,
+        });
+        await changeAccess.click();
         await expect(
-          guest.getByText(/check your Project role and browser access/),
-        ).toBeVisible();
-        const promoted = await fetch(
-          `${live.api}/api/pairing/devices/${admittedDeviceId}/scope`,
-          {
-            method: 'POST',
-            headers: operatorHeaders,
-            body: JSON.stringify({
-              scope: ['orchestration:read', 'orchestration:operate'],
-            }),
-          },
-        );
-        expect(promoted.status).toBe(200);
-        await guest.getByRole('button', { name: 'Check reply access' }).click();
-        await guest
-          .getByRole('textbox', { name: 'Reply to this Task' })
-          .fill('Friday at 10 works for support.');
+          devices.getByRole('radio', { name: /^Read-only/ }),
+        ).toBeChecked();
+        await participate.check();
+        const saveAccess = devices.getByRole('button', { name: 'Save access' });
+        await saveAccess.click();
+        await expect(saveAccess).toBeHidden();
+        // Reopen the saved grant from the server, including the mobile card.
+        for (const theme of ['light', 'dark'] as const) {
+          await setOperatorTheme(devices, theme);
+          for (const width of [390, 1440]) {
+            await devices.setViewportSize({ width, height: 900 });
+            await devices.goto(`${live.ui}/station/devices`);
+            await expect(devices.locator('html')).toHaveAttribute(
+              'data-theme',
+              theme,
+            );
+            await expect(
+              guestDevice.getByText('Participate in shared Projects', {
+                exact: true,
+              }),
+            ).toBeVisible();
+            await changeAccess.click();
+            await expect(participate).toBeChecked();
+            await expect(saveAccess).toBeDisabled();
+            await participate.focus();
+            await expect(participate).toBeFocused();
+            await expect(participate).toBeInViewport();
+            await capture(`operator-access-${width}-${theme}.png`, devices);
+          }
+        }
+        await devices.close();
+        await checkAccess.click();
+        await replyBox.fill('Friday at 10 works for support.');
         await guest.getByRole('button', { name: 'Send reply' }).click();
         await expect(
           guest.getByText('Friday at 10 works for support.', { exact: true }),
@@ -407,10 +609,7 @@ test.describe
             exact: true,
           }),
         ).toBeVisible();
-        const draftReply = guest.getByRole('textbox', {
-          name: 'Reply to this Task',
-        });
-        await draftReply.fill('One more thing');
+        await replyBox.fill('One more thing');
         await operator
           .getByRole('textbox', { name: 'Message the Task' })
           .fill('Thanks. I will confirm with release engineering.');
@@ -422,8 +621,8 @@ test.describe
             exact: true,
           }),
         ).toBeVisible({ timeout: 15000 });
-        await expect(draftReply).toHaveValue('One more thing');
-        await draftReply.fill('');
+        await expect(replyBox).toHaveValue('One more thing');
+        await replyBox.fill('');
         await guest.getByRole('tab', { name: 'Brief', exact: true }).click();
         const darkTheme = await guest.evaluate(() =>
           document.documentElement.getAttribute('data-theme'),
@@ -434,38 +633,14 @@ test.describe
           darkLayout.horizontalOverflow,
           'dark capture must not overflow horizontally',
         ).toBe(false);
-        // The 44px touch floor is the product's MOBILE control rule
-        // (index.css: "Desktop is unaffected … only the mobile control rules
-        // scoped under @media max-width:768px enforce 44px"), so the floor is
-        // asserted on the narrow capture below; at this desktop width the
-        // measured minimum (the room's Close button) is ~41.6px by design.
         expect(darkLayout.palette).toBeTruthy();
-        await capture('guest-shared-task-wide-dark.png');
+        await capture('guest-shared-task-wide-dark.png', guest);
         await guest.setViewportSize({ width: 390, height: 844 });
-        await capture('guest-shared-task-narrow-dark.png');
+        await capture('guest-shared-task-narrow-dark.png', guest);
 
-        // The app theme is the LOCAL device-settings preference, not the
-        // media query: seed the exact persisted envelope the canonical
-        // device-settings store writes (station-device-settings-v1, v2,
-        // partial values), reload so the boot fast path applies it, and
-        // verify the document attribute AND the computed palette before
-        // capturing.
-        await guest.setViewportSize({ width: 390, height: 844 });
-        await guest.evaluate(() => {
-          localStorage.setItem(
-            'station-device-settings-v1',
-            JSON.stringify({ version: 2, values: { theme: 'light' } }),
-          );
-        });
-        await guest.reload();
-        await expect(
-          guest.getByRole('button', { name: 'All shared Projects' }),
-        ).toBeVisible({ timeout: 15_000 });
+        await reloadTheme('light');
         await openSharedTaskContent();
-        const lightTheme = await guest.evaluate(() =>
-          document.documentElement.getAttribute('data-theme'),
-        );
-        expect(lightTheme).toBe('light');
+        await expect(replyBox).toBeEditable();
         const lightLayout = await readLayout();
         expect(lightLayout.palette).toBeTruthy();
         expect(lightLayout.palette).not.toBe(darkLayout.palette);
@@ -474,15 +649,28 @@ test.describe
           'light capture must not overflow horizontally',
         ).toBe(false);
         expect(lightLayout.smallestTarget).toBeGreaterThanOrEqual(44);
-        await capture('guest-shared-task-narrow-light.png');
+        await capture('guest-shared-task-narrow-light.png', guest);
         await guest.setViewportSize({ width: 1440, height: 900 });
-        await capture('guest-shared-task-wide-light.png');
+        await capture('guest-shared-task-wide-light.png', guest);
 
         const guestRead = (path: string) =>
           guest.evaluate(async (requestPath) => {
             const response = await fetch(requestPath);
             return { status: response.status, body: await response.text() };
           }, path);
+        const publishedTasks = async () => {
+          const response = await guestRead(
+            `/api/projects/${shared.slug}/shared-work`,
+          );
+          expect(response.status).toBe(200);
+          return JSON.parse(response.body)
+            .data.map((entry: { task: { title: string } }) => entry.task.title)
+            .sort();
+        };
+        expect(await publishedTasks()).toEqual([
+          otherTitle,
+          'Review the launch checklist',
+        ]);
         // Exact refusal protocol, source-pinned: an account-bound device may
         // only reach the public allowlist (403
         // account_bound_device_route_forbidden for everything else, such as
@@ -523,19 +711,44 @@ test.describe
         }));
         expect(JSON.stringify(storage)).not.toContain(operatorCredential);
 
-        const unshared = await fetch(
-          `${live.api}/api/projects/${shared.slug}/shared-work/${encodeURIComponent(sharedTask.id)}`,
-          {
-            method: 'DELETE',
-            headers: operatorHeaders,
-            body: JSON.stringify({ shareId }),
-          },
-        );
-        expect(unshared.status).toBe(200);
-        await guest
-          .getByRole('button', { name: 'Refresh shared Tasks' })
+        // Start with visible history. The Brief tab alone hides the messages.
+        await guest.getByRole('tab', { name: 'Chat', exact: true }).click();
+        await expect(guest.getByText(messageMarker)).toBeVisible();
+        await expect(
+          guest.getByText('Friday at 10 works for support.'),
+        ).toBeVisible();
+        await expect(replyBox).toBeEditable();
+        const bookmark = guest.url();
+        expect(
+          new URLSearchParams(new URL(bookmark).hash.slice(1)).get('share'),
+        ).toBe(shareId);
+        await operator
+          .getByRole('button', { name: 'Revoke sharing', exact: true })
           .click();
-        await expect(guest.getByText(messageMarker)).toHaveCount(0);
+        await expect(
+          operator.getByText('Task sharing revoked.', { exact: true }),
+        ).toBeVisible();
+        const expectAccessLost = async () => {
+          await expect(
+            guest.getByText(
+              'Shared Project access changed. Projects refreshed.',
+            ),
+          ).toBeVisible({ timeout: 15_000 });
+          await expect(guest.getByText(messageMarker)).toHaveCount(0);
+          await expect(replyBox).toHaveCount(0);
+          await expect(
+            guest.getByRole('tab', { name: 'Brief', exact: true }),
+          ).toHaveCount(0);
+          await expect(
+            guest.getByRole('button', { name: 'Refresh', exact: true }),
+          ).toBeVisible();
+        };
+        // Check the live Chat before navigation can clear it, then verify
+        // the saved publication independently in the same browser.
+        await expectAccessLost();
+        await guest.goto('about:blank');
+        await guest.goto(bookmark);
+        await expectAccessLost();
         expect(
           (
             await guestRead(
@@ -544,6 +757,7 @@ test.describe
           ).status,
         ).toBe(404);
 
+        expect(await publishedTasks()).toEqual([otherTitle]);
         const session = await guest.evaluate(async () => {
           const response = await fetch('/api/account-auth/session');
           return (await response.json()).data;
