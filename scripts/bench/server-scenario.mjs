@@ -107,8 +107,6 @@ function children(pid) {
   return ids.size - 1;
 }
 
-// Launch the reads first so a fast handshake cannot finish before the batch starts.
-// Each round settles before the next one begins, bounding concurrency to three.
 // Store only the numeric read model counters. The diagnostics bundle also
 // contains unrelated installation metadata that must stay out of receipts.
 async function readCounters(call) {
@@ -143,6 +141,8 @@ async function readCounters(call) {
   );
 }
 
+// Launch the reads first so a fast handshake cannot finish before the batch starts.
+// Each round settles before the next one begins, bounding concurrency to three.
 async function concurrentReads(call, readList, busy) {
   const { PUBLIC_STATION_HANDSHAKE_PATH, parsePublicStationHandshake } =
     await tsImport(
@@ -210,7 +210,8 @@ async function concurrentReads(call, readList, busy) {
 
 /**
  * @typedef {{ elapsedMs: number, cpuMs: number, requests: number, rssBytes: number, sampleSettlementMs: number, eventLoopDelayMs: { samples: number, p50: number|null, p99: number|null, max: number|null }, latencyMs?: number, eventCount?: number, imageCount?: number, sessionCount?: number, hasMore?: boolean, childProcessCount?: number, windowReads?: number, listReads?: number, handshakeMs?: { samples: number, p50: number, p99: number, max: number } }} ScenarioPhase
- * @typedef {{ outcome: string, spawnToReadyMs: number, spawnToBootMs: number, fixture: { sessions: number, events: number, totalEvents: number, images: number }, phases: Record<string, ScenarioPhase>, cleanup: { settled: boolean } }} ServerScenarioReceipt
+ * @typedef {Record<string, Record<string, number>>} ReadCounters
+ * @typedef {{ outcome: string, seedMs: number, readCounters?: {beforeIdle: ReadCounters, afterIdle: ReadCounters, beforeConcurrent: ReadCounters, afterConcurrent: ReadCounters}, spawnToReadyMs: number, spawnToBootMs: number, fixture: { sessions: number, events: number, totalEvents: number, images: number }, phases: Record<string, ScenarioPhase>, cleanup: { settled: boolean } }} ServerScenarioReceipt
  */
 
 /**
