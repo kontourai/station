@@ -6,6 +6,7 @@ import { resolveE2EApiBase } from './helpers/e2e-target';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import { openHeaderSettings } from './helpers/orchestration';
 import { FIRST_RENDER_TIMEOUT_MS } from './helpers/region-placement';
+import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 async function goToSettings(page: import('@playwright/test').Page) {
   await page.goto('/');
@@ -822,6 +823,49 @@ test.describe('Settings', () => {
     await page.fill('.settings__search', '');
     await expect(page.locator('#section-agent-runs')).toBeVisible();
     await expect(page.locator('#section-system')).toHaveCount(0);
+  });
+
+  test('phone text size choices stay separate and persist after reload', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page
+      .getByRole('searchbox', { name: 'Filter settings' })
+      .fill('text size');
+    await page.getByRole('button', { name: 'Adjust text size' }).click();
+    const group = page.getByRole('radiogroup', { name: 'Text size' });
+    const choices = group.locator('label');
+    const large = group.getByRole('radio', { name: '125%' });
+    await expect(group.getByRole('radio', { name: '100%' })).toBeFocused();
+    await group.getByText('125%', { exact: true }).click();
+    await expect(large).toBeChecked();
+    await page.reload();
+    await expect(large).toBeChecked();
+    await expect(choices).toHaveCount(4);
+    const boxes = await choices.evaluateAll((labels) =>
+      labels.map((label) => {
+        const { left, right, width, height } = label.getBoundingClientRect();
+        return {
+          left,
+          right,
+          width,
+          height,
+          fits: label.scrollWidth <= label.clientWidth,
+        };
+      }),
+    );
+    let edge = 0;
+    for (const box of boxes) {
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(
+        MIN_TOUCH_TARGET_PX,
+      );
+      expect(box.left).toBeGreaterThanOrEqual(edge);
+      expect(box.right).toBeLessThanOrEqual(320);
+      expect(box.fits).toBe(true);
+      edge = box.right;
+    }
+    await page.getByRole('button', { name: 'Reset text size' }).click();
+    await expect(group.getByRole('radio', { name: '100%' })).toBeChecked();
   });
 
   test('accent color picker applies color', async ({ page }) => {

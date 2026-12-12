@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { FIRST_RENDER_TIMEOUT_MS } from './helpers/region-placement';
+import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 const BASE_EVENTS = [
   {
@@ -336,11 +337,17 @@ test.describe('Monitoring', () => {
     await expect(page.getByText('agent:planner-agent')).toBeVisible();
     await expect(logEntries).toHaveCount(3);
 
-    await page
-      .locator('.filter-badge-inline')
-      .filter({ hasText: 'agent:planner-agent' })
-      .getByRole('button')
-      .click();
+    const viewport = page.viewportSize()!;
+    await page.setViewportSize({ width: 390, height: 844 });
+    const remove = page.getByRole('button', {
+      name: 'Remove agent:planner-agent filter',
+    });
+    await expect(remove).toBeVisible();
+    const box = await remove.boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+    await remove.getByText('agent:planner-agent').click();
+    await expect(remove).toBeHidden();
+    await page.setViewportSize(viewport);
     await expect(logEntries).toHaveCount(5);
 
     await logEntries
@@ -369,10 +376,9 @@ test.describe('Monitoring', () => {
     await expect(logEntries).toHaveCount(1);
 
     await page
-      .locator('.filter-badge-inline')
-      .filter({ hasText: 'trace:...lth-0004' })
-      .getByRole('button')
+      .getByRole('button', { name: 'Remove trace:...lth-0004 filter' })
       .click();
+    await expect(logEntries).toHaveCount(5);
 
     const initialHistoryCount = historyRequests.length;
     await page.getByRole('button', { name: /Last 5 min/i }).click();

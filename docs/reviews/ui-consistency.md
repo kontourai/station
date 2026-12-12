@@ -1,6 +1,6 @@
 # Station UI consistency review
 
-Snapshot from 12 December 2026. This review follows the [whole-app journeys](../plans/whole-app-ux-campaign.md). It records a browser audit and specific repairs. Native shells, production providers and end-to-end qualification remain open.
+Snapshot from 12 December 2026. This review follows the [whole-app journeys](../plans/whole-app-ux-campaign.md). It records a browser audit and specific repairs. Physical devices, production providers and full release qualification remain open.
 
 ## Highest-impact findings
 
@@ -41,6 +41,15 @@ The combined-preview pass was repeated on an isolated build at `6787321e8a`. The
 
 A second check caught a real route failure missed by the mock navigation test. The new Appearance URL lost its section before the page rendered. At `9cf2f23545` the browser opened the accent picker from Settings, verified focus on entry and reload, applied a color and reset it. Board creation, edit, launch, deletion and keyboard return ran at 390px and 1440px in both themes. Two real Stations exercised delegated chat, draft recovery after a refusal and relay reads across health checks. A live contributor could read the Project room and received the account-bound device refusal on the Library listing. The first version of that test expected a later Project-level refusal and failed on the actual 403.
 
+On a third combined-preview pass at `5baa3d0417`, keyboard activation, reload and Back reached both Appearance destinations at 390px, 1024px and 1440px. All 104 previews and eight developer switches were enabled. Opening Logs and expanding the time range exposed five fields with 16px text at both touch widths. On a 390px screen shortened to 455px, the last automation template, Knowledge disclosure, last shortcut and Tasks view switch remained reachable after scrolling.
+
+That pass found more issues inside the destinations. The four Text size labels ran together and measured only 21px high. Monitoring offered a 9 × 15px remove button. The Tasks switch was 44px wide on a tablet but only 26px high. The selected Skills filter failed contrast in light mode. A targeted Gallery capture also measured 13px in Search apps.
+
+- Text size now uses Station's segmented control. At 320px, the browser selected 125%, reloaded, measured four separate labels at least 44px square with room for their text, then reset to 100%.
+- Each applied Monitoring filter is one button. The browser pressed the agent label at 390px and checked the event list recovered. Board creation, search, editing and deletion passed in both themes at 390px and 1440px, including the search text minimum on phones.
+- Tasks uses the touch minimum in both dimensions. The selected Skills filter uses the normal text color against its tinted background.
+- The 15-screen Gallery comparison against the stored references reported pixel changes on all 15. The more recent hosted sample already showed differences in the connection sheet, sidebar and Settings layout. The product checks reported 31 previously listed findings absent and eight remaining, all Skills label warnings. Those counts apply only to this sample before the last fixes. The review leaves the references and allowlist intact.
+
 ## Further product checks
 
 The following table separates the original survey from scenarios that need seeded work, a running provider or a particular device. Opening a route alone does not qualify its workflow.
@@ -50,10 +59,10 @@ The following table separates the original survey from scenarios that need seede
 | Home, Chats, history and inbox | Live empty states and sidebar, Gallery recovery captures | Preserve the selected Project and unsent text through reconnect, close and Back. Distinguish “no chats” from “couldn't load”. |
 | Agents, Customize, Engines, Providers, Tools and Knowledge | Live routes, setup and inventory states | Verify that each secondary action fires once without opening the stretched row link. Check the switches with touch and keyboard, including failure and retry. |
 | Project, Room, Tasks, files, Git and pull requests | Live empty Project, repaired Library and missing repository, plus Gallery review and repository access states | Follow a real task from a question through a review decision and return to the exact thread. Check that a missing repository offers one setup path. No live dispatch, terminal, commit or PR action was exercised. |
-| Apps, Boards, Skills and plugins | Live Discover and Skills, hosted inventory and overlay states | Check selected chip contrast in the light theme. Try a long skill name with a badge, import failure and retry. Check undo and plugin recovery after an interrupted edit. |
+| Apps, Boards, Skills and plugins | Live Discover and Skills, hosted inventory and overlay states | Verify the selected chip in custom themes. Try a long skill name with a badge, import failure and retry. Check undo and plugin recovery after an interrupted edit. |
 | Automations and Standing Agents | Live empty states and templates | Distinguish a preview from a scheduled run. Check timezone, cancel, pending save and a failed run with no duplicate job. Do not count opening a template as a run. |
 | Stations, devices, fleet, people, access and sharing | Live local management pages, Gallery pending, invalid, denied and decided requests | Verify the paired device label is clickable over the full row. Exercise consent, expiry and return with two principals. A local browser does not establish remote access, native pairing or physical-device behavior. |
-| Appearance, Profile and shortcuts | Live controls in both layouts | Measure the clickable labels of visually hidden radios separately from their input boxes. Inspect the custom accent, profile copy button and disabled shortcut names. Test keyboard focus, system theme and 125% text. |
+| Appearance, Profile and shortcuts | Live controls in both layouts | Verify the full hit area of visually hidden radios, including the extended targets on segmented controls. Inspect the custom accent, profile copy button and disabled shortcut names. Test keyboard focus, system theme and 125% text. |
 | Developer, logs, monitoring and usage | Live Logs and Monitoring, Gallery telemetry states | Test filtering a long record, pausing refresh and returning without losing position. |
 
 ## Keeping the next change small

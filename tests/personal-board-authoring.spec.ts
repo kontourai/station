@@ -900,7 +900,15 @@ for (const width of [390, 1440]) {
           animations: 'disabled',
         });
         await openLibrary();
-        await library.getByLabel('Search apps').fill(name);
+        const search = library.getByLabel('Search apps');
+        if (width === 390) {
+          expect(
+            await search.evaluate((el) =>
+              parseFloat(getComputedStyle(el).fontSize),
+            ),
+          ).toBeGreaterThanOrEqual(16);
+        }
+        await search.fill(name);
         let launch = library.getByRole('button', {
           name: `${name} Personal Board Release decisions and useful links.`,
           exact: true,
@@ -954,7 +962,7 @@ for (const width of [390, 1440]) {
           .getByLabel('Board name', { exact: true })
           .fill('Unsaved release desk');
         await openLibrary();
-        await library.getByLabel('Search apps').fill(name);
+        await search.fill(name);
         await expect(
           library.getByRole('button', {
             name: `${name} Personal Board Release watch, ready to open.`,
