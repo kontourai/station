@@ -1,0 +1,65 @@
+{
+  "revision": "2c6494603fa3bc413c5167b433c04903e469a4e5",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Verified the statics job still runs ci:fast with readiness and the aggregate still requires planned shard receipts. The Windows classifier leaves the merge candidate floor intact.","inputs":[".veritas/README.md",".github/workflows/ci.yml",".github/workflows/windows-pr-verification.yml"]},
+
+    {"path":"AGENTS.md","note":"Checked the draft, conflict, removal and auto-merge advice against the landing guide and the queue checks. Kept the governance block intact.","inputs":["AGENTS.md"]},
+
+    {"path":"CLAUDE.md","note":"Verified the root import still supplies the shared landing instructions and governance block.","inputs":["CLAUDE.md","AGENTS.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the development guide references. The new PR feedback changes CI routing only and does not move product module boundaries.","inputs":["docs/architecture/module-map.md","docs/guides/development.md"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the testing guide reference. Hosted PR feedback does not change Station operations, ownership or deployment procedures.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"The development guide change concerns PR checks. The process lifecycle, instance isolation and supervisor decisions it references are unchanged.","inputs":["docs/design/process-supervisor.md","docs/guides/development.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the code-health, receipt and push-hook claims against the PR and queue jobs. The static gate and required receipt checks remain in place, and Windows still runs on merge groups.","inputs":["docs/guides/code-quality.md",".github/workflows/ci.yml",".github/workflows/windows-pr-verification.yml","AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the workflow changes for delegation authority. They do not change claims, delegated execution or delivery checks.","inputs":["docs/guides/delegation-attempt-claims.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the classifier scopes, workflow shell gate and source admission. Dependency review, CodeQL ownership, trusted status publication and token permissions remain unchanged.","inputs":["docs/guides/dependency-security.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs","scripts/classify-ci-change.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Traced the bundle report through its two production builds and the first-paint probe. Checked the exact queue comparison, conflict check and removal response against the workflows.","inputs":["docs/guides/development.md",".github/workflows/ci.yml",".github/workflows/windows-pr-verification.yml"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the transfer gate and smoke callers. No transfer budget, baseline or controller behavior changed.","inputs":["docs/guides/home-transfer-controller.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Checked runner assignments and permissions. PR feedback still uses ephemeral hosted runners and does not widen the private runner boundary.","inputs":["docs/guides/private-runner-partition.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Reviewed the policy and CI changes for product law effects. The new routing does not change registration, plan ownership or the statics proof.","inputs":["docs/guides/product-law-authoring.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Reviewed the added workflow shell commands. The release ring checks, authority and rollout rules stay the same.","inputs":["docs/guides/release-rings.md","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/releasing.md","note":"Checked PR versus queue browser checks, qualification and dequeue handling against ci.yml. The source gate on viable queue candidates and Nightly stays intact.","inputs":["docs/guides/releasing.md",".github/workflows/ci.yml","scripts/__tests__/actionlint-gate.test.ts","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"The workflow and command changes leave the repository layout and output locations unchanged.","inputs":["docs/guides/repository-layout.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Compared workflow routing, Gallery selection and its full fallback, queue failure checks, receipt requirements and Windows classification with their scripts and tests. Hosted timing remains to be measured.","inputs":["docs/guides/testing.md",".github/workflows/ci.yml",".github/workflows/gallery-pr-check.yml",".github/workflows/windows-pr-verification.yml","docs/guides/development.md","scripts/__tests__/ci-workflow-contract.test.ts","scripts/actionlint-gate.mjs","scripts/ci-workflow-governance.mjs"]},
+
+    {"path":"docs/guides/theming.md","note":"The UI instructions concern measuring startup costs before landing. They do not change theme rendering, persistence or the startup theme contract.","inputs":["docs/guides/theming.md","src-ui/AGENTS.md"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the CI steps for changes to authority or credentials. No board permissions, isolation boundaries or token scopes changed.","inputs":["docs/guides/work-board-security.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Verified the pinned setup, package manager and workspace commands remain in use. The conditional execution only changes when feedback runs.","inputs":["docs/guides/workspace-packages.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the UI guidance. Preflight advice preserves the rendering, state and interaction patterns and the queue budget.","inputs":["docs/patterns/frontend.md","src-ui/AGENTS.md"]},
+
+    {"path":"docs/reference/interactive-workspace-performance.md","note":"Confirmed the synthetic performance smoke remains inside statics before the new queue check. Reference device measurement is unchanged.","inputs":["docs/reference/interactive-workspace-performance.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"The new classifier scopes are for PR feedback only. Direct push classification and exact-source receipt validation remain unchanged.","inputs":["docs/reference/verification-receipts.md","scripts/classify-ci-change.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Traced the PR-only decision through the protected classifier and the statics step. Verified that the queue still requires smoke for viable candidates and malformed input defaults to execution.","inputs":["docs/testing/browser-smoke.md",".github/workflows/ci.yml"]},
+
+    {"path":"packages/shared/README.md","note":"Checked the development guide reference. The queue workflow changes do not alter package setup, exports or contracts.","inputs":["packages/shared/README.md","docs/guides/development.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the referenced verification guidance. Focused tests, heavy check admission, gates and fixture classification remain applicable.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked the testing and development references for server authors. No server resource, transport or ownership rule changes.","inputs":["src-server/AGENTS.md","docs/guides/development.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked that the report distinguishes startup requests and normalized bytes from entry bundle size, with the existing owner approval path.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/CLAUDE.md","note":"Verified the paired UI instruction import still routes contributors to the updated startup guidance.","inputs":["src-ui/CLAUDE.md","src-ui/AGENTS.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed the testing guide references. Focused proof, fixture isolation and browser ownership still apply when a PR defers duplicate work.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}
