@@ -1,0 +1,25 @@
+{
+  "revision": "db91c6dd091c0f33b553c891248074d6a6098e2f",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the chat header entry, verified reader identity, first-new prompt and reply jumps, and earlier-history escape against ChatMessageList and the keyboard journey. Recorded the lifetime of the local marker and the loaded-turn limit.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked Files against the session checkpoint list, renamed paths and explicit patch revision mark. Only the selected patch is fetched. The mark changes no Station state, approval, or working tree, and an unavailable read cannot replace a stored revision.","inputs":["docs/user/workspace-checkpoints.md"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the Chat workspace preview row against navigation availability, per-window positions and local patch review. Both previews retain their existing defaults and independent disabled behavior.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Checked the composer navigation, placement and UI bridge claims. The additional scoped reply destination shares the same anchored virtualizer and keeps the existing rail, status, approval review and UI block submission paths. Disabled turn navigation remains as documented.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the composer navigation, placement and UI bridge claims. The additional scoped reply destination shares the same anchored virtualizer and keeps the existing rail, status, approval review and UI block submission paths. Disabled turn navigation remains as documented.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the composer navigation, placement and UI bridge claims. The additional scoped reply destination shares the same anchored virtualizer and keeps the existing rail, status, approval review and UI block submission paths. Disabled turn navigation remains as documented.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the existing indexed turn directory and the SDK integration and plugin boundaries. Files uses authenticated, authority-scoped checkpoint reads. Turn paging retains the existing cursor, count and cancellation contracts, with no new public SDK or plugin entry point.","inputs":["src-ui/src/components/chat/TranscriptTurnBrowser.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the existing indexed turn directory and the SDK integration and plugin boundaries. Files uses authenticated, authority-scoped checkpoint reads. Turn paging retains the existing cursor, count and cancellation contracts, with no new public SDK or plugin entry point.","inputs":["src-ui/src/components/chat/TranscriptTurnBrowser.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the preview owner, activation instructions, agent efficiency and UX campaign against the edited catalog row. Chat workspace and Parallel worktree changes retain the same opt-in locations, grant no authority and have no new model activity.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the preview owner, activation instructions, agent efficiency and UX campaign against the edited catalog row. Chat workspace and Parallel worktree changes retain the same opt-in locations, grant no authority and have no new model activity.","inputs":["docs/user/settings.md"]}
+  ]
+}
