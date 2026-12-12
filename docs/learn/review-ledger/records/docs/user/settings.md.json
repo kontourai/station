@@ -196,7 +196,13 @@
 
     "src-ui/src/views/account/guest-task-presence.ts",
 
-    "config/feature-previews/shared-task-presence.json"
+    "config/feature-previews/shared-task-presence.json",
+
+    "src-ui/src/views/account/GuestAnswerReview.tsx",
+
+    "src-server/routes/orchestration/task-room-shared-http.ts",
+
+    "src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"
   ],
 
   "checks": [
