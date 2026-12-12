@@ -363,7 +363,7 @@ test('the visible search label and its shortcut match the accessible name', asyn
     const page = await context.newPage();
     shortcut.display = 'Ctrl+K';
     await page.setContent(
-      `<!doctype html><html data-theme="light"><head><style>${css}</style></head><body>${headerMarkup(PANE)}</body></html>`,
+      `<!doctype html><html data-theme="light"><head><style>${css}</style></head><body>${await headerMarkup(PANE)}</body></html>`,
     );
     const entry = page.getByRole('button', {
       name: 'Search or run a command Ctrl+K',

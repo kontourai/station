@@ -45,13 +45,10 @@ export function CommandPaletteEntry() {
     >
       <SearchGlyph />
       {!isMobile && (
-        <>
-          <span className="app-toolbar__palette-entry-label">{LABEL}</span>{' '}
-          {chord && (
-            <kbd className="app-toolbar__palette-entry-chord">{chord}</kbd>
-          )}
-        </>
+        <span className="app-toolbar__palette-entry-label">{LABEL}</span>
       )}
+      {chord && ' '}
+      {chord && <kbd className="app-toolbar__palette-entry-chord">{chord}</kbd>}
     </button>
   );
 }
