@@ -3245,6 +3245,8 @@ test('start setup names the known Agent when its model is not reported', () => {
   fireEvent.click(screen.getByTestId('run-setup-trigger'));
   const settings = within(screen.getByRole('dialog', { name: 'Run settings' }));
   expect(
-    settings.getByRole('button', { name: 'Agent & model: Claude' }).textContent,
+    settings.getByRole('button', {
+      name: 'Agent & model: Claude, Not reported',
+    }).textContent,
   ).toContain('Not reported');
 });

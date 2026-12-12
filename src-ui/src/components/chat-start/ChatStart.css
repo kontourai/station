@@ -159,6 +159,20 @@
   min-height: 0;
   overflow-y: auto;
 }
+.new-chat-draft__body
+  .chat-start__setup:has(> .chat-start__setup-agents:empty) {
+  flex-flow: row wrap;
+  align-items: center;
+  padding-block: var(--k-space-2);
+}
+.new-chat-draft__body .chat-start__setup-agents:empty {
+  display: none;
+}
+.new-chat-draft__body
+  .chat-start__setup:has(> .chat-start__setup-agents:empty)
+  > .chat-start__recent-heading {
+  flex: 1 1 auto;
+}
 .new-chat-modal > .start-composer {
   gap: clamp(var(--k-space-1), 2cqh, var(--k-space-3));
   padding-block-start: clamp(var(--k-space-2), 4cqh, var(--k-space-5));
