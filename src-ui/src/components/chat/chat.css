@@ -880,7 +880,7 @@
   > span {
   padding: var(--k-space-1) var(--k-space-2);
   border: var(--k-border-thin) solid var(--k-line-strong);
-  border-radius: var(--k-radius-pill, 999px);
+  border-radius: var(--radius-pill);
   background: var(--k-panel);
   font-size: var(--k-text-sm);
 }
