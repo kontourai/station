@@ -1,15 +1,23 @@
-import { randomBytes } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import type { PairedDevice } from '@kontourai/station-contracts';
 import { serializeSignedCookie } from 'better-call';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
+import { DevicePairingService } from '../../ssh/device-pairing-service.js';
+import { localAccountDirectory } from '../account-directory.js';
 import { DeploymentAuthenticationService } from '../deployment-authentication-service.js';
 import {
   createLocalAccountProvider,
   type LocalAccountEmail,
 } from '../local-account-provider.js';
+import {
+  captureSharedTaskStanding,
+  recoverSharedTaskStanding,
+} from '../shared-task-standing.js';
 
 const roots: string[] = [];
 const services: DeploymentAuthenticationService[] = [];
@@ -832,4 +840,257 @@ test('a direct account survives provider restart but a new login by the same per
   expect(successor.principal.id).toBe(original.principal.id);
   expect(successor.session.sessionId).not.toBe(original.session.sessionId);
   expect(await recover()).toBeUndefined();
+});
+
+const participation = ['orchestration:read', 'orchestration:operate'] as const;
+
+function localPairing(
+  h: Awaited<ReturnType<typeof harness>>,
+  options: {
+    localClientsOnly?: boolean;
+    capScope?: (device: PairedDevice) => string;
+  } = {},
+) {
+  const pairing = new DevicePairingService({
+    homeDir: h.stateDirectory,
+    environmentId: 'local-account-test',
+    ...options,
+  });
+  pairing.setAccountDirectory(
+    localAccountDirectory(h.service.describe().issuer, h.administration),
+  );
+  return pairing;
+}
+
+async function sharedTaskFixture() {
+  const h = await usernameHarness();
+  await mkdir(join(h.stateDirectory, 'security'), { mode: 0o700 });
+  const pairing = localPairing(h);
+  const login = await h.service.loginVirtualSession(
+    usernameLoginRequest('markeruser'),
+  );
+  if (login.kind !== 'authenticated') throw new Error('Missing local sign-in');
+  const { principal, session } = login;
+  const request = await localAccountCookieRequest(
+    h.provider,
+    h.stateDirectory,
+    session.sessionId,
+    h.secret,
+  );
+  expect((await h.service.authenticate(request)).kind).toBe('authenticated');
+  const clientInstanceId = randomUUID();
+  const pair = () => {
+    const offer = pairing.createOffer({
+      endpoint: origin,
+      scope: participation.join(' '),
+    });
+    const proof = {
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      clientInstanceId,
+    };
+    const pending = pairing.requestPairing({
+      ...proof,
+      deviceName: 'Member browser',
+      requesterPosition: 'unproven',
+      source: 'same-origin',
+      accountCandidate: {
+        issuer: h.service.describe().issuer,
+        subject: session.subject,
+        displayName: session.displayName,
+      },
+      accountCandidateSessionId: session.sessionId,
+      requireAccountBinding: true,
+    });
+    pairing.confirmRequest(
+      pending.requestId,
+      { kind: 'presented-credential' },
+      { kind: 'account', principalId: principal.id },
+      { matchNumber: pending.matchNumber, mayDeny: true },
+    );
+    return pairing.exchange({ ...proof, requestId: pending.requestId });
+  };
+  const paired = pair();
+  const stamp = (credential = paired.credential, deviceId = paired.device.id) =>
+    setRuntimeAuthenticatedRequestPrincipal(request, {
+      kind: 'credential',
+      authority: 'device-credential',
+      source: 'bearer',
+      credential,
+      deviceId,
+      deviceKind: 'device',
+    });
+  const owners = { accounts: h.service, pairing };
+  const capture = () => captureSharedTaskStanding(owners, request);
+  expect(capture()).toBeUndefined();
+  stamp();
+  const captured = capture();
+  if (!captured) throw new Error('Missing approved Device and session');
+  expect(captured.current()).toBe(true);
+  return {
+    h,
+    owners,
+    pairing,
+    paired,
+    stamp,
+    pair,
+    captured,
+    request,
+    session,
+    capture,
+  };
+}
+
+test('only the original direct session and approved Device survive reopening both stores', async () => {
+  const { h, paired, captured, session, request } = await sharedTaskFixture();
+  const serialized = JSON.stringify(captured.reference);
+  expect(serialized).not.toContain(paired.credential);
+  expect(serialized).not.toContain(session.subject);
+  const record = JSON.parse(serialized);
+  await h.service.close();
+  const reopened = await harness('username-password', h.stateDirectory);
+  const owners = {
+    accounts: reopened.service,
+    pairing: localPairing(reopened),
+  };
+  const recover = (value: unknown = record) =>
+    recoverSharedTaskStanding(owners, value, request.signal);
+  const restored = await recover();
+  expect(restored?.current()).toBe(true);
+  expect(restored?.principalId).toBe(captured.principalId);
+  for (const change of [
+    { environmentId: 'another-station' },
+    { approvalId: randomUUID() },
+    { grantId: randomUUID() },
+    { approvedAt: record.device.approvedAt + 1 },
+    { credential: paired.credential },
+  ])
+    expect(
+      await recover({ ...record, device: { ...record.device, ...change } }),
+    ).toBeUndefined();
+  expect(
+    await recoverSharedTaskStanding(
+      {
+        ...owners,
+        pairing: localPairing(reopened, { localClientsOnly: true }),
+      },
+      record,
+      request.signal,
+    ),
+  ).toBeUndefined();
+  await reopened.service.revokeSessionReference(
+    session.sessionId,
+    request.signal,
+  );
+  expect(restored?.current()).toBe(false);
+  expect(await recover()).toBeUndefined();
+});
+
+test.each(participation)(
+  'narrowing to %s and restoring both scopes cannot revive old work',
+  async (remaining) => {
+    const { h, paired, pairing, captured, request, capture } =
+      await sharedTaskFixture();
+    const { id } = paired.device;
+    const approval = { kind: 'presented-credential' } as const;
+    expect(pairing.identifyDevice(paired.credential)).not.toHaveProperty(
+      'sharedTaskGrantId',
+    );
+    pairing.setDeviceScope(id, participation, approval);
+    expect(captured.current()).toBe(true);
+    pairing.setDeviceScope(id, [remaining], approval);
+    expect(captured.current()).toBe(false);
+    expect(capture()).toBeUndefined();
+    pairing.setDeviceScope(id, participation, approval);
+    expect(captured.current()).toBe(false);
+    const fresh = capture();
+    if (!fresh) throw new Error('Restored grant cannot start fresh work');
+    expect(fresh.reference.device.grantId).not.toBe(
+      captured.reference.device.grantId,
+    );
+    const owners = { accounts: h.service, pairing: localPairing(h) };
+    expect(
+      await recoverSharedTaskStanding(
+        owners,
+        captured.reference,
+        request.signal,
+      ),
+    ).toBeUndefined();
+    expect(
+      (
+        await recoverSharedTaskStanding(owners, fresh.reference, request.signal)
+      )?.current(),
+    ).toBe(true);
+  },
+);
+
+test('a replacement browser for the same account and client cannot adopt an earlier approval', async () => {
+  const { pair, paired, pairing, captured, owners, stamp, capture, request } =
+    await sharedTaskFixture();
+  const replacement = pair();
+  expect(replacement.replacement).toBe('superseded');
+  expect(replacement.device.id).not.toBe(paired.device.id);
+  expect(captured.current()).toBe(false);
+  stamp(replacement.credential, replacement.device.id);
+  const fresh = capture();
+  expect(fresh?.current()).toBe(true);
+  expect(
+    await recoverSharedTaskStanding(owners, captured.reference, request.signal),
+  ).toBeUndefined();
+  pairing.revokeDevice(replacement.device.id, 'operator-credential');
+  expect(fresh?.current()).toBe(false);
+  expect(capture()).toBeUndefined();
+});
+
+test('rejects an alias, personal token, mismatched principal, group cap or missing account directory', async () => {
+  const { paired, pairing, captured, stamp, capture, h, session } =
+    await sharedTaskFixture();
+  const { device, credential } = paired;
+  const alias = pairing.issueRelayCredentialAlias(credential, device.id);
+  expect(pairing.identifyDevice(alias.credential)?.id).toBe(device.id);
+  stamp(alias.credential);
+  expect(capture()).toBeUndefined();
+  const token = await pairing.mintPersonalToken({
+    name: 'Member script',
+    binding: device.principalBinding!,
+    ownerPrincipalId: captured.principalId,
+    scope: participation.join(' '),
+    expiresAt: null,
+  });
+  expect(pairing.identifyDevice(token.secret)?.credentialKind).toBe(
+    'personal-token',
+  );
+  stamp(token.secret, token.token.id);
+  expect(capture()).toBeUndefined();
+  stamp(credential, randomUUID());
+  expect(capture()).toBeUndefined();
+  expect(
+    pairing.captureSharedTaskDevice(credential, device.id, {
+      ...captured.reference.session,
+      principalId: 'another-account',
+    }),
+  ).toBeUndefined();
+  const capped = localPairing(h, { capScope: () => 'orchestration:read' });
+  expect(
+    capped.captureSharedTaskDevice(
+      credential,
+      device.id,
+      captured.reference.session,
+    ),
+  ).toBeUndefined();
+  stamp();
+  expect(capture()?.current()).toBe(true);
+  pairing.setAccountDirectory(undefined);
+  expect(capture()).toBeUndefined();
+  pairing.setAccountDirectory(
+    localAccountDirectory(h.service.describe().issuer, h.administration),
+  );
+  h.administration.setDisabled(session.subject, true);
+  h.administration.setDisabled(session.subject, false);
+  expect(
+    pairing.sharedTaskDeviceCurrent(
+      captured.reference.device,
+      captured.reference.session,
+    ),
+  ).toBe(false);
 });

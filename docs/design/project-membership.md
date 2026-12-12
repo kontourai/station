@@ -221,13 +221,29 @@ the live provider. A new login by the same person cannot replace the original.
 Browser and native application continuations have another revocable grant
 that this reference cannot verify. Both remain unsupported for shared work.
 
-The [configuration tests](../../src-server/services/projects/__tests__/task-room-shared-agent.test.ts)
-exercise a session revoked during the Agent read. The
-[local provider tests](../../src-server/services/identity/__tests__/local-account-provider.test.ts)
-reopen the account database and recheck the reference. No shared request
-route stores the reference or calls this check. Execution still needs the
-original Device grant, durable configuration checks, a verified model and
-confinement at dispatch.
+The private [standing check](../../src-server/services/identity/shared-task-standing.ts)
+pairs that session with the approved Device on the same request. Both
+must name the same local account. The [pairing service](../../src-server/services/ssh/device-pairing-service.ts)
+checks account status and effective Device access again on recovery.
+
+| What changed | Can earlier work continue past this check? |
+| --- | --- |
+| Restart with the original session and Device | Yes, while both remain current |
+| New sign-in or replacement Device | No |
+| Removed and restored `orchestration:read` or `orchestration:operate` | No. Removing either retires the original grant ID |
+| Personal token, relay alias or missing account directory | No |
+
+The first capture stores a random grant ID in the private
+[Device record](../../src-server/services/ssh/paired-device-record.ts).
+Ordinary pairing writes no such ID. The reference contains no bearer
+credential and grants no Project or model access.
+
+The [local provider tests](../../src-server/services/identity/__tests__/local-account-provider.test.ts)
+reopen both stores and check the original approval. The
+[configuration tests](../../src-server/services/projects/__tests__/task-room-shared-agent.test.ts)
+exercise a session revoked during the Agent read. No shared request route
+stores this reference or dispatches work. Execution still needs durable
+configuration checks, a verified model and confinement at dispatch.
 
 Private Sessions remain private by default. New Project work must explicitly
 record whether it is Project-shared. Sharing existing work requires a review
