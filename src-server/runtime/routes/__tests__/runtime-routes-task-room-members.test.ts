@@ -1753,7 +1753,7 @@ test('two paired contributors publish and refine an approved agent answer throug
     reference: first,
     markdown: 'Friday at 10.',
   });
-  expect(sent).toHaveLength(2);
+  expect(sent).toHaveLength(3);
 }, 60000);
 
 test('shared Task presence starts hidden, requires each guest’s consent and drops revoked people immediately', async () => {

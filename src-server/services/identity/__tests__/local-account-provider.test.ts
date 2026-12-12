@@ -33,6 +33,7 @@ import { ProjectTaskRoomRuntime } from '../../orchestration/project-task-room-ru
 import { sharedRoomAnswerIdentity } from '../../orchestration/shared-room-answer-identity.js';
 import { ProjectMembershipStore } from '../../projects/project-membership-store.js';
 import { ProjectSharedTaskStore } from '../../projects/project-shared-task-store.js';
+import { TaskReviewModule } from '../../projects/task-review-module.js';
 import { createTaskRoomContext } from '../../projects/task-room-context.js';
 import {
   recoverSharedAgentApproval,
@@ -2119,7 +2120,20 @@ test('two approved accounts refine a published answer without adopting the other
   onTestFinished(() => {
     vi.unstubAllGlobals();
   });
+  const unexpected = (): never => {
+    throw Error('Unexpected private review source');
+  };
+  const reviews = new TaskReviewModule({
+    store: events.taskReviewStore(),
+    logger: { warn: unexpected },
+    memory: { readSummary: unexpected },
+    outputs: { list: unexpected, read: unexpected, readContent: unexpected },
+    readPlan: unexpected,
+    freezePlan: unexpected,
+    readAnswers: unexpected,
+  });
   const sources = {
+    review: { module: reviews, current: () => true },
     ...f,
     work: new TaskRoomWorkModule(f.file),
     enabled: () => true,
@@ -2129,14 +2143,17 @@ test('two approved accounts refine a published answer without adopting the other
     resultAuthority: sharedPublicationReader(events, room),
   };
   const store = events.threadInboxStore();
-  const inbox = createSharedTaskInbox({
-    ...sources,
-    signal: new AbortController().signal,
-    store,
-    roomProjectId: () => project.slug,
-    publish: room.publishSharedAnswer.bind(room),
-    nudge: vi.fn(),
-  });
+  const restoreInbox = () =>
+    createSharedTaskInbox({
+      ...sources,
+      work: new TaskRoomWorkModule(f.file),
+      signal: new AbortController().signal,
+      store,
+      roomProjectId: () => project.slug,
+      publish: room.publishSharedAnswer.bind(room),
+      nudge: vi.fn(),
+    });
+  const inbox = restoreInbox();
   const open = (request: Request) =>
     sharedTaskRequester(
       { ...sources, bridge: inbox.bridge },
@@ -2234,6 +2251,80 @@ test('two approved accounts refine a published answer without adopting the other
   expect(await b.result(revised)).toEqual(await a.result(revised));
   expect(a.list()?.records.map((r) => r.requesterId)).toEqual([guest.id]);
   expect(b.list()?.records.map((r) => r.requesterId)).toEqual([other.id]);
+  const access = {
+    actorId: guest.id,
+    shareId,
+    reference: original,
+    current: a.current,
+    read: () => a.result(original),
+  };
+  const body = 'Include Denver time.';
+  const { threadId } = await reviews.createSharedAnswer(access, {
+    operationId: 'zone',
+    anchor: { kind: 'whole' },
+    body,
+  });
+  const ask = (operationId: string) =>
+    ({
+      ...input,
+      operationId,
+      expectedActorId: other.id,
+      prompt: 'Address this comment.',
+      target: { kind: 'thread', thread: first.record.thread },
+      context: { ...input.context, results: [original] },
+      review: [{ threadId, ordinal: 1, body }],
+    }) as const;
+  const waiting = await b.submit(ask('withdraw-feedback'));
+  if (!waiting) throw Error('Missing selected feedback request');
+  expect(JSON.stringify(store.listOpen())).not.toContain(body);
+  expect(
+    await b.withdraw('withdraw-feedback', {
+      version: input.version,
+      ...task,
+      expectedActorId: other.id,
+      operationId: 'withdraw-feedback',
+      inputDigest: waiting.record.inputDigest,
+    }),
+  ).toMatchObject({ record: { state: 'withdrawn' } });
+  await drive();
+  expect(send).toHaveBeenCalledTimes(2);
+  const stale = await b.submit(ask('resolved-in-queue'));
+  expect(stale?.record.state).toBe('waiting');
+  await reviews.appendSharedAnswer(access, threadId, {
+    kind: 'resolved',
+    operationId: 'resolve',
+    reason: 'Agreed offline.',
+  });
+  await drive();
+  expect(b.list()?.records.at(-1)?.state).toBe('refused');
+  expect(send).toHaveBeenCalledTimes(2);
+  await reviews.appendSharedAnswer(access, threadId, {
+    kind: 'reopened',
+    operationId: 'reopen',
+  });
+  const requested = ask('recovered-feedback');
+  expect((await b.submit(requested))?.replayed).toBe(false);
+  const recovered = restoreInbox();
+  expect(recovered.bridge()).toBe(true);
+  const [queued] = store.listOpen();
+  if (!queued) throw Error('Expected the restored review request');
+  expect(await recovered.drive(queued)).toBe('advanced');
+  expect(send).toHaveBeenCalledTimes(3);
+  expect(String(send.mock.calls[2]![1]?.body)).toContain(body);
+  expect(String(send.mock.calls[2]![1]?.body)).not.toContain('Agreed offline.');
+  expect((await open(second.request)?.submit(requested))?.replayed).toBe(true);
+  expect(restoreInbox().bridge()).toBe(true);
+  expect(store.listOpen()).toEqual([]);
+  const history = await reviews.readSharedAnswer(access);
+  expect(a.reviewedThreads(original, history)?.[0]?.agentReplies).toEqual([
+    {
+      reference: published(),
+      agentId: f.agentId,
+      requesterId: other.id,
+      ordinals: [1],
+    },
+  ]);
+  expect(send).toHaveBeenCalledTimes(3);
   const read = room.readSharedAnswer.bind(room);
   const held = barrier();
   publish.mockImplementationOnce(async (...args) => {
