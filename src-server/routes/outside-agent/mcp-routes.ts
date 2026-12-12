@@ -22,6 +22,7 @@ import {
   createOutsideActiveWorkReader,
   type OutsideActiveWorkDeps,
 } from '../../services/outside-agent/active-work.js';
+import type { OutsidePublicCatalog } from '../../services/outside-agent/catalog.js';
 import {
   createOutsideConversationSearchReader,
   type OutsideConversationSearchDeps,
@@ -99,6 +100,7 @@ export async function createOutsideAgentMcpServer(input: {
   store: OutsideAgentGrantStore;
   validateGrant(grant: Grant): boolean;
   projects: Pick<ProjectService, 'listProjects' | 'getProject'>;
+  publicCatalog?: OutsidePublicCatalog;
   layoutStorage?: Pick<IStorageAdapter, 'projectRevision' | 'listLayouts'>;
   activeWork?: OutsideActiveWorkDeps;
   conversationSearch?: OutsideConversationSearchDeps;
@@ -539,6 +541,7 @@ export async function createOutsideAgentMcpServer(input: {
               server: createOutsideMcpDispatch({
                 current: () => current(owned),
                 projects: input.projects,
+                publicCatalog: input.publicCatalog,
                 layoutStorage: input.layoutStorage,
                 listActiveWork,
                 searchConversations,
