@@ -2535,7 +2535,7 @@ describe('CommandPalette regrouped (navigation-22)', () => {
   test('the footer names Move, Open, Open beside and ">" for actions only', async () => {
     await renderCommandPalette();
     open();
-    const footer = screen.getByRole('list', { name: 'Palette keys' });
+    const footer = await screen.findByRole('list', { name: 'Palette keys' });
     expect(footer.textContent).toContain('↑↓ Move');
     expect(footer.textContent).toContain('Enter Open');
     expect(footer.textContent).toMatch(/(⌘|Ctrl\+)Enter Open beside/);
