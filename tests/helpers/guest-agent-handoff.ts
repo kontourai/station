@@ -297,6 +297,20 @@ export async function exerciseGuestAgentHandoff(input: {
     await expect(
       page.getByRole('region', { name: 'Published answer' }),
     ).toContainText(/Support confirmed/i);
+    const back = page.getByRole('button', {
+      name: 'Back to comments on answer 1',
+    });
+    await expect(back).toBeVisible();
+    await capture(`review-return-${author}.png`, page);
+    if (page === viewer) await back.tap();
+    else await back.press('Enter');
+    await expect(thread).toBeFocused();
+    await expect(thread).toContainText(
+      'Begin with the exact words Support confirmed.',
+    );
+    await expect(link).toBeVisible();
+    await expect(back).toHaveCount(0);
+    await link.click();
   }
   const revision = await inspect(guest, 2);
   expect(revision.text).toMatch(/^\s*Support confirmed/i);
