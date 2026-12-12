@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 
+import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { TURN_INTERRUPTED_MESSAGE } from '@kontourai/station-shared/runtime-event-projection';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
@@ -6265,9 +6266,10 @@ describe('useActiveChatTranscript — calls of the open turn', () => {
         },
       ],
     });
-    const session = {
+    const session: ChatSession = {
       ...baseSession,
       ...activeChatsStore.getSnapshot()[id],
+      agentSlug: agentId('codex'),
       id,
     };
     const view = renderHook(() =>
