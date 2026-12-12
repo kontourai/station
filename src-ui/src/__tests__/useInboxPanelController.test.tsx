@@ -722,7 +722,11 @@ for (const layout of ['desktop', 'mobile'] as const) {
       ).toBeNull();
       await user.clear(screen.getByRole('searchbox'));
       await user.type(screen.getByRole('searchbox'), 'missing');
-      expect(screen.getByRole('button', { name: 'Clear search' })).toBeTruthy();
+      expect(
+        screen.getByRole('button', {
+          name: layout === 'desktop' ? 'Clear search' : 'Clear filter',
+        }),
+      ).toBeTruthy();
       expect(
         screen.queryByRole('button', {
           name: /^First selection\b/,
