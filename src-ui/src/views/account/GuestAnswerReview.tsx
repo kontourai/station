@@ -106,10 +106,10 @@ function selectedQuote(
 }
 
 const labels = {
-  comment: ['Comment on this answer', 'Post comment'],
-  reply: ['Reply to this thread', 'Post reply'],
-  resolved: ['Resolution reason', 'Resolve thread'],
-  reopened: ['Reason for reopening (optional)', 'Reopen thread'],
+  comment: ['Comment on this answer', 'Post'],
+  reply: ['Reply to this thread', 'Post'],
+  resolved: ['Resolution reason', 'Resolve'],
+  reopened: ['Reason for reopening (optional)', 'Reopen'],
 } as const;
 
 export function GuestAnswerReview({
@@ -271,10 +271,15 @@ export function GuestAnswerReview({
         </p>
       )}
       {stale && <p role="status">This thread changed. Check its status.</p>}
-      <div className="guest-agent__row">
+      <div className="guest-agent__row guest-agent__actions">
+        {(!newThread || count || target.quote || uncertain) && (
+          <Button variant="ghost" disabled={busy} onClick={cancel}>
+            {uncertain ? 'Start fresh' : 'Cancel'}
+          </Button>
+        )}
         {!uncertain && !stale && (
           <Button
-            variant="secondary"
+            variant="primary"
             pending={busy}
             disabled={disabled}
             onClick={() => void post()}
@@ -282,17 +287,12 @@ export function GuestAnswerReview({
             {action}
           </Button>
         )}
-        {(!newThread || count || target.quote || uncertain) && (
-          <Button variant="ghost" disabled={busy} onClick={cancel}>
-            {uncertain ? 'Start fresh' : 'Cancel'}
-          </Button>
-        )}
       </div>
     </div>
   );
   return (
     <>
-      <div className="guest-agent__row">
+      <div className="guest-agent__row guest-agent__actions">
         {(threads || retry) && (
           <Button
             variant="ghost"
@@ -317,7 +317,7 @@ export function GuestAnswerReview({
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => start({ kind: 'comment', quote: selection })}
           >
-            Quote selection
+            Quote
           </Button>
         )}
         {!(selection && threads) && children}
@@ -344,7 +344,7 @@ export function GuestAnswerReview({
           ))}
           {composing && !current && composer}
           {!!count && (
-            <div className="guest-agent__row">
+            <div className="guest-agent__row guest-agent__actions">
               {!composing && (
                 <Button
                   ref={add}
@@ -361,7 +361,7 @@ export function GuestAnswerReview({
                   disabled={busy || agent.locked}
                   onClick={() => setChoosing(true)}
                 >
-                  <SparkleGlyph /> Choose comments
+                  <SparkleGlyph /> Select feedback
                 </Button>
               )}
             </div>
@@ -459,7 +459,7 @@ function Thread({
         );
       })}
       {children ?? (
-        <div className="guest-agent__row">
+        <div className="guest-agent__row guest-agent__actions">
           {state === 'open' ? (
             <>
               <Button

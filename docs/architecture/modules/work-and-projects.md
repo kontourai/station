@@ -553,7 +553,8 @@ covers lost authority between response headers and body.
 
 [Selected feedback](../../design/task-room-agent-requests.md#send-selected-comments)
 uses the shared Agent request journal. `TaskReviewModule.sharedCommentsStillOpen`
-checks the stored events synchronously during dispatch and publication.
+checks the stored events synchronously until dispatch. Resolving a thread
+after dispatch leaves the reply eligible for publication.
 On a review read, [`reviewedThreads`](../../../src-server/services/projects/task-room-shared-service.ts)
 joins published requests to the exact source answer and selected threads.
 It derives `agentReplies` without appending a human event, resolving the

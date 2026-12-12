@@ -10,7 +10,7 @@
 }
 .guest-agent__mode .segmented__option,
 .guest-agent__row > .button,
-.guest-agent :is(.button, select, summary) {
+.guest-agent :is(.button:not(.room-composer__send), select, summary) {
   min-block-size: 44px;
 }
 .guest-agent:not([hidden]) {
@@ -51,7 +51,7 @@ fieldset.guest-agent__row {
   background: var(--st-sunken);
   border-radius: var(--st-radius-control);
 }
-.guest-agent textarea {
+.guest-review__editor textarea {
   box-sizing: border-box;
   resize: vertical;
   inline-size: 100%;
@@ -63,7 +63,13 @@ fieldset.guest-agent__row {
   font: inherit;
 }
 .guest-agent > .button {
-  justify-self: start;
+  justify-self: end;
+}
+.guest-agent__actions {
+  justify-content: flex-end;
+}
+.guest-agent__actions > [role="status"] {
+  margin-inline-end: auto;
 }
 
 .guest-agent__row .button[aria-pressed="true"] {
@@ -131,7 +137,11 @@ fieldset.guest-agent__row {
   padding-inline: var(--k-space-2);
   background: var(--st-sunken);
   border-radius: var(--st-radius-control);
-  justify-content: space-between;
+  justify-content: flex-end;
+}
+.guest-review__publication > span {
+  margin-inline-end: auto;
+  padding-block: var(--k-space-2);
 }
 .guest-review__publication svg {
   vertical-align: middle;
@@ -146,7 +156,8 @@ fieldset.guest-agent__row {
   overflow-wrap: anywhere;
 }
 .guest-review-selection__group {
-  gap: 0;
+  gap: var(--k-space-1);
+  padding-block: var(--k-space-2);
   border-block-start: 1px solid var(--st-line);
 }
 .guest-review-selection .cb,
@@ -158,6 +169,13 @@ fieldset.guest-agent__row {
 .guest-review-selection .cb__label > span {
   display: block;
   white-space: pre-wrap;
+}
+.guest-review-selection details[open] {
+  display: grid;
+  gap: var(--k-space-2);
+}
+.guest-review-selection details pre + pre {
+  margin-block-start: var(--k-space-2);
 }
 .guest-review-selection pre,
 .guest-review-selection blockquote {

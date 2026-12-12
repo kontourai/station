@@ -50,9 +50,9 @@ requires both previews and Project execute permission on a participating browser
 | --- | --- |
 | **Reply** in discussion | A human message in the shared Task |
 | **Comments** on an answer | Threads on this publication and answer version only. The count includes resolved threads. |
-| **Quote selection** | A unique literal passage of the Markdown source, or the exact occurrence selected in **Plain text** |
-| **Refine this answer** | A new Agent request without comments |
-| **Choose comments** | Preview individual comments or replies from open threads on one answer. Only **Send comments to agent** submits the selection. |
+| **Quote** | A unique literal passage of the Markdown source, or the exact occurrence selected in **Plain text** |
+| **Refine** | A new Agent request without comments |
+| **Select feedback** | Preview individual comments or replies from open threads on one answer. Only **Send feedback** submits the selection. |
 | **View answer** | Open a published revision from its source thread. Each revision has its own review. |
 
 Changing threads or answers with an unsaved note requires a discard decision.
@@ -72,15 +72,17 @@ before a new reservation and again after placement. One mismatch blocks
 the whole set.
 
 The [model request](../../src-server/services/projects/task-room-shared-inference.ts)
-adds `selectedComments` to the usual Brief, selected answer, published history
-and new instructions. This field contains only numbered, JSON-quoted bodies
+includes the Brief, the selected answer once, new instructions and
+`selectedComments`. Earlier assistant messages stay out of this request.
+The comment field contains only numbered, JSON-quoted bodies
 in selection order. Author IDs, anchors, thread IDs, resolution reasons and
 unselected replies stay out of that field.
 
-Station rechecks the original authority, both previews, open state and exact
-selected events through dispatch and publication. A thread still resolved
-at placement prevents a provider call. After dispatch, resolution cannot
-recall the request. A lost grant can leave the outcome unconfirmed.
+Station checks open threads and exact events until the provider call starts.
+A resolution that prevents dispatch releases the request without an answer.
+A later resolution leaves the request in progress. Original access and both
+previews must remain valid through publication. A lost grant can leave the
+outcome unconfirmed.
 
 ### Private shared reservation
 

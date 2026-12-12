@@ -102,11 +102,14 @@ export function GuestPendingRequests({
     <>
       {requests.isError && (
         <Button variant="ghost" onClick={() => void requests.refetch()}>
-          Check earlier requests
+          Retry
         </Button>
       )}
       {rows.map((row, index) => (
-        <div key={row.operationId} className="guest-agent__row">
+        <div
+          key={row.operationId}
+          className="guest-agent__row guest-agent__actions"
+        >
           <strong>{row.agentId}</strong>
           <span>{row.modelId}</span>
           <StatusChip role="status">{labels[row.state]}</StatusChip>

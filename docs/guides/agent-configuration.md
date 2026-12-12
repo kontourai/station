@@ -46,11 +46,12 @@ instructions. Keep secrets out of them.
    the connection has a default model, choose that same tag explicitly.
 2. Open **Project settings → Agents → Shared Task agent → Set up**.
    Choose the connection and model, review the name and instructions,
-   then select **Create for contributors**. This leaves the default Agent
+   then select **Create agent**. This leaves the default Agent
    for personal work unchanged.
 3. Have a Contributor open the published Task on a participating browser
-   and choose **Ask agent**. Another authorized Contributor can choose
-   the numbered answer and **Refine this answer**. **Reply** stays a human message.
+   and choose **Ask agent**. Enter adds a line. Use the send arrow to submit.
+   Another authorized Contributor can choose
+   the numbered answer and **Refine**. **Reply** stays a human message.
 
 For [API setup](../reference/api.md#create-agent), include these fields
 alongside the Project slug, name and instructions in `prompt`. Substitute
@@ -95,22 +96,22 @@ As a Contributor, open **Ask agent** and choose a numbered answer.
 
 | To | Choose |
 | --- | --- |
-| Comment on the answer | **Comments** → write a note → **Post comment**. For another thread, choose **Add comment**. |
-| Quote a passage | Select text → **Quote selection** → write a note → **Post comment**. For repeated text, select the occurrence in **Plain text**. |
-| Respond to a teammate | **Reply** → write a response → **Post reply** |
-| Close or revisit a thread | **Resolve** → give a reason → **Resolve thread**, or **Reopen** → **Reopen thread** |
+| Comment on the answer | **Comments** → write a note → **Post**. For another thread, choose **Add comment**. |
+| Quote a passage | Select text → **Quote** → write a note → **Post**. For repeated text, select the occurrence in **Plain text**. |
+| Respond to a teammate | **Reply** → write a response → **Post** |
+| Close or revisit a thread | Choose **Resolve** and give a reason, or choose **Reopen**. Confirm the change. |
 
-Resolving a thread leaves the Task status unchanged. **Refine this answer**
+Resolving a thread leaves the Task status unchanged. **Refine**
 starts a request without comments. Any eligible Contributor can also send
 selected comments, including a teammate's, to the original Agent and model.
 
-1. Open **Comments → Choose comments**. Select up to eight notes or replies
+1. Open **Comments → Select feedback**. Select up to eight notes or replies
    from open threads on this answer.
-2. Choose **Preview request**. Check the selected text, Agent and model.
+2. Choose **Preview**. Check the selected text, Agent and model.
    Expand **Task brief and selected answer** to inspect the context.
-3. Write **Instructions for agent** and choose **Send comments to agent**.
+3. Write **Instructions for agent** and choose **Send feedback**.
    If the selection changed, choose again. For an unconfirmed send, use
-   **Check request**. You can withdraw while the request is waiting.
+   **Check status**. You can withdraw while the request is waiting.
 
 After publication, the source thread shows the Agent and whether you or a
 teammate requested the reply. Choose **View answer** to open it. The new

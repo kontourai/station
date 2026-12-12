@@ -121,7 +121,7 @@ export function GuestReviewSelection({
     <>
       <Dialog
         eyebrow={`${agent.agentId} · ${agent.modelId}`}
-        title={preview ? 'Review request' : 'Choose comments'}
+        title={preview ? 'Review request' : 'Select feedback'}
         closeLabel="Close comment selection"
         onClose={cancel}
         dismissible={!pending}
@@ -142,7 +142,7 @@ export function GuestReviewSelection({
                 disabled={!canSend}
                 onClick={() => void send()}
               >
-                Send comments to agent
+                Send feedback
               </Button>
             </>
           ) : (
@@ -155,7 +155,7 @@ export function GuestReviewSelection({
                 disabled={!selection || !valid}
                 onClick={() => setPreview(true)}
               >
-                Preview request
+                Preview
               </Button>
             </>
           )
@@ -186,7 +186,7 @@ export function GuestReviewSelection({
                 />
               </label>
               <span className="editor-hint">
-                The answer will be visible to contributors.
+                Contributors can see the answer.
               </span>
             </>
           ) : (

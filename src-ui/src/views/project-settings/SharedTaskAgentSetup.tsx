@@ -424,7 +424,7 @@ function SetupDialog({
               pendingLabel="Creating…"
               onClick={() => void save()}
             >
-              Create for contributors
+              Create agent
             </Button>
           </>
         }
