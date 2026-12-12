@@ -1,9 +1,10 @@
 # Delegation attempt claims
 
-Opt-in durable duplicate suppression for portable delegation creates. Only the
+Opt-in durable duplicate suppression for portable delegation creates. The
 receiver records the request claim and serves its lookup. The sender can report
-an unconfirmed outcome with the original attempt ID. A durable sender record,
-fencing, cancellation, and retention are tracked in [#485](https://github.com/kontourai/station/issues/485).
+an unconfirmed outcome with the original attempt ID and, with the preview
+enabled, track eligible requests. Fencing, cancellation and retention are
+tracked in [#485](https://github.com/kontourai/station/issues/485).
 
 All delegation creates require `clientTurnId`. The separate
 [CreateRequestClaims owner](../../src-server/services/orchestration/create-request-claims.ts)
@@ -79,6 +80,18 @@ The sender requires both `delegationAttemptClaims` and
 preview-managed request. Personal Stations advertise turn-specific results.
 An ordinary Task read can show a later turn. A
 recovered result watch stays open until it has the original accepted turn.
+
+### See remote work on the Task
+
+With Remote delegation recovery enabled, open the calling Task's **Overview**
+and expand an entry under **Remote delegations**. Station shows the runner,
+attempt ID and whether the start was confirmed. A confirmed start links the
+attempt to the runner's Task and turn IDs. The result, when retained, is the
+same bounded text Station prepared for delivery from that turn. An unconfirmed
+start can still have effects. This view reads the coordinator's own records
+and is available to the Station operator with access to the Task and its
+calling conversation. It shows up to 20 recent attempts from the Task's lead.
+The tracked portable requests use an unverified workspace revision.
 
 ## Lookup
 

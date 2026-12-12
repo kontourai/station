@@ -1,0 +1,7 @@
+{
+  "revision": "97e379f4bfa2f8c1c41ba1980521aa1b3b1c1744",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"The SDK barrel inventory now verifies the Task remote-delegations query is public through both export barrels. The documented usage is unchanged.","inputs":["packages/sdk/src/__tests__/publicBarrel.test.ts"]}
+  ]
+}

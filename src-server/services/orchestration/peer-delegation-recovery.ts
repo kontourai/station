@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { isPrincipalRef } from '@kontourai/station-contracts/principal';
+import type {
+  TaskRemoteDelegation,
+  TaskRemoteDelegations,
+} from '@kontourai/station-contracts/task-graph';
 import { CreateRequestConflictError } from './create-request-claims.js';
 import { DelegationAttemptCapacityError } from './delegation-attempt-claim-store.js';
 import type {
@@ -12,6 +16,9 @@ const MAX_ATTEMPTS = 1_024;
 const LOOKUP_INTERVAL_MS = 15_000;
 const MAX_LOOKUPS = 4;
 const LOOKUP_WINDOW_MS = 7 * 24 * 60 * 60 * 1_000;
+const ATTEMPTS_SHOWN = 20;
+const ATTEMPT_ARMED = 1;
+const ATTEMPT_REFUSED = 2;
 
 export interface PeerDispatchRequest {
   readonly actor: DelegationResultActor;
@@ -45,6 +52,42 @@ interface AttemptRow {
   environment_id: string;
   grant_binding: string;
   intent_digest: string;
+}
+
+interface AttemptViewRow {
+  attempt_id: string;
+  environment_id: string;
+  finished: number;
+  task_id: string | null;
+  turn_id: string | null;
+  outcome: string | null;
+  result: string | null;
+}
+
+function attemptEvidence(
+  row: AttemptViewRow,
+): TaskRemoteDelegation['evidence'] {
+  if (row.finished === ATTEMPT_REFUSED) return { state: 'refused' };
+  if (!row.task_id || !row.turn_id) return { state: 'unknown' };
+  const { outcome } = row;
+  const evidence: Extract<
+    TaskRemoteDelegation['evidence'],
+    { state: 'accepted' }
+  > = {
+    state: 'accepted',
+    taskId: row.task_id,
+    turnId: row.turn_id,
+  };
+  if (
+    row.result !== null &&
+    (outcome === 'completed' ||
+      outcome === 'aborted' ||
+      outcome === 'error' ||
+      outcome === 'exited' ||
+      outcome === 'interrupted')
+  )
+    evidence.result = { outcome, text: row.result };
+  return evidence;
 }
 
 function fromRow(row: AttemptRow): PeerDispatchAttempt {
@@ -106,8 +149,32 @@ export function createPeerDelegationAttemptStore(db: SqliteDatabase) {
     'UPDATE peer_delegation_attempts SET checked_at = ? WHERE attempt_id = ?',
   );
   const finish = db.prepare(
-    'UPDATE peer_delegation_attempts SET finished = 1 WHERE attempt_id = ?',
+    'UPDATE peer_delegation_attempts SET finished = ? WHERE attempt_id = ? AND finished = 0',
   );
+  const list = db.prepare(`
+    WITH recent AS (
+      SELECT attempt_id, environment_id, grant_binding, finished, created_at
+      FROM peer_delegation_attempts WHERE user_id = ? AND parent_id = ?
+      ORDER BY created_at DESC, attempt_id DESC LIMIT ?
+    )
+    SELECT a.attempt_id, a.environment_id, a.finished, owner.task_id,
+           owner.remote_initial_turn_id AS turn_id, result.outcome, result.text AS result
+    FROM recent a
+    LEFT JOIN delegation_result_owners owner
+      ON owner.remote_attempt_id = a.attempt_id
+      AND owner.remote_environment_id = a.environment_id
+      AND owner.remote_grant_binding = a.grant_binding
+      AND owner.owner_user_id = ? AND owner.parent_conversation_id = ?
+    LEFT JOIN delegation_result_deliveries result
+      ON result.rowid = (
+        SELECT d.rowid FROM delegation_result_deliveries d
+        WHERE d.child_conversation_id = owner.child_conversation_id
+          AND d.transition = 'settled'
+          AND (d.child_turn_id IS NULL OR d.child_turn_id = owner.remote_initial_turn_id)
+        ORDER BY d.created_at, d.transition_key LIMIT 1
+      )
+    ORDER BY a.created_at DESC, a.attempt_id DESC
+  `);
   const read = (request: PeerDispatchRequest) => {
     const row = find.get(
       request.actor.userId,
@@ -158,7 +225,28 @@ export function createPeerDelegationAttemptStore(db: SqliteDatabase) {
         pending.all(Date.now() - LOOKUP_WINDOW_MS, MAX_LOOKUPS) as AttemptRow[]
       ).map(fromRow),
     markChecked: (attemptId: string) => checked.run(Date.now(), attemptId),
-    finish: (attemptId: string) => finish.run(attemptId),
+    list(userId: string, parentConversationId: string): TaskRemoteDelegations {
+      const rows = list.all(
+        userId,
+        parentConversationId,
+        ATTEMPTS_SHOWN + 1,
+        userId,
+        parentConversationId,
+      ) as AttemptViewRow[];
+      return {
+        attempts: rows.slice(0, ATTEMPTS_SHOWN).map((row) => ({
+          attemptId: row.attempt_id,
+          environmentId: row.environment_id,
+          evidence: attemptEvidence(row),
+        })),
+        more: rows.length > ATTEMPTS_SHOWN,
+      };
+    },
+    finish: (attemptId: string, outcome: 'armed' | 'refused') =>
+      finish.run(
+        outcome === 'refused' ? ATTEMPT_REFUSED : ATTEMPT_ARMED,
+        attemptId,
+      ),
   };
 }
 
@@ -230,7 +318,7 @@ export class PeerDelegationRecovery {
         },
       });
       if (armed === 'armed' || armed === 'already-armed')
-        this.store.finish(attempt.attemptId);
+        this.store.finish(attempt.attemptId, 'armed');
     } catch (error) {
       this.ports.warn(error);
     }
@@ -256,7 +344,7 @@ export class PeerDelegationRecovery {
             return;
           if (reply.kind === 'accepted')
             this.confirm(attempt, reply.taskId, reply.turnId);
-          else this.store.finish(attempt.attemptId);
+          else this.store.finish(attempt.attemptId, 'refused');
         } catch (error) {
           this.ports.warn(error);
         }

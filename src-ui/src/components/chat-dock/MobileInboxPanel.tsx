@@ -56,7 +56,6 @@ function MobileInboxPanelImpl({
   onOpenHistory,
   agentsLoaded,
   authority,
-  taskQuestionsEnabled,
   status,
   onOpenSearchPalette,
   searchPaletteOpen,
@@ -89,7 +88,6 @@ function MobileInboxPanelImpl({
   /** station#1297: rehydrates a session with no live tab into the chat
    *  overlay — mirrors `useChatDockActions`' `openConversation`. */
   authority?: InboxPanelControllerOptions['authority'];
-  taskQuestionsEnabled?: boolean;
   status?: InboxPanelControllerOptions['status'];
   onOpenSearchPalette?: (trigger: HTMLElement) => void;
   searchPaletteOpen?: boolean;
@@ -154,7 +152,6 @@ function MobileInboxPanelImpl({
     items: tasks,
     open,
     authority,
-    taskQuestionsEnabled,
     status,
     panelRef,
     openChatSessionIds,

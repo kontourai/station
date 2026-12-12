@@ -27,7 +27,7 @@ allowBuilds:
   koffi@3.3.8: false
   libxmljs2@0.37.0: false
   node-pty@1.2.0-beta.18: true
-  protobufjs@7.6.5: false
+  protobufjs@7.6.6: false
   ssh2@1.17.0: false
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
