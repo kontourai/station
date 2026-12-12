@@ -1210,9 +1210,10 @@ they are not a total repository or organization capacity reservation.
 The reusable hosted workflow `.github/workflows/full-regression.yml` owns the
 exact-source full qualification receipt. Scheduled main qualification and tagged Stable RC/final
 use it, along with main pushes. Every canonical phase and the Android viewport
-suite must succeed, with bounded exact-source reuse. Pushes that change only
-the two deploy-ledger files are ignored. UI-only pushes qualify their own SHA,
-including the Android viewport job. Qualification completion triggers
+suite must succeed, with bounded exact-source reuse. Pushes limited to the
+generated deploy ledger and What's new page are ignored. UI-only pushes
+qualify their own SHA, including the Android viewport job. Qualification
+completion triggers
 Main: Qualification health, whose result is watched by Main: Health.
 A manual `workflow_dispatch` of `PR: CI` remains the explicit diagnostic escape hatch.
 

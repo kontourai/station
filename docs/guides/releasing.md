@@ -196,10 +196,10 @@ not full release qualification and does not replace RC/final receipts.
 [Main: Qualification](../../.github/workflows/main-qualification.yml) runs at
 each main push, minute 17 every six UTC hours, or by manual dispatch. It tests
 one exact workflow-event SHA from `main`, independently of platform publishing.
-A push that changes only `docs/reference/deploy-ledger.json` and `.md` (the
-release bot's ledger commits) starts no run, so it cannot displace a pending
-source run; that commit stays unqualified until a scheduled or manual run
-tests it. Tests read the ledger, so a pass on its parent is never reused for
+A push limited to the release bot's ledger commits
+(`docs/reference/deploy-ledger.json`, `.md`, and `docs/user/whats-new.md`)
+starts no run, so it cannot displace a pending source run; that commit stays
+unqualified until a scheduled or manual run tests it. Tests read the ledger, so a pass on its parent is never reused for
 it; only a recent test failure on the parent can stop a scheduled re-run (see
 below).
 Push runs qualify source only; scheduled/manual success also runs delivery
@@ -685,8 +685,9 @@ on a checkout of `main`, with a token allowed to push there.
 RC publication
 and Stable promotion are evidence-driven owner decisions, not automatic calendar releases.
 No public release is created merely by merging a normal PR. Package-version
-PR maintenance runs on main pushes except those changing only the generated
-`docs/reference/deploy-ledger.json` and `docs/reference/deploy-ledger.md` outputs.
+PR maintenance runs on main pushes except those limited to the generated
+`docs/reference/deploy-ledger.json`, `docs/reference/deploy-ledger.md`, and
+`docs/user/whats-new.md` outputs.
 Those receipt updates do not change the package release plan; regenerating the
 version PR would replace any review notes added to it. Its generated output
 needs none: `npm run version-packages` writes changelogs through
