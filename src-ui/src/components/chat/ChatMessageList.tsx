@@ -146,6 +146,15 @@ import { TranscriptToolRecordSource } from './useObservedRunningToolCalls';
 import { useTurnBrowserNavigation } from './useTurnBrowserNavigation';
 import { useTurnVisit } from './useTurnVisit';
 
+// Both surfaces belong to this reader. Place them in the dock's existing
+// controls and inspector slots so they keep its approval and event context.
+function placeReaderContent(
+  content: React.ReactNode,
+  target?: HTMLElement | null,
+) {
+  return target ? createPortal(content, target) : content;
+}
+
 const loadWork = () => import('./ChatWork');
 const loadTurnBrowser = () =>
   import('./TranscriptTurnBrowser').then((module) => ({
@@ -3470,7 +3479,7 @@ function ChatMessageListComponent({
               </div>
               {outlet &&
                 outlet.conversationId === activeSession.conversationId &&
-                createPortal(
+                placeReaderContent(
                   <LazyBoundary
                     key={JSON.stringify([
                       outlet.requestScope.apiBase,
@@ -3541,9 +3550,7 @@ function ChatMessageListComponent({
                 </span>
               )}
               {scrollControls &&
-                (scrollControlsTarget
-                  ? createPortal(scrollControls, scrollControlsTarget)
-                  : scrollControls)}
+                placeReaderContent(scrollControls, scrollControlsTarget)}
             </BrowserTurnActivityProvider>
           </TranscriptToolRecordSource.Provider>
         </UIBlockActionsContext.Provider>

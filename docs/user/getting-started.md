@@ -881,7 +881,7 @@ In **Work**, choose **Whole chat** or **Latest answer**. Select a produced
 file or pull request to inspect it or keep it in a Task. Choose **Before
 handoff** for earlier outputs. Open a file under **Changed files** to see
 its turns. Select a tool outcome or a message count to find the related
-turn. With only part of the history open, **≥** means at least that many
+turn. With only part of the history open, **4+** means at least four
 and a dash means none are visible yet.
 
 In **Work** or **Jump to a turn…**, choose **First new message** to return to the

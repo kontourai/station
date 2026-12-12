@@ -45,8 +45,8 @@ test.each([
       await file.waitFor();
       await button('Settings review.md').waitFor();
       expect(await panel.getByText(/Sources/).count()).toBe(0);
-      expect(await panel.getByText('Tool calls · ≥4').count()).toBe(1);
-      expect(await button('No result ≥1').count()).toBe(1);
+      expect(await panel.getByText('Tool calls · 4+').count()).toBe(1);
+      expect(await button('No result 1+').count()).toBe(1);
       expect(
         await panel.evaluate((node) => node.scrollWidth <= node.clientWidth),
       ).toBe(true);
@@ -109,9 +109,9 @@ test.each([
       await button('Keep file').waitFor();
       await panel.getByText('Before handoff 1').click();
       await button('Search notes.md').waitFor();
-      await button('No result ≥1').click();
+      await button('No result 1+').click();
       await button('List folders').waitFor();
-      await button('Failed ≥1').click();
+      await button('Failed 1+').click();
       await button('Run tests').waitFor();
       expect(await button('List folders').count()).toBe(0);
       await button('Latest answer').click();

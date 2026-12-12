@@ -497,7 +497,7 @@ function Activity({
     }
   }
   const count = (length: number) =>
-    work.partial ? (length ? `≥${length}` : '–') : String(length);
+    work.partial ? (length ? `${length}+` : '–') : String(length);
   const toggle = (key: Group) => select(selected === key ? undefined : key);
   const calls = outcomes.reduce((sum, [key]) => sum + rows[key].length, 0);
   return (

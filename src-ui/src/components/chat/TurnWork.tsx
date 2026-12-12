@@ -315,8 +315,8 @@ export function TurnFiles({
           {histories.length > 0 && (
             <>
               {' '}
-              · {partial || missing.length ? '≥' : ''}
-              {histories.length}
+              · {histories.length}
+              {partial || missing.length ? '+' : ''}
             </>
           )}
         </h3>

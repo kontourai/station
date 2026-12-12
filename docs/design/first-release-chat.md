@@ -133,7 +133,9 @@ checkpoint endpoint can report unavailable turns. Count only known changes
 and show the gap separately.
 
 Tool outcomes and activity counts use the loaded event window. A lower bound
-has **≥** and a dash means no loaded examples in incomplete history.
+uses **4+**, matching the inventory reader because Station’s bundled fonts
+lack the greater-than-or-equal sign. A dash means no loaded examples in
+incomplete history.
 GitHub items and declared outputs use the bounded inventory reader. Earlier
 executions' results open by handoff to
 avoid reading every execution just to open Work. Expand a produced item for
@@ -146,7 +148,7 @@ On a phone: A pushed screen with the same tabs.
 2. **A "Running now" row (Load test, a delegated task).** Live work comes first because it changes. _(layout; slice 4.7)_
 3. **"Produced" comes first: a pull request, a declared file, a created GitHub issue. Its ⋯ holds Inspect and Keep in Task.** This answers the agreed "what did it produce". Outputs and Work items are merged. _(layout; slice 4.7)_
 4. **"Changed files · 5" with A, M and R badges and a Review link.** It comes from each turn's changed files, with no line counts. The whole-chat union is new aggregation in the UI. Checkpoints marked unavailable need a backend check. _(new screen state, backend check first; slice 4.7)_
-5. **A "Tool calls · 63" status strip: succeeded, failed, cancelled, no result, each with icon, label and count.** Status colours are used for status only. Counts carry a "≥" prefix when only some pages are loaded. _(layout; slice 4.7)_
+5. **A "Tool calls · 63" status strip: succeeded, failed, cancelled, no result, each with icon, label and count.** Status colours are used for status only. Counts carry a "+" suffix when only some pages are loaded. _(layout; slice 4.7)_
 6. **Count chips for the remaining groups: Messages, Files sent, Approvals, Plans, Checks.** Each opens its list, so no row reading is needed. Sources is not shown for the whole chat, because it is a gap there. Resources moves to Usage. Attention, when present, becomes a notice above Produced. _(layout; slice 4.7)_
 
 ### `chat-08` Work tab, one answer (not assessed)
