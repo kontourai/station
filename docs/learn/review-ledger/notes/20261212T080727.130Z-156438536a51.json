@@ -1,0 +1,41 @@
+{
+  "revision": "34c596fc41d4d75a7aeccf58749f6aa9369df74b",
+
+  "notes": [
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed the toolbar breadcrumb after deferring its route component. The current location label stays visible while loading and after a module failure. The toolbar uses an accessible reload button for recovery. Route labels, project layout navigation, and the settings entry points use the existing breadcrumb behavior after loading.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the toolbar breadcrumb after deferring its route component. The current location label stays visible while loading and after a module failure. The toolbar uses an accessible reload button for recovery. Route labels, project layout navigation, and the settings entry points use the existing breadcrumb behavior after loading.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Reviewed the toolbar breadcrumb after deferring its route component. The current location label stays visible while loading and after a module failure. The toolbar uses an accessible reload button for recovery. Route labels, project layout navigation, and the settings entry points use the existing breadcrumb behavior after loading.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the toolbar breadcrumb after deferring its route component. The current location label stays visible while loading and after a module failure. The toolbar uses an accessible reload button for recovery. Route labels, project layout navigation, and the settings entry points use the existing breadcrumb behavior after loading.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Reviewed the toolbar breadcrumb after deferring its route component. The current location label stays visible while loading and after a module failure. The toolbar uses an accessible reload button for recovery. Route labels, project layout navigation, and the settings entry points use the existing breadcrumb behavior after loading.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Reviewed the toolbar breadcrumb after deferring its route component. The current location label stays visible while loading and after a module failure. The toolbar uses an accessible reload button for recovery. Route labels, project layout navigation, and the settings entry points use the existing breadcrumb behavior after loading.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the toolbar breadcrumb after deferring its route component. The current location label stays visible while loading and after a module failure. The toolbar uses an accessible reload button for recovery. Route labels, project layout navigation, and the settings entry points use the existing breadcrumb behavior after loading.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the toolbar breadcrumb after deferring its route component. The current location label stays visible while loading and after a module failure. The toolbar uses an accessible reload button for recovery. Route labels, project layout navigation, and the settings entry points use the existing breadcrumb behavior after loading.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Reviewed the toolbar breadcrumb after deferring its route component. The current location label stays visible while loading and after a module failure. The toolbar uses an accessible reload button for recovery. Route labels, project layout navigation, and the settings entry points use the existing breadcrumb behavior after loading.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Reviewed the toolbar breadcrumb after deferring its route component. The current location label stays visible while loading and after a module failure. The toolbar uses an accessible reload button for recovery. Route labels, project layout navigation, and the settings entry points use the existing breadcrumb behavior after loading.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Reviewed the toolbar breadcrumb after deferring its route component. The current location label stays visible while loading and after a module failure. The toolbar uses an accessible reload button for recovery. Route labels, project layout navigation, and the settings entry points use the existing breadcrumb behavior after loading.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Reviewed the toolbar breadcrumb after deferring its route component. The current location label stays visible while loading and after a module failure. The toolbar uses an accessible reload button for recovery. Route labels, project layout navigation, and the settings entry points use the existing breadcrumb behavior after loading.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the toolbar breadcrumb after deferring its route component. The current location label stays visible while loading and after a module failure. The toolbar uses an accessible reload button for recovery. Route labels, project layout navigation, and the settings entry points use the existing breadcrumb behavior after loading.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the toolbar breadcrumb after deferring its route component. The current location label stays visible while loading and after a module failure. The toolbar uses an accessible reload button for recovery. Route labels, project layout navigation, and the settings entry points use the existing breadcrumb behavior after loading.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the toolbar breadcrumb after deferring its route component. The current location label stays visible while loading and after a module failure. The toolbar uses an accessible reload button for recovery. Route labels, project layout navigation, and the settings entry points use the existing breadcrumb behavior after loading.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Reviewed the toolbar breadcrumb after deferring its route component. The current location label stays visible while loading and after a module failure. The toolbar uses an accessible reload button for recovery. Route labels, project layout navigation, and the settings entry points use the existing breadcrumb behavior after loading.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the toolbar breadcrumb after deferring its route component. The current location label stays visible while loading and after a module failure. The toolbar uses an accessible reload button for recovery. Route labels, project layout navigation, and the settings entry points use the existing breadcrumb behavior after loading.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Reviewed the toolbar breadcrumb after deferring its route component. The current location label stays visible while loading and after a module failure. The toolbar uses an accessible reload button for recovery. Route labels, project layout navigation, and the settings entry points use the existing breadcrumb behavior after loading.","inputs":["src-ui/src/components/header/Header.tsx"]}
+  ]
+}
