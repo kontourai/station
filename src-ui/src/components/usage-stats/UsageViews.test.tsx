@@ -34,6 +34,7 @@ const fixture = vi.hoisted(() => ({
   agentEnabled: true,
   partial: false,
   useMuse: false,
+  enginesLoading: false,
   accountMode: 'unavailable' as
     | 'unavailable'
     | 'matched'
@@ -114,6 +115,8 @@ function results(query: UsageRollupQuery) {
 vi.mock('@kontourai/station-sdk/usage-rollup-query', () => ({
   useUsageRollupQuery(query: UsageRollupQuery) {
     fixture.queries.push(query);
+    if (query.groupBy === 'provider' && fixture.enginesLoading)
+      return { isLoading: true };
     if (query.groupBy === 'project' && fixture.projectsStatus !== 'ready') {
       return fixture.projectsStatus === 'loading'
         ? { isLoading: true }
@@ -242,6 +245,7 @@ beforeEach(() => {
   fixture.agentEnabled = true;
   fixture.partial = false;
   fixture.useMuse = false;
+  fixture.enginesLoading = false;
   fixture.accountMode = 'unavailable';
   fixture.planReads.mockClear();
   fixture.projectsStatus = 'ready';
@@ -560,6 +564,13 @@ test.each(['unmatched', 'opted-out'] as const)(
     expect(fixture.planReads).not.toHaveBeenCalled();
   },
 );
+
+test('reserves the unavailable message until the engine rollup settles', () => {
+  fixture.enginesLoading = true;
+  renderViews();
+  expect(screen.getByText('Loading engine share…')).toBeTruthy();
+  expect(screen.queryByText('Engine share unavailable')).toBeNull();
+});
 
 test('Claude and Muse bars use the identities shown in the legend', async () => {
   fixture.useMuse = true;

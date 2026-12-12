@@ -449,9 +449,9 @@ function UsageViewResults({
     (row) => engineDisplayLabel(row.provider) !== 'Station',
   );
   const rows = data.rows.map((row) => {
-    const parts = split.flatMap(({ provider, rows }, color) => {
+    const parts = split.flatMap(({ provider, rows }) => {
       const result = rows.find((candidate) => candidate.key === row.key);
-      return result ? [{ provider, color, row: result }] : [];
+      return result ? [{ provider, row: result }] : [];
     });
     const completeSplit =
       parts.reduce((count, part) => count + part.row.receiptCount, 0) ===
@@ -487,6 +487,7 @@ function UsageViewResults({
       <UsageSummary
         rows={data.rows}
         engineRows={engineRows}
+        enginesLoading={enginesRollup.isLoading}
         outsideRows={outsideRows}
         projectRows={
           !projectsRollup.error ? projectsRollup.data?.rows : undefined
@@ -562,11 +563,10 @@ function UsageViewResults({
           </h3>
           {split.length > 0 && (
             <ul className="usage-views__legend" aria-label="Engines">
-              {split.map(({ provider }, color) => (
+              {split.map(({ provider }) => (
                 <li key={provider}>
                   <span
                     className="usage-chart__bar"
-                    data-color={color % 4}
                     data-series={provider}
                     aria-hidden="true"
                   />
@@ -582,9 +582,7 @@ function UsageViewResults({
               const value = usageRowValue(row, config.measure);
               const segments = parts.map((part) => ({
                 key: part.provider,
-                engine: part.provider,
                 value: usageRowValue(part.row, config.measure) ?? 0,
-                color: part.color,
               }));
               const matches =
                 value !== undefined &&
@@ -658,6 +656,7 @@ const percent = new Intl.NumberFormat(undefined, {
 function UsageSummary({
   rows,
   engineRows,
+  enginesLoading,
   outsideRows,
   projectRows,
   projectStatus,
@@ -666,6 +665,7 @@ function UsageSummary({
 }: {
   rows: UsageRollupRow[];
   engineRows?: UsageRollupRow[];
+  enginesLoading: boolean;
   outsideRows?: UsageRollupRow[];
   projectRows?: UsageRollupRow[];
   projectStatus?: ReactNode;
@@ -715,7 +715,9 @@ function UsageSummary({
         : outsideTokens
           ? `${percent.format(outsideTokens / tokens)} of reported tokens on outside engines`
           : 'All reported tokens on Station'
-      : 'Engine share unavailable';
+      : enginesLoading
+        ? 'Loading engine share…'
+        : 'Engine share unavailable';
   const projectShare =
     tokens &&
     busiest &&
