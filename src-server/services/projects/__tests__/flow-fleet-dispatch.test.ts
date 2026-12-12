@@ -75,6 +75,10 @@ function fixture() {
   const settings = {
     enabled: true,
     owner: true,
+    workspace,
+    localProjectId: 'local-alpha',
+    rejectionCode: '',
+    rejectionExtra: {} as Record<string, unknown>,
     online: true,
     joined: false,
     loseReply: false,
@@ -125,6 +129,15 @@ function fixture() {
       if (path === `${target}/api/orchestration/delegations`) {
         posts.push(JSON.parse(String(init?.body)));
         if (settings.loseReply) throw new Error('lost after sending');
+        if (settings.rejectionCode)
+          return Response.json(
+            {
+              success: false,
+              code: settings.rejectionCode,
+              ...settings.rejectionExtra,
+            },
+            { status: 409 },
+          );
         return Response.json({
           success: true,
           data: {
@@ -187,11 +200,12 @@ function fixture() {
     store: () => store.flowAssignmentStore(),
     enabled: () => settings.enabled,
     owner: () => settings.owner,
-    projectId: () => 'local-alpha',
-    workspace: async () => workspace,
+    projectId: () => settings.localProjectId,
+    workspace: async () => settings.workspace,
     authority,
     unjoined: () => !settings.joined,
-    matches: (input) =>
+    matches: (input, directory) =>
+      directory === settings.workspace &&
       input.portableProjectId === 'portable-alpha' &&
       input.resourceId === 'repo',
     compare: async (input, current) => {
@@ -225,7 +239,7 @@ function fixture() {
   app.route(
     '/api/projects/:slug/work-items',
     createWorkItemRoutes(provider, {
-      getWorkspacePath: () => workspace,
+      getWorkspacePath: () => settings.workspace,
       getSessionReadAuthority: authority,
       assignmentClaimService: claims,
       fleet: ports,
@@ -405,6 +419,96 @@ describe('Flow dispatch through a saved Station', () => {
     expect(await h.claim()).toMatchObject({ data: { state: 'free' } });
     expect(h.posts).toHaveLength(0);
   });
+  test('a queued item can be canceled after a folder move, but cannot be dispatched from there', async () => {
+    const h = fixture();
+    h.settings.online = false;
+    expect(await h.send()).toMatchObject({
+      body: { data: { state: 'queued' } },
+    });
+    h.settings.workspace = makeTempDir('flow-moved-');
+    h.settings.online = true;
+    expect((await h.act('retry')).status).toBe(409);
+    h.settings.owner = false;
+    expect((await h.act('cancel')).status).toBe(403);
+    h.settings.owner = true;
+    expect(await h.act('cancel')).toMatchObject({
+      body: { data: { state: 'closed', outcome: 'canceled' } },
+    });
+    expect(h.posts).toHaveLength(0);
+    expect(await h.send({ requestId: randomUUID() })).toMatchObject({
+      body: { data: { state: 'accepted' } },
+    });
+  });
+
+  test('a folder switch after claiming but before forwarding releases the original folder claim', async () => {
+    const h = fixture();
+    const delegate = h.ports.delegate;
+    h.ports.delegate = (input) => {
+      h.settings.workspace = makeTempDir('flow-moved-');
+      return delegate(input);
+    };
+    expect(await h.send()).toMatchObject({
+      body: { data: { state: 'closed', outcome: 'refused' } },
+    });
+    expect(h.posts).toHaveLength(0);
+    h.settings.workspace = h.workspace;
+    expect(await h.claim()).toMatchObject({ data: { state: 'free' } });
+  });
+
+  test('the same board-confirmed issue in two Projects with distinct folders launches once', async () => {
+    const h = fixture();
+    expect(await h.send()).toMatchObject({
+      body: { data: { state: 'accepted' } },
+    });
+    h.settings.localProjectId = 'local-beta';
+    h.settings.workspace = makeTempDir('flow-beta-');
+    const second = () =>
+      h.send({ requestId: randomUUID(), localProjectId: 'local-beta' });
+    expect((await second()).status).toBe(409);
+    expect(h.posts).toHaveLength(1);
+    expect(await h.claim()).toMatchObject({ data: { state: 'free' } });
+    expect(h.ports.store().list('local-beta')).toEqual([]);
+    const beta = h.settings.workspace;
+    h.settings.localProjectId = 'local-alpha';
+    h.settings.workspace = h.workspace;
+    h.settings.terminal = 'turn-b';
+    expect(await h.act('check')).toMatchObject({
+      body: { data: { state: 'closed' } },
+    });
+    h.settings.localProjectId = 'local-beta';
+    h.settings.workspace = beta;
+    expect(await second()).toMatchObject({
+      body: { data: { state: 'accepted' } },
+    });
+    expect(h.posts).toHaveLength(2);
+  });
+
+  test.each([
+    ['delegation_attempt_capacity', 'closed', 'free'],
+    ['delegation_attempt_pending', 'sent', 'claimed'],
+    ['delegation_attempt_conflict', 'sent', 'claimed'],
+    ['unknown', 'sent', 'claimed'],
+  ])(
+    'the original POST returned %s and leaves the assignment %s',
+    async (code, state, held) => {
+      const h = fixture();
+      h.settings.rejectionCode = code;
+      expect(await h.send()).toMatchObject({ body: { data: { state } } });
+      expect(await h.claim()).toMatchObject({ data: { state: held } });
+      expect(h.posts).toHaveLength(1);
+      expect((await h.act('retry')).status).toBe(409);
+    },
+  );
+
+  test('a contradictory capacity response keeps the assignment fenced', async () => {
+    const h = fixture();
+    h.settings.rejectionCode = 'delegation_attempt_capacity';
+    h.settings.rejectionExtra = { taskId };
+    expect(await h.send()).toMatchObject({ body: { data: { state: 'sent' } } });
+    expect((await h.act('retry')).status).toBe(409);
+    expect(await h.claim()).toMatchObject({ data: { state: 'claimed' } });
+  });
+
   test('a concurrent status check cannot release a lease while the peer handshake is pending', async () => {
     const h = fixture();
     const delegate = h.ports.delegate;

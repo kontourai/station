@@ -42,6 +42,7 @@ function harness() {
     credential: 'fixture',
     access: true,
     ssh: false,
+    discoveryLag: false,
     online: true,
     compatible: true,
   };
@@ -69,10 +70,28 @@ function harness() {
         : undefined,
     })),
   };
+  const connect = vi.fn();
   const forwarder = createRemoteStationForwarder({
     peers,
     readiness,
-    ssh: { list: () => [], connect: vi.fn() },
+    ssh: {
+      list: () =>
+        settings.ssh
+          ? [
+              {
+                profile: {
+                  id: 'ssh-profile',
+                  name: 'SSH Box',
+                  environmentId: 'one',
+                  verifiedProjectPath: '/srv/project',
+                  remoteHome: '/home/box',
+                },
+                state: { phase: 'disconnected' },
+              },
+            ]
+          : [],
+      connect,
+    },
   });
   const app = createFleetPlacementRoutes({
     peers,
@@ -82,7 +101,7 @@ function harness() {
     enabled: () => settings.enabled,
     self: () => 'sender',
     matches: () => settings.project,
-    hasSsh: () => settings.ssh,
+    hasSsh: () => settings.ssh && !settings.discoveryLag,
   });
   function offer(
     active: number,
@@ -140,7 +159,7 @@ function harness() {
       body: JSON.stringify(body),
     });
   }
-  return { request, send, settings, input, answers, offer, readiness };
+  return { request, send, settings, input, answers, offer, readiness, connect };
 }
 
 test('checks only the requested resource and returns ordered exclusions, with least busy eligible host selected', async () => {
@@ -218,6 +237,21 @@ test('refuses stale, unverified, unsupported and out-of-scope answers without co
     ],
   });
   expect(send).toHaveBeenCalledTimes(4);
+});
+
+test('never starts a tunnel when SSH appears after the peer inventory was checked', async () => {
+  const { request, input, send, settings, connect } = harness();
+  settings.discoveryLag = true;
+  settings.ssh = true;
+  const response = await placementResponse(
+    await request({
+      ...input,
+      destinations: input.destinations.slice(0, 1),
+    }),
+  );
+  expect(response.data.recommendedId).toBeNull();
+  expect(connect).not.toHaveBeenCalled();
+  expect(send).not.toHaveBeenCalled();
 });
 
 test('never recommends a different Agent or substitutes a model', async () => {

@@ -13949,7 +13949,14 @@ export function configureRuntimeRoutes(
         ? {
             enabled: fleetPlacement.enabled,
             owner: fleetPlacement.owner,
-            matches: fleetPlacement.matches,
+            matches: (input, workspace) => {
+              const directory = resolveWorkspacePath(input.projectSlug);
+              return (
+                !!directory &&
+                resolve(directory) === resolve(workspace) &&
+                fleetPlacement.matches(input)
+              );
+            },
             store: () => context.orchestrationEventStore!.flowAssignmentStore(),
             claims: flowClaims,
             authority: conversationReadAuthorityForRequest,

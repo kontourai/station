@@ -21,6 +21,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { AssignmentClaimService } from '../../evidence/assignment-claim-service.js';
+import { EventStore } from '../../orchestration/event-store.js';
 import { TaskGraphService } from '../task-graph-service.js';
 import {
   dispatchTaskForTest,
@@ -171,6 +172,72 @@ function claimServiceWithClaimedAt(
 }
 
 describe('TaskGraphService dispatch-as-claim (#584)', () => {
+  test.each([
+    ['same Project', 'project-alpha', false, true],
+    ['another Project with a verified board item', 'project-beta', true, true],
+    ['another Project with an unchecked ref', 'project-beta', false, false],
+  ] as const)(
+    'checks active peer assignments before dispatch in %s',
+    async (_, projectId, verified, blocked) => {
+      const home = makeTempDir('station-local-peer-claim-');
+      const workspace = makeTempDir('station-local-workspace-');
+      const events = new EventStore(join(home, 'events.sqlite'));
+      try {
+        const assignments = events.flowAssignmentStore();
+        const queued = assignments.enqueue(
+          {
+            requestId: crypto.randomUUID(),
+            localProjectId: 'id-alpha',
+            workItemRef: 'github:acme/repo#12',
+            portableProjectId: 'shared',
+            resourceId: 'repo',
+            agentId: 'reviewer',
+            environmentId: 'private-peer',
+            peerUpdatedAt: 2,
+          },
+          'other-workspace',
+        );
+        expect(queued).toBeDefined();
+        const claims = new AssignmentClaimService();
+        const claim = vi.spyOn(claims, 'claim');
+        const service = new TaskGraphService(home, {
+          assignmentClaimService: claims,
+          resolveProjectWorkspace: () => workspace,
+          fleetAssignmentProject: (subject) =>
+            assignments.activeProject(subject),
+          localProjectIdFor: (id) => id.replace('project-', 'id-'),
+        });
+        const input = {
+          projectId,
+          title: 'Local Task',
+          workItemRef: 'github:ACME/Repo#12',
+        };
+        const task = verified
+          ? (
+              await service.createTaskForWorkItem(
+                input,
+                new Date().toISOString(),
+              )
+            ).task
+          : await service.createTask(input);
+        if (blocked) {
+          await expect(
+            dispatchTaskForTest(service, task.id, {}),
+          ).rejects.toThrow(/assignment for this issue is pending or running/);
+          expect(claim).not.toHaveBeenCalled();
+          assignments.advance(queued!, {
+            state: 'closed',
+            outcome: 'canceled',
+          });
+        }
+        const result = await dispatchTaskForTest(service, task.id, {});
+        expect(result.dispatch.claim?.outcome).toBe('claimed');
+        expect(claim).toHaveBeenCalledOnce();
+      } finally {
+        events.close();
+      }
+    },
+  );
   test.each([
     ['locale timestamp', '08/01/2026'],
     ['date-only timestamp', '2026-08-01'],

@@ -11,7 +11,10 @@ import {
   workItemRefKey,
 } from '@kontourai/station-contracts/work-item-provider';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
-import type { DelegateTaskInput } from '../../tools/station-control-delegation.js';
+import {
+  type DelegateTaskInput,
+  PeerDelegationAttemptDuplicateError,
+} from '../../tools/station-control-delegation.js';
 import type { AssignmentClaimService } from '../evidence/assignment-claim-service.js';
 import { readRemoteDelegatedSettlement } from '../orchestration/delegation-result-delivery.js';
 import type {
@@ -38,7 +41,7 @@ export interface FlowFleetPorts {
   workspace(slug: string): Promise<string | undefined>;
   authority(request: Request): SessionReadAuthority;
   unjoined(slug: string, subject: string): boolean;
-  matches(input: FleetPlacementRequest): boolean;
+  matches(input: FleetPlacementRequest, workspace: string): boolean;
   compare(
     input: FleetPlacementRequest,
     current: () => boolean,
@@ -72,12 +75,18 @@ export async function updateFlowAssignment(
     ports.projectId(slug) === localProjectId;
   requireCurrent(current());
   const store = ports.store();
+  let record = store.read(requestId, localProjectId);
+  // A queued request has no Flow claim and no peer submission. Closing it
+  // touches only the original local Project's row, even after a folder move.
+  if (action.action === 'cancel') {
+    requireCurrent(record?.item.state === 'queued');
+    return store.advance(record, { state: 'closed', outcome: 'canceled' }).item;
+  }
   const workspace = await ports.workspace(slug);
   requireCurrent(workspace && resolve(workspace) === resolve(cwd) && current());
   const workspaceKey = createHash('sha256')
     .update(resolve(workspace))
     .digest('hex');
-  let record = store.read(requestId, localProjectId);
   const input = action.action === 'send' ? action.input : record?.item;
   requireCurrent(input && (!record || record.workspaceKey === workspaceKey));
   const {
@@ -98,7 +107,9 @@ export async function updateFlowAssignment(
     destinations: [{ environmentId: peer, updatedAt: peerUpdatedAt }],
   };
   const eligible = () =>
-    current() && ports.matches(placement) && ports.unjoined(slug, workItemRef);
+    current() &&
+    ports.matches(placement, workspace) &&
+    ports.unjoined(slug, workItemRef);
   const readAuthority = ports.authority(request);
   const dispatch = action.action === 'send' || action.action === 'retry';
   let compared: Awaited<ReturnType<FlowFleetPorts['compare']>> | undefined;
@@ -167,11 +178,6 @@ export async function updateFlowAssignment(
       join(ports.lockRoot, `flow-${actor.session_id}.mutation`),
     );
   if (!dispatch) {
-    if (action.action === 'cancel') {
-      requireCurrent(record.item.state === 'queued');
-      return store.advance(record, { state: 'closed', outcome: 'canceled' })
-        .item;
-    }
     if (record.item.state === 'claiming') {
       const unlock = await lock();
       try {
@@ -294,9 +300,16 @@ export async function updateFlowAssignment(
           },
         },
       });
-    } catch {
-      // The callback records the irreversible send fence before the POST.
-      // After that point only an authenticated lookup may free the claim.
+    } catch (error) {
+      // This exact 409 on the original POST refuses a new attempt before
+      // inserting a claim. There will never be an attempt to look up.
+      if (
+        run.item.state === 'sent' &&
+        error instanceof PeerDelegationAttemptDuplicateError &&
+        error.code === 'delegation_attempt_capacity'
+      )
+        return await finish(run, 'refused');
+      // All other post-fence failures need authenticated lookup evidence.
     }
     return run.item.state === 'claiming'
       ? await finish(run, 'refused')

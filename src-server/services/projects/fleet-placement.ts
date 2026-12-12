@@ -141,7 +141,9 @@ export async function compareFleetPlacement(
       )
         return row('unavailable');
       if (!allowed()) return row('connection-changed');
-      const target = await deps.forwarder.resolve(environmentId);
+      const target = await deps.forwarder.resolve(environmentId, undefined, {
+        peerOnly: true,
+      });
       if (
         !allowed() ||
         target.kind !== 'peer' ||

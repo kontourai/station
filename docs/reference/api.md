@@ -4527,6 +4527,12 @@ Open items come first. POST to the same path with `{action:"send",input}`
 using [FlowFleetRequest](../../packages/contracts/src/work-item-provider.ts).
 Supply a fresh UUID for each new request. For a queued item use
 `{action:"retry",requestId,localProjectId}` or the same shape with `cancel`.
+A queued assignment can be canceled after a folder move. Retrying it
+requires the original folder. The sender accepts one open assignment per
+canonical board-confirmed GitHub issue across its Projects. Local dispatch
+checks active assignments before taking a Flow claim. Only board-confirmed
+items participate in the cross-Project check.
+
 Use `check` for reconciliation. Only the exact recorded grant and attempt
 can confirm a send. A stale decision can return 409. If the assignment
 changes during the update, the response can be 503. Refresh the record after

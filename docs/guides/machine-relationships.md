@@ -132,6 +132,12 @@ ready GitHub issue, the destination Station, a folder if needed, and a worker.
 The sender checks the Project again and claims the issue through Flow before
 sending. The receiving Station needs access to the repository and issue.
 
+The same GitHub issue may appear on several Project boards. This Station
+allows one open assignment for that issue across those boards. A local Task
+for the same verified issue also waits while the assignment is open. Cancel
+a waiting assignment before starting it locally. Other Stations with their
+own local Flow folders do not share this lock.
+
 When a Station is busy, paused or unreachable, the request can wait on the
 sender. Choose **Try sending** or **Cancel** while it is waiting. After the
 request leaves, use **Check status**. Closing the app, removing a connection

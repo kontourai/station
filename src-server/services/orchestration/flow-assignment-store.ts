@@ -28,14 +28,27 @@ export class FlowAssignmentStore {
         CHECK(subject_id = json_extract(record, '$.item.workItemRef')),
         CHECK(project_id = json_extract(record, '$.item.localProjectId'))
       ) STRICT;
-      CREATE UNIQUE INDEX IF NOT EXISTS flow_peer_assignment_active ON flow_peer_assignments(project_id,subject_id)
+      -- These are all board-confirmed canonical GitHub issues. The same
+      -- issue may appear in multiple Projects with independent Flow folders.
+      CREATE UNIQUE INDEX IF NOT EXISTS flow_peer_active_subject ON flow_peer_assignments(subject_id)
         WHERE json_extract(record,'$.item.state') != 'closed';`);
+  }
+
+  activeProject(subjectId: string): string | undefined {
+    const row = this.db
+      .prepare(
+        `SELECT project_id FROM flow_peer_assignments
+         WHERE subject_id=? AND json_extract(record,'$.item.state')!='closed'`,
+      )
+      .get(subjectId) as { project_id: string } | undefined;
+    return row?.project_id;
   }
 
   list(projectId: string): FlowFleetAssignment[] {
     const rows = this.db
       .prepare(`SELECT json_extract(record,'$.item') AS item FROM flow_peer_assignments
-      WHERE project_id=? ORDER BY (json_extract(record,'$.item.state')='closed'), rowid DESC LIMIT 64`)
+      WHERE project_id=? ORDER BY (json_extract(record,'$.item.state')='closed'),
+        json_extract(record,'$.item.updatedAt') DESC, rowid DESC LIMIT 64`)
       .all(projectId) as { item: string }[];
     return rows.map(({ item }) => JSON.parse(item));
   }

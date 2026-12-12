@@ -622,6 +622,83 @@ describe('crash classification — retained claims, never a second effect', () =
     expect(service.startSessionInternal).not.toHaveBeenCalled();
   });
 
+  test('a capacity loss inside Session preparation refuses the attempt before its first turn', async () => {
+    const service = localService();
+    service.startSessionInternal.mockResolvedValueOnce({
+      status: 'rejected',
+      code: 'receiver_draining',
+      message: 'Paused.',
+    });
+    const { delegateTask } = await import('../station-control-delegation.js');
+    await expect(
+      delegateTask(claimInput(), service as never),
+    ).rejects.toMatchObject({
+      code: 'receiver_draining',
+    });
+    const store = new FileDelegationAttemptClaimStore(dir);
+    expect(await store.read(CLAIM_KEY)).toMatchObject({
+      state: 'refused',
+      refusalCode: 'receiver_draining',
+    });
+    await expect(
+      delegateTask(claimInput(), service as never),
+    ).rejects.toBeInstanceOf(DelegationAttemptPendingError);
+    expect(service.startSessionInternal).toHaveBeenCalledTimes(1);
+    expect(service.dispatchWithReceipt).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['persisted', true, 'refused'],
+    ['unavailable', true, 'unresolved'],
+    ['persisted', false, 'unresolved'],
+  ] as const)(
+    'capacity race after Session start with %s receipt, matching thread %s, leaves %s',
+    async (receiptStatus, matching, state) => {
+      const service = localService();
+      const { OrchestrationCommandDispatchError } = await import(
+        '../../services/orchestration/orchestration-service.js'
+      );
+      service.dispatchWithReceipt.mockImplementationOnce(async (command) => {
+        const { threadId } = command.input as { threadId: string };
+        throw new OrchestrationCommandDispatchError(
+          'Full.',
+          {
+            commandId: 'turn-command',
+            threadId: matching ? threadId : 'task:another',
+            commandType: 'sendTurn',
+            status: 'rejected',
+            createdAt: new Date().toISOString(),
+          },
+          undefined,
+          receiptStatus,
+          false,
+          'receiver_capacity_exhausted',
+        );
+      });
+      const { delegateTask } = await import('../station-control-delegation.js');
+      await expect(
+        delegateTask(claimInput(), service as never),
+      ).rejects.toMatchObject({
+        code: 'receiver_capacity_exhausted',
+      });
+      const store = new FileDelegationAttemptClaimStore(dir);
+      const record = await store.read(CLAIM_KEY);
+      expect(projectDelegationAttemptClaim(record, 'attempt-1')).toMatchObject({
+        state,
+        taskId: expect.stringMatching(/^task:/),
+        ...(state === 'refused'
+          ? { refusalCode: 'receiver_capacity_exhausted' }
+          : {}),
+      });
+      expect(record?.initialTurnId).toBeUndefined();
+      await expect(
+        delegateTask(claimInput(), service as never),
+      ).rejects.toBeInstanceOf(DelegationAttemptPendingError);
+      expect(service.startSessionInternal).toHaveBeenCalledTimes(1);
+      expect(service.dispatchWithReceipt).toHaveBeenCalledTimes(1);
+    },
+  );
+
   test('a clean pre-effect refusal settles refused: terminal, no effect, key never re-executes', async () => {
     const service = localService();
     const { delegateTask } = await import('../station-control-delegation.js');

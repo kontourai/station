@@ -176,6 +176,7 @@ import {
   DelegationAttemptPendingError,
   delegationAttemptClaimKey,
   delegationAttemptIntentDigest,
+  isRunnerAdmissionRefusal,
 } from '../services/orchestration/delegation-attempt-claim-store.js';
 import {
   type DelegationStagedFiles,
@@ -2398,6 +2399,17 @@ async function postPeerPortableDelegation(
       typeof payload?.code === 'string' &&
       PEER_ATTEMPT_DUPLICATE_CODES.has(payload.code)
     ) {
+      // Only a clean refusal proves the receiver created no claim. A
+      // contradictory reply must leave the original attempt recoverable.
+      if (
+        payload.code === 'delegation_attempt_capacity' &&
+        (payload.success !== false ||
+          payload.data !== undefined ||
+          payload.attemptId !== undefined ||
+          payload.taskId !== undefined ||
+          payload.turnId !== undefined)
+      )
+        throw missingReceipt();
       throw new PeerDelegationAttemptDuplicateError(
         payload.code as PeerDelegationAttemptDuplicateError['code'],
         typeof payload.attemptId === 'string' ? payload.attemptId : undefined,
@@ -6702,6 +6714,8 @@ export async function delegateTask(
   // conservative projection — it can only understate, never overstate,
   // and it never authorizes a resend.
   let attemptStartInvoked = false;
+  let attemptStartCapacityRefusal: string | undefined;
+  let attemptTurnFailure: unknown;
   let attemptInitialTurnReturned = false;
   let attemptInitialTurnAccepted = false;
   const settleAttemptClaim = async (
@@ -7472,6 +7486,10 @@ export async function delegateTask(
         }
         retainFiles = false;
         if (started.status !== 'accepted') {
+          // Session preparation can lose capacity after the earlier preflight.
+          // Indeterminate starts were excluded above.
+          if (isRunnerAdmissionRefusal(started.code))
+            attemptStartCapacityRefusal = started.code;
           input.onLocalStartRefused?.(
             sessionId,
             started.code ?? 'engine_start_refused',
@@ -7605,6 +7623,7 @@ export async function delegateTask(
           },
         )
         .catch((error: unknown) => {
+          attemptTurnFailure = error;
           revokeAppearance?.();
           throw error;
         });
@@ -7770,6 +7789,21 @@ export async function delegateTask(
         // turn evidence. A later failure cannot unaccept the turn, and the
         // claim is retained exactly as it is: never refused, never
         // unresolved into a resend.
+      } else if (attemptStartCapacityRefusal) {
+        await settleAttemptClaim('refused', attemptStartCapacityRefusal);
+      } else if (
+        attemptTurnFailure !== undefined &&
+        attemptTurnFailure === attemptError
+      ) {
+        try {
+          await input.delegationAttemptClaimStore!.settleTurnFailure(
+            attemptClaim.key,
+            attemptClaim.ownerToken,
+            attemptError,
+          );
+        } catch {
+          // A failed commit leaves session-started, which stays fenced.
+        }
       } else if (attemptStartInvoked) {
         await settleAttemptClaim('unresolved');
       } else {
