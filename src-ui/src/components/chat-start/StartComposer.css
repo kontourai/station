@@ -435,7 +435,9 @@
 .start-composer--draft
   .start-composer__actions
   > .start-composer__tools:has(.start-composer__workspace) {
-  flex: 4 1 min-content;
+  /* Reserve half the row before wrapping. Otherwise the two start actions
+     can squeeze More and Workspace onto separate lines inside the tools. */
+  flex: 4 1 50%;
   max-width: max-content;
 }
 .start-composer__tools:empty {
