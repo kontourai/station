@@ -250,6 +250,11 @@ const REVIEWED_PATHS: Record<string, Partial<Record<HttpMethod, Operation>>> = {
       tags: ['fleet and remote work'],
       parameters: [
         { name: 'environmentId', in: 'query', schema: { type: 'string' } },
+        {
+          name: 'limit',
+          in: 'query',
+          schema: { type: 'integer', minimum: 1, maximum: 100 },
+        },
       ],
       responses: { 503: 'Delegated task inventory is unavailable.' },
     },
