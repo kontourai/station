@@ -64,7 +64,7 @@ export default function PromptModal({
   return (
     <Dialog
       title={title}
-      eyebrow={paneHost?.requester ? `From ${paneHost.requester}` : undefined}
+      subtitle={paneHost?.requester && `From ${paneHost.requester}`}
       closeLabel={paneHost ? `Close ${title}` : undefined}
       onClose={onCancel}
       size="sm"

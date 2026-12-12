@@ -14,8 +14,8 @@ import { Dialog } from '../Dialog';
 export interface ConfirmModalProps {
   isOpen: boolean;
   title: string;
-  /** Small line above the title, e.g. who is asking. */
-  eyebrow?: ReactNode;
+  /** Host-supplied name of the pane asking for confirmation. */
+  requester?: string;
   message: string;
   /** Structured detail under the message, e.g. what a deletion removes. */
   details?: ReactNode;
@@ -84,7 +84,7 @@ export function ConfirmModal({
   role = variant === 'danger' ? 'alertdialog' : 'dialog',
   pending = false,
   error = null,
-  eyebrow,
+  requester,
   overlayClassName,
   returnFocusTarget,
 }: ConfirmModalProps) {
@@ -139,7 +139,7 @@ export function ConfirmModal({
       <Dialog
         title={title}
         ariaDescribedBy={message ? messageId : undefined}
-        eyebrow={eyebrow}
+        subtitle={requester && `From ${requester}`}
         closeLabel={`Close ${title}`}
         onClose={onCancel}
         role={role}

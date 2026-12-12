@@ -74,7 +74,7 @@ export function usePaneConfirmChrome(
    */
   generation?: number,
   /**
-   * Who asked, shown as the dialog's eyebrow ("From <requester>") so a
+   * Who asked, shown below the title as "From <requester>" so a
    * plugin's question cannot pass as Station's own. Omitted where the
    * transport already names the plugin (the frame prefixes the title).
    */
@@ -163,7 +163,7 @@ export function usePaneConfirmChrome(
       isOpen={confirmRequest !== null}
       title={confirmRequest?.title ?? ''}
       message={confirmRequest?.message ?? ''}
-      {...(requester ? { eyebrow: `From ${requester}` } : {})}
+      requester={requester}
       onConfirm={() => settleConfirm('confirmed')}
       onCancel={() => settleConfirm('cancelled')}
     />
@@ -304,7 +304,7 @@ export function usePanePromptChrome(
                 isOpen
                 title={promptRequest.title}
                 message="Couldn't load the prompt."
-                eyebrow={requester && `From ${requester}`}
+                requester={requester}
                 returnFocusTarget={promptRequest.origin}
                 confirmLabel="Retry"
                 onConfirm={retry}
