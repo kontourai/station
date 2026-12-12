@@ -46,6 +46,7 @@ function fixture() {
     })),
     share: vi.fn(async () => admission),
     unshare: vi.fn(async () => ({ unshared: true })),
+    watchWithdrawal: vi.fn(() => () => {}),
     admitRead: vi.fn(async () => admission),
     revalidate: vi.fn(async () => {}),
     revalidateSummary: vi.fn(async () => {}),
@@ -518,6 +519,42 @@ async function exactResponse(response: Response) {
   };
 }
 describe('member publication read over the real service', () => {
+  test('withdrawal closes every idle reader of only that publication before the next heartbeat', async () => {
+    const h = memberFixture();
+    const abort = new AbortController();
+    try {
+      const publication = await h.service.share(scope, 'task-1', h.owner);
+      const other = await h.service.share(scope, 'private-task', h.owner);
+      const open = async () => {
+        const response = await h.memberApp.request(
+          `/api/projects/example/shared-work/task-1/history?share=${publication.shareId}`,
+          { headers: { Accept: 'text/event-stream' }, signal: abort.signal },
+        );
+        expect(response.status).toBe(200);
+        const reader = response.body!.getReader();
+        expect(new TextDecoder().decode((await reader.read()).value)).toBe(
+          'event: changed\ndata: {}\n\n',
+        );
+        return reader;
+      };
+      const readers = await Promise.all([open(), open()]);
+      await h.service.unshare(scope, 'private-task', other.shareId, h.owner);
+      for (const reader of readers)
+        expect(new TextDecoder().decode((await reader.read()).value)).toBe(
+          'event: document-changed\ndata: {}\n\n',
+        );
+      const untilClose = readers.map((reader) => reader.read());
+      await h.service.unshare(scope, 'task-1', publication.shareId, h.owner);
+      await expect(Promise.all(untilClose)).resolves.toEqual([
+        { done: true, value: undefined },
+        { done: true, value: undefined },
+      ]);
+    } finally {
+      abort.abort();
+      h.db.close();
+    }
+  }, 5000);
+
   test('a member reads the shared summary, and history and document then open', async () => {
     const h = memberFixture();
     const shared = await h.ownerApp.request(

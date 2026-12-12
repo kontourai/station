@@ -238,9 +238,17 @@ export function createProjectSharedTaskRoutes(deps: {
       if (c.req.header('Accept') === 'text/event-stream') {
         if (!expectedShare) return missing();
         return guarded(
-          sharedTaskChangeStream(c, (notify) =>
-            deps.room.watchSharedTask(admission.taskId, notify),
-          ),
+          sharedTaskChangeStream(c, (notify) => {
+            const unwatch = deps.room.watchSharedTask(admission.taskId, notify);
+            const unsubscribe = deps.service.watchWithdrawal(
+              admission.shareId,
+              () => notify('closed'),
+            );
+            return () => {
+              unsubscribe();
+              unwatch();
+            };
+          }),
           admission,
           authority,
         );
