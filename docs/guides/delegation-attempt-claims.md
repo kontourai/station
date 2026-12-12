@@ -61,8 +61,10 @@ protocol. The sender records the request key, parent conversation, intent
 digest, selected Environment,
 and a fingerprint of the peer connection before forwarding. It mints an
 attempt ID for this record. A repeat of the same request key uses the
-original record without sending a second create. Changed intent or destination
-requires a separate operator decision. A storage refusal starts no remote work.
+original record without sending a second create. The caller must still be
+authorized. With the original saved connection and identical request,
+the sender can identify that attempt even while the receiver is offline.
+Changing the connection grant, destination or intent prevents this lookup. A storage refusal starts no remote work.
 
 For a new task at a specific revision, a Station Control session bound to the
 personal Station operator can call `delegate_task` with the paired
