@@ -44,6 +44,49 @@ describe('account entry continuation', () => {
     expect(readAccountEntryContinuation().invitation).toBe(token);
   });
 
+  test('a member link replaces a pending invitation and keeps the exact publication on reload', () => {
+    window.history.replaceState(
+      null,
+      '',
+      `/account/join#invitation=${'j'.repeat(43)}&share=old`,
+    );
+    expect(readAccountEntryContinuation().invitationShareId).toBe('old');
+    window.history.replaceState(
+      null,
+      '',
+      '/account#project=project%2Fone&share=second',
+    );
+    const selected = readAccountEntryContinuation();
+    expect(selected.destination).toEqual({
+      projectId: 'project/one',
+      shareId: 'second',
+    });
+    expect(selected.invitation).toBeUndefined();
+    expect(selected.invitationShareId).toBeUndefined();
+    expect(sessionStorage.getItem(INVITATION_STATE_KEY)).toBeNull();
+    expect(readAccountEntryContinuation()).toEqual(selected);
+  });
+
+  test.each([
+    'share=orphan',
+    'project=one&project=two',
+    'project=one&share=',
+    'project=one&share=a&share=b',
+  ])(
+    'ambiguous member links never select a previous invitation or a different publication (%s)',
+    (fragment) => {
+      sessionStorage.setItem(
+        INVITATION_STATE_KEY,
+        JSON.stringify({ token: 'a'.repeat(43), until: Date.now() + 3600_000 }),
+      );
+      window.history.replaceState(null, '', `/account#${fragment}`);
+      const flow = readAccountEntryContinuation();
+      expect(flow.invitation).toBeUndefined();
+      expect(flow.destination).toBeUndefined();
+      expect(sessionStorage.getItem(INVITATION_STATE_KEY)).toBeNull();
+    },
+  );
+
   test('a malformed new invitation cannot select the previous invitation', () => {
     sessionStorage.setItem(
       INVITATION_STATE_KEY,

@@ -105,6 +105,7 @@ let removePasskey: ((id: string) => Response | Promise<Response>) | undefined;
 // Invitation tests exercise onboarding after the account action, not chunk loading.
 beforeAll(async () => {
   await import('../GuestDeviceOnboarding');
+  await import('../GuestSharedTaskView');
 });
 
 beforeEach(() => {
@@ -363,6 +364,111 @@ async function enterCredentials() {
 }
 
 describe('invitation entry through real account SDK requests', () => {
+  test('switches exact member links in one tab only after resolving an unsent reply', async () => {
+    signedIn = true;
+    deviceReady = true;
+    const shares = ['First', 'Second'].map((title, index) => ({
+      version: 'station.shared-project-task/v1',
+      project: {
+        stationId: 'station-1',
+        localProjectId: 'project-1',
+        localProjectSlug: 'example',
+        portableProjectId: 'portable-1',
+      },
+      task: {
+        id: `task-${index}`,
+        title,
+        status: 'in_progress',
+        createdAt: '2026-09-20T00:00:00.000Z',
+      },
+      shareId: `11111111-1111-4111-8111-11111111111${index}`,
+      sharedAt: '2026-09-20T00:01:00.000Z',
+    }));
+    const request = globalThis.fetch;
+    const readShares = new Set<string>();
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      const { pathname, searchParams } = new URL(input);
+      const ok = (data: unknown) => Response.json({ success: true, data });
+      if (pathname === '/api/projects/example/shared-work') return ok(shares);
+      for (const item of shares) {
+        const path = `/api/projects/example/shared-work/${item.task.id}`;
+        if (pathname === `${path}/document` || pathname === `${path}/history`) {
+          readShares.add(`${item.task.id}:${searchParams.get('share')}`);
+          return ok({ kind: 'unavailable' });
+        }
+        if (pathname === `/api/tasks/${item.task.id}/room`)
+          return ok({
+            kind: 'existing',
+            scope: {
+              projectId: item.project.localProjectId,
+              taskId: item.task.id,
+            },
+            channelId: 'room',
+            assurance: 'L0',
+            capabilities: {
+              historyRead: true,
+              messageWrite: true,
+              live: true,
+              documentRead: true,
+              documentWrite: false,
+              revisionLinks: false,
+            },
+          });
+      }
+      return request(input, init);
+    });
+    const navigate = (shareId: string) => {
+      const oldURL = window.location.href;
+      window.history.replaceState(
+        null,
+        '',
+        `/account#project=project-1&share=${shareId}`,
+      );
+      fireEvent(
+        window,
+        new HashChangeEvent('hashchange', {
+          oldURL,
+          newURL: window.location.href,
+        }),
+      );
+    };
+    window.history.replaceState(null, '', '/account');
+    render(<AccountEntryPage apiBase={apiBase} />);
+    await screen.findByRole('heading', { name: 'Available Projects' });
+    navigate(shares[0]!.shareId);
+    const composer = await screen.findByRole('textbox', {
+      name: 'Reply to this Task',
+    });
+    fireEvent.change(composer, { target: { value: 'Keep this draft here' } });
+    navigate(shares[0]!.shareId);
+    expect(screen.queryByRole('button', { name: 'Discard' })).toBeNull();
+    expect(screen.getByDisplayValue('Keep this draft here')).toBe(composer);
+    navigate(shares[1]!.shareId);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(window.location.hash).toBe(
+      `#project=project-1&share=${shares[0]!.shareId}`,
+    );
+    expect(screen.getByDisplayValue('Keep this draft here')).toBe(composer);
+    expect([...readShares]).toEqual([`task-0:${shares[0]!.shareId}`]);
+    navigate(shares[1]!.shareId);
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+    await screen.findByRole('region', { name: 'Second shared content' });
+    expect(
+      await screen.findByRole('textbox', { name: 'Reply to this Task' }),
+    ).toHaveProperty('value', '');
+    expect(screen.queryByDisplayValue('Keep this draft here')).toBeNull();
+    expect(window.location.hash).toBe(
+      `#project=project-1&share=${shares[1]!.shareId}`,
+    );
+    await waitFor(() =>
+      expect([...readShares]).toEqual(
+        shares.map((item) => `${item.task.id}:${item.shareId}`),
+      ),
+    );
+    expect(calls.some(({ path }) => path.includes('invitation'))).toBe(false);
+    window.history.replaceState(null, '', '/');
+  });
+
   test('a new same-document invitation replaces the preview and clears private form state', async () => {
     render(
       <StrictMode>

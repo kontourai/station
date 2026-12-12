@@ -18,6 +18,7 @@ import { PageFrame } from '../../components/page-frame';
 import { InvitationAccess } from '../../components/people/InvitationAccess';
 import { ROLE_NAMES } from '../../components/people/projectRoles';
 import { ErrorState, SkeletonList } from '../../components/state';
+import { navigationStore } from '../../contexts/navigation-store';
 import { clearTranscriptWindowCache } from '../../hooks/orchestration/transcriptWindowCache';
 import { clearOfflineReading } from '../../lib/offlineReading';
 import { errorText, userFacingErrorMessage } from '../../utils/errorText';
@@ -28,6 +29,7 @@ import {
   readAccountEntryContinuation,
   rememberSharedWork,
   type SharedWorkDestination,
+  sharedWorkDestination,
 } from './account-entry-continuation';
 import './account-entry.css';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
@@ -50,11 +52,40 @@ export function AccountEntryPage({ apiBase }: { apiBase: string }) {
   const [client] = useState(() => new QueryClient());
   const [entry, setEntry] = useState({ flow: browserFlow, generation: 0 });
   useEffect(() => {
-    const receive = () => {
+    const receive = (event?: HashChangeEvent) => {
+      if (event?.newURL && event.newURL !== window.location.href) return;
       const fragment = new URLSearchParams(window.location.hash.slice(1));
-      if (!fragment.has('invitation') && !fragment.has('token')) return;
+      const previous = event?.oldURL
+        ? sharedWorkDestination(
+            new URLSearchParams(new URL(event.oldURL).hash.slice(1)),
+          )
+        : undefined;
+      const memberLink =
+        window.location.pathname === '/account' &&
+        !fragment.has('invitation') &&
+        (fragment.has('project') ||
+          fragment.has('share') ||
+          (previous && !window.location.hash));
+      if (!memberLink && !fragment.has('invitation') && !fragment.has('token'))
+        return;
       const flow = readAccountEntryContinuation();
-      setEntry((current) => ({ flow, generation: current.generation + 1 }));
+      const open = () =>
+        setEntry((current) => ({ flow, generation: current.generation + 1 }));
+      if (!memberLink) return open();
+      const from = event ? previous : browserFlow.destination;
+      if (
+        from &&
+        from.projectId === flow.destination?.projectId &&
+        from.shareId === flow.destination.shareId
+      )
+        return;
+      // The browser has already changed its fragment. Keep the old Task in
+      // the address bar until the author agrees to leave their unsent reply.
+      if (from) rememberSharedWork(from);
+      navigationStore.runNavigationGuards(() => {
+        rememberSharedWork(flow.destination);
+        open();
+      });
     };
     window.addEventListener('hashchange', receive);
     receive();

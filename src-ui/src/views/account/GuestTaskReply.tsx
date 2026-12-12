@@ -16,6 +16,7 @@ import { ROLE_NAMES } from '../../components/people/projectRoles';
 import { RoomComposer } from '../../components/room/RoomComposer';
 import { StatusChip } from '../../components/StatusChip';
 import { ErrorState, SkeletonBlock } from '../../components/state';
+import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { requireGuestAccount } from './guest-account-authority';
 
 function replyAccess(
@@ -127,10 +128,13 @@ export function GuestTaskReply({
       sending.current = false;
     }
   }
+  const access = room.isSuccess
+    ? replyAccess(room.data, shared.project)
+    : 'unavailable';
+  const { DiscardModal } = useUnsavedGuard(
+    access === 'allowed' && !!draft.trim(),
+  );
   if (room.isPending) return <SkeletonBlock label="Checking reply access" />;
-  const access = room.isError
-    ? 'unavailable'
-    : replyAccess(room.data, shared.project);
   if (access === 'unavailable')
     return (
       <ErrorState
@@ -155,20 +159,23 @@ export function GuestTaskReply({
       />
     );
   return (
-    <RoomComposer
-      id={id}
-      label="Reply to this Task"
-      placeholder="Write a reply…"
-      value={draft}
-      onValueChange={setDraft}
-      onSend={() => void reply()}
-      canSend={!!draft.trim() && !room.isFetching}
-      pending={send.isPending}
-      readOnly={!!pendingIntent.current}
-      sendLabel={pendingIntent.current ? 'Retry reply' : 'Send reply'}
-      inputProps={{ maxLength: 16384 }}
-      below={notice && <p role="status">{notice}</p>}
-    />
+    <>
+      <RoomComposer
+        id={id}
+        label="Reply to this Task"
+        placeholder="Write a reply…"
+        value={draft}
+        onValueChange={setDraft}
+        onSend={() => void reply()}
+        canSend={!!draft.trim() && !room.isFetching}
+        pending={send.isPending}
+        readOnly={!!pendingIntent.current}
+        sendLabel={pendingIntent.current ? 'Retry reply' : 'Send reply'}
+        inputProps={{ maxLength: 16384 }}
+        below={notice && <p role="status">{notice}</p>}
+      />
+      <DiscardModal />
+    </>
   );
 }
 
