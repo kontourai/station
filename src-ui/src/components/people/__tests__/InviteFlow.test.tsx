@@ -111,7 +111,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test('creates an email-restricted invitation and reveals its link to copy', async () => {
+function renderAccess() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -121,7 +121,10 @@ test('creates an email-restricted invitation and reveals its link to copy', asyn
       <AccessSection slug="example" projectId="local-one" />
     </QueryClientProvider>,
   );
+}
 
+test('creates an email-restricted invitation and reveals its link to copy', async () => {
+  renderAccess();
   const create = (await screen.findByRole('button', {
     name: 'Create invitation',
   })) as HTMLButtonElement;
@@ -137,6 +140,9 @@ test('creates an email-restricted invitation and reveals its link to copy', asyn
   fireEvent.change(screen.getByLabelText('Project role'), {
     target: { value: 'contributor' },
   });
+  expect(
+    screen.getByText(/Guest browsers cannot edit Tasks or run agents/),
+  ).toBeTruthy();
   fireEvent.click(create);
 
   const link = (await screen.findByRole('textbox', {
@@ -181,15 +187,7 @@ test.each([
         }),
       ),
     );
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
-    clients.push(client);
-    render(
-      <QueryClientProvider client={client}>
-        <AccessSection slug="example" projectId="local-one" />
-      </QueryClientProvider>,
-    );
+    renderAccess();
     await screen.findByText(origin);
     expect(
       screen.getByText(/This address only works on this computer/),
@@ -206,15 +204,7 @@ test('missing account sign-in keeps invitation creation disabled and offers Stat
     'fetch',
     vi.fn(async () => Response.json({ success: true, data: withoutSignIn })),
   );
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  clients.push(client);
-  render(
-    <QueryClientProvider client={client}>
-      <AccessSection slug="example" projectId="local-one" />
-    </QueryClientProvider>,
-  );
+  renderAccess();
   const create = await screen.findByRole('button', {
     name: 'Create invitation',
   });
@@ -224,4 +214,30 @@ test('missing account sign-in keeps invitation creation disabled and offers Stat
     view: 'system',
   });
   expect(posts).toHaveLength(0);
+});
+
+test('a non-manager cannot create an invitation even with a stale administration view', async () => {
+  vi.mocked(fetch).mockResolvedValueOnce(
+    Response.json({
+      success: true,
+      data: {
+        ...view,
+        members: [
+          {
+            ...view.members[0],
+            role: 'contributor',
+            actions: PROJECT_MEMBER_ROLES.contributor,
+          },
+        ],
+      },
+    }),
+  );
+  renderAccess();
+  const create = await screen.findByRole('button', {
+    name: 'Create invitation',
+  });
+  expect(create).toHaveProperty('disabled', true);
+  expect(screen.getByText(/You cannot assign this role/)).toBeTruthy();
+  fireEvent.submit(create.closest('form')!);
+  expect(posts).toEqual([]);
 });

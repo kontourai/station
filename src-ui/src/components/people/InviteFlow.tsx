@@ -10,7 +10,7 @@ import { Checkbox } from '../Checkbox';
 import { InfoGlyph } from '../icons/Glyph';
 import { ProjectRolePicker } from './ProjectRolePicker';
 import './people.css';
-import type { GrantableProjectRole } from './projectRoles';
+import { type GrantableProjectRole, INVITATION_ACCESS } from './projectRoles';
 
 export interface InviteRequest {
   /** Null makes a single-use link anyone signed in can accept. */
@@ -57,6 +57,7 @@ export function InviteFlow({
   const { DiscardModal } = useUnsavedGuard(email.trim().length > 0);
   const readOnly = writeDisabledReason !== undefined;
   const unavailable = busy || readOnly || !invitationOrigin;
+  const canInvite = !unavailable && canGrant(role);
 
   const linkSettings = (
     <>
@@ -105,7 +106,7 @@ export function InviteFlow({
         className="invite-flow"
         onSubmit={(event) => {
           event.preventDefault();
-          if (invitationOrigin)
+          if (canInvite)
             void create({
               email: restrictEmail ? email.trim() : null,
               role,
@@ -146,17 +147,10 @@ export function InviteFlow({
           disabled={unavailable}
           title={readOnly ? writeDisabledReason : undefined}
         />
-        <p>
-          {
-            {
-              viewer: 'Can read shared Project work.',
-              commenter: 'Can read and reply to shared work.',
-              contributor:
-                'Can discuss, edit, and request work on approved compute.',
-              admin:
-                'Can manage Project members, approve work, and contribute.',
-            }[role]
-          }
+        <p role="status">
+          {canGrant(role)
+            ? INVITATION_ACCESS[role]
+            : 'You cannot assign this role. Refresh People and access.'}
         </p>
         {fromTask ? (
           <details
@@ -175,7 +169,7 @@ export function InviteFlow({
         <Button
           type="submit"
           pending={busy}
-          disabled={unavailable || (restrictEmail && !email.trim())}
+          disabled={!canInvite || (restrictEmail && !email.trim())}
           title={readOnly ? writeDisabledReason : undefined}
           pendingLabel="Creating invitation…"
         >

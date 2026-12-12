@@ -399,6 +399,10 @@ describe('invitation entry through real account SDK requests', () => {
     mount();
     await screen.findByRole('heading', { name: 'Join Example Project' });
     expect(screen.getByText(/Project owner invited you/)).toBeTruthy();
+    expect(screen.getByText('Viewer')).toBeTruthy();
+    expect(
+      screen.getByText(/all published Tasks in this Project/),
+    ).toBeTruthy();
     expect(screen.getByLabelText('Email address')).toBeTruthy();
     expect(
       calls.find((call) => call.path.endsWith('/invitation-preview'))?.body,

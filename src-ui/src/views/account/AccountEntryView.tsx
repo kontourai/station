@@ -15,6 +15,10 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { PageFrame } from '../../components/page-frame';
+import {
+  INVITATION_ACCESS,
+  ROLE_NAMES,
+} from '../../components/people/projectRoles';
 import { ErrorState, SkeletonList } from '../../components/state';
 import { clearTranscriptWindowCache } from '../../hooks/orchestration/transcriptWindowCache';
 import { clearOfflineReading } from '../../lib/offlineReading';
@@ -486,13 +490,9 @@ export function AccountEntryView({
             <div className="account-entry__invitation">
               <p>
                 {invitationView.inviterName} invited you as a{' '}
-                <strong>
-                  {invitationView.role === 'admin'
-                    ? 'Project admin'
-                    : invitationView.role}
-                </strong>
-                .
+                <strong>{ROLE_NAMES[invitationView.role]}</strong>.
               </p>
+              <p>{INVITATION_ACCESS[invitationView.role]}</p>
               <p>Expires {formatDateTime(invitationView.expiresAt)}.</p>
               {invitationView.recipientEmail && (
                 <p>

@@ -184,6 +184,9 @@ test.describe
       await expect(inviteDialog.getByLabel('Project role')).toHaveValue(
         'commenter',
       );
+      await expect(
+        inviteDialog.getByText(/all published Tasks in this Project/),
+      ).toBeVisible();
       await inviteDialog
         .getByRole('button', { name: 'Create invitation' })
         .click();
@@ -210,6 +213,12 @@ test.describe
       });
       try {
         await guest.goto(inviteUrl);
+        await expect(
+          guest.getByText('Commenter', { exact: true }),
+        ).toBeVisible();
+        await expect(
+          guest.getByText(/all published Tasks in this Project/),
+        ).toBeVisible();
         await guest.getByRole('button', { name: 'Create an account' }).click();
         await guest.getByLabel('Username').fill('guest.viewer');
         await guest.getByLabel('Password').fill('Guest-acceptance-Aa1!234567');
