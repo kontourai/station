@@ -1819,6 +1819,18 @@ export class ProjectTaskRoomRuntime {
       input.current,
     );
     if (!grant) return { kind: 'not-found' } as const;
+    // The worker revalidates this request's grant on every page. Never
+    // identify the reader from a display name, request field, or device alone.
+    const reader = this.#issued.get(grant.opaqueToken)?.principal;
+    if (reader?.kind !== 'granted') return { kind: 'not-found' } as const;
+    const project = (page: ProjectTaskRoomReadOutcome) =>
+      projectHistory(
+        page,
+        () => undefined,
+        () => undefined,
+        () => undefined,
+        { memberId: reader.member ? reader.operatorId : undefined },
+      ) as ProjectTaskRoomRuntimeOutcome<ProjectTaskRoomReadOutcome>;
     const records: ProjectTaskRoomRecord[] = [];
     let cursor = input.cursor;
     for (;;) {
@@ -1828,35 +1840,16 @@ export class ProjectTaskRoomRuntime {
       });
       if (!(await input.current())) return { kind: 'not-found' } as const;
       if (page.kind === 'denied') return { kind: 'not-found' } as const;
-      if (page.kind !== 'available')
-        return projectHistory(
-          page,
-          () => undefined,
-          () => undefined,
-          () => undefined,
-          true,
-        ) as ProjectTaskRoomRuntimeOutcome<ProjectTaskRoomReadOutcome>;
+      if (page.kind !== 'available') return project(page);
       const human = page.records.filter(sharedHumanMessage);
       // Keep the next physical page intact if its human records do not fit.
       // Private-only pages may advance the cursor without becoming empty chat pages.
       if (records.length && records.length + human.length > 100)
-        return projectHistory(
-          { ...page, records, hasMore: true, nextCursor: cursor },
-          () => undefined,
-          () => undefined,
-          () => undefined,
-          true,
-        ) as ProjectTaskRoomRuntimeOutcome<ProjectTaskRoomReadOutcome>;
+        return project({ ...page, records, hasMore: true, nextCursor: cursor });
       records.push(...human);
       if (!page.hasMore) {
         const { nextCursor: _next, ...complete } = page;
-        return projectHistory(
-          { ...complete, records, hasMore: false },
-          () => undefined,
-          () => undefined,
-          () => undefined,
-          true,
-        ) as ProjectTaskRoomRuntimeOutcome<ProjectTaskRoomReadOutcome>;
+        return project({ ...complete, records, hasMore: false });
       }
       if (!page.nextCursor) return { kind: 'unavailable' } as const;
       cursor = page.nextCursor;
@@ -5135,6 +5128,15 @@ function sharedHumanMessage(
   );
 }
 
+function guestAuthorLabel(
+  principal: Exclude<ProjectTaskRoomPrincipal, { kind: 'agent' }>,
+  memberId: string | undefined,
+) {
+  if (principal.kind === 'member' && principal.principalId === memberId)
+    return 'You';
+  return `Participant ${actorIdFor(principal).slice(-12)}`;
+}
+
 /**
  * Browser history is a deliberately smaller DTO than the durable record.
  * Grant receipts, device/operator identities, policy revisions, and scope
@@ -5145,7 +5147,7 @@ function projectHistory(
   displayName: (id: string) => string | undefined,
   agentName: (id: string) => string | undefined,
   runId: (id: string) => string | undefined,
-  guest = false,
+  guest?: { memberId: string | undefined },
 ): unknown {
   if (value?.kind === 'available') {
     return {
@@ -5181,12 +5183,7 @@ function projectHistory(
                   : (agentName(record.principal.agentId) ??
                     record.principal.agentId)
                 : guest
-                  ? `Participant ${createHash('sha256')
-                      .update(
-                        `${record.principal.kind === 'member' ? record.principal.principalId : record.principal.operatorId}\u0000${record.principal.deviceId}`,
-                      )
-                      .digest('hex')
-                      .slice(-12)}`
+                  ? guestAuthorLabel(record.principal, guest.memberId)
                   : (displayName(
                       record.principal.kind === 'member'
                         ? record.principal.principalId

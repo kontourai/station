@@ -1173,6 +1173,26 @@ test('shared room names both accounts, refuses a viewer post and closes on revoc
         .filter((record) => record.body.text?.startsWith('From '))
         .map((record) => record.actor.label),
     ).toEqual(['Alice', 'Bob']);
+    const shared = await f.request(
+      person,
+      `/api/projects/${f.project.slug}/shared-work/${f.task.id}/history?share=${f.publication.shareId}`,
+    );
+    expect(shared.status, await shared.clone().text()).toBe(200);
+    expect(await shared.json()).toMatchObject({
+      data: {
+        kind: 'available',
+        records: f.people.map((author) => ({
+          actor: {
+            kind: 'human',
+            label:
+              author === person
+                ? 'You'
+                : expect.stringMatching(/^Participant [a-f0-9]{12}$/),
+          },
+          body: { text: `From ${author.name}` },
+        })),
+      },
+    });
   }
   const refused = await f.request(bob!, `${base}/messages`, {
     method: 'POST',
