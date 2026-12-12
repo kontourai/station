@@ -7077,12 +7077,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   onLeave: closeNewChatDraft,
                                   canFocusDraft,
                                   returnFocusOverride: inboxDraftReturnFocus,
+                                  holdBackEntry: !(
+                                    isFullscreenPlacement &&
+                                    restingDraft.current
+                                  ),
                                   historyActive:
-                                    !(
-                                      isFullscreenPlacement &&
-                                      restingDraft.current
-                                    ) &&
                                     workspaceShown &&
+                                    (!isFullscreenPlacement ||
+                                      fullscreenOnScreen) &&
                                     !mobileInboxShown &&
                                     (!inChatsRoute || Boolean(chatsRouteId)),
                                   onReturnFromSetup: revealDockForDraft,

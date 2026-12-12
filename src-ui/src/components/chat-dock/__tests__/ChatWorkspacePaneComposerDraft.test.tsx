@@ -3055,6 +3055,8 @@ test('an idle Coding pane opens its Project draft and never folds the ambient do
   renderPane('pulse');
   await screen.findByRole('region', { name: 'New chat picker' });
   expect(pickerProps.at(-1)!.activeProjectSlug).toBe('pulse');
+  expect(pickerProps.at(-1)!.historyActive).toBe(true);
+  expect(pickerProps.at(-1)!.holdBackEntry).toBe(false);
   expect(screen.queryByText('No chat open')).toBeNull();
   act(() => pickerProps.at(-1)!.onClose());
   expect(navigationStore.getSnapshot().isDockOpen).toBe(true);

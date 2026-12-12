@@ -359,6 +359,8 @@ interface NewChatModalProps {
    * collapsed dock keeps it mounted but hidden; it then holds no Back entry.
    */
   historyActive?: boolean;
+  /** A layout's default draft stays interactive but has no view to go back to. */
+  holdBackEntry?: boolean;
   canFocusDraft?: () => boolean;
   returnFocusOverride?: React.RefObject<HTMLElement[] | null>;
   /** The draft came back from a setup journey: show it again. */
@@ -398,6 +400,7 @@ export function NewChatModal({
   projectIconBySlug,
   projectRunLocations,
   historyActive = true,
+  holdBackEntry = true,
   canFocusDraft,
   returnFocusOverride,
   onReturnFromSetup,
@@ -2013,7 +2016,7 @@ export function NewChatModal({
     return (
       <NewChatDraftSurface
         ariaLabel="New chat"
-        historyActive={historyActive}
+        historyActive={historyActive && holdBackEntry}
         returnFocusOverride={returnFocusOverride}
         startedRef={startedRef}
         onClose={closeChatRequest}
@@ -2136,7 +2139,7 @@ export function NewChatModal({
       // it covered the dock; the plain draft focuses on desktop only (the
       // effect above), so a phone keyboard waits for a tap.
       initialFocusRef={taskShaping ? promptRef : undefined}
-      historyActive={historyActive}
+      historyActive={historyActive && holdBackEntry}
       returnFocusOverride={returnFocusOverride}
       startedRef={startedRef}
       onDropFiles={
