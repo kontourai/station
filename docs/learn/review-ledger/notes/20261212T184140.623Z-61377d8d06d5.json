@@ -1,0 +1,7 @@
+{
+  "revision": "fdd48e000b8b74bed5910a8a24d9084d001a9d24",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Traced the Claude staged hook, process-frame reader and permission callback, native Codex request delivery and the bound-tool scope in PR #6342, and ACP permission identity. Captured Claude requests establish reporting limits for chained commands. No live provider session or exact grant was exercised.","inputs":["docs/conformance/tool-policy-delivery.md"]}
+  ]
+}
