@@ -1,0 +1,41 @@
+.chat-memory-choices {
+  display: grid;
+  gap: var(--k-space-2);
+}
+.chat-memory-choices label {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-3);
+  padding: var(--k-space-3);
+  min-height: 44px;
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  font-size: var(--st-body);
+  font-weight: 500;
+  cursor: pointer;
+}
+.chat-memory-choices label:has(:checked) {
+  background: color-mix(in srgb, var(--st-accent) 7%, transparent);
+  border-color: var(--st-accent);
+}
+.chat-memory-choices label:has(:focus-visible) {
+  outline: 2px solid var(--k-focus);
+  outline-offset: 2px;
+}
+.chat-memory-choices svg,
+.chat-memory-choices input {
+  flex: none;
+  width: var(--k-space-4);
+  height: var(--k-space-4);
+  accent-color: var(--st-accent);
+}
+.chat-memory-choices label > span {
+  flex: 1;
+}
+.chat-memory-note,
+.chat-memory-choices span > span {
+  display: block;
+  font-size: var(--k-text-sm);
+  font-weight: 400;
+  color: var(--k-text-muted);
+}

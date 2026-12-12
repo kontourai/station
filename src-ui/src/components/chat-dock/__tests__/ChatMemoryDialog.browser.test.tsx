@@ -1,0 +1,84 @@
+import { resolve } from 'node:path';
+import { expect, test } from 'vitest';
+import { resolveCssImports } from '../../../../../tests/helpers/css-cascade-fixture';
+import { scrollBrowserFixture } from '../../../__tests__/scroll-browser-fixture';
+
+test('chat memory opens from More, works by keyboard and keeps the transcript notice visible', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(`
+    import {createRoot} from 'react-dom/client';
+    import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
+    import {setClientCredentialResolver} from '@kontourai/station-sdk/client';
+    import {ChatDockHeaderMoreMenu} from './src-ui/src/components/chat-dock/ChatDockHeaderMoreMenu';
+    import {useChatMemoryAction} from './src-ui/src/components/chat-dock/useChatMemoryAction';
+    import ChatMemoryDialog from './src-ui/src/components/chat-dock/ChatMemoryDialog';
+    const authority={apiBase:location.origin,authorityKey:'host',isCurrent:()=>true};
+    setClientCredentialResolver(()=>({origin:location.origin,requestAuthority:authority}));
+    function Host() {
+      const {actions,dialog}=useChatMemoryAction({authority,session:{conversationId:'chat'}});
+      return <>
+        <ChatDockHeaderMoreMenu actions={[...actions,{key:'other',label:'Other',onSelect:()=>{}}]}/>
+        {dialog && <ChatMemoryDialog {...dialog}/>}
+      </>;
+    }
+    createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient()}><Host/></QueryClientProvider>);
+  `);
+  try {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.addStyleTag({
+      content: resolveCssImports(resolve('src-ui/src/index.css')),
+    });
+    let mode = 'normal';
+    await page.route('**/api/knowledge/memory/chats/chat', (route) => {
+      if (route.request().method() === 'PUT')
+        mode = route.request().postDataJSON().mode;
+      return route.fulfill({ json: { success: true, data: { mode } } });
+    });
+    const more = page.getByRole('button', { name: 'More dock actions' });
+    await more.click();
+    await page.getByRole('menuitem', { name: 'Private memory' }).click();
+    const normal = page.getByRole('radio', { name: 'Normal' });
+    await normal.focus();
+    await page.keyboard.press('ArrowDown');
+    const choice = page.getByRole('radio', {
+      name: 'Don’t remember this chat',
+    });
+    expect(await choice.isChecked()).toBe(true);
+    const save = page.getByRole('button', { name: 'Save' });
+    for (const theme of ['light', 'dark'])
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.evaluate((v) => {
+          document.documentElement.dataset.theme = v;
+          document.body.dataset.theme = v;
+        }, theme);
+        for (const locator of [
+          save,
+          page.getByText(/Chat history stays saved/),
+          ...(await page.getByRole('dialog').locator('label').all()),
+        ]) {
+          await locator.click({ trial: true });
+          const box = (await locator.boundingBox())!;
+          expect(box.x).toBeGreaterThanOrEqual(0);
+          expect(box.x + box.width).toBeLessThanOrEqual(width);
+          expect(box.y + box.height).toBeLessThanOrEqual(900);
+          if (
+            width === 390 &&
+            (await locator.evaluate((el) => el.tagName !== 'P'))
+          )
+            expect(box.height).toBeGreaterThanOrEqual(44);
+        }
+        await choice.focus();
+        await page.screenshot({
+          path: resolve(`.surface/chat-memory/${theme}-${width}.png`),
+        });
+      }
+    await save.click();
+    await page.getByRole('dialog').waitFor({ state: 'hidden' });
+    expect(mode).toBe('read-only');
+    // ResponsiveDialogSurface restores focus on the next animation frame.
+    await more.and(page.locator(':focus')).waitFor({ timeout: 3000 });
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 30000);
