@@ -84,6 +84,14 @@ A later resolution leaves the request in progress. Original access and both
 previews must remain valid through publication. A lost grant can leave the
 outcome unconfirmed.
 
+The [restart test](../../src-server/services/identity/__tests__/local-account-provider.test.ts)
+discards the acknowledgement while feedback is queued, stops the shared
+Task host and reopens the same Station home. It checks the saved selection,
+one model request for the revision and one reply credited to the requester
+on the selected comment. Retrying the original operation returns the placed
+record. The test recreates the services in one process with controlled
+inbox scheduling and simulated Ollama responses.
+
 ### Private shared reservation
 
 The [request journal](../../src-server/services/projects/task-room-work-module.ts)
