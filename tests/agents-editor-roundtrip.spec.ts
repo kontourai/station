@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { expect } from '@playwright/test';
 import {
@@ -250,9 +250,11 @@ test.describe('Existing shared model policy', () => {
           const evidence = process.env.STATION_AGENT_EDITOR_EVIDENCE_DIR;
           if (evidence && !isAbsolute(evidence))
             throw new Error('Use an absolute Agent editor evidence directory.');
-          await page.screenshot({
-            path: evidence ? join(evidence, name) : testInfo.outputPath(name),
-          });
+          await page.screenshot({ path: testInfo.outputPath(name) });
+          if (evidence) {
+            mkdirSync(evidence, { recursive: true });
+            cpSync(testInfo.outputPath(name), join(evidence, name));
+          }
         }
       }
     } finally {
