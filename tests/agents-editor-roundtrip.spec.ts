@@ -246,10 +246,12 @@ test.describe('Existing shared model policy', () => {
           expect(
             await page.evaluate(() => document.documentElement.scrollWidth),
           ).toBeLessThanOrEqual(width);
+          const name = `agent-shared-models-${width}-${theme}.png`;
+          const evidence = process.env.STATION_AGENT_EDITOR_EVIDENCE_DIR;
+          if (evidence && !isAbsolute(evidence))
+            throw new Error('Use an absolute Agent editor evidence directory.');
           await page.screenshot({
-            path: testInfo.outputPath(
-              `agent-shared-models-${width}-${theme}.png`,
-            ),
+            path: evidence ? join(evidence, name) : testInfo.outputPath(name),
           });
         }
       }

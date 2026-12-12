@@ -205,7 +205,12 @@ describe('Agent audience at the server boundary (#3276 R1)', () => {
       mode: 'model-only',
       allowedModelIds: ['writer:latest'],
     } as const;
-    const execution = { sharedTurns, modelId: null, modelConnectionId: null };
+    const execution = {
+      sharedTurns,
+      modelId: 'local',
+      modelConnectionId: 'ollama',
+      credentialProfileRef: 'personal',
+    };
     await configLoader.saveAgent('station', {
       name: 'Station',
       prompt: 'Help.',
@@ -213,10 +218,10 @@ describe('Agent audience at the server boundary (#3276 R1)', () => {
     });
     metadata.set('default', { execution: { agentConnectionId: 'codex' } });
     expect((await agentService.getAgent('station')).execution).toEqual({
-      ...execution,
+      sharedTurns,
       agentConnectionId: 'codex',
     });
-    const edited = { ...execution, approvalMode: 'ask' };
+    const edited = { sharedTurns, approvalMode: 'ask' };
     expect(
       (
         await update('station', {
@@ -225,7 +230,14 @@ describe('Agent audience at the server boundary (#3276 R1)', () => {
         })
       ).status,
     ).toBe(200);
-    expect((await configLoader.loadAgent('station')).execution).toEqual(edited);
+    expect((await configLoader.loadAgent('station')).execution).toEqual({
+      ...execution,
+      approvalMode: 'ask',
+    });
+    expect((await agentService.getAgent('station')).execution).toEqual({
+      sharedTurns,
+      agentConnectionId: 'codex',
+    });
   });
 
   test('preserves a reviewed shared model policy and refuses a stale save after withdrawal', async () => {

@@ -261,8 +261,8 @@ function projectStationEngineBinding<
         ...record,
         execution: record.execution?.sharedTurns
           ? {
-              ...record.execution,
-              agentConnectionId: runtimeExecution.agentConnectionId,
+              ...runtimeExecution,
+              sharedTurns: record.execution.sharedTurns,
             }
           : runtimeExecution,
       }
@@ -693,7 +693,10 @@ export class AgentService {
   async updateAgent(
     slug: string,
     updates: Record<string, any>,
-    options?: Parameters<ConfigLoader['updateAgent']>[2],
+    options?: {
+      reviewedToolSources?: true;
+      checkStoredExecution?: (current: AgentSpec['execution']) => void;
+    },
   ): Promise<AgentSpec> {
     await this.assertMutableAgent(slug);
     assertStationBindingNotSubmitted(slug, updates);
@@ -748,14 +751,43 @@ export class AgentService {
       typeof this.configLoader.getProjectHomeDir === 'function'
         ? this.configLoader.getProjectHomeDir()
         : undefined;
-    if (homeDir)
+    const recordChoices = async () => {
+      if (!homeDir) return;
       await this.recordPluginAgentEngineChoice(homeDir, slug, filtered);
-    if (homeDir)
       await this.recordPluginAgentApprovalChoice(homeDir, slug, filtered);
-    if (homeDir)
       await this.recordPluginToolApprovalChoice(homeDir, slug, filtered);
+    };
+    const check = options?.checkStoredExecution;
+    // A plugin's operator choices are separate writes. Review the effective
+    // selection inside the persistence lock before recording any of them.
+    const prepareUpdate = async (stored: AgentSpec) => {
+      const current = homeDir
+        ? withPluginAgentOperatorOverrides(homeDir, slug, stored)
+        : stored;
+      if (
+        isStationAgentIdentity(slug) &&
+        runtimeStationEngineExecution(this.agentMetadataMap) &&
+        stored.execution?.sharedTurns
+      ) {
+        // Settings hides the stored model and account. Keep them private
+        // and unchanged when the editor changes the approval default.
+        check?.({ sharedTurns: stored.execution.sharedTurns });
+        filtered.execution = {
+          ...stored.execution,
+          approvalMode: filtered.execution?.approvalMode,
+        };
+      } else {
+        check?.(current.execution);
+      }
+      await recordChoices();
+      return filtered;
+    };
+    if (!check) await recordChoices();
     const result = options
-      ? await this.configLoader.updateAgent(slug, filtered, options)
+      ? await this.configLoader.updateAgent(slug, filtered, {
+          ...(options.reviewedToolSources && { reviewedToolSources: true }),
+          ...(check && { prepareUpdate }),
+        })
       : await this.configLoader.updateAgent(slug, filtered);
     agentOps.add(1, { operation: 'update', agent: slug });
     // The save response is a READ too: the editor loads it straight back into

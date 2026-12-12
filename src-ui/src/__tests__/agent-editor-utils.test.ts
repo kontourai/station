@@ -257,11 +257,6 @@ describe('agent-editor utils', () => {
   });
 });
 
-// archive#3530: the editor's save payload builds `execution` as an explicit
-// whitelist, so a persisted field the form type does not carry is silently
-// DELETED by any unrelated edit. Nothing in this editor sets a credential
-// profile — a user pins one from the CLI — so a rename must not unpin the
-// agent's account and drop it back to the connection's, with no signal.
 describe('shared model policy in the Agent editor', () => {
   const sharedTurns = {
     version: 'station.agent-shared-turns/v1',
@@ -339,6 +334,11 @@ describe('shared model policy in the Agent editor', () => {
   });
 });
 
+// archive#3530: the editor's save payload builds `execution` as an explicit
+// whitelist, so a persisted field the form type does not carry is silently
+// DELETED by any unrelated edit. Nothing in this editor sets a credential
+// profile — a user pins one from the CLI — so a rename must not unpin the
+// agent's account and drop it back to the connection's, with no signal.
 describe('credential profile round-trip through the agent editor', () => {
   const pinnedAgent = {
     slug: 'work-agent',

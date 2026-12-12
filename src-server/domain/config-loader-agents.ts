@@ -625,17 +625,19 @@ export async function updateAgentConfig(
   updates: Partial<AgentSpec>,
   options: {
     reviewedToolSources?: true;
-    checkStoredExecution?: (current: AgentSpec['execution']) => void;
+    prepareUpdate?: (current: AgentSpec) => Promise<Partial<AgentSpec>>;
   } = {},
 ): Promise<AgentSpec> {
   return withAgentPersistenceLock(projectHomeDir, slug, async () => {
     assertCustomAgentIdentity(slug);
     assertRegistryIntegrityAtHomeSync(projectHomeDir);
     const existing = await loadAgentConfigAsStored(projectHomeDir, slug);
-    options.checkStoredExecution?.(existing.execution);
+    const reviewed = options.prepareUpdate
+      ? await options.prepareUpdate(existing)
+      : updates;
     const updated = mergeAgentConfigUpdate(
       existing,
-      updates,
+      reviewed,
       options.reviewedToolSources === true,
     );
     // The WRITE is what decides the record, not the merge: the reserved

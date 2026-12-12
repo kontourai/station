@@ -779,13 +779,6 @@ export function createAgentRoutes(
                   : undefined;
               if (previous) {
                 if (
-                  checkStoredExecution &&
-                  agentService.isPluginOwnedAgent(slug)
-                ) {
-                  // Operator overrides live outside the plugin-owned definition.
-                  checkStoredExecution(previous.execution);
-                }
-                if (
                   previous.audience &&
                   previous.audience.kind !== 'operator' &&
                   Object.hasOwn(updates, 'project') &&
