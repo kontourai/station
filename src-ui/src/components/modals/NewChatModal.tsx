@@ -139,10 +139,7 @@ import { HomeFolderLabel } from '../HomeFolderLabel';
 import { ArrowDownGlyph, WarningGlyph } from '../icons/Glyph';
 import { LayoutIcon } from '../icons/LayoutIcon';
 import { ModelPickerDialogFrame } from '../session/ModelPickerDialogFrame';
-import {
-  SkillExperiencePicker,
-  VISUAL_SKILLS_PREVIEW_ID,
-} from '../skill-experiences/SkillExperiencePicker';
+import { SkillExperiencePicker } from '../skill-experiences/SkillExperiencePicker';
 import { describeReadFailure, Empty, ErrorState, SkeletonList } from '../state';
 import {
   AutomaticEnginePreparation,
@@ -413,20 +410,15 @@ export function NewChatModal({
     startSelection?.approvalMode,
   );
   const automaticMode = startWithDefault && !showChatOptions;
-  // Visual skills are a Feature Preview: off, nothing here offers or fetches them.
   const previewFlags = useSurfaceVisibilityFlags();
   const chatWorkspace = previewFlags.has('chat-workspace');
-  const visualSkillsEnabled = previewFlags.has(VISUAL_SKILLS_PREVIEW_ID);
   const experienceInventory = useSkillExperienceInventoryQuery({
-    enabled: visualSkillsEnabled && !automaticMode,
+    enabled: !automaticMode,
     refetchOnMount: 'always',
   });
   const [skillsOpen, setSkillsOpen] = useState(false);
-  const [chosenExperience, setExperience] =
+  const [experience, setExperience] =
     useState<InstalledSkillExperienceV1 | null>(null);
-  // Turning the preview off mid-draft drops the chosen skill from the chip,
-  // the start check and the draft alike, not only from the pickers.
-  const experience = visualSkillsEnabled ? chosenExperience : null;
   const [experienceInputs, setExperienceInputs] = useState<
     Record<string, string>
   >({});
@@ -682,7 +674,7 @@ export function NewChatModal({
       // Visual skills can show in the composer (opened there, or handed
       // over from Home with a message), so a Registry round trip refetches
       // them whenever this is not a fork.
-      if (visualSkillsEnabled) await experienceInventory.refetch();
+      await experienceInventory.refetch();
       if (refreshSetup) await refreshSetup();
       else
         await Promise.all([
@@ -2167,38 +2159,32 @@ export function NewChatModal({
         />
       )}
       <div className="new-chat-modal__header">
-        {visualSkillsEnabled &&
-          !showStart &&
-          !startWithDefault &&
-          !initialPrompt && (
-            <SkillExperiencePicker
-              query={experienceInventory}
-              selected={experience}
-              current={Boolean(currentExperience)}
-              inputs={experienceInputs}
-              onChange={setExperienceInputs}
-              onSelect={(entry) => {
-                if (
-                  experience &&
-                  sameSkillExperienceIdentity(
-                    experience.identity,
-                    entry.identity,
-                  )
-                )
-                  return;
-                setExperience(entry);
-                setExperienceInputs(
-                  skillExperienceInputDefaults(entry.definition),
-                );
-              }}
-              onRemove={() => setExperience(null)}
-              onBrowse={() => {
-                preservedAgentSlug.current = flatList[selectedAgentIndex]?.slug;
-                preserveSetupContext.current = true;
-                setupReturn.begin('/apps/discover');
-              }}
-            />
-          )}
+        {!showStart && !startWithDefault && !initialPrompt && (
+          <SkillExperiencePicker
+            query={experienceInventory}
+            selected={experience}
+            current={Boolean(currentExperience)}
+            inputs={experienceInputs}
+            onChange={setExperienceInputs}
+            onSelect={(entry) => {
+              if (
+                experience &&
+                sameSkillExperienceIdentity(experience.identity, entry.identity)
+              )
+                return;
+              setExperience(entry);
+              setExperienceInputs(
+                skillExperienceInputDefaults(entry.definition),
+              );
+            }}
+            onRemove={() => setExperience(null)}
+            onBrowse={() => {
+              preservedAgentSlug.current = flatList[selectedAgentIndex]?.slug;
+              preserveSetupContext.current = true;
+              setupReturn.begin('/apps/discover');
+            }}
+          />
+        )}
 
         {/* Context picker (the list; the composer has its project chip) */}
         {!showStart && (
@@ -2660,16 +2646,12 @@ export function NewChatModal({
                     },
                   ]
                 : []),
-              ...(visualSkillsEnabled
-                ? [
-                    {
-                      key: 'skills',
-                      label: 'Use a visual skill',
-                      checked: skillsOpen || Boolean(experience),
-                      onSelect: () => setSkillsOpen((open) => !open),
-                    },
-                  ]
-                : []),
+              {
+                key: 'skills',
+                label: 'Use a visual skill',
+                checked: skillsOpen || Boolean(experience),
+                onSelect: () => setSkillsOpen((open) => !open),
+              },
               ...promptLinkActions,
             ]}
             skill={
@@ -2757,7 +2739,7 @@ export function NewChatModal({
               ) : undefined
             }
           >
-            {visualSkillsEnabled && (skillsOpen || experience) && (
+            {(skillsOpen || experience) && (
               <SkillExperiencePicker
                 query={experienceInventory}
                 selected={experience}

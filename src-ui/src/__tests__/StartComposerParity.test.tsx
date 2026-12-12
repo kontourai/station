@@ -2069,12 +2069,25 @@ describe('Home and the dock start the same way', () => {
       ui.cleanupListener();
     });
 
-    test('with the preview off, neither composer has the row', () => {
+    test('with the preview off, neither composer has the row', async () => {
       state.featurePreviews = [];
       const ui = renderBoth();
-      expect(
-        screen.queryByRole('button', { name: 'More start options' }),
-      ).toBeNull();
+      // Each composer keeps its ⋯ for visual skills, without the link row.
+      for (const form of [
+        formOf(screen.getByTestId('home')),
+        formOf(ui.dock()),
+      ]) {
+        fireEvent.click(
+          within(form).getByRole('button', { name: 'More start options' }),
+        );
+        await screen.findByText('Use a visual skill');
+        expect(
+          screen.queryByRole('menuitem', { name: 'Copy link to this draft' }),
+        ).toBeNull();
+        fireEvent.keyDown(document.activeElement ?? document.body, {
+          key: 'Escape',
+        });
+      }
       ui.cleanupListener();
     });
   });
@@ -2095,14 +2108,6 @@ describe('Home and the dock start the same way', () => {
       }) as HTMLTextAreaElement;
     const startButton = () =>
       screen.getByRole('button', { name: 'Start' }) as HTMLButtonElement;
-    test('with the visual-skills preview off, Home offers no visual skills', () => {
-      state.featurePreviews = [{ id: 'visual-skills', enabled: false }];
-      renderHome();
-      // "Use a visual skill" is the menu's only action, so no menu at all.
-      expect(
-        screen.queryByRole('button', { name: 'More start options' }),
-      ).toBeNull();
-    });
 
     async function handOffSkills() {
       fireEvent.click(
