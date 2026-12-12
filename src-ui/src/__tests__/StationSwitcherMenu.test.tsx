@@ -125,11 +125,11 @@ import { navigationStore } from '../contexts/navigation-store';
 import { toastStore } from '../contexts/ToastContext';
 import { MOBILE_MEDIA_QUERY } from '../hooks/useIsMobile';
 import { stationQueryDefaults } from '../lib/queryDefaults';
+import { recordStationUse } from '../lib/recentStations';
 import {
   forgetStationProbe,
   isProbeable,
   probeStation,
-  recordStationUse,
 } from '../lib/stationSwitcher';
 
 const station: SavedConnection = {

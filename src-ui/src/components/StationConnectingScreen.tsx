@@ -5,11 +5,11 @@ import {
   useActiveStationName,
 } from '../hooks/useActiveStationName';
 import { openConnectionsModal } from '../lib/connectionModalEvents';
+import { readRecentStations } from '../lib/recentStations';
 import {
   rememberPreparingStation,
   retainInitialStartup,
 } from '../lib/startup-presentation';
-import { readRecentStations } from '../lib/stationSwitcher';
 import { Button } from './Button';
 import { LazyBoundary } from './LazyBoundary';
 import { StationPreparingSurface } from './StationPreparingSurface';

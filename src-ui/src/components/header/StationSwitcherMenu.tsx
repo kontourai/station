@@ -23,6 +23,7 @@ import { useMenuFocus } from '../../hooks/useMenuFocus';
 import { useStationProbes } from '../../hooks/useStationProbes';
 import { useThisDeviceAccess } from '../../hooks/useThisDeviceAccess';
 import { copyToClipboard } from '../../lib/clipboard';
+import { readRecentStations } from '../../lib/recentStations';
 import { reachPhrase } from '../../lib/stationReach';
 import {
   ago,
@@ -31,7 +32,6 @@ import {
   matchesStationFilter,
   needsAccess,
   orderStations,
-  readRecentStations,
   type StationProbe,
   switchRowWord,
 } from '../../lib/stationSwitcher';

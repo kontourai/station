@@ -186,7 +186,7 @@ test('the toolbar search label and Ctrl shortcut match the accessible name', asy
   try {
     const page = await context.newPage();
     await page.setContent(
-      `<!doctype html><html data-theme="dark"><head><style>${css}</style></head><body>${headerMarkup(PANE)}</body></html>`,
+      `<!doctype html><html data-theme="dark"><head><style>${css}</style></head><body>${await headerMarkup(PANE)}</body></html>`,
     );
     const search = page.getByRole('button', {
       name: 'Search or run a command Ctrl+K',
