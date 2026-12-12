@@ -13,12 +13,7 @@ interface NoticeStatusPresentation {
   tone: 'success' | 'danger' | 'muted' | 'warning';
 }
 
-/**
- * The glyph and tone come from the shared lifecycle vocabulary
- * (`StatusGlyph`), so a finished task here reads like a finished chat
- * everywhere else. The two outcomes nobody confirmed share the caution tone:
- * neither may look like a success or a confirmed stop (#2459).
- */
+// Unconfirmed outcomes share the caution tone (#2459).
 const NOTICE_STATUS: Record<
   ChildWorkTerminalDisplayStatus,
   NoticeStatusPresentation
