@@ -1,0 +1,7 @@
+{
+  "revision": "0b4840cfaaaf078050209e36c09b8811b375a376",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"Edited for #6292: added that a running Session blocked on an unanswered approval or question carries waitingOnPerson in each wait answer and that the caller should tell the person. Matches answerWait and the wait_session tool description; other Session-control claims unchanged.","inputs":["docs/guides/self-configuring-agent.md","src-server/routes/orchestration/session-agent-control.ts","src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts"]}
+  ]
+}
