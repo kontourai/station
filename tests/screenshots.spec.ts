@@ -24,6 +24,7 @@ import { createSampleWorkspaceSeed } from '@kontourai/station-shared/sample-work
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { execFileSyncBounded } from '../scripts/lib/bounded-capture.mjs';
 import { NATIVE_ENGINE_INSTALLS } from '../src-server/providers/llm/native-engine-installs';
+import { execGit } from '../src-server/utils/git-exec';
 import { DIALOG_HISTORY_KEY } from '../src-ui/src/components/dialog-history';
 import { OPEN_CONNECTIONS_MODAL_EVENT } from '../src-ui/src/lib/connectionModalEvents';
 import { buildLongSessionTurns } from './fixtures/long-session';
@@ -3305,13 +3306,23 @@ function pullRequestWatchScreens(): Screen[] {
               )
             ).ok(),
           ).toBe(true);
+          // The developer's checkout can have several distinct remotes.
+          // Give the real repository resolver one unambiguous GitHub source.
+          const repository = test.info().outputPath(projectSlug);
+          mkdirSync(repository, { recursive: true });
+          const gitOptions = { cwd: repository, timeout: 5000 };
+          await execGit(['init', '--quiet'], gitOptions);
+          await execGit(
+            ['remote', 'add', 'origin', 'https://github.com/acme/widgets.git'],
+            gitOptions,
+          );
           const project = await projectFixture.request.post(
             `${resolveE2EApiBase()}/api/projects`,
             {
               data: {
                 name: projectSlug,
                 slug: projectSlug,
-                workingDirectory: process.cwd(),
+                workingDirectory: repository,
               },
             },
           );
@@ -3563,11 +3574,41 @@ function taskCapabilityScreens(): Screen[] {
             readingPosition,
           );
           if (viewport.width === MOBILE.width) {
-            for (const width of [390, 393]) {
+            // The five default tabs should fit without a horizontal swipe.
+            for (const width of [320, 390, 393]) {
+              await page.setViewportSize({ width, height: viewport.height });
+              expect(
+                await tabs.evaluate(
+                  (strip) => strip.scrollWidth - strip.clientWidth,
+                ),
+              ).toBe(0);
+              await visibleWithinStrip();
+            }
+            await page.setViewportSize(viewport);
+          }
+          await previewRequested;
+          await expect(tabs.getByRole('tab', { name: 'Review' })).toHaveCount(
+            0,
+          );
+          releasePreview();
+          const review = tabs.getByRole('tab', { name: 'Review' });
+          await expect(review).toBeVisible();
+          await expect(details).toHaveAttribute('aria-selected', 'true');
+          await visibleWithinStrip();
+          if (viewport.width === MOBILE.width) {
+            // Review adds a sixth tab. Exercise focus and touch only with
+            // real overflow so a missing scroll cannot pass unnoticed.
+            const overflowWidths = [320, 330];
+            for (const width of overflowWidths) {
               await page.setViewportSize({ width, height: viewport.height });
               await tabs.evaluate((strip) => {
                 strip.scrollLeft = 0;
               });
+              expect(
+                await tabs.evaluate(
+                  (strip) => strip.scrollWidth - strip.clientWidth,
+                ),
+              ).toBeGreaterThan(0);
               writeFileSync(
                 join(
                   GALLERY_DIR,
@@ -3614,7 +3655,7 @@ function taskCapabilityScreens(): Screen[] {
               await cdp.send('Emulation.setTouchEmulationEnabled', {
                 enabled: true,
               });
-              for (const width of [390, 393]) {
+              for (const width of overflowWidths) {
                 await page.setViewportSize({ width, height: viewport.height });
                 const box = await tabs.boundingBox();
                 expect(box).not.toBeNull();
@@ -3661,15 +3702,6 @@ function taskCapabilityScreens(): Screen[] {
             if (touchFailure) throw touchFailure;
             await page.setViewportSize(viewport);
           }
-          await previewRequested;
-          await expect(tabs.getByRole('tab', { name: 'Review' })).toHaveCount(
-            0,
-          );
-          releasePreview();
-          const review = tabs.getByRole('tab', { name: 'Review' });
-          await expect(review).toBeVisible();
-          await expect(details).toHaveAttribute('aria-selected', 'true');
-          await visibleWithinStrip();
           await tabs.getByRole('tab', { name: 'Conversation' }).click();
           await page.keyboard.press('ArrowRight');
           await expect(review).toBeFocused();

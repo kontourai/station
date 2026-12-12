@@ -856,7 +856,8 @@
 
   .task-room-tabs.page__tabs {
     gap: 0;
-    padding-inline: 0;
+    /* Leave space for the focus outline at both scroll limits. */
+    padding-inline: var(--k-space-1);
   }
   .task-room-tabs .button.page__tab {
     flex-grow: 1;
