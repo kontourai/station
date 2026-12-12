@@ -89,6 +89,24 @@ describe('buildOpenApiSpec', () => {
     }
   });
 
+  test('omits browser protocols, privileged recovery and server control mutations', () => {
+    const { paths, components } = buildOpenApiSpec();
+    expect(
+      Object.keys(paths).filter((path) =>
+        /command-effects|pairing|bootstrap/.test(path),
+      ),
+    ).toEqual([]);
+    expect(paths['/api/system/core-update']).toBeUndefined();
+    expect(components.schemas.ServerUpdateState).toMatchObject({
+      required: expect.arrayContaining(['supported', 'progress']),
+    });
+    expect(paths['/api/tasks'].get?.parameters).toContainEqual({
+      name: 'limit',
+      in: 'query',
+      schema: { type: 'integer', minimum: 1, maximum: 100 },
+    });
+  });
+
   test('includes the reviewed portability route set', () => {
     const spec = buildOpenApiSpec();
 

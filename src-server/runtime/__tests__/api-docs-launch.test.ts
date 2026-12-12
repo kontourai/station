@@ -195,6 +195,12 @@ describe('the docs stay credentialed at the runtime seam (#934 acceptance)', () 
         } as Parameters<typeof configureRuntimeHttp>[0]);
         app.get('/agents', (c) => c.json({ success: true, data: [] }));
         app.get('/api/system/identity', (c) => c.json({}));
+        app.get('/api/system/core-update/state', (c) => c.json({}));
+        app.post('/api/system/core-update', (c) => c.json({}));
+        app.get('/api/tasks', (c) => c.json({}));
+        app.post('/api/tasks', (c) => c.json({}));
+        app.get('/api/tasks/internal', (c) => c.json({}));
+        app.post('/api/plugins/command-effects/settlements', (c) => c.json({}));
         app.get('/api/tasks/:taskId/review', (c) => c.json({}));
         app.get('/api/orchestration/delegations', (c) => c.json({}));
         app.get('/api/inference/manifest', (c) => c.json({}));
@@ -246,7 +252,7 @@ describe('the docs stay credentialed at the runtime seam (#934 acceptance)', () 
     );
   });
 
-  test('live docs prefer Station schemas, retain framework operations and classify plain Hono routes', async () => {
+  test('live docs publish only reviewed, mounted method and path pairs', async () => {
     const request = await createRuntimeHarness();
     const response = await request('/doc', {
       authorization: `Bearer ${CREDENTIAL}`,
@@ -261,7 +267,20 @@ describe('the docs stay credentialed at the runtime seam (#934 acceptance)', () 
     expect(tags[0].name).toBe('server');
     expect(paths['/agents'].get.operationId).toBe('listAgents');
     expect(paths['/agents'].post).toBeUndefined();
-    expect(paths['/agents/{id}/text'].post.requestBody).toBeDefined();
+    expect(paths['/agents/{id}/text']).toBeUndefined();
+    expect(paths['/api/system/core-update/state'].get.operationId).toBe(
+      'getServerUpdateState',
+    );
+    expect(paths['/api/system/core-update']).toBeUndefined();
+    expect(paths['/api/tasks'].get).toBeDefined();
+    expect(paths['/api/tasks'].post).toBeUndefined();
+    expect(paths['/api/tasks/internal']).toBeUndefined();
+    expect(paths['/api/plugins/command-effects/settlements']).toBeUndefined();
+    expect(paths['/doc']).toBeUndefined();
+    expect(paths['/ui']).toBeUndefined();
+    expect(tags.some((tag: { name: string }) => tag.name === 'registry')).toBe(
+      false,
+    );
     expect(
       paths['/api/system/identity'].get.responses[200].content[
         'application/json'
@@ -271,19 +290,17 @@ describe('the docs stay credentialed at the runtime seam (#934 acceptance)', () 
     expect(paths['/api/tasks/{taskId}/review']).toMatchObject({
       parameters: [{ name: 'taskId', in: 'path', required: true }],
       get: {
-        tags: ['reviews'],
+        tags: ['projects'],
         description: expect.stringContaining('orchestration:read'),
       },
     });
-    expect(
-      paths['/api/tasks/{taskId}/review'].get.responses[200],
-    ).toBeUndefined();
+    expect(paths['/api/tasks/{taskId}/review'].get.operationId).toBe(
+      'getTaskReview',
+    );
     expect(paths['/api/orchestration/delegations'].get.tags).toEqual([
       'fleet and remote work',
     ]);
-    expect(paths['/api/inference/manifest'].get.tags).toEqual([
-      'fleet and remote work',
-    ]);
+    expect(paths['/api/inference/manifest']).toBeUndefined();
     expect(paths['/api/projects/{slug}/room'].get.tags).toEqual([
       'people and sharing',
     ]);

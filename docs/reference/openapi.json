@@ -45,8 +45,20 @@
       "description": "Preview permissions before installing. Check provider state after an update or recovery."
     },
     {
-      "name": "plugin commands",
-      "description": "Track browser command effects and review withdrawals that need an operator decision."
+      "name": "projects",
+      "description": "Find Projects and the tasks you can open on this Station."
+    },
+    {
+      "name": "sessions",
+      "description": "Find work sessions to follow from this device."
+    },
+    {
+      "name": "fleet and remote work",
+      "description": "Inspect paired Stations and delegated work. Execution and inference have separate grants."
+    },
+    {
+      "name": "people and sharing",
+      "description": "Read a room with your own membership. Access to a Project does not grant permission to run work on a peer."
     }
   ],
   "paths": {
@@ -80,6 +92,276 @@
           }
         }
       }
+    },
+    "/api/system/status": {
+      "get": {
+        "operationId": "getServerStatus",
+        "summary": "Inspect server setup and runtime status",
+        "tags": [
+          "server"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Validation or request error"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        }
+      }
+    },
+    "/api/system/core-update/state": {
+      "get": {
+        "operationId": "getServerUpdateState",
+        "summary": "Read server update progress without starting a check",
+        "description": "When supported is true, progress reports the service update and applyWhenIdle records any pending restart. A built-in server updates with Desktop.",
+        "tags": [
+          "server"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerUpdateState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request error"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        }
+      }
+    },
+    "/api/projects": {
+      "get": {
+        "operationId": "listProjects",
+        "summary": "List visible Projects",
+        "tags": [
+          "projects"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Validation or request error"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        }
+      }
+    },
+    "/api/tasks": {
+      "get": {
+        "operationId": "listTasks",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "summary": "List tasks on this Station",
+        "description": "Optionally filter by projectId and limit the response to 1–100 tasks.",
+        "tags": [
+          "projects"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Validation or request error"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        }
+      }
+    },
+    "/api/tasks/{taskId}/review": {
+      "get": {
+        "operationId": "getTaskReview",
+        "summary": "Read the review for a task",
+        "tags": [
+          "projects"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Validation or request error"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "taskId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/orchestration/sessions": {
+      "get": {
+        "operationId": "listSessions",
+        "summary": "List work sessions visible to the caller",
+        "tags": [
+          "sessions"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Validation or request error"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        }
+      }
+    },
+    "/api/orchestration/delegations": {
+      "get": {
+        "operationId": "listDelegations",
+        "parameters": [
+          {
+            "name": "environmentId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "summary": "List delegated work",
+        "description": "Use environmentId to select a remote Station. The receiving Station owns execution.",
+        "tags": [
+          "fleet and remote work"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Validation or request error"
+          },
+          "500": {
+            "description": "Server error"
+          },
+          "503": {
+            "description": "Delegated task inventory is unavailable."
+          }
+        }
+      }
+    },
+    "/api/environments/peers": {
+      "get": {
+        "operationId": "listPeers",
+        "summary": "List paired Stations",
+        "tags": [
+          "fleet and remote work"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Validation or request error"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        }
+      }
+    },
+    "/api/projects/{slug}/room": {
+      "get": {
+        "operationId": "getProjectRoom",
+        "summary": "Read the default room for a Project",
+        "tags": [
+          "people and sharing"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Validation or request error"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "slug",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/tasks/{taskId}/room": {
+      "get": {
+        "operationId": "getTaskRoom",
+        "summary": "Read the room for a task",
+        "tags": [
+          "people and sharing"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Validation or request error"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "taskId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
     },
     "/config/app": {
       "get": {
@@ -1130,252 +1412,6 @@
         }
       ]
     },
-    "/api/plugins/{name}/command-effects": {
-      "post": {
-        "operationId": "admitPluginCommandEffect",
-        "summary": "Admit one plugin palette command effect for a browser document",
-        "tags": [
-          "plugin commands"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "400": {
-            "description": "Validation or request error"
-          },
-          "403": {
-            "description": "Plugin commands are unavailable on hosted deployments"
-          },
-          "404": {
-            "description": "The plugin is absent or not visible to the caller"
-          },
-          "409": {
-            "description": "Refused: expired request, changed generation, undeclared or unavailable command, unmet requirement, capacity, or a cancelled or conflicting request"
-          },
-          "500": {
-            "description": "Server error"
-          },
-          "503": {
-            "description": "Plugin command effects or permissions are unavailable"
-          }
-        }
-      },
-      "parameters": [
-        {
-          "name": "name",
-          "in": "path",
-          "required": true,
-          "schema": {
-            "type": "string"
-          }
-        }
-      ]
-    },
-    "/api/plugins/command-effects/settlements": {
-      "post": {
-        "operationId": "settlePluginCommandEffects",
-        "summary": "Record how a browser document settled its plugin command effects",
-        "tags": [
-          "plugin commands"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "400": {
-            "description": "Validation or request error"
-          },
-          "403": {
-            "description": "Plugin commands are unavailable on hosted deployments"
-          },
-          "409": {
-            "description": "At least one item conflicts with an earlier terminal outcome"
-          },
-          "500": {
-            "description": "Server error"
-          },
-          "503": {
-            "description": "Plugin command effects are unavailable"
-          }
-        }
-      }
-    },
-    "/api/plugins/command-effects/withdrawals": {
-      "get": {
-        "operationId": "listPluginCommandWithdrawals",
-        "summary": "List open plugin command withdrawals, then the most recent closed ones (operator only)",
-        "tags": [
-          "plugin commands"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "400": {
-            "description": "Validation or request error"
-          },
-          "403": {
-            "description": "Only the Station operator can read withdrawals"
-          },
-          "500": {
-            "description": "Server error"
-          },
-          "503": {
-            "description": "Plugin command effects are unavailable"
-          }
-        }
-      }
-    },
-    "/api/plugins/command-effects/uncaptured": {
-      "get": {
-        "operationId": "listUncapturedPluginCommandEffects",
-        "summary": "List outstanding plugin command effects no withdrawal captured (operator only)",
-        "tags": [
-          "plugin commands"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "400": {
-            "description": "Validation or request error"
-          },
-          "403": {
-            "description": "Only the Station operator can read outstanding effects"
-          },
-          "500": {
-            "description": "Server error"
-          },
-          "503": {
-            "description": "Plugin command effects are unavailable"
-          }
-        }
-      }
-    },
-    "/api/plugins/command-effects/effects/{effectId}/abandon": {
-      "post": {
-        "operationId": "abandonPluginCommandEffect",
-        "summary": "Abandon an aged outstanding effect no withdrawal captured (operator only)",
-        "tags": [
-          "plugin commands"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "400": {
-            "description": "Validation or request error"
-          },
-          "403": {
-            "description": "Only the Station operator can abandon effects"
-          },
-          "404": {
-            "description": "Outstanding effect not found"
-          },
-          "409": {
-            "description": "The effect is captured by a withdrawal (resolve it instead) or is still too recent"
-          },
-          "500": {
-            "description": "Server error"
-          },
-          "503": {
-            "description": "Plugin command effects are unavailable"
-          }
-        }
-      },
-      "parameters": [
-        {
-          "name": "effectId",
-          "in": "path",
-          "required": true,
-          "schema": {
-            "type": "string"
-          }
-        }
-      ]
-    },
-    "/api/plugins/command-effects/withdrawals/{id}": {
-      "get": {
-        "operationId": "getPluginCommandWithdrawal",
-        "summary": "Read a plugin command effect withdrawal (operator only)",
-        "tags": [
-          "plugin commands"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "400": {
-            "description": "Validation or request error"
-          },
-          "403": {
-            "description": "Only the Station operator can read withdrawals"
-          },
-          "404": {
-            "description": "Withdrawal not found"
-          },
-          "500": {
-            "description": "Server error"
-          },
-          "503": {
-            "description": "Plugin command effects are unavailable"
-          }
-        }
-      },
-      "parameters": [
-        {
-          "name": "id",
-          "in": "path",
-          "required": true,
-          "schema": {
-            "type": "string"
-          }
-        }
-      ]
-    },
-    "/api/plugins/command-effects/withdrawals/{id}/resolve": {
-      "post": {
-        "operationId": "resolvePluginCommandWithdrawal",
-        "summary": "Accept an indeterminate withdrawal (operator only)",
-        "tags": [
-          "plugin commands"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "400": {
-            "description": "Validation or request error"
-          },
-          "403": {
-            "description": "Only the Station operator can resolve withdrawals"
-          },
-          "404": {
-            "description": "Withdrawal not found"
-          },
-          "409": {
-            "description": "The withdrawal is not indeterminate"
-          },
-          "500": {
-            "description": "Server error"
-          },
-          "503": {
-            "description": "Plugin command effects are unavailable"
-          }
-        }
-      },
-      "parameters": [
-        {
-          "name": "id",
-          "in": "path",
-          "required": true,
-          "schema": {
-            "type": "string"
-          }
-        }
-      ]
-    },
     "/api/plugins/reload": {
       "post": {
         "operationId": "reloadPlugins",
@@ -1507,6 +1543,64 @@
           "instanceId",
           "bootId",
           "sha"
+        ],
+        "additionalProperties": true,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "ServerUpdateState": {
+        "type": "object",
+        "properties": {
+          "supported": {
+            "type": "boolean",
+            "description": "Whether this service can stage and apply updates."
+          },
+          "currentVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "progress": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "additionalProperties": true
+          },
+          "applyWhenIdle": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "string"
+                  },
+                  "waitingForTurns": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "version"
+                ],
+                "additionalProperties": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "supported",
+          "currentVersion",
+          "progress",
+          "applyWhenIdle"
         ],
         "additionalProperties": true,
         "$schema": "http://json-schema.org/draft-07/schema#"

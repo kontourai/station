@@ -108,21 +108,28 @@ tray tells you it expired or was already handled.
 
 ## Menu and endpoint actions
 
-**Open Station UI (port N)** opens the attached service's validated UI
-listener. **Open API docs (port N)** signs the browser in to the local API
-with a single-use launch link. It opens [Swagger UI](../reference/endpoints.md)
-at `/ui`, or the OpenAPI JSON at `/doc` when `NODE_ENV=production`.
-**Settings and updates** groups Customize, update destinations and the
-desktop build time. **Connected server updates…** follows the app's selected
-connection. **Installed service updates…** opens the local service in the
-browser when that fallback is available.
+| Choose | Destination |
+| --- | --- |
+| Manage local Station… | The installed service's Station overview in your browser. Choose **Connect a device** to invite a phone or computer. |
+| Manage selected Station… | With the built-in server, Desktop opens the overview for the selected connection. Check the Station name before pairing. |
+| Devices with access | The device list. The menu count shows currently connected devices and clients when available. |
+| Installed service updates… | The service's own update settings in your browser, even when Desktop has a different connection selected. |
+| Desktop app updates… | The Desktop updater, which also updates the built-in server. |
+| Connected server updates… | With a built-in backend, the update settings for the selected connection. |
+| More → Open API docs | A single-use sign-in to the local [Swagger UI](../reference/endpoints.md) or the production OpenAPI JSON. |
+| More → Refresh server status | Recheck local ownership and health. |
 
-A Desktop-owned sidecar exposes its API-docs port and labels the UI
-as the desktop app because there is no second browser UI listener to claim.
-**Devices with access** counts the devices and clients connected now
-("Devices with access: 1 device · 1 client") and opens that list in the
-Station window; it reads "unavailable" when the count cannot be read
-([tray](../../src-desktop/src/tray.rs)).
+**Open Station UI (port N)** opens the attached service's validated UI
+listener. If the browser needs a fresh sign-in, run `station open --manage`
+on that host. A built-in server uses the desktop window.
+
+### Without Desktop
+
+Run [`station service`](../reference/cli.md#interactive-station-service-menu)
+on the host, including over SSH. Connect a device by QR code, review its
+request, manage access or check updates. A supported installer-managed service
+can download a verified release and schedule a restart after active turns
+finish. Use `station service status` if the server cannot start.
 
 The desktop app's **More actions** menu includes **Open desktop tray** on
 desktop targets. macOS and Windows ask the native status item to reveal its
@@ -192,7 +199,8 @@ desktop server as the target.
 
 1. In an authorized disposable setup, install a user service and launch the desktop shell. Record time to Running; ten seconds is the poll interval, not a bound on startup plus identity probes.
 2. Choose Open Station UI and confirm the browser opens the owned runtime manifest's displayed UI port, not another channel's UI port.
-3. Choose Open API docs and confirm the displayed API port serves Swagger UI at `/ui` or, in production mode, the JSON document at `/doc`.
+3. Choose More → Open API docs and confirm the displayed API port serves Swagger UI at `/ui` or, in production mode, the JSON document at `/doc`.
+   Open Manage local Station and confirm pairing and update controls are visible. Select a different connection in Desktop and verify Installed service updates still opens the original service's settings.
 4. From the desktop app's More actions menu, choose Open desktop tray. On macOS or Windows, confirm the native menu appears; on Linux, record the explicit unsupported notice and confirm the normal indicator still opens.
 5. Choose Stop and cancel. Confirm the server stays running. Choose Stop again and confirm the action. Confirm the tray moves through Stopped, `station service status --json` reports the unit inactive, and a macOS service does not relaunch through KeepAlive.
 6. Choose Start. Confirm the service becomes Running, UI opens successfully, and `station service status --json` is healthy.

@@ -350,7 +350,14 @@ describe('published CLI bundle', () => {
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('Station CLI (@kontourai/station-cli)');
     expect(result.stdout).toContain('Not available in the packaged client');
-    expect(result.stdout).toContain(CONTRIBUTOR_COMMANDS.join(', '));
+    expect(result.stdout).toContain(
+      CONTRIBUTOR_COMMANDS.filter((command) => command !== 'service').join(
+        ', ',
+      ),
+    );
+    expect(result.stdout).not.toContain(CONTRIBUTOR_COMMANDS.join(', '));
+    expect(result.stdout).toContain('run station service in a terminal');
+    expect(result.stdout).toContain('Install and uninstall need a checkout');
   });
 
   it('keeps guided-triage help available from the packed client', () => {

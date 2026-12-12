@@ -4,10 +4,13 @@ import {
 } from '@kontourai/station-connect';
 import type { PairedDevice } from '@kontourai/station-contracts';
 import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
-import { PageCreateAction } from '../../components/PageCreateAction';
+import { ActionRow } from '../../components/ActionRow';
+import { Button } from '../../components/Button';
+import { PhoneGlyph, RefreshGlyph } from '../../components/icons/Glyph';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
 import { Tag } from '../../components/Tag';
+import { openUpdates } from '../../components/updates/updatesEvents';
 import { useThisStationName } from '../../hooks/useActiveStationName';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
@@ -98,10 +101,25 @@ export function StationOverview({
           onDone={onRenameDone}
         />
       ) : null}
-      <PageCreateAction
-        label={PAIRING_LABELS.connectDevice}
-        phone="inline"
-        onClick={() => openConnectionsModal({ mode: 'pair-host' })}
+      <ActionRow
+        label="Server controls"
+        overflowLabel="More server controls"
+        primaryFirst
+        primary={
+          <Button
+            variant="primary"
+            onClick={() => openConnectionsModal({ mode: 'pair-host' })}
+          >
+            <PhoneGlyph />
+            {PAIRING_LABELS.connectDevice}
+          </Button>
+        }
+        secondary={
+          <Button onClick={() => openUpdates('server')}>
+            <RefreshGlyph />
+            Server updates
+          </Button>
+        }
       />
       <PendingAccessRequests />
       {flags.has(STATION_FLEET_PREVIEW) ? (

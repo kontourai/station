@@ -1,6 +1,6 @@
 # Explore the Station HTTP API
 
-Choose **Open API docs** in the [desktop tray](../guides/desktop-tray.md)
+Choose **More → Open API docs** in the [desktop tray](../guides/desktop-tray.md)
 to sign in to the local Station in your browser. The tray follows the local
 server even when the app is showing a remote Station. For a different server,
 check the selected target in the [CLI reference](cli.md) and use that
@@ -20,11 +20,16 @@ server's own API origin and credentials.
 
 ## Choose a reference
 
-- The authenticated `/doc` response lists concrete HTTP operations registered
-  on that server. Station adds reviewed schemas and available framework
-  descriptions. **Route listing only** means the request and response shapes
-  still need to be checked in the route handler under `src-server/`.
-  Wildcard handlers and middleware are omitted.
+- The authenticated `/doc` response includes a reviewed operation only when
+  this server mounts the same HTTP method and path. Start with **server**
+  for identity, health and update state. **projects** includes Task lists and review.
+  Find rooms under **people and sharing**, and delegations and peers under
+  **fleet and remote work**.
+- Station keeps launcher sign-in, device enrollment, peer-only exchanges,
+  framework internals and command effect recovery out of this explorer.
+  The [plugin command effects protocol](api.md#plugin-command-effects) still
+  serves the browser and SDK. An operation's absence here says nothing
+  about whether a handler exists or a client uses it.
 - Swagger UI at `/ui` loads that document from the same origin. It needs
   access to the pinned Swagger UI assets on jsDelivr. When
   `NODE_ENV=production`, the tray opens the JSON document directly and

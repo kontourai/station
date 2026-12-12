@@ -116,10 +116,16 @@ export async function runOpenCommand(
   } = {},
 ): Promise<void> {
   const parsed = parseCoreArgs(args);
-  const { print, 'dev-ui-port': devUiPort, ...pathFlags } = parsed.flags;
+  const {
+    print,
+    manage,
+    'dev-ui-port': devUiPort,
+    ...pathFlags
+  } = parsed.flags;
   if (
     parsed.positionals.length ||
     (print !== undefined && print !== true) ||
+    (manage !== undefined && manage !== true) ||
     (devUiPort !== undefined &&
       (typeof devUiPort !== 'string' ||
         !/^\d{1,5}$/.test(devUiPort) ||
@@ -129,7 +135,7 @@ export async function runOpenCommand(
     Object.values(pathFlags).some((value) => typeof value !== 'string')
   ) {
     throw new Error(
-      'Usage: station open [--home=<directory>] [--instance=<name>] [--dev-ui-port=<port>] [--print]',
+      'Usage: station open [--home=<directory>] [--instance=<name>] [--dev-ui-port=<port>] [--manage] [--print]',
     );
   }
   const home = admitStationRuntimeHome(
@@ -175,6 +181,7 @@ export async function runOpenCommand(
     }
     visibleUrl = `${origin}/`;
   }
+  if (manage) visibleUrl += 'station';
   const token = await (dependencies.mintToken ?? mintLocalBrowserToken)(
     target.port,
     home,

@@ -31,6 +31,13 @@ type HttpMethod = (typeof httpMethods)[number];
 
 type Operation = {
   operationId: string;
+  parameters?: {
+    name: string;
+    in: 'query';
+    schema:
+      | { type: 'string' }
+      | { type: 'integer'; minimum: number; maximum: number };
+  }[];
   requestBodySchema?: unknown;
   responseBodySchema?: unknown;
   summary: string;
@@ -119,6 +126,23 @@ const engineInventoryResponseSchema = z
   })
   .passthrough();
 
+const updateStateSchema = z
+  .object({
+    supported: z
+      .boolean()
+      .describe('Whether this service can stage and apply updates.'),
+    currentVersion: z.string().nullable(),
+    progress: z.object({ state: z.string() }).passthrough(),
+    applyWhenIdle: z
+      .object({
+        version: z.string(),
+        waitingForTurns: z.number().int().nonnegative().optional(),
+      })
+      .passthrough()
+      .nullable(),
+  })
+  .passthrough();
+
 const identitySchema = z
   .object({
     instanceId: z.string().describe('Local instance name.'),
@@ -142,8 +166,12 @@ const TOPICS = {
     'Browse the plugin catalog and manage installations from the registry.',
   plugins:
     'Preview permissions before installing. Check provider state after an update or recovery.',
-  'plugin commands':
-    'Track browser command effects and review withdrawals that need an operator decision.',
+  projects: 'Find Projects and the tasks you can open on this Station.',
+  sessions: 'Find work sessions to follow from this device.',
+  'fleet and remote work':
+    'Inspect paired Stations and delegated work. Execution and inference have separate grants.',
+  'people and sharing':
+    'Read a room with your own membership. Access to a Project does not grant permission to run work on a peer.',
 };
 
 const REVIEWED_PATHS: Record<string, Partial<Record<HttpMethod, Operation>>> = {
@@ -156,6 +184,95 @@ const REVIEWED_PATHS: Record<string, Partial<Record<HttpMethod, Operation>>> = {
       tags: ['server'],
       responseBodySchema: identitySchema,
       responses: { 503: 'Station cannot provide a complete identity yet.' },
+    },
+  },
+  '/api/system/status': {
+    get: {
+      operationId: 'getServerStatus',
+      summary: 'Inspect server setup and runtime status',
+      tags: ['server'],
+    },
+  },
+  '/api/system/core-update/state': {
+    get: {
+      operationId: 'getServerUpdateState',
+      summary: 'Read server update progress without starting a check',
+      description:
+        'When supported is true, progress reports the service update and applyWhenIdle records any pending restart. A built-in server updates with Desktop.',
+      tags: ['server'],
+      responseBodySchema: updateStateSchema,
+    },
+  },
+  '/api/projects': {
+    get: {
+      operationId: 'listProjects',
+      summary: 'List visible Projects',
+      tags: ['projects'],
+    },
+  },
+  '/api/tasks': {
+    get: {
+      operationId: 'listTasks',
+      summary: 'List tasks on this Station',
+      description:
+        'Optionally filter by projectId and limit the response to 1–100 tasks.',
+      tags: ['projects'],
+      parameters: [
+        { name: 'projectId', in: 'query', schema: { type: 'string' } },
+        {
+          name: 'limit',
+          in: 'query',
+          schema: { type: 'integer', minimum: 1, maximum: 100 },
+        },
+      ],
+    },
+  },
+  '/api/tasks/{taskId}/review': {
+    get: {
+      operationId: 'getTaskReview',
+      summary: 'Read the review for a task',
+      tags: ['projects'],
+    },
+  },
+  '/api/orchestration/sessions': {
+    get: {
+      operationId: 'listSessions',
+      summary: 'List work sessions visible to the caller',
+      tags: ['sessions'],
+    },
+  },
+  '/api/orchestration/delegations': {
+    get: {
+      operationId: 'listDelegations',
+      summary: 'List delegated work',
+      description:
+        'Use environmentId to select a remote Station. The receiving Station owns execution.',
+      tags: ['fleet and remote work'],
+      parameters: [
+        { name: 'environmentId', in: 'query', schema: { type: 'string' } },
+      ],
+      responses: { 503: 'Delegated task inventory is unavailable.' },
+    },
+  },
+  '/api/environments/peers': {
+    get: {
+      operationId: 'listPeers',
+      summary: 'List paired Stations',
+      tags: ['fleet and remote work'],
+    },
+  },
+  '/api/projects/{slug}/room': {
+    get: {
+      operationId: 'getProjectRoom',
+      summary: 'Read the default room for a Project',
+      tags: ['people and sharing'],
+    },
+  },
+  '/api/tasks/{taskId}/room': {
+    get: {
+      operationId: 'getTaskRoom',
+      summary: 'Read the room for a task',
+      tags: ['people and sharing'],
     },
   },
   '/config/app': {
@@ -475,95 +592,6 @@ const REVIEWED_PATHS: Record<string, Partial<Record<HttpMethod, Operation>>> = {
       },
     },
   },
-  '/api/plugins/{name}/command-effects': {
-    post: {
-      operationId: 'admitPluginCommandEffect',
-      summary: 'Admit one plugin palette command effect for a browser document',
-      tags: ['plugin commands'],
-      responses: {
-        403: 'Plugin commands are unavailable on hosted deployments',
-        404: 'The plugin is absent or not visible to the caller',
-        409: 'Refused: expired request, changed generation, undeclared or unavailable command, unmet requirement, capacity, or a cancelled or conflicting request',
-        503: 'Plugin command effects or permissions are unavailable',
-      },
-    },
-  },
-  '/api/plugins/command-effects/settlements': {
-    post: {
-      operationId: 'settlePluginCommandEffects',
-      summary:
-        'Record how a browser document settled its plugin command effects',
-      tags: ['plugin commands'],
-      responses: {
-        403: 'Plugin commands are unavailable on hosted deployments',
-        409: 'At least one item conflicts with an earlier terminal outcome',
-        503: 'Plugin command effects are unavailable',
-      },
-    },
-  },
-  '/api/plugins/command-effects/withdrawals': {
-    get: {
-      operationId: 'listPluginCommandWithdrawals',
-      summary:
-        'List open plugin command withdrawals, then the most recent closed ones (operator only)',
-      tags: ['plugin commands'],
-      responses: {
-        403: 'Only the Station operator can read withdrawals',
-        503: 'Plugin command effects are unavailable',
-      },
-    },
-  },
-  '/api/plugins/command-effects/uncaptured': {
-    get: {
-      operationId: 'listUncapturedPluginCommandEffects',
-      summary:
-        'List outstanding plugin command effects no withdrawal captured (operator only)',
-      tags: ['plugin commands'],
-      responses: {
-        403: 'Only the Station operator can read outstanding effects',
-        503: 'Plugin command effects are unavailable',
-      },
-    },
-  },
-  '/api/plugins/command-effects/effects/{effectId}/abandon': {
-    post: {
-      operationId: 'abandonPluginCommandEffect',
-      summary:
-        'Abandon an aged outstanding effect no withdrawal captured (operator only)',
-      tags: ['plugin commands'],
-      responses: {
-        403: 'Only the Station operator can abandon effects',
-        404: 'Outstanding effect not found',
-        409: 'The effect is captured by a withdrawal (resolve it instead) or is still too recent',
-        503: 'Plugin command effects are unavailable',
-      },
-    },
-  },
-  '/api/plugins/command-effects/withdrawals/{id}': {
-    get: {
-      operationId: 'getPluginCommandWithdrawal',
-      summary: 'Read a plugin command effect withdrawal (operator only)',
-      tags: ['plugin commands'],
-      responses: {
-        403: 'Only the Station operator can read withdrawals',
-        404: 'Withdrawal not found',
-        503: 'Plugin command effects are unavailable',
-      },
-    },
-  },
-  '/api/plugins/command-effects/withdrawals/{id}/resolve': {
-    post: {
-      operationId: 'resolvePluginCommandWithdrawal',
-      summary: 'Accept an indeterminate withdrawal (operator only)',
-      tags: ['plugin commands'],
-      responses: {
-        403: 'Only the Station operator can resolve withdrawals',
-        404: 'Withdrawal not found',
-        409: 'The withdrawal is not indeterminate',
-        503: 'Plugin command effects are unavailable',
-      },
-    },
-  },
   '/api/plugins/reload': {
     post: {
       operationId: 'reloadPlugins',
@@ -654,6 +682,7 @@ function buildOperation(operation: Operation) {
   };
   return {
     operationId: operation.operationId,
+    ...(operation.parameters ? { parameters: operation.parameters } : {}),
     summary: operation.summary,
     ...(operation.description ? { description: operation.description } : {}),
     tags: operation.tags,
@@ -698,7 +727,7 @@ type PathItem = {
 } & Partial<Record<HttpMethod, ReturnType<typeof buildOperation>>>;
 
 /** The `{name}`-style segments of a path template, as OpenAPI parameters. */
-export function pathParameters(path: string): PathParameter[] {
+function pathParameters(path: string): PathParameter[] {
   return [...path.matchAll(/\{([^}]+)\}/g)].map((match) => ({
     name: match[1],
     in: 'path',
@@ -709,6 +738,7 @@ export function pathParameters(path: string): PathParameter[] {
 
 const schemaEntries = {
   ServerIdentity: identitySchema,
+  ServerUpdateState: updateStateSchema,
   AppConfigResponse: appConfigResponseSchema,
   AppConfigUpdate: appConfigUpdateSchema,
   AgentCreate: agentCreateSchema,

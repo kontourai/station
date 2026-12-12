@@ -30,7 +30,7 @@ use tauri_plugin_opener::OpenerExt;
 const STATION_TRAY_ICON: &[u8] = include_bytes!("../icons/64x64.png");
 const NIGHTLY_TRAY_ICON: &[u8] = include_bytes!("../icons/nightly/64x64.png");
 const DEV_TRAY_ICON: &[u8] = include_bytes!("../icons/dev/64x64.png");
-/// The installed-service browser fallback opens the service's own fixed
+/// The installed-service browser opens the service's own fixed
 /// settings destination; the renderer destinations are closed enum members
 /// and never build URLs here.
 const CORE_UPDATE_SETTINGS_PATH: &str = "/settings?view=system&highlight=core-app-updates";
@@ -40,10 +40,7 @@ const DESKTOP_UPDATE_SETTINGS_ID: &str = "tray-desktop-updates";
 const DESKTOP_UPDATE_SETTINGS_LABEL: &str = "Desktop app updates…";
 const SERVER_UPDATE_SETTINGS_ID: &str = "tray-server-updates";
 const SERVER_UPDATE_SETTINGS_LABEL: &str = "Connected server updates…";
-/// Shown only while the server item is its installed-service browser
-/// fallback, so a click that opens the service's own UI never implies it
-/// follows the renderer's selected connection.
-const SERVICE_UPDATE_FALLBACK_LABEL: &str = "Installed service updates…";
+const SERVICE_UPDATE_LABEL: &str = "Installed service updates…";
 
 #[derive(Clone)]
 struct TrayState {
@@ -55,6 +52,7 @@ struct TrayState {
     backend: MenuItem<Wry>,
     connections: MenuItem<Wry>,
     connected_clients: MenuItem<Wry>,
+    manage: MenuItem<Wry>,
     access_requests: MenuItem<Wry>,
     desktop_updates: MenuItem<Wry>,
     server_updates: MenuItem<Wry>,
@@ -233,6 +231,7 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
     )?;
     let connections =
         MenuItem::with_id(app, "tray-connections", "Customize…", false, None::<&str>)?;
+    let manage = MenuItem::with_id(app, "tray-manage", "Manage Station…", false, None::<&str>)?;
     let connected_clients = MenuItem::with_id(
         app,
         "tray-connected-clients",
@@ -264,13 +263,6 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
         true,
         None::<&str>,
     )?;
-    let more = tauri::menu::SubmenuBuilder::new(app, "Settings and updates")
-        .item(&connections)
-        .item(&server_updates)
-        .item(&desktop_updates)
-        .separator()
-        .item(&build)
-        .build()?;
     let refresh = MenuItem::with_id(
         app,
         "tray-refresh",
@@ -278,18 +270,27 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
         true,
         None::<&str>,
     )?;
+    let more = tauri::menu::SubmenuBuilder::new(app, "More")
+        .item(&connections)
+        .item(&api_docs)
+        .item(&refresh)
+        .separator()
+        .item(&build)
+        .build()?;
     let menu = MenuBuilder::new(app)
         .item(&identity)
         .item(&status)
         .item(&backend)
         .separator()
         .item(&open_ui)
-        .item(&api_docs)
-        .item(&refresh)
+        .item(&manage)
+        .item(&access_requests)
+        .item(&connected_clients)
+        .separator()
+        .item(&server_updates)
+        .item(&desktop_updates)
         .item(&service_action)
         .separator()
-        .item(&connected_clients)
-        .item(&access_requests)
         .item(&more)
         .separator()
         .item(&quit)
@@ -304,6 +305,11 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
             "tray-open-ui" => open_station_ui(app),
             "tray-open-api-docs" => open_station_api_docs(app),
             "tray-connections" => open_station_connections(app),
+            "tray-manage" => open_station_destination(
+                app,
+                TrayNavigationDestination::StationOverview,
+                station_overview_url,
+            ),
             "tray-connected-clients" => open_paired_devices(app),
             "tray-access-requests" => crate::local_access_watch::review_next(app),
             DESKTOP_UPDATE_SETTINGS_ID => open_desktop_update_settings(app),
@@ -332,6 +338,7 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
         backend,
         connections,
         connected_clients,
+        manage,
         access_requests,
         desktop_updates,
         server_updates,
@@ -509,6 +516,7 @@ struct PrimaryHealthModel {
     api_docs_text: String,
     api_docs_enabled: bool,
     navigation_enabled: bool,
+    manage_text: String,
     desktop_updates_enabled: bool,
     server_updates_text: String,
     server_updates_enabled: bool,
@@ -533,6 +541,8 @@ impl PrimaryHealthTarget for NativePrimaryHealthTarget<'_> {
         let _ = state.api_docs.set_text(model.api_docs_text);
         set_menu_item_enabled(&state.api_docs, "Open API docs", model.api_docs_enabled);
         set_menu_item_enabled(&state.connections, "Customize", model.navigation_enabled);
+        let _ = state.manage.set_text(model.manage_text);
+        set_menu_item_enabled(&state.manage, "Manage Station", model.navigation_enabled);
         set_menu_item_enabled(
             &state.connected_clients,
             "Devices with access",
@@ -602,6 +612,12 @@ fn apply_primary_health(
         api_docs_text: snapshot.api_docs_label,
         api_docs_enabled: destinations.api_docs,
         navigation_enabled: destinations.navigation,
+        manage_text: match snapshot.kind {
+            TrayBackendKind::Service => "Manage local Station…",
+            TrayBackendKind::Sidecar => "Manage selected Station…",
+            TrayBackendKind::Unavailable => "Manage Station…",
+        }
+        .into(),
         desktop_updates_enabled: desktop_route == TrayUpdateRoute::NativeRenderer,
         server_updates_text: server_updates_label(server_route).into(),
         server_updates_enabled: server_route != TrayUpdateRoute::Unavailable,
@@ -636,6 +652,7 @@ fn apply_poller_failure_ui(state: &TrayState) {
     let _ = state.api_docs.set_text("API docs unavailable");
     set_menu_item_enabled(&state.api_docs, "Open API docs", false);
     set_menu_item_enabled(&state.connections, "Customize", false);
+    set_menu_item_enabled(&state.manage, "Manage Station", false);
     let _ = state
         .connected_clients
         .set_text("Devices with access: unavailable");
@@ -793,6 +810,7 @@ struct TrayContext {
 pub(crate) enum TrayNavigationDestination {
     Connections,
     PairedDevices,
+    StationOverview,
     /// Compatibility alias for the pre-split single update destination. The
     /// renderer maps it to the same server card as `serverUpdates`; nothing
     /// in this host constructs it anymore, but the closed wire contract
@@ -1162,12 +1180,10 @@ fn desktop_update_route(renderer_admitted: bool) -> TrayUpdateRoute {
     }
 }
 
-/// The connected server's card lives in whichever renderer owns the selected
-/// connection, so the native renderer is used whenever it is admitted. Only
-/// when no usable native renderer exists may the already-supported trusted
-/// installed-service browser fallback open instead.
+/// An attached service owns its own update page even when Desktop has
+/// another Station selected. Only a built-in backend uses the selected card.
 fn server_update_route(renderer_admitted: bool, snapshot: &TrayBackendSnapshot) -> TrayUpdateRoute {
-    if renderer_admitted {
+    if renderer_admitted && snapshot.kind == TrayBackendKind::Sidecar {
         return TrayUpdateRoute::NativeRenderer;
     }
     let backend_reachable = matches!(
@@ -1186,10 +1202,9 @@ fn server_update_route(renderer_admitted: bool, snapshot: &TrayBackendSnapshot) 
 
 fn server_updates_label(route: TrayUpdateRoute) -> &'static str {
     match route {
-        TrayUpdateRoute::InstalledServiceBrowser => SERVICE_UPDATE_FALLBACK_LABEL,
-        TrayUpdateRoute::NativeRenderer | TrayUpdateRoute::Unavailable => {
-            SERVER_UPDATE_SETTINGS_LABEL
-        }
+        TrayUpdateRoute::InstalledServiceBrowser => SERVICE_UPDATE_LABEL,
+        TrayUpdateRoute::NativeRenderer => SERVER_UPDATE_SETTINGS_LABEL,
+        TrayUpdateRoute::Unavailable => "Server updates unavailable",
     }
 }
 
@@ -1276,6 +1291,17 @@ fn open_station_destination(
     destination: fn(&ServiceManifest) -> Result<String, String>,
 ) {
     let context = tray_context(app);
+    if !tray_destination_availability(
+        &context.snapshot,
+        true,
+        native_renderer_admitted(app),
+        false,
+    )
+    .navigation
+    {
+        log::warn!("Station tray destination is no longer available");
+        return;
+    }
     match context.snapshot.kind {
         TrayBackendKind::Service => {
             let Some(service) = context.service else {
@@ -1622,11 +1648,12 @@ fn station_connections_url(manifest: &ServiceManifest) -> Result<String, String>
     Ok(format!("{}/connections", station_ui_url(manifest)?))
 }
 
+fn station_overview_url(manifest: &ServiceManifest) -> Result<String, String> {
+    Ok(format!("{}/station", station_ui_url(manifest)?))
+}
+
 fn station_paired_devices_url(manifest: &ServiceManifest) -> Result<String, String> {
-    Ok(format!(
-        "{}/?station-connect=devices",
-        station_ui_url(manifest)?
-    ))
+    Ok(format!("{}/devices", station_overview_url(manifest)?))
 }
 
 fn station_api_origin(manifest: &ServiceManifest) -> Result<String, String> {
@@ -2838,8 +2865,9 @@ mod tests {
                 api_docs_text: "Open API docs (port 4310)".into(),
                 api_docs_enabled: true,
                 navigation_enabled: false,
+                manage_text: "Manage selected Station…".into(),
                 desktop_updates_enabled: false,
-                server_updates_text: "Connected server updates…".into(),
+                server_updates_text: "Server updates unavailable".into(),
                 server_updates_enabled: false,
                 control: Some(ServerControl::RestartBuiltIn(None)),
                 badge: Some(ServiceHealth::Running),
@@ -2875,19 +2903,27 @@ mod tests {
             None,
             None,
         );
-        // An admitted renderer owns both destinations for service, sidecar and
-        // unavailable-backend snapshots alike.
-        for snapshot in [&service, &sidecar, &unavailable] {
-            assert_eq!(
-                admitted_renderer(snapshot),
-                (
-                    TrayUpdateRoute::NativeRenderer,
-                    TrayUpdateRoute::NativeRenderer
-                ),
-                "{:?} never changes an admitted renderer's destinations",
-                snapshot.kind
-            );
-        }
+        assert_eq!(
+            admitted_renderer(&service),
+            (
+                TrayUpdateRoute::NativeRenderer,
+                TrayUpdateRoute::InstalledServiceBrowser
+            )
+        );
+        assert_eq!(
+            admitted_renderer(&sidecar),
+            (
+                TrayUpdateRoute::NativeRenderer,
+                TrayUpdateRoute::NativeRenderer
+            )
+        );
+        assert_eq!(
+            admitted_renderer(&unavailable),
+            (
+                TrayUpdateRoute::NativeRenderer,
+                TrayUpdateRoute::Unavailable
+            )
+        );
         // The desktop destination is native-only: without an admitted renderer
         // it is unavailable, and it never selects the external service URL.
         assert_eq!(desktop_update_route(false), TrayUpdateRoute::Unavailable);
@@ -2913,7 +2949,7 @@ mod tests {
             Some(ServiceHealth::Stopped),
         );
         assert_eq!(
-            server_update_route(false, &stopped_service),
+            server_update_route(true, &stopped_service),
             TrayUpdateRoute::Unavailable,
             "a stopped service has no browser UI to open"
         );
@@ -2925,14 +2961,14 @@ mod tests {
         );
         assert_eq!(untrusted_service.server_updates_url, None);
         assert_eq!(
-            server_update_route(false, &untrusted_service),
+            server_update_route(true, &untrusted_service),
             TrayUpdateRoute::Unavailable,
             "an untrusted manifest refuses the browser fallback"
         );
     }
 
     #[test]
-    fn server_updates_label_names_the_installed_service_only_for_the_browser_fallback() {
+    fn server_updates_label_names_the_actual_target() {
         assert_eq!(
             server_updates_label(TrayUpdateRoute::NativeRenderer),
             "Connected server updates…"
@@ -2943,7 +2979,7 @@ mod tests {
         );
         assert_eq!(
             server_updates_label(TrayUpdateRoute::Unavailable),
-            "Connected server updates…"
+            "Server updates unavailable"
         );
     }
 
@@ -2958,8 +2994,7 @@ mod tests {
         }
 
         // A failed backend with an admitted renderer: desktop updates stay
-        // available because the desktop app owns them, and the server item
-        // rides the renderer too — its card reports the disconnected server.
+        // available because the desktop app owns them.
         let unavailable = tray_backend_snapshot(
             &status(ServerOwnership::None, None),
             &DesktopOwnerSnapshot::Unavailable,
@@ -2970,12 +3005,11 @@ mod tests {
         apply_primary_health(&target, "Station vtest", unavailable, true, true);
         let model = target.0.lock().unwrap().clone().expect("applied model");
         assert!(model.desktop_updates_enabled);
-        assert!(model.server_updates_enabled);
-        assert_eq!(model.server_updates_text, "Connected server updates…");
-        assert_eq!(model.navigation_enabled, false);
+        assert!(!model.server_updates_enabled);
+        assert_eq!(model.server_updates_text, "Server updates unavailable");
+        assert!(!model.navigation_enabled);
 
-        // The same admitted renderer with a healthy attached service keeps the
-        // renderer destination (not the browser fallback) for the server item.
+        // A selected remote connection must never displace the local service.
         let service_manifest = manifest("127.0.0.1");
         let service = tray_backend_snapshot(
             &status(ServerOwnership::Service, Some(3141)),
@@ -2988,7 +3022,8 @@ mod tests {
         let model = target.0.lock().unwrap().clone().expect("applied model");
         assert!(model.desktop_updates_enabled);
         assert!(model.server_updates_enabled);
-        assert_eq!(model.server_updates_text, "Connected server updates…");
+        assert_eq!(model.server_updates_text, "Installed service updates…");
+        assert_eq!(model.manage_text, "Manage local Station…");
 
         // Without the admitted renderer the healthy service falls back to the
         // installed-service browser, and the label says so.
@@ -3520,8 +3555,17 @@ mod tests {
     #[test]
     fn paired_devices_url_is_one_fixed_safe_destination() {
         assert_eq!(
+            serde_json::to_value(TrayNavigationDestination::StationOverview).unwrap(),
+            "stationOverview"
+        );
+        assert_eq!(
+            station_overview_url(&manifest("127.0.0.1")).unwrap(),
+            "http://127.0.0.1:3000/station"
+        );
+        assert!(station_overview_url(&manifest("https://example.com")).is_err());
+        assert_eq!(
             station_paired_devices_url(&manifest("127.0.0.1")).unwrap(),
-            "http://127.0.0.1:3000/?station-connect=devices"
+            "http://127.0.0.1:3000/station/devices"
         );
     }
 
