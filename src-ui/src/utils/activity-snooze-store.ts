@@ -1,11 +1,9 @@
 /**
  * Shared "not now" storage for Home work items (archive#1099).
  *
- * One localStorage-backed map, keyed by `HomeWorkItem.id`, so snoozing an
- * item from the mobile chat-dock inbox (`mobile-activity-groups.ts`, which
- * re-exports these primitives for compatibility) and snoozing the same item
- * from the desktop Home view (`home-lane-model.ts`) observe the same state —
- * there is exactly one snooze, not two surfaces disagreeing about it.
+ * Home and the inbox key local snoozes by HomeWorkItem.id. A new chat
+ * uses its store key until assignConversationId migrates the entry. The
+ * conversation ID survives reopening the chat in another session.
  *
  * This is also the fallback when a row lacks a host conversation or
  * Station cannot sync snoozes. The Open and Settled preview overlays the

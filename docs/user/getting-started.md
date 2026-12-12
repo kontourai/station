@@ -1207,10 +1207,12 @@ finishes, does not bring it back unless that turn fails, stops or needs you.
 Hidden **Third-party** sessions stay hidden through external updates until you
 reopen them or bring them into Station.
 
-With **Open and Settled inbox** on, **Snooze** and **Wake now** follow a
-Station chat across your devices. An approval, question, failure or stop
-brings it back early. If you lose connection, your choice takes effect here
-and syncs when you reconnect. A newer choice on Station wins.
+To bring a chat back early, open **Recent work → Snoozed** on Home and
+choose **Wake**, or choose **Wake now** in Chats. With **Open and Settled
+inbox** on, the change follows your Station chat across devices. An approval,
+question, failure or stop also wakes the chat. If you lose connection, your
+choice takes effect here and syncs when you reconnect. A newer choice on
+Station wins.
 
 Tasks, third-party sessions and chats from another Station stay local.
 Other tabs of this browser share local snoozes. If the browser cannot save a

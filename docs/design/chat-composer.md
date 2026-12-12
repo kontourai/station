@@ -771,8 +771,9 @@ observer. Tasks, unbound chats, third-party sessions and other Stations'
 rows continue to use this browser's storage.
 The implementation is shared by both Inbox presentations; Home and
 sidebar hosts retain their own actions.
-When Continue holds Home's only item of work, Recent work is not shown and
-Recent work and the inbox provide the work list.
+Home lists a chat once. A snoozed chat moves out of Continue and into
+**Recent work → Snoozed**. When Continue holds the only item, Home hides
+Recent work unless it needs to show loading, errors or a remote status.
 Home's Recent work rows use a recorded Directory label when no Project label
 is available and a working folder is known. For a Project, the decorative mark
 before its name is its chosen icon, or, without one, a dot in its sidebar colour
