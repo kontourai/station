@@ -181,6 +181,32 @@ It cannot measure whether two people understand the flow without coaching.
   proves only that the tested adapter reached Luna. The [shared Task preview](../guides/agent-configuration.md#inspect-shared-task-models)
   uses a separate restricted Ollama connection.
 
+## Two-account model check on December 12, 2026
+
+At `7752e53aaa`, the [extended guest journey](../reference/project-task-room-collaboration-acceptance.md#shared-agent-extension)
+passed in 7.8 minutes with no retries. A Mac hosted an isolated Station.
+Linux and Windows ran separate Chromium clients with independent accounts.
+The Windows computer served its installed `qwen3.6:27b` over a private
+loopback forward for this experiment. The Station adapter still addressed
+its standard local endpoint. This setup does not qualify a remote provider
+configuration or a second Station execution runner.
+
+1. The Viewer and Commenter could not access shared compute. With the
+   preview enabled and both promoted to Contributor, the first asked about
+   the revised Brief. Both browsers read the same Friday 11 am answer.
+2. The second Contributor selected that answer and requested a change.
+   Both browsers read the revision beginning “Support confirmed” with a
+   different turn, the same original thread and the second requester.
+3. Returning the second person to Viewer removed the Agent controls and
+   answer from their open page. The first retained access. Restoring the
+   roles and disabling the preview preserved the Brief. Task withdrawal
+   then cleared both pages.
+
+The model used synthetic data. The operator API configured the Agent,
+connection, preview and roles. Browser approval used the host CLI.
+The test leaves unassisted human onboarding, restart during actual inference
+and work on an independent execution runner open.
+
 ## Run the local checks
 
 Use the [development setup](../guides/development.md) in a sibling worktree.

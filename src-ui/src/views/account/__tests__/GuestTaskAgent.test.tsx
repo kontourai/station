@@ -90,7 +90,7 @@ const agentId = 'editor';
 const modelId = 'local-model';
 const ok = (data: unknown) => Response.json({ success: true, data });
 const button = (name: string) =>
-  screen.findByRole('button', { name, exact: true });
+  screen.findByRole('button', { name });
 const field = () =>
   screen.getByRole('textbox', { name: 'Ask about this Task' });
 
