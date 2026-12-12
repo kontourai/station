@@ -968,6 +968,8 @@ async function openReceivingChat(chatId: string) {
   await waitFor(() => {
     expect(navigationStore.getSnapshot().activeChat).toBe(chatId);
     expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
+    // The start form can disappear while the reply composer is still loading.
+    expect(screen.queryByRole('textbox', { name: 'Message' })).not.toBeNull();
   });
 }
 
