@@ -410,7 +410,9 @@
 
     "src-ui/src/connections/history-profile.ts",
 
-    "src-ui/src/__tests__/station-history-chooser.browser.test.tsx"
+    "src-ui/src/__tests__/station-history-chooser.browser.test.tsx",
+
+    "src-ui/src/hooks/useStationModelCatalog.ts"
   ],
 
   "checks": [
