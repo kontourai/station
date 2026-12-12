@@ -8,6 +8,7 @@ import {
   STATION_COMPAT_PROTOCOL_VERSION,
 } from '@kontourai/station-contracts/environment-security';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
+import { PROJECT_MEMBER_ROLES } from '@kontourai/station-contracts/project-membership';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -87,6 +88,7 @@ let signInFails: boolean;
 let signInInvalid: boolean;
 let joinFails: boolean;
 let previewFails: boolean;
+let offeredRole: 'viewer' | 'admin';
 let provider: unknown;
 let pairingMode: 'none' | 'approve' | 'deny' | 'personal';
 let deviceReady: boolean;
@@ -114,6 +116,7 @@ beforeEach(() => {
   signInInvalid = false;
   joinFails = false;
   previewFails = false;
+  offeredRole = 'viewer';
   provider = descriptor;
   pairingMode = 'none';
   deviceReady = false;
@@ -148,8 +151,8 @@ beforeEach(() => {
           : reply({
               projectName: 'Example Project',
               inviterName: 'Project owner',
-              role: 'viewer',
-              actions: ['view'],
+              role: offeredRole,
+              actions: PROJECT_MEMBER_ROLES[offeredRole],
               expiresAt: '2099-01-01T00:00:00.000Z',
               recipientEmail: null,
             });
@@ -401,6 +404,10 @@ describe('invitation entry through real account SDK requests', () => {
     expect(screen.getByText(/Project owner invited you/)).toBeTruthy();
     expect(screen.getByText('Viewer')).toBeTruthy();
     expect(
+      screen.getByText(/messages and files in Project rooms/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Manage members/)).toBeNull();
+    expect(
       screen.getByText(/all published Tasks in this Project/),
     ).toBeTruthy();
     expect(screen.getByLabelText('Email address')).toBeTruthy();
@@ -411,6 +418,17 @@ describe('invitation entry through real account SDK requests', () => {
     expect(calls.some((call) => call.path.endsWith('/accept-invitation'))).toBe(
       false,
     );
+  });
+  test('previews admin responsibilities and separate compute access before sign-in', async () => {
+    offeredRole = 'admin';
+    mount();
+    await screen.findByRole('heading', { name: 'Join Example Project' });
+    expect(screen.getByText('Project admin')).toBeTruthy();
+    expect(screen.getByText(/Manage members and shared layouts/)).toBeTruthy();
+    expect(screen.getByText(/separate compute access/)).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Accept invitation' }),
+    ).toBeNull();
   });
   test('an invalid invitation shows a recovery state before account registration or acceptance', async () => {
     previewFails = true;

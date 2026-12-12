@@ -558,6 +558,7 @@ test('a Task invitation requires the original publication and shows only current
   const original = '9bacc885-381d-4d4d-9432-527405ec7317';
   let shareId = '10745471-d0cc-498a-a44a-ae68346644ba';
   let scope = current.scope;
+  let title = 'Release notes';
   vi.mocked(fetch).mockImplementation(async (url) => {
     const path = new URL(String(url)).pathname;
     if (path.endsWith('/access')) return reply(current);
@@ -568,7 +569,7 @@ test('a Task invitation requires the original publication and shows only current
           project: scope,
           task: {
             id: 'task-a',
-            title: 'Release notes',
+            title,
             status: 'ready',
             createdAt: '2026-01-01T00:00:00.000Z',
           },
@@ -608,9 +609,29 @@ test('a Task invitation requires the original publication and shows only current
   );
   fireEvent.click(screen.getByRole('radio', { name: 'Viewer' }));
   expect(screen.getByText('Read-only')).toBeTruthy();
+  expect(screen.getByText(/messages and files in Project rooms/)).toBeTruthy();
   expect(screen.queryByText(/Reply with/)).toBeNull();
   fireEvent.click(screen.getByRole('radio', { name: 'Project admin' }));
+  expect(screen.getByText(/Manage members and shared layouts/)).toBeTruthy();
+  const create = screen.getByRole('button', { name: 'Create invitation' });
+  title = 'Revised release notes';
+  fireEvent.click(create);
+  expect(await screen.findByText(/Published Tasks changed/)).toBeTruthy();
+  expect(screen.getByText(title)).toBeTruthy();
+  shareId = '10745471-d0cc-498a-a44a-ae68346644ba';
+  fireEvent.click(create);
   expect(
-    screen.getByText(/Manage members with browser permission/),
+    await screen.findByRole('button', { name: 'Check again' }),
   ).toBeTruthy();
+  expect(create).toHaveProperty('disabled', true);
+  expect(
+    vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'POST'),
+  ).toBe(false);
+  shareId = original;
+  fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+  await waitFor(() => expect(create).toHaveProperty('disabled', false));
+  expect(screen.getByRole('radio', { name: 'Project admin' })).toHaveProperty(
+    'checked',
+    true,
+  );
 });

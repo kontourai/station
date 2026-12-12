@@ -193,7 +193,10 @@ export function AccessPanelView({
     );
   }
 
-  const invitationForm = (
+  const invitationForm = (review?: {
+    blocked: boolean;
+    confirm: () => Promise<boolean>;
+  }) => (
     <>
       {(!invitationShareId || !link) && (
         <InviteFlow
@@ -202,10 +205,15 @@ export function AccessPanelView({
             ? { invitationOrigin: view.invitationOrigin }
             : {})}
           busy={busy}
-          {...(readOnly ? { writeDisabledReason } : {})}
+          writeDisabledReason={
+            review?.blocked
+              ? 'Check published Tasks before inviting.'
+              : writeDisabledReason
+          }
           canGrant={canGrant}
-          create={({ email, role }) =>
-            submit(
+          create={async ({ email, role }) => {
+            if (review && !(await review.confirm())) return false;
+            return submit(
               stamp({
                 kind: 'invite',
                 scope: view.scope,
@@ -215,8 +223,8 @@ export function AccessPanelView({
                   Date.now() + 7 * 86400_000 - 60_000,
                 ).toISOString(),
               }),
-            )
-          }
+            );
+          }}
         />
       )}
       {link && (
@@ -244,7 +252,7 @@ export function AccessPanelView({
         {invitationForm}
       </InvitationScope>
     );
-  if (invitationShareId) return invitationForm;
+  if (invitationShareId) return invitationForm();
 
   return (
     <PageSection
@@ -273,7 +281,7 @@ export function AccessPanelView({
         </li>
       </ol>
       {stationActions}
-      {invitationForm}
+      {invitationForm()}
       <h3>Project members</h3>
       <PersonList
         items={view.members}

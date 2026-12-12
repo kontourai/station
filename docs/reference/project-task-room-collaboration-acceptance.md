@@ -4,7 +4,10 @@
 
 In the [guest Task journey](../../tests/project-guest-shared-task-live.spec.ts),
 the operator sends a message, edits the brief, publishes the Task and invites
-a Commenter. A second browser creates an account, accepts the invitation and
+a Commenter. The operator compares roles by keyboard and checks which of
+two published Tasks the link opens. An unpublished Task in the same Project
+stays out of the list. The recipient sees the role before sign-in without
+any of the three Task titles. A second browser creates an account, accepts the invitation and
 requests access. The operator reviews the request in **Devices** and selects
 the guest's Project access. The isolated home has no trusted consent origin.
 The test checks the command offered by the dialog and runs the host CLI with
@@ -21,12 +24,14 @@ after reload. The test shows the guest's Chat and editable reply field, then
 uses **Revoke sharing** in the operator's Task. The open Chat must show the
 access change and remove the conversation and reply field before navigation.
 Reopening the bookmarked publication in the same browser must show the same
-recovery state. History requests return 404. Membership
+recovery state. History requests return 404. The other published Task stays
+in the guest's list. Membership
 revocation is a separate operation. The same account and Device remain active.
 
 Run the [multiplayer checks](../plans/multiplayer-validation.md#run-the-local-checks)
 to reproduce this one-host journey. The fixture uses the operator API for
-Project and Task creation, enabling Project sharing, checking Device identity
+Project and Task creation, enabling Project sharing, publishing the second
+Task, checking Device identity
 and removing membership. First-time participants still need to try the
 journey themselves. Active Chat has a live history stream. An idle Brief,
 an offline phone and a suspended browser need separate observations.

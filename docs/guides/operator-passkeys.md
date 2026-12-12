@@ -136,8 +136,9 @@ is a separate access change.
 
 For a change made through the operator passkey session, follow these steps.
 
-1. Sign in as operator. Choose **Change access**, select permissions, and choose
-   **Apply**. Revoking a device or removing its revoked record uses the same flow.
+1. Sign in as operator. Choose **Change access** and select permissions.
+   Choose **Save access** in Devices or **Apply** in the connection panel.
+   Revoking a device or removing its revoked record uses the same flow.
 2. The panel opens a separate consent-origin review. If the browser blocks the
    new window, choose **Review access change** in the panel. Review the Device
    name and ID and the before/after access. Granting full access shows a warning.

@@ -165,7 +165,7 @@ function ReadOnlyReply({
           {checking ? 'Checking…' : checked ? 'Still read-only' : 'Read-only'}
         </StatusChip>
       }
-      description="Ask the owner to check your role and enable “Participate in shared Projects” for this browser."
+      description="Replies need Commenter or higher and “Participate in shared Projects” on this browser."
       control={
         <Button
           pending={checking}

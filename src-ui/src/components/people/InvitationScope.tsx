@@ -4,7 +4,7 @@ import type {
 } from '@kontourai/station-contracts/project-membership';
 import { listProjectSharedTasks } from '@kontourai/station-sdk/project-shared-tasks';
 import { useQuery } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { Button } from '../Button';
 import { ArrowDownGlyph, ChecklistGlyph, PeopleGlyph } from '../icons/Glyph';
@@ -29,10 +29,15 @@ export function InvitationScope({
 }: {
   view: ProjectAccessAdministrationView;
   shareId: string;
-  children: ReactNode;
+  children: (review: {
+    blocked: boolean;
+    confirm: () => Promise<boolean>;
+  }) => ReactNode;
 }) {
   const authority = useHostRequestAuthorityScope();
   const { scope } = view;
+  const publishedList = useRef<HTMLDetailsElement>(null);
+  const [changed, setChanged] = useState(false);
   const tasks = useQuery({
     queryKey: [
       'task-invitation-scope',
@@ -60,59 +65,86 @@ export function InvitationScope({
     gcTime: 0,
   });
   if (tasks.isPending) return <SkeletonBlock label="Checking shared Tasks" />;
-  if (tasks.isError)
-    return (
-      <ErrorState
-        variant="compact"
-        title="Couldn’t confirm which Tasks are shared"
-        action={
-          <Button
-            pending={tasks.isFetching}
-            onClick={() => void tasks.refetch()}
-          >
-            Check again
-          </Button>
-        }
-      />
+  const failure = tasks.isError ? (
+    <ErrorState
+      variant="compact"
+      title="Couldn’t confirm which Tasks are shared"
+      action={
+        <Button pending={tasks.isFetching} onClick={() => void tasks.refetch()}>
+          Check again
+        </Button>
+      }
+    />
+  ) : null;
+  if (!tasks.data) return failure;
+
+  const reviewed = tasks.data;
+  async function confirm() {
+    if (tasks.isError || tasks.isFetching) return false;
+    // A cancelled query must not fall back to its last successful data.
+    const result = await tasks
+      .refetch({ throwOnError: true })
+      .catch(() => null);
+    if (!result?.isSuccess) return false;
+    const current = new Map(
+      result.data.map(({ shareId: id, task }) => [id, task.title]),
     );
+    if (
+      reviewed.length === current.size &&
+      reviewed.every(({ shareId: id, task }) => current.get(id) === task.title)
+    )
+      return true;
+    setChanged(true);
+    if (publishedList.current) publishedList.current.open = true;
+    return false;
+  }
   const members = view.members.filter((member) => member.status === 'active');
   return (
     <>
-      <div className="invitation-scope">
-        <details>
-          <summary>
-            <ChecklistGlyph />
-            {tasks.data.length} published{' '}
-            {tasks.data.length === 1 ? 'Task' : 'Tasks'}
-            <ArrowDownGlyph />
-          </summary>
-          <ul aria-label="Published Tasks">
-            {tasks.data.map(({ task, shareId: id }) => (
-              <li key={id}>
-                <bdi>{task.title}</bdi>
-                {id === shareId && <small>Link opens here</small>}
-              </li>
-            ))}
-          </ul>
-        </details>
-        <details>
-          <summary>
-            <PeopleGlyph />
-            {members.length} current{' '}
-            {members.length === 1 ? 'member' : 'members'}
-            <ArrowDownGlyph />
-          </summary>
-          <ul aria-label="Current Project members">
-            {members.map((member) => (
-              <li key={member.principal.id}>
-                <bdi>{member.principal.display}</bdi>
-                <small>{ROLE_NAMES[member.role]}</small>
-              </li>
-            ))}
-          </ul>
-        </details>
-      </div>
-      {children}
+      {failure}
+      {!failure && (
+        <div className="invitation-scope">
+          {changed && (
+            <p role="alert">
+              Published Tasks changed. Review the list before creating the
+              invitation.
+            </p>
+          )}
+          <details ref={publishedList}>
+            <summary>
+              <ChecklistGlyph />
+              {tasks.data.length} published{' '}
+              {tasks.data.length === 1 ? 'Task' : 'Tasks'}
+              <ArrowDownGlyph />
+            </summary>
+            <ul aria-label="Published Tasks">
+              {tasks.data.map(({ task, shareId: id }) => (
+                <li key={id}>
+                  <bdi>{task.title}</bdi>
+                  {id === shareId && <small>Link opens here</small>}
+                </li>
+              ))}
+            </ul>
+          </details>
+          <details>
+            <summary>
+              <PeopleGlyph />
+              {members.length} current{' '}
+              {members.length === 1 ? 'member' : 'members'}
+              <ArrowDownGlyph />
+            </summary>
+            <ul aria-label="Current Project members">
+              {members.map((member) => (
+                <li key={member.principal.id}>
+                  <bdi>{member.principal.display}</bdi>
+                  <small>{ROLE_NAMES[member.role]}</small>
+                </li>
+              ))}
+            </ul>
+          </details>
+        </div>
+      )}
+      {children({ blocked: tasks.isFetching || tasks.isError, confirm })}
     </>
   );
 }

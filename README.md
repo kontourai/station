@@ -202,7 +202,8 @@ You can keep working on your other Tasks without publishing them.
 
 Sharing is optional. On a Station with [sharing set up](docs/guides/deployment-authentication.md#invite-and-manage-people-from-a-project),
 a Task invitation opens that Task and grants a **Project role** on acceptance.
-The role covers other published Tasks in the Project too.
+Check the audience before you send the link. The role covers other published
+Tasks, Project Room messages and files shared in those rooms.
 
 - **Read** — your teammate signs in, accepts the invitation and gets their
   browser approved. New browsers start read-only.

@@ -753,33 +753,45 @@ describe('Devices with access', () => {
       },
     );
 
-    it('preserves extra grants until the operator explicitly chooses participation', () => {
-      state.devices = [
-        device({
-          scope: [...PAIRING_SCOPE_PRESETS.delegation, 'home:control'].join(
-            ' ',
-          ),
-          principalBinding: { kind: 'account', displayName: 'Sam' },
-        }),
-      ];
-      renderDevices();
-      fireEvent.click(
-        screen.getByRole('button', {
-          name: 'Change access for Windows · Chrome',
-        }),
-      );
-      expect(screen.getByRole('radio', { name: /^Delegation/ })).toHaveProperty(
-        'checked',
-        true,
-      );
-      const save = screen.getByRole('button', { name: 'Save access' });
-      expect(save).toHaveProperty('disabled', true);
-      fireEvent.click(
-        screen.getByRole('radio', { name: /Participate in shared Projects/ }),
-      );
-      expect(screen.getByText(/removes the other permissions/i)).toBeTruthy();
-      expect(save).toHaveProperty('disabled', false);
-    });
+    it.each([
+      STANDARD,
+      [...PAIRING_SCOPE_PRESETS.delegation, 'home:control'].join(' '),
+    ])(
+      'warns before replacing %s with only the participation grant',
+      async (scope) => {
+        state.fetch.mockResolvedValueOnce(ok({}));
+        state.devices = [
+          device({
+            scope,
+            principalBinding: { kind: 'account', displayName: 'Sam' },
+          }),
+        ];
+        renderDevices();
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: 'Change access for Windows · Chrome',
+          }),
+        );
+        expect(
+          screen.getByRole('radio', {
+            name: scope === STANDARD ? /^Standard/ : /^Delegation/,
+          }),
+        ).toHaveProperty('checked', true);
+        const save = screen.getByRole('button', { name: 'Save access' });
+        expect(save).toHaveProperty('disabled', true);
+        fireEvent.click(
+          screen.getByRole('radio', { name: /Participate in shared Projects/ }),
+        );
+        expect(screen.getByText(/removes the other permissions/i)).toBeTruthy();
+        expect(save).toHaveProperty('disabled', false);
+        fireEvent.click(save);
+        await waitFor(() => expect(state.fetch).toHaveBeenCalledTimes(1));
+        expect(JSON.parse(state.fetch.mock.calls[0]![1].body)).toEqual({
+          scope: [...PAIRING_SCOPE_PRESETS.delegation],
+          expectedScope: scope,
+        });
+      },
+    );
 
     it('offers Participate only to a browser signed in to an account', () => {
       renderDevices();

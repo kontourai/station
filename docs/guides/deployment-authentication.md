@@ -692,9 +692,17 @@ separate work discussed in [#483](https://github.com/kontourai/station/issues/48
 For feedback on a brief, open the Task’s **Share** control. Check the audience
 and publish the Task. Existing and future human room messages and the shared
 document become visible to authorized Project viewers. Choose **Invite a
-teammate** and create an invitation. **Commenter** lets the person read and
-discuss shared work. **Viewer** lets them read. The role applies to the
-Project, including its other published Tasks.
+teammate**. Expand the published Tasks to see which one the link opens.
+Expand current members to check who already belongs to the Project. Select
+a role to see what it permits. **Commenter** allows discussion with a
+participating browser. **Viewer** allows reading. Both roles cover all
+published Tasks, Project Room messages and files shared in those rooms.
+
+**Create invitation** checks the Task list again. If a publication changes,
+review the new list. If the destination disappears, reopen sharing from the
+Task. This check is a snapshot. The link grants Project membership even if
+someone withdraws that Task after the check. Withdrawing a Task does not
+cancel an invitation or revoke a membership.
 
 For a Project invitation, choose **Invite people** in the Project header or
 open **Project settings → People and access**. The invitation steps explain

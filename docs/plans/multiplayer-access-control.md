@@ -48,7 +48,7 @@ are cumulative, but a client still needs a supported operation.
 
 | Role | Added Project actions | What the invitation recipient can actually do |
 | --- | --- | --- |
-| Viewer | View | Read published Tasks from an approved browser. |
+| Viewer | View | Read published Tasks, Project Room messages, files shared in those rooms and shared layouts from an approved browser. |
 | Commenter | Discuss | Send human replies after browser promotion. |
 | Contributor | Edit, execute | Reply in the guest Task view. [Runtime tests](../../src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts) exercise planning an edit and refusal to save the batch. Shared Task agent execution is unavailable. |
 | Project admin | Approve, manage members and layouts | Manage people and invitations with a participating browser. The approval action does not confer operator consent or a shared Task approval flow. |
@@ -124,10 +124,12 @@ Inspect the actual writes and released data alongside the status codes.
 
 ## Improve onboarding without widening access
 
-1. **Before sending**, show the number of published Tasks, who can accept
-   the link, the chosen role and whether this Station is reachable. Keep
-   Project invitations at Viewer by default. A feedback invitation can
-   suggest Commenter. Warn before granting management.
+1. **Before sending**, the [Task invitation](../../src-ui/src/components/people/InvitationScope.tsx)
+   shows the published Tasks and active members. It checks the publication
+   again before creating the link. The list can change after that check.
+   Project invitations start at Viewer. A Task invitation suggests Commenter
+   when available. Verify reachability from the recipient's network and
+   test whether senders notice the difference between reading and managing.
 2. **During approval**, show the specific person, browser, current role
    and Project together. Offer a direct route to the approved browser's
    access editor. The editor now shows the account on the Device and explains

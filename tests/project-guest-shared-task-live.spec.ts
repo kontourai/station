@@ -6,7 +6,7 @@ import {
   getProjectAccess,
 } from '@kontourai/station-sdk/project-access-client';
 import { shareProjectTask } from '@kontourai/station-sdk/project-shared-tasks';
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { localLabEnvironment } from '../scripts/lib/local-collaboration-process.mjs';
 import { readE2EOperatorCredential } from './helpers/e2e-operator-credential';
 import { test } from './helpers/fixture-audit';
@@ -19,6 +19,119 @@ import {
   stopStation,
 } from './helpers/live-station-task';
 import { pairBrowser } from './live/helpers/station-instance.mjs';
+
+type Theme = 'light' | 'dark';
+type Capture = (name: string, page: Page) => Promise<void>;
+
+async function reviewInvitation(
+  operator: Page,
+  otherTitle: string,
+  unpublishedTitle: string,
+  setOperatorTheme: (page: Page, theme: Theme) => Promise<void>,
+  capture: Capture,
+) {
+  const taskUrl = operator.url();
+  const inviteDialog = operator.getByRole('dialog', {
+    name: 'Review the launch checklist',
+  });
+  for (const theme of ['light', 'dark'] as const) {
+    await setOperatorTheme(operator, theme);
+    await operator.goto(taskUrl);
+    await operator.getByText('Shared with Project', { exact: true }).click();
+    await operator.getByRole('button', { name: 'Invite a teammate' }).click();
+    await expect(operator.locator('html')).toHaveAttribute('data-theme', theme);
+    await inviteDialog.getByText('2 published Tasks', { exact: true }).click();
+    const list = inviteDialog.getByRole('list', {
+      name: 'Published Tasks',
+    });
+    await expect(list).toContainText(otherTitle);
+    await expect(list).not.toContainText(unpublishedTitle);
+    await expect(
+      list.getByRole('listitem').filter({ hasText: 'Link opens here' }),
+    ).toContainText('Review the launch checklist');
+    const commenter = inviteDialog.getByRole('radio', {
+      name: 'Commenter',
+    });
+    await expect(commenter).toBeChecked();
+    await commenter.press('ArrowLeft');
+    await expect(
+      inviteDialog.getByRole('radio', { name: 'Viewer' }),
+    ).toBeChecked();
+    await expect(
+      inviteDialog.getByText('Read-only', { exact: true }),
+    ).toBeVisible();
+    await commenter.check();
+    await expect(
+      inviteDialog.getByText(/Reply with browser permission/),
+    ).toBeVisible();
+    for (const width of [390, 1440]) {
+      await operator.setViewportSize({ width, height: 900 });
+      await expect(commenter).toBeChecked();
+      const choices = await inviteDialog
+        .getByRole('radio')
+        .evaluateAll((inputs) =>
+          inputs.map((input) => {
+            const label = input.closest('label')!.getBoundingClientRect();
+            const radio = input.getBoundingClientRect();
+            return {
+              row: Math.round(label.top),
+              height: label.height,
+              offset: Math.abs(
+                radio.top + radio.height / 2 - label.top - label.height / 2,
+              ),
+            };
+          }),
+        );
+      expect(choices).toHaveLength(4);
+      expect(new Set(choices.map(({ row }) => row)).size).toBe(2);
+      for (const choice of choices) {
+        expect(choice.height).toBeGreaterThanOrEqual(44);
+        expect(choice.offset).toBeLessThanOrEqual(1);
+      }
+      await expect(
+        inviteDialog.getByText(/all published Tasks in this Project/),
+      ).toBeVisible();
+      expect(
+        await inviteDialog.evaluate(
+          (node) => node.scrollWidth - node.clientWidth,
+        ),
+      ).toBeLessThanOrEqual(1);
+      await capture(`invite-${width}-${theme}.png`, operator);
+    }
+  }
+}
+async function reviewOffer(
+  guest: Page,
+  inviteUrl: string,
+  privateTitles: string[],
+  setGuestTheme: (theme: Theme) => Promise<void>,
+  capture: Capture,
+) {
+  await guest.goto(inviteUrl);
+  for (const theme of ['light', 'dark'] as const) {
+    await setGuestTheme(theme);
+    await guest.goto('about:blank');
+    await guest.goto(inviteUrl);
+    await expect(guest.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(guest.getByText('Commenter', { exact: true })).toBeVisible();
+    await expect(
+      guest.getByText(/all published Tasks in this Project/),
+    ).toBeVisible();
+    for (const title of privateTitles) {
+      await expect(guest.getByText(title)).toHaveCount(0);
+    }
+    for (const width of [390, 1440]) {
+      await guest.setViewportSize({ width, height: 900 });
+      await expect(
+        guest.getByRole('button', { name: 'Create an account' }),
+      ).toBeVisible();
+      expect(
+        await guest.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      await capture(`offer-${width}-${theme}.png`, guest);
+    }
+  }
+}
 
 test.describe
   .serial('real guest shared Task acceptance (#488/#497)', () => {
@@ -237,81 +350,13 @@ test.describe
       await expect(
         operator.getByRole('button', { name: 'Invite a teammate' }),
       ).toBeVisible();
-      const taskUrl = operator.url();
-      for (const theme of ['light', 'dark'] as const) {
-        await setOperatorTheme(operator, theme);
-        await operator.goto(taskUrl);
-        await operator
-          .getByText('Shared with Project', { exact: true })
-          .click();
-        await operator
-          .getByRole('button', { name: 'Invite a teammate' })
-          .click();
-        await expect(operator.locator('html')).toHaveAttribute(
-          'data-theme',
-          theme,
-        );
-        await inviteDialog
-          .getByText('2 published Tasks', { exact: true })
-          .click();
-        const list = inviteDialog.getByRole('list', {
-          name: 'Published Tasks',
-        });
-        await expect(list).toContainText(otherTitle);
-        await expect(list).not.toContainText(unpublishedTitle);
-        await expect(
-          list.getByRole('listitem').filter({ hasText: 'Link opens here' }),
-        ).toContainText('Review the launch checklist');
-        const commenter = inviteDialog.getByRole('radio', {
-          name: 'Commenter',
-        });
-        await expect(commenter).toBeChecked();
-        await commenter.press('ArrowLeft');
-        await expect(
-          inviteDialog.getByRole('radio', { name: 'Viewer' }),
-        ).toBeChecked();
-        await expect(
-          inviteDialog.getByText('Read-only', { exact: true }),
-        ).toBeVisible();
-        await commenter.check();
-        await expect(
-          inviteDialog.getByText(/Reply with browser permission/),
-        ).toBeVisible();
-        for (const width of [390, 1440]) {
-          await operator.setViewportSize({ width, height: 900 });
-          await expect(commenter).toBeChecked();
-          const choices = await inviteDialog
-            .getByRole('radio')
-            .evaluateAll((inputs) =>
-              inputs.map((input) => {
-                const label = input.closest('label')!.getBoundingClientRect();
-                const radio = input.getBoundingClientRect();
-                return {
-                  row: Math.round(label.top),
-                  height: label.height,
-                  offset: Math.abs(
-                    radio.top + radio.height / 2 - label.top - label.height / 2,
-                  ),
-                };
-              }),
-            );
-          expect(choices).toHaveLength(4);
-          expect(new Set(choices.map(({ row }) => row)).size).toBe(2);
-          for (const choice of choices) {
-            expect(choice.height).toBeGreaterThanOrEqual(44);
-            expect(choice.offset).toBeLessThanOrEqual(1);
-          }
-          await expect(
-            inviteDialog.getByText(/all published Tasks in this Project/),
-          ).toBeVisible();
-          expect(
-            await inviteDialog.evaluate(
-              (node) => node.scrollWidth - node.clientWidth,
-            ),
-          ).toBeLessThanOrEqual(1);
-          await capture(`invite-${width}-${theme}.png`, operator);
-        }
-      }
+      await reviewInvitation(
+        operator,
+        otherTitle,
+        unpublishedTitle,
+        setOperatorTheme,
+        capture,
+      );
       await inviteDialog
         .getByRole('button', { name: 'Create invitation' })
         .click();
@@ -344,39 +389,13 @@ test.describe
         if (value) guestAuthorization.push(value);
       });
       try {
-        await guest.goto(inviteUrl);
-        for (const theme of ['light', 'dark'] as const) {
-          await setGuestTheme(theme);
-          await guest.goto('about:blank');
-          await guest.goto(inviteUrl);
-          await expect(guest.locator('html')).toHaveAttribute(
-            'data-theme',
-            theme,
-          );
-          await expect(
-            guest.getByText('Commenter', { exact: true }),
-          ).toBeVisible();
-          await expect(
-            guest.getByText(/all published Tasks in this Project/),
-          ).toBeVisible();
-          for (const title of [
-            otherTitle,
-            unpublishedTitle,
-            'Review the launch checklist',
-          ]) {
-            await expect(guest.getByText(title)).toHaveCount(0);
-          }
-          for (const width of [390, 1440]) {
-            await guest.setViewportSize({ width, height: 900 });
-            await expect(
-              guest.getByRole('button', { name: 'Create an account' }),
-            ).toBeVisible();
-            expect(
-              await guest.evaluate(() => document.documentElement.scrollWidth),
-            ).toBeLessThanOrEqual(width);
-            await capture(`offer-${width}-${theme}.png`, guest);
-          }
-        }
+        await reviewOffer(
+          guest,
+          inviteUrl,
+          [otherTitle, unpublishedTitle, 'Review the launch checklist'],
+          setGuestTheme,
+          capture,
+        );
         await guest.getByRole('button', { name: 'Create an account' }).click();
         await guest.getByLabel('Username').fill('guest.viewer');
         await guest.getByLabel('Password').fill('Guest-acceptance-Aa1!234567');

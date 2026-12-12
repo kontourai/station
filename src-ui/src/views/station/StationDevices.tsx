@@ -172,7 +172,9 @@ function AccessEditor({
   const tokens = scopeAfterEdit(held, choice);
   const unchanged = sameTokens(tokens, held);
   const hasExtras = unseenTokens(held).length > 0;
-  const replacesOthers = choice === COLLABORATOR_MANAGEMENT_CHOICE && hasExtras;
+  const replacesOthers =
+    choice === COLLABORATOR_MANAGEMENT_CHOICE &&
+    held.some((permission) => !tokens.includes(permission));
   // Delegation only differs from participation when it preserves extra grants.
   const options =
     accountBound && !hasExtras

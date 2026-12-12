@@ -68,6 +68,10 @@ export function InvitationAccess({ role }: { role: GrantableProjectRole }) {
         <ChecklistGlyph />
         Read all published Tasks in this Project
       </span>
+      <span>
+        <PeopleGlyph />
+        Read messages and files in Project rooms and view shared layouts
+      </span>
       {role === 'viewer' ? (
         <span>
           <LockGlyph />
@@ -82,14 +86,14 @@ export function InvitationAccess({ role }: { role: GrantableProjectRole }) {
       {(role === 'contributor' || role === 'admin') && (
         <span>
           <EditGlyph />
-          Edit and run agents where supported, outside the guest Task view
+          Edit shared work. Agent requests need separate compute access.
         </span>
       )}
       {role === 'admin' && (
         <span>
           <ShieldGlyph />
-          Manage members with browser permission. Device approval stays
-          separate.
+          Manage members and shared layouts. Project approvals exclude Device
+          approval.
         </span>
       )}
     </div>
