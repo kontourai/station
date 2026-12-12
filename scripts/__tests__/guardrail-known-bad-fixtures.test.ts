@@ -287,8 +287,6 @@ describe('state-primitives:ratchet rejects its known-bad tree', {
         'src-ui/src/views/ProjectChooser.tsx':
           'import { SidebarPopover } from "../components/project-sidebar/SidebarPopover";\n' +
           'export function View() { return <SidebarPopover role="dialog" />; }\n',
-        'packages/sdk/src/components/AutoSelectModal.tsx':
-          'export function Picker() { return <section role="dialog" />; }\n',
       },
     });
     const result = runStatePrimitives(dir);
@@ -297,6 +295,24 @@ describe('state-primitives:ratchet rejects its known-bad tree', {
       `src-ui/src/views/CustomDialog.tsx:1: role="${role}"`,
     );
     expect(result.stderr.match(/^FAIL:/gm)).toHaveLength(1);
+  });
+
+  it.each([
+    'packages/sdk/src/components/AutoSelectModal.tsx',
+    'packages/sdk/src/components/AuthStatusBadge.tsx',
+    'packages/connect/src/react/ConnectionManagerModalContent.tsx',
+  ])('rejects a literal dialog in the migrated package consumer %s', (path) => {
+    const dir = scratchRepo({
+      script: SCRIPT,
+      libs: LIBS,
+      files: {
+        ...cleanFiles(),
+        [path]: 'export const View = () => <section role="dialog" />;\n',
+      },
+    });
+    const result = runStatePrimitives(dir);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(`${path}:1: role="dialog"`);
   });
 
   it('rejects a bespoke *__empty className (station#993, #996)', () => {

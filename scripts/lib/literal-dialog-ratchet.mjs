@@ -16,17 +16,7 @@ const anchoredRoleBindings = new Set([
   'src-ui/src/components/project-sidebar/SidebarPopover',
 ]);
 
-const preShellDialogCeilings = {
-  // Connect supplies the pre-shell pairing modal. Its package is consumed by
-  // the Station shell and cannot import the shell's dialog frame.
-  'packages/connect/src/react/ConnectionManagerModalContent.tsx': 1,
-};
-
 const packageExemptions = new Set([
-  // SDK auth renewal renders in plugin hosts that cannot import the Station shell.
-  'packages/sdk/src/components/AuthStatusBadge.tsx',
-  // The published SDK picker owns focus for hosts without Station shell imports.
-  'packages/sdk/src/components/AutoSelectModal.tsx',
   // The example's event editor runs as a plugin and uses its local modal stack.
   'examples/enterprise-layout/src/CreateEventModal.tsx',
   // The plugin's three opportunity editors share the example's local modal stack.
@@ -168,11 +158,7 @@ export function checkLiteralDialogs() {
     if (!source.includes('role')) continue;
     const findings = literalDialogRoles(file, source);
     total += findings.length;
-    const ceiling = Object.hasOwn(preShellDialogCeilings, file)
-      ? preShellDialogCeilings[file]
-      : Object.hasOwn(baseline, file)
-        ? baseline[file]
-        : 0;
+    const ceiling = Object.hasOwn(baseline, file) ? baseline[file] : 0;
     if (findings.length <= ceiling) continue;
     passed = false;
     console.error(

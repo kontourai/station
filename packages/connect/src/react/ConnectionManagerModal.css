@@ -1,3 +1,5 @@
+@import "@kontourai/station-shared/dialog-surface.css";
+
 /* Resolve the host's accent pair before the button declares its local
    tokens. Standalone defaults stay inside the modal or discovery panel. */
 :where(
@@ -11,39 +13,34 @@
 }
 
 .station-connect-modal-overlay {
-  --responsive-visual-viewport-height: 100dvh;
-  --responsive-visual-viewport-top: 0px;
-  position: fixed;
+  --dialog-backdrop: rgba(7, 10, 16, 0.68);
+}
+
+.station-connect-modal-overlay::before {
+  content: "";
+  position: absolute;
   inset: 0;
-  z-index: var(--layer-dialog, 10000);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  background: rgba(7, 10, 16, 0.68);
+  z-index: -1;
+  pointer-events: none;
   backdrop-filter: blur(10px);
 }
 
 .station-connect-modal-panel {
-  box-sizing: border-box;
-  min-width: 0;
-  width: 100%;
-  max-width: 480px;
-  max-height: 90vh;
-  overflow-y: auto;
-  padding: 20px 24px 24px;
-  background: linear-gradient(
+  --dialog-radius: 16px;
+  --dialog-background: linear-gradient(
     180deg,
     color-mix(in srgb, var(--bg-secondary, #1a1a1a) 94%, white 6%),
     var(--bg-secondary, #1a1a1a)
   );
-  border: 1px solid
-    color-mix(in srgb, var(--border-primary, #333) 82%, white 18%);
-  border-radius: 16px;
+  --dialog-border: color-mix(
+    in srgb,
+    var(--border-primary, #333) 82%,
+    white 18%
+  );
+  padding: 20px 24px 24px;
   box-shadow:
     0 24px 64px rgba(0, 0, 0, 0.45),
     inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  color: var(--text-primary, #e5e5e5);
 }
 
 .station-connect-modal-panel :focus-visible,
@@ -837,29 +834,6 @@
     font-size: max(16px, 1rem) !important;
   }
 
-  .station-connect-modal-overlay {
-    top: var(--responsive-visual-viewport-top);
-    bottom: auto;
-    height: var(--responsive-visual-viewport-height);
-    box-sizing: border-box;
-    padding: max(8px, var(--safe-top, env(safe-area-inset-top, 0px)))
-      max(8px, var(--safe-right, env(safe-area-inset-right, 0px)))
-      max(8px, var(--safe-bottom, env(safe-area-inset-bottom, 0px)))
-      max(8px, var(--safe-left, env(safe-area-inset-left, 0px)));
-    overflow: hidden;
-  }
-
-  .station-connect-modal-panel {
-    max-height: 100%;
-    overscroll-behavior: contain;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  /* Connect a phone or computer is a full-height sheet on a phone. */
-  .station-connect-modal-panel--sheet {
-    height: 100%;
-  }
-
   /* Android audit: every touch target holds the 44px floor on mobile,
      including the inline endpoint-verify affordance that is compact on
      pointer devices. */
@@ -869,14 +843,6 @@
 
   .station-connect-row__actions {
     opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .station-connect-modal-overlay,
-  .station-connect-modal-panel {
-    animation: none !important;
-    transition: none !important;
   }
 }
 

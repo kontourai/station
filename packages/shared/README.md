@@ -137,7 +137,8 @@ read the module before using one in a browser bundle.
   and what was not reported), `/build-provenance` (build timestamp
   presentation), `/portability` (guidance and MCP configuration export and
   import helpers).
-- Browser and identifiers: `/return-focus` (focus restoration for dismissible
+- Browser and identifiers: `/dialog-surface` and `/dialog-surface.css` (the SDK
+  and Connect dialog frame and lifecycle), `/return-focus` (focus restoration for dismissible
   surfaces), `/native-shell-origin` (packaged shell origins), `/random-id`
   (correlation ids outside a secure context), `/base64url` (the unpadded
   base64url byte encoder), `/setup-import-bounds`,

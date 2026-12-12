@@ -120,16 +120,12 @@ delegation dialog, the share picker, the layout
 picker, the request and learning-source inspectors and the Active work phone
 sheet all do. Their scrim, panel and header come from `Dialog`; a sheet that
 owns its own header (Active work) adds `responsive-sheet` to its overlay class.
-The keyboard contract lives in
-[`packages/shared/src/return-focus.ts`](../../packages/shared/src/return-focus.ts):
-`handleSurfaceKey` (Escape dismisses, Tab wraps over `tabStops`, a key something
-nearer already handled is left alone), the dismissal stack, and the
-`captureReturnFocus` and `restoreReturnFocus` walk. The SDK's
-`useDialogFocusTrap` (`AutoSelectModal`, `AuthStatusBadge`) calls
-`handleSurfaceKey`. The shell's `ResponsiveDialogSurface` handles Escape and Tab
-itself, on its own panel, and shares the dismissal stack and the focus
-primitives with the SDK, so the two cannot drift on what dismisses first or
-where focus goes back. Escape goes to the innermost open surface: every dialog,
+The SDK picker, authentication confirmation and pre-shell Connect manager
+use the [shared package frame](../../packages/shared/src/dialog-surface.ts).
+It supplies the backdrop, accessible dialog attributes, visual viewport
+sizing and keyboard containment for standalone hosts. The packages share the
+dismissal stack, tab order and return-focus walk with Station's shell through
+[return-focus.ts](../../packages/shared/src/return-focus.ts). Escape goes to the innermost open surface: every dialog,
 sheet and menu registers in one stack in `return-focus.ts`
 (`enterDismissLayer`), and only the top layer dismisses, so a menu inside a
 dialog closes first whichever of the two parents hosts it. A popover or menu

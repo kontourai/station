@@ -1,8 +1,9 @@
 import { MS_PER_HOUR, MS_PER_MINUTE } from '@kontourai/station-contracts/time';
 import { useCallback, useState } from 'react';
 import { useAuth } from '../hooks';
+import { ActionControl } from './ActionControl';
 import './AuthStatusBadge.css';
-import { useDialogFocusTrap } from './useDialogFocusTrap';
+import { PackageDialog } from './PackageDialog';
 
 export function AuthStatusBadge({
   inline,
@@ -14,13 +15,6 @@ export function AuthStatusBadge({
   const { status, expiresAt, renew, isRenewing, provider } = useAuth();
   const [showConfirm, setShowConfirm] = useState(false);
   const closeConfirm = useCallback(() => setShowConfirm(false), []);
-  // `aria-modal` on the dialog below only tells the truth if focus actually
-  // moves into it and stays there while it is open.
-  const confirmDialogRef = useDialogFocusTrap<HTMLDivElement>({
-    active: showConfirm,
-    onEscape: closeConfirm,
-  });
-
   if (status === 'loading') return null;
   if (!provider || provider === 'none') return null;
 
@@ -52,40 +46,24 @@ export function AuthStatusBadge({
   };
 
   const confirmModal = showConfirm && (
-    // biome-ignore lint/a11y: Backdrop click dismissal has an equivalent keyboard path — the dialog's Escape handler; the backdrop itself must not enter the tab order.
-    <div
-      className="auth-badge-modal-overlay"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) closeConfirm();
-      }}
-    >
-      <div
-        ref={confirmDialogRef}
-        className="auth-badge-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="auth-badge-modal-title"
-      >
-        <h3 id="auth-badge-modal-title" className="auth-badge-modal__title">
-          Renew Authentication
-        </h3>
-        <p className="auth-badge-modal__text">
-          This will attempt to renew your authentication.
-          {provider ? ` Provider: ${provider}` : ''}
-        </p>
-        <div className="auth-badge-modal__actions">
-          <button
+    <PackageDialog
+      title="Renew Authentication"
+      className="auth-renewal-dialog"
+      onClose={closeConfirm}
+      footer={
+        <>
+          <ActionControl
             type="button"
             onClick={() => setShowConfirm(false)}
-            className="auth-badge-modal__cancel"
+            variant="secondary"
           >
             Cancel
-          </button>
-          <button
+          </ActionControl>
+          <ActionControl
             type="button"
             onClick={handleRenew}
             disabled={isRenewing}
-            className="auth-badge-modal__confirm"
+            variant="primary"
           >
             <svg
               width="14"
@@ -103,10 +81,15 @@ export function AuthStatusBadge({
               <line x1="12" y1="19" x2="20" y2="19" />
             </svg>
             Open Terminal
-          </button>
-        </div>
-      </div>
-    </div>
+          </ActionControl>
+        </>
+      }
+    >
+      <p className="auth-renewal-description">
+        This will attempt to renew your authentication.
+        {provider ? ` Provider: ${provider}` : ''}
+      </p>
+    </PackageDialog>
   );
 
   if (expanded) {
