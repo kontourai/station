@@ -1399,6 +1399,19 @@
   background: var(--bg-tertiary);
 }
 
+.project-page__member-link {
+  display: grid;
+  gap: var(--k-space-2);
+  padding-block: var(--k-space-3);
+  border-block: 1px solid var(--k-line);
+}
+.project-page__member-link input {
+  width: 100%;
+  min-height: 44px;
+}
+.project-page__member-link p {
+  font-size: var(--k-text-sm);
+}
 .project-page__task-sharing p {
   margin: 0;
   color: var(--text-muted);

@@ -9,9 +9,11 @@ import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
-import { ArrowLeftGlyph } from '../../components/icons/Glyph';
+import { IconButton } from '../../components/IconButton';
+import { ArrowLeftGlyph, RefreshGlyph } from '../../components/icons/Glyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { PageRow } from '../../components/PageRow';
+import { useIsPageFramed } from '../../components/page-frame';
 import { MyAccessPanel } from '../../components/profile/MyAccessPanel';
 import { Empty, SkeletonList } from '../../components/state';
 import { ToolLibraryClientContext } from '../agent-editor/ToolLibraryContext';
@@ -72,6 +74,7 @@ export function GuestDeviceOnboarding({
   onAccountRequired: () => void;
 }) {
   const client = useQueryClient();
+  const framed = useIsPageFramed();
   const [request, setRequest] = useState<{ clientInstanceId: string }>();
   const [invitedBrowserRequest] = useState(() => ({
     clientInstanceId: randomCorrelationId(),
@@ -279,30 +282,46 @@ export function GuestDeviceOnboarding({
           <Button variant="ghost" tone="link" onClick={backToProjects}>
             <ArrowLeftGlyph /> All shared Projects
           </Button>
-          <Button
+          <IconButton
+            aria-label="Refresh Project"
             onClick={() => {
               void projects.refetch();
               void detail.refetch();
+              void client.invalidateQueries({
+                queryKey: [
+                  'guest-shared-tasks',
+                  apiBase,
+                  principalId,
+                  selected.id,
+                  selected.slug,
+                ],
+              });
             }}
           >
-            Refresh
-          </Button>
+            <RefreshGlyph />
+          </IconButton>
         </div>
       )}
       {!selected && (
         <>
           <div className="account-entry__guest-heading">
             <div>
-              <h2 id="shared-projects-title">Available Projects</h2>
+              <h2
+                id="shared-projects-title"
+                className={framed ? 'sr-only' : undefined}
+              >
+                Available Projects
+              </h2>
             </div>
-            <Button
+            <IconButton
+              aria-label="Refresh"
               onClick={() => {
                 openWork();
                 void projects.refetch();
               }}
             >
-              Refresh
-            </Button>
+              <RefreshGlyph />
+            </IconButton>
           </div>
           {notice && <p role="alert">{notice}</p>}
           {work && !selected && (
@@ -347,10 +366,10 @@ export function GuestDeviceOnboarding({
       )}
       {detail.isSuccess && selectedProject && (
         <section
-          className="account-entry__project-detail"
+          className="account-entry__project-detail account-entry__project-detail--open"
           aria-label={`${detail.data.name} details`}
         >
-          {!focusedTask && <h3>{detail.data.name}</h3>}
+          {!focusedTask && !framed && <h3>{detail.data.name}</h3>}
           <LazyBoundary
             key={`${principalId}:${detail.data.id}:${detail.data.slug}`}
             load={loadSharedTasks}

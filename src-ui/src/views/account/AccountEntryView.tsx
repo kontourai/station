@@ -543,7 +543,7 @@ export function AccountEntryView({
             />
           ) : session.data && mode !== 'reset' ? (
             <>
-              {(invitation || !destination?.shareId) && (
+              {(invitation || !destination?.projectId) && (
                 <>
                   <p>
                     Signed in as{' '}
@@ -587,7 +587,7 @@ export function AccountEntryView({
                   }
                 />
               )}
-              {destination?.shareId && !invitation ? (
+              {destination?.projectId && !invitation ? (
                 <details className="account-entry__task-account">
                   <summary>Account · {session.data.principal.display}</summary>
                   {accountControls}

@@ -36,6 +36,7 @@ import {
 } from '../../components/page-frame';
 import { Empty, SkeletonBlock, SkeletonList } from '../../components/state';
 import { Tabs, tabElementId, tabPanelElementId } from '../../components/Tabs';
+import { navigationStore } from '../../contexts/navigation-store';
 import { GuestTaskReply } from './GuestTaskReply';
 import {
   GuestAccountRequired,
@@ -136,16 +137,17 @@ export function GuestSharedTaskView({
   const selected = tasks.data?.find(
     (candidate) => candidate.shareId === selectedShareId,
   );
-  const returnToTasks = () => {
-    selectShare();
-    if (selectedShareId)
-      requestAnimationFrame(() =>
-        taskTriggers.current
-          .get(selectedShareId)
-          ?.querySelector('button')
-          ?.focus(),
-      );
-  };
+  const returnToTasks = () =>
+    navigationStore.runNavigationGuards(() => {
+      selectShare();
+      if (selectedShareId)
+        requestAnimationFrame(() =>
+          taskTriggers.current
+            .get(selectedShareId)
+            ?.querySelector('button')
+            ?.focus(),
+        );
+    });
   const selectedKey = selected
     ? [
         selected.project.stationId,
@@ -320,16 +322,15 @@ export function GuestSharedTaskView({
       void document.refetch();
     }
   };
+  const framed = useIsPageFramed();
   const framedTask =
-    useIsPageFramed() &&
-    !!initialShareId &&
-    !!selected &&
-    !scopeLost &&
-    tasks.isSuccess;
+    framed && !!initialShareId && !!selected && !scopeLost && tasks.isSuccess;
   usePageHeader(
     framedTask
       ? { title: selected.task.title, eyebrow: project.name, subtitle: '' }
-      : null,
+      : project.name && !initialShareId && !scopeLost
+        ? { title: project.name, eyebrow: 'Shared Project', subtitle: '' }
+        : null,
   );
   if (scopeLost) return null;
   if (tasks.isPending)
@@ -355,7 +356,7 @@ export function GuestSharedTaskView({
       <div hidden={!!selected}>
         <div className="account-entry__shared-tasks-heading">
           <h4 id="shared-tasks-title">Shared Tasks</h4>
-          <Button onClick={refreshTasks}>Refresh shared Tasks</Button>
+          {!framed && refreshAction}
         </div>
         {notice && <p role="status">{notice}</p>}
         {tasks.data.length === 0 ? (

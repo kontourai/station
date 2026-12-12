@@ -1,11 +1,13 @@
 import type {
   ProjectSharedTaskPublication,
   ProjectSharedTaskPublicationExpectation,
+  ProjectSharedTaskSummary,
 } from '@kontourai/station-contracts/project-shared-task';
 import {
   StationHttpError,
   StationRequestAuthorityError,
 } from '@kontourai/station-sdk/client';
+import { useProjectAccess } from '@kontourai/station-sdk/project-access';
 import {
   getProjectSharedTaskPublication,
   shareProjectTask,
@@ -15,8 +17,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
+import { CopyGlyph, PeopleGlyph } from '../../components/icons/Glyph';
 import { ErrorState } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { isLoopbackOrigin } from '../../lib/accountSharingOrigin';
+import { copyToClipboard } from '../../lib/clipboard';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { AccessSection } from '../project-settings/AccessSection';
@@ -249,15 +254,23 @@ function ProjectTaskSharingControlInner({
         </p>
       </details>
       {publication.kind === 'shared' && (
-        <Button
-          variant="primary"
-          onClick={() => {
-            setReviewing(false);
-            setInvitingShare(publication.publication.shareId);
-          }}
-        >
-          Invite a teammate
-        </Button>
+        <>
+          {compact && (
+            <MemberLink
+              key={publication.publication.shareId}
+              publication={publication.publication}
+            />
+          )}
+          <Button
+            variant="primary"
+            onClick={() => {
+              setReviewing(false);
+              setInvitingShare(publication.publication.shareId);
+            }}
+          >
+            <PeopleGlyph /> Invite a teammate
+          </Button>
+        </>
       )}
       <Button
         variant={shared ? 'secondary' : 'primary'}
@@ -290,6 +303,73 @@ function ProjectTaskSharingControlInner({
           </Dialog>
         )}
     </>
+  );
+}
+
+// Only mounted in the open review. Personal Tasks and the closed header
+// never request an administration view just to construct a link.
+function MemberLink({
+  publication,
+}: {
+  publication: ProjectSharedTaskSummary;
+}) {
+  const authority = useHostRequestAuthorityScope();
+  const { project, shareId } = publication;
+  const { query } = useProjectAccess(project.localProjectSlug, authority);
+  const [copied, setCopied] = useState<{ href: string; ok: boolean }>();
+  if (!authority?.isCurrent() || !query.isSuccess) return null;
+  const { scope, invitationOrigin } = query.data;
+  if (
+    !invitationOrigin ||
+    !URL.canParse('/account', invitationOrigin) ||
+    scope.stationId !== project.stationId ||
+    scope.localProjectId !== project.localProjectId ||
+    scope.localProjectSlug !== project.localProjectSlug ||
+    scope.portableProjectId !== project.portableProjectId
+  )
+    return null;
+  const url = new URL('/account', invitationOrigin);
+  if (
+    url.origin !== invitationOrigin ||
+    !['http:', 'https:'].includes(url.protocol)
+  )
+    return null;
+  url.hash = new URLSearchParams({
+    project: project.localProjectId,
+    share: shareId,
+  }).toString();
+  const href = url.href;
+  return (
+    <div className="project-page__member-link">
+      <Button
+        onClick={async () => {
+          if (!authority.isCurrent()) return;
+          const ok = await copyToClipboard(href);
+          if (authority.isCurrent()) setCopied({ href, ok });
+        }}
+      >
+        <CopyGlyph /> Copy member link
+      </Button>
+      <p>
+        For existing members only.{' '}
+        {isLoopbackOrigin(url.origin)
+          ? 'This address works only on this computer.'
+          : 'Grants no new access.'}
+      </p>
+      {copied?.href === href &&
+        (copied.ok ? (
+          <p role="status">Member link copied.</p>
+        ) : (
+          <label>
+            Copy member link manually
+            <input
+              readOnly
+              value={href}
+              onFocus={(event) => event.target.select()}
+            />
+          </label>
+        ))}
+    </div>
   );
 }
 

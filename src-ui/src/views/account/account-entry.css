@@ -112,6 +112,20 @@
   justify-content: space-between;
   gap: 1rem;
 }
+.account-entry__project-detail--open {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.account-entry__project-detail--open > .account-entry__shared-tasks {
+  padding: 0;
+  border: 0;
+}
+.account-entry__project-detail--open > details > summary {
+  min-height: 44px;
+  line-height: 44px;
+  cursor: pointer;
+}
 .account-entry__guest-heading h2,
 .account-entry__project-detail h3 {
   margin-block: 0 0.35rem;
@@ -124,7 +138,7 @@
   list-style: none;
 }
 .account-entry__shared-task-heading,
-.account-entry__project-detail {
+.account-entry__project-detail:not(.account-entry__project-detail--open) {
   padding: 0.85rem;
   border: 1px solid var(--border-primary);
   border-radius: 8px;

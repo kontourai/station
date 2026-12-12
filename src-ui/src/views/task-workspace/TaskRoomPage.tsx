@@ -230,12 +230,12 @@ export function TaskRoomHeader({
           { key: 'details', label: 'Task details', onSelect: onDetails },
           {
             key: 'copy',
-            label: 'Copy link',
+            label: 'Copy personal Task link',
             onSelect: () => {
               void copyToClipboard(window.location.href).then((copied) =>
                 setNotice(
                   copied
-                    ? 'Task link copied.'
+                    ? 'Personal Task link copied.'
                     : 'The Task link could not be copied.',
                 ),
               );

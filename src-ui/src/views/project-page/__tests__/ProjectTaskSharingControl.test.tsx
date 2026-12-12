@@ -6,11 +6,18 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-const { getPublication, share, unshare } = vi.hoisted(() => ({
+const { getPublication, share, unshare, access, copy } = vi.hoisted(() => ({
+  access: vi.fn(),
+  copy: vi.fn(),
   getPublication: vi.fn(),
   share: vi.fn(),
   unshare: vi.fn(),
 }));
+vi.mock('@kontourai/station-sdk/project-access', async (actual) => ({
+  ...(await actual<typeof import('@kontourai/station-sdk/project-access')>()),
+  useProjectAccess: access,
+}));
+vi.mock('../../../lib/clipboard', () => ({ copyToClipboard: copy }));
 const authorityState = vi.hoisted(() => ({ current: undefined as unknown }));
 const authority = {
   apiBase: 'http://station.test',
@@ -49,6 +56,8 @@ function wrapper() {
 describe('ProjectTaskSharingControl', () => {
   beforeEach(() => {
     getPublication.mockReset();
+    access.mockReset();
+    copy.mockReset();
     share.mockReset();
     unshare.mockReset();
     authorityState.current = authority;
@@ -161,6 +170,94 @@ describe('ProjectTaskSharingControl', () => {
       ).toBeTruthy();
       expect(getPublication).toHaveBeenCalledTimes(2);
       expect(share).not.toHaveBeenCalled();
+    },
+  );
+
+  test('copies just the published destination for members, with no invitation or personal URL', async () => {
+    const shareId = '11111111-1111-4111-8111-111111111111';
+    getPublication.mockResolvedValue({
+      kind: 'shared',
+      publication: { project, task: { ...task, title: 'Task' }, shareId },
+    });
+    access.mockReturnValue({
+      query: {
+        isSuccess: true,
+        data: { scope: project, invitationOrigin: 'https://guest.example' },
+      },
+    });
+    copy.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    render(
+      <ProjectTaskSharingControl
+        compact
+        slug="example"
+        projectId="project-1"
+        task={task}
+      />,
+      { wrapper: wrapper() },
+    );
+    const trigger = await screen.findByRole('button', {
+      name: 'Shared with Project',
+    });
+    expect(access).not.toHaveBeenCalled();
+    fireEvent.click(trigger);
+    const button = await screen.findByRole('button', {
+      name: 'Copy member link',
+    });
+    fireEvent.click(button);
+    expect(await screen.findByText('Member link copied.')).toBeTruthy();
+    const href = `https://guest.example/account#project=project-1&share=${shareId}`;
+    expect(copy).toHaveBeenCalledWith(href);
+    fireEvent.click(button);
+    const manual = await screen.findByRole('textbox', {
+      name: 'Copy member link manually',
+    });
+    expect((manual as HTMLInputElement).value).toBe(href);
+    expect(share).not.toHaveBeenCalled();
+    expect(unshare).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    {
+      scope: { ...project, stationId: 'other' },
+      invitationOrigin: 'https://guest.example',
+    },
+    {
+      scope: { ...project, localProjectId: 'other' },
+      invitationOrigin: 'https://guest.example',
+    },
+    { scope: project, invitationOrigin: undefined },
+    { scope: project, invitationOrigin: 'https://user@guest.example/path' },
+  ])(
+    'omits the member link when the current Project or configured origin is unavailable (%#)',
+    async (data) => {
+      getPublication.mockResolvedValue({
+        kind: 'shared',
+        publication: {
+          project,
+          task: { ...task, title: 'Task' },
+          shareId: '11111111-1111-4111-8111-111111111111',
+        },
+      });
+      access.mockReturnValue({ query: { isSuccess: true, data } });
+      render(
+        <ProjectTaskSharingControl
+          compact
+          slug="example"
+          projectId="project-1"
+          task={task}
+        />,
+        { wrapper: wrapper() },
+      );
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Shared with Project' }),
+      );
+      expect(
+        await screen.findByRole('button', { name: 'Invite a teammate' }),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: 'Copy member link' }),
+      ).toBeNull();
+      expect(copy).not.toHaveBeenCalled();
     },
   );
 

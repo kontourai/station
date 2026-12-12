@@ -365,6 +365,31 @@ test.describe
       await operator
         .getByRole('button', { name: 'Close Task sharing' })
         .click();
+      await operator
+        .getByRole('button', { name: 'Shared with Project', exact: true })
+        .click();
+      await operator
+        .context()
+        .grantPermissions(['clipboard-read', 'clipboard-write'], {
+          origin: live.ui,
+        });
+      await operator
+        .getByRole('button', { name: 'Copy member link', exact: true })
+        .click();
+      await expect(
+        operator.getByText('Member link copied.', { exact: true }),
+      ).toBeVisible();
+      const memberLink = await operator.evaluate(() =>
+        navigator.clipboard.readText(),
+      );
+      const memberUrl = new URL(memberLink);
+      expect(memberUrl.origin).toBe(live.ui);
+      expect(memberUrl.pathname).toBe('/account');
+      expect(memberUrl.search).toBe('');
+      await capture('operator-member-link.png', operator);
+      await operator
+        .getByRole('button', { name: 'Close Task sharing' })
+        .click();
       await reviewInvitation(
         operator,
         otherTitle,
@@ -386,6 +411,10 @@ test.describe
         'share',
       );
       expect(shareId).toBeTruthy();
+      expect([...new URLSearchParams(memberUrl.hash.slice(1))]).toEqual([
+        ['project', shared.id],
+        ['share', shareId],
+      ]);
       const { guest, viewer, close } = await openGuestPages(
         browser,
         live.uiPort,
@@ -404,6 +433,14 @@ test.describe
             guestAuthorization.push(new URL(request.url()).pathname);
         });
       try {
+        await viewer.goto(memberLink);
+        await expect(
+          viewer.getByRole('button', { name: 'Sign in', exact: true }),
+        ).toBeVisible();
+        await expect(
+          viewer.getByRole('button', { name: 'Accept invitation' }),
+        ).toHaveCount(0);
+        await expect(viewer.getByText(documentMarker)).toHaveCount(0);
         await reviewOffer(
           guest,
           inviteUrl,
@@ -656,6 +693,17 @@ test.describe
         await expect(viewer.getByText(documentMarker)).toBeVisible({
           timeout: 15_000,
         });
+        // A member link opens the same publication without creating a new
+        // invitation, membership, or approval request.
+        await viewer.goto('about:blank');
+        await viewer.goto(memberLink);
+        await expect(viewer.getByText(documentMarker)).toBeVisible();
+        await expect(
+          viewer.getByRole('button', { name: 'Accept invitation' }),
+        ).toHaveCount(0);
+        await expect(
+          viewer.getByRole('button', { name: 'Request access' }),
+        ).toHaveCount(0);
         const newDevices = (await listDevices()).filter(
           (device) =>
             device.revokedAt === null &&
@@ -795,6 +843,9 @@ test.describe
         ).toBeVisible();
         await expect(guest.getByText(unpublishedTitle)).toHaveCount(0);
         expect((await readLayout()).horizontalOverflow).toBe(false);
+        await expect(
+          guest.getByRole('button', { name: 'Refresh people and access' }),
+        ).toBeVisible();
         await capture('guest-project-narrow-dark.png', guest);
         await guest
           .getByRole('button', { name: 'All shared Projects' })
@@ -939,12 +990,16 @@ test.describe
           guest.getByText('Friday at 10 works for support.'),
         ).toBeVisible();
         await expect(replyBox).toBeEditable();
+        await expect(guest.getByText('You', { exact: true })).toBeVisible();
+        await capture('commenter-chat.png', guest);
         const bookmark = guest.url();
+        expect(bookmark).toBe(memberLink);
         expect(
           new URLSearchParams(new URL(bookmark).hash.slice(1)).get('share'),
         ).toBe(shareId);
         await expect(viewer.getByText(documentMarker)).toBeVisible();
         const viewerBookmark = viewer.url();
+        expect(viewerBookmark).toBe(memberLink);
         await operator
           .getByRole('button', { name: 'Shared with Project', exact: true })
           .click();
