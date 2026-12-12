@@ -1527,7 +1527,30 @@ test('two paired contributors publish and refine an approved agent answer throug
     f.scope,
     bob.principal.id,
     1,
-    { role: 'contributor', status: 'revoked' },
+    { role: 'viewer', status: 'active' },
+    authority,
+  );
+  expect((await f.request(bob, result(revised))).status).toBe(404);
+  // Membership still admits ordinary history. Shared answers must go through
+  // the current publication and execute checks even after a role downgrade.
+  for (const path of [
+    `${room}/history`,
+    `/api/projects/${f.project.slug}/shared-work/${f.task.id}/history?${share}`,
+  ]) {
+    const response = await f.request(bob, path);
+    expect(response.status, path).toBe(200);
+    const payload = await response.json();
+    expect(payload).toMatchObject({
+      success: true,
+      data: { kind: 'available' },
+    });
+    expect(JSON.stringify(payload.data)).not.toContain('Friday at 10');
+  }
+  await f.membership.service.changeMember(
+    f.scope,
+    bob.principal.id,
+    2,
+    { role: 'viewer', status: 'revoked' },
     authority,
   );
   for (const path of [capabilities, requests, publications, result(first)]) {
