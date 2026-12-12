@@ -72,7 +72,9 @@
 
     "src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx",
 
-    "src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"
+    "src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts",
+
+    "src-ui/src/views/account/GuestReviewSelection.tsx"
   ],
 
   "checks": [
