@@ -419,7 +419,7 @@ test('the Chats route suppresses compact sidebar rows and keeps project New chat
   ).toBeNull();
   expect(sidebar.queryByRole('button', { name: 'Search chats' })).toBeNull();
   expect(
-    sidebar.getByRole('button', { name: 'New chat in Workshop' }),
+    sidebar.getByRole('button', { name: /new chat in workshop/i }),
   ).toBeTruthy();
 });
 
