@@ -280,123 +280,129 @@ test.each<{
   }
 });
 
-test('replays both #6120 notices without a late orphan completion ending the following reply', () => {
-  const database = join(makeTempDir('claude-orphan-replay-'), 'events.sqlite');
-  const base = {
-    provider: 'claude' as const,
-    threadId: 'attached-claude-session',
-    createdAt: SOURCE_DATE,
-  };
-  const events: CanonicalRuntimeEvent[] = [
-    {
-      ...base,
-      eventId: 'notice-1',
-      method: 'extension.notification',
-      namespace: 'claude-transcript',
-      type: 'background-task-finished',
-      payload: {},
-    },
-    {
-      ...base,
-      eventId: 'attached:claude:start-1',
-      method: 'turn.started',
-      turnId: 'waiting-1',
-      metadata: { trigger: 'provider' },
-    },
-    {
-      ...base,
-      eventId: 'notice-2',
-      method: 'extension.notification',
-      turnId: 'waiting-1',
-      namespace: 'claude-transcript',
-      type: 'background-task-update',
-      payload: {},
-    },
-    {
-      ...base,
-      eventId: 'attached:claude:start-2',
-      method: 'turn.started',
-      turnId: 'waiting-2',
-      metadata: { trigger: 'provider' },
-    },
-    {
-      ...base,
-      eventId: 'typed',
-      method: 'turn.started',
-      turnId: 'typed',
-      prompt: 'My question',
-    },
-    {
-      ...base,
-      eventId: 'reply-1',
-      method: 'content.text-delta',
-      turnId: 'typed',
-      itemId: 'reply',
-      delta: 'One ',
-    },
-    {
-      ...base,
-      eventId: 'old-done-1',
-      method: 'turn.completed',
-      turnId: 'waiting-1',
-      finishReason: 'stop',
-      metadata: { trigger: 'provider' },
-    },
-    {
-      ...base,
-      eventId: 'old-done-2',
-      method: 'turn.completed',
-      turnId: 'waiting-2',
-      finishReason: 'stop',
-      metadata: { trigger: 'provider' },
-    },
-    {
-      ...base,
-      eventId: 'reply-2',
-      method: 'content.text-delta',
-      turnId: 'typed',
-      itemId: 'reply',
-      delta: 'answer',
-    },
-    {
-      ...base,
-      eventId: 'done',
-      method: 'turn.completed',
-      turnId: 'typed',
-      finishReason: 'stop',
-    },
-  ];
-  const writer = new EventStore(database);
-  try {
-    for (const event of events) writer.appendEvent(event);
-  } finally {
-    writer.close();
-  }
-  const reader = new EventStore(database);
-  try {
-    const window = reader.listEventWindowByTurn(base.threadId, {
-      turnLimit: 3,
-      direction: 'newest',
-    });
-    expect(
-      projectRuntimeEventsToMessages(
-        window.events.map(({ payload }) => payload),
-        { markEndedTurns: true },
-      ),
-    ).toMatchObject([
-      { role: 'system', parts: [{ text: 'Background task finished' }] },
+test.each([undefined, 'newest'] as const)(
+  'replays both #6120 notices without a late orphan completion in window direction %s',
+  (direction) => {
+    const database = join(
+      makeTempDir('claude-orphan-replay-'),
+      'events.sqlite',
+    );
+    const base = {
+      provider: 'claude' as const,
+      threadId: 'external:claude:abcdef0123456789abcdef0123456789',
+      createdAt: SOURCE_DATE,
+    };
+    const events: CanonicalRuntimeEvent[] = [
       {
-        role: 'system',
-        parts: [{ text: 'Background task update' }],
+        ...base,
+        eventId: 'notice-1',
+        method: 'extension.notification',
+        namespace: 'claude-transcript',
+        type: 'background-task-finished',
+        payload: {},
       },
-      { role: 'user', parts: [{ text: 'My question' }] },
       {
-        role: 'assistant',
-        parts: [{ text: 'One answer' }],
-        metadata: { turnId: 'typed', turnEnded: 'completed' },
+        ...base,
+        eventId: 'attached:claude:start-1',
+        method: 'turn.started',
+        turnId: 'waiting-1',
+        metadata: { trigger: 'provider' },
       },
-    ]);
-  } finally {
-    reader.close();
-  }
-});
+      {
+        ...base,
+        eventId: 'notice-2',
+        method: 'extension.notification',
+        turnId: 'waiting-1',
+        namespace: 'claude-transcript',
+        type: 'background-task-update',
+        payload: {},
+      },
+      {
+        ...base,
+        eventId: 'attached:claude:start-2',
+        method: 'turn.started',
+        turnId: 'waiting-2',
+        metadata: { trigger: 'provider' },
+      },
+      {
+        ...base,
+        eventId: 'typed',
+        method: 'turn.started',
+        turnId: 'typed',
+        prompt: 'My question',
+      },
+      {
+        ...base,
+        eventId: 'reply-1',
+        method: 'content.text-delta',
+        turnId: 'typed',
+        itemId: 'reply',
+        delta: 'One ',
+      },
+      {
+        ...base,
+        eventId: 'old-done-1',
+        method: 'turn.completed',
+        turnId: 'waiting-1',
+        finishReason: 'stop',
+        metadata: { trigger: 'provider' },
+      },
+      {
+        ...base,
+        eventId: 'old-done-2',
+        method: 'turn.completed',
+        turnId: 'waiting-2',
+        finishReason: 'stop',
+        metadata: { trigger: 'provider' },
+      },
+      {
+        ...base,
+        eventId: 'reply-2',
+        method: 'content.text-delta',
+        turnId: 'typed',
+        itemId: 'reply',
+        delta: 'answer',
+      },
+      {
+        ...base,
+        eventId: 'done',
+        method: 'turn.completed',
+        turnId: 'typed',
+        finishReason: 'stop',
+      },
+    ];
+    const writer = new EventStore(database);
+    try {
+      for (const event of events) writer.appendEvent(event);
+    } finally {
+      writer.close();
+    }
+    const reader = new EventStore(database);
+    try {
+      const window = reader.listEventWindowByTurn(base.threadId, {
+        turnLimit: 3,
+        direction,
+      });
+      expect(
+        projectRuntimeEventsToMessages(
+          window.events.map(({ payload }) => payload),
+          { markEndedTurns: true },
+        ),
+      ).toMatchObject([
+        { role: 'system', parts: [{ text: 'Background task finished' }] },
+        {
+          role: 'system',
+          parts: [{ text: 'Background task update' }],
+        },
+        { role: 'user', parts: [{ text: 'My question' }] },
+        {
+          role: 'assistant',
+          parts: [{ text: 'One answer' }],
+          metadata: { turnId: 'typed', turnEnded: 'completed' },
+        },
+      ]);
+    } finally {
+      reader.close();
+    }
+  },
+);

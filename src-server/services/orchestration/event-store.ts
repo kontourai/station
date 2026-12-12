@@ -14479,6 +14479,44 @@ export class EventStore {
                 cursor?.eventSequence !== undefined ? cursor.eventSequence : 0,
                 SESSION_EVENT_WINDOW_MAX_EVENTS + 1,
               ) as any[]);
+      if (
+        oldest &&
+        selectedTurnIds.length > 0 &&
+        threadId.startsWith('external:claude:')
+      ) {
+        // The attached reader uses the turn-id window. The notice that
+        // precedes its provider start can be turnless or owned by an
+        // unselected earlier turn.
+        const markers = this.db
+          .prepare(
+            `SELECT marker.id, marker.provider, marker.thread_id, marker.turn_id,
+                  marker.method, marker.payload, marker.created_at, marker.observed_at,
+                  marker.sequence, marker.global_sequence
+           FROM orchestration_events start
+           JOIN orchestration_events marker ON marker.thread_id = start.thread_id
+             AND marker.sequence = start.sequence - 1
+           WHERE start.thread_id = ? AND start.method = 'turn.started'
+             AND start.turn_id IN (${selectedTurnIds.map(() => '?').join(', ')})
+             AND marker.sequence > ?
+             AND start.provider = 'claude' AND marker.method = 'extension.notification'
+             AND json_valid(start.payload) AND json_valid(marker.payload)
+             AND json_extract(start.payload, '$.metadata.trigger') = 'provider'
+             AND json_extract(marker.payload, '$.namespace') = ?
+           ORDER BY marker.sequence LIMIT ?`,
+          )
+          .all(
+            threadId,
+            ...selectedTurnIds,
+            cursor?.eventSequence ?? 0,
+            CLAUDE_TRANSCRIPT_NAMESPACE,
+            SESSION_EVENT_WINDOW_MAX_EVENTS + 1,
+          );
+        if (markers.length > 0) {
+          const seen = new Set(rows.map((row) => row.id));
+          rows.push(...markers.filter((marker) => !seen.has(marker.id)));
+          rows.sort((left, right) => left.sequence - right.sequence);
+        }
+      }
       const rawHasMore = rows.length > SESSION_EVENT_WINDOW_MAX_EVENTS;
       const boundedRows = rows.slice(0, SESSION_EVENT_WINDOW_MAX_EVENTS);
       const latestContext = new Map<string, string>();
