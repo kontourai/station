@@ -128,7 +128,7 @@ describe('Task review through configureRuntimeRoutes', () => {
     const projectDir = options.projectInHomeRepository
       ? join(homeDir, 'project')
       : options.captureWorkspace
-        ? makeTempDir('station-review-workspace-')
+        ? realpathSync(makeTempDir('station-review-workspace-'))
         : homeDir;
     if (options.projectInHomeRepository || options.captureWorkspace) {
       if (options.projectInHomeRepository) mkdirSync(projectDir);
