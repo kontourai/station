@@ -96,7 +96,7 @@ in every receipt. Each is a different observation.
 
 ## Evidence and limits
 
-On December 11, 2026, three local `npm run test:focused --` selections
+On December 11, 2026, four local `npm run test:focused --` selections
 exercised the checks below. The server suites use isolated stores, test
 principals and controlled dependencies. The UI suites include simulated
 network responses. Passing them does not prove deployment isolation, a
@@ -107,6 +107,7 @@ human approval, a provider charge or a physical device.
 | `43d93294f8` | 331 tests in 10 files | Membership service, store and delivery, publication service and routes, Task member runtime, Room access, agent audience, pairing approval and route scopes |
 | `c8450d0676` | 86 tests in 7 files | Invitation form and role picker, access panel, recipient sign-in, guest administration and replies, SDK access client |
 | `c8450d0676` | 126 tests in 8 files | Station groups, account tokens, layout ownership and routes, Room agent dispatch, context and publication, scheduled work |
+| `34bc89131e` | 101 tests in 3 files | [Station Devices](../../src-ui/src/views/station/__tests__/StationDevices.test.tsx), Connect scope editor and Device activity. Checked account names, saved grants, extra permissions and personal Device labels. |
 
 For release review, run the [browser checks](multiplayer-validation.md#run-the-local-checks)
 and repeat the focused suites for every changed boundary. Start with the
@@ -125,8 +126,8 @@ Inspect the actual writes and released data alongside the status codes.
    suggest Commenter. Warn before granting management.
 2. **During approval**, show the specific person, browser, current role
    and Project together. Offer a direct route to the approved browser's
-   access editor. Explain the effects across other Projects before a
-   Device-wide change. Keep read-only as the default. A one-click reply
+   access editor. The editor now shows the account on the Device and explains
+   the effect across Projects. Keep read-only as the default. A one-click reply
    grant should first support a Project-specific ceiling.
 3. **After acceptance**, show what the person can do here, what is missing
    and who can change it. Distinguish a missing role, read-only browser,

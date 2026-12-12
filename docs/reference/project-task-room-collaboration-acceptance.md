@@ -11,8 +11,11 @@ The test checks the command offered by the dialog and runs the host CLI with
 the displayed number, explicit local endpoint and noninteractive confirmation.
 This leaves the [owner passkey path](../guides/operator-passkeys.md) untested.
 The guest lands on the brief, checks reply access with Enter and still sees
-a read-only Task. The operator chooses **Participate in shared Projects** for
-that browser. The guest checks again and both browsers exchange messages.
+a read-only Task. The operator finds the browser by its approved account,
+checks its current grant and chooses **Participate in shared Projects**.
+The test saves each theme through Appearance and reopens Devices at 390 and
+1440 pixels. The list and editor must agree on the saved grant each time.
+The guest checks again and both browsers exchange messages.
 The guest keeps an unsent draft through an incoming reply and reopens the Task
 after reload. The test shows the guest's Chat and editable reply field, then
 uses **Revoke sharing** in the operator's Task. The open Chat must show the

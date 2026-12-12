@@ -8,6 +8,8 @@ In a fresh worktree, run `npm run build:connect` after dependency setup. The E2E
 
 Keep HEAD fixed through a live suite, including instance builds and shutdown. A commit during startup can leave the launcher's expected revision different from the built server's identity, even for a documentation change.
 
+For live theme checks, the operator shell restores account preferences. Select the mode in Appearance and check the saved preference before navigating. The guest entry uses a local Device preference. Verify the rendered theme after reload in both cases. See the [guest Task journey](project-guest-shared-task-live.spec.ts).
+
 For access-loss checks, first show the protected content or exercise the control under the original grant. Verify live removal before navigating, then check the saved link and the server response from that same client. A hidden tab, navigation, or an unrelated server error can make an absence assertion pass. See the [multiplayer validation plan](../docs/plans/multiplayer-validation.md).
 
 For unsaved-navigation tests, exercise the real navigation store and observe the committed URL before and after confirmation. A navigation spy alone cannot prove the registered guard ran. Use the runtime destination registry for route coverage instead of extracting literal strings; routes may be computed. Keep browser action deadlines separate from long provider/reference test budgets, and wait for actual animation settlement before comparing geometry.

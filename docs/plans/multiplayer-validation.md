@@ -95,6 +95,17 @@ The observations below span several revisions. They do not qualify a release.
   passed in one run with no retries. The guest followed the host CLI approval
   route. The [access review](multiplayer-access-control.md#evidence-and-limits)
   records the separate UI, SDK and server checks.
+- At `8834faaa4d`, host sleep interrupted setup. The system log showed
+  sleep intervals longer than the fixture deadlines. With sleep prevented,
+  four cases passed. The guest test set the operator's theme locally, but
+  the account preference restored dark mode. The disk also filled during
+  trace capture. At `77a5150539`, the guest case passed after selecting
+  the operator's theme in Appearance and checking the saved response.
+- At `34bc89131e`, all five Chromium cases passed together without retries.
+  The operator found the right browser by its approved account. The list
+  and editor showed the saved participation grant in both themes at 390 and
+  1440 pixels. After the UI refactor at `443b03bb01`, the guest case passed
+  separately, including the same checks, replies and live withdrawal.
 
 ## Run the local checks
 
@@ -122,8 +133,9 @@ running that case again.
 
 For screenshots, set `STATION_GUEST_ACCEPTANCE_EVIDENCE_DIR` to a fresh,
 private absolute directory before running the guest suite. Inspect the
-read-only and reply states at 390 and 1440 pixels in both themes. Use the
-keyboard and check the actual control after a permission change. Keep
+read-only and reply states and the operator's saved Device setting at 390
+and 1440 pixels in both themes. Use the keyboard and check the actual
+control after a permission change. Keep
 synthetic screenshots separate from real participant evidence. Never
 publish invitation URLs, accounts, credentials or whole Station homes.
 

@@ -766,9 +766,12 @@ opens the accepted Project from the signed-in account’s current catalogue. A
 Task invitation carries its publication ID through local sign-in and browser
 approval. The recipient sees the brief first and can reply there or in Chat.
 A new browser starts with read access. If the Task says **Read-only**, the
-owner checks that the Project role permits discussion and grants the browser
-**Participate in shared Projects** under Devices with access. The recipient
-chooses **Check reply access**. **Still read-only** means replies remain
+owner checks that the Project role permits discussion. Under **Devices with
+access**, match the approved account and browser, choose **Change access**,
+select **Participate in shared Projects** and save. This setting applies to
+every shared Project on that browser. Each Project role still limits what the
+person can do. Reopen **Change access** to confirm the saved choice.
+The recipient chooses **Check reply access**. **Still read-only** means replies remain
 unavailable. If Station couldn't check, choose **Retry reply access**.
 Bookmarking the open Task preserves its destination. Reopening checks the
 current Project and exact publication again.
