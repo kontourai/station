@@ -6817,7 +6817,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   setLayout(
                                     activeSession.projectSlug!,
                                     sessionCodingLayout.slug,
-                                    { openFilePreviewIntent: { path: file } },
+                                    {
+                                      openFilePreviewIntent: {
+                                        projectSlug: activeSession.projectSlug!,
+                                        path: file,
+                                      },
+                                    },
                                   );
                                 }
                               },
@@ -7494,7 +7499,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         setLayout(
                           activeSession.projectSlug!,
                           sessionCodingLayout.slug,
-                          { openFilePreviewIntent: { path: file } },
+                          {
+                            openFilePreviewIntent: {
+                              projectSlug: activeSession.projectSlug!,
+                              path: file,
+                            },
+                          },
                         );
                       }
                     },
