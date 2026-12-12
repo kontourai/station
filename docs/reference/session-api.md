@@ -1199,8 +1199,13 @@ characters). `decline` and `cancel` cannot carry content. Inspection sets
 [MCP host design](../design/mcp-ui-host.md#mcp-client-feature-support) records
 the supported form subset.
 
-`acceptForSession` also grants later calls to the same tool in that Session.
-The grant never covers an escalation beyond the call. In a Claude Session, a
+For a Claude request marked `payload.singleCallApproval: true`, offer a
+decision for this call only. A per-tool `acceptForSession` answer from an older
+client approves this call once.
+
+`acceptForSession` also grants later calls to the same tool in that Session
+when the request offers a tool grant. The grant never covers an escalation
+beyond the call. In a Claude Session, a
 request that suggests a directory, reports a blocked path or matches a user
 ask rule still prompts. Answering one for the session mints no tool grant and
 forwards only the engine's directory suggestions, and the same holds for
@@ -1221,17 +1226,18 @@ this command, and that Station applies the same rule. Where nothing can be
 forwarded, for a file edit in plan mode or under full access, and for
 `ExitPlanMode`, `acceptForSession` counts as `accept` (#2915, #2916). In an
 ACP Session it also counts as `accept` for a plan exit (a `switch_mode` tool
-call or `ExitPlanMode`), which mints no Station session grant (#2933). On an
-OpenCode Session Station governs, `acceptForSession` on a file edit is sent to
-the engine as `accept`, and Station keeps the grant itself, because OpenCode's
-"always" for an edit covers every later edit. Station's grant never covers an
-edit of OpenCode configuration or outside the project (#3924). A
+call or `ExitPlanMode`), which mints no Station session grant (#2933).
+OpenCode approval prompts offer a decision for the current call. The adapter
+still accepts the legacy session decision for a governed edit. OpenCode
+configuration and outside-project edits stay subject to the person-approval
+rules (#3924). A
 `cursor/create_plan` plan review is a form, so `acceptForSession` is refused
 for it like any form.
-The ACP response mapper prefers the agent's `allow_once` option. If the
-agent offers only `allow_always`, it falls back to that option; Station's
-one-call decision therefore does not guarantee one-call behavior in the
-agent. Claude's own plan exit uses its separate response mapping (#2916).
+For interactive ACP tool approvals, Station sends the engine's `allow_once`
+option and holds session grants locally. An explicit Kiro request is for the
+current call. If the engine offers only `allow_always`, Station refuses either
+allow decision and leaves the request open. Claude's plan exit uses its own
+one-call mapping (#2916).
 
 `sessionGrantScope: 'server'` widens an `acceptForSession` answer from the one
 tool to every later call to the built-in `station-browser` server in that
@@ -1273,9 +1279,9 @@ not offered. The inbox offers it as the
 `acceptForSession` answer to every later request in that Session that a
 grant may answer. It is for a Session that cannot run at full access, such
 as a confined, automation-dispatched one, and changes neither its
-confinement nor its approval mode. Claude, Codex, native OpenCode, and ACP
-Sessions offer it when the `request.opened` payload carries
-`sessionGrantAll: true`. Requests addressed to a person (a plan exit,
+confinement nor its approval mode. Claude, Codex and eligible ACP Sessions
+offer it when their adapter supports it for the request and the
+`request.opened` payload carries `sessionGrantAll: true`. Requests addressed to a person (a plan exit,
 a question, a Station authority change) are excluded. ACP requires an
 allow-once option and rejects an `all` answer without one, leaving the request
 open. Orchestration keeps `sessionGrantAll` only for adapters that declare the
@@ -1628,7 +1634,23 @@ and its working directory. The session's creation time is the earliest
 timestamp among those records, normally when its first prompt was queued.
 Station imports a Claude background task notice as a transcript marker
 followed by a promptless turn with `metadata.trigger: "provider"`. Claude's
-tool calls, reply and usage after the notice belong to that turn.
+tool calls, reply and usage after the notice belong to that turn. Consecutive
+notices reuse the same provider turn while it is waiting for content. Older
+Station imports that stored a notice as prompt text show the corresponding
+marker when replayed. Stored notice origin takes precedence. For rows without
+origin or prompt provenance, replay recognizes standalone Claude notices with
+task ID, status, and summary fields, or Monitor notices with task ID, summary,
+and event fields in that order, optionally followed by Claude's notification
+guidance line. Other layouts still appear as prompt text. The stored host observation must also
+predate the first #6120 implementation because older rows carry no writer
+version and the Claude transcript date can be older than its import. An exact
+notice pasted as a prompt before that cutoff is indistinguishable from an
+actual notice. History keeps out-of-line prompts as references. For those
+rows, Station checks for a single final closing tag in SQLite and reads a
+512-character header (at most 2,048 bytes). A spilled notice whose summary
+ends beyond that header still appears as prompt text. Old imports made after
+the cutoff and notices without enough surviving markup can also show as prompt
+text.
 Leading records that name different sessions, an identity past either bound,
 or a sidechain record in a session's place refuse the file. A file's result
 is reused until it is replaced, shrinks, or, for a refusal, changes size.
@@ -2230,6 +2252,9 @@ interface ConversationMessage {
   metadata?: { timestamp?: number; model?: string | null; modelOptions?: {...} };
 }
 ```
+
+Approval choices in tool parts reflect the current viewer. Owner-only
+server-log choices appear only when the viewer can answer them in chat.
 
 A message can have several text parts interleaved with tools or other structured
 parts. For a text-only diagnostic, collect every text part in order:

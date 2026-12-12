@@ -1,11 +1,12 @@
 /**
  * The approval policy of the built-in `station-browser` server (#90 D14,
- * N2), in a module with no dependencies so the tool-approval gate can read
+ * N2), in a module with no runtime tool dependencies so the tool-approval gate can read
  * it without loading the tools.
  */
 
-/** The server id, and the key it is delivered under. */
-export const STATION_BROWSER_MCP_SERVER_ID = 'station-browser';
+import { STATION_BROWSER_MCP_SERVER_ID } from '@kontourai/station-contracts/tool-rule-support';
+
+export { STATION_BROWSER_MCP_SERVER_ID };
 
 /**
  * #5997, #6087: whether an Agent's `tools.mcpServers` entry names the

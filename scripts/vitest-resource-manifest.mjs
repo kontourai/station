@@ -151,6 +151,7 @@ export const COORDINATOR_EXCLUSIVE_VITEST_FILES = Object.freeze([
 // has measured — and the branch that reds is then whichever one happened to
 // add the next spawn, not the design that made the deadline fragile.
 export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
+  'src-server/routes/agents/__tests__/tools.intake.process.test.ts',
   // The real report subprocess reads fixture databases while the writer is live.
   'src-server/services/infra/__tests__/storage-report.test.ts',
   'packages/shared/src/__tests__/fs-windows-compat.test.ts',
@@ -1914,12 +1915,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // `playwright-core`, so the classification is the only thing that keeps a
   // browser launch out of the ordinary four-worker lane.
   'src-ui/src/__tests__/ChatDockHeaderMoreMenu.layering.test.tsx',
-  // #1582 D10, classified late: this one launches Chromium too and was the
-  // only file in the class that never got an entry. Found by grepping
-  // `chromium.launch` across the tree rather than by any gate — the note above
-  // is right that nothing here can see a `playwright-core` spawn, so an
-  // omission is silent until the run is slow or flaky.
-  'src-ui/src/__tests__/SplitPaneLayout.railName.overflow.test.tsx',
+  // Chromium renders the routed Agent surfaces and measures the phone controls.
+  'src-ui/src/__tests__/first-release-s1.browser.test.tsx',
   // Chromium hit-testing of the framed mobile detail sheet between a fixed
   // toolbar and dock.
   'src-ui/src/__tests__/SplitPaneLayout.mobileSheet-geometry.test.tsx',

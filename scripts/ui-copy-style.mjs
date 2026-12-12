@@ -39,6 +39,8 @@
  *   the name the person gave it, not the id behind it. Placeholders and
  *   other attribute values are examples or identifiers, not shown names, and
  *   are not read.
+ * - `retired-work-status`: a case-sensitive status label that the shared
+ *   work vocabulary replaces.
  * - `title-dup`: a JSX element whose literal `title` equals its own
  *   non-empty literal visible text. The tooltip repeats what is already on
  *   screen. An icon-only control's `title` matching its `aria-label` is not
@@ -57,9 +59,10 @@
  *   node scripts/ui-copy-style.mjs            # check
  *   node scripts/ui-copy-style.mjs --update   # rewrite the baseline
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import ts from 'typescript-api';
+import { execFileSyncBounded } from './lib/bounded-capture.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import {
   collectUiCopy,
@@ -142,6 +145,13 @@ const SLUG_IN_TEXT =
 const SLUG = {
   test: (text) => SLUG_ALONE.test(text) || SLUG_IN_TEXT.test(text),
 };
+const RETIRED_WORK_STATUS =
+  /^(?:Running|Needs attention|Stopped|Done)(?:$| ·|:| \(\d+\)$)/;
+// These owners render work lifecycle. Setup, health and automation labels
+// have their own vocabulary, including Needs attention and Done.
+const WORK_STATUS_PATH =
+  /^src-ui\/src\/(?:components\/(?:status|inbox-row|chat|chat-dock(?!\/TerminalRunNotes\.tsx$)|flow|scheduler)\/|components\/(?:TaskPlanProgress\.tsx|room\/RoomAgentActivity\.tsx|home\/HomeCoordinatorCard\.tsx|project-sidebar\/ProjectSidebarRow\.tsx)$|views\/(?:home\/work-status\.ts|project-page\/(?:taskStatusPresentation\.ts|ProjectRoomCoordinator\.tsx|ProjectTaskBoard\.tsx))$|workspace-panes\/AgentsWorkspacePane\.tsx$|utils\/child-work-display\.ts$)/;
+const DONE_ACTION = /^(?:text:(?:button|Button))$/;
 const VISIBLE_NAME_KEY =
   /^(?:text:|attr:(?:title|label)$|prop:(?:title|label)$)/;
 
@@ -227,6 +237,13 @@ export function inspectUiCopyStyle(file, source) {
     ast,
   })) {
     for (const kind of styleKinds(text)) findings.push({ kind, text });
+    if (
+      WORK_STATUS_PATH.test(file) &&
+      !key.startsWith('literal:') &&
+      RETIRED_WORK_STATUS.test(text) &&
+      !(text === 'Done' && DONE_ACTION.test(key))
+    )
+      findings.push({ kind: 'retired-work-status', text });
     if (VISIBLE_NAME_KEY.test(key) && SLUG.test(text))
       findings.push({ kind: 'slug', text });
   }
@@ -315,37 +332,23 @@ function main() {
 }
 
 function hasRetiredAgentModelCopy(root = process.cwd()) {
-  const retired =
-    /\b(?:Engine\s+(?:&|&amp;)\s+model|Run\s+setup|Current\s+Agent)\b/i;
-  const previewOffLabels = new Map([
-    ['ENGINE_MODEL_LABEL', 'Engine & model'],
-    ['CURRENT_AGENT_LABEL', 'Current Agent'],
-  ]);
+  const retired = /\b(?:Engine (?:&|&amp;) model|Run setup|Current Agent)\b/;
+  const files = execFileSyncBounded(
+    'git',
+    ['ls-files', '-co', '--exclude-standard', '-z', '--', 'src-ui'],
+    { cwd: root, encoding: 'utf8', windowsHide: true },
+  ).split('\0');
   let found = false;
-  for (const file of uiCopyFiles(root)) {
-    if (!file.startsWith('src-ui/')) continue;
-    const ast = parseUiSource(file, readFileSync(resolve(root, file), 'utf8'));
-    function retiredText(node) {
-      if (
-        file === 'src-ui/src/hooks/useAgentModelLabel.ts' &&
-        ts.isStringLiteral(node) &&
-        ts.isVariableDeclaration(node.parent) &&
-        ts.isIdentifier(node.parent.name) &&
-        previewOffLabels.get(node.parent.name.text) === node.text
-      )
-        return undefined;
-      if (
-        ts.isStringLiteralLike(node) ||
-        ts.isJsxText(node) ||
-        ts.isTemplateLiteralToken(node)
-      )
-        return node.text.match(retired)?.[0];
-      return ts.forEachChild(node, retiredText);
-    }
-    const match = retiredText(ast);
+  for (const file of new Set(files)) {
+    if (!/\.(?:[cm]?[jt]sx?|css|html|json|md|svg)$/.test(file)) continue;
+    const path = resolve(root, file);
+    if (!existsSync(path)) continue;
+    const match = readFileSync(path, 'utf8').match(retired)?.[0];
     if (!match) continue;
+    const replacement =
+      match === 'Run setup' ? 'Run settings' : 'Agent & model';
     console.error(
-      `${file}: retired agent and model copy "${match}". Use "Agent & model" for the picker.`,
+      `${file}: retired agent and model copy "${match}". Use "${replacement}".`,
     );
     found = true;
   }

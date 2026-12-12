@@ -38,7 +38,9 @@ function PaneCrumb({
   if (!name) return null;
   return (
     <>
-      <span className="app-toolbar__breadcrumb-sep">/</span>
+      <span className="app-toolbar__breadcrumb-sep" aria-hidden="true">
+        ›
+      </span>
       <span aria-current="page" className="app-toolbar__breadcrumb-current">
         {name}
       </span>
@@ -186,7 +188,12 @@ export function Header({
               </span>
               {breadcrumb.layoutSlug && (
                 <>
-                  <span className="app-toolbar__breadcrumb-sep">/</span>
+                  <span
+                    className="app-toolbar__breadcrumb-sep"
+                    aria-hidden="true"
+                  >
+                    ›
+                  </span>
                   <LayoutSwitcher
                     projectSlug={breadcrumb.projectSlug}
                     layoutSlug={breadcrumb.layoutSlug}
@@ -218,7 +225,12 @@ export function Header({
               </span>
               {breadcrumb.item && (
                 <>
-                  <span className="app-toolbar__breadcrumb-sep">/</span>
+                  <span
+                    className="app-toolbar__breadcrumb-sep"
+                    aria-hidden="true"
+                  >
+                    ›
+                  </span>
                   {breadcrumb.item.view ? (
                     <span
                       className="app-toolbar__breadcrumb-link"
@@ -242,7 +254,12 @@ export function Header({
               )}
               {breadcrumb.leaf && (
                 <>
-                  <span className="app-toolbar__breadcrumb-sep">/</span>
+                  <span
+                    className="app-toolbar__breadcrumb-sep"
+                    aria-hidden="true"
+                  >
+                    ›
+                  </span>
                   <span
                     aria-current="page"
                     className="app-toolbar__breadcrumb-current"

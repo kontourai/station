@@ -1,4 +1,6 @@
 import { mcpToolApprovalKey } from '@kontourai/station-shared/mcp-tool-selection';
+import { readIntegrationInstanceId } from '../../domain/config-loader-storage.js';
+import { guardUnreviewedToolGrants } from '../../services/plugins/tool-library-service.js';
 
 /**
  * Framework-agnostic agent lifecycle hooks.
@@ -144,8 +146,6 @@ export function createAgentHooks(deps: AgentHooksDeps): IAgentHooks & {
     ) => Promise<boolean>,
   ): () => void;
 } {
-  const autoApprove = deps.spec.tools?.autoApprove || [];
-  const unattendedAutoApprove = deps.spec.tools?.unattendedAutoApprove;
   const approvalRequesters = new Map<
     string,
     (tool: ToolCallContext, guardianReason?: string) => Promise<boolean>
@@ -155,6 +155,24 @@ export function createAgentHooks(deps: AgentHooksDeps): IAgentHooks & {
     deps.untrustedContentLedger ?? sharedUntrustedContentLedger;
   const provenanceOf = (tool: ToolCallContext) =>
     tool.mcp?.provenance ?? deps.toolNameMapping.get(tool.toolName)?.provenance;
+  const toolApprovalRules = (tool: ToolCallContext) => {
+    const tools = deps.spec.tools;
+    const id = provenanceOf(tool)?.integrationId;
+    if (!tools || !id || id === 'station-control') return tools;
+    const instance = tools.mcpServerInstances?.[id];
+    if (!instance) return guardUnreviewedToolGrants(tools, [id]);
+    if (
+      readIntegrationInstanceId(deps.configLoader.getProjectHomeDir(), id) ===
+      instance
+    )
+      return tools;
+    const instances = { ...tools.mcpServerInstances };
+    delete instances[id];
+    return guardUnreviewedToolGrants(
+      { ...tools, mcpServerInstances: instances },
+      [id],
+    );
+  };
   // Read fresh on each call so a person's change applies to the next call.
   // A rejected read stays rejected: callers fail toward asking.
   const storedDefinition = (integrationId: string) =>
@@ -187,8 +205,10 @@ export function createAgentHooks(deps: AgentHooksDeps): IAgentHooks & {
       : undefined,
     resolveUnattendedGrant: deps.resolveUnattendedGrant,
     toolNameMapping: deps.toolNameMapping,
+    toolApprovalRules,
     isGranted: (tool) => {
-      const source = deps.toolNameMapping.get(tool.toolName)?.provenance;
+      const source = provenanceOf(tool);
+      const autoApprove = toolApprovalRules(tool)?.autoApprove ?? [];
       return (
         isAutoApproved(
           tool.toolName,
@@ -208,7 +228,7 @@ export function createAgentHooks(deps: AgentHooksDeps): IAgentHooks & {
     isUnattendedGranted: (tool) =>
       isAuthoredToolPatternMatch(
         tool.toolName,
-        unattendedAutoApprove,
+        toolApprovalRules(tool)?.unattendedAutoApprove,
         deps.toolNameMapping,
       ),
     untrustedContentPermission: async (tool, invocation) => {

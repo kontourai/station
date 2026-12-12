@@ -505,10 +505,9 @@
    swept with it. Leaving it would repeat station#1246 exactly — that defect
    shipped because station#1168's search was scoped to the `--error-` prefix
    and stopped one rule short of its own mirror. */
-.workflow-plan-panel__runtime-state--complete
-  .workflow-plan-panel__runtime-dot {
-  background: var(--success-text);
-  color: var(--success-text);
+.workflow-plan-panel__runtime-state--idle .workflow-plan-panel__runtime-dot {
+  background: var(--k-text-muted);
+  color: var(--k-text-muted);
 }
 
 .workflow-plan-panel__header {
@@ -642,53 +641,6 @@
   color: var(--text-primary);
   font-size: var(--st-body);
   line-height: 1.5;
-}
-
-.workflow-plan-panel__step-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 72px;
-  border-radius: 999px;
-  padding: 4px 8px;
-  font-size: var(--st-meta);
-  font-weight: 600;
-}
-
-/* Same `--color-success` orphan as the runtime dot above, but here it was also
-   the LABEL over an 18% tint of itself — the station#1167 self-tint shape that
-   the `--in_progress` rule below already documents and already solved. The
-   hardcoded #10b981 measured 2.14:1 on its own tint in the light theme at 11px.
-   `--success-text` is a real themed token, but it does not rescue a self-tint
-   (4.02:1 light on the same fill — still short of the 4.5:1 this size needs),
-   so this takes the recipe its sibling settled on: the tint carries the
-   identity, `--text-primary` carries the text. Measured 12.63:1 light /
-   9.90:1 dark. */
-.workflow-plan-panel__step-badge--completed {
-  background: color-mix(in srgb, var(--success-text) 18%, transparent);
-  color: var(--text-primary);
-}
-
-.workflow-plan-panel__step-badge--in_progress {
-  background: color-mix(in srgb, var(--accent-primary) 18%, transparent);
-  /* The accent tint identifies the badge; the label does not also have to be
-     the accent. Measured: --accent-primary on an 18% tint of itself is 4.01:1
-     in the light theme, and this is 11px text, so 1.4.3 asks 4.5:1 — the same
-     self-tint arithmetic that made --error-text too light for its own tint in
-     station#1167. --text-primary on the same fill is 13.7:1 light / 12.4:1
-     dark, and matches .coding-inspector__cta-action, which is the accent-tint
-     recipe already in this layout. */
-  color: var(--text-primary);
-}
-
-/* `--color-bg-tertiary` is the token archive#1246 named and retired; it was
-   re-seeded here behind a translucent-white fallback, which is why the badge
-   looked plausible in the dark theme and washed out in the light one. The real
-   token is `--bg-tertiary`, and it is what every sibling badge in this panel
-   already resolves to. */
-.workflow-plan-panel__step-badge--pending {
-  background: var(--bg-tertiary);
-  color: var(--text-secondary);
 }
 
 .workflow-plan-panel__markdown {

@@ -8,7 +8,13 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, renderHook } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -54,6 +60,7 @@ vi.mock('../hooks/useActiveChatSessions', () => ({
   useCancelMessage: () => vi.fn(),
 }));
 
+import { SourceQuoteDrafts } from '../components/chat/SourceQuoteDrafts';
 import { activeChatsStore } from '../contexts/active-chats-store';
 import { chatDraftsStore } from '../contexts/chat-drafts-store';
 import { useChatInput } from '../hooks/useChatInput';
@@ -140,4 +147,40 @@ describe('sendComposedMessage', () => {
     expect(send).toHaveBeenCalledTimes(1);
     expect(sentKey()).toBeUndefined();
   });
+
+  test.each([false, true])(
+    'sends only the patch comments still attached when removal is %s',
+    async (remove) => {
+      chatDraftsStore.consumeQuotes(CHAT, chatDraftsStore.getQuotes(CHAT));
+      const excerpt =
+        'Patch comment on "a.txt", after line 2\n\n> Keep this check.';
+      chatDraftsStore.addQuote(CHAT, {
+        version: 1,
+        kind: 'patch-comment',
+        origin: 'http://station.test',
+        label: 'a.txt:2',
+        excerpt,
+      });
+      if (remove) {
+        render(
+          <SourceQuoteDrafts
+            quotes={chatDraftsStore.getQuotes(CHAT)}
+            origin="http://station.test"
+            onRemove={(index) => chatDraftsStore.removeQuote(CHAT, index)}
+          />,
+        );
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Remove patch comment 1' }),
+        );
+      }
+      const { result } = renderChatInput();
+      await act(async () => {
+        await result.current.handleSend('hello', []);
+      });
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(send.mock.calls[0]).toContain(
+        remove ? 'hello' : `hello\n\n${excerpt}`,
+      );
+    },
+  );
 });

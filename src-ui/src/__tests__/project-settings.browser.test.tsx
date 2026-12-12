@@ -686,16 +686,6 @@ test('Layouts settings: closing Add layout puts focus back on the Add layout but
         ) + resolveCssImports(resolve(import.meta.dirname, '../index.css')),
     });
     await baseStyles.evaluate((element) => document.head.prepend(element));
-    const settle = () =>
-      page.evaluate(
-        () =>
-          new Promise((done) =>
-            setTimeout(
-              () => requestAnimationFrame(() => requestAnimationFrame(done)),
-              250,
-            ),
-          ),
-      );
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
       if (width <= 768)
@@ -704,6 +694,9 @@ test('Layouts settings: closing Add layout puts focus back on the Add layout but
           .selectOption('layouts');
       else
         await page.getByRole('link', { name: 'Layouts', exact: true }).click();
+      await page.waitForFunction(
+        () => document.activeElement?.id === 'section-layouts',
+      );
       const opener = page.getByRole('button', { name: 'Add layout' });
       await opener.focus();
       await page.keyboard.press('Enter');
@@ -716,16 +709,10 @@ test('Layouts settings: closing Add layout puts focus back on the Add layout but
             .getByRole('button', { name: 'Close layout picker' })
             .click();
         await dialog.waitFor({ state: 'detached' });
-        await settle();
-        // The settings section re-focuses its own heading when history moves;
-        // a dialog closing is not a section change, so focus stays on the opener.
-        expect(
-          await page.evaluate(() => {
-            const el = document.activeElement;
-            return `${el?.tagName}:${el?.id || el?.textContent?.trim().slice(0, 30)}`;
-          }),
-          `${width}px, closed by ${close}`,
-        ).toBe('BUTTON:Add layout');
+        await page.waitForFunction(
+          (button) => document.activeElement === button,
+          await opener.elementHandle(),
+        );
         await opener.focus();
         await page.keyboard.press('Enter');
         await dialog.waitFor();

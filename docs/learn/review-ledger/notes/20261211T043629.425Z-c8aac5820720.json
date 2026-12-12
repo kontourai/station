@@ -1,0 +1,7 @@
+{
+  "revision": "4cea679528a765c630b97b2915f37d471f5a51f2",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Rechecked the first-run phone provider and streamed-reply journey using the exact Chats row, the current Chats toolbar and its Back to chat action. The test still creates and switches between the same two conversations, verifies the restored selection and reply, and proves one dispatch.","inputs":["tests/first-run-live.spec.ts"]}
+  ]
+}

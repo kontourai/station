@@ -203,7 +203,7 @@ internal enum class ActivityPhase(val wire: String, val status: String) {
   val chip: String
     get() = when (this) {
       STARTING, RUNNING -> "Working"
-      APPROVAL -> "Approve"
+      APPROVAL -> "Review"
       INPUT -> "Answer"
       else -> status
     }
@@ -211,7 +211,7 @@ internal enum class ActivityPhase(val wire: String, val status: String) {
   /** The card's primary button: the verb the user is being asked for, else Open. */
   val action: String
     get() = when (this) {
-      APPROVAL -> "Approve"
+      APPROVAL -> "Open"
       INPUT -> "Answer"
       else -> "Open"
     }
@@ -271,6 +271,12 @@ internal class ActivityModel(data: Map<String, String>, val active: Boolean) {
   val rows: List<ActivityRow> = activityRows(data)
   val hero: ActivityRow? = rows.firstOrNull()
   val phase: ActivityPhase? = activityPhase(data, rows)
+  val allowedDecisions: List<String>? = data["allowedDecisions"]?.let { wire ->
+    val choices = if (wire.isEmpty()) emptyList() else wire.split(',')
+    choices.takeIf { it.all { decision ->
+      decision in setOf("accept", "acceptForSession", "decline", "cancel")
+    } }
+  }
 
   private val rowPhases = rows.map { ActivityPhase.forStatus(it.status) }
   private val finishedRows = rowPhases.count { it?.finished == true }
@@ -301,6 +307,7 @@ internal class ActivityModel(data: Map<String, String>, val active: Boolean) {
 
   private fun chipText(): String {
     val current = phase ?: return "Active"
+    if (current == ActivityPhase.APPROVAL && allowedDecisions.isNullOrEmpty()) return "Open"
     if (current == ActivityPhase.RUNNING && activeCount > 1) {
       val shown = if (activeCount > 9) "9+" else activeCount.toString()
       return "$shown live"

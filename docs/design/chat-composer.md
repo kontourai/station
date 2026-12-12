@@ -187,7 +187,7 @@ composer; they are not current references for its attachment controls.
 
 These frozen comparisons record #3490's redesign at the revisions in the media
 manifest. Later Project identity marks, server run-location updates, Agent
-grouping and Engine & model overrides are not pictured; the images are not captures or visual qualification of the current
+grouping and Agent & model overrides are not pictured; the images are not captures or visual qualification of the current
 composer.
 The **⋯** they show held only **Use a visual skill**; that action now appears
 only while the `visual-skills` Feature Preview is on, and **Copy link to this
@@ -432,8 +432,8 @@ connection. Returning to an earlier Session of the selected Agent can resume
 its engine context when Station verifies the original binding and engine
 support.
 
-With **Chat workspace** enabled, **Model** in the reply composer's **Agent & model**
-panel opens a searchable picker. The picker uses the current engine's catalog
+With **Chat workspace** enabled, **Model** in the reply composer’s **Run settings**
+panel opens the searchable **Agent & model** picker. The picker uses the current engine's catalog
 for changes within this chat and shows thinking effort on the selected model.
 To change engines, choose **Agent** in the same panel and select an Agent that uses the engine you want.
 
@@ -842,6 +842,8 @@ management and connection state.
 Live approval, connection, and working status sit above the composer, on the
 right of the Agent, Model, and Approval controls. Scroll to bottom appears
 immediately to the right of that status and moves with it as the draft grows.
+Compact scheduled check-back notes share the row with Scroll to bottom.
+Cards that need a decision use the full row.
 Select Needs approval to focus the decision controls in place when they are
 visible. When they are offscreen, Station brings them into view. Scroll to
 bottom appears if the transcript ends up away from its latest message.
@@ -1067,7 +1069,7 @@ starting state before that) and eases in, and a settled row whose only content
 is reasoning keeps a collapsed **Reasoning · N words** disclosure. On a
 phone, live reasoning disclosures also start collapsed. A turn that
 ended with nothing to draw (no text, tool or file rows, or only reasoning the
-reader hides) keeps its row as one line, **No reply**, or **Stopped** when it
+reader hides) keeps its row as one line, **No reply**, or **Canceled** when it
 was stopped, with the turn's actions at the end of that line, so both are the
 same height. The engine's stop reason is not drawn in its place. When the
 person did not stop it, a second short line says why: "No progress for too
@@ -1459,8 +1461,8 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   engine's product and claims no move. When the Agent now points elsewhere, the caption
   marks the Agent row. The stacked engine icon opens the current engine and Agent default. On narrow phones a dot replaces the text badge.
   The picker identifies the connection in scope. Saving a model choice says
-  "Model selected" while the engine has yet to serve a turn. The closed Run
-  setup trigger says "Default differs" (see Agent & model in the composer toolbar). Once the Session's
+  "Model selected" while the engine has yet to serve a turn. The closed Run settings
+  trigger says "Default differs" (see Agent & model in the composer toolbar). Once the Session's
   engine binding has ended (`exited`, `closed`, `dead` or `error`), the caption says
   "Next turn on …", because the next turn starts a successor
   there. Since the closed trigger has no room for a destination name, the composer also
@@ -1498,10 +1500,9 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   takes its confirmation); the pick is the new chat's own and rides its first
   send. In the dock's New chat draft the picker opens on the popover layer, as
   on Home.
-  On desktop a picker opened from Agent & model (approval, model) replaces the
-  panel rather than stacking on it: Agent & model hides, the picker opens at the Run
-  setup trigger and stays inside the composer's column, Escape returns to Run
-  setup and a click outside closes both. The approval picker's first line says
+  On desktop a picker opened from **Run settings** stays inside the
+  composer’s column. Escape returns to **Run settings** and a click outside
+  closes both. The approval picker's first line says
   the mode in effect as the engine confirmed it, or that the engine has not
   confirmed one yet; its list and the chip both call the broadest mode
   **Full access**.
@@ -1554,7 +1555,7 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   governs OpenCode it offers only build and plan; on OpenCode's own settings
   it lists every agent. A refusal because Station's approval mode cannot
   apply names the OpenCode setting and the next step, and offers no Retry.
-  Confirming Full access closes Run Setup. If Station refuses, the notice shows
+  Confirming Full access closes the composer settings. If Station refuses, the notice shows
   the outcome first and keeps the operator's instructions under **Full access
   recovery**.
 - The capsule owns one textarea focus ring. Keyboard-focused toolbar controls retain
@@ -1775,7 +1776,7 @@ admission before it tears down the current provider process.
 
 ### Return on this device
 
-**Agent & model → Return in chat** is saved in the existing device-settings
+**Chat settings → Return in chat** is saved in the existing device-settings
 record and applies to software and attached keyboards. Automatic sends on a
 fine-pointer desktop and inserts a new line on coarse-pointer touch devices,
 including tablets and landscape phones. Narrow desktop windows retain desktop
@@ -2030,14 +2031,15 @@ rows are visible. The conversation inventory supplies the parent relationship.
 
 ### Agent-scoped model picker
 
-Choose **Model** under **Agent & model** to open the searchable picker.
+Choose **Model** under **Run settings** to open the searchable **Agent & model** picker.
 **Favorites**, **Recent**, **All** and search use the agent’s engine
 catalog. The picker also offers provider filters when that catalog has models
 from multiple providers. Saved favorites on other engines stay available in
 those engines’ pickers. Agent choices open the existing handoff flow.
 
-With the preview off, the reply chip is named **Engine & model**. The picker
-keeps its **Model** or **Engine & model** title and regular catalog.
+With the preview off, the same picker uses the regular catalog. The model control’s
+accessible name lists the Agent, model and chosen effort. The accessible
+description gives the source and explains when selection is unavailable.
 
 **Effort** lists the levels the selected model reports. **Speed** appears
 when there are multiple service tiers. If the model reports a Fast mode
@@ -2046,12 +2048,12 @@ toggle instead, it is available with either preview setting.
 ## Inbox shelves and conversation resolution
 
 The `conversation-resolution` Feature Preview groups actionable work under
-Needs attention, Working, Open, Snoozed, Third-party and Settled. An owed
+Needs you, Working, Idle, Snoozed, Third-party and Settled. An owed
 decision takes precedence over Working; running turns and monitoring work stay
-in Working. Unknown cleanup alone leaves a conversation in Open or Settled,
+in Working. Unknown cleanup alone leaves a conversation in Idle or Settled,
 with the cleanup reason visible. An unsent draft is an indicator on its chat row and does not change
-its status. A chat that has never started stays in Open. A completed or failed
-agent turn leaves a standalone conversation Open. Settle and Reopen record the person's explicit decision on
+its status. A chat that has never started stays in Idle. A completed or failed
+agent turn leaves a standalone conversation Idle. Settle and Reopen record the person's explicit decision on
 the host, shared across their owner devices, separately from last-viewed state,
 snoozing, dismissal and deletion. A closed Task is Settled; automatic Task closure
 continues to follow its existing close-on-merge setting. Linked pull requests
@@ -2234,7 +2236,7 @@ shelves behave as before.
 
 Appearance offers Comfortable, Wide and Full answer widths.
 The compact context ring places its percentage inside the ring beside Send;
-Agent, model, Mode and Approval remain choices inside Agent & model. Basis stays
+Agent, Model, Mode and Approval remain choices inside **Run settings**. Basis stays
 answer-scoped. Chat inventory and Browse turns are conversation overflow actions.
 
 The dev UI proxy uses the production unavailable envelope during API restarts.

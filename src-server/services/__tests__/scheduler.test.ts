@@ -2837,6 +2837,70 @@ describe('Scheduler Routes', () => {
     ).toEqual([]);
   });
 
+  test('creates an automation turned off, keeps it out of automatic dispatch, and refuses an enabled replay', async () => {
+    vi.useFakeTimers();
+    const invoke = vi.fn(async () => ({
+      kind: 'completed' as const,
+      output: 'fixture',
+    }));
+    const real = new SchedulerService({
+      logger: mockLogger,
+      builtin: {
+        ledger: createSchedulerLedger({
+          directory: join(tempDir, 'paused-route'),
+        }),
+        turnAdapter: { invoke },
+      },
+    });
+    const routes = createSchedulerRoutes(real, mockLogger);
+    const body = {
+      name: 'paused-check',
+      prompt: 'Check',
+      schedule: { kind: 'every', everyMs: 1000 },
+      enabled: false,
+      requestKey: 'paused-create-key',
+    };
+    const create = (fields: Record<string, unknown>) =>
+      routes.request('/jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(fields),
+      });
+    try {
+      expect((await create(body)).status).toBe(200);
+      expect((await real.listJobs())[0]?.enabled).toBe(false);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(invoke).not.toHaveBeenCalled();
+      expect(
+        await json(await create({ ...body, enabled: true })),
+      ).toMatchObject({ code: 'request_key_reused', persisted: false });
+      expect(
+        await json(
+          await create({
+            ...body,
+            provider: 'unsupported',
+            name: 'must-stay-off',
+          }),
+        ),
+      ).toMatchObject({
+        code: 'scheduler_paused_create_unsupported',
+        persisted: false,
+      });
+      expect((await real.listJobs()).map(({ name }) => name)).toEqual([
+        'paused-check',
+      ]);
+      expect(
+        (await routes.request('/jobs/paused-check/enable', { method: 'PUT' }))
+          .status,
+      ).toBe(200);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(invoke).toHaveBeenCalledTimes(1);
+    } finally {
+      await real.stop();
+      vi.useRealTimers();
+    }
+  });
+
   test('POST /jobs needs a slug or a display name', async () => {
     const res = await app.request('/jobs', {
       method: 'POST',
@@ -2919,6 +2983,29 @@ describe('Scheduler Routes', () => {
     const body = await json(res);
     expect(body.success).toBe(true);
     expect(body.data).toHaveLength(3);
+  });
+
+  test('a wall-clock preset previews its wrapped phase across midnight and daylight saving', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-03-08T00:30:00-05:00'));
+    try {
+      const query = new URLSearchParams({
+        cron: '15 3,9,15,21 * * *',
+        count: '5',
+        timezone: 'America/New_York',
+      });
+      const response = await app.request(`/jobs/preview-schedule?${query}`);
+      expect(response.status).toBe(200);
+      expect((await json(response)).data).toEqual([
+        '2026-03-08T07:15:00.000Z',
+        '2026-03-08T13:15:00.000Z',
+        '2026-03-08T19:15:00.000Z',
+        '2026-03-09T01:15:00.000Z',
+        '2026-03-09T07:15:00.000Z',
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test('GET /jobs/preview-schedule requires cron param', async () => {
@@ -3288,7 +3375,7 @@ describe('request keys', () => {
       );
       await expect(
         scheduler.createJob(
-          job({ requestKey: 'key-defaults-01', notifyStart: true }),
+          job({ requestKey: 'key-defaults-01', retryCount: 1 }),
         ),
       ).rejects.toBeInstanceOf(SchedulerRequestKeyReusedError);
     } finally {

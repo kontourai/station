@@ -14,8 +14,10 @@
  */
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { _setApiBase } from '@kontourai/station-sdk';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -27,6 +29,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { publishApprovalDecisions } from '../../../src-server/services/orchestration/approval-choices';
 
 vi.mock('../contexts/AgentsContext', () => ({
   useAgents: () => [],
@@ -73,7 +76,10 @@ const { windowEvents } = vi.hoisted(() => ({
 // into the card is the real one.
 vi.mock('../hooks/orchestration/useSessionEventWindow', () => ({
   useSessionEventWindow: () => ({
-    events: windowEvents.current,
+    events: windowEvents.current.map(({ sequence, event }) => ({
+      sequence,
+      event: publishApprovalDecisions(event as CanonicalRuntimeEvent),
+    })),
     handoffs: [],
     contextBoundaries: [],
     hasMore: false,
@@ -409,7 +415,7 @@ describe('#2316 inline approval card', () => {
     }
   });
 
-  test('the fallback live row receives the known input kind before coarse process status', async () => {
+  test('the fallback live row shows Needs you for a known input request before coarse process status', async () => {
     windowEvents.current = [];
     stubFetch(() => Response.json({ success: true, data: [] }));
     renderCard(
@@ -424,7 +430,7 @@ describe('#2316 inline approval card', () => {
     );
     await waitFor(() =>
       expect(screen.getByTestId('streaming-message').dataset.statusLabel).toBe(
-        'Needs input',
+        'Needs you',
       ),
     );
   });
@@ -690,6 +696,7 @@ describe('#2316 inline approval card', () => {
                       state: 'awaiting-approval',
                       needsApproval: true,
                       approvalId: 'registry-approval-1',
+                      allowedDecisions: approvalDecisions(),
                     },
                   ],
                 },
@@ -1049,6 +1056,63 @@ describe('#2316 inline approval card', () => {
       ]);
       expect(screen.queryByText(LABEL)).toBeNull();
     });
+  });
+
+  test('the inline single-call Claude approval offers only Allow once and Deny', async () => {
+    stubFetch(() => Response.json({ success: true, data: {} }));
+    const toolName = 'mcp__reports__read';
+    windowEvents.current = claudeBashAwaitingApproval().map((entry) => {
+      const event = entry.event as Record<string, unknown>;
+      if (event.method === 'tool.started')
+        return { ...entry, event: { ...event, toolName } };
+      if (event.method !== 'request.opened') return entry;
+      return {
+        ...entry,
+        event: {
+          ...event,
+          title: 'Allow Reports',
+          payload: {
+            ...(event.payload as Record<string, unknown>),
+            toolName,
+            singleCallApproval: true,
+          },
+        },
+      };
+    });
+    renderCard();
+    await screen.findByRole('button', { name: 'Allow once' });
+    expect(screen.getByRole('button', { name: 'Deny' })).toBeTruthy();
+    expect(await grantLabels()).toEqual([]);
+  });
+
+  test('the pending approvals strip offers no session choice for a single-call Claude request', async () => {
+    stubFetch(() => Response.json({ success: true, data: {} }));
+    windowEvents.current = [
+      runtimeEvent({
+        method: 'turn.started',
+        turnId: 'turn-1',
+        prompt: 'Review reports',
+      }),
+      runtimeEvent({
+        method: 'request.opened',
+        requestId: 'req-reports',
+        requestType: 'approval',
+        title: 'Allow Reports',
+        payload: {
+          toolName: 'mcp__reports__read',
+          toolCallId: 'toolu-reports',
+          agentId: 'agent-1',
+          singleCallApproval: true,
+        },
+      }),
+    ];
+    renderCard();
+    const strip = within(
+      await screen.findByRole('region', { name: 'Approvals waiting on you' }),
+    );
+    expect(strip.getByRole('button', { name: 'Allow once' })).toBeTruthy();
+    expect(strip.getByRole('button', { name: 'Deny' })).toBeTruthy();
+    expect(strip.queryByRole('button', { name: MORE })).toBeNull();
   });
 
   test('#2916: a plan exit card offers no session grant', async () => {
@@ -1721,12 +1785,12 @@ describe('#2316 inline approval card', () => {
         screen.queryByRole('region', { name: 'Approvals waiting on you' }),
       ).toBeNull();
       // It says it never ran, rather than reading as a call with no result.
-      expect(screen.getByText('Cancelled')).toBeTruthy();
+      expect(screen.getByText('Canceled')).toBeTruthy();
       expect(screen.queryByText('No result recorded')).toBeNull();
     },
   );
 
-  test('a card whose request was settled as cancelled reads Cancelled', async () => {
+  test('a card whose request was settled as cancelled reads Canceled', async () => {
     sequence = 0;
     windowEvents.current = [
       ...claudeBashAwaitingApproval(),
@@ -1738,7 +1802,7 @@ describe('#2316 inline approval card', () => {
     ];
     stubFetch(() => Response.json({ success: true, data: {} }));
     renderCard();
-    expect(await screen.findByText('Cancelled')).toBeTruthy();
+    expect(await screen.findByText('Canceled')).toBeTruthy();
     expect(screen.queryByText('No result recorded')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
   });

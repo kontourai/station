@@ -142,6 +142,12 @@ describe('shellQuote', () => {
     expect(shellQuote(value, 'win32')).toBe(windows);
   });
 
+  test('an observed request from an older Station directs the operator to Open without inventing choices', () => {
+    expect(buildApprovalsRespondCommand('thr_1', 'req_1', {})).toBe(
+      'Open the request in Station.',
+    );
+  });
+
   test('the respond command leaves ordinary ids bare', () => {
     expect(buildApprovalsRespondCommand('thr_1', 'req_1')).toBe(
       'station approvals respond thr_1 req_1 <accept|acceptForSession|decline|cancel>',

@@ -36,6 +36,22 @@ import {
   type PaletteCommand,
 } from '../components/command-palette-utils';
 
+const startup = vi.hoisted(() => ({
+  active: false,
+  onHandoff: undefined as (() => void) | undefined,
+}));
+
+vi.mock('../lib/startup-presentation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/startup-presentation')>()),
+  initialStartupIsActive: () => startup.active,
+  afterInitialStartup: (callback: () => void) => {
+    startup.onHandoff = callback;
+    return () => {
+      startup.onHandoff = undefined;
+    };
+  },
+}));
+
 vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useHostRequestAuthorityScope: () => ({
@@ -219,6 +235,7 @@ const highlighted = () =>
 
 beforeEach(() => {
   isMobileMock = false;
+  startup.active = false;
 });
 
 afterEach(() => {
@@ -230,9 +247,30 @@ afterEach(() => {
 });
 
 describe('CommandPaletteEntry (#4694)', () => {
+  test('focuses search when startup releases an already opened palette', async () => {
+    startup.active = true;
+    await renderShell();
+    const pill = screen.getByRole('button', {
+      name: /^Search or run a command/,
+    });
+    fireEvent.click(pill);
+    const search = within(
+      screen.getByRole('dialog', { name: 'Command palette' }),
+    ).getByRole('combobox');
+
+    // JSDOM cannot give the native launch dialog exclusive browser focus.
+    search.blur();
+    expect(document.activeElement).not.toBe(search);
+    startup.active = false;
+    act(() => startup.onHandoff?.());
+    expect(document.activeElement).toBe(search);
+  });
+
   test('the pill opens a keyboard-contained palette and Escape returns focus to it', async () => {
     await renderShell();
-    const pill = screen.getByRole('button', { name: /^Search or jump to…/ });
+    const pill = screen.getByRole('button', {
+      name: /^Search or run a command/,
+    });
     expect(pill.textContent).toContain('⌘K');
     expect(screen.queryByRole('dialog')).toBeNull();
 
@@ -242,7 +280,7 @@ describe('CommandPaletteEntry (#4694)', () => {
     const dialog = screen.getByRole('dialog', { name: 'Command palette' });
     const search = within(dialog).getByRole('combobox');
     const first = within(dialog).getByRole('button', {
-      name: 'Search Tasks and messages',
+      name: 'Search tasks and messages',
     });
     expect(document.activeElement).toBe(search);
 
@@ -262,7 +300,9 @@ describe('CommandPaletteEntry (#4694)', () => {
   test('on a phone it is a glyph-only control with the same name', async () => {
     isMobileMock = true;
     await renderShell();
-    const pill = screen.getByRole('button', { name: /^Search or jump to…/ });
+    const pill = screen.getByRole('button', {
+      name: /^Search or run a command/,
+    });
     expect(pill.textContent).toBe('');
     fireEvent.click(pill);
     expect(
@@ -285,7 +325,7 @@ describe('CommandPalette empty query (navigation-22)', () => {
   test('shows Go to then Actions, in two columns, navigable in drawn order', async () => {
     await renderShell();
     fireEvent.click(
-      screen.getByRole('button', { name: /^Search or jump to…/ }),
+      screen.getByRole('button', { name: /^Search or run a command/ }),
     );
 
     expect(sectionLabels()).toEqual(['Go to', 'Actions']);
@@ -333,14 +373,12 @@ describe('CommandPalette empty query (navigation-22)', () => {
     async (chatWorkspace) => {
       await renderShell(chatWorkspace);
       fireEvent.click(
-        screen.getByRole('button', { name: /^Search or jump to…/ }),
+        screen.getByRole('button', { name: /^Search or run a command/ }),
       );
       expect(sectionLabels()).toContain('Go to');
       expect(
         screen.getByRole('button', {
-          name: chatWorkspace
-            ? 'Search tasks and messages'
-            : 'Search Tasks and messages',
+          name: 'Search tasks and messages',
         }),
       ).toBeTruthy();
 
@@ -370,7 +408,7 @@ describe('CommandPalette empty query (navigation-22)', () => {
   test('shows the footer: Move, Open, Open beside and the actions-only hint', async () => {
     await renderShell();
     fireEvent.click(
-      screen.getByRole('button', { name: /^Search or jump to…/ }),
+      screen.getByRole('button', { name: /^Search or run a command/ }),
     );
     const legend = screen.getByRole('list', { name: 'Palette keys' });
     expect(legend.textContent).toContain('Move');

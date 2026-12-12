@@ -83,6 +83,7 @@ import {
   installKeyboardEmulation,
 } from './helpers/keyboard-emulation';
 import { memberProjectChannelScreens } from './helpers/member-project-channel-gallery';
+import { modelPicker } from './helpers/model-picker';
 import { openChooserFromToggle } from './helpers/region-placement';
 import {
   GALLERY_DESIGN_ROOM_ID,
@@ -939,9 +940,18 @@ function fulfillScheduleGalleryJobFixture(route: Route): Promise<void> {
 
 function fulfillAgentsEmptyFixture(route: Route): Promise<void> {
   return route.fulfill({
-    status: 200,
-    contentType: 'application/json',
-    body: JSON.stringify({ success: true, data: [] }),
+    json: {
+      success: true,
+      data: [
+        {
+          slug: 'station',
+          name: 'Station Assistant',
+          available: false,
+          unavailableReason:
+            'No enabled LLM provider connection is configured.',
+        },
+      ],
+    },
   });
 }
 
@@ -1182,6 +1192,17 @@ async function cleanupNotRunnableAgentApi(page: Page): Promise<void> {
     `**/agents/${GALLERY_NOT_RUNNABLE_AGENT_SLUG}/tools`,
     fulfillNotRunnableAgentTools,
   );
+}
+
+async function editGalleryAgentName(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: 'Rename agent', exact: true }).click();
+  const name = page.getByRole('textbox', { name: 'Agent name', exact: true });
+  await name.fill('Customer Support Agent');
+  await name.press('Enter');
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  await expect(save).toHaveCount(1);
+  await expect(save).toBeEnabled();
+  return save;
 }
 
 /**
@@ -4115,7 +4136,7 @@ function projectOverviewScreens(): Screen[] {
             }
             const overview = page.locator('.project-overview');
             for (const label of [
-              'Waiting on you',
+              'Needs you',
               'Ready for review',
               'Working',
               'Landing',
@@ -4777,7 +4798,7 @@ function roomConversationScreens(): Screen[] {
                 conversation.getByText('Couldn’t finish'),
               ).toBeVisible();
               await expect(
-                conversation.getByText('Stopped', { exact: true }),
+                conversation.getByText('Canceled', { exact: true }),
               ).toBeVisible();
             }
             if (scene === 'keyboard') {
@@ -5388,7 +5409,7 @@ function roomCoordinatorScreens(): Screen[] {
             name: 'Suggested Tasks, 3',
           });
           await expect(card).toBeVisible();
-          await expect(card.getByText('Done')).toBeVisible();
+          await expect(card.getByText('Idle')).toBeVisible();
           await expect(
             card.getByRole('button', {
               name: 'Start Document the redirect flag',
@@ -5642,9 +5663,7 @@ function channelNavigationScreens(): Screen[] {
                 const project = sidebar.getByRole('button', {
                   name: /^Onboarding revamp views/,
                 });
-                await expect(project).toHaveAccessibleName(
-                  /Needs attention: 1/,
-                );
+                await expect(project).toHaveAccessibleName(/Needs you: 1/);
                 await project.click();
                 const views = page.getByRole('dialog', {
                   name: 'Onboarding revamp views',
@@ -5661,15 +5680,13 @@ function channelNavigationScreens(): Screen[] {
                 const project = sidebar.getByRole('button', {
                   name: /^Onboarding revamp/,
                 });
-                await expect(project).toHaveAccessibleName(
-                  /Needs attention: 1/,
-                );
+                await expect(project).toHaveAccessibleName(/Needs you: 1/);
                 await expect(
-                  project.locator('[title="Needs attention: 1"]'),
+                  project.locator('[title="Needs you: 1"]'),
                 ).toBeVisible();
                 await expect(
                   sidebar.getByRole('button', { name: /^Kontour site/ }),
-                ).not.toHaveAccessibleName(/Needs attention/);
+                ).not.toHaveAccessibleName(/Needs you/);
               }
               await page.mouse.move(0, 0);
               return;
@@ -6496,6 +6513,32 @@ function agentsSheetScreens(): Screen[] {
               localStorage.setItem(key, JSON.stringify(envelope));
               // Opens on This chat whatever an earlier screen chose.
               localStorage.removeItem('station.agents-pane.scope');
+              // The fixture execution exists in the HTTP reads below.
+              // Hold its stream open so the live Station's empty snapshot
+              // cannot clear the seeded transcript as the desktop pane opens.
+              const fetchPage = window.fetch.bind(window);
+              window.fetch = async (input, init) => {
+                const url =
+                  input instanceof Request ? input.url : String(input);
+                if (
+                  new URL(url, location.href).pathname !==
+                  '/api/orchestration/events'
+                ) {
+                  return fetchPage(input, init);
+                }
+                return new Response(
+                  new ReadableStream<Uint8Array>({
+                    start(controller) {
+                      init?.signal?.addEventListener(
+                        'abort',
+                        () => controller.close(),
+                        { once: true },
+                      );
+                    },
+                  }),
+                  { headers: { 'Content-Type': 'text/event-stream' } },
+                );
+              };
             },
             { theme, parent },
           );
@@ -6560,7 +6603,13 @@ function agentsSheetScreens(): Screen[] {
           const pill = dock.getByRole('button', {
             name: '3 agents running — open Agents',
           });
-          await expect(pill).toBeVisible({ timeout: 20000 });
+          const reply = dock
+            .getByRole('log', { name: 'Conversation transcript' })
+            .getByText(
+              'Slices 1.3 and 1.7 are running. I will review them as they finish.',
+            );
+          await expect(reply).toBeVisible({ timeout: 20_000 });
+          await expect(pill).toBeVisible({ timeout: 20_000 });
           await pill.click();
           // One list wherever the chat is read: the phone sheet hosts the
           // same pane the desktop dock shows beside the chat.
@@ -6598,6 +6647,9 @@ function agentsSheetScreens(): Screen[] {
             ),
             'the Agents list fits its width',
           ).toBe(false);
+          if (viewport.width >= 600) {
+            await expect(reply).toBeVisible({ timeout: 20_000 });
+          }
           await page.mouse.move(0, 0);
         },
         cleanup: async () => {
@@ -8742,12 +8794,7 @@ const SCREENS: Screen[] = [
     viewport: MOBILE,
   },
   {
-    // archive#4521 item 4: on a touch/narrow surface DetailHeader's own
-    // sticky footer (`.detail-header__mobile-footer`, `position: fixed`) is
-    // the editor's ONE save affordance now — proves it, and only it, is
-    // present: the header row's own copy no longer mounts here (gated on
-    // `useIsMobile()`), which is what put two Save controls on screen at
-    // once before this fix.
+    // S1 only shows Save after an edit. On a phone the footer owns it.
     name: 'mobile-agent-editor-save-footer',
     title: 'Mobile — Agent editor save footer',
     path: `/agents/${GALLERY_NOT_RUNNABLE_AGENT_SLUG}`,
@@ -8756,9 +8803,15 @@ const SCREENS: Screen[] = [
     waitFor: '.detail-header__mobile-footer',
     afterGoto: async (page) => {
       try {
+        const save = await editGalleryAgentName(page);
+        const footer = page.locator('.agent-page__mobile-actions');
         await expect(
-          page.locator('.agent-editor__save-btn').filter({ visible: true }),
-        ).toHaveCount(1);
+          footer.getByRole('button', { name: 'Save', exact: true }),
+        ).toBeVisible();
+        await expect(
+          footer.getByRole('button', { name: 'Discard', exact: true }),
+        ).toBeVisible();
+        await expect(save).toBeInViewport();
       } finally {
         await cleanupNotRunnableAgentApi(page);
       }
@@ -8767,21 +8820,23 @@ const SCREENS: Screen[] = [
   {
     name: 'mobile-agent-editor-project-control',
     title: 'Mobile — Project control above the save footer',
-    path: `/agents/${GALLERY_NOT_RUNNABLE_AGENT_SLUG}`,
+    path: `/agents/${GALLERY_NOT_RUNNABLE_AGENT_SLUG}/permissions`,
     viewport: MOBILE,
     beforeGoto: seedNotRunnableAgentApi,
     waitFor: '.detail-header__mobile-footer',
     afterGoto: async (page) => {
       try {
-        await page.mouse.move(200, 600);
-        await page.mouse.wheel(0, 350);
-        const project = page.locator('#ae-project');
+        await editGalleryAgentName(page);
+        const project = page.getByRole('combobox', {
+          name: 'Belongs to project',
+        });
+        await expect(project).toHaveValue('');
         await project.click({ trial: true });
         await expect
           .poll(async () => {
             const control = await project.boundingBox();
             const footer = await page
-              .locator('.detail-header__mobile-footer')
+              .locator('.agent-page__mobile-actions')
               .boundingBox();
             return (
               !!control &&
@@ -8827,14 +8882,18 @@ const SCREENS: Screen[] = [
       },
       afterGoto: async (page) => {
         try {
-          // Stability guard: the mocked, empty `/api/agents` response can still
-          // land a beat after the generic post-navigation settle, leaving a
-          // loading skeleton on screen instead of the converged `Empty` tile.
-          // Assert the actual empty-state copy is visible immediately before the
-          // shot rather than trusting the fixed settle delay.
-          await expect(page.getByText('No agents yet')).toBeVisible({
-            timeout: 10_000,
-          });
+          const authored = page.getByRole('region', { name: 'Your agents' });
+          await expect(
+            authored.getByText('No agents of your own yet'),
+          ).toBeVisible();
+          await expect(
+            authored.getByRole('button', { name: 'New agent' }),
+          ).toBeEnabled();
+          await expect(
+            page
+              .getByRole('region', { name: 'Ready-made' })
+              .getByRole('link', { name: /Station Assistant/ }),
+          ).toBeVisible();
         } finally {
           await cleanup();
         }
@@ -9136,11 +9195,7 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    // archive#4521 item 3: the "Agent actions" (Duplicate/Delete) popover,
-    // opened from its real "More actions" trigger in the agent editor's
-    // sticky header — proves it renders anchored beneath the trigger, not
-    // floating mid-screen (the orphaned-popover regression: `anchorRef`
-    // with no overlay/panel classes to spend that measurement).
+    // Capture the desktop action menu anchored to the Agent page header.
     name: 'overlay-agent-actions-menu',
     title: 'Overlay — Agent actions menu',
     path: `/agents/${GALLERY_NOT_RUNNABLE_AGENT_SLUG}`,
@@ -9149,15 +9204,34 @@ const SCREENS: Screen[] = [
     waitFor: '.agent-inline-editor',
     afterGoto: async (page) => {
       try {
-        const trigger = page.getByRole('button', { name: 'More actions' });
-        await trigger.waitFor({ timeout: 10_000 });
+        const trigger = page.getByRole('button', {
+          name: 'More actions',
+          exact: true,
+        });
         await trigger.click();
+        const menu = page.getByRole('menu', {
+          name: 'More actions',
+          exact: true,
+        });
         await expect(
-          page.getByRole('dialog', { name: 'Agent actions' }),
-        ).toBeVisible({ timeout: 10_000 });
-        await expect(
-          page.getByRole('menuitem', { name: 'Duplicate' }),
+          menu.getByRole('menuitem', { name: 'Duplicate', exact: true }),
         ).toBeVisible();
+        await expect(
+          menu.getByRole('menuitem', { name: 'Delete', exact: true }),
+        ).toBeVisible();
+        await expect
+          .poll(async () => {
+            const anchor = await trigger.boundingBox();
+            const panel = await menu.boundingBox();
+            return (
+              !!anchor &&
+              !!panel &&
+              Math.abs(panel.x + panel.width - anchor.x - anchor.width) <= 2 &&
+              panel.y >= anchor.y + anchor.height &&
+              panel.y - anchor.y - anchor.height <= 16
+            );
+          })
+          .toBe(true);
       } finally {
         await cleanupNotRunnableAgentApi(page);
       }
@@ -9594,7 +9668,7 @@ const SCREENS: Screen[] = [
               page
                 .getByTestId('inbox-row')
                 .getByRole('button', {
-                  name: /^Toolbar layout.*Waiting on you.*No project.*unsent draft$/,
+                  name: /^Toolbar layout.*Needs you.*No project.*unsent draft$/,
                 })
                 .first(),
             ).toBeAttached();
@@ -9690,7 +9764,7 @@ const SCREENS: Screen[] = [
   ...[390, 412].map(
     (width): Screen => ({
       name: `run-setup-full-access-${width}`,
-      title: 'Run setup — full access',
+      title: 'Composer settings — full access',
       path: '/?dock=open',
       viewport: { width, height: 915 },
       ...withGalleryProjectsList(
@@ -9776,7 +9850,7 @@ const SCREENS: Screen[] = [
             await expect(trigger).toBeInViewport();
             await expect(
               page.getByRole('dialog', {
-                name: 'Agent & model',
+                name: 'Run settings',
                 exact: true,
               }),
             ).toBeHidden();
@@ -9793,7 +9867,7 @@ const SCREENS: Screen[] = [
       (viewport): Screen => ({
         captureTheme: theme,
         name: `run-setup-${theme}-${viewport.width}`,
-        title: `Run setup — ${theme}, ${viewport.width}px`,
+        title: `Composer settings — ${theme}, ${viewport.width}px`,
         path: '/?dock=open',
         viewport,
         ...withGalleryProjectsList(
@@ -9810,15 +9884,19 @@ const SCREENS: Screen[] = [
             expect(bounds!.width).toBeLessThan(viewport.width);
             await trigger.click();
             await expect(
-              page.getByRole('dialog', { name: 'Agent & model' }),
+              page.getByRole('dialog', { name: 'Run settings', exact: true }),
             ).toBeVisible();
             await expect(
               page.getByRole('button', { name: /^Agent:/ }),
             ).toBeVisible();
             await expect(
-              page.getByRole('button', { name: /^Model:/ }),
+              page.getByRole('button', {
+                name: 'Agent & model: Station, Gallery model',
+                exact: true,
+              }),
             ).toBeVisible();
           },
+          true,
         ),
       }),
     ),
@@ -9845,25 +9923,28 @@ const SCREENS: Screen[] = [
             expect(bounds!.width).toBeLessThan(viewport.width);
             await trigger.click();
             await expect(
-              page.getByRole('dialog', { name: 'Agent & model' }),
+              page.getByRole('dialog', { name: 'Run settings', exact: true }),
             ).toBeVisible();
             await expect(
               page.getByRole('button', { name: /^Agent:/ }),
             ).toBeVisible();
             await expect(
-              page.getByRole('button', { name: /^Model:/ }),
+              page.getByRole('button', {
+                name: 'Agent & model: Station, Gallery model',
+                exact: true,
+              }),
             ).toBeVisible();
             await page
               .getByRole('dialog', {
-                name: 'Agent & model',
+                name: 'Run settings',
                 exact: true,
               })
-              .getByRole('button', { name: /^Model:/ })
+              .getByRole('button', {
+                name: 'Agent & model: Station, Gallery model',
+                exact: true,
+              })
               .click();
-            const picker = page.getByRole('dialog', {
-              name: /^(Model|Engine & model)$/,
-              exact: true,
-            });
+            const picker = modelPicker(page);
             await expect(picker).toBeVisible();
             await picker.evaluate(async (panel) => {
               await Promise.allSettled(

@@ -168,6 +168,7 @@ export class FileStorageAdapter implements IStorageAdapter {
             ? { position: config.position }
             : {}),
           ...(config.lifecycle ? { lifecycle: config.lifecycle } : {}),
+          ...(config.agents !== undefined ? { agents: config.agents } : {}),
         } satisfies ProjectMetadata,
       ];
     });
@@ -740,6 +741,10 @@ export class FileStorageAdapter implements IStorageAdapter {
         maxBytes: 2 * 1024 * 1024,
         label: 'provider config',
       }),
+    ).map((provider) =>
+      provider.capabilities == null
+        ? { ...provider, capabilities: [] }
+        : provider,
     );
   }
 

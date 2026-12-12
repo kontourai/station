@@ -3,7 +3,7 @@ import { KERNEL_RESERVED_SHORTCUTS } from '../../contexts/kernelReservedShortcut
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { SearchGlyph } from '../icons/Glyph';
 
-const LABEL = 'Search or jump to…';
+const LABEL = 'Search or run a command';
 
 /**
  * The visible way into the command palette (#4694). Before this the palette
@@ -13,7 +13,7 @@ const LABEL = 'Search or jump to…';
  * The button passes itself as the trigger: a tapped button is not focused on
  * every touch platform, and the palette returns focus to whatever opened it.
  * On a phone it is a glyph-only control so the toolbar row keeps its width;
- * both are named "Search or jump to…".
+ * both are named "Search or run a command".
  */
 export function CommandPaletteEntry() {
   const isMobile = useIsMobile();

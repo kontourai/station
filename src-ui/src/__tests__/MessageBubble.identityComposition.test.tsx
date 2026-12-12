@@ -89,7 +89,7 @@ function envelope(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function renderRow(msg: ChatMessage) {
+function renderRow(msg: ChatMessage, liveTurnId?: string) {
   return render(
     withQueryClient(
       <MessageBubble
@@ -100,6 +100,7 @@ function renderRow(msg: ChatMessage) {
           agentSlug: 'dev-agent',
           agentName: 'Dev Agent',
           messageCount: 1,
+          liveTurnId,
         }}
         agents={[]}
         chatFontSize={14}
@@ -131,6 +132,24 @@ async function openProvenanceDialog() {
 }
 
 describe('assistant row identity composition (station#1434)', () => {
+  it('hides available reply metrics while the answer row is streaming', () => {
+    const msg: ChatMessage = {
+      role: 'assistant',
+      content: 'Here is the answer.',
+      turnId: 'turn-7',
+      provenance: envelope({ replyMetrics: { durationMs: 112_000 } }),
+    };
+
+    const live = renderRow(msg, msg.turnId);
+    expect(screen.getByText('Here is the answer.')).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Reply signature' })).toBeNull();
+    live.unmount();
+
+    renderRow(msg);
+    const signature = screen.getByRole('group', { name: 'Reply signature' });
+    expect(within(signature).getByText('1m 52s')).toBeTruthy();
+  });
+
   it('resolves the engine chip from the turn envelope, in the card’s own vocabulary', async () => {
     const { container } = renderRow({
       role: 'assistant',

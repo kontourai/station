@@ -3,7 +3,10 @@ import {
   type SurfaceDeepLinkIntent,
 } from '@kontourai/station-contracts/surface-deep-link';
 import { MAX_WORKSPACE_PANE_IDENTITY_SEGMENT_LENGTH } from '@kontourai/station-contracts/workspace-pane-layout-adapter';
-import { getLegacyPathRedirect } from '../app-shell/routing';
+import {
+  getLegacyPathRedirect,
+  resolveViewFromPath,
+} from '../app-shell/routing';
 import {
   adoptDialogFragmentEntry,
   DIALOG_HISTORY_KEY,
@@ -15,7 +18,11 @@ import {
 import { hasChatMessageHash } from '../lib/chat-message-link';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import { noteLocationCommitted } from '../lib/page-presses';
-import { type DockMode, normalizeDockMode } from '../types';
+import {
+  type DockMode,
+  type NavigationView,
+  normalizeDockMode,
+} from '../types';
 import {
   type OpenFilePreviewIntent,
   parseOpenFilePreviewIntent,
@@ -338,7 +345,9 @@ class NavigationStore {
   private transcriptChatLinkState: unknown;
   private restoringPop = false;
   private replayingPop = false;
-  private pendingPopDelta: number | undefined;
+  private pendingPop:
+    | { delta: number; destination: NavigationView }
+    | undefined;
   /**
    * True from the moment a guarded traversal is being travelled back
    * (`history.go(-delta)`) until that bounce lands. The entry the browser is
@@ -371,6 +380,10 @@ class NavigationStore {
    * a reload the neighbours are unknown, which callers treat as "not mine".
    */
   private readonly entryLocations = new Map<number, NavigationLocation>();
+  private readonly navigationGuardKeeps = new Map<
+    symbol,
+    (destination: NavigationView) => boolean
+  >();
   private readonly navigationGuardOwners = new Map<symbol, string>();
   private readonly guardOwnerListeners = new Set<(owner: string) => void>();
   /** Whether any registered guard protects `owner`'s content (it is dirty). */
@@ -588,13 +601,17 @@ class NavigationStore {
     }
     if (this.restoringPop) {
       this.restoringPop = false;
-      const delta = this.pendingPopDelta;
-      this.pendingPopDelta = undefined;
-      if (delta !== undefined) {
-        this.runNavigationGuards(() => {
-          this.replayingPop = true;
-          window.history.go(delta);
-        });
+      const pending = this.pendingPop;
+      this.pendingPop = undefined;
+      if (pending) {
+        this.runNavigationGuards(
+          () => {
+            this.replayingPop = true;
+            window.history.go(pending.delta);
+          },
+          undefined,
+          { destination: pending.destination },
+        );
       }
       return;
     }
@@ -669,14 +686,23 @@ class NavigationStore {
     ) {
       if (
         !this.navigationGuardBypass &&
-        this.navigationGuards.size > 0 &&
+        (oldUrl.pathname === currentUrl.pathname
+          ? this.navigationGuards.size > 0
+          : this.hasBlockingGuardFor(
+              resolveViewFromPath(currentUrl.pathname + currentUrl.search),
+            )) &&
         targetIndex !== undefined &&
         !isSameMountedSettingsTraversal
       ) {
         const indexDelta = targetIndex - this.historyIndex;
         if (indexDelta !== 0) {
           const delta = browserDelta || indexDelta;
-          this.pendingPopDelta = delta;
+          this.pendingPop = {
+            delta,
+            destination: resolveViewFromPath(
+              currentUrl.pathname + currentUrl.search,
+            ),
+          };
           this.restoringPop = true;
           window.history.go(-delta);
           return;
@@ -848,7 +874,16 @@ class NavigationStore {
   wouldNavigationGuardBlock(pathname: string): boolean {
     if (this.navigationGuards.size === 0) return false;
     const target = parseNavigationTarget(pathname, window.location.href);
-    return target.pathname !== window.location.pathname;
+    if (target.pathname === window.location.pathname) return false;
+    return this.hasBlockingGuardFor(
+      resolveViewFromPath(target.pathname + target.search),
+    );
+  }
+
+  private hasBlockingGuardFor(destination: NavigationView): boolean {
+    return [...this.navigationGuards.keys()].some(
+      (identity) => !this.navigationGuardKeeps.get(identity)?.(destination),
+    );
   }
 
   /**
@@ -864,9 +899,12 @@ class NavigationStore {
       cancelNavigation?: () => void,
     ) => void,
     owner?: string | null,
+    keeps?: (destination: NavigationView) => boolean,
   ): () => void {
     this.guardGeneration = {};
     this.navigationGuards.set(identity, guard);
+    if (keeps) this.navigationGuardKeeps.set(identity, keeps);
+    else this.navigationGuardKeeps.delete(identity);
     if (owner) {
       this.navigationGuardOwners.set(identity, owner);
       for (const listener of [...this.guardOwnerListeners]) listener(owner);
@@ -874,6 +912,7 @@ class NavigationStore {
     return () => {
       if (this.navigationGuards.get(identity) !== guard) return;
       this.navigationGuards.delete(identity);
+      this.navigationGuardKeeps.delete(identity);
       this.navigationGuardOwners.delete(identity);
       // An approved form may become clean while preparation awaits. Removal
       // only loosens the guard set; additions/replacements revoke admission.
@@ -893,15 +932,20 @@ class NavigationStore {
     cancelled?: () => void,
     options: {
       owner?: string;
+      destination?: NavigationView;
       skipGuard?: { identity: symbol; owner: string };
     } = {},
   ): void {
-    const { owner, skipGuard } = options;
+    const { owner, destination, skipGuard } = options;
     const guards = [...this.navigationGuards.entries()]
       .filter(
         ([identity]) =>
           (owner === undefined ||
             this.navigationGuardOwners.get(identity) === owner) &&
+          !(
+            destination &&
+            this.navigationGuardKeeps.get(identity)?.(destination)
+          ) &&
           !(
             skipGuard !== undefined &&
             identity === skipGuard.identity &&
@@ -994,7 +1038,15 @@ class NavigationStore {
               this.guardGeneration === guards &&
               captured.current(),
           },
-          (proceed, cancel) => this.runNavigationGuards(proceed, cancel),
+          (proceed, cancel) => {
+            const target = parseNavigationTarget(
+              pathname,
+              window.location.href,
+            );
+            this.runNavigationGuards(proceed, cancel, {
+              destination: resolveViewFromPath(target.pathname + target.search),
+            });
+          },
           () => {
             if (this.isNavigating) return false;
             const previousBypass = this.navigationGuardBypass;
@@ -1032,14 +1084,18 @@ class NavigationStore {
       !this.navigationGuardBypass &&
       this.wouldNavigationGuardBlock(pathname)
     ) {
-      this.runNavigationGuards(() => {
-        this.navigationGuardBypass = true;
-        try {
-          this.navigate(pathname, params, options);
-        } finally {
-          this.navigationGuardBypass = false;
-        }
-      });
+      this.runNavigationGuards(
+        () => {
+          this.navigationGuardBypass = true;
+          try {
+            this.navigate(pathname, params, options);
+          } finally {
+            this.navigationGuardBypass = false;
+          }
+        },
+        undefined,
+        { destination: resolveViewFromPath(target.pathname + target.search) },
+      );
       return;
     }
     if (this.isNavigating) return;

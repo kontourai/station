@@ -19,7 +19,7 @@ import {
 } from './helpers/daily-driver-shell';
 import { foregroundMessageReceipt } from './helpers/execution-receipt';
 import { test } from './helpers/fixture-audit';
-import { MODEL_PICKER_NAME } from './helpers/model-picker';
+import { composerModelTrigger, modelPicker } from './helpers/model-picker';
 import { waitForMockOrchestrationSse } from './helpers/orchestration';
 import { closeRunSetup, runSetupControl } from './helpers/run-setup';
 
@@ -152,13 +152,18 @@ async function expectCardReportsModel(
 }
 
 /** Picks a model through the composer's real picker. */
-async function selectComposerModel(page: Page, optionName: RegExp) {
-  const modelButton = await runSetupControl(page, (panel) =>
-    panel.getByRole('button', { name: /^(?:Model:|Engine & model:)/ }),
+async function selectComposerModel(
+  page: Page,
+  currentName: string,
+  optionName: RegExp,
+) {
+  const modelButton = await composerModelTrigger(
+    page.locator('.chat-dock'),
+    currentName,
   );
   await expect(modelButton).toBeEnabled({ timeout: 10_000 });
   await modelButton.click();
-  const picker = page.getByRole('dialog', { name: MODEL_PICKER_NAME });
+  const picker = modelPicker(page);
   await expect(picker).toBeVisible({ timeout: 5_000 });
   await picker.getByRole('button', { name: optionName }).click();
   await expect(picker).toBeHidden({ timeout: 5_000 });
@@ -207,7 +212,11 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     // switch will use. Establishing the pre-switch model explicitly (rather
     // than inheriting whatever the reopened session resolved) keeps the
     // before/after comparison a fact about the switch.
-    await selectComposerModel(page, /^Claude Sonnet 4/);
+    await selectComposerModel(
+      page,
+      'Agent & model: Claude Runtime, Claude Sonnet 4',
+      /^Claude Sonnet 4/,
+    );
     await closeRunSetup(page);
     await textarea.fill('First turn on the picked model.');
     await closeRunSetup(page);
@@ -249,17 +258,24 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await shell.markCurrentSessionTerminal(SWITCH_CONVERSATION);
 
     // Switch the model IN PLACE through the composer's model picker.
-    await selectComposerModel(page, /^Claude Haiku Mid Switch/);
+    await selectComposerModel(
+      page,
+      'Agent & model: Claude Runtime, Claude Sonnet 4',
+      /^Claude Haiku Mid Switch/,
+    );
     // The composer names the switched model, so the switch is visible session
     // state rather than a silent per-turn side effect.
     await expect(
-      await runSetupControl(page, (panel) =>
-        panel.getByRole('button', { name: /^(?:Model:|Engine & model:)/ }),
+      await composerModelTrigger(
+        page.locator('.chat-dock'),
+        'Agent & model: Claude Runtime, Claude Haiku Mid Switch',
       ),
       'the composer must name the model the next turn will ask for',
     ).toHaveAccessibleName(
-      /^(?:Model:|Engine & model:).*Claude Haiku Mid Switch.*session override/i,
-      { timeout: 5_000 },
+      'Agent & model: Claude Runtime, Claude Haiku Mid Switch',
+      {
+        timeout: 5_000,
+      },
     );
 
     // Turn 2 in the SAME conversation must dispatch the new model, and the
@@ -1133,29 +1149,58 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await confirm.getByRole('button', { name: 'Cancel agent handoff' }).click();
 
     const dock = page.locator('#chat-dock');
-    const modelTrigger = await runSetupControl(dock, (panel) =>
-      panel.getByRole('button', { name: /^Agent & model:.*Claude/ }),
-    );
+    const claudeModelName = 'Agent & model: Claude Runtime, Claude Sonnet 4';
+    const modelControl = () => composerModelTrigger(dock, claudeModelName);
+    const chooseCodex = async () => {
+      const agentTrigger = await runSetupControl(dock, (panel) =>
+        panel.getByRole('button', { name: /^Agent: .*Change Agent/ }),
+      );
+      await agentTrigger.click();
+      await confirm.getByRole('radio', { name: /Codex Runtime/ }).check();
+      await expect(
+        confirm.getByRole('button', { name: 'Model GPT-5 Codex', exact: true }),
+      ).toBeEnabled();
+    };
+    const modelTrigger = await modelControl();
     await modelTrigger.click();
-    const picker = page.getByRole('dialog', { name: 'Agent & model' });
+    const picker = modelPicker(page);
     await expect(
-      picker.getByRole('button', { name: /^Claude Sonnet 4/ }),
+      picker.getByRole('button', {
+        name: 'Claude Sonnet 4 Claude Runtime',
+        exact: true,
+      }),
     ).toHaveAttribute('aria-current', 'true');
     await expect(
       picker.getByRole('button', { name: /GPT-5 Codex/ }),
     ).toHaveCount(0);
     await picker.getByRole('button', { name: 'Close model picker' }).click();
-    const agentTrigger = await runSetupControl(dock, (panel) =>
-      panel.getByRole('button', { name: /^Agent: .*Change Agent/ }),
-    );
-    await agentTrigger.click();
-    await confirm.getByRole('radio', { name: /Codex Runtime/ }).check();
+    await chooseCodex();
+    await expect(confirm).toContainText('Recent messages, the workspace');
+    await expect(confirm).toContainText('approvals given in this chat');
+    await confirm.getByRole('button', { name: 'Cancel agent handoff' }).click();
+    await expect(confirm).toBeHidden();
+    expect(handoffs).toHaveLength(0);
+    await expect(await modelControl()).toHaveAccessibleName(claudeModelName);
+
+    await chooseCodex();
     await confirm
-      .getByRole('button', { name: /Continue with Codex Runtime/ })
+      .getByRole('button', { name: 'Continue with Codex Runtime', exact: true })
       .click();
     await expect.poll(() => handoffs.length).toBe(1);
-    expect(handoffs[0]).toMatchObject({ target: { agent: 'codex' } });
+    expect(handoffs[0]).toMatchObject({
+      target: {
+        agent: 'codex',
+        model: { override: 'gpt-5-codex' },
+      },
+    });
     await expect(confirm).toBeHidden();
+    await expect(
+      await composerModelTrigger(
+        dock,
+        'Agent & model: Codex Runtime, GPT-5 Codex',
+      ),
+    ).toBeVisible();
+    await closeRunSetup(dock);
     await expect(transcriptLocator(page)).toContainText(reply);
     expect(new URL(page.url()).searchParams.get('chat')).toBe(
       HANDOFF_CONVERSATION,

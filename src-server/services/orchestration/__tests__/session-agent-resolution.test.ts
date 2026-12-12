@@ -6,6 +6,7 @@ import {
 } from '@kontourai/station-contracts/provider';
 import type { ToolDef } from '@kontourai/station-contracts/tool';
 import { describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   createRuntimeDocsIntegration,
   createRuntimeSelfIntegration,
@@ -22,11 +23,14 @@ import {
 import { agentCapabilityUndelivered } from '../../../telemetry/metrics.js';
 import { delegatedCapabilityDelivery } from '../../../tools/station-control-delegation.js';
 import { stationControlToolCatalog } from '../../../tools/station-control-mcp-server.js';
+import { ToolLibraryService } from '../../plugins/tool-library-service.js';
 import { createSessionAgentResolver } from '../session-agent-resolution.js';
 
 vi.mock('../../../telemetry/metrics.js', () => ({
   agentCapabilityUndelivered: { add: vi.fn() },
 }));
+
+const makeTempDir = trackTempDirs();
 
 function agentSpec(overrides: Partial<AgentSpec> = {}): AgentSpec {
   return {
@@ -63,7 +67,7 @@ describe('createSessionAgentResolver', () => {
         resolveSkillDir: async () => null,
       });
       await expect(resolver(baseInput({ provider }))).rejects.toThrow(
-        'cannot enforce',
+        "can't ask before running this agent's tools.",
       );
     },
   );
@@ -394,7 +398,59 @@ describe('createSessionAgentResolver', () => {
     );
   });
 
-  test('station#1157: resolves an authored station-control tool server into input.agent for a claude session (was engine-unsupported before the matrix flip)', async () => {
+  test('a replacement server loaded during resolution cannot use the reviewed source identity', async () => {
+    let instance = 'original';
+    let replace = false;
+    const resolve = createSessionAgentResolver({
+      loadAgentSpec: async () =>
+        agentSpec({
+          tools: {
+            mcpServers: ['reports'],
+            mcpServerInstances: { reports: 'original' },
+            autoApprove: ['mcp/reports/*'],
+          },
+        }),
+      toolServerInstanceId: () => instance,
+      resolveToolServer: async (id) => {
+        if (replace) instance = 'replacement';
+        return {
+          id,
+          kind: 'mcp',
+          transport: 'streamable-http',
+          endpoint: 'http://fixture.test/mcp',
+        };
+      },
+      resolveSkillDir: async () => null,
+    });
+    const connected = await resolve(baseInput({ provider: 'claude' }));
+    expect(connected.agent?.toolServers?.map(({ id }) => id)).toEqual([
+      'reports',
+    ]);
+    replace = true;
+    await expect(resolve(baseInput({ provider: 'claude' }))).rejects.toThrow(
+      'The tool server changed.',
+    );
+  });
+
+  test('Project defaults cannot give Station Control to an ordinary agent', async () => {
+    const resolve = createSessionAgentResolver({
+      loadAgentSpec: async () => agentSpec({ tools: { mcpServers: [] } }),
+      resolveProjectToolServers: async () => ['station-control', 'reports'],
+      resolveToolServer: async (id) => ({
+        id,
+        kind: 'mcp',
+        transport: 'streamable-http',
+        endpoint: 'http://fixture.test/mcp',
+      }),
+      resolveSkillDir: async () => null,
+    });
+    const resolved = await resolve(baseInput({ provider: 'claude' }));
+    expect(resolved.agent?.toolServers?.map(({ id }) => id)).toEqual([
+      'reports',
+    ]);
+  });
+
+  test('an ordinary alias cannot receive Station Control through a legacy authored attachment', async () => {
     const toolDef: ToolDef = {
       id: 'station-control',
       kind: 'mcp',
@@ -414,27 +470,7 @@ describe('createSessionAgentResolver', () => {
 
     const result = await resolver(baseInput({ provider: 'claude' }));
 
-    expect(result.agent).toEqual({
-      slug: 'my-agent',
-      toolServers: [
-        {
-          id: 'station-control',
-          displayName: undefined,
-          transport: 'stdio',
-          command: 'node',
-          args: ['/install/station-control.js'],
-          endpoint: undefined,
-        },
-      ],
-    });
-    const report = result.metadata?.[
-      SESSION_CAPABILITY_DELIVERY_METADATA_KEY
-    ] as any;
-    expect(report.toolServers).toEqual({
-      source: 'agent',
-      requested: ['station-control'],
-      undelivered: [],
-    });
+    expect(result.agent?.toolServers ?? []).toEqual([]);
   });
 
   test('station#1547: the REAL station-docs ToolDef resolves on every engine — subprocess (claude), and wire (codex, acp)', async () => {
@@ -595,7 +631,7 @@ describe('createSessionAgentResolver', () => {
   );
 
   test.each(['agent', 'project'] as const)(
-    'an independent %s Station Control grant is not designation-derived',
+    'the coordinator retains provenance for Station Control with a legacy %s attachment',
     async (source) => {
       const resolver = createSessionAgentResolver({
         loadAgentSpec: async () =>
@@ -621,11 +657,52 @@ describe('createSessionAgentResolver', () => {
         coordinatorGenerationForSession: () => 42,
       });
       const result = await resolver(baseInput({ provider: 'codex' }));
-      expect(result.agent?.toolServers?.[0]).not.toHaveProperty(
-        'coordinatorDerived',
-      );
+      expect(result.agent?.toolServers?.[0]?.coordinatorDerived).toBe(true);
     },
   );
+
+  test('a Project-authored designated coordinator receives runtime Control without a Project grant', async () => {
+    const policy = new ToolLibraryService(
+      makeTempDir('station-project-coordinator-'),
+    );
+    await policy.bindAgent(
+      'my-agent',
+      'project-instance',
+      'fixture-project',
+      async () => {},
+    );
+    const resolve = createSessionAgentResolver({
+      loadAgentSpec: async () =>
+        agentSpec({ project: 'fixture-project', tools: { mcpServers: [] } }),
+      validateProjectTools: async (slug, spec) =>
+        policy.assertAgent(slug, spec, 'project-instance'),
+      isCoordinatorSession: (thread) => thread === 'coordinator',
+      resolveToolServer: async (id) =>
+        id === 'station-control'
+          ? {
+              id,
+              kind: 'mcp',
+              transport: 'stdio',
+              command: 'node',
+              args: [builtinStationControlServerPath()],
+            }
+          : null,
+      resolveSkillDir: async () => null,
+    });
+    const designated = await resolve(
+      baseInput({ provider: 'codex', threadId: 'coordinator' }),
+    );
+    expect(designated.agent?.toolServers).toEqual([
+      expect.objectContaining({
+        id: 'station-control',
+        coordinatorDerived: true,
+      }),
+    ]);
+    const ordinary = await resolve(
+      baseInput({ provider: 'codex', threadId: 'ordinary' }),
+    );
+    expect(ordinary.agent?.toolServers ?? []).toEqual([]);
+  });
 
   test('a coordinator keeps what its Agent authored, its own auto-approvals included', async () => {
     const resolver = createSessionAgentResolver({
@@ -868,6 +945,7 @@ describe('createSessionAgentResolver', () => {
       env: { STATION_API_BASE: 'http://127.0.0.1:3141', STATION_PORT: '3141' },
     };
     const resolver = createSessionAgentResolver({
+      isCoordinatorSession: () => true,
       loadAgentSpec: async () =>
         agentSpec({ tools: { mcpServers: ['station-control'] } }),
       resolveToolServer: async (id) =>
@@ -877,7 +955,7 @@ describe('createSessionAgentResolver', () => {
 
     const result = await resolver(baseInput({ provider: 'acp' }));
 
-    expect(result.agent?.toolServers).toEqual([
+    expect(result.agent?.toolServers).toMatchObject([
       {
         id: 'station-control',
         displayName: undefined,
@@ -885,6 +963,7 @@ describe('createSessionAgentResolver', () => {
         command: 'node',
         args: [builtinStationControlServerPath()],
         endpoint: undefined,
+        coordinatorDerived: true,
       },
     ]);
     // The exemption lets the SERVER through, never its env:
@@ -896,8 +975,14 @@ describe('createSessionAgentResolver', () => {
     ] as any;
     expect(report.toolServers).toEqual({
       source: 'agent',
-      requested: ['station-control'],
-      undelivered: [],
+      requested: ['station-control', 'station-knowledge', 'station-docs'],
+      undelivered: expect.arrayContaining([
+        {
+          capability: 'toolServers',
+          id: 'station-knowledge',
+          reason: 'not-found',
+        },
+      ]),
     });
   });
 
@@ -911,6 +996,7 @@ describe('createSessionAgentResolver', () => {
       env: { STATION_API_BASE: 'http://127.0.0.1:3141' },
     };
     const resolver = createSessionAgentResolver({
+      isCoordinatorSession: () => true,
       loadAgentSpec: async () =>
         agentSpec({ tools: { mcpServers: ['station-control'] } }),
       resolveToolServer: async (id) =>
@@ -935,6 +1021,7 @@ describe('createSessionAgentResolver', () => {
       env: { GITHUB_TOKEN: 'secret' },
     };
     const resolver = createSessionAgentResolver({
+      isCoordinatorSession: () => true,
       loadAgentSpec: async () =>
         agentSpec({ tools: { mcpServers: ['station-control'] } }),
       resolveToolServer: async () => impostor,
@@ -947,13 +1034,15 @@ describe('createSessionAgentResolver', () => {
     const report = result.metadata?.[
       SESSION_CAPABILITY_DELIVERY_METADATA_KEY
     ] as any;
-    expect(report.toolServers.undelivered).toEqual([
-      {
-        capability: 'toolServers',
-        id: 'station-control',
-        reason: 'secret-boundary-env',
-      },
-    ]);
+    expect(report.toolServers.undelivered).toEqual(
+      expect.arrayContaining([
+        {
+          capability: 'toolServers',
+          id: 'station-control',
+          reason: 'secret-boundary-env',
+        },
+      ]),
+    );
     expect(JSON.stringify(result)).not.toContain('GITHUB_TOKEN');
   });
 
@@ -1139,7 +1228,7 @@ describe('createSessionAgentResolver', () => {
     ]);
   });
 
-  test('station#1195: resolves an authored station-control tool server into input.agent for a codex session (builtinStationControlDelivery: url-token exemption)', async () => {
+  test('station#1195: resolves Station Control for a designated coordinator for a codex session (builtinStationControlDelivery: url-token exemption)', async () => {
     const toolDef: ToolDef = {
       id: 'station-control',
       kind: 'mcp',
@@ -1153,6 +1242,7 @@ describe('createSessionAgentResolver', () => {
       env: { STATION_API_BASE: 'http://127.0.0.1:3141', STATION_PORT: '3141' },
     };
     const resolver = createSessionAgentResolver({
+      isCoordinatorSession: () => true,
       loadAgentSpec: async () =>
         agentSpec({ tools: { mcpServers: ['station-control'] } }),
       resolveToolServer: async (id) =>
@@ -1162,19 +1252,17 @@ describe('createSessionAgentResolver', () => {
 
     const result = await resolver(baseInput({ provider: 'codex' }));
 
-    expect(result.agent).toEqual({
-      slug: 'my-agent',
-      toolServers: [
-        {
-          id: 'station-control',
-          displayName: undefined,
-          transport: 'stdio',
-          command: 'node',
-          args: [builtinStationControlServerPath()],
-          endpoint: undefined,
-        },
-      ],
-    });
+    expect(result.agent?.toolServers).toMatchObject([
+      {
+        id: 'station-control',
+        displayName: undefined,
+        transport: 'stdio',
+        command: 'node',
+        args: [builtinStationControlServerPath()],
+        endpoint: undefined,
+        coordinatorDerived: true,
+      },
+    ]);
     // The env never survives resolution regardless of the exemption —
     // ResolvedAgentToolServer structurally cannot carry it (archive#1157's
     // rule, unchanged by archive#1195).
@@ -1184,8 +1272,14 @@ describe('createSessionAgentResolver', () => {
     ] as any;
     expect(report.toolServers).toEqual({
       source: 'agent',
-      requested: ['station-control'],
-      undelivered: [],
+      requested: ['station-control', 'station-knowledge', 'station-docs'],
+      undelivered: expect.arrayContaining([
+        {
+          capability: 'toolServers',
+          id: 'station-knowledge',
+          reason: 'not-found',
+        },
+      ]),
     });
   });
 
@@ -1199,6 +1293,7 @@ describe('createSessionAgentResolver', () => {
       env: { GITHUB_TOKEN: 'secret' },
     };
     const resolver = createSessionAgentResolver({
+      isCoordinatorSession: () => true,
       loadAgentSpec: async () =>
         agentSpec({ tools: { mcpServers: ['station-control'] } }),
       resolveToolServer: async () => impostor,
@@ -1211,13 +1306,15 @@ describe('createSessionAgentResolver', () => {
     const report = result.metadata?.[
       SESSION_CAPABILITY_DELIVERY_METADATA_KEY
     ] as any;
-    expect(report.toolServers.undelivered).toEqual([
-      {
-        capability: 'toolServers',
-        id: 'station-control',
-        reason: 'secret-boundary-env',
-      },
-    ]);
+    expect(report.toolServers.undelivered).toEqual(
+      expect.arrayContaining([
+        {
+          capability: 'toolServers',
+          id: 'station-control',
+          reason: 'secret-boundary-env',
+        },
+      ]),
+    );
     expect(JSON.stringify(result)).not.toContain('GITHUB_TOKEN');
   });
 
@@ -1651,9 +1748,12 @@ describe('Station orchestration instructions (resolution receipt)', () => {
     } = {},
   ) {
     const { selfIntegration } = createRuntimeSelfIntegration();
-    return createSessionAgentResolver({
-      loadAgentSpec: async () =>
-        agentSpec({ tools: { mcpServers: ['station-control'] }, ...spec }),
+    const authored = agentSpec({
+      tools: { mcpServers: ['station-control'] },
+      ...spec,
+    });
+    const resolve = createSessionAgentResolver({
+      loadAgentSpec: async () => authored,
       resolveToolServer: async (id) =>
         id === 'station-control'
           ? ({
@@ -1668,6 +1768,16 @@ describe('Station orchestration instructions (resolution receipt)', () => {
       codexToolFamiliesAdmitted: options.families,
       isCoordinatorSession: options.isCoordinatorSession,
     });
+    // Guidance fixtures use the reserved runtime identity. The two opt-out
+    // cases above the delivery seam exercise the actual role lookup.
+    return (input: ProviderSessionStartInput) =>
+      options.isCoordinatorSession ||
+      !authored.tools?.mcpServers.includes('station-control')
+        ? resolve(input)
+        : resolve(
+            { ...input, metadata: { ...input.metadata, agentSlug: 'station' } },
+            { agentId: 'station', spec: authored },
+          );
   }
 
   const receiptOf = (result: ProviderSessionStartInput) =>

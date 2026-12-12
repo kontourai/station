@@ -137,6 +137,10 @@
       "type": ["object", "null"],
       "description": "Tool configuration",
       "properties": {
+        "mcpServerInstances": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
         "mcpServers": {
           "type": "array",
           "description": "MCP server IDs to load from catalog, or inline integration objects",
@@ -172,6 +176,14 @@
                 "additionalProperties": false
               }
             ]
+          }
+        },
+        "mcpServerInstances": {
+          "type": "object",
+          "description": "Station-owned installation identities for reviewed tool server attachments.",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
           }
         },
         "browser": {

@@ -1,13 +1,6 @@
 /**
- * Station Service Worker — handles Web Push notifications.
- *
- * Supports two payload shapes:
- *
- * Tool-approval (legacy):
- * { title, body, approvalId, sessionId, agentSlug, apiBase }
- *
- * Generic notification:
- * { title, body, category, notificationId, actions?, apiBase }
+ * Station Service Worker — opens the request named by a Web Push approval.
+ * Other notifications may supply provider actions.
  */
 
 // Replaced by the web build; development and native shells never cache.
@@ -146,22 +139,18 @@ self.addEventListener('push', (event) => {
     category = 'general',
     approvalId,
     notificationId,
-    agentSlug,
     apiBase = '',
     url,
     actions: customActions,
   } = data;
 
   // Determine notification tag and actions based on payload type
-  const isApproval = !!approvalId;
-  const tag = isApproval
+  const isApproval = !!approvalId || category === 'approval-request';
+  const tag = approvalId
     ? `approval-${approvalId}`
     : `notification-${notificationId || Date.now()}`;
   const actions = isApproval
-    ? [
-        { action: 'allow', title: 'Allow' },
-        { action: 'deny', title: 'Deny' },
-      ]
+    ? [{ action: 'open', title: 'Open' }]
     : (customActions || []).map((a) => ({ action: a.id, title: a.label }));
 
   const showPromise = self.registration.showNotification(title, {
@@ -170,7 +159,7 @@ self.addEventListener('push', (event) => {
     badge: '/favicon.png',
     tag,
     requireInteraction: isApproval || category === 'urgent',
-    data: { approvalId, notificationId, agentSlug, apiBase, category, url },
+    data: { approvalId, notificationId, apiBase, category, url },
     actions,
   });
 
@@ -179,7 +168,7 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   const { action } = event;
-  const { approvalId, notificationId, agentSlug, apiBase, url } =
+  const { approvalId, notificationId, category, apiBase, url } =
     event.notification.data || {};
 
   event.notification.close();
@@ -188,20 +177,12 @@ self.addEventListener('notificationclick', (event) => {
   // names elsewhere.
   const stationBase = sameOriginApiBase(apiBase);
 
-  // Tool-approval actions
-  if (approvalId && (action === 'allow' || action === 'deny')) {
-    event.waitUntil(
-      fetch(`${stationBase}/api/tools/approve`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ approvalId, agentSlug, action }),
-      }).catch(() => {}),
-    );
-    return;
-  }
-
-  // Generic notification actions
-  if (notificationId && action) {
+  if (
+    !approvalId &&
+    category !== 'approval-request' &&
+    notificationId &&
+    action
+  ) {
     event.waitUntil(
       fetch(
         `${stationBase}/notifications/${encodeURIComponent(notificationId)}/action/${encodeURIComponent(action)}`,

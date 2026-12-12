@@ -1,7 +1,13 @@
+import type { ConnectionQuotaResult } from '@kontourai/station-contracts/connection-quota';
 import type { EngineAccountUsage } from '@kontourai/station-contracts/engine-accounts';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
-import type { ApiRequestScope } from '@kontourai/station-sdk';
 import {
+  type ApiRequestScope,
+  getJson,
+  useApiQuery,
+} from '@kontourai/station-sdk';
+import {
+  EngineAccountRequestError,
   useEngineAccountsQuery,
   useEngineAccountUsageQuery,
 } from '@kontourai/station-sdk/engine-accounts';
@@ -27,6 +33,7 @@ import {
   type useChatInspectorLineage,
 } from './ChatInspectorLineage';
 import { ChatInspectorUsage } from './ChatInspectorUsage';
+import { useWorkingTreeLineCounts } from './DiffPanel';
 
 export interface ChatInspectorData {
   conversationId: string;
@@ -37,6 +44,7 @@ export interface ChatInspectorData {
   station?: StationConnection;
   agent?: string;
   engine?: string;
+  provider?: string;
   model?: string;
   effort?: string;
   where?: string;
@@ -47,19 +55,23 @@ export interface ChatInspectorData {
   onOpenTools?: () => void;
 }
 
-function weeklyRemaining(usage: EngineAccountUsage | undefined) {
-  if (usage?.status !== 'ok') return undefined;
-  const window = usage.windows.find(
-    (entry) =>
-      !entry.model &&
-      (entry.id === 'seven-day' ||
-        entry.id === 'weekly' ||
-        (['primary', 'secondary'].includes(entry.id) &&
-          entry.durationSeconds === 7 * 24 * 3600)),
+function isAccountWeek(
+  window: { id: string; scope?: 'account' },
+  seconds: number | undefined,
+) {
+  return (
+    window.scope === 'account' &&
+    (seconds === undefined
+      ? window.id === 'seven-day' || window.id === 'weekly'
+      : seconds === 7 * 24 * 3600)
   );
-  return window
-    ? Math.round(Math.max(0, Math.min(100, 100 - window.usedPercent)))
-    : undefined;
+}
+
+function weeklyUsedPercent(usage: EngineAccountUsage | undefined) {
+  if (usage?.status !== 'ok') return undefined;
+  return usage.windows.find((window) =>
+    isAccountWeek(window, window.durationSeconds),
+  )?.usedPercent;
 }
 
 export function ChatInspectorAccount({
@@ -74,6 +86,11 @@ export function ChatInspectorAccount({
   children: (data: { account?: string; weekly?: number }) => React.ReactNode;
 }) {
   const accounts = useEngineAccountsQuery(connectionId, scope, true);
+  const noProfileAccounts =
+    accounts.isError &&
+    accounts.error instanceof EngineAccountRequestError &&
+    accounts.error.status === 404;
+  const accountError = accounts.isError && !noProfileAccounts;
   const active = accounts.data?.accounts.find(
     (account) => account.ref === accounts.data?.activeProfileRef,
   );
@@ -83,33 +100,69 @@ export function ChatInspectorAccount({
     scope,
     showUsage && !!active,
   );
+  const quota = useApiQuery(
+    [
+      'inspector-connection-quota',
+      scope.apiBase,
+      scope.authorityKey,
+      connectionId,
+    ],
+    async (signal): Promise<ConnectionQuotaResult | null> => {
+      const response = await getJson(
+        `${scope.apiBase}/api/connections/${encodeURIComponent(connectionId)}/quota`,
+        { requestScope: scope, signal },
+      );
+      if (response.status === 404) return null;
+      if (!response.ok) throw new EngineAccountRequestError(response.status);
+      return response.json();
+    },
+    {
+      enabled: showUsage && noProfileAccounts,
+      retry: false,
+      staleTime: 30_000,
+    },
+  );
+  const used = !showUsage
+    ? undefined
+    : noProfileAccounts
+      ? quota.data?.kind === 'snapshot'
+        ? quota.data.snapshot.windows.find((window) =>
+            isAccountWeek(
+              window,
+              window.windowDurationMins === undefined
+                ? undefined
+                : window.windowDurationMins * 60,
+            ),
+          )?.usedPercent
+        : undefined
+      : weeklyUsedPercent(usage.data);
+  const refetch = accountError
+    ? accounts.refetch
+    : noProfileAccounts
+      ? quota.refetch
+      : usage.refetch;
   return (
     <>
-      {(accounts.isLoading || usage.isLoading) && (
+      {(accounts.isLoading || usage.isLoading || quota.isLoading) && (
         <SkeletonBlock count={1} label="Loading engine account" />
       )}
-      {(accounts.isError || usage.isError) && (
+      {(accountError || usage.isError || quota.isError) && (
         <ErrorState
           variant="compact"
           title={
-            accounts.isError
+            accountError
               ? 'Couldn’t read engine account'
               : 'Couldn’t read weekly limit'
           }
-          action={
-            <Button
-              onClick={() =>
-                void (accounts.isError ? accounts.refetch() : usage.refetch())
-              }
-            >
-              Retry
-            </Button>
-          }
+          action={<Button onClick={() => void refetch()}>Retry</Button>}
         />
       )}
       {children({
         account: active?.label,
-        weekly: weeklyRemaining(usage.data),
+        weekly:
+          used === undefined
+            ? undefined
+            : Math.round(Math.max(0, Math.min(100, 100 - used))),
       })}
     </>
   );
@@ -119,13 +172,18 @@ function Running({
   data,
   details,
   onOpenChanges,
+  checkout,
 }: {
+  checkout?: { projectSlug: string; workingDir: string };
   data: ChatInspectorData;
   details: SessionContextCardProps;
   onOpenChanges: () => void;
 }) {
   const since = data.since && formatDateTime(data.since);
   const git = details.gitStatus;
+  const counts = useWorkingTreeLineCounts(
+    git?.isRepo && git.changes.length ? checkout : undefined,
+  );
   const facts = [
     ['Agent', data.agent],
     ['Engine', data.engine && (engineDisplayLabel(data.engine) ?? data.engine)],
@@ -153,6 +211,7 @@ function Running({
         <Button size="sm" variant="ghost" onClick={onOpenChanges}>
           {git.changes.length} changed{' '}
           {git.changes.length === 1 ? 'file' : 'files'}
+          {counts && ` · +${counts.additions} −${counts.deletions}`}
         </Button>
       )}
     </>
@@ -176,9 +235,33 @@ function Checks({ conversationId }: { conversationId?: string }) {
     return <Empty variant="compact" label="Nothing linked yet" />;
   return (
     <ul className="chat-inspector__list">
-      {links.data.links.map((link) => (
-        <li key={linkKey(link)}>{linkedPullRequestDescription(link)}</li>
-      ))}
+      {links.data.links.map((link) => {
+        const status =
+          link.status.state === 'current' ? link.status : undefined;
+        const url = status?.url;
+        return (
+          <li key={linkKey(link)}>
+            <span>{linkedPullRequestDescription(link)}</span>
+            {status?.changedFiles !== undefined &&
+              status.additions !== undefined &&
+              status.deletions !== undefined && (
+                <span>
+                  {' · '}
+                  {status.changedFiles} files +{status.additions} −
+                  {status.deletions}
+                </span>
+              )}
+            {url && /^https?:\/\//i.test(url) && (
+              <>
+                {' · '}
+                <a href={url} target="_blank" rel="noreferrer">
+                  Open pull request #{link.ref}
+                </a>
+              </>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -188,7 +271,9 @@ export function ChatInspectorDetails({
   details,
   history,
   onOpenChanges,
+  checkout,
 }: {
+  checkout?: { projectSlug: string; workingDir: string };
   data: ChatInspectorData;
   details: SessionContextCardProps;
   history: ReturnType<typeof useChatInspectorLineage>;
@@ -205,7 +290,12 @@ export function ChatInspectorDetails({
   );
   const sections = {
     running: (
-      <Running data={data} details={details} onOpenChanges={onOpenChanges} />
+      <Running
+        data={data}
+        details={details}
+        checkout={checkout}
+        onOpenChanges={onOpenChanges}
+      />
     ),
     lineage: <InspectorLineage lineage={data.lineage} history={history} />,
     usage:

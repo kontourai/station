@@ -1,0 +1,11 @@
+{
+  "revision": "0df6ec5fe672c1195c8e108bfb309b142aa19afc",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"Reviewed the isolation and preview boundary evidence. A real checkpoint comment POST with Chat workspace disabled returns the typed preview refusal before creating a comment store.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-worktree-settlement.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the existing refusal projections and added coverage for comment receipt ordering beside them. Reversing the acceptance and write order fails both accepted and refused cases.","inputs":["src-server/routes/orchestration/__tests__/provider-failure-projection.routes.test.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the existing refusal projections and added coverage for comment receipt ordering beside them. Reversing the acceptance and write order fails both accepted and refused cases.","inputs":["src-server/routes/orchestration/__tests__/provider-failure-projection.routes.test.ts"]}
+  ]
+}

@@ -723,7 +723,7 @@ describe('HomeView', () => {
 
   test('shows guided start/open actions with a concrete selected identity', () => {
     const onNavigate = vi.fn();
-    const newChat = vi.fn();
+    const newChat = vi.fn((event: Event) => event.preventDefault());
     window.addEventListener('station:open-new-chat', newChat, { once: true });
     renderHomeView({ continuation: null, onNavigate });
 
@@ -743,10 +743,12 @@ describe('HomeView', () => {
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Start' }));
     expect(newChat).toHaveBeenCalledTimes(1);
-    expect(newChat.mock.calls[0][0].detail).toMatchObject({
-      startWithDefault: true,
-      initialPrompt: 'Help me plan my day',
-      selection: { context: '__global__', agentSlug: 'codex-agent' },
+    expect(newChat.mock.calls[0][0]).toMatchObject({
+      detail: {
+        startWithDefault: true,
+        initialPrompt: 'Help me plan my day',
+        selection: { context: '__global__', agentSlug: 'codex-agent' },
+      },
     });
     fireEvent.click(screen.getByRole('button', { name: /New Project/i }));
     expect(onNavigate).toHaveBeenCalledWith({ type: 'project-new' });
@@ -1164,7 +1166,7 @@ describe('HomeView', () => {
   test('with no Agent to offer the chip asks for one and Start still goes (first run)', () => {
     fixtures.defaultAgent = undefined;
     fixtures.sessions = [workSession()];
-    const newChat = vi.fn();
+    const newChat = vi.fn((event: Event) => event.preventDefault());
     window.addEventListener('station:open-new-chat', newChat, { once: true });
     renderHomeView({ continuation: null, onNavigate: vi.fn() });
     const form = screen.getByRole('form', { name: 'Start work' });
@@ -1179,7 +1181,7 @@ describe('HomeView', () => {
     );
     fireEvent.click(within(form).getByRole('button', { name: 'Start' }));
     // No Agent is pinned: the dock's automatic start prepares one.
-    expect(newChat.mock.calls[0][0].detail.selection).toEqual({
+    expect(newChat.mock.calls[0][0]).toHaveProperty('detail.selection', {
       context: '__global__',
     });
   });
@@ -1371,7 +1373,7 @@ describe('HomeView', () => {
     const idle = screen.getByRole('region', { name: /^Idle/ });
     expect(within(idle).queryByText('Never prompted title')).toBeNull();
     expect(within(idle).getByText('Worked session title')).toBeTruthy();
-    expect(screen.queryByRole('region', { name: /^Running/ })).toBeNull();
+    expect(screen.queryByRole('region', { name: /^Working/ })).toBeNull();
   });
 
   // #2312: a Draft is discarded by the SERVER (so every device agrees), from
@@ -1725,13 +1727,13 @@ describe('HomeView', () => {
 
     renderHomeView({ continuation: null, onNavigate: vi.fn() });
 
-    const active = screen.getByRole('region', { name: 'Running · 1' });
+    const active = screen.getByRole('region', { name: 'Working · 1' });
     const recentlyFinished = screen.getByRole('region', {
       name: 'Just finished · 1',
     });
     expect(within(active).getByText('Keep working')).toBeTruthy();
     expect(
-      within(active).getByText('Running', { selector: '.inbox-row__word' }),
+      within(active).getByText('Working', { selector: '.inbox-row__word' }),
     ).toBeTruthy();
     expect(
       within(recentlyFinished).getByText('Repair the failed run'),

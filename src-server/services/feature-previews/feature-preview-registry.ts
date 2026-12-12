@@ -145,6 +145,12 @@ export class FeaturePreviewRegistry {
         'Move between recently visited pages from the desktop toolbar.',
     });
     this.rememberConsumer({
+      id: 'ops-cockpit',
+      label: 'Ops Cockpit',
+      description:
+        'Show work lanes and Standing Agents in the installed Ops Cockpit reference layout.',
+    });
+    this.rememberConsumer({
       id: 'chat-workspace',
       label: 'Chat workspace',
       description:

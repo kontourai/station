@@ -1,0 +1,155 @@
+{
+  "revision": "fb372b7f783e34df658b3164815261472eaa237e",
+
+  "notes": [
+    {"path":"docs/guides/code-hygiene.md","note":"Checked the SDK and Connect stylesheet scope, suffixed chips, local role bindings and programmatic roles against executable scanner evidence.","inputs":["docs/guides/code-hygiene.md","scripts/component-style-hygiene.mjs"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Checked the avatar 11px floor and documented CSS and role forms against the shared avatar CSS, the scanners and executable seed cases.","inputs":["docs/guides/ui-copy.md","scripts/component-style-hygiene.mjs","scripts/ui-css-slop.mjs"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/motion.md","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/placement.md","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/connections.md","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/theming.md","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-compaction.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-picker-comparison.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-dark.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-light.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-dark.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-light.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-light.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"src-desktop/icons/README.md","note":"The Git branch restores the shared monospace role inside Tag. No route, focus, motion, panel geometry, theme token, or historical capture claim depends on that font rule.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The starter avatar moves outside the main avatar and the row reserves its width. Both inherit the shared type floor. The review thread data and interaction path retain their existing contract.","inputs":["src-ui/src/views/task-workspace/review/TaskReviewLayout.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The toolbar Count uses the solid danger fill. The cap and exact accessible count still come from the same badge value. The trigger and Station focus and connection paths remain the same.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"The toolbar Count uses the solid danger fill. The cap and exact accessible count still come from the same badge value. The trigger and Station focus and connection paths remain the same.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"The toolbar Count uses the solid danger fill. The cap and exact accessible count still come from the same badge value. The trigger and Station focus and connection paths remain the same.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The toolbar reachability measurement targets the danger Count and demands positive width in the seeded overflow cases. Existing connection-state and hit geometry assertions are retained.","inputs":["tests/toolbar-reachability.spec.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The Chromium fixture checks real RoomAvatar initials at 85% and their review geometry at 125%. The existing chip and text measurements are retained.","inputs":["src-ui/src/__tests__/minimum-text-size.browser.test.tsx"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Checked the AST and seeded negative controls for local constant roles and spreads, createElement props and DOM role assignments. Connect scope, owner exemptions and the 509-role count are preserved.","inputs":["scripts/component-style-hygiene.mjs"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Checked the AST and seeded negative controls for local constant roles and spreads, createElement props and DOM role assignments. Connect scope, owner exemptions and the 509-role count are preserved.","inputs":["scripts/component-style-hygiene.mjs"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Checked CSS ownership and seeded evidence for same-file and token-sheet aliases, arithmetic without an 11px floor, suffixed and camelCase chip selectors, and SDK and Connect chip scope.","inputs":["scripts/ui-css-slop.mjs"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked CSS ownership and seeded evidence for same-file and token-sheet aliases, arithmetic without an 11px floor, suffixed and camelCase chip selectors, and SDK and Connect chip scope.","inputs":["scripts/ui-css-slop.mjs"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the avatar 11px floor and documented CSS and role forms against the shared avatar CSS, the scanners and executable seed cases.","inputs":["docs/guides/ui-copy.md"]}
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "revision": "19fe2dfa921ee46ecc8fc9c6c11fb1a2d145456f",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the Chat dock Scroll to bottom control, mobile reader layout, and focus behavior against the existing composer guide and getting-started journey. The unfocused draft compacts while the control is present and returns to the editing height on focus. The scroll action and the draft's content and editing behavior are unchanged. Focused Chromium verified the layout with a simulated keyboard.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the Chat dock Scroll to bottom control, mobile reader layout, and focus behavior against the existing composer guide and getting-started journey. The unfocused draft compacts while the control is present and returns to the editing height on focus. The scroll action and the draft's content and editing behavior are unchanged. Focused Chromium verified the layout with a simulated keyboard.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the composer layout contract against the mounted input test with the real Scroll to bottom control. The test covers rest height and reopening for editing with the original draft. Browser and simulated keyboard geometry are covered at the Playwright boundary.","inputs":["src-ui/src/__tests__/ChatInputArea.test.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the mobile Chat coverage matrix and UX-02 scope against the narrow reader scenario. The exact Scroll to bottom button replaces the retired Latest label. Chromium still checks draft height, text, caret and simulated keyboard geometry. Reinstating the old attribute lookup made the rest-height assertion fail at 87px against a limit below 71px.","inputs":["tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

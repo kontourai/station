@@ -1,0 +1,9 @@
+{
+  "revision": "9bb6b8f0599c22d863ded62d4e8035a68a9c91c0",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the Agent route parser against the destination registry ownership described here. The Agent editor now validates its tab segment and uses the Agent route builder for links. Exact registered destinations and the Chats preview remain independently owned.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the staged tool policy used for Knowledge tools. External tool approval resolves the effective Agent rules and the exact tool source before presenting a request. Knowledge sources, storage and the documented access paths keep their existing owners.","inputs":["docs/guides/knowledge.md","src-server/runtime/agents/pre-tool-policy.ts"]}
+  ]
+}

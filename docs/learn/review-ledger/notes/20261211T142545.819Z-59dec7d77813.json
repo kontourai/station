@@ -1,0 +1,11 @@
+{
+  "revision": "ea27eea0395b8327d3b9e017523e1e4f2c4dcab9",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reproduced the hosted HomeView errors and compared both test listeners with the mounted Chat Dock. The fixtures now accept Home Start through the same cancelable event contract. The chosen prompt and Agent assertions, including the first-run selection with no Agent, still verify the same payloads.","inputs":["src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reproduced the hosted HomeView errors and compared both test listeners with the mounted Chat Dock. The fixtures now accept Home Start through the same cancelable event contract. The chosen prompt and Agent assertions, including the first-run selection with no Agent, still verify the same payloads.","inputs":["src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reproduced the hosted HomeView errors and compared both test listeners with the mounted Chat Dock. The fixtures now accept Home Start through the same cancelable event contract. The chosen prompt and Agent assertions, including the first-run selection with no Agent, still verify the same payloads.","inputs":["src-ui/src/__tests__/HomeView.test.tsx"]}
+  ]
+}

@@ -13,6 +13,7 @@
  * -free contract above.
  */
 import type { FleetRoutingReceiptPage } from '@kontourai/station-contracts/fleet-routing-receipt';
+import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
 import type { RequestAnswerability } from '@kontourai/station-contracts/orchestration';
 import type { FlowGateVerdict } from '@kontourai/station-contracts/runtime-events';
 import type { ApprovalDecision } from '@kontourai/station-sdk/client';
@@ -87,6 +88,9 @@ export interface OperateApproval {
    * applies.
    */
   isQuestion?: true;
+  singleCallApproval?: true;
+  approvalOnceUnavailable?: true;
+  allowedDecisions?: AllowedApprovalDecision[];
   title: string;
   toolName?: string;
   toolInput?: unknown;

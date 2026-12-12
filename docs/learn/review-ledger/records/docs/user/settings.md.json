@@ -176,6 +176,12 @@
 
     "src-ui/src/views/standing-agents/__tests__/StandingAgentsView.test.tsx",
 
+    "src-ui/src/components/chat/ReplySignature.tsx",
+
+    "src-ui/src/components/chat/ReplySignatureCustomization.tsx",
+
+    "src-ui/src/components/chat/reply-signature-fields.ts",
+
     "src-ui/src/contexts/station-history.ts",
 
     "src-ui/src/components/header/NavigationHistoryControls.tsx"

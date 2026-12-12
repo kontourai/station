@@ -2,12 +2,11 @@
   display: flex;
   flex-shrink: 0;
   align-items: center;
+  gap: var(--k-space-1);
   min-inline-size: 0;
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: var(--k-radius-control);
-  background: var(--k-panel-raised);
 }
 
 .station-history > .app-toolbar__icon-btn {

@@ -58,7 +58,7 @@ describe('AgentEditorApprovalDefault', () => {
     render(<Harness initial={agent({})} onForm={(form) => (latest = form)} />);
     // Custom CSS is held off while this grant UI is on screen.
     expect(mountedDecisionSurfaces()).toContain('agent-approval-default');
-    const select = screen.getByLabelText('Default approval mode');
+    const select = screen.getByLabelText('Approval mode');
     expect((select as HTMLSelectElement).value).toBe('');
 
     fireEvent.change(select, { target: { value: 'never' } });
@@ -90,7 +90,7 @@ describe('AgentEditorApprovalDefault', () => {
         onForm={(form) => (latest = form)}
       />,
     );
-    fireEvent.change(screen.getByLabelText('Default approval mode'), {
+    fireEvent.change(screen.getByLabelText('Approval mode'), {
       target: { value: '' },
     });
     expect(latest?.execution.approvalMode).toBeUndefined();
@@ -123,7 +123,7 @@ describe('AgentEditorApprovalDefault', () => {
         onForm={() => {}}
       />,
     );
-    expect(screen.getByLabelText('Default approval mode')).toBeTruthy();
+    expect(screen.getByLabelText('Approval mode')).toBeTruthy();
   });
 
   test('#3290: an ACP connection merely named opencode that decides for itself shows nothing', () => {

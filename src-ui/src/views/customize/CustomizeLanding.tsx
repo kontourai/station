@@ -61,7 +61,7 @@ const NEXT_STEP: Readonly<
   Record<string, { label: string; route: string } | undefined>
 > = {
   agents: { label: 'New agent', route: '/agents/new' },
-  guidance: { label: 'Browse skills', route: '/registry/skills' },
+  skills: { label: 'Browse skills', route: '/skills?tab=browse' },
   providers: { label: 'Add a provider', route: '/customize/providers/new' },
   tools: { label: 'Add tool server', route: '/customize/tools/new' },
   knowledge: { label: 'Set up search', route: '/customize/knowledge' },

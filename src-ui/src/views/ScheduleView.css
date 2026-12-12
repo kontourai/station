@@ -79,6 +79,9 @@
   font-weight: 500;
   color: var(--text-secondary);
 }
+.schedule__readonly-value {
+  color: var(--k-text);
+}
 .schedule__field-hint {
   font-weight: 400;
   text-transform: none;
@@ -165,18 +168,36 @@
 /* ── Friendly schedule modes ── */
 /* The schedule stacks a choice, its fields and a summary: they need more air
    than a label needs from its control. */
-.schedule__field--schedule > .schedule-mode-editor__tabs ~ * {
-  margin-block-start: var(--k-space-2);
+.schedule-mode-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
 }
 
 /* The mode tabs are the shared segmented control (components/Segmented.css);
    only the equal widths are the form's own. */
 fieldset.schedule-mode-editor__tabs {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   margin: 0;
   min-inline-size: 0;
+}
+
+fieldset.schedule-mode-editor__presets {
+  grid-template-columns: repeat(6, minmax(0, auto));
+}
+
+.schedule-read-back > p {
+  margin: 0;
+}
+
+.schedule-read-back__rule {
+  font-weight: 600;
+}
+
+.schedule-read-back__next {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
 }
 
 .schedule-mode-editor__tab:focus-visible,
@@ -192,7 +213,9 @@ fieldset.schedule-mode-editor__tabs {
   flex-wrap: wrap;
 }
 
-.schedule-mode-editor__time-row > span:first-child {
+.schedule-mode-editor__sentence,
+.schedule-mode-editor__time-row > span:first-child,
+.schedule-mode-editor__time-row > label {
   color: var(--text-secondary);
   font-size: var(--st-prose);
 }
@@ -206,7 +229,7 @@ fieldset.schedule-mode-editor__tabs {
 .schedule-mode-editor__days {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--k-space-2);
+  gap: var(--k-space-1);
   margin: 0;
   padding: 0;
   min-width: 0;
@@ -214,10 +237,9 @@ fieldset.schedule-mode-editor__tabs {
 }
 
 .schedule-mode-editor__day {
-  inline-size: 2.5rem;
-  block-size: 2.5rem;
   flex: none;
-  padding: 0;
+  inline-size: 44px;
+  block-size: 44px;
   border: 1px solid var(--border-primary);
   border-radius: 50%;
   background: var(--bg-secondary);
@@ -410,42 +432,6 @@ fieldset.schedule-mode-editor__tabs {
   color: var(--error-text);
 }
 
-.schedule__cron-preview {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem;
-  align-items: center;
-  font-size: var(--k-text-sm);
-  color: var(--text-muted);
-  margin-top: 0.375rem;
-}
-
-.schedule__cron-human {
-  width: 100%;
-  font-size: var(--st-prose);
-  color: var(--accent-primary);
-  font-weight: 500;
-  margin-bottom: 0.25rem;
-}
-.schedule__cron-human--muted {
-  color: var(--text-muted);
-}
-.schedule__cron-label {
-  font-weight: 500;
-}
-/* The next fire times are values to read, not a hint: body text, so they
-   keep their contrast on the dialog surface in both themes. */
-.schedule__cron-time {
-  color: var(--st-text);
-  background: color-mix(in srgb, var(--k-text) 5%, transparent);
-  padding: 0.2rem 0.5rem;
-  border-radius: 0.375rem;
-  font-size: var(--st-label);
-  font-variant-numeric: tabular-nums;
-  border: 1px solid var(--border-primary);
-}
-
-/* ── Mobile responsive ── */
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
   /* Small editable text makes iOS zoom the dialog beyond its viewport. */
   .schedule__field input,
@@ -475,21 +461,11 @@ fieldset.schedule-mode-editor__tabs {
     font-size: var(--st-heading);
   }
 
-  /* Seven 44px circles do not fit a phone sheet's width: the row becomes
-     seven equal columns, each a 44px-tall pill whose gap completes the 44px
-     spacing between targets. */
-  .schedule-mode-editor__days {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: var(--k-space-1);
-  }
-  .schedule-mode-editor__day {
-    inline-size: auto;
-    block-size: 44px;
-    border-radius: var(--st-radius-pill);
+  fieldset.schedule-mode-editor__presets {
+    grid-template-columns: repeat(3, 1fr);
   }
 
-  /* Four repeat tabs stay on one line in a phone's width. */
+  /* Keep the preset labels readable on a phone. */
   .schedule-mode-editor__tab {
     padding-inline: var(--k-space-2);
   }

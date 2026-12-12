@@ -42,6 +42,18 @@ import {
   withUntrustedContentChange,
 } from '@kontourai/station-contracts/tool';
 import {
+  classifyToolServerLaunch,
+  HIDDEN_ARGUMENT,
+  hideRefusedArguments,
+  INVALID_TOOL_SERVER_CONFIGURATION,
+  type MoveToolServerArgument,
+  secureReferenceNames,
+  toolServerConfigIssue,
+  toolServerLaunchReadFields,
+  toolServerSecureEnvironmentNames,
+  validateToolServerLaunchShape,
+} from '@kontourai/station-contracts/tool-server-arguments';
+import {
   applyIntegrationTrustOverlay,
   deleteIntegrationTrustOverlay,
   integrationTrustReview,
@@ -53,6 +65,7 @@ import {
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { stationCuratedContentTrust } from '@kontourai/station-shared/station-curation';
 import { normalizePersistedToolServerReason } from '../security/tool-server-reason.js';
+import { toolServerExecutionReview } from '../security/tool-server-review.js';
 import { IntegrationIconAssets } from '../services/plugins/integration-icon-assets.js';
 import { readIntegrationOrigin } from '../services/plugins/integration-origin.js';
 import {
@@ -191,12 +204,10 @@ export async function loadIntegrationConfig(
       `Retired tool-server credential format for ${JSON.stringify(id)}: this branch's pre-release envCredentialRefs format changed; clear this developer home and recreate the integration`,
     );
   }
-  if (def.storedEnvNames) {
-    const store = new ToolServerCredentialStore(projectHomeDir);
-    def.env = { ...def.env };
-    for (const name of def.storedEnvNames) def.env[name] = store.get(id, name);
-  }
-  const projected = { ...def, enabled: def.enabled !== false };
+  const projected = {
+    ...withStoredEnvironment(projectHomeDir, id, def),
+    enabled: def.enabled !== false,
+  };
   if (!Object.hasOwn(def, 'enabled'))
     Object.defineProperty(projected, integrationEnabledSynthesized, {
       value: true,
@@ -205,23 +216,53 @@ export async function loadIntegrationConfig(
   return projected;
 }
 
+function withStoredEnvironment(
+  projectHomeDir: string,
+  id: string,
+  def: ToolDef,
+): ToolDef {
+  if (!def.storedEnvNames?.length) return def;
+  const store = new ToolServerCredentialStore(projectHomeDir);
+  const env = { ...def.env };
+  for (const name of def.storedEnvNames) env[name] = store.get(id, name);
+  return { ...def, env };
+}
+
+type IntegrationSaveOptions = {
+  changedBy?: string;
+  personChange?: boolean;
+  explicitFields?: readonly (
+    | 'contentTrust'
+    | 'permissions'
+    | 'trustReadOnlyHints'
+  )[];
+  createOnly?: boolean;
+  expectedReview?: string;
+  externalDefaults?: boolean;
+  stationCuratedTrust?: 'trusted' | 'untrusted';
+  moveArguments?: readonly MoveToolServerArgument[];
+};
+
+export function saveIntegrationConfig(
+  projectHomeDir: string,
+  id: string,
+  def: ToolDef,
+  options: IntegrationSaveOptions & {
+    moveArguments: readonly MoveToolServerArgument[];
+  },
+): Promise<ToolDef>;
+export function saveIntegrationConfig(
+  projectHomeDir: string,
+  id: string,
+  def: ToolDef,
+  options?: IntegrationSaveOptions,
+): Promise<void>;
 export async function saveIntegrationConfig(
   projectHomeDir: string,
   id: string,
   def: ToolDef,
-  /** #3483: who an untrusted-content permission change is attributed to. */
-  options: {
-    changedBy?: string;
-    personChange?: boolean;
-    explicitFields?: readonly (
-      | 'contentTrust'
-      | 'permissions'
-      | 'trustReadOnlyHints'
-    )[];
-    externalDefaults?: boolean;
-    stationCuratedTrust?: 'trusted' | 'untrusted';
-  } = {},
-): Promise<void> {
+  options: IntegrationSaveOptions = {},
+): Promise<ToolDef | void> {
   assertSafeIntegrationId(id);
   assertIntegrationIdNotReserved(id);
   await mkdir(join(projectHomeDir, 'integrations'), { recursive: true });
@@ -234,6 +275,30 @@ export async function saveIntegrationConfig(
     const current = existsSync(integrationPath)
       ? (JSON.parse(readFileSync(integrationPath, 'utf8')) as ToolDef)
       : undefined;
+    if (options.createOnly && current)
+      throw new Error('A tool server with this name already exists.');
+    if (
+      options.expectedReview &&
+      (!current ||
+        toolServerExecutionReview(
+          withStoredEnvironment(projectHomeDir, id, current),
+          readIntegrationInstanceId(projectHomeDir, id),
+        ) !== options.expectedReview)
+    )
+      throw new Error(
+        'The tool server changed. Review its saved settings again.',
+      );
+    if (options.moveArguments) {
+      if (
+        !current ||
+        !options.expectedReview ||
+        !current.command ||
+        (current.transport && current.transport !== 'stdio') ||
+        Object.keys(current.secretEnvRefs ?? {}).length > 0
+      )
+        throw new Error('Review the saved local tool server again.');
+      def = moveHiddenArguments(current, options.moveArguments);
+    }
     const overlay = migrateIntegrationTrustOverlay(projectHomeDir, id, current);
     const effectiveCurrent =
       current || overlay
@@ -254,10 +319,57 @@ export async function saveIntegrationConfig(
       options.changedBy,
       options.personChange,
       options.explicitFields,
+      options.createOnly === true &&
+        def.enabled === false &&
+        def.executionReviewRequired === true,
     );
+    if (options.moveArguments) {
+      const saved = JSON.parse(
+        readFileSync(integrationPath, 'utf8'),
+      ) as ToolDef;
+      return withStoredEnvironment(projectHomeDir, id, saved);
+    }
   } finally {
     await release();
   }
+}
+
+function moveHiddenArguments(
+  current: ToolDef,
+  moves: readonly MoveToolServerArgument[],
+): ToolDef {
+  const secure = toolServerSecureEnvironmentNames(current);
+  const names = new Set(secure);
+  for (const name of Object.keys(current.env ?? {})) names.add(name);
+  const storedArgs = current.args ?? [];
+  const projection = hideRefusedArguments(storedArgs, secure, current.command);
+  if (
+    projection.classificationFailed ||
+    storedArgs.some((arg) => typeof arg !== 'string')
+  )
+    throw new Error(
+      'Replace the tool server arguments before moving them to secure fields.',
+    );
+  for (const name of secureReferenceNames(storedArgs)) names.add(name);
+  const args = [...storedArgs];
+  const hidden = new Set(projection.hiddenIndexes);
+  const secrets: Record<string, string> = Object.create(null);
+  for (const { index, name } of moves) {
+    if (!hidden.delete(index) || names.has(name))
+      throw new Error('Choose a new secure field for each hidden argument.');
+    names.add(name);
+    secrets[name] = args[index];
+    args[index] = '${' + name + '}';
+  }
+  if (hidden.size > 0) throw new Error('Select every hidden argument.');
+  return {
+    ...current,
+    args,
+    enabled: false,
+    probe: undefined,
+    executionReviewRequired: true,
+    secretEnv: secrets,
+  };
 }
 
 /**
@@ -321,9 +433,43 @@ export type PluginIntegrationValidator = (input: {
   restoring: boolean;
 }) => void;
 
-// Invariants owned by Station run on both plugin publication and restoration.
-// Add shared rules here, not at individual callers.
+function toolServerLaunchChanged(current: ToolDef | undefined, next: ToolDef) {
+  return (
+    current?.command !== next.command ||
+    JSON.stringify(current?.args) !== JSON.stringify(next.args)
+  );
+}
+
+function assertClassifiedToolServerLaunch(
+  next: ToolDef,
+  secureEnvNames: readonly string[],
+  declaredEnvNames: readonly string[] = [],
+): void {
+  const { refusal } = classifyToolServerLaunch({
+    command: next.command,
+    args: next.args,
+    secureEnvNames: [
+      ...secureEnvNames,
+      ...(Array.isArray(declaredEnvNames) ? declaredEnvNames : []),
+    ],
+  });
+  if (refusal) throw new Error(INVALID_TOOL_SERVER_CONFIGURATION);
+}
+
+// Add shared rules here, not at individual publication callers.
 const pluginIntegrationValidators: readonly PluginIntegrationValidator[] = [
+  ({ current, next, restoring }) => {
+    if (restoring || !toolServerLaunchChanged(current, next)) return;
+    validateToolServerLaunchShape(next);
+    assertClassifiedToolServerLaunch(
+      next,
+      toolServerSecureEnvironmentNames({
+        storedEnvNames: current?.storedEnvNames,
+        secretEnvRefs: current?.secretEnvRefs,
+      }),
+      next.requiredEnvNames,
+    );
+  },
   ({ id, current, next, bundled, directory, restoring }) => {
     if (!restoring) {
       if (readdirSync(directory).some(isReservedIntegrationSidecarName))
@@ -687,8 +833,22 @@ async function writeIntegrationConfigLocked(
     | 'permissions'
     | 'trustReadOnlyHints'
   )[],
+  declareArgumentSecrets = false,
 ): Promise<ToolDef> {
+  validateToolServerLaunchShape(incoming);
   rejectRetiredIntegrationCredentialFormat(current, id);
+  if (incoming.args?.some((arg) => arg.includes(HIDDEN_ARGUMENT)))
+    throw new Error('Replace or move the hidden tool server arguments.');
+  if (toolServerLaunchChanged(current, incoming))
+    assertClassifiedToolServerLaunch(
+      incoming,
+      toolServerSecureEnvironmentNames({
+        ...incoming,
+        storedEnvNames: current?.storedEnvNames,
+        secretEnvRefs: current?.secretEnvRefs,
+      }),
+      declareArgumentSecrets ? incoming.requiredEnvNames : undefined,
+    );
   // The spread inside keeps the enumerable in-memory enabled marker read
   // below.
   const overlay = migrateIntegrationTrustOverlay(projectHomeDir, id, current);
@@ -705,6 +865,8 @@ async function writeIntegrationConfigLocked(
   );
   assertToolOAuthClientWritable(current, def);
   const persisted = { ...def };
+  if (current?.executionReviewRequired)
+    persisted.executionReviewRequired = true;
   delete persisted.untrustedContentPermissions;
   delete persisted.trustReadOnlyHints;
   delete persisted.untrustedContentChanges;
@@ -760,6 +922,13 @@ async function writeIntegrationConfigLocked(
     persisted.env = { ...persisted.env };
     for (const name of Object.keys(inboundSecrets)) delete persisted.env[name];
     if (Object.keys(persisted.env).length === 0) delete persisted.env;
+  }
+  if (persisted.requiredEnvNames?.length) {
+    const supplied = new Set(toolServerSecureEnvironmentNames(persisted));
+    persisted.requiredEnvNames = persisted.requiredEnvNames.filter(
+      (name) => !supplied.has(name),
+    );
+    if (!persisted.requiredEnvNames.length) delete persisted.requiredEnvNames;
   }
   const synthesized = (
     def as ToolDef & { [integrationEnabledSynthesized]?: boolean }
@@ -1081,7 +1250,16 @@ export async function listIntegrationMetadata(
           ? { iconUrl: `/integrations/${encodeURIComponent(entry.name)}/icon` }
           : {}),
         transport: def.transport,
-        source: def.command || def.endpoint,
+        source: integrationLaunchLabel(def),
+        ...toolServerLaunchReadFields(def),
+        ...(def.executionReviewRequired
+          ? {
+              executionReview: toolServerExecutionReview(
+                def,
+                readIntegrationInstanceId(projectHomeDir, def.id),
+              ),
+            }
+          : {}),
         origin: readIntegrationOrigin(projectHomeDir, def),
         credentialOwnership: def.credentialOwnership,
         enabled: def.enabled !== false,
@@ -1108,7 +1286,8 @@ export async function listIntegrationMetadata(
             displayName: raw.displayName,
             description: raw.description,
             transport: raw.transport,
-            source: raw.command || raw.endpoint,
+            source: integrationLaunchLabel(raw),
+            ...toolServerLaunchReadFields(raw),
             enabled: false,
             trustReview: { fields: error.fields },
           });
@@ -1184,6 +1363,16 @@ export async function decideIntegrationTrustReview(
   } finally {
     await release();
   }
+}
+
+function integrationLaunchLabel(def: ToolDef): string | undefined {
+  return toolServerConfigIssue({
+    ...def,
+    headers: undefined,
+    secureEnvNames: toolServerSecureEnvironmentNames(def),
+  })
+    ? undefined
+    : def.command || def.endpoint;
 }
 
 function sanitizeProbeProjection(probe: ToolDef['probe']): ToolDef['probe'] {

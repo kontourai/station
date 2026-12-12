@@ -50,10 +50,19 @@ class AgentActivityModelTest {
   }
 
   @Test
-  fun attentionPhaseChipAsksForTheUser() {
+  fun approvalActionOpensStationForPublishedOrUnknownChoices() {
     val data = mapOf("activity_phase" to "waiting_for_approval")
-    assertEquals("Approve", ActivityModel(data, active = true).chip)
-    assertEquals("Approve", ActivityModel(data, active = true).action)
+    val unknown = ActivityModel(data, active = true)
+    assertNull(unknown.allowedDecisions)
+    assertEquals("Open", unknown.chip)
+    assertEquals("Open", unknown.action)
+
+    for (choices in listOf("decline,cancel", "accept,acceptForSession,decline,cancel")) {
+      val model = ActivityModel(data + ("allowedDecisions" to choices), active = true)
+      assertEquals(choices.split(','), model.allowedDecisions)
+      assertEquals("Review", model.chip)
+      assertEquals("Open", model.action)
+    }
   }
 
   @Test

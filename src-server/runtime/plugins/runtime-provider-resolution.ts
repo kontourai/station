@@ -3,6 +3,7 @@ import type { AppConfig } from '@kontourai/station-contracts/config';
 import {
   AMBIGUOUS_AGENT_MODEL_CONNECTION_MESSAGE,
   classifyManagedModelBinding,
+  managedModelPreference,
 } from '@kontourai/station-contracts/managed-model-binding';
 import type { ProviderConnectionConfig } from '@kontourai/station-contracts/tool';
 import {
@@ -208,10 +209,10 @@ export function resolveManagedModelIdentity(
         : `Provider '${label}' was refused by its service at its last check. Fix its settings and test it again in Customize › Providers.`,
     );
   }
-  const modelId = firstDefinedString(
+  const modelId = managedModelPreference(
     spec.execution?.modelId,
     spec.model,
-    getConnectionDefaultModel(providerConnection),
+    providerConnection.config.defaultModel,
     options.appConfig.defaultModel,
   );
   if (!modelId) {
@@ -496,15 +497,21 @@ function classifyManagedProviderConnection(
             reason: `Configured LLM provider connection '${binding.connectionId}' is unavailable.`,
           };
     }
-    case 'invalid':
+    case 'invalid': {
+      const connection = providerConnections.find(
+        (candidate) => candidate.id === binding.declaredConnectionId,
+      );
       return {
         kind: 'invalid',
         declaredConnectionId: binding.declaredConnectionId,
         reason:
-          binding.source === 'explicit'
-            ? `Configured LLM provider connection '${binding.declaredConnectionId}' is unavailable.`
-            : `Default LLM provider connection '${binding.declaredConnectionId}' is unavailable.`,
+          connection?.capabilities.length === 0
+            ? `Provider '${connection.name || connection.id}' has not reported its capabilities.`
+            : binding.source === 'explicit'
+              ? `Configured LLM provider connection '${binding.declaredConnectionId}' is unavailable.`
+              : `Default LLM provider connection '${binding.declaredConnectionId}' is unavailable.`,
       };
+    }
     case 'none':
       return {
         kind: 'none',
@@ -554,12 +561,13 @@ async function resolveManagedModelId(
     modelCatalog?: BedrockModelResolver;
   },
 ): Promise<string> {
-  const preferredModel = firstDefinedString(
-    spec.execution?.modelId,
-    spec.model,
-    getConnectionDefaultModel(options.providerConnection),
-    options.appConfig.defaultModel,
-  );
+  const preferredModel =
+    managedModelPreference(
+      spec.execution?.modelId,
+      spec.model,
+      options.providerConnection.config.defaultModel,
+      options.appConfig.defaultModel,
+    ) ?? '';
   if (options.providerConnection.type === 'bedrock') {
     const region = resolveEffectiveBedrockRegion(
       spec,

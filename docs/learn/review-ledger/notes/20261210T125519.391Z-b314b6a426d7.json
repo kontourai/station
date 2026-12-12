@@ -1,0 +1,9 @@
+{
+  "revision": "fdb9490220ee8e936154f8ef22328425c7c8e149",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"The collapsed tool batch still shows the executable approval once. Its mounted test now supplies the decision the Station publishes and checks that clicking it answers the same pending call.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ToolCallBatch.test.tsx"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"The transient HTTP read still binds the correct OAuth callback before reading the resource. The fixture now checks the definition identity and binding while permitting the launch projection to supply an empty environment.","inputs":["docs/design/mcp-ui-host.md","src-server/services/plugins/__tests__/mcp-service.test.ts"]}
+  ]
+}
