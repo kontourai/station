@@ -307,6 +307,27 @@ follow-up checks placement against the whole alert. Both remote launchers
 closed normally. The Linux desktop and phone first-run cases also passed at
 that revision. The phone used a local model fixture for its streamed reply.
 
+## Discussion links and past answers on December 12, 2026
+
+At `a460062f9f`, the three-computer [guest journey](../../tests/helpers/guest-agent-handoff.ts)
+passed in 4.5 minutes with no retries. The macOS operator, automated Linux
+and Windows guests and local Windows model used the same topology as the
+selected feedback check. Both remote browser launchers closed normally.
+
+| Action | Observation |
+| --- | --- |
+| Copy a discussion after a revision arrives | The other Contributor followed the link, saw Answer 1 and retained keyboard focus on its thread after the text rendered. The link used a publication and an opaque selector. |
+| Reduce that Contributor to Viewer | The open answer and comments disappeared. Reopening the discussion failed. Returning through **Tasks** restored the ordinary Task bookmark. |
+| Confirm **Turn off** in the operator’s model dialog | The personal model and connection stayed in place. The remaining Contributor reloaded and opened **Past answers**. They could read the revision, original answer and thread. Agent requests and editing controls were absent. **Reply** remained editable. |
+| Withdraw the Task | Both browsers cleared the publication. The guest’s unsent text could not keep it open. |
+
+An earlier check at `d5be1bea8d` stopped on a saved change awaiting
+activation (HTTP 202). The corrected check verifies the saved binding and
+the guest’s effective access. At `8aa0f799d5`, the test compared a discussion
+link with a Task bookmark. The passing run checks both destinations separately.
+The local HTTP suite also refused a new request after removal without starting
+model work. Browser visibility alone cannot prove that refusal.
+
 ## Run the local checks
 
 Use the [development setup](../guides/development.md) in a sibling worktree.

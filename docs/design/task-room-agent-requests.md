@@ -19,7 +19,11 @@ choice. **Plan** starts in preview; editing remains an explicit action.
 The [personal host](../../src-server/services/projects/task-room-shared-host.ts)
 binds the preview to the [shared routes](../reference/api.md#shared-task-agent-requests).
 The guest composer offers **Ask agent** only after a successful capability
-check for this publication. An absent or disabled host leaves **Reply** alone.
+check for this publication. With no eligible model, a current reader who has
+published answers available can open **Past answers**. That view omits
+request and editing controls. The host checks the original publication
+and current access on reads, including [discussion links](../guides/deployment-authentication.md).
+An absent or disabled host leaves **Reply** alone.
 The [SDK](../reference/sdk.md#shared-task-agent-request-negotiation) keeps
 the same publication ID on every call.
 

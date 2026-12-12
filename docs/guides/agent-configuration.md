@@ -62,7 +62,9 @@ a different tag. Station checks the installed tags when you save.
 To stop shared requests, choose **Turn off…** and confirm **Turn off**.
 This works even when Ollama is offline. The Agent, its personal model,
 audience and past answers stay in place. Either change invalidates waiting
-requests. Work that has started may continue.
+requests. Work that has started may continue. If the last model goes
+offline or is removed, eligible Contributors can open **Past answers**
+while the preview stays enabled. They can still use **Reply**.
 
 For [API setup](../reference/api.md#create-agent), include these fields
 alongside the Project slug, name and instructions in `prompt`. Substitute
