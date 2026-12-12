@@ -1815,7 +1815,6 @@ function PaletteKeyLegend() {
     <LazyBoundary
       load={loadPaletteKeyLegend}
       componentProps={{}}
-      shareAcrossMounts
       pending={null}
       unavailable={() => null}
     />
