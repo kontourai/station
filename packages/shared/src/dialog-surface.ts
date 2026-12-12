@@ -2,6 +2,7 @@ import {
   captureReturnFocus,
   enterDismissLayer,
   FOCUSABLE_SELECTOR,
+  handleSurfaceKey,
   restoreReturnFocus,
   wrapTabFocus,
 } from '@kontourai/station-shared/return-focus';
@@ -139,9 +140,13 @@ export function createDialogSurface() {
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
-      if (event.key === 'Escape' && layer.isTop()) {
-        event.preventDefault();
-        onClose();
+      if (event.key === 'Escape') {
+        handleSurfaceKey(event, {
+          container: panel,
+          onEscape: onClose,
+          canDismiss: layer.isTop,
+        });
+        return;
       }
       if (event.key !== 'Tab' || containsHigherLayer(document.activeElement))
         return;
