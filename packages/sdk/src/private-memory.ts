@@ -2,6 +2,7 @@ import type {
   MemoryBrief,
   MemoryDecisionRequest,
   MemoryDecisionResult,
+  MemoryDraftRequest,
   MemoryMeasurement,
   MemoryQueue,
   MemoryRecall,
@@ -92,6 +93,11 @@ export function createPrivateMemoryClient(options: ClientOptions) {
     ...(signal ? { signal } : {}),
   });
   return {
+    /** Stage an operator statement for review. Keep requestKey stable until the draft changes. */
+    propose: async (input: MemoryDraftRequest, signal?: AbortSignal) =>
+      read<{ id: string }>(
+        await mutateJson(`${base}/proposals`, 'POST', request(signal), input),
+      ),
     /** Routed changes waiting for a person, and decided ones, with their evidence. */
     queue: async (signal?: AbortSignal) =>
       read<MemoryQueue>(await getJson(`${base}/queue`, request(signal))),

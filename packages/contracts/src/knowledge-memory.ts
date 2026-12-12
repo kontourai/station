@@ -8,6 +8,12 @@
  * host reports them.
  */
 
+/** An explicit statement for review. A correction inherits its subject and topic on the host. */
+export interface MemoryDraftRequest {
+  requestKey: string;
+  draft: { topic: string; value: string } | { replaces: string; value: string };
+}
+
 /** Why a change needs a person. One entry per routing rule that fired. */
 export type MemoryRoutingReason =
   | 'contested-by-accumulation'
@@ -114,6 +120,8 @@ export interface MemoryClaimRef {
 }
 
 export interface MemoryRecallEntry extends MemoryClaimView {
+  /** This host can stage a correction to this current, reviewed claim. */
+  canCorrect?: boolean;
   fileWarnings?: string[];
   review: {
     label: MemoryReviewLabel;
