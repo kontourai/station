@@ -156,5 +156,5 @@ export async function seedConfirmedMemory(
       'human',
     );
   }
-  return { authority, assertCurrent, root, review };
+  return { authority, assertCurrent, root, review, manager };
 }

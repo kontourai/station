@@ -5,6 +5,7 @@
  * and a SIGKILLed child process, so both run the same route setup.
  */
 import { Hono } from 'hono';
+import type { MemoryBrief } from '../knowledge-store/memory-brief-provider.js';
 import { streamPrimaryAgentChat } from '../routes/chat/chat-primary-stream.js';
 import type { ChatTurnDedupStore } from '../routes/chat/chat-turn-dedup.js';
 import type { NativeForegroundRelayCompanion } from '../runtime/conversation/native-foreground-invocation.js';
@@ -98,7 +99,7 @@ export function buildChatHarnessApp(options: {
   dedupStore: ChatTurnDedupStore;
   nativeForeground?: NativeForegroundRelayCompanion;
   /** A private-memory brief reserved for each turn; see `streamPrimaryAgentChat`. */
-  memoryBrief?: { delivered(): void; abandoned(): void };
+  memoryBrief?: MemoryBrief;
   /** The turn's text; default `hello`. */
   input?: string;
 }): Hono {
@@ -123,6 +124,7 @@ export function buildChatHarnessApp(options: {
       restOptions: clientTurnId ? { clientTurnId } : {},
       injectContext: null,
       ragContext: null,
+      contextInjection: {},
       agent: options.agent,
       configurationLease: captureRuntimeConfigurationLease(ctx)!,
       dedupStore: options.dedupStore,
