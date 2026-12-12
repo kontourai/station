@@ -9,6 +9,7 @@ import {
   USAGE_PERIOD_OPTIONS,
   type UsagePeriod,
 } from '../components/usage-stats/period';
+import { readDisplay, saveDisplay } from '../lib/account-display';
 
 const widgets = ['Summary', 'Daily records', 'Comparison'] as const;
 type Widget = (typeof widgets)[number];
@@ -93,19 +94,18 @@ export function LayoutEditor({
   const [error, setError] = useState('');
   const [views, setViews] = useState<View[]>(() => {
     try {
-      const data = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
+      const data = JSON.parse(readDisplay(storageKey) ?? '[]');
       return Array.isArray(data) ? data.filter(valid) : [];
     } catch {
       return [];
     }
   });
   function persist(next: View[]) {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(next));
+    if (saveDisplay(storageKey, next)) {
       setViews(next);
       setError('');
       setName('');
-    } catch {
+    } else {
       setError('Could not save views in this browser.');
     }
   }

@@ -1,24 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
+import { readDisplay, saveDisplay } from '../../lib/account-display';
+import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { getInitials } from '../../utils/layout';
 
 type Identity = { name: string; avatar: string; zone: string };
-const updated = 'station-account-appearance';
-function subscribe(changed: () => void) {
-  window.addEventListener(updated, changed);
-  window.addEventListener('storage', changed);
-  return () => {
-    window.removeEventListener(updated, changed);
-    window.removeEventListener('storage', changed);
-  };
-}
-function read(key: string) {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
 function parse(raw: string | null): Identity {
   if (raw)
     try {
@@ -45,17 +31,13 @@ export function useAccountIdentity() {
     provider,
     user?.alias,
   ]);
-  const raw = useSyncExternalStore(subscribe, () => read(key));
+  const raw = useSyncExternalStore(deviceSettingsStore.subscribe, () =>
+    readDisplay(key),
+  );
   const preferences = parse(raw);
   const name = preferences.name || user?.name || user?.alias || 'Station user';
   function save(value: Identity) {
-    try {
-      localStorage.setItem(key, JSON.stringify(value));
-      window.dispatchEvent(new Event(updated));
-      return true;
-    } catch {
-      return false;
-    }
+    return saveDisplay(key, value);
   }
   return {
     key,
