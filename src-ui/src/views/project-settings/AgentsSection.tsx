@@ -3,6 +3,7 @@ import {
   agentId,
 } from '@kontourai/station-contracts/agent-identity';
 import { useAgentsQuery } from '@kontourai/station-sdk';
+import { Select } from '@kontourai/ui/react';
 import type { Dispatch, SetStateAction } from 'react';
 import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/Checkbox';
@@ -10,6 +11,10 @@ import { AgentIcon } from '../../components/icons/AgentIcon';
 import { PageRow } from '../../components/PageRow';
 import { PageSection } from '../../components/PageSection';
 import { ErrorState, Skeleton } from '../../components/state';
+import {
+  type SetupProject,
+  SharedTaskAgentSetup,
+} from './SharedTaskAgentSetup';
 import type { ProjectForm } from './types';
 import { globalAgentsOnly } from './utils';
 
@@ -17,20 +22,15 @@ export function AgentsSection({
   form,
   setForm,
   projectSlug,
+  setupProject,
 }: {
   form: ProjectForm;
   projectSlug?: string;
+  setupProject?: SetupProject;
   setForm: Dispatch<SetStateAction<ProjectForm | null>>;
 }) {
   const agentsQuery = useAgentsQuery();
-  const { data: fetchedAgents = [] } = agentsQuery as {
-    data?: Array<{
-      slug: AgentId;
-      name: string;
-      icon?: string;
-      project?: string;
-    }>;
-  };
+  const fetchedAgents = agentsQuery.data ?? [];
   // §3.3: the availability filter selects among GLOBAL agents only — a
   // project-owned agent is implicitly available in its own project and
   // never subject to this opt-in filter.
@@ -67,7 +67,7 @@ export function AgentsSection({
       id="section-agents"
       className="project-settings__section"
       title="Agents"
-      description="Choose which agents are offered when a conversation starts in this project."
+      description="Choose which agents are available in this Project."
     >
       {agentsQuery.isLoading ? (
         <Skeleton variant="block" />
@@ -80,12 +80,12 @@ export function AgentsSection({
           }
         />
       ) : null}
+      {setupProject && <SharedTaskAgentSetup project={setupProject} />}
       <PageRow
         title="Default agent"
-        description="Used when you haven’t started a chat in this project yet. Your last choice takes precedence."
+        description="New chats use your last choice, or this agent for your first chat."
       >
-        <select
-          className="editor-select"
+        <Select
           aria-label="Default agent"
           disabled={agentsQuery.isLoading || agentsQuery.isError}
           value={form.defaultAgent ?? ''}
@@ -116,11 +116,11 @@ export function AgentsSection({
                 {form.defaultAgent} (unavailable)
               </option>
             )}
-        </select>
+        </Select>
       </PageRow>
       <span className="editor-hint">
         {allSelected
-          ? 'All agents are available (no filter set).'
+          ? 'All global agents are available.'
           : `${selected.size} agent${selected.size !== 1 ? 's' : ''} selected.`}
       </span>
       {!allSelected && (
@@ -134,7 +134,7 @@ export function AgentsSection({
             )
           }
         >
-          Use all agents
+          Use all global agents
         </Button>
       )}
       <div className="editor__tools-server">
