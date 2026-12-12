@@ -5,7 +5,10 @@ import {
   changeProjectAccess,
   getProjectAccess,
 } from '@kontourai/station-sdk/project-access-client';
-import { shareProjectTask } from '@kontourai/station-sdk/project-shared-tasks';
+import {
+  listProjectSharedTasks,
+  shareProjectTask,
+} from '@kontourai/station-sdk/project-shared-tasks';
 import { expect, type Page } from '@playwright/test';
 import { localLabEnvironment } from '../scripts/lib/local-collaboration-process.mjs';
 import { readE2EOperatorCredential } from './helpers/e2e-operator-credential';
@@ -264,29 +267,10 @@ test.describe
       const messageMarker = 'Can you check the rollout window?';
       let documentMarker =
         'The rollout is scheduled for Friday at 10 am. Please check the time and flag anything we should change.';
-      const enabled = await changeProjectAccess(
-        live.api,
-        shared.slug,
-        { kind: 'enable', localProjectId: shared.id },
-        operatorOptions,
-      );
-      expect(enabled.kind).toBe('enabled');
-      if (enabled.kind !== 'enabled')
-        throw new Error('Sharing was not enabled');
       const otherTitle = 'Published support rotation';
       const unpublishedTitle = 'Private budget draft';
       const other = await createTask(shared.slug, otherTitle);
       await createTask(shared.slug, unpublishedTitle);
-      const second = await shareProjectTask(
-        live.api,
-        shared.slug,
-        {
-          project: enabled.view.scope,
-          task: { id: other.id, createdAt: other.createdAt },
-        },
-        operatorOptions,
-      );
-      expect(second.kind).toBe('shared');
       await operator.goto(
         `${live.ui}/tasks/${encodeURIComponent(sharedTask.id)}`,
       );
@@ -315,10 +299,6 @@ test.describe
       expect(await saved.json()).toMatchObject({
         data: { kind: 'committed', text: documentMarker },
       });
-      await operator.getByText('Share · Private', { exact: true }).click();
-      await operator
-        .getByRole('button', { name: 'Share Task', exact: true })
-        .click();
       const evidenceDir = process.env.STATION_GUEST_ACCEPTANCE_EVIDENCE_DIR;
       const retainCapture = (name: string) => {
         if (!evidenceDir) return;
@@ -356,6 +336,84 @@ test.describe
           data: { values: { theme } },
         });
       };
+      // The first share starts from an ordinary private Task. Activation
+      // alone must leave every Task private, including its existing history.
+      const taskUrl = operator.url();
+      const setup = operator.getByRole('dialog', { name: 'Task sharing' });
+      const enable = setup.getByRole('button', {
+        name: 'Enable Project sharing',
+      });
+      for (const theme of ['light', 'dark'] as const) {
+        await setOperatorTheme(operator, theme);
+        await operator.goto(taskUrl);
+        await expect(operator.locator('html')).toHaveAttribute(
+          'data-theme',
+          theme,
+        );
+        await operator
+          .getByRole('button', { name: 'Share', exact: true })
+          .click();
+        await expect(setup.getByText(/This Task stays private/)).toBeVisible();
+        await expect(
+          setup.getByRole('button', { name: 'Share Task' }),
+        ).toHaveCount(0);
+        for (const width of [390, 1440]) {
+          await operator.setViewportSize({ width, height: 900 });
+          await expect(enable).toBeInViewport();
+          await enable.focus();
+          await expect(enable).toBeFocused();
+          expect(
+            await setup.evaluate((node) => node.scrollWidth - node.clientWidth),
+          ).toBeLessThanOrEqual(1);
+          if (width === 390)
+            expect((await enable.boundingBox())?.height).toBeGreaterThanOrEqual(
+              44,
+            );
+          await capture(`first-share-${width}-${theme}.png`, operator);
+        }
+      }
+      await enable.press('Enter');
+      await expect(
+        setup.getByText('Not shared with Project viewers', { exact: true }),
+      ).toBeVisible();
+      await expect(
+        setup.getByText(/all past and future messages from people/),
+      ).toBeVisible();
+      await expect(
+        setup.getByRole('button', { name: 'Invite a teammate' }),
+      ).toHaveCount(0);
+      expect(
+        await listProjectSharedTasks(live.api, shared.slug, operatorOptions),
+      ).toEqual([]);
+      const enabled = await getProjectAccess(
+        live.api,
+        shared.slug,
+        operatorOptions,
+      );
+      expect(enabled.scope.localProjectId).toBe(shared.id);
+      expect(enabled.invitations).toHaveLength(0);
+      await setup
+        .getByRole('button', { name: 'Share Task', exact: true })
+        .click();
+      await expect(
+        setup.getByRole('button', { name: 'Invite a teammate' }),
+      ).toBeVisible();
+      expect(
+        (
+          await listProjectSharedTasks(live.api, shared.slug, operatorOptions)
+        ).map(({ task }) => task.id),
+      ).toEqual([sharedTask.id]);
+      // Publish a second Task as a fixture for the invitation audience review.
+      const second = await shareProjectTask(
+        live.api,
+        shared.slug,
+        {
+          project: enabled.scope,
+          task: { id: other.id, createdAt: other.createdAt },
+        },
+        operatorOptions,
+      );
+      expect(second.kind).toBe('shared');
       const inviteDialog = operator.getByRole('dialog', {
         name: 'Review the launch checklist',
       });
@@ -374,7 +432,10 @@ test.describe
           origin: live.ui,
         });
       await operator
-        .getByRole('button', { name: 'Copy member link', exact: true })
+        .getByRole('button', {
+          name: 'Copy link for this computer',
+          exact: true,
+        })
         .click();
       await expect(
         operator.getByText('Member link copied.', { exact: true }),
@@ -391,7 +452,7 @@ test.describe
         await operator.setViewportSize({ width, height: 900 });
         const buttons = sharing.getByRole('button');
         await expect(
-          sharing.getByRole('button', { name: 'Copy member link' }),
+          sharing.getByRole('button', { name: 'Copy link for this computer' }),
         ).toBeInViewport();
         for (const button of await buttons.all()) {
           const box = await button.boundingBox();
@@ -672,14 +733,16 @@ test.describe
           }
         }
         await devices.close();
-        await checkAccess.click();
-        await expect(replyBox).toBeEditable();
+        // The guest should be able to wait on the invitation destination.
+        // No reload, manual permission refresh or second invitation.
+        await expect(replyBox).toBeEditable({ timeout: 15_000 });
+        await expect(guest.getByText('Commenter · Can reply')).toBeVisible();
         const invitation = await changeProjectAccess(
           live.api,
           shared.slug,
           {
             kind: 'invite',
-            scope: enabled.view.scope,
+            scope: enabled.scope,
             email: null,
             role: 'viewer',
             expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),

@@ -234,7 +234,8 @@ test.each(['project-a', 'alpha'])(
       await screen.findByRole('textbox', { name: 'Reply to this Task' }),
     ).toBeTruthy();
     expect(screen.queryByText('Still read-only')).toBeNull();
-    expect(accessReads).toEqual(['viewer', 'commenter']);
+    expect(await screen.findByText('Commenter · Can reply')).toBeTruthy();
+    expect(accessReads).toEqual(['viewer', 'commenter', 'commenter']);
   },
 );
 

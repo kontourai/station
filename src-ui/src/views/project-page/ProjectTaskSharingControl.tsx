@@ -8,7 +8,10 @@ import {
   StationHttpError,
   StationRequestAuthorityError,
 } from '@kontourai/station-sdk/client';
-import { useProjectAccess } from '@kontourai/station-sdk/project-access';
+import {
+  useProjectAccess,
+  useProjectSharingEnablement,
+} from '@kontourai/station-sdk/project-access';
 import {
   getProjectSharedTaskPublication,
   shareProjectTask,
@@ -19,13 +22,16 @@ import { type ReactNode, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { CopyGlyph, PeopleGlyph } from '../../components/icons/Glyph';
-import { ErrorState } from '../../components/state';
+import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { isLoopbackOrigin } from '../../lib/accountSharingOrigin';
 import { copyToClipboard } from '../../lib/clipboard';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { userFacingErrorMessage } from '../../utils/errorText';
-import { AccessSection } from '../project-settings/AccessSection';
+import {
+  AccessSection,
+  SharingAddressAction,
+} from '../project-settings/AccessSection';
 
 export function ProjectTaskSharingControl({
   slug,
@@ -138,6 +144,16 @@ function ProjectTaskSharingControlInner({
     query.error instanceof StationRequestAuthorityError ||
     (query.error instanceof StationHttpError &&
       [401, 403, 404].includes(query.error.status));
+  // A missing publication alone says nothing about Project access. Ask only
+  // about the caller here. Opening Share separately verifies the Project.
+  const checkSetup = Boolean(
+    compact &&
+      authority &&
+      projectId &&
+      query.error instanceof StationHttpError &&
+      query.error.status === 404,
+  );
+  const setup = useProjectSharingEnablement(slug, authority, checkSetup);
   function surface(trigger: string, body: ReactNode) {
     if (!compact) return body;
     return (
@@ -164,6 +180,26 @@ function ProjectTaskSharingControlInner({
       </>
     );
   }
+  if (
+    checkSetup &&
+    authority?.isCurrent() &&
+    projectId &&
+    setup.isSuccess &&
+    (setup.data.enable === 'direct' || setup.data.enable === 'operator-passkey')
+  ) {
+    return surface(
+      'Share',
+      <div className="task-sharing">
+        <AccessSection
+          slug={slug}
+          projectId={projectId}
+          onSharingEnabled={query.refetch}
+        />
+      </div>,
+    );
+  }
+  if (compact && reviewing && query.isPending)
+    return surface('Share', <SkeletonBlock label="Checking Task sharing" />);
   if (authority && projectId && query.isError && !readDenied) {
     const failure = (
       <ErrorState
@@ -348,6 +384,7 @@ function MemberLink({
     share: shareId,
   }).toString();
   const href = url.href;
+  const local = isLoopbackOrigin(url.origin);
   return (
     <div className="task-sharing__member-link">
       <Button
@@ -357,14 +394,16 @@ function MemberLink({
           if (authority.isCurrent()) setCopied({ href, ok });
         }}
       >
-        <CopyGlyph /> Copy member link
+        <CopyGlyph />{' '}
+        {local ? 'Copy link for this computer' : 'Copy member link'}
       </Button>
       <p>
         For existing members only.{' '}
-        {isLoopbackOrigin(url.origin)
+        {local
           ? 'This address works only on this computer.'
           : 'Grants no new access.'}
       </p>
+      {local && <SharingAddressAction />}
       {copied?.href === href &&
         (copied.ok ? (
           <p role="status">Member link copied.</p>

@@ -397,7 +397,7 @@ test('only this account’s admin role on this exact Project opens the independe
   const client = new QueryClient();
   const administration = vi.fn();
   let role = 'commenter';
-  let actor = principalB;
+  let actor = principalA;
   let slug = project.slug;
   vi.stubGlobal('fetch', async (input: string) => {
     const path = new URL(input).pathname;
@@ -436,9 +436,11 @@ test('only this account’s admin role on this exact Project opens the independe
   );
   await screen.findByText('Commenter');
   const refresh = screen.getByRole('button', { name: 'Refresh Project' });
+  actor = principalB;
   role = 'admin';
   fireEvent.click(refresh);
-  await waitFor(() => expect(screen.getAllByText('Admin')).toHaveLength(2));
+  await screen.findByText('Access unavailable');
+  expect(screen.queryByText('Admin')).toBeNull();
   expect(administration).not.toHaveBeenCalled();
   actor = principalA;
   role = 'commenter';
@@ -446,9 +448,11 @@ test('only this account’s admin role on this exact Project opens the independe
   await screen.findByText('Commenter');
   expect(administration).not.toHaveBeenCalled();
   slug = 'another';
+  actor = principalB;
   role = 'admin';
   fireEvent.click(refresh);
-  await waitFor(() => expect(screen.getAllByText('Admin')).toHaveLength(2));
+  await screen.findByText('Access unavailable');
+  expect(screen.queryByText('Admin')).toBeNull();
   expect(administration).not.toHaveBeenCalled();
   slug = project.slug;
   fireEvent.click(refresh);

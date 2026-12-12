@@ -6,16 +6,20 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-const { getPublication, share, unshare, access, copy } = vi.hoisted(() => ({
-  access: vi.fn(),
-  copy: vi.fn(),
-  getPublication: vi.fn(),
-  share: vi.fn(),
-  unshare: vi.fn(),
-}));
+const { getPublication, share, unshare, access, enablement, copy } = vi.hoisted(
+  () => ({
+    access: vi.fn(),
+    enablement: vi.fn(),
+    copy: vi.fn(),
+    getPublication: vi.fn(),
+    share: vi.fn(),
+    unshare: vi.fn(),
+  }),
+);
 vi.mock('@kontourai/station-sdk/project-access', async (actual) => ({
   ...(await actual<typeof import('@kontourai/station-sdk/project-access')>()),
   useProjectAccess: access,
+  useProjectSharingEnablement: enablement,
 }));
 vi.mock('../../../lib/clipboard', () => ({ copyToClipboard: copy }));
 const authorityState = vi.hoisted(() => ({ current: undefined as unknown }));
@@ -57,6 +61,9 @@ describe('ProjectTaskSharingControl', () => {
   beforeEach(() => {
     getPublication.mockReset();
     access.mockReset();
+    enablement
+      .mockReset()
+      .mockReturnValue({ isSuccess: true, data: { enable: 'unavailable' } });
     copy.mockReset();
     share.mockReset();
     unshare.mockReset();
@@ -113,7 +120,7 @@ describe('ProjectTaskSharingControl', () => {
     expect(screen.queryByRole('button', { name: /Share|Revoke/ })).toBeNull();
   });
 
-  test('the room Share control stays disabled with a reason when sharing is off', async () => {
+  test('an opaque 404 with no operator enablement keeps Share disabled', async () => {
     getPublication.mockRejectedValue(new StationHttpError(404, 'not found'));
     render(
       <ProjectTaskSharingControl
@@ -134,8 +141,65 @@ describe('ProjectTaskSharingControl', () => {
     const control = screen.getByRole('button', { name: 'Share' });
     expect(control.hasAttribute('disabled')).toBe(true);
     fireEvent.click(control);
+    expect(enablement).toHaveBeenCalledWith('example', authority, true);
+    expect(access).not.toHaveBeenCalled();
     expect(screen.queryByText('Not shared with Project viewers')).toBeNull();
     expect(share).not.toHaveBeenCalled();
+  });
+
+  test('an operator can enable the Project from a private Task without publishing it', async () => {
+    getPublication
+      .mockRejectedValueOnce(new StationHttpError(404, 'not found'))
+      .mockResolvedValue(unshared);
+    enablement.mockReturnValue({ isSuccess: true, data: { enable: 'direct' } });
+    const change = vi
+      .fn()
+      .mockResolvedValue({ kind: 'enabled', view: { scope: project } });
+    access.mockReturnValue({
+      query: {
+        isError: true,
+        error: new StationHttpError(403, 'forbidden', {
+          code: 'project_access_forbidden',
+          details: { sharing: 'off', canEnable: true },
+        }),
+      },
+      mutation: { isPending: false },
+      change,
+    });
+    render(
+      <ProjectTaskSharingControl
+        compact
+        slug="example"
+        projectId="project-1"
+        task={task}
+      />,
+      { wrapper: wrapper() },
+    );
+    const trigger = await waitFor(() => {
+      const button = screen.getByRole('button', { name: 'Share' });
+      expect(button.hasAttribute('disabled')).toBe(false);
+      return button;
+    });
+    expect(access).not.toHaveBeenCalled();
+    fireEvent.click(trigger);
+    expect(await screen.findByText(/This Task stays private/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Share Task' })).toBeNull();
+    expect(change).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Enable Project sharing' }),
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Share Task' }),
+    ).toBeTruthy();
+    expect(change).toHaveBeenCalledWith({
+      kind: 'enable',
+      localProjectId: 'project-1',
+    });
+    expect(getPublication).toHaveBeenCalledTimes(2);
+    expect(share).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole('button', { name: 'Create invitation' }),
+    ).toBeNull();
   });
 
   test.each([false, true])(

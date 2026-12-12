@@ -39,6 +39,7 @@ export function AccessPanelView({
   writeDisabledReason,
   expectedActor,
   stationActions,
+  addressAction,
   invitationShareId,
 }: {
   view: ProjectAccessAdministrationView;
@@ -48,6 +49,7 @@ export function AccessPanelView({
   /** Captured with the rendered action or confirmation; never replaced by a refresh. */
   expectedActor?: string;
   stationActions?: ReactNode;
+  addressAction?: ReactNode;
   invitationShareId?: string;
 }) {
   const [notice, setNotice] = useState<string>();
@@ -201,6 +203,7 @@ export function AccessPanelView({
       {(!invitationShareId || !link) && (
         <InviteFlow
           fromTask={!!invitationShareId}
+          addressAction={addressAction}
           {...(view.invitationOrigin
             ? { invitationOrigin: view.invitationOrigin }
             : {})}

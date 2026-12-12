@@ -1,6 +1,6 @@
 import type { ProjectMemberRole } from '@kontourai/station-contracts/project-membership';
 import { Popover } from '@kontourai/ui/react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { isLoopbackOrigin } from '../../lib/accountSharingOrigin';
 import { copyToClipboard } from '../../lib/clipboard';
@@ -35,8 +35,10 @@ export function invitationLink(
 
 function InvitationAddress({
   invitationOrigin,
+  addressAction,
 }: {
   invitationOrigin?: string;
+  addressAction?: ReactNode;
 }) {
   return (
     <div className="invite-flow__address">
@@ -49,6 +51,7 @@ function InvitationAddress({
               ? 'This address only works on this computer. For remote guests, change the sign-in address.'
               : 'Recipients must be able to reach this address. Creating a link does not make this Station public.'}
           </p>
+          {isLoopbackOrigin(invitationOrigin) && addressAction}
         </>
       ) : (
         <p>Configure account sign-in on this Station before creating a link.</p>
@@ -60,6 +63,7 @@ function InvitationAddress({
 export function InviteFlow({
   invitationOrigin,
   fromTask = false,
+  addressAction,
   busy,
   writeDisabledReason,
   canGrant,
@@ -67,6 +71,7 @@ export function InviteFlow({
 }: {
   invitationOrigin?: string;
   fromTask?: boolean;
+  addressAction?: ReactNode;
   busy: boolean;
   /** Disables every control and is each control's title. */
   writeDisabledReason?: string;
@@ -87,7 +92,10 @@ export function InviteFlow({
 
   const linkSettings = (
     <>
-      <InvitationAddress invitationOrigin={invitationOrigin} />
+      <InvitationAddress
+        invitationOrigin={invitationOrigin}
+        addressAction={addressAction}
+      />
       <Checkbox
         checked={restrictEmail}
         disabled={unavailable}
