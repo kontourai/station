@@ -1,0 +1,11 @@
+{
+  "revision": "d90aea931df2a27f943766d24c75acd64ae9c03e",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Traced both Device and Station consent controls through StationAccessChoices and the dialog. The captured sender gates task setup. Verified the shared field error for a long suggested Fleet name, correction before submission, and the independent Device-only path.","inputs":["docs/guides/connections.md","src-ui/src/__tests__/ConnectStationDialog.test.tsx","src-ui/src/views/connections-hub/ConnectStationDialog.tsx","src-ui/src/views/connections-hub/StationAccessChoices.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The extracted choices still keep opening a Station separate from connecting it for tasks. Only current operator access enables a peer request. Checked same-Station, Device-only and task-only dialog cases.","inputs":["docs/guides/machine-relationships.md","src-ui/src/__tests__/ConnectStationDialog.test.tsx","src-ui/src/views/connections-hub/ConnectStationDialog.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"The extracted access choices keep the Connect handoff, Device consent, approval and retained enrollment behavior. The shared error component explains an overlong name before any submission.","inputs":["docs/reference/connect.md","src-ui/src/__tests__/ConnectStationDialog.test.tsx","src-ui/src/views/connections-hub/ConnectStationDialog.tsx"]}
+  ]
+}

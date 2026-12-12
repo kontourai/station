@@ -48,7 +48,10 @@ export function CommandPaletteEntry() {
         <>
           <span className="app-toolbar__palette-entry-label">{LABEL}</span>
           {chord && (
-            <kbd className="app-toolbar__palette-entry-chord">{chord}</kbd>
+            <>
+              {' '}
+              <kbd className="app-toolbar__palette-entry-chord">{chord}</kbd>
+            </>
           )}
         </>
       )}

@@ -59,7 +59,7 @@ function sectionDescription(
     case 'people':
       return 'A person’s role caps what their devices can do.';
     case 'stations':
-      return 'A separate consent from opening a Station.';
+      return 'Connect another Station to run tasks.';
     case 'saved':
       return `${counts.saved} saved on this device.`;
     default:
@@ -106,7 +106,11 @@ export function StationOverview({
       <PendingAccessRequests />
       {flags.has(STATION_FLEET_PREVIEW) ? (
         <PageGroupList>
-          <PageRow label={STATION_FLEET_LABEL} to={STATION_FLEET_PATH} />
+          <PageRow
+            label={STATION_FLEET_LABEL}
+            description="Check connections, task access and activity."
+            to={STATION_FLEET_PATH}
+          />
         </PageGroupList>
       ) : null}
       {phone ? (

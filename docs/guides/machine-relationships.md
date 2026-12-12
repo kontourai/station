@@ -16,6 +16,38 @@ For the topology vocabulary that keeps a physical machine, Station instance,
 Device, Project binding, room authority, and execution offer separate, see
 [Station topology](../design/station-topology.md).
 
+## Who can open, connect and run work
+
+If you open **Laptop** and **Studio** on your phone, each Station decides
+what you can see there. If you ask **Laptop** to send work to **Studio**,
+Studio receives requests from Laptop even after you close the phone app.
+Approval runs in one direction. A return connection needs its own approval.
+
+| Action | Who grants it | Where Station checks it and how to end it |
+| --- | --- | --- |
+| Open another Station | That Station approves the Device and its permissions. | The destination checks the credential, current scopes and any person or account restrictions. Forgetting the saved address affects this Device. Revoke the Device at the destination to end its access. |
+| Decide pending requests | The operator can promote an existing Device with `access:approve`. Host sessions and qualifying owner Devices have their own pairing rules. | The pairing service checks each action and any restrictions on the requested grant. Approval rights alone cannot invite another Device or manage existing Devices. Remove the permission to stop future decisions. |
+| Manage Devices | The operator grants or removes `access:devices`. The host browser and owner Devices can manage ordinary Devices within their limits. | The Station checks the type of credential, the permitted operation and the person's current group. Managing Devices does not grant the right to promote another administrator. |
+| Connect for tasks | The sending Station's operator starts enrollment. The receiving Station approves the request. | The sender keeps the outbound credential. The receiver enforces its grant. Removing the saved destination stops the sender using that entry. Revoke the delegation on the receiver to end access there. Neither action confirms cancellation of running work. |
+| Use shared Project resources | The Project owner or an authorized administrator grants a role. The receiving owner separately offers resources for portable execution. | The Project home checks current membership. The runner checks the Project identity, local binding, offer and Agent on the portable path. Remove membership to end participation or withdraw the offer to stop new use of that capacity. |
+| Approve a tool | The receiving Station applies the Agent's tool rules and local policy. | Each Station reviews its own tool installation. The same Agent can run on both after local review. Replacing a reviewed tool requires review again. Choosing **Allow once** applies to that request. |
+| Read conversation history | The Station holding the history checks the caller and the conversation's ownership or sharing rules. | A personal home has its own sharing rules. A second address does not prove two people are the same. See the [cross-route decision](../design/principals.md#cross-route-conversation-access-546-owner-decision) for the planned explicit link. |
+| Use a shared model | The provider contributes a model and grants `inference:invoke`. | The provider checks the inference grant. Withdraw the contribution or revoke the grant to stop new requests. The requesting Station keeps control of files and tools. |
+
+**Why can I see a Station but not connect it for tasks?** A local launch
+link or desktop sign-in issues a Device session. Even if it can list saved
+connections through `access:manage`, the current sender requires an operator
+credential to enroll a destination. A Station group of **Admin**, Project
+ownership and permission to approve pending requests each cover different
+actions. None turns a Device into that credential.
+
+When investigating a refusal, check the selected Station and signed-in person
+first. Then check the requested action in **Devices with access**, any group
+limit under **People**, and the Project role and receiving Station's offer.
+A reachable address, spare disk space and an idle Agent say nothing about
+permission. When a transfer has an unknown outcome, check the original
+attempt before starting another copy.
+
 ## Device access and remote work
 
 **Connect another Station** identifies one destination, then lets you request
@@ -31,6 +63,24 @@ You go work *on* this Station from that device: full interactivity, limited
 to the access you grant. Station never stores the other device's private
 key material. Revocation prevents future credential use; it does not undo
 already-completed effects or prove an active remote job was cancelled.
+
+To send work, open **Manage Station → Other Stations → Connect for tasks**.
+The **Station Fleet** preview offers the same action under **Stations (Execution
+hosts)**. The dialog selects sending work from the current Station and leaves
+device access unchecked. Confirm the destination and ask its owner to approve.
+Choose **Open another Station** to see **Stations you can open** and switch from this device.
+
+**Task access granted** describes the saved permission. Reachability is a
+separate check. A reachable Station can still be read-only, and the destination
+checks the Project folder and Agent when you delegate. In Fleet, expand
+**Connection details** on a paired Station to see its saved address and what
+to check if it is offline or a different Station answers.
+
+**Disk space available** shows the space the current Station can use on the
+drive that stores its settings and history. Project folders can live on
+different drives. Only the owner sees this reading. A missing reading appears
+as **Not reported**. Task permissions alone do not share another Station’s
+storage or change where tasks run.
 
 **Add a remote computer** — this Station reaches another Station and can
 **delegate execution** there. Enrolled peers use a scoped outbound credential;

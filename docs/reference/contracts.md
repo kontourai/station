@@ -2608,7 +2608,9 @@ does not confirm gateway acceptance or delivery to a phone. See
 `HostResourceSnapshot` describes point-in-time host memory and the answering
 Station process's PID, uptime, RSS and JavaScript heap. The resource-posture API
 adds it optionally; its observation timestamp is independent of the cached CPU
-sample. It is display-only and carries no execution or admission authority.
+sample. The optional `storage` field reports total and available bytes on
+the Station home volume for the personal operator in Station Fleet. Absence
+means unknown. These readings are display-only and carry no execution authority.
 
 `WorkloadBudgetStatus` (also `system-status`) is the `GET /api/system/workload`
 read: enforcement state and reason, host memory, effective limits, each memory
