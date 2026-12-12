@@ -547,6 +547,7 @@ import { createConsentNativeRoutes } from '../../routes/consent/consent-native-r
 import { createHomeAuthorityRoutes } from '../../routes/environments/home-authority-routes.js';
 import { createPeerChatRoutes } from '../../routes/environments/peer-chat-routes.js';
 import { createPeerCredentialRoutes } from '../../routes/environments/peer-credential-routes.js';
+import { createPeerReadinessRoutes } from '../../routes/environments/peer-readiness-routes.js';
 import {
   createDiffCommentRoutes,
   createDiffCommentsAggregateRoutes,
@@ -4154,12 +4155,8 @@ export function configureRuntimeRoutes(
     },
     readDownloadPolicy: async () =>
       (await context.configLoader.loadAppConfig()).serverUpdateDownloadPolicy,
-    // Every session's active-turn state, ephemeral ones included: what the
-    // restart would stop, not what any reader may list.
-    listRunningTurns: async () =>
-      context.orchestrationService
-        .listActiveTurnThreadIds()
-        .map((sessionId) => ({ sessionId })),
+    reserveIdleRestart: async () =>
+      context.orchestrationService.reserveIdleRestart(),
     subscribe: (listener) => context.eventBus.subscribe(listener),
     publish: (state) =>
       context.eventBus.emit(SERVER_EVENTS.SERVER_UPDATE_CHANGED, state),
@@ -13078,6 +13075,15 @@ export function configureRuntimeRoutes(
       undefined,
       runtimeRemoteStationReadAuthority(context.environmentSecurityService),
     ),
+  );
+  context.app.route(
+    '/api/environments/peers',
+    createPeerReadinessRoutes({
+      store: peerCredentialStore,
+      readiness: peerReadiness,
+      current: isRequestPrincipalCurrent,
+      preview: context.featurePreviews.stationFleet,
+    }),
   );
   // station#1123 slice 2: outbound peer-credential admin routes. Gated to
   // access:manage in pairing-route-scopes.ts (see that module and

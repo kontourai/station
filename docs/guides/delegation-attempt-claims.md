@@ -83,6 +83,14 @@ preview-managed request. Personal Stations advertise turn-specific results.
 An ordinary Task read can show a later turn. A
 recovered result watch stays open until it has the original accepted turn.
 
+Station checks up to four runners concurrently for missing replies and up
+to four for child results. Each group allows one outstanding read per runner.
+A slow runner can delay its own backlog while the other runners make progress.
+Due local start deadlines take the next free result slot. Neither check sends
+the Task again or moves it to a different runner. See the
+[recovery tests](../../src-server/services/orchestration/__tests__/peer-delegation-recovery.test.ts)
+and [delivery tests](../../src-server/routes/orchestration/__tests__/delegation-result-delivery.integration.test.ts).
+
 ### See remote work on the Task
 
 With Remote delegation recovery enabled, open the calling Task's **Overview**

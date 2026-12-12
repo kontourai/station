@@ -3105,9 +3105,18 @@ A server the launcher runs uses these requests itself:
   The state's `applyWhenIdle.waitingForTurns` shows how many running turns
   the last check found, so a turn that never ends (a stray open turn
   boundary keeps a session active) is visible as a wait that does not
-  finish; cancel, or restart now. A turn that starts in the moment between
-  that check and the launcher stopping the server is interrupted; nothing
-  holds new turns back while the restart is requested.
+  finish. Starting a session, sending a turn, recovering a dispatch or
+  waiting for background engine work can also delay the update while the
+  count is zero. Once idle, Station pauses new starts and sends before it
+  asks the launcher to restart. Retry them after reconnecting. An explicit
+  **Restart** can still interrupt work.
+
+  A launcher refusal releases the pause. If the launcher never answers,
+  Station keeps new work paused. Check `station service status` and the
+  service logs on the host. After correcting the problem, stop and start
+  the same service with `station service stop` and `station service start`.
+  Use the same `--base` and `--instance` for all three commands. Check
+  status again before retrying the update. Leave the runtime files in place.
 
 The client API:
 - `GET /api/system/core-update/state` returns the state. Every change is also
