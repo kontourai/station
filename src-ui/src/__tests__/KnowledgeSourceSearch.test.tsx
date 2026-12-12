@@ -137,6 +137,78 @@ test('search clears evidence on a changed query, source, or authority and never 
   expect(screen.queryByRole('searchbox')).toBeNull();
 });
 
+test('saving from Agent index reads the new note through Text before an index rebuild', async () => {
+  const authority = { apiBase: 'http://station.test', authorityKey: 'owner' };
+  state.roots.mockReturnValue({ data: [root] });
+  state.save.mockResolvedValueOnce({ id: hit.recordId, title: hit.title });
+  state.search.mockResolvedValueOnce({
+    index: { mode: 'indexed', emptyIndex: true },
+    results: [],
+  });
+  const client = new QueryClient();
+  const panel = (indexReady: boolean) => (
+    <QueryClientProvider client={client}>
+      <KnowledgeSearchPanel indexReady={indexReady} authority={authority} />
+    </QueryClientProvider>
+  );
+  const view = render(panel(true));
+  fireEvent.change(screen.getByLabelText('Search method'), {
+    target: { value: 'indexed' },
+  });
+  const search = screen.getByRole('searchbox');
+  fireEvent.change(search, { target: { value: 'original' } });
+  fireEvent.keyDown(search, { key: 'Enter' });
+  await screen.findByText('Nothing indexed yet.');
+  fireEvent.click(screen.getByRole('button', { name: 'Add note' }));
+  expect(screen.getByLabelText('Knowledge source')).toHaveProperty(
+    'disabled',
+    true,
+  );
+  expect(screen.getByRole('button', { name: 'Refresh' })).toHaveProperty(
+    'disabled',
+    true,
+  );
+  fireEvent.change(screen.getByLabelText('Title'), {
+    target: { value: hit.title },
+  });
+  fireEvent.change(screen.getByLabelText('Note'), {
+    target: { value: hit.excerpt },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
+  await screen.findByText(hit.title);
+  expect(screen.getByLabelText('Search method')).toHaveProperty(
+    'value',
+    'local',
+  );
+  expect(screen.getByRole('searchbox')).toHaveProperty('value', hit.recordId);
+  expect(screen.queryByText('Nothing indexed yet.')).toBeNull();
+  expect(screen.getByLabelText('Knowledge source')).toHaveProperty(
+    'disabled',
+    false,
+  );
+  expect(screen.getByRole('button', { name: 'Refresh' })).toHaveProperty(
+    'disabled',
+    false,
+  );
+  expect(state.search).toHaveBeenCalledTimes(2);
+  expect(state.search).toHaveBeenLastCalledWith(
+    authority.apiBase,
+    {
+      query: hit.recordId,
+      rootIds: [root.id],
+      localRegistrationId: root.registrationId,
+      topK: 5,
+    },
+    { requestScope: authority },
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Add note' }));
+  fireEvent.change(screen.getByLabelText('Title'), {
+    target: { value: 'Unsaved draft' },
+  });
+  view.rerender(panel(false));
+  expect(screen.getByDisplayValue('Unsaved draft')).toBeTruthy();
+});
+
 test('the source picker pins the selected registration, clears evidence on removal and copies a resolvable citation', async () => {
   const authority = { apiBase: 'http://station.test', authorityKey: 'owner' };
   const project = {
@@ -186,6 +258,7 @@ test('the source picker pins the selected registration, clears evidence on remov
   fireEvent.change(screen.getByLabelText('Search method'), {
     target: { value: 'indexed' },
   });
+  expect(screen.queryByRole('button', { name: 'Add note' })).toBeNull();
   const search = screen.getByRole('searchbox');
   state.search
     .mockRejectedValueOnce(new Error('offline'))
@@ -244,6 +317,7 @@ test('a Markdown folder searches current files even with an index, keeping parti
     </QueryClientProvider>,
   );
   expect(screen.queryByLabelText('Search method')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Add note' })).toBeNull();
   const search = screen.getByRole('searchbox');
   fireEvent.change(search, { target: { value: 'original' } });
   fireEvent.keyDown(search, { key: 'Enter' });

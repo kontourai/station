@@ -46,6 +46,15 @@ test('source results and Standing Agent notes fit narrow panes with keyboard and
               storeRoot: '/atlas',
               createdAt: '2026-01-01T00:00:00Z',
             },
+            {
+              id: 'root:personal',
+              scope: { kind: 'personal' },
+              registrationId: 'personal-revision',
+              displayName: 'Personal',
+              adapterId: 'kit-default-store',
+              storeRoot: '/notes',
+              createdAt: '2026-01-01T00:00:00Z',
+            },
           ],
         },
       }),
@@ -69,6 +78,22 @@ test('source results and Standing Agent notes fit narrow panes with keyboard and
     await page.evaluate(() => (window as unknown as { mount(): void }).mount());
     const add = page.getByRole('button', { name: 'Add note' });
     const search = page.getByRole('searchbox');
+    const personalAdd = page
+      .getByRole('search', { name: 'Search this source' })
+      .getByRole('button', { name: 'Add note' });
+    await page.getByLabel('Search method').selectOption('indexed');
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await personalAdd.click({ trial: true });
+      const action = (await personalAdd.boundingBox())!;
+      expect(action.y).toBe((await search.boundingBox())!.y);
+      expect(action.height).toBeGreaterThanOrEqual(44);
+      expect(action.x + action.width).toBeLessThanOrEqual(width);
+    }
+    await page.getByLabel('Knowledge source').selectOption({
+      label: 'atlas · Release notes and rollout checklists',
+    });
+    await personalAdd.waitFor({ state: 'hidden' });
     await search.fill('atlas-1187');
     await search.press('Enter');
     await page.getByText('Deployment checklist').click();
@@ -103,14 +128,12 @@ test('source results and Standing Agent notes fit narrow panes with keyboard and
         ).toBeLessThan(2);
         const method = (await page.getByLabel('Search method').boundingBox())!;
         const input = (await search.boundingBox())!;
-        expect(method.y).toBe(input.y);
-        expect((await page.locator('summary').boundingBox())!.x).toBe(
-          (await page.getByLabel('Knowledge source').boundingBox())!.x,
-        );
-        if (width === 1440)
-          expect(
-            (await page.getByLabel('Knowledge source').boundingBox())!.y,
-          ).toBe(input.y);
+        const source = (await page
+          .getByLabel('Knowledge source')
+          .boundingBox())!;
+        expect(method.y).toBe(source.y);
+        expect((await page.locator('summary').boundingBox())!.x).toBe(source.x);
+        if (width === 1440) expect(source.y).toBe(input.y);
         for (const item of [
           add,
           note,
