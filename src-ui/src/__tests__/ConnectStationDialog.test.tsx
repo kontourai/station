@@ -24,6 +24,7 @@ import {
   act,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
   within,
@@ -48,6 +49,8 @@ const wire = vi.hoisted(() => ({
   commit: vi.fn(),
   reconcile: vi.fn(),
   stale: false,
+  authorityKey: 'controller-authority',
+  draftRecoveryKey: undefined as string | undefined,
   unbound: false,
   useConnections: vi.fn(),
   actualUseConnections: null as
@@ -82,14 +85,16 @@ vi.mock('../../../packages/sdk/src/client/peer-enrollments', () => ({
   cancelPeerEnrollment: wire.cancel,
 }));
 vi.mock('../contexts/ApiBaseContext', () => ({
-  useHostRequestAuthorityScope: () =>
-    wire.unbound
-      ? undefined
-      : {
-          apiBase: 'https://controller.test',
-          authorityKey: 'controller-authority',
-          isCurrent: () => !wire.stale,
-        },
+  useHostRequestAuthorityScope: () => {
+    if (wire.unbound) return undefined;
+    const { authorityKey, draftRecoveryKey } = wire;
+    return {
+      apiBase: 'https://controller.test',
+      authorityKey,
+      draftRecoveryKey,
+      isCurrent: () => !wire.stale && wire.authorityKey === authorityKey,
+    };
+  },
 }));
 vi.mock('../platform/PlatformProfileContext', () => ({
   usePlatformProfile: () => ({ isTauri: false }),
@@ -179,6 +184,14 @@ const pending: PeerEnrollment = {
   expiresAt: Date.now() + 60_000,
 };
 
+function mockPendingRequest(request: PeerEnrollment = pending) {
+  wire.start.mockImplementation(async (_base, input: PeerEnrollmentInput) => ({
+    ...request,
+    id: input.id,
+  }));
+  wire.get.mockImplementation(async (_base, id) => ({ ...request, id }));
+}
+
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((fulfill) => {
@@ -236,6 +249,8 @@ describe('Connect Station grant composition', () => {
       .mockReset()
       .mockResolvedValue({ grant: { kind: 'operator' } });
     wire.stale = false;
+    wire.authorityKey = 'controller-authority';
+    wire.draftRecoveryKey = undefined;
     wire.unbound = false;
     wire.useConnections.mockReset();
     const fixtureValues = new Map<string, string>();
@@ -294,16 +309,7 @@ describe('Connect Station grant composition', () => {
     wire.credential.mockReset();
     wire.commit.mockReset();
     wire.reconcile.mockReset();
-    wire.start.mockImplementation(
-      async (
-        _base: string,
-        input: PeerEnrollmentInput,
-      ): Promise<PeerEnrollment> => ({
-        ...pending,
-        id: input.id,
-      }),
-    );
-    wire.get.mockImplementation(async (_base, id) => ({ ...pending, id }));
+    mockPendingRequest();
     wire.complete.mockImplementation(async (_base, id) => ({
       ...pending,
       id,
@@ -643,6 +649,105 @@ describe('Connect Station grant composition', () => {
     fireEvent.click(submit);
     await waitFor(() => expect(wire.start).toHaveBeenCalledOnce());
     expect(wire.start.mock.calls[0][1].label).toBe('Office');
+  });
+
+  test('after reload only the original sign-in can resume an existing task request', async () => {
+    wire.draftRecoveryKey = 'original-sign-in';
+    const view = mount();
+    await identify();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Request selected access' }),
+    );
+    await screen.findByRole('button', { name: 'Check approval' });
+    const original = wire.start.mock.calls[0][1];
+    view.unmount();
+    wire.get.mockClear();
+
+    wire.authorityKey = 'second-activation';
+    wire.draftRecoveryKey = 'another-sign-in';
+    const other = mount();
+    await identify();
+    expect(
+      screen.getByRole('button', { name: 'Request selected access' }),
+    ).toBeTruthy();
+    expect(wire.get).not.toHaveBeenCalled();
+    other.unmount();
+
+    wire.authorityKey = 'third-activation';
+    wire.draftRecoveryKey = 'original-sign-in';
+    mount();
+    await identify();
+    await screen.findByRole('button', { name: 'Check approval' });
+    expect(wire.get).toHaveBeenCalledWith(
+      'https://controller.test',
+      original.id,
+      expect.objectContaining({
+        requestScope: expect.objectContaining({
+          authorityKey: 'third-activation',
+        }),
+      }),
+    );
+    expect(wire.start).toHaveBeenCalledOnce();
+    expect(wire.complete).not.toHaveBeenCalled();
+  });
+
+  test('switching back lets the sender recheck a closed request without showing a stale number', async () => {
+    wire.draftRecoveryKey = 'original-sign-in';
+    mockPendingRequest({ ...pending, matchNumber: '007120' });
+    const view = mount();
+    await identify();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Request selected access' }),
+    );
+    await screen.findByText('007 120');
+    const original = wire.start.mock.calls[0][1];
+    const closeAndSwitch = (authorityKey: string, recoveryKey: string) => {
+      wire.authorityKey = authorityKey;
+      wire.draftRecoveryKey = recoveryKey;
+      view.rerender(
+        <QueryClientProvider client={view.client}>
+          <ConnectStationDialog {...view.props} isOpen={false} />
+        </QueryClientProvider>,
+      );
+    };
+    closeAndSwitch('second-activation', 'another-sign-in');
+    expect(screen.queryByText(/destination.test/)).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Review Station connection' }),
+    ).toBeNull();
+
+    closeAndSwitch('third-activation', 'original-sign-in');
+    expect(screen.queryByText(/007 120/)).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Review Station connection' }),
+    );
+    expect(view.props.onReopen).not.toHaveBeenCalled();
+    const intent = consumePendingConnectionsModal();
+    expect(intent).toEqual({
+      mode: 'connect-station',
+      peerOnly: true,
+      address: pending.apiBase,
+    });
+    view.unmount();
+
+    wire.get.mockImplementation(async (_base, id) => ({
+      ...pending,
+      id,
+      status: 'denied',
+    }));
+    mount(true, undefined, intent!);
+    await screen.findByText('The receiving Station declined this request.');
+    expect(wire.get).toHaveBeenCalledWith(
+      'https://controller.test',
+      original.id,
+      expect.objectContaining({
+        requestScope: expect.objectContaining({
+          authorityKey: 'third-activation',
+        }),
+      }),
+    );
+    expect(wire.start).toHaveBeenCalledOnce();
+    expect(wire.complete).not.toHaveBeenCalled();
   });
 
   test('the Fleet name stays with the same request after reopening setup', async () => {
@@ -1183,14 +1288,7 @@ describe('Connect Station grant composition', () => {
     expect(wire.start).not.toHaveBeenCalled();
   });
   test('a refused status read withdraws cached approval instead of presenting it as current', async () => {
-    const numbered = { ...pending, matchNumber: '007120' };
-    wire.start.mockImplementation(
-      async (_base, input: PeerEnrollmentInput) => ({
-        ...numbered,
-        id: input.id,
-      }),
-    );
-    wire.get.mockImplementation(async (_base, id) => ({ ...numbered, id }));
+    mockPendingRequest({ ...pending, matchNumber: '007120' });
     const mounted = mount();
     await identify();
     fireEvent.click(
@@ -1568,19 +1666,14 @@ describe('Connect Station grant composition', () => {
         },
       };
       if (mode === 'immediate') {
-        let context: ReturnType<typeof useConnections> | undefined;
-        function CapturePairingOwner() {
-          context = useConnections();
-          return null;
-        }
-        render(
-          <ConnectionsProvider store={store}>
-            <CapturePairingOwner />
-          </ConnectionsProvider>,
-        );
+        const { result: owner } = renderHook(() => useConnections(), {
+          wrapper: ({ children }) => (
+            <ConnectionsProvider store={store}>{children}</ConnectionsProvider>
+          ),
+        });
         await expect(
           completeVerifiedPairing(
-            context!,
+            owner.current,
             {
               connectionId: target.id,
               name: target.name,

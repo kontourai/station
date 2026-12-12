@@ -2816,7 +2816,9 @@ personal Stations lets a home-possession Device with a current `local-grant`
 or `ui-bootstrap` mint request an add-only [sender review](../../src-server/routes/environments/peer-enrollment-review.ts).
 An ordinary paired Device, an agent or a Device with inventory access alone
 cannot use that path. The native dialog requires the native host. The browser
-requires its own HttpOnly transaction cookie and the separate consent origin.
+requires the separate consent origin and an HttpOnly cookie scoped to that
+transaction’s review path. Other tabs can review different requests. A saved
+request ID helps resume setup after a reload but carries no authority.
 The review binds the sender, initiating credential, enrollment ID, destination
 origin and identity, label and delegation purpose. A denial or cancellation
 before approval sends no request. The sender stores only an opaque owner hash
@@ -2922,7 +2924,12 @@ remote issue content as untrusted. The sending
 stores a request and attempt ID, a workspace digest, the grant binding and
 receipt references. It excludes the bearer, issue body and worker output.
 The local Flow claim excludes competing work in the same claim store.
-Independent checkouts with independent claim stores have no common lock.
+For issues verified against a Project board, the sender also checks its
+active assignments across Projects before local or remote dispatch.
+Separate Stations with independent claim stores have no common lock.
+When a receiver loses a slot after opening a Session, only a persisted
+capacity rejection for the same initial turn can close the started attempt.
+A full attempt ledger refuses new keys before recording any claim.
 A lost reply or a changed grant must never cause a second dispatch.
 
 The [capacity migration](../../src-server/domain/migrations/033-runner-capacity.ts)

@@ -12,8 +12,8 @@ import {
   isBoundLocalGrantMintedOperator,
 } from '../../security/runtime-request-security.js';
 import {
-  CONSENT_SESSION_COOKIE,
   type ConsentChannelService,
+  TASK_REVIEW_COOKIE,
 } from '../../services/consent/consent-channel.js';
 import { CONSENT_TRANSACTION_TTL_MS } from '../../services/consent/consent-transactions.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
@@ -244,9 +244,10 @@ export class PeerEnrollmentReview {
         view.ownerReview.id,
       );
       if (!secret) throw new Error('This review expired. Start a new request.');
-      setCookie(c, CONSENT_SESSION_COOKIE, secret, {
+      setCookie(c, TASK_REVIEW_COOKIE, secret, {
         httpOnly: true,
-        path: '/consent',
+        // Keep concurrent setup tabs independent, including their decision POSTs.
+        path: new URL(view.ownerReview.reviewUrl).pathname,
         sameSite: 'Strict',
         secure: view.ownerReview.reviewUrl.startsWith('https:'),
         maxAge: Math.ceil(CONSENT_TRANSACTION_TTL_MS / 1000),

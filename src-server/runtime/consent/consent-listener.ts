@@ -33,7 +33,7 @@
  *  4. an authenticated consent session: the device-session cookie proving
  *     the operator or a consent:decide-promoted device
  *     ({@link consentDecisionAuthority}), or the transaction-bound
- *     `station-consent` session cookie;
+ *     session cookie;
  *  5. the one-use render nonce, consumed atomically;
  *  6. a still-pending transaction whose target revalidates unchanged.
  *
@@ -61,6 +61,7 @@ import {
 import {
   CONSENT_SESSION_COOKIE,
   type ConsentChannelService,
+  TASK_REVIEW_COOKIE,
 } from '../../services/consent/consent-channel.js';
 import type {
   ConsentDecision,
@@ -313,6 +314,7 @@ interface ConsentListenerDeps {
 
 function parseConsentSessionCookie(
   value: string | undefined,
+  expectedName: string,
 ): string | undefined {
   if (!value || value.length > 4_096) return undefined;
   const matches: string[] = [];
@@ -320,7 +322,7 @@ function parseConsentSessionCookie(
     const separator = segment.indexOf('=');
     if (separator <= 0) continue;
     const name = segment.slice(0, separator).trim();
-    if (name !== CONSENT_SESSION_COOKIE) continue;
+    if (name !== expectedName) continue;
     const candidate = segment.slice(separator + 1).trim();
     if (!CONSENT_SESSION_PATTERN.test(candidate)) return undefined;
     matches.push(candidate);
@@ -359,7 +361,12 @@ function resolveListenerAuthority(
     )
       return authority;
   }
-  const sessionSecret = parseConsentSessionCookie(cookieHeader);
+  const sessionSecret = parseConsentSessionCookie(
+    cookieHeader,
+    store.get(partition, transactionId)?.target.kind === 'task-connection-add'
+      ? TASK_REVIEW_COOKIE
+      : CONSENT_SESSION_COOKIE,
+  );
   if (
     sessionSecret !== undefined &&
     store.verifyDecisionSession(partition, transactionId, sessionSecret)

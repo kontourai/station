@@ -375,7 +375,112 @@ async function localSender(
   };
 }
 
+const reviewHeaders = {
+  host: 'localhost:48102',
+  'sec-fetch-mode': 'navigate',
+  'sec-fetch-dest': 'document',
+};
+
+async function readReviewNonce(page: Response, expected: string) {
+  expect(page.status).toBe(200);
+  const html = await page.text();
+  expect(html).toContain(expected);
+  const match = html.match(/name="nonce" value="([^"]+)"/);
+  if (!match) throw new Error('Missing review nonce');
+  return match[1];
+}
+
+function submitReview(
+  consent: ReturnType<typeof createConsentApp>,
+  path: string,
+  cookie: string,
+  nonce: string,
+  decision: 'approve' | 'deny',
+) {
+  return consent.request(`${path}/decide`, {
+    method: 'POST',
+    headers: {
+      ...reviewHeaders,
+      cookie,
+      origin: 'http://localhost:48102',
+      'sec-fetch-site': 'same-origin',
+      'sec-fetch-user': '?1',
+      'content-type': 'application/x-www-form-urlencoded',
+    },
+    body: new URLSearchParams({ nonce, decision }).toString(),
+  });
+}
+
 describe('one-time review on the sending Station', () => {
+  test('two browser tabs review independent task requests alongside an unrelated consent', async () => {
+    // @ts-expect-error The installed jsdom package has no declarations.
+    const { CookieJar } = await import('jsdom');
+    const jar = new CookieJar();
+    const h = await localSender();
+    const sender = 'http://localhost:48101/api/environments/peers/enrollments';
+    const startReview = async (input: typeof h.input) => {
+      const response = await h.send('/enrollments', json(input));
+      expect(response.status).toBe(201);
+      const { data } = await readEnrollment(response);
+      const url = data.ownerReview!.reviewUrl!;
+      const header = response.headers.get('set-cookie')!;
+      expect(header.split('; ')).toContain(`Path=${new URL(url).pathname}`);
+      jar.setCookieSync(header, sender);
+      return url;
+    };
+    const first = await startReview(h.input);
+    const secondInput = {
+      ...h.input,
+      id: randomUUID(),
+      label: 'Other Station',
+      environmentId: randomUUID(),
+      apiBase: 'https://other.example.test',
+    };
+    const second = await startReview(secondInput);
+    const otherConsent = `station-consent=${'a'.repeat(43)}`;
+    jar.setCookieSync(
+      `${otherConsent}; Path=/consent; HttpOnly; SameSite=Strict`,
+      sender,
+    );
+    expect(
+      jar.getCookieStringSync('http://localhost:48102/consent/unrelated'),
+    ).toBe(otherConsent);
+    const review = (
+      url: string,
+      cookie: string = jar.getCookieStringSync(url),
+    ) => h.consent.request(url, { headers: { ...reviewHeaders, cookie } });
+    expect((await review(first, jar.getCookieStringSync(second))).status).toBe(
+      403,
+    );
+    const firstNonce = await readReviewNonce(
+      await review(first),
+      h.input.label,
+    );
+    const secondNonce = await readReviewNonce(
+      await review(second),
+      secondInput.label,
+    );
+    const decide = (url: string, nonce: string, decision: 'approve' | 'deny') =>
+      submitReview(
+        h.consent,
+        url,
+        jar.getCookieStringSync(`${url}/decide`),
+        nonce,
+        decision,
+      );
+    expect((await decide(second, secondNonce, 'deny')).status).toBe(200);
+    expect((await decide(first, firstNonce, 'approve')).status).toBe(200);
+    expect((await readEnrollment(await h.send(h.path))).data.status).toBe(
+      'pending',
+    );
+    expect(
+      (await readEnrollment(await h.send(`/enrollments/${secondInput.id}`)))
+        .data.status,
+    ).toBe('cancelled');
+    expect(h.pairing.listRequests()).toHaveLength(1);
+    expect(h.store.list()).toEqual([]);
+  });
+
   test.each(['ui-bootstrap', 'local-grant'] as const)(
     '%s requires the matching review surface and independent receiver approval',
     async (kind) => {
@@ -438,35 +543,21 @@ describe('one-time review on the sending Station', () => {
       expect(h.pairing.listRequests()).toEqual([]);
       let nonce: string;
       if (browser) {
-        const headers = {
-          host: 'localhost:48102',
-          'sec-fetch-mode': 'navigate',
-          'sec-fetch-dest': 'document',
-        };
+        const headers = reviewHeaders;
         const path = `/consent/${id}`;
         expect((await h.consent.request(path, { headers })).status).toBe(403);
         const cookie = response.headers.get('set-cookie')!.split(';')[0];
         const page = await h.consent.request(path, {
           headers: { ...headers, cookie },
         });
-        expect(page.status).toBe(200);
-        const html = await page.text();
-        expect(html).toContain(h.input.apiBase);
-        const match = html.match(/name="nonce" value="([^"]+)"/);
-        if (!match) throw new Error('Missing review nonce');
-        nonce = match[1];
-        const decision = await h.consent.request(`${path}/decide`, {
-          method: 'POST',
-          headers: {
-            ...headers,
-            cookie,
-            origin: 'http://localhost:48102',
-            'sec-fetch-site': 'same-origin',
-            'sec-fetch-user': '?1',
-            'content-type': 'application/x-www-form-urlencoded',
-          },
-          body: new URLSearchParams({ nonce, decision: 'approve' }).toString(),
-        });
+        nonce = await readReviewNonce(page, h.input.apiBase);
+        const decision = await submitReview(
+          h.consent,
+          path,
+          cookie,
+          nonce,
+          'approve',
+        );
         expect(decision.status).toBe(200);
       } else {
         const response = await h.native(`${id}/native-review`, {});

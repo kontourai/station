@@ -438,7 +438,10 @@ Check the receiving Station and revoke any unused grant before trying again.
 With the preview, choose **Review on this computer** or **Review in a new tab**.
 Check the sending Station, the receiving Station and its address. Choose
 **Request task access** and return to setup. Only then does the sender ask the
-receiver. Keep the same sign-in to finish. The operator can still request
+receiver. After a reload or a Station switch, use the same sign-in and
+destination address in this tab to resume the request. Each review opens
+independently, so check the destination in that window before approving.
+The operator can still request
 access directly and is the only one who can replace or remove a saved connection.
 
 Each request has its own six-digit number. Give the receiver’s approver the

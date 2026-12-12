@@ -38,7 +38,10 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
 import { useTaskConnectionAccess } from '../../hooks/useTaskConnectionAccess';
 import { checkHostCompatibility } from '../../lib/compatibilityLoader';
-import type { OpenConnectionsModalDetail } from '../../lib/connectionModalEvents';
+import {
+  type OpenConnectionsModalDetail,
+  openConnectionsModal,
+} from '../../lib/connectionModalEvents';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { formatDateTime } from '../../utils/relativeTime';
 import { StationUiError } from '../../utils/StationUiError';
@@ -202,10 +205,14 @@ export function ConnectStationDialog({
   const peerAvailable =
     access.isSuccess && access.data && !stale && !selectedControllerTarget;
 
+  // Reloads and Station switches rotate the live request scope. Recover only
+  // the reservation reference, then read its status under fresh authority.
+  const recoveryKey =
+    scope?.draftRecoveryKey ?? scope?.authorityKey ?? 'unscoped';
   const reservationKey = (
     target: Pick<Destination, 'apiBase' | 'environmentId'>,
   ) =>
-    `station-peer-enrollment:${controller.apiBase}:${scope?.authorityKey ?? 'unscoped'}:${target.apiBase}:${target.environmentId}`;
+    `station-peer-enrollment:${controller.apiBase}:${recoveryKey}:${target.apiBase}:${target.environmentId}`;
 
   const identify = useMutation({
     mutationFn: async (input: IdentifyStationInput) => {
@@ -603,10 +610,39 @@ export function ConnectStationDialog({
   }
 
   if (!isOpen) {
-    return reservation && status !== 'cancelled' && status !== 'connected' ? (
+    const lastStatus = (peerStatus.data ?? enrollment)?.status;
+    if (
+      !reservation ||
+      !destination ||
+      lastStatus === 'cancelled' ||
+      lastStatus === 'connected'
+    )
+      return null;
+    let reopen = onReopen;
+    if (stale) {
+      // The old dialog cannot issue requests after switching away and back.
+      // Re-identify the destination without restoring other setup choices.
+      if (
+        !scope?.draftRecoveryKey ||
+        currentScope?.draftRecoveryKey !== scope.draftRecoveryKey ||
+        !currentScope.isCurrent() ||
+        connections.apiBase !== controller.apiBase ||
+        currentScope.apiBase !== controller.apiBase
+      )
+        return null;
+      reopen = () => {
+        if (currentScope.isCurrent())
+          openConnectionsModal({
+            mode: 'connect-station',
+            peerOnly: true,
+            address: destination.apiBase,
+          });
+      };
+    }
+    return (
       <aside className="connect-station-status" aria-live="polite">
         <span>
-          {destination?.label}:{' '}
+          {destination.label}:{' '}
           {status === 'pending' ? (
             <>
               <span
@@ -623,13 +659,15 @@ export function ConnectStationDialog({
                 </span>
               )}
             </>
+          ) : stale ? (
+            'Reopen setup to check this request.'
           ) : (
             peerMessage
           )}
         </span>
-        <Button onClick={onReopen}>Review Station connection</Button>
+        <Button onClick={reopen}>Review Station connection</Button>
       </aside>
-    ) : null;
+    );
   }
 
   return (
