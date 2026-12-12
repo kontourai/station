@@ -17,7 +17,6 @@ import { useIsPageFramed } from '../../components/page-frame';
 import { MyAccessPanel } from '../../components/profile/MyAccessPanel';
 import { Empty, SkeletonList } from '../../components/state';
 import { ToolLibraryClientContext } from '../agent-editor/ToolLibraryContext';
-import { ProjectAgentsPanel } from '../project-settings/ProjectAgentsPanel';
 import {
   rememberSharedWork,
   type SharedWorkDestination,
@@ -54,7 +53,9 @@ function member(value: unknown): MemberProjectView {
     !('version' in value) ||
     value.version !== 'station.member-project/v1' ||
     !('kind' in value) ||
-    value.kind !== 'member-project'
+    value.kind !== 'member-project' ||
+    !('actions' in value) ||
+    !Array.isArray(value.actions)
   )
     throw new Error('Station returned a personal Project view to guest entry.');
   return value as MemberProjectView;
@@ -410,40 +411,43 @@ export function GuestDeviceOnboarding({
                   <summary>My access</summary>
                   <MyAccessPanel />
                 </details>
-                <ProjectAgentsPanel project={detail.data} />
               </ToolLibraryClientContext.Provider>
               {detail.data.description && <p>{detail.data.description}</p>}
 
-              <LazyBoundary
-                key={`access:${principalId}:${detail.data.id}:${detail.data.slug}`}
-                load={loadProjectAccess}
-                componentProps={{
-                  apiBase,
-                  principalId,
-                  project: {
-                    id: detail.data.id,
-                    slug: detail.data.slug,
-                  },
-                  onAccountRequired: () => {
-                    void client.resetQueries({
-                      queryKey: ['account', apiBase, 'session'],
-                    });
-                  },
-                  onAccessLost: () => {
-                    openWork();
-                    setNotice(
-                      'Shared Project access changed. Projects refreshed.',
-                    );
-                    void projects.refetch();
-                  },
-                }}
-                pending={
-                  <SkeletonList
-                    count={1}
-                    label="Checking Project administration"
-                  />
-                }
-              />
+              {/* An admin still needs an independent read and Device grant.
+                  Other members don't need to discover that by failing a request. */}
+              {detail.data.actions.includes('manage-members') && (
+                <LazyBoundary
+                  key={`access:${principalId}:${detail.data.id}:${detail.data.slug}`}
+                  load={loadProjectAccess}
+                  componentProps={{
+                    apiBase,
+                    principalId,
+                    project: {
+                      id: detail.data.id,
+                      slug: detail.data.slug,
+                    },
+                    onAccountRequired: () => {
+                      void client.resetQueries({
+                        queryKey: ['account', apiBase, 'session'],
+                      });
+                    },
+                    onAccessLost: () => {
+                      openWork();
+                      setNotice(
+                        'Shared Project access changed. Projects refreshed.',
+                      );
+                      void projects.refetch();
+                    },
+                  }}
+                  pending={
+                    <SkeletonList
+                      count={1}
+                      label="Checking Project administration"
+                    />
+                  }
+                />
+              )}
             </>
           )}
         </section>

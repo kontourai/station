@@ -441,8 +441,12 @@ test.describe
           );
         }, theme);
       const guestAuthorization: string[] = [];
+      const administrationReads: string[] = [];
       for (const page of [guest, viewer])
         page.on('request', (request) => {
+          const path = new URL(request.url()).pathname;
+          if (path === `/api/projects/${shared.slug}/access`)
+            administrationReads.push(path);
           if (request.headers().authorization)
             guestAuthorization.push(new URL(request.url()).pathname);
         });
@@ -862,8 +866,15 @@ test.describe
         await expect(guest.getByText(unpublishedTitle)).toHaveCount(0);
         expect((await readLayout()).horizontalOverflow).toBe(false);
         await expect(
-          guest.getByRole('button', { name: 'Refresh people and access' }),
+          guest.locator('summary').filter({ hasText: 'My access' }),
         ).toBeVisible();
+        await expect(
+          guest.getByRole('heading', { name: 'People and access' }),
+        ).toHaveCount(0);
+        await expect(guest.getByText(/Project agents are managed/)).toHaveCount(
+          0,
+        );
+        expect(administrationReads).toEqual([]);
         await capture('guest-project-narrow-dark.png', guest);
         await guest
           .getByRole('button', { name: 'All shared Projects' })
