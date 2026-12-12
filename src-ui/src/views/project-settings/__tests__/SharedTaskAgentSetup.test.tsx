@@ -8,6 +8,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { AgentsSection } from '../AgentsSection';
@@ -59,7 +60,10 @@ const saved = {
   project: project.slug,
   name: 'Scout helper',
   slug: 'scout-helper',
+  definitionFingerprint: `sha256:${'a'.repeat(64)}`,
   execution: {
+    modelId: 'tiny:1b',
+    modelConnectionId: 'local',
     sharedTurns: {
       version: 'station.agent-shared-turns/v1',
       mode: 'model-only',
@@ -98,6 +102,7 @@ function mount(
     catalogState: string;
     refuseModels: boolean;
     incompleteSave: boolean;
+    rejectedSave: boolean;
   }> = {},
 ) {
   const state = {
@@ -110,6 +115,7 @@ function mount(
     catalogState: '',
     refuseModels: false,
     incompleteSave: false,
+    rejectedSave: false,
     ...overrides,
   };
   const writes: unknown[] = [];
@@ -128,6 +134,23 @@ function mount(
         if (state.incompleteSave) return ok({ slug: created.slug });
         state.agents.push(created);
         return ok(created, { warnings: state.warnings });
+      }
+      if (init?.method === 'PUT' && pathname === '/agents/scout-helper') {
+        const body = JSON.parse(String(init.body));
+        writes.push(body);
+        if (state.incompleteSave) return ok({ project: project.slug });
+        if (state.rejectedSave)
+          return Response.json(
+            { success: false, error: 'Review this agent again.' },
+            { status: 409 },
+          );
+        const { allowedModelIds } = body.editorSave.sharedTaskModels;
+        const { sharedTurns, ...personal } = saved.execution;
+        const execution = allowedModelIds
+          ? { ...personal, sharedTurns: { ...sharedTurns, allowedModelIds } }
+          : personal;
+        state.agents = [{ ...saved, execution }];
+        return ok({ project: project.slug, execution });
       }
       reads.push(pathname);
       switch (pathname) {
@@ -381,3 +404,160 @@ test('preserves a draft on cancel and never calls an incomplete save ready', asy
   expect(screen.queryByText('Saved')).toBeNull();
   expect(writes).toHaveLength(1);
 });
+
+async function manage() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Manage models' }));
+  return screen.findByRole('dialog', { name: 'Shared Task models' });
+}
+const saveModels = () => screen.getByRole('button', { name: 'Save models' });
+const expectedChange = (allowedModelIds: string[] | null) => ({
+  editorSave: {
+    sharedTaskModels: {
+      project: project.slug,
+      projectId: project.id,
+      principalId: 'operator',
+      expectedExecution: saved.execution,
+      definitionFingerprint: saved.definitionFingerprint,
+      allowedModelIds,
+    },
+  },
+});
+
+test('a reviewed change saves only the selected shared models and preserves the default agent', async () => {
+  const { writes, setForm } = mount({ agents: [saved] });
+  await manage();
+  const other = await screen.findByRole('checkbox', { name: 'other' });
+  const tiny = screen.getByRole('checkbox', { name: 'tiny:1b' });
+  expect(tiny).toHaveProperty('checked', true);
+  expect(screen.queryByText('host:cloud')).toBeNull();
+  expect(saveModels()).toHaveProperty('disabled', true);
+  fireEvent.click(tiny);
+  expect(saveModels()).toHaveProperty('disabled', true);
+  fireEvent.click(other);
+  const button = saveModels();
+  fireEvent.click(button);
+  fireEvent.click(button);
+  await screen.findByText('Saved');
+  expect(writes).toEqual([expectedChange(['other'])]);
+  expect(setForm).not.toHaveBeenCalled();
+  await manage();
+  expect(await screen.findByRole('checkbox', { name: 'other' })).toHaveProperty(
+    'checked',
+    true,
+  );
+  expect(
+    await screen.findByRole('checkbox', { name: 'tiny:1b' }),
+  ).toHaveProperty('checked', false);
+});
+
+test('a missing connection never substitutes another and offline turn-off requires confirmation', async () => {
+  const { writes, reads } = mount({
+    agents: [saved],
+    providers: [{ ...local, id: 'replacement' }],
+  });
+  await manage();
+  await screen.findByText('Unavailable');
+  expect(screen.getByRole('checkbox', { name: 'tiny:1b' })).toHaveProperty(
+    'checked',
+    true,
+  );
+  expect(screen.queryByRole('checkbox', { name: 'other' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Turn off…' }));
+  const prompt = await screen.findByRole('alertdialog', {
+    name: 'Turn off shared requests?',
+  });
+  fireEvent.click(within(prompt).getByRole('button', { name: 'Cancel' }));
+  expect(writes).toEqual([]);
+  fireEvent.click(screen.getByRole('button', { name: 'Turn off…' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Turn off' }));
+  await screen.findByRole('button', { name: 'Set up' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(
+    reads.filter((path) => path === '/api/connections/models'),
+  ).toHaveLength(1);
+  expect(writes).toEqual([expectedChange(null)]);
+});
+
+test('an unsupported engine offers inspection and turn-off without a model switch', async () => {
+  mount({
+    agents: [
+      {
+        ...saved,
+        execution: { ...saved.execution, agentConnectionId: 'custom' },
+      },
+    ],
+  });
+  await manage();
+  await screen.findByText('Unavailable');
+  expect(
+    screen.getByText('This agent needs a local model without extra options.'),
+  ).toBeTruthy();
+  expect(screen.queryByRole('checkbox', { name: 'other' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Turn off…' })).toHaveProperty(
+    'disabled',
+    false,
+  );
+});
+
+test('a failed inventory read leaves saved IDs visible and allows turn-off', async () => {
+  const { writes } = mount({ agents: [saved], refuseModels: true });
+  await manage();
+  await screen.findByText('Couldn’t check local models');
+  expect(screen.getByRole('checkbox', { name: 'tiny:1b' })).toHaveProperty(
+    'checked',
+    true,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Turn off…' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Turn off' }));
+  await screen.findByRole('button', { name: 'Set up' });
+  expect(writes).toEqual([expectedChange(null)]);
+});
+
+test.each([
+  'agent',
+  'execution',
+  'project',
+  'scope',
+  'operator',
+  'model',
+  'preview',
+] as const)('model review rechecks %s before saving', async (changed) => {
+  const { state, writes } = mount({ agents: [saved] });
+  await manage();
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'other' }));
+  if (changed === 'agent')
+    state.agents = [
+      { ...saved, definitionFingerprint: `sha256:${'b'.repeat(64)}` },
+    ];
+  if (changed === 'execution')
+    state.agents = [
+      { ...saved, execution: { ...saved.execution, modelId: 'new' } },
+    ];
+  if (changed === 'operator') state.operator = false;
+  if (changed === 'project') state.project = { ...operator, id: 'new' };
+  if (changed === 'scope') scope.isCurrent = () => false;
+  if (changed === 'model') state.providers = [];
+  if (changed === 'preview') state.preview = false;
+  fireEvent.click(saveModels());
+  if (['agent', 'execution', 'model'].includes(changed))
+    await screen.findByText('Couldn’t confirm changes');
+  else if (changed !== 'scope')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(writes).toEqual([]);
+});
+
+test.each([{ incompleteSave: true }, { rejectedSave: true }])(
+  'a failed model save keeps a guarded draft %j',
+  async (options) => {
+    const { writes } = mount({ agents: [saved], ...options });
+    await manage();
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'other' }));
+    fireEvent.click(saveModels());
+    await screen.findByText('Couldn’t confirm changes');
+    expect(screen.queryByText('Saved')).toBeNull();
+    expect(writes).toEqual([expectedChange(['tiny:1b', 'other'])]);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  },
+);

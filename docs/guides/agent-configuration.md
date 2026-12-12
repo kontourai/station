@@ -53,6 +53,17 @@ instructions. Keep secrets out of them.
    Another authorized Contributor can choose
    the numbered answer and **Refine**. **Reply** stays a human message.
 
+To change the list, open **Project settings → Agents → Manage models** as
+the operator. Select the local tags to share on the saved connection, then
+choose **Save models**. Unavailable tags stay visible until you remove them.
+If the connection has a default, change it in **Connections** before choosing
+a different tag. Station checks the installed tags when you save.
+
+To stop shared requests, choose **Turn off…** and confirm **Turn off**.
+This works even when Ollama is offline. The Agent, its personal model,
+audience and past answers stay in place. Either change invalidates waiting
+requests. Work that has started may continue.
+
 For [API setup](../reference/api.md#create-agent), include these fields
 alongside the Project slug, name and instructions in `prompt`. Substitute
 your connection ID and the exact model tag.

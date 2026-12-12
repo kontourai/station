@@ -279,10 +279,18 @@ export async function installedSharedOllamaModels(
           new TextDecoder('utf-8', { fatal: true }).decode(read.bytes),
         ),
       );
+    // Never treat a conflicting pair of local and remote rows as local.
+    const seen = new Set<string>();
+    const duplicate = new Set<string>();
+    for (const { name } of result.models) {
+      if (seen.has(name)) duplicate.add(name);
+      seen.add(name);
+    }
     return new Set(
       result.models
         .filter(
           (entry) =>
+            !duplicate.has(entry.name) &&
             entry.name === entry.model &&
             entry.remote_host === undefined &&
             entry.remote_model === undefined &&
