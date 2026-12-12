@@ -405,7 +405,8 @@ describe.skipIf(!chromiumAvailable)(
       ['right dock', 1440, 392, 'Start', false, false],
       ['right dock with sign-in', 1440, 392, 'Sign in and start', false, false],
       ['bottom dock', 1024, 508, 'Start', false, false],
-      ['Home', 390, 358, 'Start', false, false],
+      ['Home', 390, 358, 'Start', true, false],
+      ['phone New chat with More', 390, 358, 'Start', true, false],
       ['right dock with More', 1440, 392, 'Start', true, false],
       ['right dock with both actions', 1440, 392, 'Start', true, true],
       ['bottom dock with More', 1024, 508, 'Start', true, false],
@@ -548,6 +549,9 @@ describe.skipIf(!chromiumAvailable)(
             expect(measurement.horizontalOverflow).toBe(0);
             if (surface === 'bottom dock')
               expect(measurement.toolbarHeight).toBe(44);
+            else if (surface.startsWith('bottom dock'))
+              // The tools can wrap internally and Start can move to its own row.
+              expect(measurement.toolbarHeight).toBeLessThanOrEqual(120);
             expect(
               await page
                 .getByRole('button', { name: 'Attach files' })
