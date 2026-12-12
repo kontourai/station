@@ -91,16 +91,7 @@
   font-size: var(--k-text-sm);
 }
 
-.project-access__setup {
-  display: grid;
-  gap: var(--k-space-2);
-}
-
-.project-access__setup p {
-  margin: 0;
-}
-
-.project-access__setup button {
+.project-access__setup-actions button {
   min-height: 44px;
 }
 

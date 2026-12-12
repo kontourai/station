@@ -768,11 +768,10 @@ the chosen address before sending a fresh link.
 
 For a Project invitation, choose **Invite people** in the Project header or
 open **Project settings → People and access**. The invitation steps explain
-link creation, recipient acceptance and the separate browser approval. The
-**Sharing setup** shortcut opens **Settings → System**, where the operator
-configures account sign-in. If that control is missing, **Feature previews**
-opens its existing preview settings. No setup change is applied by following
-these shortcuts.
+link creation, recipient acceptance and the separate browser approval.
+When **Project sharing setting** is off, choose **Feature previews** to enable
+it. Once enabled, **Sharing setup** opens **Settings → System** to configure
+account sign-in. Opening either shortcut leaves settings unchanged.
 
 The invitation form shows the configured sign-in address. Loopback addresses
 are marked as usable only on the same computer; choose an address the recipient

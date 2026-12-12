@@ -544,24 +544,40 @@ describe('enabling sharing with an operator passkey step-up (#4306)', () => {
   });
 });
 
-test('routes sharing setup and browser review through the canonical navigation owner', async () => {
-  vi.mocked(fetch).mockResolvedValue(reply(view()));
-  mount();
-  fireEvent.click(await screen.findByRole('button', { name: 'Sharing setup' }));
-  expect(navigation.navigate).toHaveBeenLastCalledWith('/settings', {
-    view: 'system',
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Browser requests' }));
-  expect(navigation.navigate).toHaveBeenLastCalledWith('/notifications');
-  fireEvent.click(screen.getByRole('button', { name: 'Feature previews' }));
-  expect(navigation.navigate).toHaveBeenLastCalledWith('/settings', {
-    view: 'feature-previews',
-    highlight: 'feature-previews',
-  });
-});
+test.each([true, false])(
+  'shows only the next setup step and browser requests (preview enabled=%s)',
+  async (enabled) => {
+    vi.mocked(fetch).mockImplementation(async (url) =>
+      String(url).endsWith('/api/feature-previews')
+        ? reply([{ id: 'project-sharing-setting', enabled }])
+        : reply(view()),
+    );
+    mount();
+    const action = await screen.findByRole('button', {
+      name: enabled ? 'Sharing setup' : 'Feature previews',
+    });
+    await waitFor(() =>
+      expect((action as HTMLButtonElement).disabled).toBe(false),
+    );
+    expect(
+      screen.queryByRole('button', {
+        name: enabled ? 'Feature previews' : 'Sharing setup',
+      }),
+    ).toBeNull();
+    fireEvent.click(action);
+    expect(navigation.navigate).toHaveBeenLastCalledWith(
+      '/settings',
+      enabled
+        ? { view: 'system' }
+        : { view: 'feature-previews', highlight: 'feature-previews' },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Browser requests' }));
+    expect(navigation.navigate).toHaveBeenLastCalledWith('/notifications');
+  },
+);
 
-test('a Station without sharing offers setup and a refresh instead of an unusable invitation form', async () => {
-  vi.mocked(fetch).mockResolvedValue(
+test('unconfigured sharing keeps System and refresh reachable if previews cannot load', async () => {
+  vi.mocked(fetch).mockImplementation(async () =>
     Response.json(
       { error: { code: 'project_sharing_disabled' } },
       { status: 501 },
@@ -570,11 +586,20 @@ test('a Station without sharing offers setup and a refresh instead of an unusabl
   mount();
   await screen.findByText('Set up this Station for invitations');
   expect(screen.queryByRole('button', { name: 'Create link' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Sharing setup' }));
+  expect(screen.queryByRole('button', { name: 'Browser requests' })).toBeNull();
+  const setup = screen.getByRole('button', { name: 'Sharing setup' });
+  await waitFor(() =>
+    expect((setup as HTMLButtonElement).disabled).toBe(false),
+  );
+  fireEvent.click(setup);
   expect(navigation.navigate).toHaveBeenCalledWith('/settings', {
     view: 'system',
   });
-  expect(screen.getByRole('button', { name: 'Refresh access' })).toBeTruthy();
+  vi.mocked(fetch).mockImplementation(async () => reply(view()));
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh access' }));
+  expect(
+    await screen.findByRole('button', { name: 'Create link' }),
+  ).toBeTruthy();
 });
 
 const share = '9bacc885-381d-4d4d-9432-527405ec7317';

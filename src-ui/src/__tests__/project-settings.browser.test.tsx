@@ -564,6 +564,7 @@ test('invitation setup and its created link remain usable at both widths and the
     setClientCredentialResolver(()=>({origin:'http://station.test',requestAuthority:{apiBase:'http://station.test',authorityKey:'fixture',isCurrent:()=>true}}));
     window.fetch=async(input,init)=>{
       const path=new URL(String(input),'http://station.test').pathname;
+      if(path==='/api/feature-previews') return Response.json({success:true,data:[{id:'project-sharing-setting',enabled:true}]});
       if(path==='/api/projects/example/access') return Response.json({success:true,data:view});
       if(path==='/api/projects/example/access/invitations' && init?.method==='POST') {
         const requested=JSON.parse(init.body);
@@ -665,12 +666,12 @@ test('invitation setup and its created link remain usable at both widths and the
           expect(geometry.height, name).toBeGreaterThanOrEqual(44);
           expect(geometry.width, name).toBeLessThan(200);
         }
-        for (const name of ['Sharing setup', 'Feature previews']) {
-          const action = await page
-            .getByRole('button', { name, exact: true })
-            .boundingBox();
-          expect(action!.height).toBeGreaterThanOrEqual(44);
-        }
+        const setup = page.getByRole('button', { name: 'Sharing setup' });
+        expect(await setup.isEnabled()).toBe(true);
+        expect((await setup.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        expect(
+          await page.getByRole('button', { name: 'Feature previews' }).count(),
+        ).toBe(0);
         expect(
           await page.evaluate(
             () => document.documentElement.scrollWidth <= innerWidth,
