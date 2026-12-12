@@ -390,8 +390,10 @@ interface ChatInputAreaProps {
   onReplaceAttachmentFile?: (id: string, files: File[]) => void | Promise<void>;
   onRemoveAttachment: (id: string) => void;
   onClearAttachments: () => void;
-  modelAgentControl?: React.ReactNode;
-  modelAgents?: React.ComponentProps<typeof SessionModelPicker>['agents'];
+  modelAgentChoices?: NonNullable<
+    React.ComponentProps<typeof SessionModelPicker>['agentPicker']
+  >['choices'];
+  modelAgentSlug?: string;
   modelFavoriteCatalog?: readonly SelectableModel[];
   newChatDefaultModel?: string;
   onModelOpenEngines?: () => void;
@@ -771,8 +773,8 @@ export function ChatInputArea({
   onReplaceAttachmentFile,
   onRemoveAttachment,
   onClearAttachments,
-  modelAgentControl,
-  modelAgents,
+  modelAgentChoices,
+  modelAgentSlug,
   modelFavoriteCatalog,
   newChatDefaultModel,
   onModelOpenEngines,
@@ -1588,8 +1590,15 @@ export function ChatInputArea({
       >
         <SessionModelPicker
           hostTitleId={modelPickerTitleId}
-          agentControl={modelAgentControl}
-          agents={modelAgents}
+          agentPicker={
+            chatWorkspace
+              ? {
+                  choices: modelAgentChoices,
+                  slug: modelAgentSlug ?? agentSlug,
+                  name: agentLabel ?? agentSlug,
+                }
+              : undefined
+          }
           favoriteCatalog={modelFavoriteCatalog}
           agentEngineScoped={chatWorkspace && Boolean(agentLabel)}
           models={pickerModels ?? availableModels}

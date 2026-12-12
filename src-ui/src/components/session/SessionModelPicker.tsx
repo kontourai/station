@@ -47,10 +47,6 @@ const FavoriteGlyph = glyph(
 
 interface SessionModelPickerProps {
   footer?: ReactNode;
-  agents?: readonly Pick<
-    AgentData,
-    'engineDisplayName' | 'connectionName' | 'engineId'
-  >[];
   models: SelectableModel[];
   /** Keep dialog keyboard/focus behavior while its resolved catalog is pending. */
   loading?: boolean;
@@ -92,7 +88,6 @@ export function formatContextWindow(tokens: number): string {
 
 export function SessionModelPicker({
   footer,
-  agents,
   models,
   loading = false,
   stale = false,
@@ -115,12 +110,19 @@ export function SessionModelPicker({
   hostTitleId,
   connectionLabel,
   agentEngineScoped = false,
-  agentControl,
+  agentPicker,
   conversationFooter,
   favoriteCatalog = models,
 }: SessionModelPickerProps & {
   agentEngineScoped?: boolean;
-  agentControl?: ReactNode;
+  agentPicker?: {
+    choices?: {
+      agents: readonly AgentData[];
+      onSelect: (agent: AgentData) => void;
+    };
+    slug: string;
+    name: string;
+  };
   conversationFooter?: {
     newChatDefaultModel?: string;
     onOpenEngines?: () => void;
@@ -131,6 +133,7 @@ export function SessionModelPicker({
   const [providerFilter, setProviderFilter] = useState('all');
   const [capabilityFilters, setCapabilityFilters] = useState<string[]>([]);
   const isMobile = useIsMobile();
+  const agents = agentPicker?.choices?.agents;
   const agentCount =
     isMobile && agentEngineScoped && connectionLabel
       ? agents?.filter(
@@ -523,7 +526,29 @@ export function SessionModelPicker({
       returnFocusTarget={returnFocusTarget}
       hostTitleId={hostTitleId}
     >
-      {agentControl}
+      {agentPicker && (
+        <fieldset className="chat-model-popover__agents">
+          <legend className="sr-only">Agent</legend>
+          {agents?.length ? (
+            agents.map((agent) => (
+              <Button
+                key={agent.slug}
+                variant="secondary"
+                aria-pressed={agent.slug === agentPicker.slug}
+                onClick={() => {
+                  if (agent.slug !== agentPicker.slug) {
+                    agentPicker.choices?.onSelect(agent);
+                  }
+                }}
+              >
+                {agent.name}
+              </Button>
+            ))
+          ) : (
+            <span>{agentPicker.name}</span>
+          )}
+        </fieldset>
+      )}
       {stationControl}
       {connectionLabel && (
         <p className="session-model-picker__binding">
