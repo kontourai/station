@@ -257,7 +257,7 @@ function Running({
                   Retry base comparison
                 </Button>
               ) : base.isFetching ? (
-                'Checking…'
+                <SkeletonBlock count={1} label="Loading Project base" />
               ) : comparison ? (
                 <span
                   role="img"
