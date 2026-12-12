@@ -53,6 +53,8 @@
 }
 
 .memory-review summary {
+  min-block-size: var(--touch-target-min, 0px);
+  align-content: center;
   cursor: pointer;
   color: var(--k-text-muted);
 }
