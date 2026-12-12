@@ -17,6 +17,7 @@ import { chromium } from '@playwright/test';
 import { cleanup, render } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest';
+import { getBlockingAccessibilityViolations } from '../../../../../tests/helpers/accessibility';
 import { resolveCssImports } from '../../../../../tests/helpers/css-cascade-fixture';
 import { WindowsCaption } from '../../../platform/native/WindowsCaption';
 import type { NavigationView } from '../../../types';
@@ -44,6 +45,11 @@ vi.mock('../../../contexts/DeviceSettingsContext', () => ({
   useDeviceSettings: () => ({ projectSidebarCollapsed: false }),
 }));
 vi.mock('../../../hooks/useIsMobile', () => ({ useIsMobile: () => false }));
+vi.mock('../../../contexts/KeyboardShortcutsContext', () => ({
+  useOptionalShortcutRegistry: () => ({
+    getDisplay: (id: string) => (id === 'command-palette' ? 'Ctrl+K' : ''),
+  }),
+}));
 vi.mock('../../../platform/PlatformProfileContext', () => ({
   usePlatformProfile: () => ({ productName: 'Station' }),
 }));
@@ -172,6 +178,34 @@ for (const theme of ['dark', 'light'] as const) {
     });
   }
 }
+
+test('the toolbar search label and Ctrl shortcut match the accessible name', async () => {
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+  });
+  try {
+    const page = await context.newPage();
+    await page.setContent(
+      `<!doctype html><html data-theme="dark"><head><style>${css}</style></head><body>${await headerMarkup(PANE)}</body></html>`,
+    );
+    const search = page.getByRole('button', {
+      name: 'Search or run a command Ctrl+K',
+      exact: true,
+    });
+    expect(await search.getByText('Ctrl+K', { exact: true }).isVisible()).toBe(
+      true,
+    );
+    expect(
+      await getBlockingAccessibilityViolations(
+        page,
+        'header-search',
+        '.app-toolbar__palette-entry',
+      ),
+    ).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
 
 test("a project route's crumb stays a desktop affordance", async () => {
   const markup = await headerMarkup({ type: 'project', slug: 'demo' });

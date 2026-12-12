@@ -178,7 +178,7 @@ test.each(['pending', 'failed'])(
   async (state) => {
     const store = createConnections();
     const previous = store.add('Office', 'http://office.example.test');
-    const { recordStationUse } = await import('../../lib/stationSwitcher');
+    const { recordStationUse } = await import('../../lib/recentStations');
     recordStationUse(previous.id);
     let finishRecovery!: (response: Response) => void;
     const pending = new Promise<Response>((resolve) => {

@@ -9,37 +9,9 @@ import {
 import { relativeTime } from '../utils/relativeTime';
 import { isStationUiProxyUnavailableResponse } from './station-ui-proxy';
 
-const RECENT_KEY = 'station.switcher.recent';
-const RECENT_LIMIT = 20;
 export const PROBE_TIMEOUT_MS = 2_500;
 /** How long an `online` answer is reused; the open menu re-checks after it. */
 const PROBE_FRESH_MS = 10_000;
-
-/** Saved Station ids, most recently used first. */
-export function readRecentStations(): string[] {
-  try {
-    const parsed: unknown = JSON.parse(
-      window.localStorage.getItem(RECENT_KEY) ?? '[]',
-    );
-    return Array.isArray(parsed)
-      ? parsed.filter((id): id is string => typeof id === 'string')
-      : [];
-  } catch {
-    return [];
-  }
-}
-
-export function recordStationUse(id: string): void {
-  const recent = [id, ...readRecentStations().filter((item) => item !== id)];
-  try {
-    window.localStorage.setItem(
-      RECENT_KEY,
-      JSON.stringify(recent.slice(0, RECENT_LIMIT)),
-    );
-  } catch {
-    // Ordering is a convenience; a full or blocked storage keeps saved order.
-  }
-}
 
 /** The active Station first, then by most recent use, then in saved order. */
 export function orderStations(
