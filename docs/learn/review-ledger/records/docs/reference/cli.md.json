@@ -302,7 +302,9 @@
 
     "src-ui/src/components/LocalManagementLaunch.tsx",
 
-    "src-ui/src/lib/local-management-destination.ts"
+    "src-ui/src/lib/local-management-destination.ts",
+
+    "packages/cli/src/commands/conversation-mcp-targets.ts"
   ],
 
   "checks": [
