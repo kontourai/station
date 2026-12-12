@@ -27,6 +27,7 @@ import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useRegionModelOptional } from '../../contexts/RegionModelContext';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
 import { useFeatureSettings } from '../../hooks/useFeatureSettings';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import {
   resolveThemeMode,
@@ -95,7 +96,7 @@ export function SettingsOverview({
   access: ReturnType<typeof settingsStationAccess>;
   hrefForSection: (section: string) => string;
 }) {
-  const { isMobile } = usePlatformProfile();
+  const isMobile = useIsMobile();
   const account = useAccountPreferences();
   const device = useDeviceSettings();
   const { settings: features } = useFeatureSettings();
