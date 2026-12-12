@@ -122,7 +122,7 @@ function seedHistory(id, prefix, turns, images) {
 // The isolated writer appends through a second EventStore connection. Each
 // acknowledgment follows commit, so the next read round sees a newer history.
 async function stream(port, rounds) {
-  const turnId = 'perf-stream';
+  const { turnId } = options;
   const event = {
     ...base,
     threadId,
