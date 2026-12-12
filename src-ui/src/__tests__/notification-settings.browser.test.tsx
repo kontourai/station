@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { resolve } from 'node:path';
 import { defaultNotificationPreferences } from '@kontourai/station-contracts/notification-preferences';
-import { chromium } from '@playwright/test';
+import { chromium, type Page } from '@playwright/test';
 import { render } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
@@ -22,6 +22,37 @@ vi.mock('@kontourai/station-sdk', () => ({
   usePatchNotificationPreferencesMutation: () => ({ isPending: false }),
   useUpdateNotificationPreferencesMutation: () => ({ isPending: false }),
 }));
+
+async function checkSettingsFields(page: Page, width: number) {
+  const fields = await page
+    .locator('main select, main input, main textarea')
+    .evaluateAll((controls) =>
+      controls.map((control) => {
+        const rect = control.getBoundingClientRect();
+        const style = getComputedStyle(control);
+        return {
+          label:
+            control.getAttribute('aria-label') ??
+            control.parentElement?.textContent,
+          height: rect.height,
+          width: rect.width,
+          checkbox: control.matches('[type=checkbox]'),
+          range: control.matches('[type=range]'),
+          font: parseFloat(style.fontSize),
+        };
+      }),
+    );
+  expect(fields.filter((field) => field.checkbox)).toHaveLength(3);
+  expect(fields.filter((field) => !field.checkbox)).toHaveLength(16);
+  if (width >= 600) return;
+  for (const field of fields) {
+    expect
+      .soft(Math.min(field.height, field.width), field.label ?? '')
+      .toBeGreaterThanOrEqual(44);
+    if (!field.checkbox && !field.range)
+      expect.soft(field.font, field.label ?? '').toBeGreaterThanOrEqual(16);
+  }
+}
 
 test('notification choices fit and Settings editors stay readable with full phone targets', async () => {
   const { container } = render(
@@ -118,37 +149,7 @@ test('notification choices fit and Settings editors stay readable with full phon
             fullPage: true,
             path: resolve(capture, `${width}-${theme}.png`),
           });
-        const fields = await page
-          .locator('main select, main input, main textarea')
-          .evaluateAll((controls) =>
-            controls.map((control) => {
-              const rect = control.getBoundingClientRect();
-              const style = getComputedStyle(control);
-              return {
-                label:
-                  control.getAttribute('aria-label') ??
-                  control.parentElement?.textContent,
-                height: rect.height,
-                width: rect.width,
-                checkbox: control.matches('[type=checkbox]'),
-                range: control.matches('[type=range]'),
-                font: parseFloat(style.fontSize),
-              };
-            }),
-          );
-        expect(fields.filter((field) => field.checkbox)).toHaveLength(3);
-        expect(fields.filter((field) => !field.checkbox)).toHaveLength(16);
-        if (width < 600) {
-          for (const field of fields) {
-            expect
-              .soft(Math.min(field.height, field.width), field.label ?? '')
-              .toBeGreaterThanOrEqual(44);
-            if (!field.checkbox && !field.range)
-              expect
-                .soft(field.font, field.label ?? '')
-                .toBeGreaterThanOrEqual(16);
-          }
-        }
+        await checkSettingsFields(page, width);
         expect
           .soft(
             await agent.evaluate((select) => {

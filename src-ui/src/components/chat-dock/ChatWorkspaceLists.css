@@ -165,16 +165,6 @@
   min-height: var(--touch-target-min, 28px);
 }
 
-.sidebar__project-row-main:has(.chat-sidebar-group__new):not(
-    :hover,
-    :focus-within
-  )
-  > :is(.sidebar__reorder-handle, :has(.chat-sidebar-group__new)) {
-  position: var(--chat-sidebar-idle-action-position, absolute);
-  inset-inline-end: 0;
-  opacity: var(--chat-sidebar-idle-action-opacity, 0);
-}
-
 .sidebar__project-row-main:has(.chat-sidebar-group__new):focus-within
   > .sidebar__reorder-handle {
   opacity: 1;
