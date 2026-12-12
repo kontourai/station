@@ -55,8 +55,12 @@ own these paths.
 ## Scoped recall preview
 
 Turn on **Scoped recall** in Settings → Advanced → Feature previews.
-In **Customize → Knowledge**, choose a personal or Project store under
-**Search sources**. Try a distinctive phrase from a record. **Text** reads
+Open **Customize → Knowledge**. If **Search sources** is empty, choose
+**Connect a source** to open **Your knowledge**. Create the recommended
+store for personal notes or connect a folder you already use.
+
+Choose a personal or Project source under **Search sources**. Try a
+distinctive phrase from a record. **Text** reads
 current file records directly. With a search model, **Agent index** sends
 the query to that model and searches the same index used by the CLI and
 Knowledge tools. The results reflect your access. A particular agent can
@@ -120,8 +124,8 @@ title and body matches. Direct searches exclude retired and expired records.
 They examine up to 1,000 records using up to 16 distinct query terms, with
 a 1,024-character query limit and no metadata filters. When you search one
 default or Obsidian Kit store by record ID, Station reserves a place for
-that ID even in a larger library. It reads each candidate file at most once. Skipped sources and a
-reached limit mean results are partial. Conversation history and author-private
+that ID even in a larger library. It reads each candidate file at most once.
+Skipped sources and a reached limit mean results are partial. Conversation history and author-private
 records have separate access paths. Plain Markdown in an Obsidian vault
 does not automatically become a Kit record.
 
