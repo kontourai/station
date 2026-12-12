@@ -23,6 +23,7 @@
 .usage-views__panel {
   min-inline-size: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--k-space-3);
 }
 
@@ -159,4 +160,39 @@
   border: 0;
   margin: 0;
   padding: 0;
+}
+
+.usage-views__title {
+  flex: 1 1 12rem;
+}
+
+.usage-views__title h2,
+.usage-views__title p {
+  margin: 0;
+}
+
+.usage-views__title p,
+.usage-views__summary dt,
+.usage-views > footer {
+  color: var(--k-text-muted);
+}
+
+.usage-views__summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: var(--k-space-2);
+  margin: 0;
+}
+
+.usage-views__summary > div {
+  min-inline-size: 0;
+  padding: var(--k-space-2) var(--k-space-3);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-sm);
+}
+
+.usage-views__summary dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
 }

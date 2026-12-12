@@ -46,7 +46,7 @@ test('the plan strip reads input kinds from its real session projection, with pe
   });
   expect(
     deriveWorkflowRuntimeStrip(workflowPlanRuntimeState(question))?.label,
-  ).toBe('Needs input (1)');
+  ).toBe('Needs you (1)');
   const mixed = session({
     ...question,
     pendingApprovals: ['q', 'p'],
@@ -54,7 +54,7 @@ test('the plan strip reads input kinds from its real session projection, with pe
   });
   expect(
     deriveWorkflowRuntimeStrip(workflowPlanRuntimeState(mixed))?.label,
-  ).toBe('Needs approval (1)');
+  ).toBe('Needs you (1)');
   expect(
     deriveWorkflowRuntimeStrip(
       workflowPlanRuntimeState(

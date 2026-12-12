@@ -198,8 +198,8 @@ describe('ProjectOverviewSection', () => {
       },
     );
     render(<ProjectOverviewSection slug="demo" />);
-    expect(groupOf('Work ask')).toBe('Waiting on you');
-    expect(groupOf('Work fail')).toBe('Waiting on you');
+    expect(groupOf('Work ask')).toBe('Needs you');
+    expect(groupOf('Work fail')).toBe('Needs you');
     expect(groupOf('Work run')).toBe('Working');
     expect(groupOf('Work review')).toBe('Ready for review');
     expect(groupOf('Work stall')).toBe('Ready for review');

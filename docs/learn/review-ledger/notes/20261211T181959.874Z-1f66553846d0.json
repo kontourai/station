@@ -1,0 +1,65 @@
+{
+  "revision": "ac1413eaadb121d32474a9ed9052a705aa6cae42",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Verified the local Usage preview chart label, persisted engine split, project read state and the renamed Privacy & sharing destination.","inputs":["docs/guides/monitoring.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the engine-account query's opt-in field, parser and response compatibility. The profile and connection observations retain their original authority.","inputs":["docs/reference/sdk.md","packages/contracts/src/engine-accounts.ts","packages/sdk/src/engine-accounts.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The project rollup loading and failure states and the documented estimate setting do not affect the architecture claims about observation, telemetry routing or collection completeness.","inputs":["docs/guides/monitoring.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The added note covers the existing engine-account usage read only. The published integration, plugin and evidence contracts cited elsewhere retain their existing entry points.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The added note covers the existing engine-account usage read only. The published integration, plugin and evidence contracts cited elsewhere retain their existing entry points.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only provider-known whole-account usage windows carry the optional scope. Profile identity, login, authorization, history and routing retain their existing shapes.","inputs":["packages/contracts/src/engine-accounts.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The SDK opts into the optional usage-window scope on the existing allowance request. Older hosts may omit it. Account list, login and mutation behavior are unchanged.","inputs":["packages/sdk/src/engine-accounts.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The SDK opts into the optional usage-window scope on the existing allowance request. Older hosts may omit it. Account list, login and mutation behavior are unchanged.","inputs":["packages/sdk/src/engine-accounts.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The Codex quota adapter marks primary and secondary windows from the account-wide group. Other limit IDs cannot claim account scope. This annotation does not change protocol dispatch, transcript tape, tool policy, session lifecycle, or model selection and configuration.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"The Codex quota adapter marks primary and secondary windows from the account-wide group. Other limit IDs cannot claim account scope. This annotation does not change protocol dispatch, transcript tape, tool policy, session lifecycle, or model selection and configuration.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"The Codex quota adapter marks primary and secondary windows from the account-wide group. Other limit IDs cannot claim account scope. This annotation does not change protocol dispatch, transcript tape, tool policy, session lifecycle, or model selection and configuration.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The Codex quota adapter marks primary and secondary windows from the account-wide group. Other limit IDs cannot claim account scope. This annotation does not change protocol dispatch, transcript tape, tool policy, session lifecycle, or model selection and configuration.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The Codex quota adapter marks primary and secondary windows from the account-wide group. Other limit IDs cannot claim account scope. This annotation does not change protocol dispatch, transcript tape, tool policy, session lifecycle, or model selection and configuration.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/development.md","note":"The Codex quota adapter marks primary and secondary windows from the account-wide group. Other limit IDs cannot claim account scope. This annotation does not change protocol dispatch, transcript tape, tool policy, session lifecycle, or model selection and configuration.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The Codex quota adapter marks primary and secondary windows from the account-wide group. Other limit IDs cannot claim account scope. This annotation does not change protocol dispatch, transcript tape, tool policy, session lifecycle, or model selection and configuration.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The Codex quota adapter marks primary and secondary windows from the account-wide group. Other limit IDs cannot claim account scope. This annotation does not change protocol dispatch, transcript tape, tool policy, session lifecycle, or model selection and configuration.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The Codex quota adapter marks primary and secondary windows from the account-wide group. Other limit IDs cannot claim account scope. This annotation does not change protocol dispatch, transcript tape, tool policy, session lifecycle, or model selection and configuration.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The Codex quota adapter marks primary and secondary windows from the account-wide group. Other limit IDs cannot claim account scope. This annotation does not change protocol dispatch, transcript tape, tool policy, session lifecycle, or model selection and configuration.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Updated exact quota snapshot assertions to include the account-wide label. The baseline, credential-profile isolation, live updates and restart assertions remain intact.","inputs":["src-server/providers/__tests__/codex-adapter.test.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Updated exact quota snapshot assertions to include the account-wide label. The baseline, credential-profile isolation, live updates and restart assertions remain intact.","inputs":["src-server/providers/__tests__/codex-adapter.test.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"The same scoped route reads and records account usage. It exposes window scope on opt-in and gives existing clients the legacy shape. Credential profile selection, consent, account history and authorization are unchanged.","inputs":["src-server/routes/connections/app-home.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The same scoped route reads and records account usage. It exposes window scope on opt-in and gives existing clients the legacy shape. Credential profile selection, consent, account history and authorization are unchanged.","inputs":["src-server/routes/connections/app-home.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The same scoped route reads and records account usage. It exposes window scope on opt-in and gives existing clients the legacy shape. Credential profile selection, consent, account history and authorization are unchanged.","inputs":["src-server/routes/connections/app-home.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The same scoped route reads and records account usage. It exposes window scope on opt-in and gives existing clients the legacy shape. Credential profile selection, consent, account history and authorization are unchanged.","inputs":["src-server/routes/connections/app-home.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The same scoped route reads and records account usage. It exposes window scope on opt-in and gives existing clients the legacy shape. Credential profile selection, consent, account history and authorization are unchanged.","inputs":["src-server/routes/connections/app-home.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked normalization of the primary Anthropic and OpenAI allowance groups. Model, feature and additional windows remain usable for their original display without claiming an account-wide scope.","inputs":["src-server/services/connections/credential-usage.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The provider fixtures now assert the scope boundary between the main allowance and extra windows. No live private-provider request was made.","inputs":["src-server/services/connections/__tests__/credential-usage.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The Details case supplies an unscoped Opus window and checks that only an account-wide weekly observation qualifies. The existing hydrated conversation, shell and navigation cases remain unchanged.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The Details case supplies an unscoped Opus window and checks that only an account-wide weekly observation qualifies. The existing hydrated conversation, shell and navigation cases remain unchanged.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"The Details case supplies an unscoped Opus window and checks that only an account-wide weekly observation qualifies. The existing hydrated conversation, shell and navigation cases remain unchanged.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]}
+  ]
+}

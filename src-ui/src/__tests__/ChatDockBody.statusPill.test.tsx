@@ -330,7 +330,7 @@ describe('ChatDockBody composer status pill', () => {
     await waitFor(() =>
       expect(pill()?.getAttribute('data-chat-status-pill')).toBe('approval'),
     );
-    expect(pill()?.textContent).toContain('Needs approval');
+    expect(pill()?.textContent).toContain('Needs you');
     // The mounted pill owns this chat's approval, so the app-wide pill does
     // not float a duplicate over the pane.
     await waitFor(() =>
@@ -477,7 +477,7 @@ test('mixed-request pill routes to permission first even when the question arriv
       pendingRequestKinds: { question: 'input', permission: 'approval' },
     }),
   );
-  await waitFor(() => expect(pill()?.textContent).toContain('Needs approval'));
+  await waitFor(() => expect(pill()?.textContent).toContain('Needs you'));
   fireEvent.click(pill()!);
   expect(revealRequest).toHaveBeenCalledWith(
     expect.objectContaining({ requestId: 'permission' }),
@@ -509,13 +509,13 @@ function WindowQuestionPill({
   return <>{pill}</>;
 }
 
-test('a question found only in the event window renders Needs input without snapshot metadata', async () => {
+test('a question found only in the event window renders Needs you without snapshot metadata', async () => {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <WindowQuestionPill />
     </QueryClientProvider>,
   );
-  await waitFor(() => expect(pill()?.textContent).toContain('Needs input'));
+  await waitFor(() => expect(pill()?.textContent).toContain('Needs you'));
 });
 
 test('known window input outranks an older conservative approval hint', async () => {
@@ -524,7 +524,7 @@ test('known window input outranks an older conservative approval hint', async ()
       <WindowQuestionPill approvalHint />
     </QueryClientProvider>,
   );
-  await waitFor(() => expect(pill()?.textContent).toContain('Needs input'));
+  await waitFor(() => expect(pill()?.textContent).toContain('Needs you'));
 });
 
 // Last in the file: these settled chats start the transcript reader, whose
