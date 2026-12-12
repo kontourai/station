@@ -23,6 +23,7 @@ import {
   type TaskRoomWorkOutcome,
   type TaskRoomWorkRecord,
 } from '@kontourai/station-contracts/task-room-work';
+import { z } from 'zod/v3';
 import { envelopeError } from './api-error-message';
 import {
   type ApiRequestScope,
@@ -319,15 +320,18 @@ export async function submitTaskRoomAgentRequest(
   );
 }
 
-// UNWIRED(#4659): these paths negotiate a future shared receiver.
 export interface SharedWorkRequestOptions extends ClientRequestOptions {
+  /** The publication the caller reviewed, retained for lookup and retries. */
+  shareId: string;
   requestScope: ApiRequestScope;
   isCurrent: () => boolean;
 }
+const publicationId = z.string().uuid();
 function captureSharedOptions(
+  apiBase: string,
   options: SharedWorkRequestOptions,
-): SharedWorkRequestOptions {
-  return {
+): SharedWorkRequestOptions | undefined {
+  const captured = {
     ...options,
     headers: options.headers ? { ...options.headers } : undefined,
     requestScope: {
@@ -337,21 +341,47 @@ function captureSharedOptions(
     isCurrent: options.isCurrent,
     signal: options.signal,
   };
+  if (
+    !publicationId.safeParse(captured.shareId).success ||
+    captured.requestScope.apiBase !== apiBase ||
+    !captured.isCurrent()
+  )
+    return;
+  return captured;
+}
+function sharedReadOptions(
+  apiBase: string,
+  callerOptions: SharedWorkRequestOptions,
+) {
+  const options = captureSharedOptions(apiBase, callerOptions);
+  if (!options)
+    throw new TaskRoomWorkProtocolError(
+      'Reopen the shared Task to verify your access.',
+    );
+  return options;
 }
 const unavailable = (): SharedWorkCapability => ({
   version: TASK_ROOM_SHARED_WORK_VERSION,
   kind: 'unavailable',
   reason: 'unsupported',
 });
-const sharedPath = (apiBase: string, taskId: string) =>
-  `${apiBase}/api/tasks/${encodeURIComponent(taskId)}/room/agent-requests/shared`;
+function sharedPath(
+  apiBase: string,
+  taskId: string,
+  shareId: string,
+  suffix = '',
+) {
+  const query = new URLSearchParams({ share: shareId });
+  return `${apiBase}/api/tasks/${encodeURIComponent(taskId)}/room/agent-requests/shared${suffix}?${query}`;
+}
 const sharedDigest = (value: unknown): value is string =>
   typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
 const sharedText = (value: unknown, max: number): value is string =>
   typeof value === 'string' &&
   value.length > 0 &&
   value.length <= max &&
-  value.trim() === value;
+  value.trim() === value &&
+  !/(?:\p{Cc}|\p{Cf}|\p{Cs}|\u034f)/u.test(value);
 const keys = (
   value: unknown,
   names: readonly string[],
@@ -629,13 +659,11 @@ export async function fetchSharedTaskRoomCapabilities(
   taskId: string,
   callerOptions: SharedWorkRequestOptions,
 ): Promise<SharedWorkCapability> {
-  const options = captureSharedOptions(callerOptions);
-  if (!options.isCurrent() || options.requestScope.apiBase !== apiBase)
-    throw new TaskRoomWorkProtocolError('Task request connection changed.');
+  const options = sharedReadOptions(apiBase, callerOptions);
   let response: Response;
   try {
     response = await getJson(
-      `${sharedPath(apiBase, taskId)}-capabilities`,
+      sharedPath(apiBase, taskId, options.shareId, '-capabilities'),
       options,
     );
   } catch (error) {
@@ -660,9 +688,8 @@ export async function submitSharedTaskRoomAgentRequest(
   input: SharedAgentRequest,
   callerOptions: SharedWorkRequestOptions,
 ): Promise<SharedWorkOutcome> {
-  const options = captureSharedOptions(callerOptions);
-  if (!options.isCurrent() || options.requestScope.apiBase !== apiBase)
-    return { kind: 'not-sent', reason: 'authority' };
+  const options = captureSharedOptions(apiBase, callerOptions);
+  if (!options) return { kind: 'not-sent', reason: 'authority' };
   if (!sharedIntentMatchesTask(input, scope))
     return { kind: 'not-sent', reason: 'input' };
   const intent = structuredClone(input);
@@ -686,7 +713,7 @@ export async function submitSharedTaskRoomAgentRequest(
   if (!options.isCurrent()) return { kind: 'not-sent', reason: 'authority' };
   try {
     const response = await mutateJson(
-      sharedPath(apiBase, task.taskId),
+      sharedPath(apiBase, task.taskId, options.shareId),
       'POST',
       options,
       intent,
@@ -712,9 +739,7 @@ export async function fetchSharedTaskRoomRequests(
   input: SharedAgentRequest,
   callerOptions: SharedWorkRequestOptions,
 ): Promise<readonly SharedWorkRecord[]> {
-  const options = captureSharedOptions(callerOptions);
-  if (!options.isCurrent() || options.requestScope.apiBase !== apiBase)
-    throw new TaskRoomWorkProtocolError('Task request connection changed.');
+  const options = sharedReadOptions(apiBase, callerOptions);
   if (
     !isSharedAgentRequest(input) ||
     input.taskCreatedAt !== scope.taskCreatedAt
@@ -724,7 +749,7 @@ export async function fetchSharedTaskRoomRequests(
   const task = { ...scope };
   const inputDigest = await taskRoomModelOptionsDigest(intent);
   const value = await data(
-    await getJson(sharedPath(apiBase, task.taskId), options),
+    await getJson(sharedPath(apiBase, task.taskId, options.shareId), options),
   );
   if (
     !keys(value, ['version', 'records']) ||
@@ -754,12 +779,11 @@ export async function withdrawSharedTaskRoomRequest(
   input: SharedAgentRequest,
   callerOptions: SharedWorkRequestOptions,
 ): Promise<SharedWorkOutcome> {
-  const options = captureSharedOptions(callerOptions);
-  if (!options.isCurrent() || options.requestScope.apiBase !== apiBase)
-    return { kind: 'not-sent', reason: 'authority' };
+  const options = captureSharedOptions(apiBase, callerOptions);
+  if (!options) return { kind: 'not-sent', reason: 'authority' };
   if (!sharedIntentMatchesTask(input, scope))
     return { kind: 'not-sent', reason: 'input' };
-  if (options?.signal?.aborted) throw options.signal.reason;
+  if (options.signal?.aborted) throw options.signal.reason;
   const intent = structuredClone(input);
   const task = { ...scope };
   const inputDigest = await taskRoomModelOptionsDigest(intent);
@@ -778,7 +802,12 @@ export async function withdrawSharedTaskRoomRequest(
   try {
     const value = await data(
       await mutateJson(
-        `${sharedPath(apiBase, task.taskId)}/${encodeURIComponent(intent.operationId)}`,
+        sharedPath(
+          apiBase,
+          task.taskId,
+          options.shareId,
+          `/${encodeURIComponent(intent.operationId)}`,
+        ),
         'DELETE',
         options,
         command,
@@ -800,20 +829,59 @@ export async function withdrawSharedTaskRoomRequest(
     intent,
   };
 }
+export interface SharedTaskRoomResultSummary {
+  agentId: string;
+  modelId: string;
+  requesterId: string;
+  reference: SharedResultRef;
+}
+
+/** Discover published answers without reading anyone's private request. */
+export async function fetchSharedTaskRoomResults(
+  apiBase: string,
+  scope: SharedTaskIdentity,
+  callerOptions: SharedWorkRequestOptions,
+): Promise<readonly SharedTaskRoomResultSummary[]> {
+  const options = sharedReadOptions(apiBase, callerOptions);
+  const task = { ...scope };
+  const query = new URLSearchParams({ share: options.shareId });
+  const value = await data(
+    await getJson(
+      `${apiBase}/api/tasks/${encodeURIComponent(task.taskId)}/room/agent-results/shared?${query}`,
+      options,
+    ),
+  );
+  if (!options.isCurrent())
+    throw new TaskRoomWorkProtocolError('Task request connection changed.');
+  if (
+    !Array.isArray(value) ||
+    !value.every(
+      (entry: unknown): entry is SharedTaskRoomResultSummary =>
+        keys(entry, ['agentId', 'modelId', 'requesterId', 'reference']) &&
+        sharedText(entry.agentId, 160) &&
+        sharedText(entry.modelId, 512) &&
+        sharedText(entry.requesterId, 512) &&
+        isSharedResultRef(entry.reference) &&
+        sameTask(entry.reference, task),
+    )
+  )
+    throw new TaskRoomWorkProtocolError('Invalid shared result list.');
+  return value;
+}
+
 export async function fetchSharedTaskRoomResult(
   apiBase: string,
   scope: SharedTaskIdentity,
   reference: SharedResultRef,
   callerOptions: SharedWorkRequestOptions,
 ): Promise<string> {
-  const options = captureSharedOptions(callerOptions);
-  if (!options.isCurrent() || options.requestScope.apiBase !== apiBase)
-    throw new TaskRoomWorkProtocolError('Task request connection changed.');
+  const options = sharedReadOptions(apiBase, callerOptions);
   if (!isSharedResultRef(reference) || !sameTask(reference, scope))
     throw new TaskRoomWorkProtocolError('Invalid shared result reference.');
   const task = { ...scope };
   const captured = structuredClone(reference);
   const query = new URLSearchParams({
+    share: options.shareId,
     sequence: String(captured.sequence),
     proposalDigest: captured.proposalDigest,
     contentDigest: captured.contentDigest,

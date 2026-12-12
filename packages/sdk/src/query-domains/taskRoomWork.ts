@@ -14,9 +14,9 @@ export type TaskRoomWorkRequestScope = ApiRequestScope & {
   isCurrent: () => boolean;
 };
 
-function current(
-  scope: TaskRoomWorkRequestScope | undefined,
-): TaskRoomWorkRequestScope {
+type SharedTaskRoomWorkScope = TaskRoomWorkRequestScope & { shareId: string };
+
+function current<T extends TaskRoomWorkRequestScope>(scope: T | undefined): T {
   if (!scope?.isCurrent())
     throw new Error('Task request connection changed. Reopen this Task.');
   return scope;
@@ -143,11 +143,10 @@ export function useSubmitTaskRoomAgentRequestMutation(
   });
 }
 
-// UNWIRED(#4659): caller must keep the original intent for reconciliation.
 export function useSharedTaskRoomCapabilitiesQuery(
   taskId: string,
   incarnation: string,
-  scope: TaskRoomWorkRequestScope | undefined,
+  scope: SharedTaskRoomWorkScope | undefined,
   enabled = true,
 ) {
   return useQuery({
@@ -155,17 +154,23 @@ export function useSharedTaskRoomCapabilitiesQuery(
       'task-room-shared-capabilities',
       scope?.apiBase,
       scope?.authorityKey,
+      scope?.shareId,
       taskId,
       incarnation,
     ],
-    enabled: enabled && !!scope && !!incarnation,
+    enabled: enabled && !!scope?.shareId && !!incarnation,
     retry: false,
     queryFn: async ({ signal }) => {
       const captured = current(scope);
       const result = await fetchSharedTaskRoomCapabilities(
         captured.apiBase,
         taskId,
-        { requestScope: captured, isCurrent: captured.isCurrent, signal },
+        {
+          shareId: captured.shareId,
+          requestScope: captured,
+          isCurrent: captured.isCurrent,
+          signal,
+        },
       );
       current(captured);
       return result;
@@ -175,9 +180,17 @@ export function useSharedTaskRoomCapabilitiesQuery(
 
 export function useSubmitSharedTaskRoomAgentRequestMutation(
   task: import('@kontourai/station-contracts/task-room-work').SharedTaskIdentity,
-  scope: TaskRoomWorkRequestScope | undefined,
+  scope: SharedTaskRoomWorkScope | undefined,
 ) {
   return useMutation({
+    mutationKey: [
+      'task-room-shared-request',
+      scope?.apiBase,
+      scope?.authorityKey,
+      scope?.shareId,
+      task.taskId,
+      task.taskCreatedAt,
+    ],
     retry: false,
     mutationFn: async (
       input: import('@kontourai/station-contracts/task-room-work').SharedAgentRequest,
@@ -188,7 +201,11 @@ export function useSubmitSharedTaskRoomAgentRequestMutation(
         captured.apiBase,
         task,
         intent,
-        { requestScope: captured, isCurrent: captured.isCurrent },
+        {
+          shareId: captured.shareId,
+          requestScope: captured,
+          isCurrent: captured.isCurrent,
+        },
       );
       return captured.isCurrent()
         ? result
