@@ -110,6 +110,7 @@ vi.mock('../../settings/StationNameControl', () => ({
 
 import { OPEN_STATION_DETAILS_EVENT } from '../../../components/notifications/stationDetailsEvents';
 import {
+  openUpdates,
   takeOpenUpdatesRequest,
   useOpenUpdatesRequest,
 } from '../../../components/updates/updatesEvents';
@@ -139,6 +140,7 @@ function Page({ phone }: { phone: boolean }) {
       </p>
       <StationOverview
         phone={phone}
+        onOpenUpdates={openUpdates}
         renaming={renaming}
         onRenameDone={() => setRenaming(false)}
       />

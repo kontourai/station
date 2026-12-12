@@ -10,9 +10,9 @@ import {
   coreUpdateScopeFromContext,
   useConnectedServerUpdateContext,
 } from '../../hooks/useConnectedServerUpdateContext';
+import { isArchiveInstall } from '../../lib/serverUpdateStatus';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { CoreUpdateCheck } from './CoreUpdateCheck';
-import { isArchiveInstall } from './coreUpdatePresentation';
 import { SourceInstallerDisclosure } from './SourceInstallerDisclosure';
 
 function serverHost(apiBase: string): string {

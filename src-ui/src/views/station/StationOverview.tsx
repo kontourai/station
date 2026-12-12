@@ -10,7 +10,6 @@ import { PhoneGlyph, RefreshGlyph } from '../../components/icons/Glyph';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
 import { Tag } from '../../components/Tag';
-import { openUpdates } from '../../components/updates/updatesEvents';
 import { useThisStationName } from '../../hooks/useActiveStationName';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
@@ -79,10 +78,12 @@ function sectionDescription(
  */
 export function StationOverview({
   phone,
+  onOpenUpdates,
   renaming,
   onRenameDone,
 }: {
   phone: boolean;
+  onOpenUpdates: (target: 'server') => void;
   /** The Rename editor is open; the identity line in the header opened it. */
   renaming: boolean;
   onRenameDone: () => void;
@@ -115,7 +116,7 @@ export function StationOverview({
           </Button>
         }
         secondary={
-          <Button onClick={() => openUpdates('server')}>
+          <Button onClick={() => onOpenUpdates('server')}>
             <RefreshGlyph />
             Server updates
           </Button>
