@@ -342,7 +342,9 @@ export function GuestDeviceOnboarding({
               },
               onScopeLost: () => {
                 openWork();
-                setNotice('Shared Project access changed. Projects refreshed.');
+                setNotice(
+                  'Task access changed. Ask the sender for a new link.',
+                );
                 void projects.refetch();
               },
             }}

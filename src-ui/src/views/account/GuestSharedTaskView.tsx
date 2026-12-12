@@ -194,7 +194,9 @@ export function GuestSharedTaskView({
   });
   const refreshHistory = historyPages.refetch;
   useEffect(() => {
-    if (!selected || tab !== 'Chat' || !historyPages.isSuccess) return;
+    // A Task invitation opens the Brief first. Keep the publication watch
+    // alive there too, so withdrawal clears the document without a tab switch.
+    if (!selected || !historyPages.isSuccess) return;
     const controller = new AbortController();
     const stream = watchProjectSharedTaskHistory(
       apiBase,
@@ -208,7 +210,7 @@ export function GuestSharedTaskView({
       controller.abort();
       stream.close();
     };
-  }, [apiBase, selected, tab, refreshHistory, historyPages.isSuccess]);
+  }, [apiBase, selected, refreshHistory, historyPages.isSuccess]);
   const history = historyPages;
   const historyProjection = projectTaskHistory(history.data?.pages ?? []);
   const document = useQuery({

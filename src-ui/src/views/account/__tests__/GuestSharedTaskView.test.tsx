@@ -61,6 +61,7 @@ afterEach(() => vi.unstubAllGlobals());
 function mount(
   selectedProject = project('project-a', 'alpha'),
   onScopeLost = vi.fn(),
+  initialShareId?: string,
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -72,6 +73,7 @@ function mount(
         apiBase={apiBase}
         principalId={principalA}
         project={selectedProject}
+        initialShareId={initialShareId}
         onScopeLost={onScopeLost}
       />
     </QueryClientProvider>,
@@ -151,6 +153,168 @@ test('opens only the clicked shared Task human history and document', async () =
   );
 });
 
+const discoveredRoom = (messageWrite: boolean, projectId = 'project-a') =>
+  success({
+    kind: 'existing',
+    scope: { projectId, taskId },
+    channelId: 'task-room',
+    assurance: 'L0',
+    capabilities: {
+      historyRead: true,
+      messageWrite,
+      live: true,
+      documentRead: true,
+      documentWrite: false,
+      revisionLinks: false,
+    },
+  });
+
+test('a Viewer can recheck a role change but only a fresh room grant reveals the composer', async () => {
+  let role = 'viewer';
+  let writable = false;
+  const accessReads: string[] = [];
+  vi.stubGlobal('fetch', async (input: string) => {
+    const path = new URL(input).pathname;
+    if (path === '/api/account-auth/session') return account();
+    if (path.endsWith('/shared-work'))
+      return success([summary('project-a', 'alpha', 'Shared planning')]);
+    if (path.endsWith('/history')) return success(history('Visible message'));
+    if (path.endsWith('/document')) return success({ kind: 'unavailable' });
+    if (path === `/api/tasks/${taskId}/room`) return discoveredRoom(writable);
+    if (path === '/api/tool-library/access') {
+      accessReads.push(role);
+      return Response.json({
+        success: true,
+        principalId: principalA,
+        data: {
+          principalId: principalA,
+          station: { operator: false },
+          projects: [
+            { id: 'project-b', slug: 'alpha', role: 'owner' },
+            { id: 'project-a', slug: 'old', role: 'admin' },
+            { id: 'project-a', slug: 'alpha', role },
+          ],
+        },
+      });
+    }
+    throw new Error(`Unexpected fixture request ${path}`);
+  });
+  mount();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Read shared Task' }),
+  );
+  expect(await screen.findByText('Viewer')).toBeTruthy();
+  const check = screen.getByRole('button', { name: 'Check reply access' });
+  const hint = () =>
+    document.getElementById(check.getAttribute('aria-describedby')!)
+      ?.textContent;
+  expect(hint()).toBe('Ask a Project admin for the Commenter role.');
+  const reply = () =>
+    screen.queryByRole('textbox', { name: 'Reply to this Task' });
+  expect(reply()).toBeNull();
+  role = 'commenter';
+  fireEvent.click(check);
+  expect(await screen.findByText('Commenter')).toBeTruthy();
+  expect(screen.getByText('Still read-only')).toBeTruthy();
+  expect(hint()).toContain(
+    'Ask the operator to check “Participate in shared Projects”',
+  );
+  expect(reply()).toBeNull();
+  writable = true;
+  fireEvent.click(check);
+  expect(
+    await screen.findByRole('textbox', { name: 'Reply to this Task' }),
+  ).toBeTruthy();
+  expect(screen.queryByText('Still read-only')).toBeNull();
+  expect(accessReads).toEqual(['viewer', 'commenter']);
+});
+
+test('a different Project’s writable room cannot authorize a guest reply', async () => {
+  vi.stubGlobal('fetch', async (input: string) => {
+    const path = new URL(input).pathname;
+    if (path === '/api/account-auth/session') return account();
+    if (path.endsWith('/shared-work'))
+      return success([summary('project-a', 'alpha', 'Shared planning')]);
+    if (path.endsWith('/history')) return success(history('Visible message'));
+    if (path.endsWith('/document')) return success({ kind: 'unavailable' });
+    if (path === `/api/tasks/${taskId}/room`)
+      return discoveredRoom(true, 'project-b');
+    throw new Error(`Unexpected fixture request ${path}`);
+  });
+  mount();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Read shared Task' }),
+  );
+  expect(
+    await screen.findByRole('button', { name: 'Retry reply access' }),
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole('textbox', { name: 'Reply to this Task' }),
+  ).toBeNull();
+});
+
+test('withdrawal clears an invitation’s open Brief and draft without visiting Chat', async () => {
+  const publication = summary('project-a', 'alpha', 'Shared planning');
+  let published = true;
+  let stream: ReadableStreamDefaultController<Uint8Array> | undefined;
+  const streamShares: Array<string | null> = [];
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    const url = new URL(input);
+    const path = url.pathname;
+    if (path === '/api/account-auth/session') return account();
+    if (path.endsWith('/shared-work')) return success([publication]);
+    if (path === `/api/tasks/${taskId}/room`) return discoveredRoom(true);
+    if (path.endsWith('/document'))
+      return success({
+        kind: 'snapshot',
+        project: project('project-a', 'alpha'),
+        task: { id: taskId, createdAt: publication.task.createdAt },
+        revision: 'revision-1',
+        text: 'Friday at ten',
+      });
+    if (path.endsWith('/history')) {
+      if (new Headers(init?.headers).get('Accept') === 'text/event-stream') {
+        streamShares.push(url.searchParams.get('share'));
+        return new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              stream = controller;
+            },
+          }),
+          { headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      }
+      return published
+        ? success(history('Chat message'))
+        : Response.json({ error: 'Missing' }, { status: 404 });
+    }
+    throw new Error(`Unexpected fixture request ${path}`);
+  });
+  const { onScopeLost } = mount(
+    project('project-a', 'alpha'),
+    vi.fn(),
+    publication.shareId,
+  );
+  expect(await screen.findByText('Friday at ten')).toBeTruthy();
+  expect(
+    screen.getByRole('tab', { name: 'Brief' }).getAttribute('aria-selected'),
+  ).toBe('true');
+  const composer = await screen.findByRole('textbox', {
+    name: 'Reply to this Task',
+  });
+  fireEvent.change(composer, { target: { value: 'Hold the release' } });
+  expect(screen.getByDisplayValue('Hold the release')).toBeTruthy();
+  await waitFor(() => expect(streamShares).toEqual([publication.shareId]));
+  published = false;
+  stream!.enqueue(new TextEncoder().encode('event: changed\ndata: {}\n\n'));
+  await waitFor(() => expect(onScopeLost).toHaveBeenCalledOnce());
+  expect(screen.queryByText('Friday at ten')).toBeNull();
+  expect(screen.queryByDisplayValue('Hold the release')).toBeNull();
+  expect(
+    screen.queryByRole('textbox', { name: 'Reply to this Task' }),
+  ).toBeNull();
+});
+
 test('an unavailable reply check offers recovery without claiming the guest is read-only', async () => {
   let available = false;
   let opened = false;
@@ -162,20 +326,9 @@ test('an unavailable reply check offers recovery without claiming the guest is r
     if (path.endsWith('/history')) return success(history('Visible message'));
     if (path.endsWith('/document')) return success({ kind: 'unavailable' });
     if (path === `/api/tasks/${taskId}/room` && opened)
-      return success({
-        kind: 'existing',
-        scope: { projectId: 'project-a', taskId },
-        channelId: 'task-room',
-        assurance: 'L0',
-        capabilities: {
-          historyRead: true,
-          messageWrite: false,
-          live: true,
-          documentRead: true,
-          documentWrite: false,
-          revisionLinks: false,
-        },
-      });
+      return discoveredRoom(false);
+    if (path === '/api/tool-library/access')
+      return new Response(null, { status: 503 });
     if (path === `/api/tasks/${taskId}/room`)
       return success({ kind: available ? 'denied' : 'unavailable' });
     throw new Error(`Unexpected fixture request ${path}`);
