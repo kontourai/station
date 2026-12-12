@@ -75,7 +75,30 @@ fieldset.guest-agent__row {
 .guest-agent__row .button[aria-pressed="true"] {
   border-color: var(--st-accent);
 }
+.guest-agent__publication {
+  min-inline-size: 0;
+  justify-content: flex-end;
+}
+fieldset.guest-agent__history,
+.guest-agent__publication > .guest-agent__revision {
+  margin-inline-end: auto;
+}
+.guest-agent__history .select {
+  flex: 1 1 12rem;
+  inline-size: 17rem;
+}
+.guest-agent__history select {
+  max-inline-size: 100%;
+  text-overflow: ellipsis;
+  font: inherit;
+}
+.guest-agent__count {
+  font-size: var(--k-text-sm);
+  color: var(--st-text-muted);
+}
 .guest-agent__answer {
+  flex: 1 0 100%;
+  box-sizing: border-box;
   min-inline-size: 0;
   padding: var(--k-space-3);
   border-radius: var(--st-radius-control);

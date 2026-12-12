@@ -93,6 +93,12 @@ const revised = {
   sequence: 6,
   contentDigest: hash('Updated answer'),
 };
+const latest = {
+  ...reference,
+  turnId: 'latest',
+  sequence: 7,
+  contentDigest: hash('Latest answer'),
+};
 const agentId = 'editor';
 const modelId = 'local-model';
 const ok = (data: unknown) => Response.json({ success: true, data });
@@ -110,6 +116,7 @@ function mount({
   loseAck = false,
   review,
   revision = false,
+  latestPublished = false,
   onTyping,
 }: {
   role?: string;
@@ -121,6 +128,7 @@ function mount({
   loseAck?: boolean;
   review?: (path: string, input?: Record<string, unknown>) => Response;
   revision?: boolean;
+  latestPublished?: boolean;
   onTyping?: (typing: boolean) => void;
 } = {}) {
   vi.stubGlobal('crypto', webcrypto);
@@ -199,17 +207,28 @@ function mount({
       );
     if (path.endsWith('/agent-results/shared'))
       return ok([
+        ...(latestPublished
+          ? [{ agentId, modelId, requesterId: 'teammate', reference: latest }]
+          : []),
         { agentId, modelId, requesterId: 'teammate', reference },
         ...(revision
           ? [{ agentId, modelId, requesterId: principalId, reference: revised }]
           : []),
       ]);
+    if (path.endsWith('/agent-results/session/latest'))
+      return ok({ reference: latest, markdown: 'Latest answer' });
     if (path.endsWith('/agent-results/session/updated'))
       return ok({ reference: revised, markdown: 'Updated answer' });
     if (
-      /\/agent-results\/session\/(published|updated)\/review(?:\/|$)/.test(path)
+      /\/agent-results\/session\/(published|updated|latest)\/review(?:\/|$)/.test(
+        path,
+      )
     ) {
-      const ref = path.includes('/updated/') ? revised : reference;
+      const ref = path.includes('/latest/')
+        ? latest
+        : path.includes('/updated/')
+          ? revised
+          : reference;
       if (
         new Headers(init?.headers).get('X-Station-Review-Actor') !==
           encodeURIComponent(principalId) ||
@@ -249,7 +268,12 @@ function mount({
           brief,
           results: command.context.results.map((reference) => ({
             reference,
-            markdown,
+            markdown:
+              reference.turnId === revised.turnId
+                ? 'Updated answer'
+                : reference.turnId === latest.turnId
+                  ? 'Latest answer'
+                  : markdown,
           })),
         } as const;
         accepted = {
@@ -319,6 +343,15 @@ function mount({
     replace: () => {
       session = replacement;
       rendered.rerender(view(session));
+    },
+    publishLatest: async () => {
+      latestPublished = true;
+      await act(async () => {
+        await client.refetchQueries({
+          queryKey: ['guest-agent-answers'],
+          type: 'active',
+        });
+      });
     },
     downgrade: async () => {
       role = 'commenter';
@@ -941,6 +974,142 @@ test('a published reply is attributed once, opens only the exact revision and ne
   fireEvent.click(await button('Comments · 1'));
   fireEvent.click(await button('Select feedback'));
   expect(await screen.findByRole('checkbox')).toHaveProperty('checked', false);
+  expect(result.commands).toEqual([]);
+});
+
+function chooseAnswer(number: number) {
+  const history = screen.getByRole('combobox', { name: 'Answer history' });
+  const option = within(history).getByRole('option', {
+    name: new RegExp(`^Answer ${number} ·`),
+  }) as HTMLOptionElement;
+  fireEvent.change(history, { target: { value: option.value } });
+}
+
+test('an arriving third answer keeps the selected discussion and asks before discarding a draft', async () => {
+  const result = mount({
+    revision: true,
+    review: (path) =>
+      path.includes('/latest/')
+        ? ok({ reference: latest, threads: [] })
+        : ok({ reference, threads: [opening] }),
+  });
+  await openReview();
+  fireEvent.click(await button('Add comment'));
+  const note = screen.getByRole('textbox', { name: 'Comment on this answer' });
+  note.focus();
+  fireEvent.change(note, { target: { value: 'For the original only' } });
+  await result.publishLatest();
+  const history = await screen.findByRole('combobox', {
+    name: 'Answer history',
+  });
+  expect(document.activeElement).toBe(note);
+  expect(screen.queryByRole('button', { name: /^Answer [0-9]/ })).toBeNull();
+  expect(
+    within(history)
+      .getAllByRole('option')
+      .map((option) => option.textContent),
+  ).toEqual([
+    'Choose an answer',
+    'Answer 3 · Teammate · editor',
+    'Answer 2 · You · editor',
+    'Answer 1 · Teammate · editor',
+  ]);
+  history.focus();
+  chooseAnswer(3);
+  const dialog = await screen.findByRole('dialog', { name: 'Unsaved Changes' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  expect(
+    within(history).getByRole('option', { selected: true }).textContent,
+  ).toContain('Answer 1');
+  expect(note).toHaveProperty('value', 'For the original only');
+  expect(result.calls.some((path) => path.endsWith('/latest'))).toBe(false);
+  chooseAnswer(3);
+  fireEvent.click(await button('Discard'));
+  await screen.findByText('Latest answer');
+  fireEvent.click(await button('Comments'));
+  expect(
+    screen.getByRole('textbox', { name: 'Comment on this answer' }),
+  ).toHaveProperty('value', '');
+  expect(result.commands).toEqual([]);
+  expect(result.violations).toEqual([]);
+});
+
+test('a delayed original never replaces the chosen revision or retargets a typed refinement', async () => {
+  let release!: () => void;
+  const holdAnswer = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const result = mount({ revision: true, latestPublished: true, holdAnswer });
+  fireEvent.click(await button('Ask agent'));
+  await screen.findByRole('combobox', { name: 'Answer history' });
+  chooseAnswer(1);
+  await waitFor(() =>
+    expect(result.calls.some((path) => path.endsWith('/published'))).toBe(true),
+  );
+  chooseAnswer(2);
+  await screen.findByText('Updated answer');
+  await act(async () => {
+    release();
+    await holdAnswer;
+  });
+  fireEvent.click(await button('Refine'));
+  fireEvent.change(field(), { target: { value: 'Keep this point' } });
+  chooseAnswer(3);
+  await screen.findByText('Latest answer');
+  expect(screen.queryByText('Approved')).toBeNull();
+  expect(field()).toHaveProperty('value', 'Keep this point');
+  expect(await button('Send to agent')).toHaveProperty('disabled', true);
+  expect(fireEvent.keyDown(field(), { key: 'Enter' })).toBe(true);
+  expect(result.commands).toEqual([]);
+  chooseAnswer(2);
+  await screen.findByText('Refining answer 2');
+  fireEvent.click(await button('Send to agent'));
+  await screen.findByText('Waiting to start');
+  expect(result.commands).toHaveLength(1);
+  expect(result.commands[0].context.results).toEqual([revised]);
+  expect(result.violations).toEqual([]);
+});
+
+test('returning from a linked revision reopens and focuses its exact source thread after more answers arrive', async () => {
+  const linked = {
+    ...opening,
+    agentReplies: [
+      { reference: revised, agentId, requesterId: principalId, ordinals: [1] },
+    ],
+  };
+  const earlier = {
+    ...opening,
+    threadId: '4a2ba923-fa96-4a99-a0f7-44d92d308467',
+  };
+  const result = mount({
+    revision: true,
+    review: (path) =>
+      path.includes('/updated/')
+        ? ok({ reference: revised, threads: [] })
+        : ok({ reference, threads: [earlier, linked] }),
+  });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('Answer 1 · Teammate'));
+  fireEvent.click(await button('Comments · 2'));
+  fireEvent.click(await button('View answer 2'));
+  await screen.findByText('Updated answer');
+  await result.publishLatest();
+  const history = await screen.findByRole('combobox', {
+    name: 'Answer history',
+  });
+  expect(
+    within(history).getByRole('option', { selected: true }).textContent,
+  ).toContain('Answer 2');
+  fireEvent.click(await button('Back to comments on answer 1'));
+  const returned = await screen.findByRole('article', {
+    name: 'Thread 2 · open',
+  });
+  await waitFor(() => expect(document.activeElement).toBe(returned));
+  expect(
+    within(returned).getByRole('button', { name: 'View answer 2' }),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Back to comments/ })).toBeNull();
+  expect(result.violations).toEqual([]);
   expect(result.commands).toEqual([]);
 });
 

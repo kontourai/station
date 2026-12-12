@@ -34,7 +34,7 @@ import { RoomComposer } from '../../components/room/RoomComposer';
 import { StatusChip } from '../../components/StatusChip';
 import { SkeletonBlock } from '../../components/state';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
-import { PublishedAnswer } from './GuestAgentAnswers';
+import { AnswerHistory, PublishedAnswer } from './GuestAgentAnswers';
 import { GuestAnswerReview, useAnswerReviewDraft } from './GuestAnswerReview';
 import { GuestPendingRequests } from './GuestPendingRequests';
 import type { ReviewRequest } from './GuestReviewSelection';
@@ -287,7 +287,13 @@ function AgentPanel({
   const [model, setModel] = useState<string>();
   const editor = useAnswerReviewDraft();
   const root = useRef<HTMLElement>(null);
-  const [selection, setSelection] = useState<string>();
+  const history = useRef<HTMLFieldSetElement>(null);
+  const [location, setLocation] = useState<{
+    key: string;
+    from?: { key: string; threadId: string };
+    threadId?: string;
+  }>();
+  const selection = location?.key;
   const [refine, setRefine] = useState<string>();
   const [pending, setPending] = useState<Pending>();
   const [busy, setBusy] = useState(false);
@@ -324,11 +330,6 @@ function AgentPanel({
       ),
     refetchInterval: refreshMs,
   });
-  const answers = publications.isSuccess
-    ? [...publications.data].sort(
-        (a, b) => a.reference.sequence - b.reference.sequence,
-      )
-    : [];
   const keyOf = (ref: SharedResultRef) =>
     JSON.stringify([
       ref.conversationId,
@@ -339,9 +340,16 @@ function AgentPanel({
       ref.proposalDigest,
       ref.contentDigest,
     ]);
-  const source = answers.find(
-    ({ reference }) => keyOf(reference) === selection,
-  );
+  const answers = publications.isSuccess
+    ? publications.data
+        .map((item) => ({ ...item, key: keyOf(item.reference) }))
+        .sort((a, b) => a.reference.sequence - b.reference.sequence)
+    : [];
+  const source = answers.find((item) => item.key === selection);
+  const origin = location?.from;
+  const originIndex = origin
+    ? answers.findIndex((item) => item.key === origin.key)
+    : -1;
   const selected = source?.reference;
   const versions = answers.filter(
     ({ reference }) =>
@@ -349,6 +357,7 @@ function AgentPanel({
       reference.originSessionId === selected?.originSessionId,
   );
   const revision = versions.findIndex((item) => item.reference === selected);
+  const attached = answers.findIndex((item) => item.key === refine);
   const originalModel =
     source &&
     models.find(
@@ -404,13 +413,20 @@ function AgentPanel({
         : undefined;
   const locked = busy || (!!pending && !terminal(state));
 
-  function selectAnswer(key: string) {
-    if (key === selection) return;
+  function selectAnswer(next: NonNullable<typeof location>) {
+    if (next.key === selection) return;
     editor.change({ kind: 'comment' }, () => {
-      setSelection(key);
-      setRefine(undefined);
+      setLocation(next);
+      // A typed refinement stays attached to the exact published answer.
+      if (!draft.trim()) setRefine(undefined);
     });
   }
+  useLayoutEffect(() => {
+    if (location?.from || location?.threadId)
+      history.current
+        ?.querySelector<HTMLElement>('select, button[aria-pressed="true"]')
+        ?.focus();
+  }, [location]);
 
   async function dispatch(
     intent: SharedAgentRequest,
@@ -538,87 +554,99 @@ function AgentPanel({
           </Button>
         )}
         {!!answers.length && (
-          <fieldset className="guest-agent__row" aria-label="Published answers">
-            {answers.map(({ reference, requesterId }, index) => {
-              const key = keyOf(reference);
-              return (
-                <Button
-                  key={key}
-                  aria-pressed={selection === key}
-                  disabled={editor.busy}
-                  variant={selection === key ? 'secondary' : 'ghost'}
-                  onClick={() => selectAnswer(key)}
-                >
-                  Answer {index + 1} ·{' '}
-                  {requesterId === principalId ? 'You' : 'Teammate'}
-                </Button>
-              );
-            })}
-          </fieldset>
+          <div className="guest-agent__row guest-agent__publication">
+            <AnswerHistory
+              answers={answers}
+              principalId={principalId}
+              history={history}
+              selected={source?.key}
+              revision={versions.length > 1 ? revision : undefined}
+              disabled={editor.busy}
+              onSelect={(key) => selectAnswer({ key })}
+              back={
+                origin && originIndex >= 0 && source
+                  ? {
+                      number: originIndex + 1,
+                      open: () => selectAnswer(origin),
+                    }
+                  : undefined
+              }
+            />
+            {selected && answer.isSuccess && (
+              <PublishedAnswer key={selection} text={answer.data} root={root} />
+            )}
+          </div>
         )}
         {selected &&
           (answer.isSuccess ? (
-            <>
-              <PublishedAnswer
-                key={selection}
-                text={answer.data}
-                root={root}
-                revision={versions.length > 1 ? revision : undefined}
-              />
-              <GuestAnswerReview
-                key={`review-${selection}`}
-                apiBase={apiBase}
-                principalId={principalId}
-                task={task}
-                reference={selected}
-                open={open}
-                read={read}
-                root={root}
-                text={answer.data}
-                editor={editor}
-                agent={
-                  originalModel && { ...originalModel, brief, locked, send }
-                }
-                locate={({ reference, agentId, requesterId }) => {
-                  const key = keyOf(reference);
-                  const index = answers.findIndex(
-                    (item) =>
-                      item.agentId === agentId &&
-                      item.requesterId === requesterId &&
-                      keyOf(item.reference) === key,
-                  );
-                  return index < 0
-                    ? undefined
-                    : { number: index + 1, open: () => selectAnswer(key) };
-                }}
-              >
-                {originalModel ? (
-                  <Button
-                    variant="ghost"
-                    tone="link"
-                    disabled={locked}
-                    onClick={() => {
-                      if (!refining) setModel(originalModel.key);
-                      setRefine(refining ? undefined : selection);
-                      field.current?.focus();
-                    }}
-                  >
-                    {refining ? 'Detach answer' : 'Refine'}
-                  </Button>
-                ) : (
-                  <p role="status">
-                    The original agent or model is unavailable.
-                  </p>
-                )}
-              </GuestAnswerReview>
-            </>
+            <GuestAnswerReview
+              key={`review-${selection}`}
+              restoreThread={
+                location?.threadId
+                  ? { threadId: location.threadId, history }
+                  : undefined
+              }
+              apiBase={apiBase}
+              principalId={principalId}
+              task={task}
+              reference={selected}
+              open={open}
+              read={read}
+              root={root}
+              text={answer.data}
+              editor={editor}
+              agent={originalModel && { ...originalModel, brief, locked, send }}
+              locate={({ reference, agentId, requesterId }) => {
+                const key = keyOf(reference);
+                const index = answers.findIndex(
+                  (item) =>
+                    item.agentId === agentId &&
+                    item.requesterId === requesterId &&
+                    item.key === key,
+                );
+                return index < 0
+                  ? undefined
+                  : {
+                      number: index + 1,
+                      open: (threadId) =>
+                        selectAnswer({
+                          key,
+                          from: { key: source.key, threadId },
+                        }),
+                    };
+              }}
+            >
+              {originalModel ? (
+                <Button
+                  variant="ghost"
+                  tone="link"
+                  disabled={locked || (!!refine && !refining)}
+                  onClick={() => {
+                    if (!refining) setModel(originalModel.key);
+                    setRefine(refining ? undefined : selection);
+                    field.current?.focus();
+                  }}
+                >
+                  {refining ? 'Detach answer' : 'Refine'}
+                </Button>
+              ) : (
+                <p role="status">The original agent or model is unavailable.</p>
+              )}
+            </GuestAnswerReview>
           ) : answer.isError ? (
             <Button onClick={() => void answer.refetch()}>Retry answer</Button>
           ) : (
             <SkeletonBlock label="Opening answer" />
           ))}
         {refine && !refining && (
-          <Button onClick={() => setRefine(undefined)}>Detach answer</Button>
+          <div className="guest-agent__row guest-agent__actions">
+            <span role="status">
+              {attached < 0
+                ? 'Attached answer unavailable'
+                : `Draft for answer ${attached + 1}`}
+            </span>
+            <Button onClick={() => setRefine(undefined)}>Detach answer</Button>
+          </div>
         )}
         <GuestPendingRequests
           id={id}

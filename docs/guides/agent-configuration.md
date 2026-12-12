@@ -92,7 +92,11 @@ In **Devices → Change access**, allow **Participate in shared Projects** on
 their approved browser. This choice applies across that browser's Projects.
 Viewers and Commenters cannot read shared answers or their comments.
 
-As a Contributor, open **Ask agent** and choose a numbered answer.
+As a Contributor, open **Ask agent** and choose a numbered answer. With
+three or more answers, open **Choose an answer**. The newest appears first,
+with the requester and Agent. New answers leave your selection and draft in
+place. To send a draft attached to a different answer, return to that answer
+or choose **Detach answer** to start a new conversation.
 
 | To | Choose |
 | --- | --- |
@@ -116,7 +120,8 @@ selected comments, including a teammate's, to the original Agent and model.
 After publication, the source thread shows the Agent and whether you or a
 teammate requested the reply. Choose **View answer** to open it. The new
 revision starts without comments. Sending leaves the source thread open.
-To revisit the discussion, choose the earlier numbered answer, then **Comments**.
+Choose **Back to comments** to return to the discussion that led to this
+revision. You can also choose any earlier answer and open **Comments**.
 
 ### MCP Tool Configuration
 
