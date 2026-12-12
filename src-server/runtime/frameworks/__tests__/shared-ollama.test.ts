@@ -232,6 +232,29 @@ test('oversize or unapproved input never silently drops history', async () => {
   expect(send).not.toHaveBeenCalled();
 });
 
+test('a local thinking model exposes only its final text to the SDK', async () => {
+  const response = reply();
+  const choice = response.choices[0]!;
+  const message = { ...choice.message, reasoning: 'private trace' };
+  const send = transport(() =>
+    Response.json({ ...response, choices: [{ ...choice, message }] }),
+  );
+  let delivered: unknown;
+  vi.spyOn(factory, 'createSharedOllamaModel').mockImplementationOnce(
+    (id, guarded) =>
+      createModel(id, async (url, init) => {
+        const result = await guarded(url, init);
+        delivered = await result.clone().json();
+        return result;
+      }),
+  );
+  await expect(generateSharedOllamaText(input())).resolves.toBe(
+    choice.message.content,
+  );
+  expect(delivered).toEqual(response);
+  expect(send).toHaveBeenCalledOnce();
+});
+
 test('only a bounded, completed text response from the approved model may be returned', async () => {
   const choice = reply().choices[0]!;
   const send = transport();

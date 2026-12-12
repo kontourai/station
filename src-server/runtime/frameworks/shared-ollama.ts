@@ -53,7 +53,13 @@ const completion = z.object({
     z.object({
       finish_reason: z.literal('stop'),
       message: z
-        .object({ role: z.literal('assistant'), content: text(16 * 1024) })
+        .object({
+          role: z.literal('assistant'),
+          content: text(16 * 1024),
+          // Thinking models can include a separate private reasoning trace.
+          // Validate its shape but never pass it to the SDK or room history.
+          reasoning: z.string().optional(),
+        })
         .strict(),
     }),
   ]),
@@ -61,6 +67,41 @@ const completion = z.object({
 
 function refuse(): never {
   throw new Error('Shared model request unavailable.');
+}
+
+function serializeTurn(value: Omit<SharedOllamaInput, 'signal' | 'current'>) {
+  if (!Array.isArray(value.messages) || value.messages.length > maxMessages)
+    refuse();
+  const { modelId, instructions, messages } = approvedInput.parse(value);
+  if (
+    messages.at(-1)?.role !== 'user' ||
+    messages.reduce(
+      (bytes, entry) => bytes + Buffer.byteLength(entry.content),
+      0,
+    ) > historyBytes
+  )
+    refuse();
+
+  // Pin the installed SDK's serialization, including every option. An SDK
+  // upgrade changing this shape needs an explicit review before dispatch.
+  const body = JSON.stringify({
+    model: modelId,
+    max_tokens: maxTokens,
+    messages: [{ role: 'system', content: instructions }, ...messages],
+  });
+  if (Buffer.byteLength(body) > 192 * 1024) refuse();
+  return { modelId, instructions, messages, body };
+}
+
+export function fitsSharedOllamaTurn(
+  value: Omit<SharedOllamaInput, 'signal' | 'current'>,
+): boolean {
+  try {
+    serializeTurn(value);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Only the approved plain-text turn crosses this boundary. Failure never
@@ -71,31 +112,8 @@ export async function generateSharedOllamaText(
   let canSend = false;
   try {
     const { current, signal, ...value } = input;
-    if (
-      signal.aborted ||
-      current() !== true ||
-      !Array.isArray(value.messages) ||
-      value.messages.length > maxMessages
-    )
-      refuse();
-    const { modelId, instructions, messages } = approvedInput.parse(value);
-    if (
-      messages.at(-1)?.role !== 'user' ||
-      messages.reduce(
-        (bytes, entry) => bytes + Buffer.byteLength(entry.content),
-        0,
-      ) > historyBytes
-    )
-      refuse();
-
-    // Pin the installed SDK's serialization, including every option. An SDK
-    // upgrade changing this shape needs an explicit review before dispatch.
-    const body = JSON.stringify({
-      model: modelId,
-      max_tokens: maxTokens,
-      messages: [{ role: 'system', content: instructions }, ...messages],
-    });
-    if (Buffer.byteLength(body) > 192 * 1024) refuse();
+    if (signal.aborted || current() !== true) refuse();
+    const { modelId, instructions, messages, body } = serializeTurn(value);
     const send = globalThis.fetch;
     let delivered: string | undefined;
     const guardedFetch: typeof fetch = async (url, init) => {
@@ -163,8 +181,15 @@ export async function generateSharedOllamaText(
       const parsed = completion.parse(JSON.parse(raw));
       if (parsed.model !== modelId) refuse();
       delivered = parsed.choices[0].message.content;
-      return new Response(raw, {
-        headers: { 'Content-Type': 'application/json' },
+      return Response.json({
+        model: modelId,
+        choices: [
+          {
+            index: 0,
+            finish_reason: 'stop',
+            message: { role: 'assistant', content: delivered },
+          },
+        ],
       });
     };
 

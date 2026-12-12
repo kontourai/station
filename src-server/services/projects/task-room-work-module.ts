@@ -391,6 +391,21 @@ export class TaskRoomWorkModule {
     };
   }
 
+  /** Internal recovery snapshot only. Placement and withdrawal re-read under
+   * the journal lock. A snapshot alone cannot authorize a claim or a send. */
+  readSharedTurns<B extends SharedReservationBinding>(
+    validBinding: SharedReservationRequest<B>['validBinding'],
+  ) {
+    const store = checkedStore(
+      readJsonFile(
+        this.file,
+        { version: TASK_ROOM_WORK_VERSION, records: [] },
+        { maxBytes: MAX_BYTES, label: 'Task room agent requests' },
+      ),
+    );
+    return restoreSharedJournal({ validBinding }, store.shared ?? []);
+  }
+
   /** Private reservation only. No inbox handoff, execution or public acknowledgement. */
   async reserveShared<B extends SharedReservationBinding>(
     request: SharedReservationRequest<B>,

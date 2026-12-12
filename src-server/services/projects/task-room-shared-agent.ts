@@ -8,6 +8,7 @@ import type {
   ProjectMembershipScope,
   ProjectMemberView,
 } from '@kontourai/station-contracts/project-membership';
+import { isWellFormedUnicode } from '@kontourai/station-contracts/task-graph';
 import { z } from 'zod/v3';
 import { DEFAULT_OLLAMA_BASE_URL } from '../../constants.js';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
@@ -49,6 +50,14 @@ const localOllama = z
  * No model inventory, provider effect or permission to run follows from this.
  */
 export async function inspectSharedAgentConfiguration(
+  ...args: Parameters<typeof resolveSharedAgentConfiguration>
+) {
+  return (await resolveSharedAgentConfiguration(...args))?.approval;
+}
+
+// The instructions are for one private invocation only. Never include them in
+// a reservation, readiness response, or a member-visible capability.
+export async function resolveSharedAgentConfiguration(
   sources: {
     agents: Pick<AgentService, 'findAgent' | 'isPluginOwnedAgent'>;
     providers: Pick<IStorageAdapter, 'listProviderConnections'>;
@@ -67,7 +76,9 @@ export async function inspectSharedAgentConfiguration(
     const spec = await sources.agents.findAgent(slug);
     const member = currentMember();
     if (
-      !spec ||
+      !spec?.prompt?.trim() ||
+      !isWellFormedUnicode(spec.prompt) ||
+      Buffer.byteLength(spec.prompt) > 32 * 1024 ||
       !member ||
       member.revision !== initial.revision ||
       sources.agents.isPluginOwnedAgent(slug) ||
@@ -95,6 +106,7 @@ export async function inspectSharedAgentConfiguration(
       policy?.version !== AGENT_SHARED_TURNS_VERSION ||
       policy.mode !== 'model-only' ||
       !policy.allowedModelIds.includes(model) ||
+      !/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$/.test(model) ||
       /[:-]cloud$/i.test(model)
     )
       return;
@@ -136,11 +148,14 @@ export async function inspectSharedAgentConfiguration(
       )
       .digest('hex');
     return {
-      memberRevision: member.revision,
-      agent,
-      compute,
-      definitionFingerprint: agentDefinitionFingerprint(spec, slug),
-      computeDigest,
+      instructions: spec.prompt,
+      approval: {
+        memberRevision: member.revision,
+        agent,
+        compute,
+        definitionFingerprint: agentDefinitionFingerprint(spec, slug),
+        computeDigest,
+      },
     };
   } catch {
     // No fallback to personal settings when authoritative reads fail.

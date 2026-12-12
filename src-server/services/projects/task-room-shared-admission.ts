@@ -11,11 +11,13 @@ import { z } from 'zod/v3';
 import type { createTaskMemberAdmission } from '../../runtime/routes/task-member-admission.js';
 import {
   captureSharedTaskStanding,
+  recoverSharedTaskStanding,
   sharedTaskStandingReference,
 } from '../identity/shared-task-standing.js';
-import type {
-  inspectSharedAgentConfiguration,
-  SharedAgentSelection,
+import {
+  type inspectSharedAgentConfiguration,
+  resolveSharedAgentConfiguration,
+  type SharedAgentSelection,
 } from './task-room-shared-agent.js';
 import type { SharedReservationOutcome } from './task-room-shared-reservation.js';
 import {
@@ -63,7 +65,25 @@ const bindingSchema = z
       b.scope.localProjectId === b.thread.projectId &&
       b.agent.epoch === b.compute.epoch,
   );
-type Binding = z.infer<typeof bindingSchema>;
+export type SharedAgentBinding = z.infer<typeof bindingSchema>;
+type Binding = SharedAgentBinding;
+
+export function validSharedAgentBinding(
+  value: unknown,
+  saved: SharedAgentRequest,
+): value is Binding {
+  const parsed = bindingSchema.safeParse(value);
+  return (
+    parsed.success &&
+    parsed.data.agent.subject === saved.agentId &&
+    parsed.data.modelId === saved.modelId &&
+    parsed.data.actorId === saved.expectedActorId &&
+    parsed.data.thread.taskCreatedAt === saved.taskCreatedAt &&
+    (saved.target.kind === 'new-thread' ||
+      isDeepStrictEqual(parsed.data.thread, saved.target.thread))
+  );
+}
+
 type Sources = Parameters<typeof inspectSharedAgentConfiguration>[0] & {
   request: Request;
   owners: Parameters<typeof captureSharedTaskStanding>[0];
@@ -176,14 +196,7 @@ export async function reserveSharedTaskAgent(
     task,
     actorId,
     intent,
-    validBinding(value, saved): value is Binding {
-      const parsed = bindingSchema.safeParse(value);
-      return (
-        parsed.success &&
-        parsed.data.agent.subject === saved.agentId &&
-        parsed.data.modelId === saved.modelId
-      );
-    },
+    validBinding: validSharedAgentBinding,
     current: currentBinding,
     async capture() {
       const inspection = await access.inspectSharedAgent(
@@ -237,4 +250,117 @@ export async function reserveSharedTaskAgent(
       return { brief, results };
     },
   });
+}
+
+// Recovery is based on the retained account and Device, even if the original
+// tab has closed. A replacement cookie, approval or edited Agent cannot stand
+// in for them. Callers must also fence the exact journal operation and claim.
+export async function recoverSharedAgentApproval(
+  sources: Pick<
+    Sources,
+    | 'owners'
+    | 'access'
+    | 'agents'
+    | 'providers'
+    | 'generations'
+    | 'currentThread'
+  >,
+  original: Binding,
+  submitted: SharedAgentRequest,
+  signal: AbortSignal,
+) {
+  try {
+    const intent = structuredClone(submitted);
+    const binding = structuredClone(original);
+    if (
+      !isSharedAgentRequest(intent) ||
+      !validSharedAgentBinding(binding, intent)
+    )
+      return;
+    const {
+      actorId,
+      standing,
+      scope,
+      thread,
+      agent,
+      compute,
+      memberRevision,
+      shareId,
+      modelId,
+    } = binding;
+    const account = await recoverSharedTaskStanding(
+      sources.owners,
+      standing,
+      signal,
+    );
+    if (!account || account.principalId !== actorId) return;
+    const shares = new Map([[thread.taskId, shareId]]);
+    function currentMember() {
+      if (
+        signal.aborted ||
+        !account?.current() ||
+        !sources.generations.current(agent) ||
+        !sources.generations.current(compute) ||
+        sources.agents.isPluginOwnedAgent(agent.subject) ||
+        sources.currentThread(structuredClone(thread)) !== true
+      )
+        return;
+      const admitted = sources.access.admitPrincipal(
+        actorId,
+        thread.taskId,
+        'execute',
+        shares,
+      );
+      if (
+        !admitted ||
+        admitted.shareId !== shareId ||
+        admitted.taskCreatedAt !== thread.taskCreatedAt ||
+        admitted.member.revision !== memberRevision ||
+        !isDeepStrictEqual(admitted.scope, scope)
+      )
+        return;
+      return admitted.member;
+    }
+    const value = await resolveSharedAgentConfiguration(
+      sources,
+      {
+        expectedActorId: actorId,
+        scope,
+        taskId: thread.taskId,
+        taskCreatedAt: thread.taskCreatedAt,
+        shareId,
+        agentId: agent.subject,
+        modelId,
+      },
+      currentMember,
+    );
+    if (
+      !value ||
+      !isDeepStrictEqual(value.approval, {
+        memberRevision,
+        agent,
+        compute,
+        definitionFingerprint: binding.definitionFingerprint,
+        computeDigest: binding.computeDigest,
+      }) ||
+      !currentMember()
+    )
+      return;
+    return {
+      instructions: value.instructions,
+      current(candidate: Binding, request: SharedAgentRequest) {
+        try {
+          return (
+            isDeepStrictEqual(binding, candidate) &&
+            isDeepStrictEqual(intent, request) &&
+            !!currentMember()
+          );
+        } catch {
+          return false;
+        }
+      },
+    };
+  } catch {
+    return undefined;
+  }
 }
