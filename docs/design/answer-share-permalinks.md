@@ -88,9 +88,12 @@ logs, proxy logs, and `Referer` headers on any outbound click. The standalone
 page reads it client-side, immediately `history.replaceState`s it out of the
 address bar, retains it in page-lifetime memory, and presents it in the body of
 `POST /.well-known/station/v1/share/view`.
-The page's explicit Reload action restores the fragment before reloading;
-ordinary browser refresh after scrubbing loses the token. Scrubbing reduces
-exposure; it is not a guarantee about browser history, caches or earlier captures.
+Opening a link in the same tab replaces the previous token and clears the
+answer while Station checks access again. The reader ignores late responses
+for the previous link. An incomplete fragment clears the previous token too.
+The page's explicit Reload action restores the fragment before reloading.
+An ordinary browser refresh after scrubbing loses the token. Browser history,
+caches and earlier captures may still contain sensitive data.
 
 **The origin is composed by the CLIENT, never the server** (security review
 H-2). The first cut had the mint route build the permalink from

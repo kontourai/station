@@ -13,9 +13,10 @@ can read that answer, without signing in, until it expires or you revoke it.
    same link while the details stay expanded. If the browser blocks copying,
    copy it yourself before collapsing the details or closing the dialog.
 
-Open Station at an address the reader can reach before sharing. A
-`localhost` address points to the reader’s computer. This does not restrict
-who can use the token. If you replace a link, revoke the old one in Settings.
+Before sharing, open Station at an address the reader can reach. A local
+address points back to the reader’s computer. Anyone who has the link and
+can reach your Station can still read the answer. Revoke old links when you
+replace them.
 
 **Share answer** appears on answers with provenance in a browser using
 `http` or `https`. To share from the desktop or phone app, open Station in
@@ -42,7 +43,8 @@ says the answer is no longer available.
 ## Revoke a link
 
 Open **Settings → Privacy & sharing → Shared answers**. Match the **Live**
-link number to the one shown when you copied it. Expand **Turn** to check the full identifier.
+link ID to the one shown when you copied it. Expand **Turn** to check the
+full turn identifier.
 Choose **Revoke**, then **Confirm**. Reopening the link now shows **Revoked**
 and hides the answer. People who already opened it may still have a copy.
 

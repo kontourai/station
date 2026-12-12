@@ -3404,8 +3404,9 @@ shares the reply from Chat and opens the link in a separate Chromium context.
 It checks that copying again leaves one link in Settings. The reader gets
 plain text and limited provenance without the prompt or agent instructions.
 The reader cannot list or revoke shares. The operator revokes the link in
-Settings and the reader opens it again. A separate API link with a short
-lifetime exercises expiry without changing the clock.
+Settings and the reader reopens it in the original tab. A separate API link
+to the same turn opens in that tab and expires while Settings remains open.
+Check both the Expired row and the refused read without changing the clock.
 
 This covers new reads on one host. Revocation cannot recall an answer already
 delivered. The [service tests](../../src-server/services/share/__tests__/answer-share-service.test.ts)
