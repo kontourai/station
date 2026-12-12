@@ -919,8 +919,11 @@ instructions, skills and tool policy must be deliverable; missing delivery is a
 refusal rather than a substituted profile. The optional fingerprint fences the
 loaded authored definition, excluding execution and display provenance. The
 reserved built-in names `Station` and `Station Assistant` have one canonical
-fingerprint; genuine name or prompt edits still change it. It does
-not verify installed tool or skill contents. An older string-only receiver
+fingerprint. Genuine name or prompt edits still change it. The comparison
+includes reviewed tool server names and approval rules. Each Station verifies
+its own installed instances. A session saved with an older fingerprint
+retains its exact installation check on continuation. A fingerprint cannot
+verify installed tool or skill contents. An older string-only receiver
 rejects this object instead of silently ignoring an engine selector.
 
 Accepted execution/handoff receipts and conversation-open projections retain the

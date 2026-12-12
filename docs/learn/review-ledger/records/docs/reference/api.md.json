@@ -694,7 +694,9 @@
 
     "src-server/routes/projects/shared-task-change-stream.ts",
 
-    "src-server/routes/projects/__tests__/project-shared-tasks.routes.test.ts"
+    "src-server/routes/projects/__tests__/project-shared-tasks.routes.test.ts",
+
+    "src-server/services/infra/station-storage.ts"
   ],
 
   "checks": [

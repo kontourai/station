@@ -386,8 +386,7 @@ function StationMenuSurface({
         )}
         {others.length > 0 && (
           <div className="station-switcher__scope">
-            <span>Switch to</span>
-            <span>on this device · {others.length}</span>
+            <span>Switch to</span> <span>on this device · {others.length}</span>
           </div>
         )}
         {showFilter && (

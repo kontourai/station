@@ -79,6 +79,10 @@ function heldFromAnotherLog(
 
 export type LoadHistoryTurnResult = boolean | 'superseded' | 'incomplete';
 
+// Scroll-driven reads surface errors through the transcript. An overlay
+// can also ask for the failed page to reject so it can offer its own retry.
+export type LoadOlderOptions = { throwOnError?: boolean };
+
 interface SessionEventWindowReader {
   events: OrchestrationSequencedEvent[];
   /**
@@ -102,7 +106,7 @@ interface SessionEventWindowReader {
   handoffs: ConversationHandoffProjection[];
   contextBoundaries: ConversationContextBoundaryTranscriptMarker[];
   hasMore: boolean;
-  loadOlder: () => Promise<void>;
+  loadOlder: (options?: LoadOlderOptions) => Promise<void>;
   loadTurn: (
     turnId: string,
     signal?: AbortSignal,
@@ -302,14 +306,12 @@ function snapshotOfNewestPage(
   notePartialTurnStarts(page, partial, new Set());
   return {
     events: page.events,
-    ...(page.nextCursor ? { cursor: page.nextCursor } : {}),
+    cursor: page.nextCursor,
     watermark: page.watermark,
-    ...(page.sessionLineage ? { sessionLineage: page.sessionLineage } : {}),
+    sessionLineage: page.sessionLineage,
     handoffs: page.handoffs ?? [],
     contextBoundaries: page.contextBoundaries ?? [],
-    ...(page.memoryContinuation
-      ? { memoryContinuation: page.memoryContinuation }
-      : {}),
+    memoryContinuation: page.memoryContinuation,
     partialTurnStartEventIds: [...partial],
   };
 }
@@ -335,10 +337,7 @@ export async function prefetchTranscriptWindow(input: {
     input.conversationId,
     input.apiBase,
     { turnLimit: 10 },
-    {
-      signal: input.signal,
-      ...(input.requestScope ? { requestScope: input.requestScope } : {}),
-    },
+    { signal: input.signal, requestScope: input.requestScope },
   );
   if (input.signal.aborted) return false;
   return writeTranscriptWindow(
@@ -366,14 +365,11 @@ export function useSessionEventWindow(
   const requestScope = target?.requestScope;
   const observationTarget =
     station ??
-    (target?.requestScope
+    (requestScope
       ? {
-          targetApiBase: target.apiBase,
-          requestScope: target.requestScope,
-          runtimeKey: JSON.stringify([
-            target.apiBase,
-            target.requestScope.authorityKey,
-          ]),
+          targetApiBase: apiBase,
+          requestScope,
+          runtimeKey: JSON.stringify([apiBase, requestScope.authorityKey]),
         }
       : undefined);
   const observation = useWorkObservation(threadId, observationTarget);
@@ -399,11 +395,9 @@ export function useSessionEventWindow(
   const scopedCacheKey = cacheConversationId
     ? transcriptWindowCacheKey({
         namespace,
-        ...(station ? { stationNamespace: station.authorityNamespace } : {}),
+        stationNamespace: station?.authorityNamespace,
         apiBase,
-        ...(requestScope?.authorityKey
-          ? { authorityKey: requestScope.authorityKey }
-          : {}),
+        authorityKey: requestScope?.authorityKey || undefined,
         conversationId: cacheConversationId,
       })
     : undefined;
@@ -461,7 +455,6 @@ export function useSessionEventWindow(
   const generation = useRef(0);
   const readerKeyRef = useRef<string | undefined>(undefined);
   const cursorRef = useRef<string | undefined>(undefined);
-  const watermarkRef = useRef(0);
   const olderLoadedRef = useRef(false);
   // Where the reader is, as the transcript reports it: away from the end
   // (scrolled up, or holding a row with the end out of view) and the turn of
@@ -472,19 +465,14 @@ export function useSessionEventWindow(
   const setReaderPlace = useCallback((place: ReaderPlace) => {
     readerPlaceRef.current = place;
   }, []);
-  const requestSerialRef = useRef(0);
   const reconcileRevisionRef = useRef(reconcileRevision);
   const requestControllerRef = useRef<AbortController | undefined>(undefined);
-  // Older-page reads share the request slot with `reload`, so one of them
-  // retires a `reload` that is still in flight, and a retired `reload` never
-  // settles. `unsettledReloadRef` holds that reload's serial; `reloadOwedRef`
-  // says an older-page read retired it, and whoever asked for the older pages
-  // runs it again when they are done.
-  const unsettledReloadRef = useRef<number | undefined>(undefined);
-  const reloadOwedRef = useRef(false);
-  const fillRef = useRef<(cursor: string, floor: number) => Promise<void>>(
-    async () => {},
-  );
+  // Paging can interrupt a reload. Only the last page in the request
+  // should restart it, and only if no newer reload already took over.
+  const reloadState = useRef<'idle' | 'running' | 'owed'>('idle');
+  const fillRef = useRef<
+    (cursor: string, floor: number, options?: LoadOlderOptions) => Promise<void>
+  >(async () => {});
   const recoveryTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
   );
@@ -501,39 +489,64 @@ export function useSessionEventWindow(
   const [partialTurnStartEventIds, setPartialTurnStartEventIds] =
     useState<ReadonlySet<string>>(NO_PARTIAL_TURNS);
   eventsRef.current = events;
-  watermarkRef.current = watermark;
   reconcileRevisionRef.current = reconcileRevision;
+
+  // One page can close several gaps. Keep an anchor marked partial
+  // while any outstanding gap still needs it.
+  const reconcileGaps = useCallback((reached?: number) => {
+    if (reached !== undefined) {
+      heldGapsRef.current = heldGapsRef.current.filter((gap) => {
+        if (reached > gap.floor) return true;
+        for (const id of gap.anchors) partialRef.current.delete(id);
+        return false;
+      });
+    }
+    for (const gap of heldGapsRef.current)
+      for (const id of gap.anchors) partialRef.current.add(id);
+    setPartialTurnStartEventIds(new Set(partialRef.current));
+  }, []);
+
+  // The head and older pages share one request slot. Only its current
+  // owner may settle the reader or report an error.
+  const startRead = useCallback(
+    (id: string, kind: 'history' | 'older-history') => {
+      const requestGeneration = generation.current;
+      const previous = requestControllerRef.current;
+      const controller = new AbortController();
+      requestControllerRef.current = controller;
+      if (kind === 'history') reloadState.current = 'running';
+      else if (reloadState.current === 'running') reloadState.current = 'owed';
+      const isCurrentRequest = () =>
+        requestGeneration === generation.current &&
+        controller === requestControllerRef.current;
+      const read = observation?.read(
+        id,
+        kind,
+        () => isCurrentRequest() && (!station || station.isCurrent()),
+        activeChatsStore.getChatForExecutionSession(id, station)
+          ?.conversationActivity?.asOfSequence,
+      );
+      previous?.abort();
+      setLoading(true);
+      return { controller, read, isCurrentRequest };
+    },
+    [observation, station],
+  );
 
   const reload = useCallback(async () => {
     if (!threadId) return;
     const revisionAtStart = reconcileRevisionRef.current;
-    if (recoveryTimerRef.current !== undefined) {
-      clearTimeout(recoveryTimerRef.current);
-      recoveryTimerRef.current = undefined;
-    }
+    clearTimeout(recoveryTimerRef.current);
+    recoveryTimerRef.current = undefined;
     const requestGeneration = generation.current;
-    const requestSerial = ++requestSerialRef.current;
     const stamp = {
       key: cacheKeyRef.current,
       generation: transcriptWindowCacheGeneration(),
     };
-    unsettledReloadRef.current = requestSerial;
-    reloadOwedRef.current = false;
-    const read = observation?.read(
+    const { controller, read, isCurrentRequest } = startRead(
       threadId,
       'history',
-      () =>
-        requestGeneration === generation.current &&
-        requestSerial === requestSerialRef.current &&
-        (!station || station.isCurrent()),
-      activeChatsStore.getChatForExecutionSession(threadId, station)
-        ?.conversationActivity?.asOfSequence,
     );
-
-    requestControllerRef.current?.abort();
-    const controller = new AbortController();
-    requestControllerRef.current = controller;
-    setLoading(true);
     // A cached paint is already a reading; the read replaces it in place.
     const revalidatingCachedPaint = revalidatingRef.current;
     if (!revalidatingCachedPaint) setSettled(false);
@@ -547,14 +560,8 @@ export function useSessionEventWindow(
       const capability = requestScope
         ? true
         : await fetchSessionEventWindowCapability(apiBase);
-      if (
-        requestGeneration !== generation.current ||
-        requestSerial !== requestSerialRef.current ||
-        controller.signal.aborted
-      )
-        return;
+      if (controller.signal.aborted || !isCurrentRequest()) return;
       if (capability !== true) {
-        if (requestGeneration !== generation.current) return;
         failed = true;
         read?.failed();
         const upgradeRequired = capability === false;
@@ -586,11 +593,7 @@ export function useSessionEventWindow(
         { signal: controller.signal, requestScope },
         legacyAtSend,
       );
-      if (
-        requestGeneration !== generation.current ||
-        requestSerial !== requestSerialRef.current
-      )
-        return;
+      if (!isCurrentRequest()) return;
       if (read?.current() === false) return;
       read?.observed(page.watermark);
       setUpgradeRequired(false);
@@ -707,31 +710,17 @@ export function useSessionEventWindow(
           next.floor = Math.min(oldest.floor, next.floor);
           for (const id of oldest.anchors) next.anchors.add(id);
         }
-      } else if (!fill) {
-        heldGapsRef.current = heldGapsRef.current.filter((gap) => {
-          if (contiguousFrom(page) > gap.floor) return true;
-          for (const id of gap.anchors) partialRef.current.delete(id);
-          return false;
-        });
       }
-      for (const gap of heldGapsRef.current)
-        for (const id of gap.anchors) partialRef.current.add(id);
-      setPartialTurnStartEventIds(new Set(partialRef.current));
+      reconcileGaps(fill ? undefined : contiguousFrom(page));
       // A cursor reads below the oldest event held; trimmed, that is gone
       // until the reader is back at the end and a reload replaces the window.
       if (!keep) setCursor(page.nextCursor);
       else if (cut !== undefined) setCursor(undefined);
       setWatermark(page.watermark);
-      watermarkRef.current = page.watermark;
       setError(undefined);
       legacyFallbackOwedRef.current = false;
     } catch (cause) {
-      if (controller.signal.aborted) return;
-      if (
-        requestGeneration !== generation.current ||
-        requestSerial !== requestSerialRef.current
-      )
-        return;
+      if (controller.signal.aborted || !isCurrentRequest()) return;
       failed = true;
       read?.failed();
       const failure = cause instanceof Error ? cause : new Error(String(cause));
@@ -750,11 +739,8 @@ export function useSessionEventWindow(
       setError(failure);
       setUpgradeRequired(false);
     } finally {
-      if (
-        requestGeneration === generation.current &&
-        requestSerial === requestSerialRef.current
-      ) {
-        unsettledReloadRef.current = undefined;
+      if (isCurrentRequest()) {
+        reloadState.current = 'idle';
         revalidatingRef.current = false;
         setRevalidating(false);
         // A cached paint the server would not confirm is not shown as if it
@@ -769,7 +755,6 @@ export function useSessionEventWindow(
           setContextBoundaries([]);
           setCursor(undefined);
           setWatermark(0);
-          watermarkRef.current = 0;
           partialRef.current = new Set();
           setPartialTurnStartEventIds(NO_PARTIAL_TURNS);
         }
@@ -782,56 +767,43 @@ export function useSessionEventWindow(
       }
     }
     if (fill) void fillRef.current(fill.cursor, fill.floor);
-    if (
-      retryWithFallback &&
-      requestGeneration === generation.current &&
-      requestSerial === requestSerialRef.current
-    )
-      void reload();
-  }, [apiBase, observation, threadId, namespace, requestScope, station, bound]);
+    if (retryWithFallback && isCurrentRequest()) void reload();
+  }, [
+    apiBase,
+    startRead,
+    threadId,
+    namespace,
+    requestScope,
+    station,
+    bound,
+    reconcileGaps,
+  ]);
 
   /**
-   * Read one older page at `pageCursor` and merge it. `adoptCursor` moves the
-   * reader's own paging cursor to the page's next one; `olderLoaded` marks
-   * history past the newest page as held, so later reloads keep it. Resolves
-   * with the page once applied, or undefined when superseded or failed.
+   * A requested page advances the cursor and keeps its history on reload.
+   * Filling a gap keeps the existing retention policy and may have its own
+   * cursor, independent of the reader's older history. Resolves
+   * with the page once applied or undefined when superseded. Failed reads
+   * resolve to undefined unless the caller opts in to rejection.
    */
   const readOlder = useCallback(
     async (
       pageCursor: string,
-      options: {
-        adoptCursor: boolean;
-        olderLoaded: boolean;
+      options: LoadOlderOptions & {
+        fill?: { adoptCursor: boolean };
         signal?: AbortSignal;
-      },
+      } = {},
     ): Promise<OrchestrationConversationEventWindow | undefined> => {
       if (!threadId || options.signal?.aborted) return undefined;
-      const requestGeneration = generation.current;
-      const requestSerial = ++requestSerialRef.current;
-      if (unsettledReloadRef.current !== undefined) {
-        unsettledReloadRef.current = undefined;
-        reloadOwedRef.current = true;
-      }
-      const read = observation?.read(
+      const { controller, read, isCurrentRequest } = startRead(
         threadId,
         'older-history',
-        () =>
-          requestGeneration === generation.current &&
-          requestSerial === requestSerialRef.current &&
-          (!station || station.isCurrent()),
-        activeChatsStore.getChatForExecutionSession(threadId, station)
-          ?.conversationActivity?.asOfSequence,
       );
-
-      requestControllerRef.current?.abort();
-      const controller = new AbortController();
-      requestControllerRef.current = controller;
       const parentSignal = options.signal;
       const abort = () => controller.abort(parentSignal?.reason);
       if (parentSignal?.aborted) abort();
       else parentSignal?.addEventListener('abort', abort, { once: true });
       const signal = controller.signal;
-      setLoading(true);
       try {
         const page = await readConversationWindow(
           threadId,
@@ -840,12 +812,7 @@ export function useSessionEventWindow(
           { signal, requestScope },
           legacySessionIdRef.current,
         );
-        if (
-          signal.aborted ||
-          requestGeneration !== generation.current ||
-          requestSerial !== requestSerialRef.current
-        )
-          return undefined;
+        if (signal.aborted || !isCurrentRequest()) return undefined;
         if (read?.current() === false) return undefined;
         if (!bound || station)
           activeChatsStore.applyConversationActivity(
@@ -867,65 +834,55 @@ export function useSessionEventWindow(
         const activeGap = heldGapsRef.current.find(
           (gap) => gap.cursor === pageCursor,
         );
-        if (activeGap) {
-          heldGapsRef.current = heldGapsRef.current.filter((gap) => {
-            if (contiguousFrom(page) > gap.floor) return true;
-            for (const id of gap.anchors) partialRef.current.delete(id);
-            return false;
-          });
-          if (heldGapsRef.current.includes(activeGap) && page.nextCursor)
-            activeGap.cursor = page.nextCursor;
-        }
-        for (const gap of heldGapsRef.current)
-          for (const id of gap.anchors) partialRef.current.add(id);
-        setPartialTurnStartEventIds(new Set(partialRef.current));
-        if (options.olderLoaded) olderLoadedRef.current = true;
-        if (options.adoptCursor) setCursor(page.nextCursor);
+        reconcileGaps(activeGap ? contiguousFrom(page) : undefined);
+        if (
+          activeGap &&
+          heldGapsRef.current.includes(activeGap) &&
+          page.nextCursor
+        )
+          activeGap.cursor = page.nextCursor;
+        if (!options.fill) olderLoadedRef.current = true;
+        if (!options.fill || options.fill.adoptCursor)
+          setCursor(page.nextCursor);
         return page;
       } catch (cause) {
-        if (signal.aborted) return undefined;
-        if (
-          requestGeneration !== generation.current ||
-          requestSerial !== requestSerialRef.current
-        )
-          return undefined;
+        if (signal.aborted || !isCurrentRequest()) return undefined;
         read?.failed();
         setError(cause instanceof Error ? cause : new Error(String(cause)));
+        if (options.throwOnError) throw cause;
         return undefined;
       } finally {
         parentSignal?.removeEventListener('abort', abort);
-        if (
-          requestGeneration === generation.current &&
-          requestSerial === requestSerialRef.current
-        )
-          setLoading(false);
+        if (isCurrentRequest()) setLoading(false);
       }
     },
-    [apiBase, observation, threadId, requestScope, station, bound],
+    [apiBase, startRead, threadId, requestScope, station, bound, reconcileGaps],
   );
 
   // After a requested older read: run the `reload` it retired, if any. Not
   // after each page, where the next page would only retire it again.
   const runOwedReload = useCallback(() => {
-    if (!reloadOwedRef.current) return;
-    reloadOwedRef.current = false;
+    if (reloadState.current !== 'owed') return;
+    reloadState.current = 'idle';
     void reload();
   }, [reload]);
 
-  const loadOlder = useCallback(async () => {
-    try {
-      const heldGap = heldGapsRef.current.at(-1);
-      if (heldGap) {
-        await fillRef.current(heldGap.cursor, heldGap.floor);
-        return;
+  const loadOlder = useCallback(
+    async (options?: LoadOlderOptions) => {
+      try {
+        const heldGap = heldGapsRef.current.at(-1);
+        if (heldGap) {
+          await fillRef.current(heldGap.cursor, heldGap.floor, options);
+          return;
+        }
+        const pageCursor = cursorRef.current;
+        if (pageCursor) await readOlder(pageCursor, options);
+      } finally {
+        runOwedReload();
       }
-      const pageCursor = cursorRef.current;
-      if (pageCursor)
-        await readOlder(pageCursor, { adoptCursor: true, olderLoaded: true });
-    } finally {
-      runOwedReload();
-    }
-  }, [readOlder, runOwedReload]);
+    },
+    [readOlder, runOwedReload],
+  );
 
   const loadTurn = useCallback(
     async (
@@ -950,16 +907,12 @@ export function useSessionEventWindow(
         for (let pages = 0; pageCursor && pages < 64; pages += 1) {
           if (signal?.aborted || requestGeneration !== generation.current)
             return false;
-          const pendingPage = readOlder(pageCursor, {
-            adoptCursor: true,
-            olderLoaded: true,
-            signal,
-          });
-          const requestSerial = requestSerialRef.current;
+          const pendingPage = readOlder(pageCursor, { signal });
+          const request = requestControllerRef.current;
           const page = await pendingPage;
           if (signal?.aborted || requestGeneration !== generation.current)
             return false;
-          if (requestSerial !== requestSerialRef.current) return 'superseded';
+          if (request !== requestControllerRef.current) return 'superseded';
           if (!page) return 'incomplete';
           if (containsWholeTurn(page.events)) return true;
           pageCursor = page.nextCursor;
@@ -977,7 +930,7 @@ export function useSessionEventWindow(
   // held; otherwise the reader's cursor follows the fill, so Load older
   // resumes where it stopped. Bounded: past that, Load older reads on.
   const fillToFloor = useCallback(
-    async (cursor: string, floor: number) => {
+    async (cursor: string, floor: number, options?: LoadOlderOptions) => {
       const adoptCursor = !olderLoadedRef.current && !keptAwayRef.current;
       // Only held history can owe a gap: without older pages, the next reload
       // replaces this page and finds its own floor.
@@ -985,8 +938,8 @@ export function useSessionEventWindow(
       let pageCursor: string | undefined = cursor;
       for (let pages = 0; pageCursor && pages < MAX_FILL_PAGES; pages += 1) {
         const page = await readOlder(pageCursor, {
-          adoptCursor,
-          olderLoaded: false,
+          ...options,
+          fill: { adoptCursor },
         });
         // Superseded or failed: the floor stays owed to the next reload.
         if (!page) return;
@@ -1009,89 +962,62 @@ export function useSessionEventWindow(
     if (readerKeyRef.current === readerKey) return;
     readerKeyRef.current = readerKey;
     generation.current += 1;
-    requestSerialRef.current += 1;
     requestControllerRef.current?.abort();
-    unsettledReloadRef.current = undefined;
-    reloadOwedRef.current = false;
+    reloadState.current = 'idle';
     olderLoadedRef.current = false;
     keptAwayRef.current = false;
     // The place belonged to the last conversation's list; this one's list
     // reports its own.
     readerPlaceRef.current = { away: false };
     pendingFloorRef.current = undefined;
-    partialRef.current = new Set();
     closedRef.current = new Set();
     heldGapsRef.current = [];
-    setPartialTurnStartEventIds(NO_PARTIAL_TURNS);
-    if (recoveryTimerRef.current !== undefined) {
-      clearTimeout(recoveryTimerRef.current);
-      recoveryTimerRef.current = undefined;
-    }
-    setEvents([]);
-    setChildObservation(undefined);
-    setSessionLineage(undefined);
-    setHandoffs([]);
-    setContextBoundaries([]);
-    setCursor(undefined);
-    setWatermark(0);
-    setMemoryContinuation(undefined);
+    clearTimeout(recoveryTimerRef.current);
+    recoveryTimerRef.current = undefined;
+    legacyFallbackOwedRef.current = false;
     setError(undefined);
     setUpgradeRequired(false);
-    // A new thread has not been read yet, whatever the previous one reported.
-    setSettled(false);
-    setSettledRevision(undefined);
-    revalidatingRef.current = false;
-    setRevalidating(false);
-    windowStampRef.current = undefined;
-    legacyFallbackOwedRef.current = false;
-    // A window this client read recently paints at once, as a settled
-    // reading; the read below revalidates and replaces it in place.
+    // Never adopt a cached child. Only a fresh read can name the current
+    // execution Session, which may already have changed through /open.
+    setChildObservation(undefined);
+
+    // Initialize the reader once, with the recent window if available.
+    // A cached paint stays settled while the server revalidates it.
     const key = cacheKeyRef.current;
-    const cached = readTranscriptWindow(key);
-    if (threadId && cached) {
-      const positionKey = readerPositionKeyRef.current;
-      const position =
-        positionKey && !hasChatMessageHash(window.location.hash)
-          ? readTranscriptReaderPosition(positionKey)
-          : undefined;
-      if (position) {
+    const cached = threadId ? readTranscriptWindow(key) : undefined;
+    const positionKey = readerPositionKeyRef.current;
+    if (cached && positionKey && !hasChatMessageHash(window.location.hash)) {
+      const position = readTranscriptReaderPosition(positionKey);
+      if (position)
         readerPlaceRef.current = { away: true, turnId: position.turnId };
-      }
-      windowStampRef.current = {
-        key,
-        generation: transcriptWindowCacheGeneration(),
-      };
-      const cachedEvents = [...cached.events];
-      eventsRef.current = cachedEvents;
-      setEvents(cachedEvents);
-      // Never the cached child: which Session is current is the server's
-      // answer now, not the one this window last saw (`/open` may already
-      // have bound a newer child, which an adopted stale id would undo).
-      setSessionLineage(cached.sessionLineage);
-      setHandoffs([...cached.handoffs]);
-      setContextBoundaries([...cached.contextBoundaries]);
-      setCursor(cached.cursor);
-      setWatermark(cached.watermark);
-      watermarkRef.current = cached.watermark;
-      setMemoryContinuation(cached.memoryContinuation);
-      partialRef.current = new Set(cached.partialTurnStartEventIds);
-      setPartialTurnStartEventIds(new Set(cached.partialTurnStartEventIds));
-      setSettled(true);
-      setSettledRevision(reconcileRevisionRef.current);
-      revalidatingRef.current = true;
-      setRevalidating(true);
     }
+    windowStampRef.current = cached
+      ? { key, generation: transcriptWindowCacheGeneration() }
+      : undefined;
+    eventsRef.current = cached ? [...cached.events] : [];
+    setEvents(eventsRef.current);
+    setSessionLineage(cached?.sessionLineage);
+    setHandoffs(cached ? [...cached.handoffs] : []);
+    setContextBoundaries(cached ? [...cached.contextBoundaries] : []);
+    setCursor(cached?.cursor);
+    setWatermark(cached?.watermark ?? 0);
+    setMemoryContinuation(cached?.memoryContinuation);
+    partialRef.current = new Set(cached?.partialTurnStartEventIds);
+    setPartialTurnStartEventIds(
+      cached ? new Set(partialRef.current) : NO_PARTIAL_TURNS,
+    );
+    setSettled(!!cached);
+    setSettledRevision(cached ? reconcileRevisionRef.current : undefined);
+    revalidatingRef.current = !!cached;
+    setRevalidating(!!cached);
     if (threadId) void reload();
     return () => {
       generation.current += 1;
       requestControllerRef.current?.abort();
       // A jump still unwinding must not start a read for a reader that is gone.
-      unsettledReloadRef.current = undefined;
-      reloadOwedRef.current = false;
-      if (recoveryTimerRef.current !== undefined) {
-        clearTimeout(recoveryTimerRef.current);
-        recoveryTimerRef.current = undefined;
-      }
+      reloadState.current = 'idle';
+      clearTimeout(recoveryTimerRef.current);
+      recoveryTimerRef.current = undefined;
       readerKeyRef.current = undefined;
     };
   }, [readerKey, reload, threadId]);
@@ -1183,12 +1109,12 @@ export function useSessionEventWindow(
       cacheKey,
       {
         events,
-        ...(cursor ? { cursor } : {}),
+        cursor,
         watermark,
-        ...(sessionLineage ? { sessionLineage } : {}),
+        sessionLineage,
         handoffs,
         contextBoundaries,
-        ...(memoryContinuation ? { memoryContinuation } : {}),
+        memoryContinuation,
         partialTurnStartEventIds: [...partialTurnStartEventIds],
       },
       stamp.generation,
