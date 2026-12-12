@@ -27,7 +27,6 @@ export function GuestTaskReply({
   const id = useId();
   const [draft, setDraft] = useState('');
   const [notice, setNotice] = useState('');
-  const [checked, setChecked] = useState(false);
   const pendingIntent = useRef<
     { proposalId: string; occurredAt: string; text: string } | undefined
   >(undefined);
@@ -121,28 +120,9 @@ export function GuestTaskReply({
     !room.data.capabilities.messageWrite
   )
     return (
-      <PageRow
-        label={
-          <StatusChip role="status" tone="neutral">
-            {room.isFetching
-              ? 'Checking…'
-              : checked
-                ? 'Still read-only'
-                : 'Read-only'}
-          </StatusChip>
-        }
-        description="Ask the owner to check your role and enable “Participate in shared Projects” for this browser."
-        control={
-          <Button
-            pending={room.isFetching}
-            onClick={async () => {
-              const result = await room.refetch();
-              setChecked(result.isSuccess);
-            }}
-          >
-            Check reply access
-          </Button>
-        }
+      <ReadOnlyReply
+        checking={room.isFetching}
+        recheck={async () => (await room.refetch()).isSuccess}
       />
     );
   return (
@@ -159,6 +139,36 @@ export function GuestTaskReply({
       sendLabel={pendingIntent.current ? 'Retry reply' : 'Send reply'}
       inputProps={{ maxLength: 16384 }}
       below={notice && <p role="status">{notice}</p>}
+    />
+  );
+}
+
+function ReadOnlyReply({
+  checking,
+  recheck,
+}: {
+  checking: boolean;
+  recheck(): Promise<boolean>;
+}) {
+  const [checked, setChecked] = useState(false);
+  return (
+    <PageRow
+      label={
+        <StatusChip role="status" tone="neutral">
+          {checking ? 'Checking…' : checked ? 'Still read-only' : 'Read-only'}
+        </StatusChip>
+      }
+      description="Ask the owner to check your role and enable “Participate in shared Projects” for this browser."
+      control={
+        <Button
+          pending={checking}
+          onClick={async () => {
+            setChecked(await recheck());
+          }}
+        >
+          Check reply access
+        </Button>
+      }
     />
   );
 }

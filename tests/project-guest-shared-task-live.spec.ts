@@ -257,40 +257,27 @@ test.describe
         await guest.getByRole('button', { name: 'Accept invitation' }).click();
         const pairingRequest = await requestGuestBrowserAccess(guest);
 
-        const deadline = Date.now() + 15_000;
-        let requestId = '';
-        while (!requestId && Date.now() < deadline) {
-          const pending = await fetch(`${live.api}/api/pairing/requests`, {
-            headers: { Authorization: `Bearer ${operatorCredential}` },
-          });
-          expect(pending.status).toBe(200);
-          const body = (await pending.json()) as {
-            requests?: Array<{
-              requestId: string;
-              requireAccountBinding?: true;
-              accountCandidate?: unknown;
-            }>;
-          };
-          const candidate = body.requests?.find(
-            (value) => value.requireAccountBinding && value.accountCandidate,
-          );
-          requestId = candidate?.requestId ?? '';
-          if (!requestId)
-            await new Promise((resolve) => setTimeout(resolve, 100));
-        }
-        expect(requestId).toBe(pairingRequest.requestId);
-        const confirmation = await fetch(
-          `${live.api}/api/pairing/requests/${encodeURIComponent(requestId)}/confirm`,
-          {
-            method: 'POST',
-            headers: operatorHeaders,
-            body: JSON.stringify({
-              bindAccountIdentity: true,
-              matchNumber: pairingRequest.matchNumber,
-            }),
-          },
-        );
-        expect(confirmation.status).toBe(200);
+        const number = guest.getByText(/^\d{3} \d{3}$/);
+        await expect(number).toBeVisible();
+        const shown = (await number.textContent())!.replaceAll(' ', '');
+        expect(shown).toBe(pairingRequest.matchNumber);
+
+        // A second tab of the same operator browser leaves the Task open.
+        const devices = await operator.context().newPage();
+        await devices.goto(`${live.ui}/station/devices`);
+        await devices
+          .getByRole('list', { name: 'Devices asking for access' })
+          .getByRole('button', { name: 'Review', exact: true })
+          .click();
+        await devices
+          .getByRole('radio', { name: /Use guest\.viewer’s Project access/ })
+          .check();
+        await devices
+          .getByRole('textbox', { name: /Number shown on/ })
+          .fill(shown);
+        await devices
+          .getByRole('button', { name: 'Approve', exact: true })
+          .click();
 
         await expect(
           guest.getByRole('button', { name: 'All shared Projects' }),
@@ -308,6 +295,7 @@ test.describe
           expect(response.status).toBe(200);
           return (await response.json()).devices as Array<{
             id: string;
+            name: string;
             revokedAt: number | null;
             principalBinding?: { kind?: string };
           }>;
@@ -428,17 +416,20 @@ test.describe
         await checkAccess.press('Enter');
         await expect(guest.getByText('Still read-only')).toBeVisible();
         await expect(replyBox).toHaveCount(0);
-        const promoted = await fetch(
-          `${live.api}/api/pairing/devices/${admittedDeviceId}/scope`,
-          {
-            method: 'POST',
-            headers: operatorHeaders,
-            body: JSON.stringify({
-              scope: ['orchestration:read', 'orchestration:operate'],
-            }),
-          },
-        );
-        expect(promoted.status).toBe(200);
+        await devices.goto(`${live.ui}/station/devices`);
+        await devices
+          .getByRole('button', {
+            name: `Change access for ${accountBoundDevices[0].name}`,
+            exact: true,
+          })
+          .click();
+        await devices
+          .getByRole('radio', { name: /Participate in shared Projects/ })
+          .check();
+        const saveAccess = devices.getByRole('button', { name: 'Save access' });
+        await saveAccess.click();
+        await expect(saveAccess).toBeHidden();
+        await devices.close();
         await checkAccess.click();
         await replyBox.fill('Friday at 10 works for support.');
         await guest.getByRole('button', { name: 'Send reply' }).click();

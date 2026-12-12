@@ -445,6 +445,21 @@ export function AccountEntryView({
   // sign-in, invitation-accept, and recovery flows keep the compact form.
   const guestHome =
     !!session.data && (joined || (mode !== 'reset' && !invitation));
+  const sharedTask = guestHome && destination?.shareId;
+  function pageTitle() {
+    if (sharedTask) return 'Shared Task';
+    if (joined) return 'You joined the Project';
+    if (mode === 'reset')
+      return endpoint('passkey-recover')
+        ? 'Recover your account'
+        : 'Choose a new password';
+    if (invitation)
+      return invitationView
+        ? `Join ${invitationView.projectName}`
+        : 'Join your Project';
+    return session.data ? 'Projects shared with you' : 'Sign in to Station';
+  }
+
   return (
     <main className="account-entry">
       <div
@@ -458,29 +473,13 @@ export function AccountEntryView({
           routeIdentity="account-entry"
           spec={{
             eyebrow: 'Station',
-            title:
-              guestHome && destination?.shareId
-                ? 'Shared Task'
-                : joined
-                  ? 'You joined the Project'
-                  : mode === 'reset'
-                    ? endpoint('passkey-recover')
-                      ? 'Recover your account'
-                      : 'Choose a new password'
-                    : invitation
-                      ? invitationView
-                        ? `Join ${invitationView.projectName}`
-                        : 'Join your Project'
-                      : session.data
-                        ? 'Projects shared with you'
-                        : 'Sign in to Station',
+            title: pageTitle(),
             subtitle: `${descriptor.data?.displayName ?? 'Your Station account'} · ${new URL(apiBase).host}`,
             width: 'narrow',
             body: 'flow',
-            className:
-              guestHome && destination?.shareId
-                ? 'page-frame--mobile-inline-actions'
-                : undefined,
+            className: sharedTask
+              ? 'page-frame--mobile-inline-actions'
+              : undefined,
           }}
         >
           {invitationView && invitation && mode !== 'reset' && (
