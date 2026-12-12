@@ -102,7 +102,8 @@ As a Contributor, open **Ask agent** and choose a numbered answer.
 
 Resolving a thread leaves the Task status unchanged. To ask the Agent for a change,
 choose **Refine this answer** and write the request. Station keeps comments
-on the version you reviewed. Choose **Original** to return to its discussion.
+on the version you reviewed. To revisit that discussion, choose the earlier
+numbered answer, then **Comments**.
 
 ### MCP Tool Configuration
 

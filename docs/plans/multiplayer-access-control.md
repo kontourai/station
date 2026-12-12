@@ -55,7 +55,7 @@ are cumulative, but a client still needs a supported operation.
 | --- | --- | --- |
 | Viewer | View | Read published Tasks, Project Room messages, files shared in those rooms and shared layouts from an approved browser. |
 | Commenter | Discuss | Send human replies after browser promotion. |
-| Contributor | Edit, execute | Reply in the guest Task view. [Runtime tests](../../src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts) exercise planning an edit and refusal to save the batch. With the preview enabled, ask an eligible Agent and refine published answers. |
+| Contributor | Edit, execute | Reply in the guest Task view. [Runtime tests](../../src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts) exercise planning an edit and refusal to save the batch. With **Shared Task agents**, ask an eligible Agent and refine published answers. Add **Task review** to comment on an answer without starting an Agent. |
 | Project admin | Approve, manage members and layouts | Manage people and invitations with a participating browser. The approval action does not confer operator consent or a shared Task approval flow. |
 | Owner | Manage extensions and compute | Transfer ownership and manage Project policy where supported. Host, provider and tool authorization stay independent. |
 
