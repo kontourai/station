@@ -508,6 +508,21 @@ export function useSessionEventWindow(
   watermarkRef.current = watermark;
   reconcileRevisionRef.current = reconcileRevision;
 
+  // A gap closes only when its own cursor or a fresh head reaches its
+  // floor. Its anchor may still be owed by another outstanding gap.
+  const reconcileGaps = useCallback((reached?: number) => {
+    if (reached !== undefined) {
+      heldGapsRef.current = heldGapsRef.current.filter((gap) => {
+        if (reached > gap.floor) return true;
+        for (const id of gap.anchors) partialRef.current.delete(id);
+        return false;
+      });
+    }
+    for (const gap of heldGapsRef.current)
+      for (const id of gap.anchors) partialRef.current.add(id);
+    setPartialTurnStartEventIds(new Set(partialRef.current));
+  }, []);
+
   const reload = useCallback(async () => {
     if (!threadId) return;
     const revisionAtStart = reconcileRevisionRef.current;
@@ -711,16 +726,8 @@ export function useSessionEventWindow(
           next.floor = Math.min(oldest.floor, next.floor);
           for (const id of oldest.anchors) next.anchors.add(id);
         }
-      } else if (!fill) {
-        heldGapsRef.current = heldGapsRef.current.filter((gap) => {
-          if (contiguousFrom(page) > gap.floor) return true;
-          for (const id of gap.anchors) partialRef.current.delete(id);
-          return false;
-        });
       }
-      for (const gap of heldGapsRef.current)
-        for (const id of gap.anchors) partialRef.current.add(id);
-      setPartialTurnStartEventIds(new Set(partialRef.current));
+      reconcileGaps(fill ? undefined : contiguousFrom(page));
       // A cursor reads below the oldest event held; trimmed, that is gone
       // until the reader is back at the end and a reload replaces the window.
       if (!keep) setCursor(page.nextCursor);
@@ -792,7 +799,16 @@ export function useSessionEventWindow(
       requestSerial === requestSerialRef.current
     )
       void reload();
-  }, [apiBase, observation, threadId, namespace, requestScope, station, bound]);
+  }, [
+    apiBase,
+    observation,
+    threadId,
+    namespace,
+    requestScope,
+    station,
+    bound,
+    reconcileGaps,
+  ]);
 
   /**
    * Read one older page at `pageCursor` and merge it. `adoptCursor` moves the
@@ -872,18 +888,13 @@ export function useSessionEventWindow(
         const activeGap = heldGapsRef.current.find(
           (gap) => gap.cursor === pageCursor,
         );
-        if (activeGap) {
-          heldGapsRef.current = heldGapsRef.current.filter((gap) => {
-            if (contiguousFrom(page) > gap.floor) return true;
-            for (const id of gap.anchors) partialRef.current.delete(id);
-            return false;
-          });
-          if (heldGapsRef.current.includes(activeGap) && page.nextCursor)
-            activeGap.cursor = page.nextCursor;
-        }
-        for (const gap of heldGapsRef.current)
-          for (const id of gap.anchors) partialRef.current.add(id);
-        setPartialTurnStartEventIds(new Set(partialRef.current));
+        reconcileGaps(activeGap ? contiguousFrom(page) : undefined);
+        if (
+          activeGap &&
+          heldGapsRef.current.includes(activeGap) &&
+          page.nextCursor
+        )
+          activeGap.cursor = page.nextCursor;
         if (options.olderLoaded) olderLoadedRef.current = true;
         if (options.adoptCursor) setCursor(page.nextCursor);
         return page;
@@ -907,7 +918,15 @@ export function useSessionEventWindow(
           setLoading(false);
       }
     },
-    [apiBase, observation, threadId, requestScope, station, bound],
+    [
+      apiBase,
+      observation,
+      threadId,
+      requestScope,
+      station,
+      bound,
+      reconcileGaps,
+    ],
   );
 
   // After a requested older read: run the `reload` it retired, if any. Not
