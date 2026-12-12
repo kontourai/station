@@ -1,0 +1,35 @@
+{
+  "revision": "a94ea9b76c5bbe12f848be2dfe874435bf11a4d2",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Compared the operator and recipient summaries with browser enrollment and the role matrix. Both now name the operator as the person who enables replies on each browser. This changes no membership or Device rights.","inputs":["src-ui/src/components/people/InvitationAccess.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the account header, address and account actions for guest and sign-in views. Showing the Station origin keeps the Project and account distinct and omits link fragments. Account approval, routes and sign-out semantics are unchanged.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked the account header, address and account actions for guest and sign-in views. Showing the Station origin keeps the Project and account distinct and omits link fragments. Account approval, routes and sign-out semantics are unchanged.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the account header, address and account actions for guest and sign-in views. Showing the Station origin keeps the Project and account distinct and omits link fragments. Account approval, routes and sign-out semantics are unchanged.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the account header, address and account actions for guest and sign-in views. Showing the Station origin keeps the Project and account distinct and omits link fragments. Account approval, routes and sign-out semantics are unchanged.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed row navigation, refresh and the highlighted return action against deployment, setup, integration, automation and threat-model guidance. The row still requires fresh permission for the same Project identity. The host address does not promise external reachability.","inputs":["src-ui/src/views/account/GuestDeviceOnboarding.tsx"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed row navigation, refresh and the highlighted return action against deployment, setup, integration, automation and threat-model guidance. The row still requires fresh permission for the same Project identity. The host address does not promise external reachability.","inputs":["src-ui/src/views/account/GuestDeviceOnboarding.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed row navigation, refresh and the highlighted return action against deployment, setup, integration, automation and threat-model guidance. The row still requires fresh permission for the same Project identity. The host address does not promise external reachability.","inputs":["src-ui/src/views/account/GuestDeviceOnboarding.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed row navigation, refresh and the highlighted return action against deployment, setup, integration, automation and threat-model guidance. The row still requires fresh permission for the same Project identity. The host address does not promise external reachability.","inputs":["src-ui/src/views/account/GuestDeviceOnboarding.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed row navigation, refresh and the highlighted return action against deployment, setup, integration, automation and threat-model guidance. The row still requires fresh permission for the same Project identity. The host address does not promise external reachability.","inputs":["src-ui/src/views/account/GuestDeviceOnboarding.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the Task heading, status, refresh controls and Brief and Chat navigation against the SDK and guest acceptance guidance. Layout changes preserve the independent publication and reply checks.","inputs":["src-ui/src/views/account/GuestSharedTaskView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the Task heading, status, refresh controls and Brief and Chat navigation against the SDK and guest acceptance guidance. Layout changes preserve the independent publication and reply checks.","inputs":["src-ui/src/views/account/GuestSharedTaskView.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the Task heading, status, refresh controls and Brief and Chat navigation against the SDK and guest acceptance guidance. Layout changes preserve the independent publication and reply checks.","inputs":["src-ui/src/views/account/GuestSharedTaskView.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Compared the guest picker test to the browser acceptance steps. It checks the actionable return row and Project scope before withdrawal and does not establish physical-device or human usability evidence.","inputs":["src-ui/src/views/account/__tests__/GuestDeviceOnboarding.test.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the mobile and desktop layout assertions, both themes, role-specific invitation text, keyboard return and the visible recovery action. The acceptance guide distinguishes these browser assertions from independent human use and real model execution.","inputs":["tests/project-guest-shared-task-live.spec.ts"]}
+  ]
+}
