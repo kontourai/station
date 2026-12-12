@@ -257,9 +257,10 @@ test.describe('Multi-turn context retention', () => {
         item.getByRole('button', { name: 'More ways to decide' }),
       ]) {
         await control.click({ trial: true });
-        expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(
-          44,
-        );
+        // A press briefly scales the primary action, even for a trial click.
+        await expect
+          .poll(async () => (await control.boundingBox())?.height ?? 0)
+          .toBeGreaterThanOrEqual(44);
       }
       await why.click();
       await expect(item.getByRole('list')).toBeVisible();
