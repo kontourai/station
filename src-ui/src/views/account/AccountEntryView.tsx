@@ -580,6 +580,8 @@ export function AccountEntryView({
             <SkeletonList count={2} />
           ) : descriptor.isError ? (
             <ErrorState
+              className="account-entry__recovery"
+              variant="compact"
               title="Sign-in is unavailable"
               description="Couldn't load this Station's account service. Contact its operator or try again."
               action={
@@ -591,6 +593,8 @@ export function AccountEntryView({
           ) : invalidInvitation ||
             (invitation && mode !== 'reset' && preview.isError) ? (
             <ErrorState
+              className="account-entry__recovery"
+              variant="compact"
               title="Invitation unavailable"
               description="If you already joined, open Shared Projects. Otherwise, ask the sender for a new link."
               action={

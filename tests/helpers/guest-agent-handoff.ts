@@ -341,6 +341,67 @@ export async function exerciseGuestAgentHandoff(input: {
   expect(history.status).toBe(200);
   expect(history.body.data.kind).toBe('available');
   expect(JSON.stringify(history.body.data)).not.toContain('Support confirmed');
+  // Only the operator can stop offering this Agent. Check a still-authorized
+  // Contributor before any preview, account or role is changed.
+  const settings = await operator.context().newPage();
+  try {
+    await settings.goto(
+      new URL(
+        `/projects/${encodeURIComponent(slug)}/edit?section=agents`,
+        operator.url(),
+      ).href,
+    );
+    await settings
+      .getByRole('button', { name: 'Manage models' })
+      .click({ timeout: 20000 });
+    const dialog = settings.getByRole('dialog', { name: 'Shared Task models' });
+    await expect(
+      dialog.getByRole('checkbox', { name: modelId, exact: true }),
+    ).toBeChecked();
+    for (const width of [390, 1440]) {
+      await settings.setViewportSize({ width, height: 900 });
+      expect(
+        await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth),
+      ).toBe(true);
+      await capture(`shared-models-${width}.png`, settings);
+    }
+    await dialog.getByRole('button', { name: 'Turn off…' }).click();
+    const confirm = settings.getByRole('alertdialog');
+    await expect(confirm).toBeVisible();
+    expect((await read(guest, capability)).status).toBe(200);
+    const saved = settings.waitForResponse(
+      (response) =>
+        response.request().method() === 'PUT' &&
+        new URL(response.url()).pathname === `/agents/${agentId}`,
+    );
+    await confirm
+      .getByRole('button', { name: 'Turn off', exact: true })
+      .click();
+    const response = await saved;
+    expect(response.status()).toBe(200);
+    const result = await response.json();
+    expect(result.data.execution).toMatchObject({
+      modelId,
+      modelConnectionId: provider.id,
+    });
+    expect(result.data.execution).not.toHaveProperty('sharedTurns');
+    await expect(
+      settings.getByRole('button', { name: 'Set up', exact: true }),
+    ).toBeVisible();
+    expect((await read(guest, capability)).status).toBe(404);
+    const retained = await read(guest, publications);
+    expect(retained.status).toBe(200);
+    expect(
+      retained.body.data.map((row: { reference: unknown }) => row.reference),
+    ).toEqual([original.reference, revision.reference]);
+    await guest.reload();
+    await expect(
+      guest.getByRole('textbox', { name: 'Reply to this Task' }),
+    ).toBeVisible();
+    await expect(ask(guest)).toHaveCount(0);
+  } finally {
+    await settings.close();
+  }
   await role(guest, 'commenter');
   await configure('/api/feature-previews/task-review', 'PUT', {
     enabled: false,

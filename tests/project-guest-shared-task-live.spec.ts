@@ -617,6 +617,14 @@ test.describe
           name: 'Open shared Projects',
         });
         await expectEndAction(recovery);
+        const alert = viewer.getByRole('alert').filter({ has: recovery });
+        const alertBox = (await alert.boundingBox())!;
+        const recoveryBox = (await recovery.boundingBox())!;
+        expect(
+          Math.abs(
+            alertBox.x + alertBox.width - recoveryBox.x - recoveryBox.width,
+          ),
+        ).toBeLessThanOrEqual(1);
         await expect(viewer.getByRole('button', { name: 'Retry' })).toHaveCount(
           0,
         );

@@ -299,6 +299,14 @@ SSH launcher returned 255 during cleanup. These observations cover one
 Station and automated guests. They leave two execution runners, independent
 people, a physical phone and unassisted onboarding unverified.
 
+At `3b3df064a5`, a separate three-computer run without Agent requests
+passed in 3.4 minutes. It covered an incomplete invitation, password masking
+before entry, Device controls and reply access. The recovery action looked
+centered even though the test passed. Its wrapper fit the button, so the
+follow-up checks placement against the whole alert. Both remote launchers
+closed normally. The Linux desktop and phone first-run cases also passed at
+that revision. The phone used a local model fixture for its streamed reply.
+
 ## Run the local checks
 
 Use the [development setup](../guides/development.md) in a sibling worktree.

@@ -98,6 +98,21 @@
   white-space: normal;
   padding: var(--k-space-1);
 }
+.account-entry__recovery .empty.empty--compact {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "icon label"
+    "icon description"
+    "action action";
+  padding-inline: 0;
+}
+.account-entry__recovery .empty__action {
+  justify-self: end;
+  margin: var(--k-space-3) 0 0;
+}
+.account-entry__recovery .empty__action .button {
+  min-block-size: 44px;
+}
 .account-entry__password {
   display: grid;
   grid-template-columns: minmax(0, 1fr) max(44px, 4rem);
