@@ -385,11 +385,10 @@
   margin: 0 12px 8px;
 }
 
-/* Give the failure disclosure room before shrinking the transcript. Bound
-   expanded diagnostics so they still scroll inside the banner. */
-.chat-dock__body > .chat-dock__session-failure:has(details) {
+/* Keep the collapsed disclosure reachable in a short dock. Expanded
+   diagnostics can give space back and scroll inside the banner. */
+.chat-dock__body > .chat-dock__session-failure:has(details:not([open])) {
   flex-shrink: 0;
-  max-block-size: 50%;
 }
 
 /* The banner steps aside (the composer's own line repeats what failed). The
