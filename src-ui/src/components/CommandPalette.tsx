@@ -71,15 +71,6 @@ import { requestTroubleshoot } from '../lib/troubleshootEvents';
 import { hasLocalStationForProfile } from '../platform/client-origin-surface';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
 import { isApprovalLivePending } from '../utils/attention';
-import type {
-  formatSettingsMessage,
-  localizedSettingsTargetLabel,
-  SettingsPaletteCommand,
-} from '../views/settings/settings-catalog';
-import {
-  SETTINGS_DEEP_LINK_PATH,
-  settingsDeepLinkParams,
-} from '../views/settings/settings-deep-link';
 import { useResolvedWorkspacePaneCatalog } from '../workspace-panes/resolvedWorkspacePaneCatalog';
 import { presentWorkspacePaneAvailability } from '../workspace-panes/workspacePaneAvailabilityPresentation';
 import {
@@ -115,7 +106,6 @@ import {
   CheckGlyph,
   LinkGlyph,
   MessageGlyph,
-  SettingsGlyph,
   ShieldGlyph,
   SparkleGlyph,
 } from './icons/Glyph';
@@ -292,41 +282,7 @@ function LegacyMessageSearch({
   return null;
 }
 
-function settingsScopeDetail(
-  scope: SettingsPaletteCommand['scope'],
-  locale: Parameters<typeof formatSettingsMessage>[1],
-  formatMessage: typeof formatSettingsMessage,
-) {
-  switch (scope) {
-    case 'station':
-      return formatMessage('scopeStation', locale);
-    case 'defaults':
-      return formatMessage('scopeDefaults', locale);
-    case 'account':
-      return formatMessage('scopeAccount', locale);
-    case 'personal':
-      return formatMessage('scopePersonal', locale);
-    case 'device':
-      return formatMessage('scopeDevice', locale);
-    case 'mixed':
-      return formatMessage('scopeMixed', locale);
-    case 'temporary':
-      return formatMessage('scopeTemporary', locale);
-    case 'informational':
-      return formatMessage('scopeInformational', locale);
-  }
-}
-
-type SettingsLocaleFormatter = {
-  formatMessage: typeof formatSettingsMessage;
-  targetLabel: typeof localizedSettingsTargetLabel;
-};
-type SettingsCatalogModule = Pick<
-  typeof import('../views/settings/settings-catalog'),
-  | 'formatSettingsMessage'
-  | 'localizedSettingsTargetLabel'
-  | 'settingsPaletteCommands'
->;
+type SettingsCatalogModule = typeof import('./command-palette-settings');
 
 const SearchIcon = (
   <svg
@@ -412,18 +368,10 @@ export function CommandPalette() {
     if (!open || query.trim().length === 0 || settingsCatalog) return;
     let cancelled = false;
     setSettingsCatalogLoadState('loading');
-    void import('../views/settings/settings-catalog').then(
-      ({
-        formatSettingsMessage,
-        localizedSettingsTargetLabel,
-        settingsPaletteCommands,
-      }) => {
+    void import('./command-palette-settings').then(
+      (catalog) => {
         if (cancelled) return;
-        setSettingsCatalog({
-          formatSettingsMessage,
-          localizedSettingsTargetLabel,
-          settingsPaletteCommands,
-        });
+        setSettingsCatalog(catalog);
         setSettingsCatalogLoadState('idle');
       },
       () => {
@@ -455,35 +403,34 @@ export function CommandPalette() {
   const isOperator = operatorRead.isSuccess;
   const settingsCommands = useMemo(
     () =>
-      settingsCatalog?.settingsPaletteCommands({
-        isMobile,
-        isDesktop,
-        includeSections: chatWorkspace,
-        isOperator,
-        developerToolsEnabled,
-        experimentalTrustEnabled: developerFeatures.trust,
-        experimentalStationRoutesEnabled: stationRoutesEnabled,
-        chatWorkspaceEnabled: chatWorkspace,
-      }) ?? [],
+      settingsCatalog?.buildSettingsCommands(
+        {
+          isMobile,
+          isDesktop,
+          includeSections: chatWorkspace,
+          isOperator,
+          developerToolsEnabled,
+          experimentalTrustEnabled: developerFeatures.trust,
+          experimentalStationRoutesEnabled: stationRoutesEnabled,
+          chatWorkspaceEnabled: chatWorkspace,
+        },
+        locale,
+        navigate,
+        setPaneNotice,
+      ) ?? [],
     [
       isMobile,
       isDesktop,
       isOperator,
       settingsCatalog,
+      locale,
+      navigate,
       developerToolsEnabled,
       developerFeatures.trust,
       stationRoutesEnabled,
       chatWorkspace,
     ],
   );
-  const settingsLocaleFormatter: SettingsLocaleFormatter | null =
-    settingsCatalog
-      ? {
-          formatMessage: settingsCatalog.formatSettingsMessage,
-          targetLabel: settingsCatalog.localizedSettingsTargetLabel,
-        }
-      : null;
-
   useEffect(() => {
     if (settingsCommands.length === 0) return;
     commandFrecencyStorage.reconcileSettings(
@@ -1107,86 +1054,7 @@ export function CommandPalette() {
       });
     }
 
-    // Generated from the rendered-settings catalog, never DOM text or a
-    // second parallel list. An unavailable row remains an explanation rather
-    // than a disabled navigation that silently does nothing.
-    for (const setting of settingsCommands) {
-      list.push({
-        id: setting.id,
-        label:
-          settingsLocaleFormatter && setting.highlight
-            ? settingsLocaleFormatter.formatMessage('paletteTitle', locale, {
-                target: settingsLocaleFormatter.targetLabel(
-                  setting.highlight,
-                  locale,
-                ),
-              })
-            : setting.label,
-        group: settingsLocaleFormatter
-          ? settingsLocaleFormatter.formatMessage('paletteGroup', locale)
-          : 'Settings',
-        keywords: [...setting.keywords],
-        matchContiguous: chatWorkspace,
-        icon:
-          setting.view === 'permissions' ? <ShieldGlyph /> : <SettingsGlyph />,
-        detail:
-          chatWorkspace && setting.id === 'settings:section:permissions'
-            ? 'Settings › Permissions · default mode, allowed commands, network'
-            : !setting.highlight
-              ? `Settings › ${setting.label}`
-              : settingsLocaleFormatter
-                ? setting.unavailable
-                  ? settingsLocaleFormatter.formatMessage(
-                      setting.unavailableReason === 'desktop'
-                        ? 'unavailableDesktop'
-                        : 'unavailableMobile',
-                      locale,
-                    )
-                  : settingsScopeDetail(
-                      setting.scope,
-                      locale,
-                      settingsLocaleFormatter.formatMessage,
-                    )
-                : '',
-        closeOnRun: !setting.unavailable,
-        disabled: setting.unavailable,
-        run: () => {
-          if (setting.unavailable) {
-            setPaneNotice({
-              label:
-                (setting.highlight &&
-                  settingsLocaleFormatter?.targetLabel(
-                    setting.highlight,
-                    locale,
-                  )) ||
-                setting.label,
-              stateLabel:
-                settingsLocaleFormatter?.formatMessage(
-                  'unavailableStatus',
-                  locale,
-                ) ?? 'Unavailable',
-              reasonLabel:
-                settingsLocaleFormatter?.formatMessage(
-                  setting.unavailableReason === 'desktop'
-                    ? 'unavailableDesktop'
-                    : 'unavailableMobile',
-                  locale,
-                ) ?? '',
-            });
-            return;
-          }
-          navigate(
-            SETTINGS_DEEP_LINK_PATH,
-            setting.highlight
-              ? settingsDeepLinkParams({
-                  view: setting.view,
-                  highlight: setting.highlight,
-                })
-              : { view: setting.view },
-          );
-        },
-      });
-    }
+    list.push(...settingsCommands);
 
     // Chats — one row per open chat, from the store the dock renders.
     for (const chat of openChats) {
@@ -1395,8 +1263,6 @@ export function CommandPalette() {
     query,
     surfaceVisibilityFlags,
     settingsCommands,
-    settingsLocaleFormatter,
-    locale,
     pluginPaletteCommands,
     runPluginCommand,
     showSurfacePage,
