@@ -44,6 +44,10 @@ export async function checkGuestPresence(
   await reply.fill('Private draft while checking who is here');
   await opener.press('Enter');
   const own = sheet(guest);
+  const shareTyping = own.getByRole('checkbox', {
+    name: 'Show when I’m typing',
+  });
+  await expect(shareTyping).not.toBeChecked();
   await expect(own.getByText('Hidden', { exact: true })).toBeVisible();
   await expect(observed).toHaveCount(0);
   const alias = (await own
@@ -72,8 +76,47 @@ export async function checkGuestPresence(
   await expect(reply).toHaveValue('Private draft while checking who is here');
   await reply.fill('');
   await opener.click();
+  await expect(shareTyping).not.toBeChecked();
+  await shareTyping.check();
   await own.getByRole('button', { name: 'Show me here' }).click();
   await expect(observed).toBeVisible({ timeout: 15000 });
+  await guest.keyboard.press('Escape');
+  const activity = viewer.getByRole('status', { name: 'Typing activity' });
+  await expect(activity).toBeEmpty();
+  const privateText = 'Unsent launch note 🪶';
+  const start = guest.waitForResponse((response) => {
+    const request = response.request();
+    if (
+      request.method() !== 'POST' ||
+      !new URL(response.url()).pathname.endsWith('/presence')
+    )
+      return false;
+    const value = request.postDataJSON();
+    return value.command === 'typing' && value.typing === true;
+  });
+  await reply.focus();
+  await reply.fill(privateText);
+  const response = await start;
+  expect(response.status()).toBe(200);
+  expect(Object.keys(response.request().postDataJSON()).sort()).toEqual([
+    'command',
+    'generation',
+    'leaseId',
+    'sequence',
+    'typing',
+    'visitId',
+  ]);
+  await expect(activity).toHaveText(alias + ' is typing…');
+  await expect(viewer.getByText(privateText)).toHaveCount(0);
+  await expect(reply).toBeFocused();
+  await capture('viewer-typing.png', viewer);
+  await reply.press('Tab');
+  await expect(activity).toBeEmpty();
+  await expect(reply).toHaveValue(privateText);
+  await guest
+    .getByRole('button', { name: 'Visible here', exact: true })
+    .click();
+  await expect(shareTyping).toBeChecked();
   await toggle(false);
   await expect(own).toHaveCount(0, { timeout: 15000 });
   await expect(observed).toHaveCount(0, { timeout: 15000 });
@@ -81,4 +124,6 @@ export async function checkGuestPresence(
     0,
   );
   await expect(reply).toBeEditable();
+  await expect(reply).toHaveValue(privateText);
+  await reply.fill('');
 }
