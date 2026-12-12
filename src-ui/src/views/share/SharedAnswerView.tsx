@@ -8,6 +8,7 @@ import {
 } from '@kontourai/station-contracts/answer-share';
 import { useEffect, useState } from 'react';
 import { TurnProvenanceCard } from '../../components/chat/TurnProvenanceCard';
+import { StatusChipFrame } from '../../components/StatusChipFrame';
 import { SkeletonBlock } from '../../components/state';
 import { captureShareToken } from './share-token';
 import './SharedAnswerView.css';
@@ -273,10 +274,9 @@ export function SharedAnswerView() {
     <main className="shared-answer" aria-label="Shared answer">
       <header className="shared-answer__header">
         <h1 className="shared-answer__title">Shared answer</h1>
-        <p className="shared-answer__subtitle">
-          A read-only view of one answer and what it was based on. Nothing else
-          on this Station is reachable from this page.
-        </p>
+        {state.phase === 'ok' && (
+          <StatusChipFrame tone="neutral">Read-only</StatusChipFrame>
+        )}
       </header>
       <SharedAnswerBody state={state} />
     </main>
@@ -386,7 +386,12 @@ function SharedAnswerContent({
       {result.provenance === undefined ? (
         <p className="shared-answer__status">This share has no provenance.</p>
       ) : (
-        <TurnProvenanceCard provenance={result.provenance} />
+        <>
+          <h2 className="shared-answer__details-title">
+            How this answer was made
+          </h2>
+          <TurnProvenanceCard provenance={result.provenance} />
+        </>
       )}
 
       {/* Absent only when the payload came from a Station older than

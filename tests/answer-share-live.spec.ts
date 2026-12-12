@@ -1,0 +1,345 @@
+import { rmSync } from 'node:fs';
+import {
+  ANSWER_SHARE_DEFAULT_TTL_MS,
+  ANSWER_SHARE_PERMALINK_PATH,
+  ANSWER_SHARE_ROUTE_PREFIX,
+  type AnswerShareMintResult,
+  type AnswerSharePayload,
+  answerSharePermalink,
+  PUBLIC_ANSWER_SHARE_VIEW_PATH,
+} from '@kontourai/station-contracts/answer-share';
+import { expect, type Page } from '@playwright/test';
+import { localLabEnvironment } from '../scripts/lib/local-collaboration-process.mjs';
+import {
+  seedE2EFirstRunDecision,
+  seedE2EUsageTelemetryDisclosure,
+} from '../scripts/run-e2e-suite.mjs';
+import { ensureChatDockOpen } from './helpers/agents-journey';
+import { modelConnectionFixture } from './helpers/connection-fixtures';
+import { readE2EOperatorCredential } from './helpers/e2e-operator-credential';
+import { test } from './helpers/fixture-audit';
+import {
+  allocateLiveStation,
+  apiJson,
+  prepareLiveStationBuild,
+  startStation,
+  stationRootForLiveHome,
+  stopStation,
+} from './helpers/live-station-task';
+import {
+  closeFixtureServer,
+  startOllamaFixture,
+} from './helpers/ollama-fixture';
+import { closeRunSetup, runSetupControl } from './helpers/run-setup';
+import { pairBrowser } from './live/helpers/station-instance.mjs';
+
+const PROMPT = 'Private planning question 492. When can we launch?';
+const INSTRUCTION = 'Private instruction 783. Answer briefly.';
+const ANSWER = '**Launch on Friday**\n\n<em>Morning</em>';
+
+// The browser briefly holds the single-use bootstrap and the live answer link.
+test.use({ trace: 'off', screenshot: 'off', video: 'off' });
+
+async function post<T>(page: Page, path: string, body: unknown) {
+  const result = await apiJson<{ success: boolean; data: T }>(page, path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  expect(result.success).toBe(true);
+  return result.data;
+}
+
+async function openLink(page: Page, permalink: string, expectedStatus: number) {
+  const [response] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        new URL(response.url()).pathname === PUBLIC_ANSWER_SHARE_VIEW_PATH,
+    ),
+    page.goto(permalink),
+  ]);
+  expect(response.status()).toBe(expectedStatus);
+  expect(await response.request().headerValue('authorization')).toBeNull();
+  expect(new URL(page.url()).hash.length).toBe(0);
+  const body = await response.text();
+  expect(body).not.toContain(PROMPT);
+  expect(body).not.toContain(INSTRUCTION);
+  return JSON.parse(body);
+}
+
+test('an unpaired reader can open exactly one chat answer until revocation or expiry', async ({
+  page: operator,
+  browser,
+}, testInfo) => {
+  testInfo.setTimeout(420_000);
+  const live = await allocateLiveStation(
+    'station-answer-share-',
+    'e2e-extended',
+  );
+  const environment = {
+    ...localLabEnvironment(),
+    STATION_E2E_SUPPRESS_NATIVE_ENGINE_ADOPTION: '1',
+    OTEL_SDK_DISABLED: 'true',
+    AWS_EC2_METADATA_DISABLED: 'true',
+  };
+  const prompts: string[] = [];
+  const model = await startOllamaFixture(
+    'answer-share:latest',
+    (body) => prompts.push(JSON.stringify(body)),
+    ANSWER,
+  );
+  const reader = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+    colorScheme: 'dark',
+    viewport: { width: 390, height: 844 },
+  });
+  try {
+    await prepareLiveStationBuild(live, environment);
+    await startStation(live, false, {
+      logFile: testInfo.outputPath('answer-share.log'),
+      environment,
+    });
+    const credential = readE2EOperatorCredential(live.home);
+    await seedE2EFirstRunDecision(live.api, credential);
+    await seedE2EUsageTelemetryDisclosure(live.api, credential);
+    await pairBrowser(operator, {
+      root: process.cwd(),
+      instance: live.instance,
+      serverPort: live.serverPort,
+      uiOrigin: live.ui,
+    });
+    await post(
+      operator,
+      '/api/connections',
+      modelConnectionFixture({
+        id: 'answer-share-model',
+        config: { baseUrl: model.origin, defaultModel: model.model },
+      }),
+    );
+    await post(operator, '/agents', {
+      slug: 'answer-share',
+      name: 'Launch planner',
+      prompt: INSTRUCTION,
+    });
+    await operator.goto(live.ui);
+    const draft = operator.getByRole('form', { name: 'Start work' });
+    await (
+      await runSetupControl(draft, (panel) =>
+        panel.getByRole('button', { name: /^Agent:/ }),
+      )
+    ).click();
+    await operator
+      .getByRole('dialog', { name: 'Choose agent' })
+      .locator('[data-agent-slug="answer-share"]')
+      .click();
+    await closeRunSetup(operator);
+    await draft
+      .getByRole('textbox', { name: 'What would you like done?', exact: true })
+      .fill(PROMPT);
+    await draft.getByRole('button', { name: 'Start', exact: true }).click();
+    await ensureChatDockOpen(operator);
+    const chat = operator.locator('#chat-dock');
+    await expect(
+      chat.getByText('Launch on Friday', { exact: true }),
+    ).toBeVisible({ timeout: 30_000 });
+    for (const marker of [PROMPT, INSTRUCTION]) {
+      expect(prompts.some((request) => request.includes(marker))).toBe(true);
+    }
+    await chat.locator('.turn-footer').hover();
+    await chat.getByRole('button', { name: 'More answer actions' }).click();
+    await operator.getByRole('menuitem', { name: 'Answer details' }).click();
+    const dialog = operator.getByRole('dialog', { name: 'Provenance' });
+    const share = dialog.getByRole('button', { name: /^Share answer \(turn / });
+    await expect(
+      dialog.getByText(/only works on this computer/i),
+    ).toBeVisible();
+    await dialog.screenshot({
+      path: testInfo.outputPath('before-sharing.png'),
+    });
+    await share.click();
+    const output = dialog.getByLabel('Answer link', { exact: true });
+    const permalink = await output.textContent();
+    if (!permalink) throw new Error('Share answer did not display a link');
+    const url = new URL(permalink);
+    expect(url.origin + url.pathname + url.search).toBe(
+      live.ui + ANSWER_SHARE_PERMALINK_PATH,
+    );
+    expect(url.hash.startsWith('#t=')).toBe(true);
+
+    const copy = dialog.getByRole('button', { name: /^Copy link \(turn / });
+    await expect(copy).toBeEnabled();
+    await expect(copy).not.toHaveAttribute('aria-busy', 'true');
+    await copy.click();
+    await expect(copy).toBeEnabled();
+    await expect(
+      dialog.getByText(/Expires .*Revoke in Settings/),
+    ).toBeVisible();
+    expect((await output.textContent()) === permalink).toBe(true);
+    const row = await dialog.locator('.share-answer__row').boundingBox();
+    const button = await copy.boundingBox();
+    if (!row || !button) throw new Error('The copy action is missing');
+    expect(button.height).toBeGreaterThanOrEqual(44);
+    expect(
+      Math.abs(row.x + row.width - button.x - button.width),
+    ).toBeLessThanOrEqual(1);
+    await dialog.screenshot({
+      path: testInfo.outputPath('after-sharing.png'),
+      mask: [output],
+      maskColor: '#9698a2',
+    });
+
+    const page = await reader.newPage();
+    const result: AnswerSharePayload = await openLink(page, permalink, 200);
+    expect(result).toMatchObject({
+      state: 'ok',
+      answer: { blocks: [{ type: 'text', text: ANSWER }], omittedBlocks: 0 },
+      provenance: {
+        sources: { state: 'unavailable' },
+        routingReceipt: { state: 'unavailable' },
+        trustReport: { state: 'unavailable' },
+      },
+    });
+    const { sessionId, turnId } = result.answer;
+    expect(
+      Date.parse(result.share.expiresAt) - Date.parse(result.share.createdAt),
+    ).toBe(ANSWER_SHARE_DEFAULT_TTL_MS);
+    const main = page.getByRole('main', { name: 'Shared answer' });
+    const article = main.getByRole('article');
+    await expect(article).toHaveText(ANSWER);
+    await expect(article.locator('strong, em, a')).toHaveCount(0);
+    const sources = main.getByRole('region', {
+      name: `Answer provenance for turn ${turnId}`,
+    });
+    await expect(main.getByText('Read-only', { exact: true })).toBeVisible();
+    const disclosure = sources.getByRole('button', { expanded: false });
+    await page.keyboard.press('Tab');
+    await expect(disclosure).toBeFocused();
+    await disclosure.press('Enter');
+    await expect(
+      sources.getByText('Model requested', { exact: true }),
+    ).toBeVisible();
+    await expect(sources).toContainText(model.model);
+    await expect(main.getByText(/Shared .*expires/)).toBeVisible();
+    await expect(page.locator('body')).not.toContainText(PROMPT);
+    await expect(page.locator('body')).not.toContainText(INSTRUCTION);
+    await expect(page.getByRole('textbox')).toHaveCount(0);
+    expect(
+      (await reader.request.get(live.ui + ANSWER_SHARE_ROUTE_PREFIX)).status(),
+    ).toBe(401);
+    expect(
+      (
+        await reader.request.delete(
+          `${live.ui}${ANSWER_SHARE_ROUTE_PREFIX}/${result.share.id}`,
+        )
+      ).status(),
+    ).toBe(401);
+    for (const theme of ['dark', 'light'] as const) {
+      await page.emulateMedia({ colorScheme: theme });
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.evaluate(() => document.fonts.ready);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBeLessThanOrEqual(width);
+        if (width === 390) {
+          for (const button of [
+            sources.getByRole('button', { expanded: true }),
+            sources.getByRole('button', { name: 'Copy', exact: true }),
+          ]) {
+            expect(
+              await button.evaluate(
+                (node) => node.getBoundingClientRect().height,
+              ),
+            ).toBeGreaterThanOrEqual(44);
+          }
+          const lines = await sources
+            .getByText(turnId, { exact: true })
+            .evaluate((node) => {
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              return range.getClientRects().length;
+            });
+          expect(lines).toBeLessThanOrEqual(3);
+        }
+        await page.screenshot({
+          path: testInfo.outputPath(`reader-${width}-${theme}.png`),
+          fullPage: true,
+        });
+      }
+    }
+
+    await operator.goto(`${live.ui}/settings`);
+    await operator
+      .getByRole('link', { name: 'Privacy & sharing', exact: true })
+      .click();
+    const settings = operator.locator('#section-answer-shares');
+    await expect(
+      settings.getByRole('button', { name: /^Revoke share of turn / }),
+    ).toHaveCount(1);
+    await expect(settings.getByText(/^Live /)).toBeVisible();
+    await settings
+      .getByRole('button', {
+        name: `Revoke share of turn ${turnId}`,
+        exact: true,
+      })
+      .click();
+    await settings
+      .getByRole('button', { name: 'Confirm', exact: true })
+      .click();
+    await expect(settings.getByText(/^Revoked /)).toBeVisible();
+
+    // The reader already received the first copy. Revocation governs new reads.
+    const reopened = await reader.newPage();
+    const revoked = await openLink(reopened, permalink, 403);
+    expect(revoked).toMatchObject({
+      state: 'refused',
+      reason: 'share-revoked',
+    });
+    expect(revoked).not.toHaveProperty('answer');
+    await expect(
+      reopened.getByRole('heading', { name: 'This share was revoked' }),
+    ).toBeVisible();
+    await expect(reopened.getByRole('article')).toHaveCount(0);
+
+    // The UI always issues a seven-day link. Exercise expiry through the API's real TTL.
+    const short = await post<AnswerShareMintResult>(
+      operator,
+      ANSWER_SHARE_ROUTE_PREFIX,
+      {
+        sessionId,
+        turnId,
+        ttlMs: 1,
+      },
+    );
+    await expect
+      .poll(() => Date.now())
+      .toBeGreaterThanOrEqual(Date.parse(short.share.expiresAt));
+    const expiredPage = await reader.newPage();
+    const expired = await openLink(
+      expiredPage,
+      answerSharePermalink(live.ui, short.token),
+      410,
+    );
+    expect(expired).toMatchObject({
+      state: 'refused',
+      reason: 'share-expired',
+    });
+    expect(expired).not.toHaveProperty('answer');
+    await expect(
+      expiredPage.getByRole('heading', { name: 'This share has expired' }),
+    ).toBeVisible();
+    await expect(expiredPage.getByRole('article')).toHaveCount(0);
+  } finally {
+    try {
+      await stopStation(live, { environment });
+      rmSync(stationRootForLiveHome(live.home), {
+        recursive: true,
+        force: true,
+      });
+    } finally {
+      await Promise.all([reader.close(), closeFixtureServer(model.server)]);
+    }
+  }
+});
