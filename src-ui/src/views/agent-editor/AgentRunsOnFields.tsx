@@ -1,6 +1,10 @@
 import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import { useEngineConnectionsQuery } from '@kontourai/station-sdk';
+import { useId, useState } from 'react';
+import { Button } from '../../components/Button';
+import { LockGlyph } from '../../components/icons/Glyph';
+import { PageRow } from '../../components/PageRow';
 import { runtimeCatalogVisibleModels } from '../../utils/execution';
 import { AgentEditorCredentialProfile } from './AgentEditorCredentialProfile';
 import { AgentEditorEngineSelection } from './AgentEditorEngineSelection';
@@ -25,7 +29,9 @@ type RunsOnFieldsProps = Pick<
 >;
 
 export function AgentRunsOnFields(props: RunsOnFieldsProps) {
-  const { form, locked, setForm } = props;
+  const { form, setForm } = props;
+  const policy = form.execution.sharedTurns;
+  const locked = props.locked || !!policy;
   const { data: engines = [] } = useEngineConnectionsQuery();
   const connection = engines.find(
     (engine) => engine.id === form.execution.agentConnectionId,
@@ -42,10 +48,18 @@ export function AgentRunsOnFields(props: RunsOnFieldsProps) {
 
   return (
     <div className="content-stack">
-      <AgentEditorEngineSelection {...props} agentConnections={engines} />
+      {policy && (
+        <SavedSharedModels key={form.slug} models={policy.allowedModelIds} />
+      )}
+      <AgentEditorEngineSelection
+        {...props}
+        locked={locked}
+        agentConnections={engines}
+      />
       {station ? (
         <AgentEditorModelSection
           {...props}
+          locked={locked}
           modelChoices={models}
           part="route"
         />
@@ -78,6 +92,38 @@ export function AgentRunsOnFields(props: RunsOnFieldsProps) {
           )}
         </>
       )}
+    </div>
+  );
+}
+
+function SavedSharedModels({ models }: { models: readonly string[] }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <div className="agent-page__shared-policy">
+      <PageRow
+        icon={<LockGlyph />}
+        title="Shared Task models"
+        description="Shared requests are unavailable. Engine and model locked."
+        control={
+          <Button
+            type="button"
+            aria-controls={id}
+            aria-expanded={open}
+            onClick={() => setOpen((value) => !value)}
+          >
+            {open ? 'Hide' : 'View'} {models.length}{' '}
+            {models.length === 1 ? 'model' : 'models'}
+          </Button>
+        }
+      />
+      <ul id={id} hidden={!open} className="agent-page__shared-models">
+        {models.map((model) => (
+          <li key={model}>
+            <bdi>{model}</bdi>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

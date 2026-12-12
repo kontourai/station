@@ -18,7 +18,10 @@ describe('EventStore high-cardinality batched projection', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  function seedProjectionThread(threadId: string): void {
+  function seedProjectionThread(
+    threadId: string,
+    earlier: readonly string[] = [],
+  ): void {
     const base = '2026-08-20T00:00:00.000Z';
     // Commit the thread's input together, as the native fork writer does.
     store.appendEvent(
@@ -33,6 +36,9 @@ describe('EventStore high-cardinality batched projection', () => {
       },
       [],
       () => {
+        // coCommit runs before the outer event. Write earlier sessions in
+        // order within this transaction, keeping every real writer call.
+        for (const id of earlier) seedProjectionThread(id);
         store.upsertSession({
           provider: 'claude',
           threadId,
@@ -113,12 +119,27 @@ describe('EventStore high-cardinality batched projection', () => {
       { length: totalThreads },
       (_, index) => `batch-equiv-chunk-${index}`,
     );
-    threadIds.forEach((threadId) => {
-      seedProjectionThread(threadId);
-    });
+    // Amortize disk commits without moving setup outside the test budget.
+    const batchSize = 100;
+    for (let i = 0; i < threadIds.length; i += batchSize) {
+      const batch = threadIds.slice(i, i + batchSize);
+      seedProjectionThread(batch.pop()!, batch);
+    }
 
     const batched = store.listSessionProjectionEventsForThreads(threadIds);
     expect(batched.size).toBe(totalThreads);
+    // Comparing two reads alone would also agree on a missing seed.
+    for (const id of threadIds) {
+      const events = batched.get(id);
+      expect(
+        events?.some((event) => event.id === `${id}-turn1-started`),
+        id,
+      ).toBe(true);
+      expect(
+        events?.some((event) => event.id === `${id}-turn2-started`),
+        id,
+      ).toBe(true);
+    }
     for (const index of [0, 1, 250, 499, 500, 501, 750, 999, 1199]) {
       const threadId = threadIds[index]!;
       const events = batched.get(threadId);
