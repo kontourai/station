@@ -1,0 +1,25 @@
+{
+  "revision": "3bdcd06ced0534b9a77603c1ce6a53e1b790c601",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the failed local restart path. The larger Retry target preserves the original callback, notice identity and dismissal order.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Compared all 94 entry points with the package manifest and put the Project task connection and personal history clients under their respective owners. The exact export inventory test passed.","inputs":["docs/design/extensibility-audit.md"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"The failed restart notification changes action geometry only. The renderer still sends the same native restart request and ignores stale responses.","inputs":["docs/design/native-capabilities.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked how the restart notice carries its target size through the action list to the visible link. The same callback, overflow choices, pending state and toast lifetime still apply.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/NotificationContainer.tsx","src-ui/src/contexts/ToastContext.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the local recovery steps and the order in which successful and failed restarts replace the notice. Retry still acts on the local Station and leaves saved destinations alone.","inputs":["docs/guides/connections.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the assignment picker and its eligibility guard. It shows the complete selected issue title, dispatches by the canonical reference, and keeps waiting assignments distinct from terminal outcomes.","inputs":["docs/guides/machine-relationships.md","src-ui/src/views/project-page/FlowFleetDispatch.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Verified keyboard retry, overlapping responses and target size at two widths in both themes in Chromium. The local native restart operation is unchanged. This is renderer evidence only.","inputs":["docs/guides/native-shell-verification.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the dialog defaults and explicit opt-in on ComposerModeSheet. The browser fixture now exercises both ordinary alerts and the confirmation that keeps its handle.","inputs":["docs/guides/responsive-ui.md","src-ui/src/index.css"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the failed restart action in OnboardingGate. Its larger target records no new data and leaves the telemetry choice and startup disclosures unchanged.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Confirmed the capacity migration keeps existing limits and the pause state during a turn boundary rebuild. The tests restore active slots, preserve ordinary turns and refuse admission on a missing policy row.","inputs":["docs/security/remote-access-threat-model.md","src-server/domain/migrations/033-runner-capacity.ts","src-server/services/orchestration/__tests__/runner-capacity.test.ts"]}
+  ]
+}
