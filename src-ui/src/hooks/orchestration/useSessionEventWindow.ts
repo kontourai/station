@@ -306,14 +306,12 @@ function snapshotOfNewestPage(
   notePartialTurnStarts(page, partial, new Set());
   return {
     events: page.events,
-    ...(page.nextCursor ? { cursor: page.nextCursor } : {}),
+    cursor: page.nextCursor,
     watermark: page.watermark,
-    ...(page.sessionLineage ? { sessionLineage: page.sessionLineage } : {}),
+    sessionLineage: page.sessionLineage,
     handoffs: page.handoffs ?? [],
     contextBoundaries: page.contextBoundaries ?? [],
-    ...(page.memoryContinuation
-      ? { memoryContinuation: page.memoryContinuation }
-      : {}),
+    memoryContinuation: page.memoryContinuation,
     partialTurnStartEventIds: [...partial],
   };
 }
@@ -339,10 +337,7 @@ export async function prefetchTranscriptWindow(input: {
     input.conversationId,
     input.apiBase,
     { turnLimit: 10 },
-    {
-      signal: input.signal,
-      ...(input.requestScope ? { requestScope: input.requestScope } : {}),
-    },
+    { signal: input.signal, requestScope: input.requestScope },
   );
   if (input.signal.aborted) return false;
   return writeTranscriptWindow(
@@ -370,14 +365,11 @@ export function useSessionEventWindow(
   const requestScope = target?.requestScope;
   const observationTarget =
     station ??
-    (target?.requestScope
+    (requestScope
       ? {
-          targetApiBase: target.apiBase,
-          requestScope: target.requestScope,
-          runtimeKey: JSON.stringify([
-            target.apiBase,
-            target.requestScope.authorityKey,
-          ]),
+          targetApiBase: apiBase,
+          requestScope,
+          runtimeKey: JSON.stringify([apiBase, requestScope.authorityKey]),
         }
       : undefined);
   const observation = useWorkObservation(threadId, observationTarget);
@@ -403,11 +395,9 @@ export function useSessionEventWindow(
   const scopedCacheKey = cacheConversationId
     ? transcriptWindowCacheKey({
         namespace,
-        ...(station ? { stationNamespace: station.authorityNamespace } : {}),
+        stationNamespace: station?.authorityNamespace,
         apiBase,
-        ...(requestScope?.authorityKey
-          ? { authorityKey: requestScope.authorityKey }
-          : {}),
+        authorityKey: requestScope?.authorityKey || undefined,
         conversationId: cacheConversationId,
       })
     : undefined;
@@ -1119,12 +1109,12 @@ export function useSessionEventWindow(
       cacheKey,
       {
         events,
-        ...(cursor ? { cursor } : {}),
+        cursor,
         watermark,
-        ...(sessionLineage ? { sessionLineage } : {}),
+        sessionLineage,
         handoffs,
         contextBoundaries,
-        ...(memoryContinuation ? { memoryContinuation } : {}),
+        memoryContinuation,
         partialTurnStartEventIds: [...partialTurnStartEventIds],
       },
       stamp.generation,
