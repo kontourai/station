@@ -1,0 +1,11 @@
+{
+  "revision": "ba7280ad8e75606339e13bed00304f7ddbaefb88",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the workspace toolbar against the shared composer policy and historical New chat captures. The model control now reserves 120 px with Workspace present so the Agent mark and caret leave room for the name. Optional actions can wrap. The preview, default start destination and historical captures are unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Reviewed the workspace toolbar against the shared composer policy and historical New chat captures. The model control now reserves 120 px with Workspace present so the Agent mark and caret leave room for the name. Optional actions can wrap. The preview, default start destination and historical captures are unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Reviewed the workspace toolbar against the shared composer policy and historical New chat captures. The model control now reserves 120 px with Workspace present so the Agent mark and caret leave room for the name. Optional actions can wrap. The preview, default start destination and historical captures are unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]}
+  ]
+}

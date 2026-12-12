@@ -1,0 +1,27 @@
+{
+  "revision": "ba7280ad8e75606339e13bed00304f7ddbaefb88",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the Save to Project and Rename chat triggers and dialog props. The dock now loads each dialog on demand. Save keeps the source owner and Project binding, and Rename stays keyed to the conversation with the same focus target. Workspace selection, pane placement, permissions and API behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed the Save to Project and Rename chat triggers and dialog props. The dock now loads each dialog on demand. Save keeps the source owner and Project binding, and Rename stays keyed to the conversation with the same focus target. Workspace selection, pane placement, permissions and API behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the Save to Project and Rename chat triggers and dialog props. The dock now loads each dialog on demand. Save keeps the source owner and Project binding, and Rename stays keyed to the conversation with the same focus target. Workspace selection, pane placement, permissions and API behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed the Save to Project and Rename chat triggers and dialog props. The dock now loads each dialog on demand. Save keeps the source owner and Project binding, and Rename stays keyed to the conversation with the same focus target. Workspace selection, pane placement, permissions and API behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the Save to Project and Rename chat triggers and dialog props. The dock now loads each dialog on demand. Save keeps the source owner and Project binding, and Rename stays keyed to the conversation with the same focus target. Workspace selection, pane placement, permissions and API behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the Save to Project and Rename chat triggers and dialog props. The dock now loads each dialog on demand. Save keeps the source owner and Project binding, and Rename stays keyed to the conversation with the same focus target. Workspace selection, pane placement, permissions and API behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the Save to Project and Rename chat triggers and dialog props. The dock now loads each dialog on demand. Save keeps the source owner and Project binding, and Rename stays keyed to the conversation with the same focus target. Workspace selection, pane placement, permissions and API behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the Save to Project and Rename chat triggers and dialog props. The dock now loads each dialog on demand. Save keeps the source owner and Project binding, and Rename stays keyed to the conversation with the same focus target. Workspace selection, pane placement, permissions and API behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed the Save to Project and Rename chat triggers and dialog props. The dock now loads each dialog on demand. Save keeps the source owner and Project binding, and Rename stays keyed to the conversation with the same focus target. Workspace selection, pane placement, permissions and API behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the Save to Project and Rename chat triggers and dialog props. The dock now loads each dialog on demand. Save keeps the source owner and Project binding, and Rename stays keyed to the conversation with the same focus target. Workspace selection, pane placement, permissions and API behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed the Save to Project and Rename chat triggers and dialog props. The dock now loads each dialog on demand. Save keeps the source owner and Project binding, and Rename stays keyed to the conversation with the same focus target. Workspace selection, pane placement, permissions and API behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}
