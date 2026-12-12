@@ -107,7 +107,13 @@ export function useWarningVisibility(
   };
 }
 
-export function useHiddenWarnings() {
+interface HiddenWarning {
+  id: string;
+  label: string;
+  showAgain: () => void;
+}
+
+export function useHiddenWarnings(): HiddenWarning[] {
   const namespace = useWarningNamespace();
   const version = useSyncExternalStore(subscribe, getVersion, getVersion);
   // biome-ignore lint/correctness/useExhaustiveDependencies: storage changes invalidate the list snapshot.

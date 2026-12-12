@@ -174,11 +174,10 @@ function ConnectionNameHint({
  */
 const STATION_SWITCH_WHEN = { not: 'browserFocused' } as const;
 function HelpMenuPending() {
-  return createPortal(
-    <div className="menu-surface app-toolbar__help-menu">
+  return (
+    <HelpMenuSurface>
       <SkeletonBlock count={1} label="Loading help" />
-    </div>,
-    document.body,
+    </HelpMenuSurface>
   );
 }
 

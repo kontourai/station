@@ -1,0 +1,11 @@
+{
+  "revision": "4f6b58f4fc13e31c7c596701ac3120f2df391e32",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed composer popup triggers and keyboard dismissal. Slash suggestions still retain textarea focus and receive geometry from the same capsule and visual viewport. The shared menu handles Escape. The production input and status triggers were exercised in the focused suite.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ChatInputArea.test.tsx","src-ui/src/components/AnchoredMenu.tsx","src-ui/src/components/AutocompleteSelector.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the split between the lazy composer geometry and shared AnchoredMenu. The portal and dismissal ownership described here still hold, including outside press for the status pill.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/AnchoredMenu.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed file mention placement after the split. The same scoped candidates and textarea selection and insertion remain in place. Only the caller that calculates popup geometry moved.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/FileMentionAutocomplete.tsx"]}
+  ]
+}

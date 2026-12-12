@@ -14,12 +14,10 @@ import {
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
 import { navigationStore } from '../../contexts/navigation-store';
 import { toastStore } from '../../contexts/ToastContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useManagedRemoteClientsLimit } from '../../hooks/useManagedRemoteClientsRefusal';
-import { useMenuFocus } from '../../hooks/useMenuFocus';
 import { useStationProbes } from '../../hooks/useStationProbes';
 import { useThisDeviceAccess } from '../../hooks/useThisDeviceAccess';
 import { copyToClipboard } from '../../lib/clipboard';
@@ -37,6 +35,7 @@ import {
 } from '../../lib/stationSwitcher';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { STATION_PATH } from '../../views/station/station-sections';
+import { AnchoredMenu } from '../AnchoredMenu';
 import { InlineLink } from '../InlineLink';
 import { ManagedRemoteClientsNote } from '../managed/ManagedRemoteClientsNote';
 import { useStationConditions } from '../notifications/StationConditions';
@@ -153,7 +152,7 @@ function StationMenuSurface({
   // pairing entry point.
   const remoteClientsLimit = useManagedRemoteClientsLimit();
   const connectNoteId = useId();
-  const menuRef = useMenuFocus<HTMLDivElement>(true, onClose);
+  const menuRef = useRef<HTMLDivElement>(null);
   const filterRef = useRef<HTMLInputElement>(null);
   const [position, setPosition] = useState({ right: 12, top: 0 });
   const [switchingId, setSwitchingId] = useState<string | null>(null);
@@ -191,13 +190,11 @@ function StationMenuSurface({
       top: rect.bottom + 8,
     });
   }, [anchor]);
-  // Escape is `useMenuFocus`'s: it closes the menu once, and only while this
-  // is the newest open surface.
   useEffect(() => {
     window.addEventListener('resize', onClose);
     return () => window.removeEventListener('resize', onClose);
   }, [onClose]);
-  // Declared after `useMenuFocus`, so this wins its first-item focus: Retry
+  // Runs after the anchored menu enters focus: Retry
   // while the Station in use has failed, since it leads the menu; else the
   // filter when there is one, else the previous Station, so the switcher
   // shortcut followed by Enter flips back. A touch screen gets the row, not
@@ -217,7 +214,7 @@ function StationMenuSurface({
     );
     if (previous) previous.focus();
     else if (coarse) menuRef.current?.focus();
-  }, [menuRef]);
+  }, []);
   const notReady = (connection: SavedConnection) =>
     isUnavailable(connection) || probedNotReady(probeFor(connection));
 
@@ -313,204 +310,186 @@ function StationMenuSurface({
     }
   };
 
-  return createPortal(
-    <>
-      <button
-        type="button"
-        tabIndex={-1}
-        className="header-menu__dismiss-backdrop"
-        aria-label="Close Station menu"
-        style={{
-          position: 'fixed',
-          inset: 0,
-          zIndex: 'calc(var(--layer-navigation) - 1)',
-        }}
-        onPointerDown={(event) => event.preventDefault()}
-        onPointerCancel={onClose}
-        onClick={onClose}
-      />
-      <div
-        ref={menuRef}
-        // Escape belongs to this menu while it is open, not to "go up a level".
-        data-escape-owner=""
-        tabIndex={-1}
-        className="menu-surface app-toolbar__station-switcher"
-        style={position}
-      >
-        <div className="station-switcher__header">
-          <span className="station-switcher__current">
-            <span aria-hidden="true">
-              <ConnectionStatusDot status={activeStatus} size={8} />
-            </span>
-            <span className="station-switcher__name" title={activeName}>
-              {activeName}
-            </span>
+  return (
+    <AnchoredMenu
+      role="presentation"
+      layer="--layer-toolbar-menu"
+      panelRef={menuRef}
+      onClose={onClose}
+      backdropLabel="Close Station menu"
+      className="menu-surface app-toolbar__station-switcher"
+      style={position}
+    >
+      <div className="station-switcher__header">
+        <span className="station-switcher__current">
+          <span aria-hidden="true">
+            <ConnectionStatusDot status={activeStatus} size={8} />
           </span>
-          <span className="station-switcher__state">{stateLine}</span>
-        </div>
-        <HeaderUsageStatus onNavigate={onClose} />
-        {activeStatus === 'error' && onRetry && (
-          <>
-            <button
-              ref={retryRef}
-              type="button"
-              className="menu-row station-switcher__retry"
-              onClick={onRetry}
-            >
-              Retry
-            </button>
-            {activeReason && (
-              <button
-                type="button"
-                className="menu-row"
-                onClick={() => void copyDiagnostics()}
-              >
-                Copy diagnostics
-              </button>
-            )}
-          </>
-        )}
-        {conditions.length > 0 && (
+          <span className="station-switcher__name" title={activeName}>
+            {activeName}
+          </span>
+        </span>
+        <span className="station-switcher__state">{stateLine}</span>
+      </div>
+      <HeaderUsageStatus onNavigate={onClose} />
+      {activeStatus === 'error' && onRetry && (
+        <>
           <button
+            ref={retryRef}
             type="button"
-            className="menu-row station-switcher__notices"
-            onClick={() => {
-              onClose();
-              openStationDetails();
-            }}
+            className="menu-row station-switcher__retry"
+            onClick={onRetry}
           >
-            {conditions.length === 1
-              ? 'Review 1 Station notice'
-              : `Review ${conditions.length} Station notices`}
+            Retry
           </button>
-        )}
-        {others.length > 0 && (
-          <div className="station-switcher__scope">
-            <span>Switch to</span>
-            <span>on this device · {others.length}</span>
+          {activeReason && (
+            <button
+              type="button"
+              className="menu-row"
+              onClick={() => void copyDiagnostics()}
+            >
+              Copy diagnostics
+            </button>
+          )}
+        </>
+      )}
+      {conditions.length > 0 && (
+        <button
+          type="button"
+          className="menu-row station-switcher__notices"
+          onClick={() => {
+            onClose();
+            openStationDetails();
+          }}
+        >
+          {conditions.length === 1
+            ? 'Review 1 Station notice'
+            : `Review ${conditions.length} Station notices`}
+        </button>
+      )}
+      {others.length > 0 && (
+        <div className="station-switcher__scope">
+          <span>Switch to</span>
+          <span>on this device · {others.length}</span>
+        </div>
+      )}
+      {showFilter && (
+        <input
+          ref={filterRef}
+          type="search"
+          className="station-switcher__filter"
+          placeholder="Find a Station"
+          aria-label="Find a Station"
+          value={filter}
+          onChange={(event) => setFilter(event.target.value)}
+          onKeyDown={onFilterKeyDown}
+        />
+      )}
+      <div role="menu" aria-label="Choose Station">
+        {visible.length > 0 && (
+          <div role="none" className="station-switcher__profiles">
+            {visible.map((connection) => {
+              // Greyed out while its last check says choosing it would
+              // fail; the open menu checks again, so it comes back once it
+              // answers.
+              const unavailable = notReady(connection);
+              const probed = probeFor(connection)?.reachability;
+              const { word, pending } = switchRowWord(rowStatus(connection));
+              // A fresh probe outranks a saved network failure it may have
+              // outlived, but not a refusal: an anonymous handshake
+              // answering says nothing about whether this device is still
+              // accepted.
+              const status: ConnectionIndicatorState =
+                needsAccess(connection) || probed === 'unconfirmed'
+                  ? 'needs-credential'
+                  : probed === 'online'
+                    ? 'connected'
+                    : probed === 'unreachable' ||
+                        probed === 'recovering' ||
+                        connection.lastError
+                      ? 'error'
+                      : probed === undefined && isProbeable(connection)
+                        ? 'connecting'
+                        : 'idle';
+              // Every row shows the name it was saved as: only the active
+              // Station's own name is known here.
+              const name = connection.name || connection.url;
+              return (
+                <button
+                  key={connection.id}
+                  type="button"
+                  role="menuitem"
+                  data-station-row=""
+                  aria-label={`${name}, ${word}`}
+                  // A switch under way keeps its row focusable: native
+                  // disabling would move focus out and dismiss the menu.
+                  aria-disabled={switchingId !== null || undefined}
+                  disabled={switchingId !== connection.id && unavailable}
+                  className="menu-row station-switcher__row"
+                  onClick={() => select(connection)}
+                  onKeyDown={onRowKeyDown}
+                >
+                  <span aria-hidden="true">
+                    <ConnectionStatusDot status={status} size={8} />
+                  </span>
+                  <span className="station-switcher__name" title={name}>
+                    {name}
+                  </span>
+                  <span
+                    className={`station-switcher__word${pending ? ' station-switcher__word--muted' : ''}`}
+                  >
+                    {word}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         )}
-        {showFilter && (
-          <input
-            ref={filterRef}
-            type="search"
-            className="station-switcher__filter"
-            placeholder="Find a Station"
-            aria-label="Find a Station"
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-            onKeyDown={onFilterKeyDown}
-          />
+        {hidden > 0 && (
+          <p role="none" className="station-switcher__more">
+            {hidden} more don’t match ·{' '}
+            <InlineLink to={SAVED_STATIONS_PATH} onNavigate={onClose}>
+              See all on the Station page
+            </InlineLink>
+          </p>
         )}
-        <div role="menu" aria-label="Choose Station">
-          {visible.length > 0 && (
-            <div role="none" className="station-switcher__profiles">
-              {visible.map((connection) => {
-                // Greyed out while its last check says choosing it would
-                // fail; the open menu checks again, so it comes back once it
-                // answers.
-                const unavailable = notReady(connection);
-                const probed = probeFor(connection)?.reachability;
-                const { word, pending } = switchRowWord(rowStatus(connection));
-                // A fresh probe outranks a saved network failure it may have
-                // outlived, but not a refusal: an anonymous handshake
-                // answering says nothing about whether this device is still
-                // accepted.
-                const status: ConnectionIndicatorState =
-                  needsAccess(connection) || probed === 'unconfirmed'
-                    ? 'needs-credential'
-                    : probed === 'online'
-                      ? 'connected'
-                      : probed === 'unreachable' ||
-                          probed === 'recovering' ||
-                          connection.lastError
-                        ? 'error'
-                        : probed === undefined && isProbeable(connection)
-                          ? 'connecting'
-                          : 'idle';
-                // Every row shows the name it was saved as: only the active
-                // Station's own name is known here.
-                const name = connection.name || connection.url;
-                return (
-                  <button
-                    key={connection.id}
-                    type="button"
-                    role="menuitem"
-                    data-station-row=""
-                    aria-label={`${name}, ${word}`}
-                    // A switch under way keeps its row focusable: native
-                    // disabling would move focus out and dismiss the menu.
-                    aria-disabled={switchingId !== null || undefined}
-                    disabled={switchingId !== connection.id && unavailable}
-                    className="menu-row station-switcher__row"
-                    onClick={() => select(connection)}
-                    onKeyDown={onRowKeyDown}
-                  >
-                    <span aria-hidden="true">
-                      <ConnectionStatusDot status={status} size={8} />
-                    </span>
-                    <span className="station-switcher__name" title={name}>
-                      {name}
-                    </span>
-                    <span
-                      className={`station-switcher__word${pending ? ' station-switcher__word--muted' : ''}`}
-                    >
-                      {word}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-          {hidden > 0 && (
-            <p role="none" className="station-switcher__more">
-              {hidden} more don’t match ·{' '}
-              <InlineLink to={SAVED_STATIONS_PATH} onNavigate={onClose}>
-                See all on the Station page
-              </InlineLink>
-            </p>
-          )}
-          <div role="none" className="station-switcher__footer">
-            {onConnectDevice && (
-              <button
-                type="button"
-                role="menuitem"
-                className={`menu-row${remoteClientsLimit ? ' station-switcher__row--refused' : ''}`}
-                disabled={remoteClientsLimit !== undefined}
-                aria-describedby={
-                  remoteClientsLimit ? connectNoteId : undefined
-                }
-                onClick={() => {
-                  onClose();
-                  onConnectDevice();
-                }}
-              >
-                {PAIRING_LABELS.connectDevice}
-              </button>
-            )}
+        <div role="none" className="station-switcher__footer">
+          {onConnectDevice && (
             <button
               type="button"
               role="menuitem"
-              className="menu-row"
+              className={`menu-row${remoteClientsLimit ? ' station-switcher__row--refused' : ''}`}
+              disabled={remoteClientsLimit !== undefined}
+              aria-describedby={remoteClientsLimit ? connectNoteId : undefined}
               onClick={() => {
                 onClose();
-                onManage();
+                onConnectDevice();
               }}
             >
-              Manage Station
+              {PAIRING_LABELS.connectDevice}
             </button>
-          </div>
-          {onConnectDevice && remoteClientsLimit && (
-            <div role="none" className="station-switcher__managed-note">
-              <ManagedRemoteClientsNote
-                summary={remoteClientsLimit}
-                id={connectNoteId}
-              />
-            </div>
           )}
+          <button
+            type="button"
+            role="menuitem"
+            className="menu-row"
+            onClick={() => {
+              onClose();
+              onManage();
+            }}
+          >
+            Manage Station
+          </button>
         </div>
+        {onConnectDevice && remoteClientsLimit && (
+          <div role="none" className="station-switcher__managed-note">
+            <ManagedRemoteClientsNote
+              summary={remoteClientsLimit}
+              id={connectNoteId}
+            />
+          </div>
+        )}
       </div>
-    </>,
-    document.body,
+    </AnchoredMenu>
   );
 }

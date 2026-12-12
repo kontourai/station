@@ -1,0 +1,9 @@
+{
+  "revision": "ddbc32c6c1eed6b530ee006c7443427aa14ac14d",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the composer and responsive UI menu contracts. AnchoredMenu now mounts the same overlay directly in the document body. Its focus, dismissal, placement, and inline rendering still belong to the shared menu. All 185 focused menu and composer tests passed.","inputs":["src-ui/src/components/AnchoredMenu.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the composer and responsive UI menu contracts. AnchoredMenu now mounts the same overlay directly in the document body. Its focus, dismissal, placement, and inline rendering still belong to the shared menu. All 185 focused menu and composer tests passed.","inputs":["src-ui/src/components/AnchoredMenu.tsx"]}
+  ]
+}

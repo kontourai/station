@@ -19489,11 +19489,6 @@
         "count": 1
       }
     },
-    "src-ui/src/hooks/useAnchoredPopup.tsx": {
-      "crap_high": {
-        "count": 1
-      }
-    },
     "src-ui/src/hooks/useBackgroundTasks.ts": {
       "crap_moderate": {
         "count": 1

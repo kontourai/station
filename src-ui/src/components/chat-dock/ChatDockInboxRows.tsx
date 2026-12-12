@@ -44,6 +44,10 @@ import { useObservedWorkStatus } from '../../views/home/useObservedWorkStatus';
 import type { WorkFacts, WorkFactsById } from '../../views/home/work-facts';
 import { type WorkStatus, workStatusText } from '../../views/home/work-status';
 import { ActionOverflowMenu } from '../ActionOverflowMenu';
+import {
+  type AnchoredMenuAction,
+  AnchoredMenuActions,
+} from '../AnchoredMenuActions';
 import { Button } from '../Button';
 import {
   ContextMenu,
@@ -93,7 +97,6 @@ import { WorkGroupLabel } from '../inbox-row/WorkGroupLabel';
 import { WorkItemFamily } from '../inbox-row/WorkItemFamily';
 import { WorkRunDuration } from '../inbox-row/WorkRunDuration';
 import { LazyBoundary } from '../LazyBoundary';
-import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
@@ -412,8 +415,10 @@ function SnoozeActions({
  * list (each choice with the time it ends), then Discard draft. A Draft's
  * server discard keeps its own in-place button beside the menu.
  */
-function inboxRowMenuItems(actions: readonly InboxRowAction[]): RowMenuItem[] {
-  return actions.flatMap((action): RowMenuItem[] => {
+function inboxRowMenuItems(
+  actions: readonly InboxRowAction[],
+): AnchoredMenuAction[] {
+  return actions.flatMap((action): AnchoredMenuAction[] => {
     if (action.kind === 'discard') return [];
     if (action.kind === 'snooze')
       return action.isSnoozed
@@ -1654,7 +1659,7 @@ export function InboxRow({
               <MoreGlyph />
             </button>
           ) : (
-            <RowMenu
+            <AnchoredMenuActions
               items={() => inboxRowMenuItems(actions)}
               label={`Actions for ${item.title}`}
               onOpenChange={onMenuOpenChange}
@@ -1983,7 +1988,7 @@ export function InboxTaskRow({
       ) : (
         menu && (
           <div className="inbox-row__actions">
-            <RowMenu
+            <AnchoredMenuActions
               items={() => inboxRowMenuItems(actions)}
               label={`Actions for task ${item.title}`}
               triggerClassName="chat-dock-inbox__row-action inbox-row__action"

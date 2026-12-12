@@ -1,27 +1,41 @@
-import {
-  type CSSProperties,
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useState,
-} from 'react';
-import { createPortal } from 'react-dom';
+import { type CSSProperties, type RefObject, useEffect, useState } from 'react';
+import { AnchoredMenu, type AnchoredMenuProps } from './AnchoredMenu';
 
-/**
- * Places a composer popup (slash commands, `/model`, `@` files) in a
- * body-level portal against the composer capsule, above it unless there is
- * more room below. Rendering inside the composer instead lets any clipping
- * ancestor cut the list off. Without an anchor the content renders in place;
- * spread `popupStyle` onto the popup root.
- */
-export function useAnchoredPopup(
+interface ComposerAnchoredPopupProps extends AnchoredMenuProps {
+  composerAnchorRef?: RefObject<HTMLElement | null>;
+  centeredOn?: RefObject<HTMLElement | null>;
+  maxWidth?: number;
+}
+
+export function ComposerAnchoredPopup({
+  composerAnchorRef,
+  centeredOn,
+  maxWidth,
+  style,
+  ...props
+}: ComposerAnchoredPopupProps) {
+  const position = useComposerPopupPosition(
+    composerAnchorRef,
+    centeredOn,
+    maxWidth,
+  );
+  if (composerAnchorRef && !position) return null;
+
+  return (
+    <AnchoredMenu
+      {...props}
+      inline={!composerAnchorRef}
+      externalPosition
+      style={{ ...style, ...position }}
+    />
+  );
+}
+
+function useComposerPopupPosition(
   anchorRef: RefObject<HTMLElement | null> | undefined,
   centeredOn?: RefObject<HTMLElement | null>,
   maxWidth = Infinity,
-): {
-  popupStyle: CSSProperties | undefined;
-  renderPopup: (content: ReactNode) => ReactNode;
-} {
+) {
   const [popupStyle, setPopupStyle] = useState<CSSProperties>();
   // A passive effect, not a layout one: the popups render before their anchor
   // textarea, so in the commit that mounts both, a layout effect here runs
@@ -88,11 +102,5 @@ export function useAnchoredPopup(
       viewport?.removeEventListener('scroll', place);
     };
   }, [anchorRef, centeredOn, maxWidth]);
-  const renderPopup = (content: ReactNode) =>
-    anchorRef
-      ? popupStyle
-        ? createPortal(content, document.body)
-        : null
-      : content;
-  return { popupStyle, renderPopup };
+  return popupStyle;
 }

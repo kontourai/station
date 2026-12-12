@@ -1,8 +1,4 @@
 {
-  "components/AutocompleteSelector.tsx": {
-    "portals": 0,
-    "escape": 1
-  },
   "components/chat/ChatInputArea.tsx": {
     "portals": 0,
     "escape": 1
@@ -120,16 +116,8 @@
     "escape": 0
   },
   "components/header/HeaderActions.tsx": {
-    "portals": 2,
+    "portals": 1,
     "escape": 1
-  },
-  "components/header/HelpMenuSurface.tsx": {
-    "portals": 1,
-    "escape": 0
-  },
-  "components/header/StationSwitcherMenu.tsx": {
-    "portals": 1,
-    "escape": 0
   },
   "components/ImageInspector.tsx": {
     "portals": 0,
@@ -217,7 +205,7 @@
   },
   "components/status/ChatStatusPill.tsx": {
     "portals": 1,
-    "escape": 1
+    "escape": 0
   },
   "components/TelemetryFeedbackPrompt.tsx": {
     "portals": 0,
@@ -230,10 +218,6 @@
   "float-over-chat/FloatOverChatHost.tsx": {
     "portals": 0,
     "escape": 1
-  },
-  "hooks/useAnchoredPopup.tsx": {
-    "portals": 1,
-    "escape": 0
   },
   "hooks/useChatPaneFileDrop.ts": {
     "portals": 0,
@@ -316,10 +300,6 @@
     "escape": 1
   },
   "workspace-panes/paneHostShellChrome.tsx": {
-    "portals": 1,
-    "escape": 0
-  },
-  "workspace-panes/RegionChromeBar.tsx": {
     "portals": 1,
     "escape": 0
   },

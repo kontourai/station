@@ -13,7 +13,7 @@ import {
   within,
 } from '@testing-library/react';
 import type React from 'react';
-import { createRef, useState } from 'react';
+import { createRef, useRef, useState } from 'react';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import {
   ChatWorkspacePreviewContext,
@@ -30,7 +30,9 @@ import {
   startConversationReferenceDrag,
 } from '../components/chat/conversationReferenceDrag';
 import { ScrollToBottomButton } from '../components/chat/ScrollToBottomButton';
+import { ChatStatusPill } from '../components/status/ChatStatusPill';
 import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
+import { useAutocompleteState } from '../hooks/useAutocompleteState';
 import { useComposerAttachments } from '../hooks/useComposerAttachments';
 import { MOBILE_MEDIA_QUERY } from '../hooks/useIsMobile';
 import { deviceSettingsStore } from '../lib/device-settings-store';
@@ -59,12 +61,6 @@ vi.mock('../components/chat/FileAttachmentInput', () => ({
 
 vi.mock('../components/ModelSelector', () => ({
   ModelSelectorAutocomplete: () => null,
-}));
-
-vi.mock('../components/chat/SlashCommandSelector', () => ({
-  // A marker, so a test can tell whether the selector (which runs a command
-  // on select) was offered at all.
-  SlashCommandSelector: () => <div data-testid="slash-command-selector" />,
 }));
 
 vi.mock('@kontourai/station-sdk/coding-file-mentions-query', () => ({
@@ -146,6 +142,34 @@ function chatInputAreaProps(overrides: Record<string, unknown> = {}) {
     closeAll: vi.fn(),
     ...overrides,
   } as React.ComponentProps<typeof ChatInputArea>;
+}
+
+function ComposerWithSuggestions({ onKeyDown }: { onKeyDown: () => void }) {
+  const [input, setInput] = useState('');
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const { commandQuery, modelQuery, updateFromInput, closeCommand, closeAll } =
+    useAutocompleteState();
+
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: Observe whether the composer consumes Escape.
+    <div onKeyDown={onKeyDown}>
+      <button type="button">Outside composer</button>
+      <ChatInputArea
+        {...chatInputAreaProps()}
+        input={input}
+        textareaRef={textareaRef}
+        onInputChange={setInput}
+        commandQuery={commandQuery}
+        modelQuery={modelQuery}
+        updateFromInput={updateFromInput}
+        onCommandClose={closeCommand}
+        closeAll={closeAll}
+        slashCommands={[
+          { cmd: '/compact', description: 'Compact this conversation' },
+        ]}
+      />
+    </div>
+  );
 }
 
 function renderChatInputArea(overrides: Record<string, unknown> = {}) {
@@ -665,13 +689,77 @@ describe('ChatInputArea', () => {
     ).toBe(true);
   });
 
+  test('the slash popup consumes Escape, retains input focus and closes on an outside click', async () => {
+    const onKeyDown = vi.fn();
+    render(<ComposerWithSuggestions onKeyDown={onKeyDown} />);
+    const input = screen.getByRole('textbox', { name: 'Message' });
+    const suggestions = () =>
+      screen.queryByRole('listbox', { name: 'Suggestions' });
+
+    input.focus();
+    fireEvent.change(input, { target: { value: '/' } });
+    expect(
+      await screen.findByRole('option', { name: /compact/i }),
+    ).toBeTruthy();
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(suggestions()).toBeNull();
+    expect(document.activeElement).toBe(input);
+    expect(onKeyDown).not.toHaveBeenCalled();
+
+    fireEvent.change(input, { target: { value: '/c' } });
+    expect(
+      await screen.findByRole('option', { name: /compact/i }),
+    ).toBeTruthy();
+    const outside = screen.getByRole('button', { name: 'Outside composer' });
+    fireEvent.pointerDown(outside);
+    act(() => outside.focus());
+    fireEvent.click(outside);
+    expect(suggestions()).toBeNull();
+    expect(document.activeElement).toBe(outside);
+  });
+
+  test('chat status details close on Escape and outside press', () => {
+    render(
+      <>
+        <button type="button">Outside status</button>
+        <ChatStatusPill
+          status={{
+            kind: 'working',
+            tone: 'active',
+            glyph: 'working',
+            label: 'Working',
+            details: [{ text: 'Reading source files' }],
+            action: 'details',
+          }}
+        />
+      </>,
+    );
+    const trigger = screen.getByRole('button', { name: 'Working' });
+    const outside = screen.getByRole('button', { name: 'Outside status' });
+
+    trigger.focus();
+    fireEvent.click(trigger);
+    expect(screen.getByText('Reading source files')).toBeTruthy();
+    outside.focus();
+    fireEvent.keyDown(outside, { key: 'Escape' });
+    expect(screen.queryByText('Reading source files')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+
+    fireEvent.click(trigger);
+    expect(screen.getByText('Reading source files')).toBeTruthy();
+    fireEvent.pointerDown(outside);
+    expect(screen.queryByText('Reading source files')).toBeNull();
+  });
+
   // A command runs on select, so a composer that only drafts must not offer
   // the selector: Enter there would dispatch before the open read answers.
   test('a draft-only composer opens no slash-command selector', async () => {
     // The live composer first, so the lazy chunk is loaded and the absence
     // below cannot be a selector that simply has not resolved yet.
     renderChatInputArea({ commandQuery: 'comp' });
-    expect(await screen.findByTestId('slash-command-selector')).toBeTruthy();
+    expect(
+      await screen.findByRole('listbox', { name: 'Suggestions' }),
+    ).toBeTruthy();
     cleanup();
     renderChatInputArea({
       disabled: true,
@@ -680,7 +768,7 @@ describe('ChatInputArea', () => {
       commandQuery: 'comp',
     });
     await act(async () => {});
-    expect(screen.queryByTestId('slash-command-selector')).toBeNull();
+    expect(screen.queryByRole('listbox', { name: 'Suggestions' })).toBeNull();
   });
 
   test('a composer whose sending the server refused invites no typing', () => {
