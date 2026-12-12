@@ -286,6 +286,11 @@ Feature previews are features that are still being evaluated. Each one has a
 switch, a name and a description of what turning it on does. A preview is listed
 only when this Station's build can run it; if none is, the section says
 "No previews are currently offered". Previews start off unless noted below.
+
+With **Settings overview** on, search by name or description and choose
+**Enabled only** to check which previews are on. Filtering leaves every
+switch unchanged.
+
 Each preview has a review date by which it is promoted to ordinary behavior,
 removed, or kept for a stated reason
 ([lifecycle](https://github.com/kontourai/station/blob/main/docs/guides/feature-previews.md#lifecycle-review-by-and-outcomes)).
