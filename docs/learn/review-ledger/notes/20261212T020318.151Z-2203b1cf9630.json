@@ -1,0 +1,7 @@
+{
+  "revision": "ff4034ac1f475b0e957a89d2f532c6898bd98404",
+
+  "notes": [
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"NewChatModal change only drops the visual-skills preview read: the inventory query, picker and overflow item are always available. chat-composer.md labels these images historical, not captures of the current composer. Image unchanged.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/modals/NewChatModal.tsx"]}
+  ]
+}

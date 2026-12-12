@@ -25,6 +25,7 @@ export {
   useProjectS3ProfilesQuery,
   useProjectS3SourcesQuery,
 } from './query-domains/projectS3Sources';
+export { useTaskRemoteDelegationsQuery } from './query-domains/taskRemoteDelegations';
 export {
   fetchTaskWriteBack,
   type TaskWriteBackEntry,

@@ -80,14 +80,9 @@ describe('FeaturePreviewRegistry', () => {
 
     expect(registry.list()).toEqual([
       expect.objectContaining({ id: 'task-review', enabled: false }),
-      expect.objectContaining({
-        id: 'continue-interrupted-turn',
-        enabled: false,
-      }),
       expect.objectContaining({ id: 'several-model-start', enabled: false }),
       expect.objectContaining({ id: 'send-and-start-another', enabled: false }),
       expect.objectContaining({ id: 'task-capabilities', enabled: false }),
-      expect.objectContaining({ id: 'inbox-task-questions', enabled: false }),
       expect.objectContaining({ id: 'global-find', enabled: false }),
       expect.objectContaining({ id: 'task-collaboration', enabled: false }),
       expect.objectContaining({
@@ -103,7 +98,6 @@ describe('FeaturePreviewRegistry', () => {
         id: 'inline-browser-activity',
         enabled: false,
       }),
-      expect.objectContaining({ id: 'visual-skills', enabled: false }),
       expect.objectContaining({
         id: 'integration-content-trust',
         enabled: false,
@@ -120,14 +114,9 @@ describe('FeaturePreviewRegistry', () => {
     const probe = bindProbe(registry);
     expect(registry.list()).toEqual([
       expect.objectContaining({ id: 'task-review', enabled: false }),
-      expect.objectContaining({
-        id: 'continue-interrupted-turn',
-        enabled: false,
-      }),
       expect.objectContaining({ id: 'several-model-start', enabled: false }),
       expect.objectContaining({ id: 'send-and-start-another', enabled: false }),
       expect.objectContaining({ id: 'task-capabilities', enabled: false }),
-      expect.objectContaining({ id: 'inbox-task-questions', enabled: false }),
       expect.objectContaining({ id: 'global-find', enabled: false }),
       expect.objectContaining({ id: 'task-collaboration', enabled: false }),
       expect.objectContaining({
@@ -143,7 +132,6 @@ describe('FeaturePreviewRegistry', () => {
         id: 'inline-browser-activity',
         enabled: false,
       }),
-      expect.objectContaining({ id: 'visual-skills', enabled: false }),
       expect.objectContaining({
         id: 'integration-content-trust',
         enabled: false,
@@ -211,14 +199,9 @@ describe('FeaturePreviewRegistry', () => {
 
     expect(registry.list()).toEqual([
       expect.objectContaining({ id: 'task-review', enabled: false }),
-      expect.objectContaining({
-        id: 'continue-interrupted-turn',
-        enabled: false,
-      }),
       expect.objectContaining({ id: 'several-model-start', enabled: false }),
       expect.objectContaining({ id: 'send-and-start-another', enabled: false }),
       expect.objectContaining({ id: 'task-capabilities', enabled: false }),
-      expect.objectContaining({ id: 'inbox-task-questions', enabled: false }),
       expect.objectContaining({ id: 'global-find', enabled: false }),
       expect.objectContaining({ id: 'task-collaboration', enabled: false }),
       expect.objectContaining({
@@ -234,7 +217,6 @@ describe('FeaturePreviewRegistry', () => {
         id: 'inline-browser-activity',
         enabled: false,
       }),
-      expect.objectContaining({ id: 'visual-skills', enabled: false }),
       expect.objectContaining({
         id: 'integration-content-trust',
         enabled: false,

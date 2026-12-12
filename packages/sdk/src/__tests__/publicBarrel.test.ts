@@ -78,6 +78,7 @@ const PUBLIC_QUERY_DOMAINS = [
   'systemRuntime',
   'taskCodeReview',
   'taskGraph',
+  'taskRemoteDelegations',
   'taskMemory',
   'taskReview',
   'taskWriteBack',

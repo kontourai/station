@@ -90,14 +90,6 @@ export class FeaturePreviewRegistry {
       description:
         'Review Task plans, outputs and Screens with anchored comments and send them to the lead agent.',
     });
-    // Chat-only: Continue is an ordinary send through the chat's own send
-    // path, so no server branch reads this choice.
-    this.rememberConsumer({
-      id: 'continue-interrupted-turn',
-      label: 'Continue after restart',
-      description:
-        'Offer Continue on a chat turn a Station restart cut off. It sends the agent a short note to pick up where it stopped.',
-    });
     this.rememberConsumer({
       id: 'several-model-start',
       label: 'Start on several models',
@@ -115,12 +107,6 @@ export class FeaturePreviewRegistry {
       label: 'Task capabilities',
       description:
         'Inspect Project tool setup and follow Task work to its artifacts and receipts.',
-    });
-    this.rememberConsumer({
-      id: 'inbox-task-questions',
-      label: 'Inbox Task questions',
-      description:
-        'Show open-question counts and open the Task Plan from the Inbox.',
     });
     this.rememberConsumer({
       id: 'global-find',
@@ -174,15 +160,6 @@ export class FeaturePreviewRegistry {
       label: 'Inline browser activity',
       description:
         'Watch an agent browser beside its tool calls in a conversation, or move the same session to a floating view or Browser pane. Recording remains an explicit action.',
-    });
-    // Consumed by the start composers' "Use a visual skill" entry points. The
-    // inventory route and authoring contract stay unconditional: hiding the
-    // entry points does not change what an installed plugin may declare.
-    this.rememberConsumer({
-      id: 'visual-skills',
-      label: 'Visual skills',
-      description:
-        'Offer installed visual skills when starting a chat: guided question rounds and optional plugin panes around a bundled Skill.',
     });
     this.rememberConsumer({
       id: 'integration-content-trust',

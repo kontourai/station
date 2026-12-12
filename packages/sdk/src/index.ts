@@ -1349,6 +1349,7 @@ export {
   useTaskPullRequestFactsQuery,
   useTaskPullRequestWatchQuery,
   useTaskQuery,
+  useTaskRemoteDelegationsQuery,
   useTaskSummaryHistoryQuery,
   useTasksQuery,
   useTaskTurnReferencesQuery,
