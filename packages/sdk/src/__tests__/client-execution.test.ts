@@ -179,6 +179,29 @@ describe('client execution', () => {
     }
     expect(fetch).toHaveBeenCalledTimes(1);
   });
+  test('returns the private review notice from the Station without adding it to the request', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+      Response.json({
+        success: true,
+        data: {
+          conversationId: 'chat',
+          sessionId: 'chat',
+          providerTurnId: 'turn',
+          privateMemory: 'pending-review',
+        },
+      }),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const result = await sendExecutionMessage('http://station.test', {
+      target: { environment: { kind: 'current' }, agent: agentId('station') },
+      message: 'Remember: release day = Friday',
+    });
+    expect(result.privateMemory).toBe('pending-review');
+    expect(
+      JSON.parse(String(fetch.mock.calls[0]?.[1]?.body)),
+    ).not.toHaveProperty('privateMemory');
+  });
+
   test('sends the canonical target to the controlling Station', async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(
