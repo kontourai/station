@@ -91,6 +91,7 @@ export function GuestSharedTaskView({
   principalId,
   project,
   initialShareId,
+  discussion,
   onSelectShare,
   onScopeLost,
 }: {
@@ -98,6 +99,7 @@ export function GuestSharedTaskView({
   principalId: string;
   project: { id: string; slug: string; name?: string };
   initialShareId?: string;
+  discussion?: string;
   onSelectShare?: (shareId?: string) => void;
   onScopeLost: () => void;
 }) {
@@ -536,6 +538,9 @@ export function GuestSharedTaskView({
             apiBase={apiBase}
             principalId={principalId}
             shared={selected}
+            discussion={
+              selected.shareId === initialShareId ? discussion : undefined
+            }
             onSent={() => {
               setTab('Chat');
               void history.refetch();

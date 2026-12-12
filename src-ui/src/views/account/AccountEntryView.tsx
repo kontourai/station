@@ -63,10 +63,11 @@ export function AccountEntryPage({ apiBase }: { apiBase: string }) {
         : undefined;
       const memberLink =
         window.location.pathname === '/account' &&
-        !fragment.has('invitation') &&
-        (fragment.has('project') ||
-          fragment.has('share') ||
-          (previous && !window.location.hash));
+        (fragment.has('discussion') ||
+          (!fragment.has('invitation') &&
+            (fragment.has('project') ||
+              fragment.has('share') ||
+              (previous && !window.location.hash))));
       if (!memberLink && !fragment.has('invitation') && !fragment.has('token'))
         return;
       const flow = readAccountEntryContinuation();
@@ -77,7 +78,8 @@ export function AccountEntryPage({ apiBase }: { apiBase: string }) {
       if (
         from &&
         from.projectId === flow.destination?.projectId &&
-        from.shareId === flow.destination.shareId
+        from.shareId === flow.destination.shareId &&
+        from.discussion === flow.destination.discussion
       )
         return;
       // The browser has already changed its fragment. Keep the old Task in
@@ -117,6 +119,7 @@ export function AccountEntryView({
     resetToken?: string;
     authenticationError?: boolean;
     invalidInvitation?: boolean;
+    invalidDiscussion?: boolean;
   };
 }) {
   const client = useQueryClient();
@@ -138,7 +141,11 @@ export function AccountEntryView({
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [notice, setNotice] = useState<string>();
+  const [notice, setNotice] = useState<string | undefined>(
+    initialFlow.invalidDiscussion
+      ? 'This discussion is unavailable.'
+      : undefined,
+  );
   const [error, setError] = useState<string | undefined>(
     initialFlow.authenticationError
       ? 'Sign-in could not be completed. Try again, or contact this Station’s operator.'
