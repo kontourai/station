@@ -223,7 +223,9 @@ test('Global History browses only the chosen sign-in and guards the switch befor
     await expect.poll(() => cached('New account chat')).toBe(false);
     await choose(0);
     await expectBrowser(button('Release notes')).toBeVisible();
-    await page.evaluate('window.api.markCredentialRequired(window.host)');
+    await page.evaluate(
+      'window.api.markCredentialRequired(window.host, window.host)',
+    );
     await expectBrowser(dialog).toHaveCount(0);
     await expect.poll(() => cached('Release notes')).toBe(false);
     await page.evaluate("window.api.setCredential(window.host, 'host')");
