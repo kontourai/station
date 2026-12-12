@@ -125,11 +125,11 @@ import { navigationStore } from '../contexts/navigation-store';
 import { toastStore } from '../contexts/ToastContext';
 import { MOBILE_MEDIA_QUERY } from '../hooks/useIsMobile';
 import { stationQueryDefaults } from '../lib/queryDefaults';
+import { recordStationUse } from '../lib/recentStations';
 import {
   forgetStationProbe,
   isProbeable,
   probeStation,
-  recordStationUse,
 } from '../lib/stationSwitcher';
 
 const station: SavedConnection = {
@@ -393,6 +393,7 @@ test('an unreachable Station reads Unreachable, greyed out, and is never switche
   const down = await screen.findByRole('menuitem', {
     name: 'Laptop, Unreachable',
   });
+  expect(down.textContent).toBe('Laptop Unreachable');
   expect((down as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(down);
   expect(select).not.toHaveBeenCalled();
