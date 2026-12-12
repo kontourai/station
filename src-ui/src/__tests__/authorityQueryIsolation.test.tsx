@@ -1898,7 +1898,7 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
     const onOpen = (event: Event) => opened.push((event as CustomEvent).detail);
     window.addEventListener(OPEN_CONNECTIONS_MODAL_EVENT, onOpen);
     try {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
       await switchTo(idB);
       const hostB = new URL(urlB).host;
       // Which Station, which step — not anonymous placeholder cards.
@@ -1938,7 +1938,7 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
         screen.getByRole('button', { name: 'More Station actions' }),
       );
       fireEvent.click(
-        screen.getByRole('menuitem', { name: 'Manage Stations' }),
+        await screen.findByRole('menuitem', { name: 'Manage Stations' }),
       );
       expect(opened).toEqual([{ mode: 'list' }]);
 

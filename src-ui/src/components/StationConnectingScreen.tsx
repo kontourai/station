@@ -86,11 +86,11 @@ export function StationConnectingScreen({
   const [backError, setBackError] = useState<string | null>(null);
   useEffect(() => {
     if (recovery || slow) return;
-    const timer = window.setTimeout(
+    const timer = window.setInterval(
       () => setSlow(true),
       STATION_CONNECTING_SLOW_MS,
     );
-    return () => window.clearTimeout(timer);
+    return () => window.clearInterval(timer);
   }, [recovery, slow]);
   const showActions = Boolean(recovery) || slow;
   // What the Station is doing, by name: the cold-launch splash shows this as
