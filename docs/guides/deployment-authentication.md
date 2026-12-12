@@ -745,7 +745,9 @@ not proof of network reachability, TLS setup or public hosting.
 
 Choose the Project role and create the invitation. **Share this invitation**
 shows its actual expiry and **Copy link**, with the link available behind
-a disclosure for manual selection. Send it privately. The recipient signs in
+a disclosure for manual selection. Send it privately. In **People and access**,
+**Invite another** hides that link and starts a fresh Viewer invitation.
+It leaves the first invitation active. The recipient signs in
 and explicitly accepts, then requests browser access. The Station operator
 uses **Browser requests** to open Notifications and review the request.
 Check the account name and select **Use …’s Project access**. Browser
