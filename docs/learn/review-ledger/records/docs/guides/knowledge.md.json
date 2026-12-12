@@ -148,7 +148,17 @@
 
     "src-server/runtime/agents/pre-tool-policy.ts",
 
-    "scripts/memory-task-eval.ts"
+    "scripts/memory-task-eval.ts",
+
+    "src-server/services/knowledge/local-recall.ts",
+
+    "src-ui/src/components/KnowledgeSourceSearch.tsx",
+
+    "src-ui/src/components/PersonalRecordEditor.tsx",
+
+    "tests/knowledge-onboarding-smoke.spec.ts",
+
+    "src-server/services/projects/task-learning.ts"
   ],
 
   "checks": [
