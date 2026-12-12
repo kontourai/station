@@ -14,7 +14,7 @@ import {
   SourceSearch,
 } from '../components/KnowledgeSourceSearch';
 import { PageSection } from '../components/PageSection';
-import { Empty, ErrorState, Skeleton } from '../components/state';
+import { ErrorState, Skeleton } from '../components/state';
 
 type Registered = KnowledgeStoreRoot & { registrationId: string };
 type PanelProps = { authority: ApiRequestScope; indexReady: boolean };
@@ -70,16 +70,26 @@ export function KnowledgeSearchPanel({
     <PageSection
       title="Search sources"
       region
+      className={sources.needsSetup ? 'page-section--embedded' : undefined}
       actions={
-        !query.isError &&
-        roots.length > 0 && (
-          <Button
-            variant="ghost"
-            onClick={refresh}
-            disabled={editing || query.isFetching}
+        sources.needsSetup ? (
+          <InlineLink
+            to={YOUR_KNOWLEDGE_PATH}
+            className="knowledge-status__link"
           >
-            Refresh
-          </Button>
+            Connect a source
+          </InlineLink>
+        ) : (
+          !query.isError &&
+          roots.length > 0 && (
+            <Button
+              variant="ghost"
+              onClick={refresh}
+              disabled={editing || query.isFetching}
+            >
+              Refresh
+            </Button>
+          )
         )
       }
     >
@@ -99,20 +109,7 @@ export function KnowledgeSearchPanel({
           authority={authority}
           indexReady={indexReady}
         />
-      ) : (
-        <Empty
-          variant="compact"
-          label="No sources yet"
-          action={
-            <InlineLink
-              to={YOUR_KNOWLEDGE_PATH}
-              className="knowledge-status__link"
-            >
-              Connect a source
-            </InlineLink>
-          }
-        />
-      )}
+      ) : null}
     </PageSection>
   );
 }

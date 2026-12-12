@@ -9,6 +9,8 @@ test('source results and Standing Agent notes fit narrow panes with keyboard and
     import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
     import {setClientCredentialResolver} from '@kontourai/station-sdk/client';
     import {KnowledgeSearchPanel,useKnowledgeSources} from './src-ui/src/views/KnowledgeSearchPanel';
+    import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
+    import './src-ui/src/views/KnowledgeConnectionView.css';
     import {StandingAgentInspector} from './src-ui/src/views/standing-agents/StandingAgentInspector';
     import './src-ui/src/views/standing-agents/standing-agents.css';
     import './src-ui/src/views/editor-layout.css';
@@ -20,10 +22,12 @@ test('source results and Standing Agent notes fit narrow panes with keyboard and
     setClientCredentialResolver(()=>({origin:scope.apiBase,requestAuthority:scope}));
     const agent={id:'morning',name:'Morning brief',agentSlug:'station',host:{kind:'local'},
       instructions:'Summarize overnight changes.',memory:[],home:{started:false},channels:[]};
+    const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
+    window.refresh = () => client.invalidateQueries();
     window.mount = () => createRoot(document.getElementById('root')).render(
-      <QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>
+      <QueryClientProvider client={client}>
         <main className="page page--full">
-          <div style={{maxWidth:840}}><SearchPanel /></div>
+          <div style={{maxWidth:840}}><NavigationProvider><SearchPanel /></NavigationProvider></div>
           <div style={{maxWidth:350}}>
             <StandingAgentInspector scope={scope} agent={agent} peers={[]} onDirty={()=>{}} onDelete={()=>{}} />
           </div>
@@ -78,7 +82,30 @@ test('source results and Standing Agent notes fit narrow panes with keyboard and
         },
       }),
     );
+    await page.route(
+      '**/api/knowledge/roots',
+      (route) => route.fulfill({ json: { success: true, data: [] } }),
+      { times: 1 },
+    );
     await page.evaluate(() => (window as unknown as { mount(): void }).mount());
+    const setup = page.getByRole('link', { name: 'Connect a source' });
+    const heading = page.getByRole('heading', { name: 'Search sources' });
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await setup.click({ trial: true });
+      const title = (await heading.boundingBox())!;
+      const link = (await setup.boundingBox())!;
+      expect(link.x).toBeGreaterThan(title.x + title.width);
+      expect(
+        Math.abs(link.y + link.height / 2 - title.y - title.height / 2),
+      ).toBeLessThan(2);
+      expect(link.x + link.width).toBeLessThanOrEqual(width);
+      if (width <= 390) expect(link.height).toBeGreaterThanOrEqual(44);
+    }
+    await page.evaluate(() =>
+      (window as unknown as { refresh(): Promise<void> }).refresh(),
+    );
+    await setup.waitFor({ state: 'hidden' });
     const add = page.getByRole('button', { name: 'Add note' });
     const search = page.getByRole('searchbox');
     const personalAdd = page
