@@ -1,0 +1,7 @@
+{
+  "revision": "0647668f82299f5fbe92ca964f26aece25f6e10c",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Matched the account link label to the rendered Settings Overview. The destination and role guidance were verified through Settings routing and the focused Settings suites.","inputs":["docs/user/settings.md"]}
+  ]
+}
