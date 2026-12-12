@@ -49,7 +49,7 @@ test.each([
       expect(await earlier.count()).toBe(0);
       const retry = alert.getByRole('button', { name: 'Retry' });
       const target = await retry.evaluate((node) => ({
-        height: node.offsetHeight,
+        height: Math.round(node.getBoundingClientRect().height),
         compact: Number.parseFloat(
           getComputedStyle(node).getPropertyValue('--st-control-h-sm'),
         ),
