@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import {
   APPLICATION_SESSION_HEADER,
   APPLICATION_SESSION_NATIVE_HEADER,
@@ -703,6 +704,18 @@ export class DeploymentAuthenticationService {
       }
     } else result = await this.resolve(request);
     if (this.closing) return { kind: 'unavailable' };
+    // Project guards authenticate one Request again before each release.
+    // Keep its original witness only across consecutive, identical verified
+    // direct reads. A refusal or any change permanently ends that witness,
+    // even if the original cookie and session later return.
+    const previous = this.requests.get(request);
+    if (
+      directFingerprint &&
+      result.kind === 'authenticated' &&
+      previous?.directFingerprint === directFingerprint &&
+      isDeepStrictEqual(previous.result, result)
+    )
+      return result;
     this.requests.set(request, {
       result: structuredClone(result),
       directFingerprint:
