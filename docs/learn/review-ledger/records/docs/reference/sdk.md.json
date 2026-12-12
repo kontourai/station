@@ -934,7 +934,15 @@
 
     "packages/sdk/src/__tests__/resourcePosture.test.ts",
 
-    "packages/sdk/src/__tests__/task-room-work-recovery.test.ts"
+    "packages/sdk/src/__tests__/task-room-work-recovery.test.ts",
+
+    "packages/sdk/src/client/shared-task-presence.ts",
+
+    "packages/sdk/src/__tests__/shared-task-presence.test.ts",
+
+    "packages/contracts/src/project-shared-task.ts",
+
+    "src-ui/src/views/account/guest-task-presence.ts"
   ],
 
   "checks": [

@@ -38,7 +38,13 @@
 
     "src-server/services/automation/repair-controller.ts",
 
-    "src-server/routes/system/__tests__/feature-previews.routes.test.ts"
+    "src-server/routes/system/__tests__/feature-previews.routes.test.ts",
+
+    "src-server/routes/projects/shared-task-presence.ts",
+
+    "src-server/routes/projects/__tests__/shared-task-presence.test.ts",
+
+    "config/feature-previews/shared-task-presence.json"
   ],
 
   "checks": [

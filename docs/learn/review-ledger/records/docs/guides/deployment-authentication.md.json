@@ -134,7 +134,15 @@
 
     "src-ui/src/views/project-page/__tests__/ProjectTaskSharingControl.test.tsx",
 
-    "src-server/services/projects/task-room-shared-admission.ts"
+    "src-server/services/projects/task-room-shared-admission.ts",
+
+    "src-server/routes/projects/shared-task-presence.ts",
+
+    "src-server/services/projects/shared-task-presence.ts",
+
+    "src-ui/src/views/account/guest-task-presence.ts",
+
+    "src-ui/src/views/account/GuestTaskPresence.tsx"
   ],
 
   "checks": [
