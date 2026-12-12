@@ -213,6 +213,14 @@ async function reviewOffer(
       await expect(create).toHaveAttribute('aria-pressed', 'false');
       await expect(create).toBeInViewport();
       expect((await create.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      const password = guest.getByLabel('Password', { exact: true });
+      await expect(password).toHaveAttribute('type', 'password');
+      const show = guest.getByRole('button', { name: 'Show password' });
+      await expectEndAction(show);
+      await show.press('Enter');
+      await expect(password).toHaveAttribute('type', 'text');
+      await guest.getByRole('button', { name: 'Hide password' }).press('Enter');
+      await expect(password).toHaveAttribute('type', 'password');
       await capture(`offer-${width}-${theme}.png`, guest);
     }
   }
@@ -604,6 +612,23 @@ test.describe
             guestAuthorization.push(new URL(request.url()).pathname);
         });
       try {
+        await viewer.goto(`${live.ui}/account/join#invitation=incomplete`);
+        const recovery = viewer.getByRole('button', {
+          name: 'Open shared Projects',
+        });
+        await expectEndAction(recovery);
+        await expect(viewer.getByRole('button', { name: 'Retry' })).toHaveCount(
+          0,
+        );
+        await expect(
+          viewer.getByRole('button', { name: 'Accept invitation' }),
+        ).toHaveCount(0);
+        await capture('guest-incomplete-link.png', viewer);
+        await recovery.tap();
+        await expect(viewer).toHaveURL(`${live.ui}/account`);
+        await expect(
+          viewer.getByRole('button', { name: 'Sign in', exact: true }),
+        ).toBeVisible();
         await viewer.goto(memberLink);
         await expect(
           viewer.getByRole('button', { name: 'Sign in', exact: true }),
@@ -817,6 +842,14 @@ test.describe
                 exact: true,
               }),
             ).toBeVisible();
+            const connect = devices.getByRole('button', {
+              name: 'Connect a device',
+              exact: true,
+            });
+            await expect(connect).toHaveText(
+              width === 390 ? 'Connect' : 'Connect a device',
+            );
+            await expectEndAction(connect);
             await expectEndAction(changeAccess);
             await changeAccess.click();
             await expect(changeAccess).toBeHidden();

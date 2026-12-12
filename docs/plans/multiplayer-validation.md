@@ -289,6 +289,11 @@ hit HTTP 429 on account checks and lost the Brief. Grouping simultaneous
 checks alone was insufficient. The passing run also used the revised
 [verified read allowance](../guides/deployment-authentication.md).
 
+At `dea1d4dc7a`, the same three-computer journey passed in 7.4 minutes
+with no retries. Both accounts opened the revision, used **Back to comments**
+by keyboard or emulated touch, and regained focus on the exact open thread.
+The later password toggle and Devices header changes were outside this run.
+
 Playwright and the Station shutdown both exited successfully. The Windows
 SSH launcher returned 255 during cleanup. These observations cover one
 Station and automated guests. They leave two execution runners, independent

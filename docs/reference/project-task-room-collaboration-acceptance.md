@@ -11,7 +11,9 @@ check which of two published Tasks the link opens. An unpublished Task in the sa
 stays out of the list. The recipient sees the role before sign-in without
 any of the three Task titles. The operator also copies a member link. Its
 fragment must contain only the Project and publication IDs. Before joining,
-a signed-out browser sees sign-in and no invitation or Brief. A second browser creates an account, accepts the invitation and
+a signed-out browser sees sign-in and no invitation or Brief. An incomplete
+link offers **Shared Projects** without retrying a missing invitation. Verify
+**Show** and **Hide** with an empty password field before entering a password. A second browser creates an account, accepts the invitation and
 requests access. The operator reviews the request in **Devices** and selects
 the guest's Project access. The isolated home has no trusted consent origin.
 The test checks the command offered by the dialog and runs the host CLI with
