@@ -60,6 +60,15 @@ function precedingPrompt(events: VisitEvents, index: number) {
   return { promptId: undefined, deltas };
 }
 
+// A terminal can repeat the whole streamed answer. Match the transcript's
+// strict extension rule so that only newly displayed text counts.
+function addsText(output: unknown, deltas: string[]) {
+  if (!deltas.length) return !!output;
+  if (typeof output !== 'string') return false;
+  const text = deltas.reverse().join('');
+  return output.length > text.length && output.startsWith(text);
+}
+
 export function firstNewEvent(events: VisitEvents, previous?: Boundary) {
   if (!previous) return;
   const boundary = events.findIndex(
@@ -74,22 +83,13 @@ export function firstNewEvent(events: VisitEvents, previous?: Boundary) {
     if (event.method === 'turn.started')
       return { event, promptId: event.eventId };
 
-    const terminal =
-      event.method === 'turn.completed' && !acpCompletionFailureMessage(event);
-    if (terminal && !event.outputText) continue;
     const { promptId, deltas } = precedingPrompt(events, i);
-    // Finishing a streamed answer still advances the bookmark. Only a
-    // terminal-only answer or a missing suffix adds a new message.
-    if (terminal && deltas.length) {
-      const text = deltas.reverse().join('');
-      const output = event.outputText;
-      if (
-        typeof output !== 'string' ||
-        output.length <= text.length ||
-        !output.startsWith(text)
-      )
-        continue;
-    }
+    if (
+      event.method === 'turn.completed' &&
+      !acpCompletionFailureMessage(event) &&
+      !addsText(event.outputText, deltas)
+    )
+      continue;
     return { event, promptId };
   }
 }

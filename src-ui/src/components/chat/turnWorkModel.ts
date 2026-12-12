@@ -22,8 +22,9 @@ export function workTurns(
 ) {
   return landmarks.map((mark, index) => {
     const prompt = rows[mark.rowIndex];
-    const sessionId =
-      prompt?.kind === 'message:user' ? prompt.message.sessionId : undefined;
+    const message =
+      prompt?.kind === 'message:user' ? prompt.message : undefined;
+    const sessionId = message?.sessionId;
     const replies = rows
       .slice(mark.rowIndex + 1, mark.endRowIndex)
       .filter(
@@ -32,7 +33,14 @@ export function workTurns(
           row.message.sessionId === sessionId &&
           row.message.turnId === mark.turnId,
       );
-    return { mark, index, sessionId, reply: replies[0]?.id };
+    return {
+      mark,
+      index,
+      sessionId,
+      promptId: message?.sourceEventId,
+      replies,
+      reply: replies[0]?.id,
+    };
   });
 }
 
@@ -49,26 +57,22 @@ export function newDestination(
   );
   // A call can finish after a steer but update the tool in the earlier reply.
   if (event.method === 'tool.completed') {
-    for (const { mark, index } of candidates) {
-      for (let i = mark.rowIndex + 1; i < mark.endRowIndex; i++) {
-        const row = work.rows[i];
-        if (
+    for (const { replies, index } of candidates) {
+      const result = replies.find(
+        (row) =>
           row.kind === 'message:assistant' &&
-          row.message.sessionId === event.threadId &&
           row.message.contentParts?.some(
-            (p) => p.sourceEventId === event.eventId,
-          )
-        )
-          return { index, row: row.id };
-      }
+            (part) => part.sourceEventId === event.eventId,
+          ),
+      );
+      if (result) return { index, row: result.id };
     }
   }
-  const turn = candidates.find(({ mark }) => {
-    const prompt = work.rows[mark.rowIndex];
-    if (prompt.kind !== 'message:user') return false;
-    const source = prompt.message.sourceEventId;
-    return source && promptId ? source === promptId : candidates.length === 1;
-  });
+  const turn = candidates.find((item) =>
+    item.promptId && promptId
+      ? item.promptId === promptId
+      : candidates.length === 1,
+  );
   if (!turn) return 'missing';
   const row = event.method === 'turn.started' ? turn.mark.rowId : turn.reply;
   return row ? { index: turn.index, row } : 'missing';
