@@ -1,0 +1,49 @@
+# Station UI consistency review
+
+Snapshot from 12 December 2026. This review follows the [whole-app journeys](../plans/whole-app-ux-campaign.md). It records a browser audit and specific repairs. Native shells, production providers and end-to-end qualification remain open.
+
+## What to fix first
+
+1. **Help people recover without starting over.** In the Gallery's `active-chat-phone` and conversation resync states, the surface can offer a new chat alongside retry and resync. Keep the draft and destination visible, give the failure one primary recovery action, and make starting over secondary. Verify a reconnect, a rejected retry and a successful retry with an unsent draft. Assert one send to the original Station.
+2. **Finish the task on a phone.** Test each last control after scrolling, with the dock collapsed and the keyboard raised. The audit flagged the final automation template, the Knowledge disclosure and Settings links at the dock edge. Confirm whether scrolling exposes each centre before changing spacing. Check the shared scroll container first.
+3. **Make visible controls speak the same language.** Check Skills list names, shortcut capture buttons, region choices and chat status with a screen reader and speech input. A name mismatch can come from a separate badge, shortcut or description. Keep important metadata available once. Avoid appending an entire subtitle to every row name to silence a scan.
+4. **Give each destination one clear entry.** On an empty desktop Home, Browse apps, Discover and the apps tip compete with starting a chat. On Settings → Appearance, two rows take people to the same page. Test one launcher and direct links to the relevant Appearance control, retaining existing deep links and keyboard return.
+
+## Changes checked in this branch
+
+| Journey | Problem observed | Change and evidence |
+| --- | --- | --- |
+| Choose an engine | Long explanations push the third choice down. A local model looks as though it requires a key. Unavailable installs can promise a one-command install. | Lead with the relevant plan or key. Explain Ollama and conditional key entry. Show install hints only for an offered recipe. Component tests cover operator, viewer, pending, refusal and action routing. |
+| Find a setting | Quiet hours and text size returned no matching control. The phone picker kept naming the old topic. | The Settings and palette catalog shares the new search terms. The picker shows All sections. Clear search restores focus and the prior topic. The overview uses the same navigable row for Customize as its neighbours. |
+| Set delivery preferences | At 320, 390 and 1440 CSS pixels, the selected agent level was clipped. On phones, editing used 14px text. Losing the device list silently removed controls. | Shared fields and checkboxes, room for the selected value, and a retry scoped to devices. The device name distinguishes each Hide content control. Tests check field-specific writes and preserved values. |
+| Choose a voice service | Two copies of the selector allowed choosing a service marked unavailable. | One selector handles both lists, disables unavailable options and explains an empty list. Selecting local speech persisted across a browser reload. No audio was recorded. |
+| Search chats | With Chat workspace on, the filter hit area crossed into Search by 4px and the displayed shortcut was missing from the accessible name. | The toolbar uses the next spacing token and derives the name from its contents. Both controls opened their respective surfaces in Chromium. |
+| Read Settings on a phone | The global field minimum lost to local editor styles. Update metadata could extend past a narrow screen. Permissions nested small cards inside another tinted panel. | Applied the field minimum at the Settings scope, kept 44px targets, allowed metadata to wrap and paired each permission label with its current value. Removed one focus-outline suppression. |
+| Open another Station | The address and name inputs measured 43px tall. Code and QR actions measured 18px. | The Connect stylesheet gives them a 44px minimum on narrow or touch devices. The rebuilt saved Stations screen cleared those four reports. |
+
+## Evidence and limits
+
+- **Broad sample.** [Gallery run 48979444975](https://github.com/kontourai/station/actions/runs/48979444975), artifact 16621850533, revision `183e524c6d`, supplied 430 captures, including 218 phone captures. The local Gallery startup exceeded its deadline. The hosted sample matched the earlier 430 screen names. The branch base `7839614440` added four Station overview combinations. The sample predates the repairs and cannot approve their pixels.
+- **Gallery signals.** Across 16,223 measured controls, 74 screen and finding pairs appeared on 14 screens. These include 48 small targets in six mobile captures, two horizontal overflows, 16 label mismatches, four keyboard-scroll findings, three overlapping actions and one nested interactive toast. The same defect can appear in several captures. One peer connection capture needed a second attempt. The existing findings allowlist was left intact.
+- **Future state.** On an isolated personal Station, 103 switches were off and one was on initially. All 104 offered previews were enabled, read back from the server and counted in the UI. Developer tools and all eight developer previews were switched on and checked after reload. Guided engine setup, Continue after restart, Visual skills and Inbox Task questions were already on as transitional entries. The runtime catalog is the authority. Product defaults and the operator's settings did not change.
+- **Live route pass.** On the working tree based on `7839614440`, the initial preview pass captured 49 routes each at 390px dark and 1440px light. They comprised the 25 root and Station destinations and 24 Settings sections. At 390px, Device hosts and Plugin visibility initially showed only the shell. Both rendered when checked again with an explicit section wait. A visible main landmark alone is insufficient evidence. The desktop sidebar pair repeated on 48 routes.
+- **Typography.** The advisory found 38 undersized fields across Agent runs (14), Host options (10), Account (4), Chat (4), Knowledge (3), Sources (2) and System (1). A rebuilt 390px light pass found zero in those sections. The [Chromium regression](../../src-ui/src/__tests__/notification-settings.browser.test.tsx) exercises the rendered notification components with Station's styles and fonts at 320, 390 and 1440px, including Compact at 90% and 125%. React tests separately exercise saves and failures. WebKit focus zoom and physical touch remain unverified.
+
+## Remaining journeys
+
+| Area | Evidence available | Next check and decision |
+| --- | --- | --- |
+| Home, Chats, history and inbox | Live empty states and sidebar, Gallery recovery captures | Preserve the selected Project and unsent text through reconnect, close and Back. Distinguish “no chats” from “couldn't load”. |
+| Agents, Customize, Engines, Providers, Tools and Knowledge | Live routes, setup and inventory states | Stretched row links overlap secondary actions in the geometry report. Hit-test the centre and edges of Check now, Retry, See why and the switches. Verify that each performs one action without opening the row. |
+| Project, Room, Tasks, files, Git and pull requests | Gallery includes the brief, memory, models, library, review, repository access and no-repository states | Follow a real task from a question through a review decision and return to the exact thread. Check that a missing repository offers one setup path. No live dispatch, terminal, commit or PR action was exercised. |
+| Apps, Boards, Skills and plugins | Live Discover and Skills, hosted inventory and overlay states | Check selected chip contrast in the light theme. Try a long skill name with a badge, import failure and retry. Test board editing, undo and plugin recovery independently of browsing. |
+| Automations and Standing Agents | Live empty states and templates | Distinguish a preview from a scheduled run. Check timezone, cancel, pending save and a failed run with no duplicate job. Do not count opening a template as a run. |
+| Stations, devices, fleet, people, access and sharing | Live local management pages, Gallery pending, invalid, denied and decided requests | Verify the paired device label is clickable over the full row. Exercise consent, expiry and return with two principals. A local browser does not establish remote access, native pairing or physical-device behavior. |
+| Appearance, Profile and shortcuts | Live controls in both layouts | Measure the clickable labels of visually hidden radios separately from their input boxes. Inspect the custom accent, profile copy button and disabled shortcut names. Test keyboard focus, system theme and 125% text. |
+| Developer, logs, monitoring and usage | Live Logs and Monitoring, Gallery telemetry states | Bring search, limit, level and disclosure controls onto shared field and target rules. Test filtering a long record, pausing refresh and returning without losing position. |
+
+## Keeping the next change small
+
+Use the [UI instructions](../../src-ui/AGENTS.md) and [Gallery product assertions](../guides/testing.md#gallery-product-assertions). Reproduce the task from its normal entry point with the default configuration, then with relevant previews together in a temporary home. Wait for the destination's actual control. Check the saved result after reload, the failure path, and keyboard return.
+
+Prefer a shared control or state component before adding a selector. Check the selected value, focus outline, trailing actions and scroll boundaries in the actual container. The Gallery field report is advisory while coverage is calibrated. Use a focused failing regression for a confirmed bug. Keep measured exceptions shrinking and distinguish browser observations from provider, native and release evidence.
