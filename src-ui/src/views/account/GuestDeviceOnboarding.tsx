@@ -71,7 +71,7 @@ export function GuestDeviceOnboarding({
 }) {
   const client = useQueryClient();
   const [request, setRequest] = useState<{ clientInstanceId: string }>();
-  const [taskBrowserRequest] = useState(() => ({
+  const [invitedBrowserRequest] = useState(() => ({
     clientInstanceId: randomCorrelationId(),
   }));
   const [pairingDismissed, setPairingDismissed] = useState(false);
@@ -184,8 +184,8 @@ export function GuestDeviceOnboarding({
 
   const pairingRequest =
     request ??
-    (approvalRequired && destination?.shareId && !pairingDismissed
-      ? taskBrowserRequest
+    (approvalRequired && destination?.projectId && !pairingDismissed
+      ? invitedBrowserRequest
       : undefined);
   if (pairingRequest && !accountRequired)
     return (

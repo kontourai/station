@@ -130,6 +130,10 @@ async function reviewOffer(
       expect(
         await guest.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width);
+      const create = guest.getByRole('button', { name: 'Create an account' });
+      await expect(create).toHaveAttribute('aria-pressed', 'false');
+      await expect(create).toBeInViewport();
+      expect((await create.boundingBox())?.height).toBeGreaterThanOrEqual(44);
       await capture(`offer-${width}-${theme}.png`, guest);
     }
   }
@@ -253,7 +257,7 @@ test.describe
         'Private ordinary Task marker',
       );
       const messageMarker = 'Can you check the rollout window?';
-      const documentMarker =
+      let documentMarker =
         'The rollout is scheduled for Friday at 10 am. Please check the time and flag anything we should change.';
       const enabled = await changeProjectAccess(
         live.api,
@@ -788,6 +792,39 @@ test.describe
         await capture('guest-shared-task-narrow-light.png', guest);
         await guest.setViewportSize({ width: 1440, height: 900 });
         await capture('guest-shared-task-wide-light.png', guest);
+
+        // Keep both briefs open while the operator edits. Neither guest
+        // navigates, and the Commenter's draft must retain focus and content.
+        await expect(viewer.getByText(documentMarker)).toBeVisible();
+        await replyBox.fill('I can cover the new time.');
+        await operator.getByRole('tab', { name: 'Plan', exact: true }).click();
+        await operator
+          .getByRole('button', { name: 'Edit brief', exact: true })
+          .click();
+        const updated = 'The rollout is now scheduled for Friday at 11 am.';
+        const committed = operator.waitForResponse(
+          `**/api/tasks/${encodeURIComponent(sharedTask.id)}/room/batches`,
+        );
+        await operator
+          .getByRole('textbox', { name: 'Task brief', exact: true })
+          .fill(updated);
+        expect(await (await committed).json()).toMatchObject({
+          data: { kind: 'committed', text: updated },
+        });
+        for (const page of [viewer, guest]) {
+          await expect(page.getByText(updated, { exact: true })).toBeVisible({
+            timeout: 15000,
+          });
+          await expect(page.getByText(documentMarker)).toHaveCount(0);
+        }
+        documentMarker = updated;
+        await expect(replyBox).toBeFocused();
+        await expect(replyBox).toHaveValue('I can cover the new time.');
+        await capture('viewer-updated-brief.png', viewer);
+        await replyBox.fill('');
+        await operator
+          .getByRole('tab', { name: 'Conversation', exact: true })
+          .click();
 
         const guestRead = (path: string) =>
           guest.evaluate(async (requestPath) => {

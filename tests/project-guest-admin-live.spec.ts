@@ -142,9 +142,6 @@ test.describe
           .getByRole('button', { name: 'Create account and sign in' })
           .click();
         await guest.getByRole('button', { name: 'Accept invitation' }).click();
-        await guest
-          .getByRole('button', { name: 'Request access for this browser' })
-          .click();
         const pairingRequest = await requestGuestBrowserAccess(guest);
 
         const deadline = Date.now() + 15_000;

@@ -623,8 +623,11 @@ describe('invitation entry through real account SDK requests', () => {
       calls.find((call) => call.path.endsWith('/accept-invitation'))?.body,
     ).toEqual({ token: invitation });
     expect(
-      await screen.findByText(/Request access for this browser/),
+      await screen.findByRole('button', { name: 'Request access' }),
     ).toBeTruthy();
+    expect(
+      calls.some((call) => call.path.endsWith('/pairing/access-request')),
+    ).toBe(false);
     expect(calls.every((call) => !call.headers.has('authorization'))).toBe(
       true,
     );
@@ -637,11 +640,6 @@ describe('invitation entry through real account SDK requests', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     fireEvent.click(
       await screen.findByRole('button', { name: 'Accept invitation' }),
-    );
-    fireEvent.click(
-      await screen.findByRole('button', {
-        name: 'Request access for this browser',
-      }),
     );
     fireEvent.click(
       await screen.findByRole('button', { name: 'Request access' }),
@@ -731,12 +729,8 @@ describe('invitation entry through real account SDK requests', () => {
       await screen.findByRole('button', { name: 'Accept invitation' }),
     );
     fireEvent.click(
-      await screen.findByRole('button', {
-        name: 'Request access for this browser',
-      }),
+      await screen.findByRole('button', { name: 'Request access' }),
     );
-    const direct = screen.queryByRole('button', { name: 'Request access' });
-    if (direct) fireEvent.click(direct);
     expect(
       await screen.findByText(/declined this access request/, undefined, {
         timeout: 5_000,
@@ -976,7 +970,7 @@ describe('member passkeys (#4303)', () => {
   const credential = { id: 'credential-1', type: 'public-key' };
   beforeEach(() => {
     provider = passkeyProvider;
-    vi.stubGlobal('PublicKeyCredential', function PublicKeyCredential() {});
+    vi.stubGlobal('PublicKeyCredential', class {});
     Object.defineProperty(navigator, 'credentials', {
       configurable: true,
       value: {},
