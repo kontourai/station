@@ -165,6 +165,13 @@
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .auto-select-modal__item {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 /* The kit draws an empty state as a dashed card; inside this modal it is a row
    of the list, so outside Station's own shell (which restyles it) it must not
    bring its frame along. */
