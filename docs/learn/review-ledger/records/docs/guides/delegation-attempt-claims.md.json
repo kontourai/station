@@ -100,7 +100,11 @@
 
     "src-ui/src/views/task-workspace/TaskRemoteDelegationSection.tsx",
 
-    "src-server/routes/orchestration/__tests__/delegation-result-delivery.integration.test.ts"
+    "src-server/routes/orchestration/__tests__/delegation-result-delivery.integration.test.ts",
+
+    "src-server/services/orchestration/__tests__/peer-delegation-recovery.test.ts",
+
+    "src-server/services/orchestration/delegation-result-delivery.ts"
   ],
 
   "checks": [
