@@ -142,6 +142,43 @@ describe('client execution', () => {
     ).rejects.toThrow();
   });
 
+  test('a restricted start never falls back when the dedicated route is missing', async () => {
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValue(new Response('Not found', { status: 404 }));
+    vi.stubGlobal('fetch', fetch);
+    const start = {
+      target: {
+        environment: { kind: 'current' as const },
+        agent: agentId('station'),
+      },
+      message: 'Keep private',
+      conversationId: 'draft',
+      initialChatMemoryMode: 'temporary' as const,
+    };
+    await expect(
+      sendExecutionMessage('http://station.test', start),
+    ).rejects.toThrow();
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      'http://station.test/api/orchestration/chat/with-private-memory',
+    ]);
+    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toMatchObject({
+      initialChatMemoryMode: 'temporary',
+    });
+    for (const unsupported of [
+      { automaticBackground: true },
+      { whenBusy: 'queue' as const },
+      { target: { agent: agentId('station') } },
+    ]) {
+      await expect(
+        sendExecutionMessage('http://station.test', {
+          ...start,
+          ...unsupported,
+        }),
+      ).rejects.toThrow(/private memory/);
+    }
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
   test('sends the canonical target to the controlling Station', async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(

@@ -472,6 +472,7 @@ export function useSendMessage(
           /** What the replayed first send was shown, from its outbox row. */
           expectedEngine?: ResolvedExecutionEngine;
           expectedCredential?: ExpectedCredentialSelection;
+          initialChatMemoryMode?: import('@kontourai/station-contracts/knowledge-memory').InitialChatMemoryMode;
           requestedModel?: string | null;
           requestedProviderOptions?: Record<string, unknown>;
           model?: string;
@@ -720,6 +721,35 @@ export function useSendMessage(
           !!currentState &&
           conversationOpenPhase(currentState) === 'busy');
 
+      const initialChatMemoryMode = options?.dispatch
+        ? options.executionSnapshot?.initialChatMemoryMode
+        : currentState?.initialChatMemoryMode;
+      if (
+        initialChatMemoryMode &&
+        (turnBusy ||
+          (options?.dispatch && !options.dispatch.manualMemoryRetry) ||
+          station.host !== true ||
+          currentState?.orchestrationSessionStarted ||
+          currentState?.currentSessionId ||
+          currentState?.conversationId ||
+          (!options?.dispatch && conversationId !== undefined) ||
+          currentState?.taskShaping ||
+          sourceStart ||
+          /^\/[^\s:]+:[^\s]+/.test(content) ||
+          currentState?.executionOnCurrentStation === false ||
+          (requestScope && !requestScope.isCurrent()))
+      ) {
+        const reason =
+          'Start a new chat on this Station to use this private memory choice.';
+        if (options?.dispatch) return { kind: 'refused' as const, reason };
+        addEphemeralMessage(sessionId, {
+          role: 'system',
+          endsWhen: 'next-send',
+          content: reason,
+        });
+        options?.onAdmission?.('not-invoked');
+        return false;
+      }
       if (turnBusy && currentState) {
         if (/^\/[^\s:]+:[^\s]+/.test(content)) {
           addEphemeralMessage(sessionId, {
@@ -1075,6 +1105,7 @@ export function useSendMessage(
       const latestBeforeSend = activeChatsStore.getSnapshot()[sessionId];
       if (!queueBusyFollowUp && isTurnInFlight(latestBeforeSend)) {
         if (
+          initialChatMemoryMode ||
           sourceStart ||
           mcpPromptOrigin ||
           interruptedContinuation ||
@@ -1213,6 +1244,7 @@ export function useSendMessage(
             executionOnCurrentStation: currentState?.executionOnCurrentStation,
             expectedDefinitionFingerprint:
               currentState?.expectedDefinitionFingerprint,
+            ...(initialChatMemoryMode ? { initialChatMemoryMode } : {}),
             ...(firstSendEngine ? { expectedEngine: firstSendEngine } : {}),
             ...(firstSendCredential
               ? { expectedCredential: firstSendCredential }
@@ -1431,7 +1463,11 @@ export function useSendMessage(
             : currentState?.attachmentStages,
           ambientContext,
           clientTurnId: resolvedTurnId,
-          automaticBackground: Boolean(options?.dispatch),
+          ...(initialChatMemoryMode ? { initialChatMemoryMode } : {}),
+          // The outbox admits this restricted row only after the person chose Retry.
+          automaticBackground: Boolean(
+            options?.dispatch && !initialChatMemoryMode,
+          ),
           onRequest: () => {
             requestMade = true;
             options?.onForegroundRequest?.(resolvedTurnId);
@@ -1452,6 +1488,7 @@ export function useSendMessage(
         };
         const offerInbox = Boolean(
           !queueBusyFollowUp &&
+            !initialChatMemoryMode &&
             currentState?.conversationId &&
             (!preserveComposer ||
               (options?.queueOnBusy && !interruptedContinuation)) &&
@@ -1619,6 +1656,9 @@ export function useSendMessage(
           // durable tab keyed by its conversation while routing subsequent
           // live controls/events to the server-receipted child identity.
           currentSessionId: receipt.sessionId,
+          ...(initialChatMemoryMode
+            ? { initialChatMemoryMode: undefined }
+            : {}),
           executionAgentId: receipt.resolution.executionAgentId,
           // #4162: only a send that started its Session says which engine
           // connection that Session runs on; a turn sent to a running Session
@@ -1998,6 +2038,7 @@ export function useSendMessage(
                     currentState?.executionOnCurrentStation,
                   expectedDefinitionFingerprint:
                     currentState?.expectedDefinitionFingerprint,
+                  ...(initialChatMemoryMode ? { initialChatMemoryMode } : {}),
                   ...(firstSendEngine
                     ? { expectedEngine: firstSendEngine }
                     : {}),

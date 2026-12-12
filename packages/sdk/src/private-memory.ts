@@ -121,6 +121,22 @@ export function createPrivateMemoryClient(options: ClientOptions) {
       read<{ id: string }>(
         await mutateJson(`${base}/proposals`, 'POST', request(signal), input),
       ),
+    /** Probe only on opening the picker. A partial or older host cannot honor every choice. */
+    chatModes: async (signal?: AbortSignal) => {
+      const data = await read<{ modes: ChatMemoryMode[] }>(
+        await getJson(`${base}/chat-modes`, request(signal)),
+      );
+      if (
+        !Array.isArray(data?.modes) ||
+        !CHAT_MEMORY_MODES.every((mode) => data.modes.includes(mode))
+      )
+        throw new PrivateMemoryRequestError(
+          'not-available',
+          404,
+          'Private memory choices are not supported here.',
+        );
+      return data.modes;
+    },
     /** Private memory setting for this recorded chat, independent of chat history. */
     chatMode: async (conversationId: string, signal?: AbortSignal) =>
       readChatMode(await getJson(chat(conversationId), request(signal))),
