@@ -657,8 +657,12 @@ export function useActiveChatTranscript(
       projectedOpenTurn,
   );
   const serverOpenTurn = session.conversationActivity?.openTurn;
+  // A reconnect can project an open turn before its activity record arrives.
+  // Only that record can attest that an individual call is running.
   const liveOpenTurnId = openTurnProjected
-    ? (serverOpenTurn?.turnId ?? session.openTurnId)
+    ? (serverOpenTurn?.turnId ??
+      session.openTurnId ??
+      projectedOpenTurn?.turnId)
     : undefined;
   const runningTools = serverOpenTurn
     ? session.conversationActivity?.runningTools

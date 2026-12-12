@@ -6203,6 +6203,7 @@ describe('useActiveChatTranscript — calls of the open turn', () => {
     turnOpen: boolean,
     serverTurnId = 'turn-open',
     runningCallId?: string,
+    hasActivityRecord = true,
   ) => {
     activeChatsStore.initChat(id, {
       agentSlug: 'codex',
@@ -6213,28 +6214,30 @@ describe('useActiveChatTranscript — calls of the open turn', () => {
     });
     if (turnOpen) {
       activeChatsStore.updateChat(id, {
-        conversationActivity: {
-          conversationId: id,
-          asOfSequence: 2,
-          ...(runningCallId
-            ? {
-                runningTools: [
-                  {
-                    name: 'Bash',
-                    callId: runningCallId,
-                    startedAt: '2026-08-09T00:00:02.000Z',
-                  },
-                ],
-              }
-            : {}),
-          openTurn: {
-            turnId: serverTurnId,
-            threadId: id,
-            startedAt: '2026-09-24T00:00:00.000Z',
-          },
-        },
+        conversationActivity: hasActivityRecord
+          ? {
+              conversationId: id,
+              asOfSequence: 2,
+              ...(runningCallId
+                ? {
+                    runningTools: [
+                      {
+                        name: 'Bash',
+                        callId: runningCallId,
+                        startedAt: '2026-08-09T00:00:02.000Z',
+                      },
+                    ],
+                  }
+                : {}),
+              openTurn: {
+                turnId: serverTurnId,
+                threadId: id,
+                startedAt: '2026-09-24T00:00:00.000Z',
+              },
+            }
+          : undefined,
         orchestrationTurnOpen: true,
-        openTurnId: serverTurnId,
+        openTurnId: hasActivityRecord ? serverTurnId : undefined,
       });
     }
     fetchWindow.mockResolvedValueOnce({
@@ -6314,6 +6317,24 @@ describe('useActiveChatTranscript — calls of the open turn', () => {
       }
     },
   );
+
+  test('a reconnect without an activity record keeps the projected outcome unknown', async () => {
+    const id = 'open-call-no-activity';
+    const { view, part } = await mountWithOpenCall(
+      id,
+      true,
+      'turn-open',
+      undefined,
+      false,
+    );
+    try {
+      expect(view.result.current.openTurnProjected).toBe(true);
+      expect(part?.state).toBe('outcome-unknown');
+    } finally {
+      view.unmount();
+      activeChatsStore.removeChat(id);
+    }
+  });
 
   test('the same call reads as unproven when the server reports no open turn', async () => {
     const id = 'open-call-dead';
