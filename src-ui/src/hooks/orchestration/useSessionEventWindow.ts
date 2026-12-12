@@ -479,9 +479,13 @@ export function useSessionEventWindow(
   const requestSerialRef = useRef(0);
   const reconcileRevisionRef = useRef(reconcileRevision);
   const requestControllerRef = useRef<AbortController | undefined>(undefined);
-  // Paging can interrupt a reload. Only the last page in the request
-  // should restart it, and only if no newer reload already took over.
-  const reloadState = useRef<'idle' | 'running' | 'owed'>('idle');
+  // Older-page reads share the request slot with `reload`, so one of them
+  // retires a `reload` that is still in flight, and a retired `reload` never
+  // settles. `unsettledReloadRef` holds that reload's serial; `reloadOwedRef`
+  // says an older-page read retired it, and whoever asked for the older pages
+  // runs it again when they are done.
+  const unsettledReloadRef = useRef<number | undefined>(undefined);
+  const reloadOwedRef = useRef(false);
   const fillRef = useRef<
     (cursor: string, floor: number, options?: LoadOlderOptions) => Promise<void>
   >(async () => {});
@@ -504,33 +508,6 @@ export function useSessionEventWindow(
   watermarkRef.current = watermark;
   reconcileRevisionRef.current = reconcileRevision;
 
-  // The head and older pages share one request slot. Only its current
-  // owner may settle the reader or report an error.
-  const startRead = useCallback(
-    (id: string, kind: 'history' | 'older-history') => {
-      const requestGeneration = generation.current;
-      const requestSerial = ++requestSerialRef.current;
-      if (kind === 'history') reloadState.current = 'running';
-      else if (reloadState.current === 'running') reloadState.current = 'owed';
-      const isCurrentRequest = () =>
-        requestGeneration === generation.current &&
-        requestSerial === requestSerialRef.current;
-      const read = observation?.read(
-        id,
-        kind,
-        () => isCurrentRequest() && (!station || station.isCurrent()),
-        activeChatsStore.getChatForExecutionSession(id, station)
-          ?.conversationActivity?.asOfSequence,
-      );
-      requestControllerRef.current?.abort();
-      const controller = new AbortController();
-      requestControllerRef.current = controller;
-      setLoading(true);
-      return { controller, read, isCurrentRequest };
-    },
-    [observation, station],
-  );
-
   const reload = useCallback(async () => {
     if (!threadId) return;
     const revisionAtStart = reconcileRevisionRef.current;
@@ -539,14 +516,28 @@ export function useSessionEventWindow(
       recoveryTimerRef.current = undefined;
     }
     const requestGeneration = generation.current;
+    const requestSerial = ++requestSerialRef.current;
     const stamp = {
       key: cacheKeyRef.current,
       generation: transcriptWindowCacheGeneration(),
     };
-    const { controller, read, isCurrentRequest } = startRead(
+    unsettledReloadRef.current = requestSerial;
+    reloadOwedRef.current = false;
+    const read = observation?.read(
       threadId,
       'history',
+      () =>
+        requestGeneration === generation.current &&
+        requestSerial === requestSerialRef.current &&
+        (!station || station.isCurrent()),
+      activeChatsStore.getChatForExecutionSession(threadId, station)
+        ?.conversationActivity?.asOfSequence,
     );
+
+    requestControllerRef.current?.abort();
+    const controller = new AbortController();
+    requestControllerRef.current = controller;
+    setLoading(true);
     // A cached paint is already a reading; the read replaces it in place.
     const revalidatingCachedPaint = revalidatingRef.current;
     if (!revalidatingCachedPaint) setSettled(false);
@@ -560,8 +551,14 @@ export function useSessionEventWindow(
       const capability = requestScope
         ? true
         : await fetchSessionEventWindowCapability(apiBase);
-      if (controller.signal.aborted || !isCurrentRequest()) return;
+      if (
+        requestGeneration !== generation.current ||
+        requestSerial !== requestSerialRef.current ||
+        controller.signal.aborted
+      )
+        return;
       if (capability !== true) {
+        if (requestGeneration !== generation.current) return;
         failed = true;
         read?.failed();
         const upgradeRequired = capability === false;
@@ -593,7 +590,11 @@ export function useSessionEventWindow(
         { signal: controller.signal, requestScope },
         legacyAtSend,
       );
-      if (!isCurrentRequest()) return;
+      if (
+        requestGeneration !== generation.current ||
+        requestSerial !== requestSerialRef.current
+      )
+        return;
       if (read?.current() === false) return;
       read?.observed(page.watermark);
       setUpgradeRequired(false);
@@ -729,7 +730,12 @@ export function useSessionEventWindow(
       setError(undefined);
       legacyFallbackOwedRef.current = false;
     } catch (cause) {
-      if (controller.signal.aborted || !isCurrentRequest()) return;
+      if (controller.signal.aborted) return;
+      if (
+        requestGeneration !== generation.current ||
+        requestSerial !== requestSerialRef.current
+      )
+        return;
       failed = true;
       read?.failed();
       const failure = cause instanceof Error ? cause : new Error(String(cause));
@@ -748,8 +754,11 @@ export function useSessionEventWindow(
       setError(failure);
       setUpgradeRequired(false);
     } finally {
-      if (isCurrentRequest()) {
-        reloadState.current = 'idle';
+      if (
+        requestGeneration === generation.current &&
+        requestSerial === requestSerialRef.current
+      ) {
+        unsettledReloadRef.current = undefined;
         revalidatingRef.current = false;
         setRevalidating(false);
         // A cached paint the server would not confirm is not shown as if it
@@ -777,13 +786,18 @@ export function useSessionEventWindow(
       }
     }
     if (fill) void fillRef.current(fill.cursor, fill.floor);
-    if (retryWithFallback && isCurrentRequest()) void reload();
-  }, [apiBase, startRead, threadId, namespace, requestScope, station, bound]);
+    if (
+      retryWithFallback &&
+      requestGeneration === generation.current &&
+      requestSerial === requestSerialRef.current
+    )
+      void reload();
+  }, [apiBase, observation, threadId, namespace, requestScope, station, bound]);
 
   /**
-   * A requested page advances the cursor and keeps its history on reload.
-   * Filling a gap keeps the existing retention policy and may have its own
-   * cursor, independent of the reader's older history. Resolves
+   * Read one older page at `pageCursor` and merge it. `adoptCursor` moves the
+   * reader's own paging cursor to the page's next one; `olderLoaded` marks
+   * history past the newest page as held, so later reloads keep it. Resolves
    * with the page once applied or undefined when superseded. Failed reads
    * resolve to undefined unless the caller opts in to rejection.
    */
@@ -791,20 +805,38 @@ export function useSessionEventWindow(
     async (
       pageCursor: string,
       options: LoadOlderOptions & {
-        fill?: { adoptCursor: boolean };
+        adoptCursor: boolean;
+        olderLoaded: boolean;
         signal?: AbortSignal;
-      } = {},
+      },
     ): Promise<OrchestrationConversationEventWindow | undefined> => {
       if (!threadId || options.signal?.aborted) return undefined;
-      const { controller, read, isCurrentRequest } = startRead(
+      const requestGeneration = generation.current;
+      const requestSerial = ++requestSerialRef.current;
+      if (unsettledReloadRef.current !== undefined) {
+        unsettledReloadRef.current = undefined;
+        reloadOwedRef.current = true;
+      }
+      const read = observation?.read(
         threadId,
         'older-history',
+        () =>
+          requestGeneration === generation.current &&
+          requestSerial === requestSerialRef.current &&
+          (!station || station.isCurrent()),
+        activeChatsStore.getChatForExecutionSession(threadId, station)
+          ?.conversationActivity?.asOfSequence,
       );
+
+      requestControllerRef.current?.abort();
+      const controller = new AbortController();
+      requestControllerRef.current = controller;
       const parentSignal = options.signal;
       const abort = () => controller.abort(parentSignal?.reason);
       if (parentSignal?.aborted) abort();
       else parentSignal?.addEventListener('abort', abort, { once: true });
       const signal = controller.signal;
+      setLoading(true);
       try {
         const page = await readConversationWindow(
           threadId,
@@ -813,7 +845,12 @@ export function useSessionEventWindow(
           { signal, requestScope },
           legacySessionIdRef.current,
         );
-        if (signal.aborted || !isCurrentRequest()) return undefined;
+        if (
+          signal.aborted ||
+          requestGeneration !== generation.current ||
+          requestSerial !== requestSerialRef.current
+        )
+          return undefined;
         if (read?.current() === false) return undefined;
         if (!bound || station)
           activeChatsStore.applyConversationActivity(
@@ -847,29 +884,37 @@ export function useSessionEventWindow(
         for (const gap of heldGapsRef.current)
           for (const id of gap.anchors) partialRef.current.add(id);
         setPartialTurnStartEventIds(new Set(partialRef.current));
-        if (!options.fill) olderLoadedRef.current = true;
-        if (!options.fill || options.fill.adoptCursor)
-          setCursor(page.nextCursor);
+        if (options.olderLoaded) olderLoadedRef.current = true;
+        if (options.adoptCursor) setCursor(page.nextCursor);
         return page;
       } catch (cause) {
-        if (signal.aborted || !isCurrentRequest()) return undefined;
+        if (signal.aborted) return undefined;
+        if (
+          requestGeneration !== generation.current ||
+          requestSerial !== requestSerialRef.current
+        )
+          return undefined;
         read?.failed();
         setError(cause instanceof Error ? cause : new Error(String(cause)));
         if (options.throwOnError) throw cause;
         return undefined;
       } finally {
         parentSignal?.removeEventListener('abort', abort);
-        if (isCurrentRequest()) setLoading(false);
+        if (
+          requestGeneration === generation.current &&
+          requestSerial === requestSerialRef.current
+        )
+          setLoading(false);
       }
     },
-    [apiBase, startRead, threadId, requestScope, station, bound],
+    [apiBase, observation, threadId, requestScope, station, bound],
   );
 
   // After a requested older read: run the `reload` it retired, if any. Not
   // after each page, where the next page would only retire it again.
   const runOwedReload = useCallback(() => {
-    if (reloadState.current !== 'owed') return;
-    reloadState.current = 'idle';
+    if (!reloadOwedRef.current) return;
+    reloadOwedRef.current = false;
     void reload();
   }, [reload]);
 
@@ -882,7 +927,12 @@ export function useSessionEventWindow(
           return;
         }
         const pageCursor = cursorRef.current;
-        if (pageCursor) await readOlder(pageCursor, options);
+        if (pageCursor)
+          await readOlder(pageCursor, {
+            ...options,
+            adoptCursor: true,
+            olderLoaded: true,
+          });
       } finally {
         runOwedReload();
       }
@@ -913,7 +963,11 @@ export function useSessionEventWindow(
         for (let pages = 0; pageCursor && pages < 64; pages += 1) {
           if (signal?.aborted || requestGeneration !== generation.current)
             return false;
-          const pendingPage = readOlder(pageCursor, { signal });
+          const pendingPage = readOlder(pageCursor, {
+            adoptCursor: true,
+            olderLoaded: true,
+            signal,
+          });
           const requestSerial = requestSerialRef.current;
           const page = await pendingPage;
           if (signal?.aborted || requestGeneration !== generation.current)
@@ -945,7 +999,8 @@ export function useSessionEventWindow(
       for (let pages = 0; pageCursor && pages < MAX_FILL_PAGES; pages += 1) {
         const page = await readOlder(pageCursor, {
           ...options,
-          fill: { adoptCursor },
+          adoptCursor,
+          olderLoaded: false,
         });
         // Superseded or failed: the floor stays owed to the next reload.
         if (!page) return;
@@ -970,7 +1025,8 @@ export function useSessionEventWindow(
     generation.current += 1;
     requestSerialRef.current += 1;
     requestControllerRef.current?.abort();
-    reloadState.current = 'idle';
+    unsettledReloadRef.current = undefined;
+    reloadOwedRef.current = false;
     olderLoadedRef.current = false;
     keptAwayRef.current = false;
     // The place belonged to the last conversation's list; this one's list
@@ -1044,7 +1100,8 @@ export function useSessionEventWindow(
       generation.current += 1;
       requestControllerRef.current?.abort();
       // A jump still unwinding must not start a read for a reader that is gone.
-      reloadState.current = 'idle';
+      unsettledReloadRef.current = undefined;
+      reloadOwedRef.current = false;
       if (recoveryTimerRef.current !== undefined) {
         clearTimeout(recoveryTimerRef.current);
         recoveryTimerRef.current = undefined;
