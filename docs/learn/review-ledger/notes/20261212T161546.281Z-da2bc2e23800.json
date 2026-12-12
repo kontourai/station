@@ -1,0 +1,7 @@
+{
+  "revision": "8625c3587aabdf08155804e1460cbae5044835d9",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Traced Monitoring Usage through its authority-scoped local rollups and account reads. The tiles reconcile reported token totals and disclose cost sources. Current plans require a matched signed-in saved profile and respect provider allowance consent. No sharing or retention behavior changed.","inputs":["docs/guides/monitoring.md","src-ui/src/components/usage-stats/UsageViews.tsx","src-ui/src/components/usage-stats/OutsideEngineUsage.tsx"]}
+  ]
+}

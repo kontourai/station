@@ -1,0 +1,7 @@
+{
+  "revision": "dcef7de7def318cafc128f99a276f9d3881900c3",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked Monitoring Usage against its existing analytics and privacy boundaries. The guide adds display behavior on the existing local rollup and scoped provider account reads. The abstraction review's boundary claims are unchanged.","inputs":["docs/architecture/abstraction-review.md","docs/guides/monitoring.md"]}
+  ]
+}
