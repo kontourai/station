@@ -135,9 +135,11 @@ from using it. It does not enable new sign-in methods or automatic placement.
 
 ### Design references
 
-[T3 Code](https://github.com/pingdotgg/t3code/blob/main/docs/user/remote-access.md)
-makes environments discoverable by account and allows per-device removal.
-For Station that interaction belongs in **Stations you can open**.
+A person should be able to see and forget the Stations they open from a
+particular Device without changing where other people can send work. That
+control belongs in **Stations you can open**. A separate list on each sending
+Station shows its task destinations.
+
 [Syncthing](https://docs.syncthing.net/intro/getting-started.html) separates
 introducing devices from selecting folders to share.
 [Tailscale grants](https://tailscale.com/docs/features/access-control/grants)
