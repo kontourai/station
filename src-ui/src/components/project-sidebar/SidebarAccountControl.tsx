@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getPathForView, resolveViewFromPath } from '../../app-shell/routing';
 import { useAuth } from '../../contexts/AuthContext';
+import { useAccountPreview } from '../../hooks/useAccountPreview';
 import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
 import { getInitials } from '../../utils/layout';
 import { requestHelpMenu } from '../header/helpMenuRequest';
@@ -16,6 +17,10 @@ const loadProfileMenu = () =>
     default: module.ProfileMenu,
   }));
 
+const loadWorkspaceControls = () =>
+  import('../header/OverflowMenu').then((module) => ({
+    default: module.WorkspaceControls,
+  }));
 interface SidebarAccountControlProps {
   activePath: string;
   collapsed: boolean;
@@ -36,6 +41,7 @@ export function SidebarAccountControl({
   onNavigate,
   onDismissDrawer,
 }: SidebarAccountControlProps) {
+  const preview = useAccountPreview();
   const { user } = useAuth();
   const userInitials = getInitials(user?.name || user?.alias || 'User');
   const [open, setOpen] = useState(false);
@@ -46,6 +52,13 @@ export function SidebarAccountControl({
   const view = resolveViewFromPath(activePath);
   return (
     <>
+      {preview && (
+        <LazyBoundary
+          load={loadWorkspaceControls}
+          pending={null}
+          componentProps={{ dismiss: onDismissDrawer }}
+        />
+      )}
       <button
         ref={triggerRef}
         type="button"
@@ -110,6 +123,7 @@ function AccountMenu({
         settingsShortcut,
         userInitials,
         onClose,
+        onNavigate,
         onOpenProfile: () => onNavigate(profilePath),
         onOpenHelp: () => {
           onDismissDrawer?.();

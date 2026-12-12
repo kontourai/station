@@ -183,6 +183,15 @@
       "configKey": "developerToolsEnabled"
     },
     {
+      "id": "experimental-account",
+      "label": "Account and usage preview",
+      "help": "Try separate account, usage and access pages on this device.",
+      "scope": "device",
+      "section": "developer-tools",
+      "route": "/settings?view=developer-tools&highlight=experimental-account",
+      "configKey": "experimentalAccountEnabled"
+    },
+    {
       "id": "experimental-flow",
       "label": "Flow delivery preview",
       "help": "Opt in to experimental Flow delivery plans and setup tools in Coding.",

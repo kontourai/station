@@ -511,6 +511,7 @@ export interface DeviceSettings {
    */
   developerToolsEnabled: boolean;
   /** Developer-only UI previews, independently opted in on this device. */
+  experimentalAccountEnabled?: boolean;
   experimentalFlowEnabled?: boolean;
   experimentalReadinessEnabled?: boolean;
   experimentalTrustEnabled?: boolean;
@@ -1361,6 +1362,15 @@ export const DEVICE_SETTINGS_REGISTRY = [
     defaultValue: false,
   }),
   defineDeviceSetting({
+    key: 'experimentalAccountEnabled',
+    scope: 'device',
+    descriptor: { kind: 'boolean' },
+    label: 'Account and usage preview',
+    help: 'Try separate account, usage and access pages on this device.',
+    description: 'Open your account menu to browse usage and manage access.',
+    defaultValue: false,
+  }),
+  defineDeviceSetting({
     key: 'experimentalFlowEnabled',
     scope: 'device',
     descriptor: { kind: 'boolean' },
@@ -1600,6 +1610,7 @@ export const PREFERENCE_DEVICE_KEYS = [
   'openLastStationOnLaunch',
   'terminalScreenReader',
   'developerToolsEnabled',
+  'experimentalAccountEnabled',
   'experimentalFlowEnabled',
   'experimentalReadinessEnabled',
   'experimentalTrustEnabled',

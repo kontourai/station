@@ -1,0 +1,252 @@
+import { MS_PER_DAY } from '@kontourai/station-contracts/time';
+import { useState } from 'react';
+import { Button } from '../components/Button';
+import {
+  periodRange,
+  USAGE_PERIOD_OPTIONS,
+  type UsagePeriod,
+} from '../components/usage-stats/period';
+
+const widgets = ['Summary', 'Daily records', 'Comparison'] as const;
+type Widget = (typeof widgets)[number];
+export const metrics = [
+  'Messages',
+  'Input tokens',
+  'Output tokens',
+  'Cost',
+] as const;
+export type Layout = {
+  period: UsagePeriod | 'custom';
+  from: string;
+  to: string;
+  compact: boolean;
+  order: Widget[];
+  hidden: Widget[];
+  metric: (typeof metrics)[number];
+  bars: boolean;
+};
+export function defaults(): Layout {
+  return {
+    ...periodRange('30d')!,
+    period: '30d',
+    compact: false,
+    order: [...widgets],
+    hidden: ['Comparison'],
+    metric: 'Messages',
+    bars: true,
+  };
+}
+export function bounds(layout: Layout) {
+  const range =
+    layout.period === 'custom' ? layout : periodRange(layout.period);
+  if (!range) return null;
+  const { from, to } = range;
+  const start = Date.parse(from),
+    end = Date.parse(to);
+  if (
+    !Number.isFinite(start) ||
+    !Number.isFinite(end) ||
+    start > end ||
+    end - start >= 366 * MS_PER_DAY
+  )
+    return false;
+  return {
+    from,
+    to,
+    previous: {
+      from: new Date(2 * start - end - MS_PER_DAY).toISOString().slice(0, 10),
+      to: new Date(start - MS_PER_DAY).toISOString().slice(0, 10),
+    },
+  };
+}
+type View = { name: string; layout: Layout };
+function valid({ name, layout: l }: View) {
+  return (
+    typeof name === 'string' &&
+    l &&
+    ['today', '7d', '30d', 'all', 'custom'].includes(l.period) &&
+    metrics.includes(l.metric) &&
+    typeof l.from === 'string' &&
+    typeof l.to === 'string' &&
+    typeof l.compact === 'boolean' &&
+    typeof l.bars === 'boolean' &&
+    Array.isArray(l.order) &&
+    Array.isArray(l.hidden) &&
+    l.order.length === widgets.length &&
+    widgets.every((w) => l.order.includes(w)) &&
+    l.hidden.every((w) => widgets.includes(w))
+  );
+}
+export function LayoutEditor({
+  layout,
+  change,
+  storageKey,
+}: {
+  layout: Layout;
+  change: (value: Layout) => void;
+  storageKey: string;
+}) {
+  const [name, setName] = useState('');
+  const [error, setError] = useState('');
+  const [views, setViews] = useState<View[]>(() => {
+    try {
+      const data = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
+      return Array.isArray(data) ? data.filter(valid) : [];
+    } catch {
+      return [];
+    }
+  });
+  function persist(next: View[]) {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next));
+      setViews(next);
+      setError('');
+      setName('');
+    } catch {
+      setError('Could not save views in this browser.');
+    }
+  }
+  function patch(partial: Partial<Layout>) {
+    change({ ...layout, ...partial });
+  }
+  const { order, hidden } = layout;
+  return (
+    <>
+      <div className="account-line">
+        <label>
+          Period (UTC){' '}
+          <select
+            value={layout.period}
+            onChange={(e) =>
+              patch({ period: e.target.value as Layout['period'] })
+            }
+          >
+            {USAGE_PERIOD_OPTIONS.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+            <option value="custom">Custom</option>
+          </select>
+        </label>
+        {layout.period === 'custom' &&
+          (['from', 'to'] as const).map((key) => (
+            <label key={key}>
+              {key === 'from' ? 'From' : 'To'}{' '}
+              <input
+                type="date"
+                value={layout[key]}
+                onChange={(e) => patch({ [key]: e.target.value })}
+              />
+            </label>
+          ))}
+        <label>
+          Daily metric{' '}
+          <select
+            value={layout.metric}
+            onChange={(e) =>
+              patch({ metric: e.target.value as Layout['metric'] })
+            }
+          >
+            {metrics.map((m) => (
+              <option key={m}>{m}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <details className="profile-card">
+        <summary>Customize and save views</summary>
+        {order.map((w, i) => (
+          <div key={w} className="account-line">
+            <label>
+              <input
+                type="checkbox"
+                checked={!hidden.includes(w)}
+                onChange={() =>
+                  patch({
+                    hidden: hidden.includes(w)
+                      ? hidden.filter((h) => h !== w)
+                      : [...hidden, w],
+                  })
+                }
+              />{' '}
+              {w}
+            </label>
+            {[-1, 1].map((delta) => (
+              <Button
+                key={delta}
+                size="sm"
+                variant="ghost"
+                aria-label={'Move ' + w + (delta < 0 ? ' up' : ' down')}
+                disabled={!order[i + delta]}
+                onClick={() => {
+                  const reordered = [...order];
+                  reordered.splice(i, 1);
+                  reordered.splice(i + delta, 0, w);
+                  patch({ order: reordered });
+                }}
+              >
+                {delta < 0 ? '↑' : '↓'}
+              </Button>
+            ))}
+          </div>
+        ))}
+        <div className="account-line">
+          <label>
+            <input
+              type="checkbox"
+              checked={layout.compact}
+              onChange={() => patch({ compact: !layout.compact })}
+            />{' '}
+            Compact rows
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={layout.bars}
+              onChange={() => patch({ bars: !layout.bars })}
+            />{' '}
+            Show bars
+          </label>
+          <Button variant="ghost" onClick={() => change(defaults())}>
+            Restore defaults
+          </Button>
+        </div>
+        <div className="account-line">
+          <input
+            aria-label="View name"
+            placeholder="View name"
+            maxLength={64}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <Button
+            disabled={
+              !name.trim() ||
+              (!bounds(layout) && layout.period !== 'all') ||
+              views.some((v) => v.name === name.trim())
+            }
+            onClick={() => persist([...views, { name: name.trim(), layout }])}
+          >
+            Save view
+          </Button>
+        </div>
+        {views.map((view) => (
+          <div className="account-line" key={view.name}>
+            <Button variant="ghost" onClick={() => change(view.layout)}>
+              {view.name}
+            </Button>
+            <Button
+              variant="ghost"
+              aria-label={'Delete ' + view.name}
+              onClick={() => persist(views.filter((v) => v !== view))}
+            >
+              Delete
+            </Button>
+          </div>
+        ))}
+        {error && <p role="alert">{error}</p>}
+      </details>
+    </>
+  );
+}

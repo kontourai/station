@@ -54,3 +54,11 @@
   color: var(--k-text-faint);
   cursor: default;
 }
+
+.account-menu-summary {
+  display: grid;
+  gap: var(--k-space-1);
+  padding: var(--k-space-3);
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--k-line);
+}

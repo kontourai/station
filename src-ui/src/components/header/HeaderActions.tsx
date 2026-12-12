@@ -14,6 +14,7 @@ import { createPortal } from 'react-dom';
 import { afterHomeStartPaint } from '../../app-shell/after-home-paint';
 import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
 import { useApiBase } from '../../contexts/ApiBaseContext';
+import { useAccountPreview } from '../../hooks/useAccountPreview';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
 import { useAttentionPendingTotal } from '../../hooks/useAttentionPendingTotal';
 import { useKeyboardShortcut } from '../../hooks/useKeyboardShortcut';
@@ -37,6 +38,7 @@ import { ArrowDownGlyph, BellGlyph } from '../icons/Glyph';
 import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { useStationConditions } from '../notifications/StationConditions';
 import { SkeletonBlock } from '../state';
+import { AccountAvatar } from './AccountIdentity';
 import { HeaderUsageStatus } from './HeaderUsageStatus';
 import { HelpMenuSurface } from './HelpMenuSurface';
 
@@ -262,6 +264,7 @@ export function HeaderActions({
   onToggleOverflow,
   onViewAllNotifications,
 }: HeaderActionsProps) {
+  const preview = useAccountPreview();
   const helpIsOpen = useRef(showHelp);
   // An import can reject before React commits the boundary's error state.
   useLayoutEffect(() => {
@@ -677,9 +680,10 @@ export function HeaderActions({
           type="button"
           className="app-toolbar__icon-btn app-toolbar__overflow-btn"
           onClick={onToggleOverflow}
-          aria-label="More actions"
+          aria-label={preview ? 'Account and settings' : 'More actions'}
+          aria-expanded={showOverflow}
         >
-          ⋯
+          {preview ? <AccountAvatar /> : '⋯'}
         </button>
         {showOverflow && (
           <LazyBoundary

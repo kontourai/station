@@ -266,6 +266,7 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
         // Developer and Monitoring surfaces are advertised at all.
         'developerToolsEnabled',
         'experimentalFlowEnabled',
+        'experimentalAccountEnabled',
         'experimentalReadinessEnabled',
         'experimentalTrustEnabled',
         // Station routes preview (docs/design/station-routes.md).

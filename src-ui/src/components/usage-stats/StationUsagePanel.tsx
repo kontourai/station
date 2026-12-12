@@ -62,8 +62,10 @@ const amount = (value: number | undefined) =>
 
 export function StationUsagePanel({
   initiallyExpanded = false,
+  explorer = false,
 }: {
   initiallyExpanded?: boolean;
+  explorer?: boolean;
 }) {
   const scope = useHostRequestAuthorityScope();
   const showEstimates = useShowEstimatedCosts();
@@ -74,7 +76,18 @@ export function StationUsagePanel({
     keepPreviousData: false,
   });
   const overview = scope?.isCurrent() && !query.error ? query.data : undefined;
-  const rows = overview ? rowsFor(overview.stats, group) : [];
+  const [search, setSearch] = useState('');
+  const [sort, setSort] = useState('Messages');
+  const rows = overview
+    ? rowsFor(overview.stats, group).filter((row) =>
+        row.label
+          .toLocaleLowerCase()
+          .includes(search.trim().toLocaleLowerCase()),
+      )
+    : [];
+  if (sort === 'Name') rows.sort((a, b) => a.label.localeCompare(b.label));
+  if (sort === 'Reported cost')
+    rows.sort((a, b) => (b.reportedCostUsd ?? -1) - (a.reportedCostUsd ?? -1));
   const peak = rows.reduce((max, row) => Math.max(max, row.messages), 1);
   return (
     <section
@@ -155,7 +168,10 @@ export function StationUsagePanel({
                   <select
                     className="choice-trigger"
                     value={group}
-                    onChange={(event) => setGroup(event.target.value as Group)}
+                    onChange={(event) => {
+                      setSearch('');
+                      setGroup(event.target.value as Group);
+                    }}
                   >
                     <option value="provider">Provider / engine</option>
                     <option value="model">Model</option>
@@ -166,6 +182,30 @@ export function StationUsagePanel({
                 </span>
               </label>
             </div>
+            {explorer && (
+              <div className="account-line">
+                <label>
+                  Filter rows{' '}
+                  <input
+                    type="search"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                  />
+                </label>
+                <label>
+                  Sort by{' '}
+                  <select
+                    value={sort}
+                    onChange={(event) => setSort(event.target.value)}
+                  >
+                    {['Messages', 'Name', 'Reported cost'].map((option) => (
+                      <option key={option}>{option}</option>
+                    ))}
+                  </select>
+                </label>
+                {search && <small>Totals above include all rows.</small>}
+              </div>
+            )}
             {rows.length > 0 ? (
               <ol
                 className="station-usage__ranking"
@@ -195,7 +235,11 @@ export function StationUsagePanel({
             ) : (
               <Empty
                 variant="compact"
-                label="Nothing recorded in this breakdown"
+                label={
+                  search
+                    ? 'No matching rows'
+                    : 'Nothing recorded in this breakdown'
+                }
               />
             )}
             <details className="station-usage__details">
