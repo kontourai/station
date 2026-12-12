@@ -204,7 +204,7 @@ tray-only launch can suppress activation. While readiness is pending, content
 reveal is deferred; macOS may show the native startup cover described above.
 Once ready, the same reveal authority focuses the window.
 
-The [desktop tray](../guides/desktop-tray.md) controls the local Station
+The [desktop tray](https://github.com/kontourai/station/blob/main/docs/guides/desktop-tray.md) controls the local Station
 server even when you are viewing a remote Station. Choose **Refresh server
 status** to check it now. **Restart built-in server…** is available while the
 server is running or after automatic retries run out. It stays disabled during
