@@ -430,10 +430,18 @@ the same ID on the Session and current permission to view that Project.
 A slug alone cannot establish the match. The owner can still inspect those
 memories in their private brief.
 
-An immutable Task room execution binding limits registered Knowledge
-tools to the recorded Project even when Scoped recall is off. The chat
-policy checks the binding for the session and its conversation. Private
-briefs, pitfall warnings and proposals attributed to that room are refused.
+Task room execution bindings and Project channel request records limit
+registered Knowledge tools to the recorded Project even when Scoped
+recall is off. The chat policy checks the session and its conversation.
+It refuses private briefs, pitfall warnings and proposals attributed to a
+room or a Standing Agent home with a saved channel binding. The home
+can use only its recorded Project’s registered sources. A personal home
+has no registered sources while bound. Station rechecks the audience
+before returning records. Pausing the gateway leaves the binding in place.
+
+A Discord binding continues the existing conversation. Channel readers
+can see replies influenced by home history, routine notes, provider
+context or other tools. Use a dedicated chat for that audience.
 
 A [chat preference](../../src-server/knowledge-store/chat-memory-policy.ts)
 is keyed by owner and durable conversation. The restricted first-send route

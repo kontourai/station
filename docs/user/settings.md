@@ -437,7 +437,10 @@ chats. To set up a routine there, enroll the chat as a Standing Agent on the
 peer itself.
 
 **Reach from** offers Discord channels already configured for the local
-home conversation. As the operator, choose **Bind** to enable messages from
+home conversation. Everyone in the channel can see replies, including
+details from earlier messages and agent notes. While bound, the home chat
+and routines skip private memory and personal Knowledge sources.
+As the operator, choose **Bind** to enable messages from
 your linked Discord identity, or **Unbind** to stop them and any pending
 replies. Station checks the channel and linked identity on each delivery.
 Turning off the preview pauses delivery and keeps the binding. Phone push

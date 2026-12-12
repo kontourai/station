@@ -107,9 +107,10 @@ sources it checks the local connection, without contacting AWS again. It
 cannot recall text already delivered or control shell access, remote agents
 or other tools.
 
-**Task rooms.** A room agent works with its recorded Project. It cannot
-read your personal sources, receive a private brief or contribute room
-messages to private memory, even with Scoped recall off.
+**Project and Task rooms.** Room agents use the Project recorded for the
+session, including in named Project channels. They cannot read your
+personal sources through Knowledge, receive a private memory brief or
+contribute room messages to private memory, even with Scoped recall off.
 
 When a Task is done, choose **Promote…** on a decision or dead end. Edit
 the lesson, check the Project and destination, then choose **Promote**.
@@ -117,6 +118,15 @@ If a store disconnects or changes, the editor keeps your words and asks
 you to choose again. A read-only folder cannot receive lessons. Create a
 writable store in the Project first. Agents can find the published text
 through direct search.
+
+**Standing Agents.** Give the agent its own instructions and memory notes.
+Each routine keeps a separate checkpoint. When you
+[bind a Discord channel](discord-gateway.md#bind-a-standing-agent), the
+home chat and its routines stop using personal Knowledge sources and
+private memory. Only the home's recorded Project can supply registered
+sources. A personal home has none while bound. Earlier messages and
+agent notes can still influence replies. Use a dedicated home chat for
+a shared channel.
 
 Without embeddings, the CLI and agent search use text matching on current
 default-file records, Obsidian Kit records and connected notes folders. An exact ID or alias ranks ahead of
