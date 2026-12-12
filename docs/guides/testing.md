@@ -1337,16 +1337,21 @@ ceilings in [`source-size-baseline.json`](../../scripts/source-size-baseline.jso
   to a file at its ceiling, remove or extract at least as many lines. An
   extraction into newly written code still uses the default ceilings.
   The gate compares proposed ceilings with the common ancestor of the branch
-  and `origin/main` once that ancestor has enforcement enabled. A
-  `Baseline` row flags a proposed ceiling above what the ancestor permits.
+  and `origin/main` once that ancestor has enforcement enabled. A branch
+  must keep enforcement enabled and merge `origin/main` if it predates the
+  switch. A `Baseline` row identifies the setting or ceiling to fix in
+  the baseline JSON.
   If the log says the comparison was skipped, fetch `origin/main` and
   enough history to resolve the common ancestor.
 
 Stage file renames and moved code so Git and the scanner can see their new
-paths. A Git-detected rename carries the file ceiling over, and a uniquely
-identified function can carry its ceiling to another file when its old
-definition is removed. Run the update command to record the new paths. In
-enforced mode those moves inherit the previous ceilings.
+paths. A Git-detected rename carries the file ceiling over. When a recorded
+function disappears from its original scope, a unique same-scope match above
+700 lines can inherit its ceiling. A newly added file can use its largest
+transferred function ceiling if that exceeds 1,000 lines. The whole file,
+including imports and other code, must fit within that ceiling. The source
+file gives up the transferred lines, down to the 1,000-line default. Run
+the update command to record the new paths and measured sizes.
 
 The owner enables enforcement in a follow-up PR when the queue is ready.
 Merge current `origin/main`, run the update command while still in advisory
