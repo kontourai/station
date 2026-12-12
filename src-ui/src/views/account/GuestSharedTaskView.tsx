@@ -38,11 +38,16 @@ import { StatusChip } from '../../components/StatusChip';
 import { Empty, SkeletonBlock, SkeletonList } from '../../components/state';
 import { Tabs, tabElementId, tabPanelElementId } from '../../components/Tabs';
 import { navigationStore } from '../../contexts/navigation-store';
+import { GuestTaskPresence } from './GuestTaskPresence';
 import { GuestTaskReply } from './GuestTaskReply';
 import {
   GuestAccountRequired,
   requireGuestAccount,
 } from './guest-account-authority';
+import {
+  type GuestPresenceView,
+  observeGuestPresence,
+} from './guest-task-presence';
 
 class GuestSharedScopeLost extends Error {}
 
@@ -237,38 +242,6 @@ export function GuestSharedTaskView({
     retry: false,
     gcTime: 0,
   });
-  const refreshHistory = historyPages.refetch;
-  const refreshDocument = document.refetch;
-  useEffect(() => {
-    // A Task invitation opens the Brief first. Keep the publication watch
-    // alive there too, so withdrawal clears the document without a tab switch.
-    if (!selected || !historyPages.isFetched || !document.isFetched) return;
-    const controller = new AbortController();
-    const stream = watchProjectSharedTaskHistory(
-      apiBase,
-      selected,
-      () => {
-        if (!controller.signal.aborted) void refreshHistory();
-      },
-      {
-        ...requestOptions(controller.signal),
-        onDocumentChanged: () => {
-          if (!controller.signal.aborted) void refreshDocument();
-        },
-      },
-    );
-    return () => {
-      controller.abort();
-      stream.close();
-    };
-  }, [
-    apiBase,
-    selected,
-    refreshHistory,
-    refreshDocument,
-    historyPages.isFetched,
-    document.isFetched,
-  ]);
   const publicationMissing =
     !!selectedShareId && tasks.isSuccess && selected === undefined;
   const scopeLost =
@@ -278,6 +251,83 @@ export function GuestSharedTaskView({
     [tasks.error, history.error, document.error].some(
       (error) => error instanceof GuestSharedScopeLost,
     );
+  const presenceKey =
+    !scopeLost && selected && tasks.isSuccess
+      ? JSON.stringify([...projectKey, ...selectedKey])
+      : undefined;
+  const [presence, setPresence] = useState<{
+    key: string;
+    view: GuestPresenceView;
+  }>();
+  const refreshHistory = historyPages.refetch;
+  const refreshDocument = document.refetch;
+  useEffect(() => {
+    // A Task invitation opens the Brief first. Keep the publication watch
+    // alive there too, so withdrawal clears the document without a tab switch.
+    if (
+      scopeLost ||
+      !selected ||
+      !historyPages.isFetched ||
+      !document.isFetched
+    )
+      return;
+    const controller = new AbortController();
+    let observer: ReturnType<typeof observeGuestPresence> | undefined;
+    const stream = watchProjectSharedTaskHistory(
+      apiBase,
+      selected,
+      () => {
+        if (!controller.signal.aborted) void refreshHistory();
+      },
+      {
+        ...requestOptions(controller.signal),
+        presence: presenceKey
+          ? {
+              principalId,
+              onEvent(event) {
+                if (controller.signal.aborted) return;
+                if (event === 'changed') {
+                  void observer?.refresh();
+                  return;
+                }
+                observer?.close();
+                observer =
+                  event === 'available'
+                    ? observeGuestPresence(
+                        apiBase,
+                        principalId,
+                        selected,
+                        (view) => {
+                          setPresence(
+                            view ? { key: presenceKey, view } : undefined,
+                          );
+                        },
+                      )
+                    : undefined;
+              },
+            }
+          : undefined,
+        onDocumentChanged: () => {
+          if (!controller.signal.aborted) void refreshDocument();
+        },
+      },
+    );
+    return () => {
+      observer?.close();
+      controller.abort();
+      stream.close();
+    };
+  }, [
+    apiBase,
+    principalId,
+    scopeLost,
+    presenceKey,
+    selected,
+    refreshHistory,
+    refreshDocument,
+    historyPages.isFetched,
+    document.isFetched,
+  ]);
   useEffect(() => {
     if (scopeLost) onScopeLostRef.current();
   }, [scopeLost]);
@@ -335,6 +385,13 @@ export function GuestSharedTaskView({
       </div>
     );
 
+  const presenceAction =
+    presence && presence.key === presenceKey ? (
+      <GuestTaskPresence
+        key={JSON.stringify([presenceKey, presence.view.roster.generation])}
+        view={presence.view}
+      />
+    ) : null;
   const refreshAction = (
     <IconButton aria-label="Refresh shared Tasks" onClick={refreshTasks}>
       <RefreshGlyph />
@@ -391,7 +448,10 @@ export function GuestSharedTaskView({
         >
           {framedTask ? (
             <>
-              <PageFrameActions>{refreshAction}</PageFrameActions>
+              <PageFrameActions>
+                {presenceAction}
+                {refreshAction}
+              </PageFrameActions>
               <Button variant="ghost" tone="link" onClick={returnToTasks}>
                 <ArrowLeftGlyph /> Shared Tasks
               </Button>
@@ -399,6 +459,7 @@ export function GuestSharedTaskView({
           ) : (
             <div className="account-entry__shared-task-heading">
               <h5>{selected.task.title}</h5>
+              {presenceAction}
               {refreshAction}
               <IconButton aria-label="Close" onClick={returnToTasks}>
                 <CloseGlyph />
