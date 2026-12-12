@@ -765,6 +765,10 @@ export default function StationFleet() {
   const hosts = Array.from(ids, (id) => {
     const peer = peerById.get(id);
     const tunnel = sshById.get(id);
+    // A saved loopback address can forward to another machine.
+    const route = peer
+      ? connectionRouteKind({ url: peer.apiBase, kind: 'manual' })
+      : undefined;
     const scopes = peer?.scope.split(/\s+/) ?? [];
     const directHealth =
       now - peers.dataUpdatedAt <= 2 * STATION_READINESS_WATCH_MS
@@ -792,11 +796,11 @@ export default function StationFleet() {
       peer,
       transport: useTunnel
         ? 'SSH'
-        : peer
-          ? CONNECTION_ROUTE_LABELS[
-              connectionRouteKind({ url: peer.apiBase, kind: 'manual' })
-            ]
-          : NOT_REPORTED,
+        : route === 'local'
+          ? 'Local address'
+          : route
+            ? CONNECTION_ROUTE_LABELS[route]
+            : NOT_REPORTED,
       trust: peer && !useTunnel ? peerTaskAccess(peer) : undefined,
       sessions: activeSessions(liveSessions),
       invokeGranted:

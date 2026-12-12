@@ -708,21 +708,24 @@ export class EnvironmentSecurityService {
         request.method.toUpperCase(),
       ) &&
       (request.path === '/api/environments/peers' ||
-        request.path.startsWith('/api/environments/peers/')) &&
-      // Only locally minted sign-ins can reach the enrollment review gate.
-      // Raw credential writes and deletes still require the operator.
-      !(
-        !this.#hosted &&
-        isPeerEnrollmentMutation(request) &&
-        this.credentialMintKind(candidate) !== undefined
-      ) &&
-      !(
-        (isPeerChatMutation(request.method, request.path) ||
-          isPeerConversationHandoff(request.method, request.path)) &&
-        this.credentialHasOwnerStanding(candidate)
-      )
+        request.path.startsWith('/api/environments/peers/'))
     ) {
-      return false;
+      // Home sign-ins can use a saved peer and request reviewed enrollment.
+      // A paired owner device can use the peer only. Neither can write its
+      // credential directly. The route still checks scope and live authority.
+      const homeSignIn =
+        !this.#hosted && this.credentialMintKind(candidate) !== undefined;
+      const conversation =
+        isPeerChatMutation(request.method, request.path) ||
+        isPeerConversationHandoff(request.method, request.path);
+      if (
+        !(homeSignIn && isPeerEnrollmentMutation(request)) &&
+        !(
+          conversation &&
+          (homeSignIn || this.credentialHasOwnerStanding(candidate))
+        )
+      )
+        return false;
     }
     if (
       matchPairingScopeRule(request.method, request.path)?.personalTokens ===

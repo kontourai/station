@@ -302,7 +302,7 @@ beforeEach(() => {
         {
           environmentId: 'off',
           label: 'Remote VPS',
-          apiBase: 'https://vps.example.test',
+          apiBase: 'http://127.0.0.1:17661',
           scope: 'orchestration:read',
           readiness: { status: state.offlinePeer },
         },
@@ -724,6 +724,8 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
 
   const offline = within(fleet).getByRole('article', { name: 'Remote VPS' });
   expect(within(offline).getByText('Offline')).toBeTruthy();
+  expect(within(offline).getByText('Local address')).toBeTruthy();
+  expect(within(offline).queryByText('This computer')).toBeNull();
   fireEvent.click(
     within(offline).getByRole('button', { name: 'Connection details' }),
   );
@@ -797,7 +799,9 @@ test('the connection map moves focus to a host without switching Stations or tre
     name: /Linux Studio.*Task access granted.*Reachable/,
   });
   expect(
-    map.getByRole('button', { name: /Remote VPS.*Read-only.*Offline/ }),
+    map.getByRole('button', {
+      name: /Remote VPS.*Local address.*Read-only.*Offline/,
+    }),
   ).toBeTruthy();
   expect(
     map.getByRole('button', { name: /SSH runner/ }).textContent,
