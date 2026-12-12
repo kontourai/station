@@ -28,6 +28,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   cleanup,
+  fireEvent,
   render,
   renderHook,
   screen,
@@ -116,13 +117,15 @@ vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
   queueExecutionMessage,
 }));
 
-vi.mock('../hooks/useActiveChatSessions', () => ({
-  useSendMessage: () => vi.fn(),
+vi.mock('../hooks/useActiveChatSessions', async () => ({
+  useSendMessage: (await import('../hooks/useActiveChatSessionMessaging'))
+    .useSendMessage,
   useCancelMessage: () => vi.fn(),
 }));
 
 import type { ConversationInboxQueuedReceipt } from '@kontourai/station-contracts/orchestration';
 import { ApprovalModeChip } from '../components/badges/ApprovalModeChip';
+import { SessionModelPicker } from '../components/session/SessionModelPicker';
 import {
   hydrateActiveChats,
   serializeActiveChats,
@@ -261,10 +264,11 @@ function renderComposer() {
     composer.rerender();
   };
   /** Sends a turn through the real hook; returns what went on the wire. */
-  const send = async (text = 'go'): Promise<Wire> => {
+  const send = async (text = 'go', throughComposer = false): Promise<Wire> => {
     sendExecutionMessage.mockClear();
     await act(async () => {
-      await sender.result.current(SESSION_ID, engine, 'conv-1', text);
+      if (throughComposer) await composer.result.current.handleSend(text);
+      else await sender.result.current(SESSION_ID, engine, 'conv-1', text);
     });
     composer.rerender();
     expect(sendExecutionMessage).toHaveBeenCalledTimes(1);
@@ -966,6 +970,73 @@ describe('an approval pick as a server-ordered command (#2436)', () => {
     expect(wire.model?.options).toEqual({ effort: 'low' });
     expect(wire.setApprovalMode).toBe('ask');
   });
+
+  test.each([false, true])(
+    'sends options alone on replies using the picker with agent scope %s',
+    async (agentEngineScoped) => {
+      startedSession();
+      activeChatsStore.updateChat(SESSION_ID, {
+        model: modelX.id,
+        requestedModel: null,
+        requestedProviderOptions: {},
+      });
+      const { composer, send } = renderComposer();
+      const models: SelectableModel[] = [
+        {
+          ...modelX,
+          capabilities: {
+            supportsFastMode: true,
+            supportsEffort: true,
+            supportedEffortLevels: ['low', 'high'],
+          },
+        },
+      ];
+      const picker = () => (
+        <SessionModelPicker
+          models={models}
+          currentModel={modelX.id}
+          agentEngineScoped={agentEngineScoped}
+          runtimeOptions={
+            chat().requestedProviderOptions ?? chat().providerOptions
+          }
+          onRuntimeOptionChange={
+            composer.result.current.handleModelRuntimeOptionChange
+          }
+          onSelect={composer.result.current.handleModelSelect}
+          onClose={composer.result.current.handleModelClose}
+        />
+      );
+      const { rerender } = render(picker());
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Fast mode' }));
+      rerender(picker());
+      fireEvent.click(screen.getByRole('radio', { name: 'High' }));
+      expect((await send('Use Fast mode and high effort', true)).model).toEqual(
+        {
+          options: { fastMode: true, effort: 'high' },
+        },
+      );
+
+      act(() =>
+        turnStarted('t1', undefined, {
+          effectiveModelOptions: { fastMode: true, effort: 'high' },
+        }),
+      );
+      act(() => turnCompleted('t1'));
+      rerender(picker());
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Fast mode' }));
+      rerender(picker());
+      fireEvent.click(
+        agentEngineScoped
+          ? screen.getByRole('button', { name: 'Use default effort' })
+          : screen.getByRole('radio', { name: 'Model default' }),
+      );
+      expect(
+        (await send('Turn Fast mode off and use default effort', true)).model,
+      ).toEqual({
+        options: { fastMode: false },
+      });
+    },
+  );
 
   describe('migration of persisted picks (#2436 §5)', () => {
     function persistWith(fields: Record<string, unknown>) {
