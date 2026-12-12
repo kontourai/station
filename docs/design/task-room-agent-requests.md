@@ -191,6 +191,11 @@ and serialized body limits, with an explicit notice and an Open full run action.
 One publication pass opens history at most once for all its pending answers. Publication
 rechecks the immutable request binding, Task incarnation, Project and owner;
 reconciliation repeats publication idempotently, never provider execution.
+When an answer append returns unavailable, the room checks the exact proposal
+in authorized history. A recorded answer refreshes connected readers on the
+same pass. Without confirmation the published Agent stays blocked with
+**Open full run**. The room uses the Agent’s blocked state for that action.
+A subscriber refresh failure does not change the publication outcome.
 
 Conversation hides brief revision links and presence events; Details retains the raw
 history. Owner history rebuilds display names and run identities from durable

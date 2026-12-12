@@ -51,6 +51,8 @@ import { configureRuntimeRoutes } from '../runtime-routes.js';
 
 const PARENT = 'op-caller-global';
 const CHILD = 'task:child-runtime-1';
+const TASK = 'remote-delegation-task';
+const OPERATOR = 'test-only-remote-delegation-operator';
 
 const support = vi.hoisted(() => ({
   notificationService: undefined as unknown,
@@ -68,6 +70,7 @@ const support = vi.hoisted(() => ({
     | undefined,
   /** Paired devices still allowed to send (#3568 A2). */
   devices: new Set<string>(),
+  taskLead: undefined as string | undefined,
   /** What the orchestration service's own `shutdown()` does (it ends Sessions). */
   orchestrationShutdown: undefined as (() => void) | undefined,
 }));
@@ -269,6 +272,7 @@ async function composeOver(
       hasSessionStartRecord: () => true,
       currentConversationSessionId: (conversationId: string) => conversationId,
       canUserReadSession: () => true,
+      canUserReadConversation: (id: string) => id === PARENT,
       inspectTurnDelivery: (conversationId: string, clientTurnId: string) =>
         support.inspect?.(conversationId, clientTurnId),
       hasActiveTurn: (threadId: string) => support.busy.has(threadId),
@@ -317,16 +321,25 @@ async function composeOver(
       },
     }),
     projectMembership: deepStub({ admissionsForResolvedPrincipal: () => [] }),
-    taskGraphService: { listTasks: () => [] },
+    taskGraphService: {
+      listTasks: () => [],
+      readTaskView: (id: string) =>
+        id === TASK && support.taskLead
+          ? { id, sessionId: support.taskLead }
+          : null,
+    },
     projectService: {
       listProjects: () => [],
       getProject: (slug: string) => ({ slug }),
     },
     environmentSecurityService: deepStub({
-      verifyCredential: () => false,
-      authorizeCredential: () => false,
-      verifyOperatorCredential: () => false,
-      resolveGrantedScope: () => undefined,
+      verifyCredential: (credential: string) => credential === OPERATOR,
+      authorizeCredential: (credential: string) => credential === OPERATOR,
+      verifyOperatorCredential: (credential: string) => credential === OPERATOR,
+      resolveGrantedScope: (credential: string) =>
+        credential === OPERATOR
+          ? 'orchestration:read orchestration:operate'
+          : undefined,
       identifyDevice: () => undefined,
       deviceMaySendChat: (deviceId: string) => support.devices.has(deviceId),
       devicePairing: deepStub({}),
@@ -385,6 +398,7 @@ async function composeOver(
     bus,
     publisher,
     delegationResultStore,
+    featurePreviews: context.featurePreviews,
     shutdown: stopRuntime,
   };
 }
@@ -402,6 +416,7 @@ describe('configureRuntimeRoutes: delegated result delivery wiring (#3158)', () 
     support.inboxNativeSteer = false;
     support.inspect = undefined;
     support.devices.clear();
+    support.taskLead = undefined;
     support.orchestrationShutdown = undefined;
     for (const close of closers.splice(0)) await close();
   });
@@ -494,6 +509,61 @@ describe('configureRuntimeRoutes: delegated result delivery wiring (#3158)', () 
     title: CHILD_TITLE,
     engine: 'claude',
   };
+
+  test('Task recovery reads are preview-gated and scoped to the operator and current Task lead', async () => {
+    support.taskLead = PARENT;
+    const { base, store, featurePreviews } = await setup();
+    const binding = {
+      environmentId: 'remote-runner',
+      intentDigest: 'private-intent',
+      grantBinding: 'private-grant',
+    };
+    const { attempt } = store.peerDelegationAttemptStore().reserve(
+      {
+        actor: {
+          userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+          attribution: 'verified-bound',
+        },
+        parentConversationId: PARENT,
+        clientTurnId: 'private-client-key',
+      },
+      binding,
+    );
+    const url = `${base}/api/tasks/${TASK}/remote-delegations`;
+    const headers = { authorization: `Bearer ${OPERATOR}` };
+    const off = await fetch(url, { headers });
+    expect([off.status, await off.json()]).toEqual([
+      404,
+      expect.objectContaining({
+        code: 'feature_preview_disabled',
+      }),
+    ]);
+    await featurePreviews.setEnabled('peer-delegation-recovery', true);
+    const asAgent = await fetch(url, {
+      headers: callerHeaders('sdk-in-process'),
+    });
+    expect(asAgent.status).toBe(403);
+    const response = await fetch(url, { headers });
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect([response.status, await response.json()]).toEqual([
+      200,
+      {
+        success: true,
+        data: {
+          attempts: [
+            {
+              attemptId: attempt.attemptId,
+              environmentId: binding.environmentId,
+              evidence: { state: 'unknown' },
+            },
+          ],
+          more: false,
+        },
+      },
+    ]);
+    support.taskLead = 'unreadable-conversation';
+    expect((await fetch(url, { headers })).status).toBe(404);
+  });
 
   test("a bound caller's child result starts a parent turn through the production port, as the dispatch was attributed", async () => {
     const { base, emit, store, bus, publisher } = await setup();

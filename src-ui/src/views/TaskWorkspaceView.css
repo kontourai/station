@@ -2081,3 +2081,11 @@
 .task-room-answer--clamped .code-block-actions .button {
   visibility: hidden;
 }
+.task-workspace__remote-delegations dd,
+.task-workspace__remote-delegations blockquote {
+  overflow-wrap: anywhere;
+}
+
+.task-workspace__remote-delegations blockquote {
+  white-space: pre-wrap;
+}

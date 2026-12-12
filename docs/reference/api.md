@@ -1169,6 +1169,23 @@ assistant turn in the same Project (or a conversation without a Project), parses
 same source returns the existing Task; acceptance leaves `sessionId` and `agentId` unset. The user-sourced link records `shapingTurnId`, and `proposalBriefSaved: true` only after successful seeding. Changing its destination Project is
 refused. This is Station proposal acceptance, not a Builder Kit gate receipt. Seeding uses the room runtime's human edit-plan/batch authority. A transient seed failure returns 503 with a recovery message after the Task and Session link have persisted; retrying the same source reuses that Task and seeds only an empty document. Concurrent accepts that commit the matching brief both succeed. A successful response is returned after seeding. This is recoverable creation across the graph and document stores, not a cross-store transaction.
 
+## Task remote delegations
+
+`GET /api/tasks/:taskId/remote-delegations` returns up to 20 recent attempts
+for the Task's lead conversation on a personal Station. The read requires
+the Remote delegation recovery preview, the current Station operator in
+person, and access to the Task and conversation. The response is private
+and uncached.
+
+Each attempt identifies the original runner and attempt ID and records
+`unknown`, `refused` or `accepted` evidence. An accepted entry includes the
+runner's Task and turn IDs and the bounded delivery text if the original
+turn's result is retained. For a prepared attempt with matching Git evidence,
+`evidence.workspaceRevision` contains `resourceId`, `scheme: 'git-commit'`,
+`value` (the full object ID), and `checkedAt`. `more` indicates older attempts
+were omitted.
+The read queries the coordinator's records and sends no request to the runner.
+
 ## A Task's worktree
 
 `GET /api/tasks/:taskId` answers the opened Task. When its Project isolates

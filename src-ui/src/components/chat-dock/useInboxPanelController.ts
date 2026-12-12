@@ -55,7 +55,6 @@ export const INBOX_STATUS_LABELS = {
 
 export interface InboxPanelControllerOptions extends WorkItemOpenHandlers {
   items: HomeWorkItem[];
-  taskQuestionsEnabled?: boolean;
   open: boolean;
   panelRef?: RefObject<HTMLElement | null>;
   status?: {
@@ -358,11 +357,9 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
       onActivate: (item: HomeWorkItem) => {
         void activate(item);
       },
-      onOpenTaskQuestions: options.taskQuestionsEnabled
-        ? (item: HomeWorkItem) => {
-            void activate(item, 'plan');
-          }
-        : undefined,
+      onOpenTaskQuestions: (item: HomeWorkItem) => {
+        void activate(item, 'plan');
+      },
       onSnoozeWake: (
         item: HomeWorkItem,
         wakeAt: number | null,

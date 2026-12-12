@@ -67,6 +67,28 @@ function renderPicker(overrides: Record<string, unknown> = {}) {
   return props;
 }
 
+function StandalonePickerHarness() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Choose a model
+      </button>
+      <button type="button">Outside picker</button>
+      {open && (
+        <SessionModelPicker
+          models={[]}
+          loading
+          onSelect={vi.fn()}
+          onReset={vi.fn()}
+          onRuntimeOptionChange={vi.fn()}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
 function renderNestedPicker(onOuterClose = vi.fn()) {
   function Harness() {
     const [pickerOpen, setPickerOpen] = useState(true);
@@ -510,6 +532,18 @@ describe('SessionModelPicker', () => {
     expect(reset.disabled).toBe(true);
     fireEvent.click(reset);
     expect(props.onReset).not.toHaveBeenCalled();
+  });
+
+  test('an outside press closes the standalone picker', () => {
+    render(<StandalonePickerHarness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a model' }));
+    expect(screen.getByRole('dialog', { name: 'Agent & model' })).toBeTruthy();
+
+    fireEvent.pointerDown(
+      screen.getByRole('button', { name: 'Outside picker' }),
+    );
+
+    expect(screen.queryByRole('dialog', { name: 'Agent & model' })).toBeNull();
   });
 
   test('owns Escape when nested in a parent dialog', () => {

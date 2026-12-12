@@ -243,8 +243,8 @@ test('answer read and append failures retain a visible full-run fallback, then s
   const store = new EventStore(
     join(makeTempDir('room-unposted-answer-'), 'events.sqlite'),
   );
-  let failRead = false,
-    failAppend = false;
+  let failRead = false;
+  let appendMode: 'normal' | 'unavailable' | 'lost-receipt' = 'normal';
   let turnId = 'turn-1';
   const request = new Request('http://station');
   const runtime = new ProjectTaskRoomRuntime({
@@ -256,10 +256,17 @@ test('answer read and append failures retain a visible full-run fallback, then s
       const history = store.createProjectTaskRoomHistory(authority);
       return {
         ...history,
-        append: async (input) =>
-          failAppend && input.intent.proposalId.startsWith('room-answer:')
-            ? { kind: 'unavailable' as const }
-            : history.append(input),
+        append: async (input) => {
+          if (!input.intent.proposalId.startsWith('room-answer:'))
+            return history.append(input);
+          if (appendMode === 'unavailable') return { kind: 'unavailable' };
+          const result = await history.append(input);
+          if (appendMode === 'lost-receipt') {
+            expect(result.kind).toBe('committed');
+            return { kind: 'unavailable' };
+          }
+          return result;
+        },
       };
     },
     working: store.createProjectTaskRoomWorkingState(),
@@ -312,13 +319,13 @@ test('answer read and append failures retain a visible full-run fallback, then s
       });
     await blocked();
     failRead = false;
-    failAppend = true;
+    appendMode = 'unavailable';
     await runtime.reconcileAgentLifecycles([task.id]);
     await blocked();
     expect(
       JSON.stringify(await runtime.history({ taskId: task.id, request })),
     ).not.toContain('Answer turn-2');
-    failAppend = false;
+    appendMode = 'normal';
     await runtime.reconcileAgentLifecycles([task.id]);
     expect(
       JSON.stringify(await runtime.history({ taskId: task.id, request })),
@@ -327,6 +334,36 @@ test('answer read and append failures retain a visible full-run fallback, then s
       kind: 'available',
       projection: { participants: [] },
     });
+
+    // The history worker committed but its reply was lost. The open room
+    // must receive the answer on this pass, without a reload or another turn.
+    const events: unknown[] = [];
+    const subscription = await runtime.subscribe({
+      taskId: task.id,
+      request,
+      emit: (event) => events.push(event),
+    });
+    if (subscription.kind !== 'subscribed')
+      throw new Error('Room not subscribed');
+    subscription.activate();
+    try {
+      turnId = 'turn-3';
+      appendMode = 'lost-receipt';
+      await runtime.reconcileAgentLifecycles([task.id]);
+      expect(
+        JSON.stringify(await runtime.history({ taskId: task.id, request })),
+      ).toContain('Answer turn-3');
+      expect(await runtime.liveActivity({ request })).toMatchObject({
+        kind: 'available',
+        projection: { participants: [] },
+      });
+      expect(JSON.stringify(events)).toContain('Answer turn-3');
+      events.length = 0;
+      await runtime.reconcileAgentLifecycles([task.id]);
+      expect(JSON.stringify(events)).not.toContain('Answer turn-3');
+    } finally {
+      subscription.unsubscribe();
+    }
   } finally {
     await runtime.close();
     store.close();
