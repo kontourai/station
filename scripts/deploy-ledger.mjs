@@ -5,7 +5,10 @@
  * Appends one entry to docs/reference/deploy-ledger.json (array, newest
  * first) and regenerates docs/reference/deploy-ledger.md from the JSON, so
  * the rendered view is always a pure function of the ledger — regenerating
- * twice writes identical bytes.
+ * twice writes identical bytes. The same entries project
+ * docs/user/whats-new.md through renderWhatsNewMarkdown.
+ * scripts/whats-new-page.mjs checks that projection byte for byte.
+ * renderLedgerMarkdown's output stays the bytes the generated review compares.
  *
  * The ledger answers the owner's question — "on this date, this version was
  * deployed, so how out of date am I?" — and its honesty rules are strict:
@@ -33,7 +36,7 @@
  * (checked-in text, pinned by tests), called by the workflows visibly.
  */
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -52,6 +55,8 @@ export const DEPLOY_LEDGER_CHANNELS = Object.freeze([
 
 export const DEPLOY_LEDGER_JSON_PATH = 'docs/reference/deploy-ledger.json';
 export const DEPLOY_LEDGER_MD_PATH = 'docs/reference/deploy-ledger.md';
+export const WHATS_NEW_MD_PATH = 'docs/user/whats-new.md';
+export const WHATS_NEW_SLICE_LIMIT = 8;
 
 const SHA_PATTERN = /^[0-9a-f]{40}$/;
 const TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
@@ -438,6 +443,137 @@ export function renderLedgerMarkdown({ entries, githubRepo }) {
   return `${lines.join('\n')}\n`;
 }
 
+const WHATS_NEW_CHANNEL_LABELS = Object.freeze({
+  'nightly-android': 'Nightly for Android',
+  'nightly-npm': 'Nightly npm package',
+  'nightly-desktop': 'Nightly desktop',
+  'stable-desktop': 'Stable desktop',
+  'stable-npm': 'Stable npm package',
+});
+
+function changelogGroupLines(entry, group) {
+  const lines = entry?.changelog?.groups?.[group];
+  if (!Array.isArray(lines)) return [];
+  return lines.filter((line) => typeof line === 'string');
+}
+
+/**
+ * Newest user-visible slices. A slice with a note is a companion or an
+ * underived range, so it is skipped. Entries that share a ship SHA and the
+ * same feature and fix lines collapse into one slice, in encounter order.
+ * The walk keeps attaching those channels after the slice limit is full.
+ */
+export function selectWhatsNewSlices(entries, limit = WHATS_NEW_SLICE_LIMIT) {
+  if (!Array.isArray(entries)) {
+    throw new Error('ledger entries must be an array');
+  }
+  const slices = [];
+  const byKey = new Map();
+  for (const entry of entries) {
+    if (!entry || typeof entry !== 'object') continue;
+    const changelog = entry.changelog;
+    if (!changelog || changelog.note) continue;
+    const feat = changelogGroupLines(entry, 'feat');
+    const fix = changelogGroupLines(entry, 'fix');
+    const key = `${entry.sha}\n${feat.join('\n')}\n${fix.join('\n')}`;
+    const channel = { channel: entry.channel, version: entry.version };
+    const channelId = `${channel.channel}\0${channel.version}`;
+    const existing = byKey.get(key);
+    if (existing) {
+      if (!existing.channelIds.has(channelId)) {
+        existing.channelIds.add(channelId);
+        existing.channels.push(channel);
+      }
+      continue;
+    }
+    if (slices.length >= limit) continue;
+    const slice = {
+      sha: entry.sha,
+      timestampUtc: entry.timestampUtc,
+      channels: [channel],
+      channelIds: new Set([channelId]),
+      feat,
+      fix,
+    };
+    slices.push(slice);
+    byKey.set(key, slice);
+  }
+  return slices.map((slice) => ({
+    sha: slice.sha,
+    timestampUtc: slice.timestampUtc,
+    channels: slice.channels,
+    feat: slice.feat,
+    fix: slice.fix,
+  }));
+}
+
+function whatsNewRepoSlug(githubRepo) {
+  return typeof githubRepo === 'string' && /^[^/\s]+\/[^/\s]+$/.test(githubRepo)
+    ? githubRepo
+    : 'kontourai/station';
+}
+
+function utcDay(timestampUtc) {
+  return typeof timestampUtc === 'string' &&
+    /^\d{4}-\d{2}-\d{2}/.test(timestampUtc)
+    ? timestampUtc.slice(0, 10)
+    : String(timestampUtc ?? '');
+}
+
+/**
+ * Public What's new page. Feature and fix lines pass through unchanged.
+ * Workflow, docs, and other groups stay in the ledger.
+ */
+export function renderWhatsNewMarkdown({ entries, githubRepo }) {
+  const repo = whatsNewRepoSlug(githubRepo);
+  const ledgerUrl = `https://github.com/${repo}/blob/main/${DEPLOY_LEDGER_MD_PATH}`;
+  const slices = selectWhatsNewSlices(entries);
+  const lines = [
+    "# What's new",
+    '',
+    `Nightly publications record what changed since the previous ship on that channel. This page is generated from the [deploy ledger](${ledgerUrl}). It lists up to ${WHATS_NEW_SLICE_LIMIT} of the newest slices that carry a changelog. One slice covers every channel that shipped the same commit with the same feature and fix lines. The ledger keeps the gate result, the workflow run, and every older row.`,
+    '',
+  ];
+  if (slices.length === 0) {
+    lines.push('The ledger has no changelog slice to list yet.', '');
+  }
+  for (const slice of slices) {
+    const channels = slice.channels
+      .map((item) => {
+        const label = WHATS_NEW_CHANNEL_LABELS[item.channel] ?? item.channel;
+        return `${label} \`${item.version}\``;
+      })
+      .join(' · ');
+    const short = typeof slice.sha === 'string' ? slice.sha.slice(0, 7) : '';
+    lines.push(
+      `## ${utcDay(slice.timestampUtc)}`,
+      '',
+      channels,
+      '',
+      `[\`${short}\`](https://github.com/${repo}/commit/${slice.sha})`,
+      '',
+    );
+    if (slice.feat.length === 0 && slice.fix.length === 0) {
+      lines.push(
+        `This slice records workflow and maintenance changes. The [deploy ledger](${ledgerUrl}) keeps the full row.`,
+        '',
+      );
+      continue;
+    }
+    if (slice.feat.length > 0) {
+      lines.push('### Features', '');
+      for (const line of slice.feat) lines.push(`- ${line}`);
+      lines.push('');
+    }
+    if (slice.fix.length > 0) {
+      lines.push('### Fixes', '');
+      for (const line of slice.fix) lines.push(`- ${line}`);
+      lines.push('');
+    }
+  }
+  return `${lines.join('\n')}\n`;
+}
+
 function usage() {
   return [
     'usage: node scripts/deploy-ledger.mjs \\',
@@ -600,6 +736,20 @@ export function main(argv) {
   }
   writeFileSync(ledgerJsonPath, `${JSON.stringify(entries, null, 2)}\n`);
   writeFileSync(ledgerMdPath, renderLedgerMarkdown({ entries, githubRepo }));
+  // Custom --ledger-json / --ledger-md paths belong to temp fixtures. The
+  // What's new page is written only for the repository's own ledger, under
+  // repoRoot, so a fixture cannot rewrite the real page.
+  if (
+    ledgerJsonPath === resolve(repoRoot, DEPLOY_LEDGER_JSON_PATH) &&
+    ledgerMdPath === resolve(repoRoot, DEPLOY_LEDGER_MD_PATH)
+  ) {
+    const whatsNewPath = resolve(repoRoot, WHATS_NEW_MD_PATH);
+    mkdirSync(dirname(whatsNewPath), { recursive: true });
+    writeFileSync(
+      whatsNewPath,
+      renderWhatsNewMarkdown({ entries, githubRepo }),
+    );
+  }
   const row = `${entry.timestampUtc} | ${entry.channel} | ${entry.version} | ${shortSha(entry.sha)} | ${entry.changelog.commitCount ?? 0} commits in slice`;
   process.stdout.write(`${row}\n`);
   return 0;
