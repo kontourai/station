@@ -198,7 +198,7 @@ test('an approved admin creates a manual invitation link stamped with the captur
   mount();
 
   expect((await screen.findAllByText('Guest Admin')).length).toBeGreaterThan(0);
-  expect(screen.getByText('can submit changes')).toBeTruthy();
+  expect(screen.getByText('Can manage')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Create link' }));
   const link = (await screen.findByDisplayValue(
     /\/account\/join#invitation=/,
@@ -220,7 +220,7 @@ test('a read-only admin device inspects but cannot submit, with the operator-app
   mount();
 
   expect((await screen.findAllByText('Guest Admin')).length).toBeGreaterThan(0);
-  expect(screen.getByText('view-only')).toBeTruthy();
+  expect(screen.getByText('View only')).toBeTruthy();
   expect(
     screen.getByText(
       'View only. To change people or invitations, ask the Station operator to approve this browser for managing collaborators.',
