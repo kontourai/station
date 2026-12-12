@@ -77,6 +77,7 @@ import {
   stationControlRefusalBody,
 } from '../../tools/station-control-policy.js';
 import type { StationControlCaller } from '../../tools/station-control-shared.js';
+import { clipSerialized } from '../../utils/serialized-clip.js';
 import { errorMessage, getBody, validate } from '../schemas/schemas.js';
 import { refuseOutOfScopeDispatch } from './dispatch-scope.js';
 import {
@@ -233,6 +234,7 @@ export interface SessionAgentControlDeps {
     | 'sessionAgentPresentation'
     | 'sessionControlRequestKeys'
   > &
+    Partial<Pick<EventStore, 'listUnresolvedRequestEvents'>> &
     Partial<
       Pick<
         EventStore,
@@ -1038,6 +1040,59 @@ function currentSessionOf(
  * Session to the owner's read, wait, and answer. `reportInterrupted` adds the
  * turn a restart cut off (the person's leaf only).
  */
+const WAITING_REQUESTS_SHOWN = 3;
+const WAITING_REQUEST_TITLE_MAX_BYTES = 160;
+
+/**
+ * #6292: what a running Session is blocked on, when it is a person: its
+ * unresolved approval or input requests, newest first. A waiter otherwise
+ * reads only \`running\` and cannot tell a turn at work from one that will
+ * not move until someone answers. Titles are the engine's recorded text, so
+ * each is bounded like any other relayed field.
+ */
+function waitingOnPersonOf(
+  eventStore: SessionAgentControlDeps['eventStore'],
+  sessionId: string,
+):
+  | {
+      count: number;
+      requests: Array<{ requestId: string; type?: string; title?: string }>;
+    }
+  | undefined {
+  const open = eventStore.listUnresolvedRequestEvents?.(sessionId) ?? [];
+  if (open.length === 0) return undefined;
+  return {
+    count: open.length,
+    requests: open
+      .slice(-WAITING_REQUESTS_SHOWN)
+      .reverse()
+      .map(({ payload }) => {
+        const request = payload as {
+          requestId?: unknown;
+          requestType?: unknown;
+          title?: unknown;
+        };
+        return {
+          requestId: String(request.requestId),
+          ...(typeof request.requestType === 'string'
+            ? { type: request.requestType }
+            : {}),
+          ...(typeof request.title === 'string'
+            ? {
+                title: clipSerialized(
+                  request.title
+                    .replace(/[\p{Cc}\p{Cf}]+/gu, ' ')
+                    .replace(/\s+/gu, ' ')
+                    .trim(),
+                  WAITING_REQUEST_TITLE_MAX_BYTES,
+                ),
+              }
+            : {}),
+        };
+      }),
+  };
+}
+
 async function answerWait(
   c: Context,
   input: {
@@ -1113,6 +1168,10 @@ async function answerWait(
   // The wait watched exactly the Session named. When a successor now serves
   // the conversation, say so: the named Session will not see its turns.
   const current = currentSessionOf(input, sessionId);
+  const waitingOnPerson =
+    state.state === 'running'
+      ? waitingOnPersonOf(input.eventStore, sessionId)
+      : undefined;
   return c.json({
     success: true,
     data: {
@@ -1123,6 +1182,7 @@ async function answerWait(
         ? { superseded: true, currentSessionId: current }
         : {}),
       ...state,
+      ...(waitingOnPerson ? { waitingOnPerson } : {}),
       // Its turn id and the sequence that closed it; the event id stays in.
       ...(interruptedTurn
         ? {

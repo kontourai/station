@@ -148,7 +148,7 @@ function orchestrationSection(
   if (follow.length > 0) lines.push(follow.join(' '));
   if (has('wait_session')) {
     lines.push(
-      'Use `wait_session` until turn-settled; repeat on timeout. Report the result or blocker.',
+      'Use `wait_session` until turn-settled; repeat on timeout. Report the result or blocker. On `waitingOnPerson`, tell the person what is waiting for them rather than waiting again.',
     );
   }
   if (has('interrupt_task')) {
