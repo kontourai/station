@@ -150,7 +150,13 @@
 
     "src-ui/src/__tests__/project-settings.browser.test.tsx",
 
-    "src-ui/src/views/station/__tests__/StationDevices.test.tsx"
+    "src-ui/src/views/station/__tests__/StationDevices.test.tsx",
+
+    "src-ui/src/views/account/GuestReviewLink.tsx",
+
+    "src-ui/src/views/account/guest-review-link.ts",
+
+    "src-ui/src/views/account/GuestNavigationActions.tsx"
   ],
 
   "checks": [
