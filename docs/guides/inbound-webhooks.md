@@ -127,12 +127,14 @@ ID. Station requires the exact credential bound to the routine. A disabled
 preview, paused routine, removed routine, or home chat with **Full access**
 refuses the wake. Once the scheduler claims the run, Station responds with
 `202` and `{"success":true,"data":{"outcome":"started","runId":"<run ID>"}}`.
-The routine runs in the existing home conversation. Follow its progress and
-final outcome in Automations using the run ID.
+The routine runs in the existing home conversation. Station rechecks the
+home chat and credential before delivering a queued turn. Disabling the
+credential can stop an accepted run. Follow its progress and final outcome
+in Automations using the run ID.
 
 A fresh signed request for the same routine while its run is active gets
 `409 routine_busy`. Resending the same signed request within the replay
-window gets `403 replay`, including after an accepted run finishes.
+window gets `403 replay`, even after a restart or a completed run.
 
 ## What the turn is
 
