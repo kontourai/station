@@ -43,6 +43,10 @@ async function setup() {
   const state = {
     enabled: true,
     allowRead: true,
+    projects: new Map([
+      ['widget', 'widget-id'],
+      ['gadget', 'gadget-id'],
+    ]),
     deny: false,
     clock: Date.parse('2026-11-05T09:00:00.000Z'),
   };
@@ -56,6 +60,7 @@ async function setup() {
     manager,
     home,
     now: () => new Date(state.clock),
+    projectIdForSlug: (slug) => state.projects.get(slug),
     workspaceForProject: (slug) => (slug === 'widget' ? home : undefined),
   });
   const guard = vi.fn(
@@ -219,6 +224,105 @@ test.each(['missing', 'oversized', 'no-workspace'] as const)(
   },
 );
 
+test('first turns keep Project rules and anchored memories out of personal and unrelated chats across restart and slug reuse', async () => {
+  const h = await setup();
+  const confirm = async (
+    memory: ReturnType<typeof claim>,
+    fileAnchors?: { projectSlug: string; paths: string[] },
+  ) => {
+    await h.seed(memory);
+    const decision = await h.post(
+      `/memory/queue/${itemOf(memory.id)}/decision`,
+      {
+        outcome: 'accept',
+        fileAnchors,
+      },
+    );
+    expect(decision.status, await decision.clone().text()).toBe(201);
+  };
+  await confirm(postgres());
+  for (const projectSlug of ['widget', 'gadget', 'unknown']) {
+    await confirm(
+      claim({
+        subject: 'Build',
+        property: 'runner',
+        claimType: 'rule',
+        qualifiers: { projectSlug },
+        value: `${projectSlug}-only`,
+        excerpt: 'Use the Project runner.',
+      }),
+    );
+  }
+  const anchored = claim({
+    subject: 'Build',
+    property: 'settings',
+    value: 'anchored-only',
+    excerpt: 'Read settings.',
+  });
+  await confirm(anchored, { projectSlug: 'widget', paths: ['widget.conf'] });
+  const explicit = await h.json(await h.get('/memory/brief'));
+  expect(explicit.text).toContain('widget-only');
+  expect(explicit.text).toContain('gadget-only');
+  expect(explicit.text).toContain('unknown-only');
+  const provider = createMemoryBriefProvider({
+    manager: h.manager,
+    review: new MemoryReviewService({ manager: h.manager, home: h.home }),
+    enabled: () => true,
+    authority: () => owner,
+    isRequestCurrent: () => true,
+    mayReadRoot: async () => true,
+    guardReadResponse: h.guard,
+    sessionProject: (_, id) => {
+      const projectId = h.state.projects.get(id);
+      return projectId ? { projectId, projectSlug: id } : undefined;
+    },
+  });
+  const turn = (conversationId: string, direct = false) =>
+    provider(new Request('http://station.test/chat'), {
+      conversationId,
+      relayOwner: direct ? undefined : OWNER,
+    });
+  for (const id of ['personal', 'gadget', 'widget']) {
+    const brief = await turn(id, id === 'widget');
+    expect(brief?.text).toContain('Postgres');
+    expect(brief?.text).not.toContain('widget-only');
+    expect(brief?.text).not.toContain('anchored-only');
+    expect(brief?.text).not.toContain('widget.conf');
+    expect(brief?.text?.includes('gadget-only')).toBe(id === 'gadget');
+    brief?.abandoned();
+  }
+  const correction = await h.post('/memory/proposals', {
+    requestKey: 'correct-settings',
+    draft: { replaces: anchored.id, value: 'corrected-settings' },
+  });
+  expect(correction.status).toBe(201);
+  const [pending] = (await h.json(await h.get('/memory/queue'))).items;
+  expect(pending.current.claimId).toBe(anchored.id);
+  const decision = await h.post(`/memory/queue/${pending.itemId}/decision`, {
+    outcome: 'accept',
+  });
+  expect(decision.status).toBe(201);
+  const personal = await turn('personal');
+  expect(personal?.entries).toBe(1);
+  personal?.abandoned();
+  const widget = await turn('widget');
+  expect(widget?.text).toContain('widget-only');
+  expect(widget?.text).toContain('corrected-settings');
+  expect(widget?.text).not.toContain('gadget-only');
+  expect(await widget?.recheck()).toBe(true);
+  h.state.projects.set('widget', 'replacement-id');
+  expect(widget?.isCurrent()).toBe(false);
+  expect(await widget?.recheck()).toBe(false);
+  widget?.abandoned();
+  h.state.projects.set('unknown', 'new-id');
+  for (const id of ['widget', 'unknown']) {
+    const brief = await turn(id);
+    expect(brief?.text).toContain('Postgres');
+    expect(brief?.entries).toBe(1);
+    brief?.abandoned();
+  }
+});
+
 test('pitfall matching requires a human confirmation, the same Project and the exact command', async () => {
   const h = await setup();
   const note = claim({
@@ -232,10 +336,19 @@ test('pitfall matching requires a human confirmation, the same Project and the e
   await h.seed(note);
   const action = { toolName: 'bash', command: 'npm test' };
   const hints = (projectSlug: string, command = action.command) =>
-    h.review.matchingPitfallIds(owner, h.root, () => {}, projectSlug, {
-      ...action,
-      command,
-    });
+    h.review.matchingPitfallIds(
+      owner,
+      h.root,
+      () => {},
+      {
+        projectSlug,
+        projectId: h.state.projects.get(projectSlug) ?? 'other-id',
+      },
+      {
+        ...action,
+        command,
+      },
+    );
 
   expect(await hints('widget')).toEqual([]);
   expect(
@@ -248,6 +361,8 @@ test('pitfall matching requires a human confirmation, the same Project and the e
   expect(await hints('other')).toEqual([]);
   expect(await hints('widget', 'npm test -- --watch')).toEqual([]);
   expect(await hints('widget')).toEqual([note.id]);
+  h.state.projects.set('widget', 'replacement-id');
+  expect(await hints('widget')).toEqual([]);
 });
 
 const postgres = () =>

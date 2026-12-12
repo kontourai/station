@@ -121,6 +121,7 @@ export async function seedConfirmedMemory(
   home: string,
   memories: readonly MemoryClaim[],
   ownerId = OWNER,
+  projectIdForSlug?: (slug: string) => string | undefined,
 ) {
   const persistence = new FileStorageAdapter(home);
   const manager = new MemoryRootManager(
@@ -129,7 +130,7 @@ export async function seedConfirmedMemory(
     home,
     () => true,
   );
-  const review = new MemoryReviewService({ manager, home });
+  const review = new MemoryReviewService({ manager, home, projectIdForSlug });
   const authority = sessionReadAuthorityFromRequest(
     ownerId,
     undefined,
