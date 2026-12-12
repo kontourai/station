@@ -42,6 +42,14 @@ export function isAdmittedAccountBoundRequest(request: Request): boolean {
   return admittedAccountBoundRequests.has(request);
 }
 
+// Personal visibility on one publication. Do not admit publication writes.
+function sharedTaskPresenceLeaf(method: string, path: string): boolean {
+  return (
+    (method === 'GET' || method === 'POST') &&
+    /^\/api\/projects\/[^/]+\/shared-work\/[^/]+\/presence$/.test(path)
+  );
+}
+
 export function accountBoundProjectRouteMayPass(
   method: string,
   path: string,
@@ -50,6 +58,7 @@ export function accountBoundProjectRouteMayPass(
     (path === '/api/projects' || path.startsWith('/api/projects/')) &&
     method !== 'GET' &&
     method !== 'HEAD' &&
+    !sharedTaskPresenceLeaf(method, path) &&
     !isAccountBoundGuestAdminWrite(path, method) &&
     !isAccountBoundRoomLeaf(path, method) &&
     !isAccountBoundLayoutLeaf(path, method)
@@ -571,6 +580,7 @@ export function installAccountBoundDeviceGate(
         /^\/api\/projects\/[^/]+\/shared-work(?:\/[^/]+\/(?:history|document|publication))?$/.test(
           path,
         ) ||
+        sharedTaskPresenceLeaf(method, path) ||
         isAccountBoundGuestAdminLeaf(path, method) ||
         isAccountBoundRoomLeaf(path, method) ||
         isAccountBoundLayoutLeaf(path, method) ||

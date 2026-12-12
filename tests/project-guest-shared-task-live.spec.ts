@@ -15,6 +15,7 @@ import { readE2EOperatorCredential } from './helpers/e2e-operator-credential';
 import { test } from './helpers/fixture-audit';
 import { exerciseGuestAgentHandoff } from './helpers/guest-agent-handoff';
 import { openGuestPages } from './helpers/guest-browser';
+import { checkGuestPresence } from './helpers/guest-task-presence';
 import {
   allocateLiveStation,
   approveGuestBrowserOnHost,
@@ -855,6 +856,14 @@ test.describe
             device.id !== admittedDeviceId,
         );
         expect(newDevices).toHaveLength(1);
+        await checkGuestPresence(
+          live.api,
+          operatorHeaders,
+          guest,
+          viewer,
+          capture,
+        );
+
         // Grant both browsers participation. Only Project membership should now differ.
         const grant = await fetch(
           `${live.api}/api/pairing/devices/${newDevices[0].id}/scope`,

@@ -1167,6 +1167,16 @@ describe('pairing-route-scopes: table-driven lookups', () => {
       '/api/tasks/t/room/agent-results/s/u/review/thread',
       'orchestration:operate',
     ],
+    [
+      'GET',
+      '/api/projects/demo/shared-work/task/presence',
+      'orchestration:read',
+    ],
+    [
+      'POST',
+      '/api/projects/demo/shared-work/task/presence',
+      'orchestration:operate',
+    ],
     ['GET', '/api/projects', 'orchestration:read'],
     ['GET', '/api/skills/experiences', 'orchestration:read'],
     ['GET', '/api/tasks/task-1/user-input-references', 'orchestration:read'],

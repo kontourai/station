@@ -1,0 +1,84 @@
+import { expect, type Page } from '@playwright/test';
+
+// These are two signed-in people on the same publication. The Viewer has
+// a read-only browser, the Commenter can participate. Never set either
+// person's presence through the operator API.
+export async function checkGuestPresence(
+  api: string,
+  operatorHeaders: Record<string, string>,
+  guest: Page,
+  viewer: Page,
+  capture: (name: string, page: Page) => Promise<void>,
+) {
+  const toggle = async (enabled: boolean) => {
+    const response = await fetch(
+      `${api}/api/feature-previews/shared-task-presence`,
+      {
+        method: 'PUT',
+        headers: operatorHeaders,
+        body: JSON.stringify({ enabled }),
+      },
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ success: true });
+  };
+  const opener = guest.getByRole('button', {
+    name: 'Show me here',
+    exact: true,
+  });
+  const observed = viewer.getByRole('button', {
+    name: 'Here now · 1',
+    exact: true,
+  });
+  const sheet = (page: Page) => page.getByRole('dialog', { name: 'Here now' });
+  const reply = guest.getByRole('textbox', { name: 'Reply to this Task' });
+  await expect(opener).toHaveCount(0);
+  await toggle(true);
+  await Promise.all([guest.reload(), viewer.reload()]);
+  await expect(opener).toBeVisible({ timeout: 15000 });
+  await expect(viewer.getByRole('tab', { name: 'Brief' })).toBeVisible();
+  await expect(observed).toHaveCount(0);
+  await expect(
+    viewer.getByRole('button', { name: 'Show me here' }),
+  ).toHaveCount(0);
+  await reply.fill('Private draft while checking who is here');
+  await opener.press('Enter');
+  const own = sheet(guest);
+  await expect(own.getByText('Hidden', { exact: true })).toBeVisible();
+  await expect(observed).toHaveCount(0);
+  const alias = (await own
+    .getByText(/^Participant \d{3} · You$/)
+    .textContent())!.split(' · ')[0]!;
+  await capture('guest-presence-consent.png', guest);
+  await own.getByRole('button', { name: 'Show me here' }).click();
+  await expect(own.getByText('Visible here', { exact: true })).toBeVisible();
+  await expect(observed).toBeVisible({ timeout: 15000 });
+  await observed.click();
+  const others = sheet(viewer);
+  await expect(others.getByRole('list')).toContainText(alias);
+  await expect(
+    others.getByRole('button', { name: 'Show me here' }),
+  ).toHaveCount(0);
+  await expect(
+    viewer.getByText('Private draft while checking who is here'),
+  ).toHaveCount(0);
+  await capture('viewer-presence-roster.png', viewer);
+  await own.getByRole('button', { name: 'Hide me' }).click();
+  await expect(own.getByText('Hidden', { exact: true })).toBeVisible();
+  await expect(observed).toHaveCount(0, { timeout: 15000 });
+  await expect(others).toHaveCount(0);
+  await guest.keyboard.press('Escape');
+  await expect(opener).toBeFocused();
+  await expect(reply).toHaveValue('Private draft while checking who is here');
+  await reply.fill('');
+  await opener.click();
+  await own.getByRole('button', { name: 'Show me here' }).click();
+  await expect(observed).toBeVisible({ timeout: 15000 });
+  await toggle(false);
+  await expect(own).toHaveCount(0, { timeout: 15000 });
+  await expect(observed).toHaveCount(0, { timeout: 15000 });
+  await expect(guest.getByRole('button', { name: 'Visible here' })).toHaveCount(
+    0,
+  );
+  await expect(reply).toBeEditable();
+}

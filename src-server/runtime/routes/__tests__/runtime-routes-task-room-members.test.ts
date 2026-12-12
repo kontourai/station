@@ -15,6 +15,7 @@ import {
   humanPrincipal,
   type PrincipalRef,
 } from '@kontourai/station-contracts/principal';
+import type { ProjectSharedTaskPresence } from '@kontourai/station-contracts/project-shared-task';
 import {
   isSharedResultRef,
   type SharedResultRef,
@@ -1680,4 +1681,89 @@ test('two paired contributors publish and refine an approved agent answer throug
     markdown: 'Friday at 10.',
   });
   expect(sent).toHaveLength(2);
+}, 60000);
+
+test('shared Task presence starts hidden, requires each guest’s consent and drops revoked people immediately', async () => {
+  const f = await fixture();
+  const [alice, bob] = f.people;
+  if (!alice || !bob) throw new Error('Expected two signed-in people');
+  const path = `/api/projects/${f.project.slug}/shared-work/${f.task.id}/presence?share=${f.publication.shareId}`;
+  const preview = 'shared-task-presence';
+  const presence = (person: typeof alice, command?: object) =>
+    f.request(person, path, {
+      method: command ? 'POST' : 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Station-Presence': encodeURIComponent(
+          JSON.stringify({
+            principalId: person.principal.id,
+            project: f.scope,
+            task: { id: f.task.id, createdAt: f.task.createdAt },
+          }),
+        ),
+      },
+      body: command ? JSON.stringify(command) : undefined,
+    });
+  const read = async (person: typeof alice, command?: object) => {
+    const response = await presence(person, command);
+    expect(
+      response.status,
+      response.ok ? undefined : await response.text(),
+    ).toBe(200);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    const { data } = (await response.json()) as {
+      data: ProjectSharedTaskPresence;
+    };
+    expect(data.shareId).toBe(f.publication.shareId);
+    return data;
+  };
+  const disabled = await presence(alice);
+  expect(disabled.status).toBe(404);
+  expect(await disabled.json()).toMatchObject({
+    code: 'feature_preview_disabled',
+    previewId: preview,
+  });
+  await f.featurePreviews.setEnabled(preview, true);
+  const first = await read(alice);
+  expect(first).toMatchObject({ canPublish: true, people: [] });
+  expect((await read(bob)).people).toEqual([]);
+  const show = {
+    command: 'show',
+    generation: first.generation,
+    visitId: crypto.randomUUID(),
+  };
+  expect((await presence(bob, show)).status).toBe(404);
+  const shown = await read(alice, show);
+  expect(shown.leaseId).toBeTruthy();
+  const visible = await read(bob);
+  expect(visible.people).toEqual([
+    { key: expect.any(String), label: first.selfLabel },
+  ]);
+  expect(JSON.stringify(visible)).not.toContain(alice.principal.id);
+  expect(JSON.stringify(visible)).not.toContain(shown.leaseId!);
+  expect((await read(alice)).people).toEqual([]);
+  await read(alice, { ...show, command: 'hide', leaseId: shown.leaseId });
+  expect((await read(bob)).people).toEqual([]);
+  await read(alice, { ...show, visitId: crypto.randomUUID() });
+  expect((await read(bob)).people).toHaveLength(1);
+  await f.featurePreviews.setEnabled(preview, false);
+  expect((await presence(bob)).status).toBe(404);
+  await f.featurePreviews.setEnabled(preview, true);
+  expect((await read(bob)).people).toEqual([]);
+  expect((await presence(alice, show)).status).toBe(404);
+  await read(alice, {
+    ...show,
+    generation: (await read(alice)).generation,
+    visitId: crypto.randomUUID(),
+  });
+  expect((await read(bob)).people).toHaveLength(1);
+  await f.membership.service.changeMember(
+    f.scope,
+    alice.principal.id,
+    1,
+    { role: 'contributor', status: 'revoked' },
+    authority,
+  );
+  expect((await read(bob)).people).toEqual([]);
+  expect((await presence(alice)).status).toBe(404);
 }, 60000);

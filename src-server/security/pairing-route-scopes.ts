@@ -4254,6 +4254,11 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // exact membership/share/Task checks own resource visibility. Administration
     // retains the family's operate tier and separately requires Station operator.
     { method: 'GET', path: '/api/projects/:slug/shared-work' },
+    { method: 'GET', path: '/api/projects/:slug/shared-work/:taskId/presence' },
+    {
+      method: 'POST',
+      path: '/api/projects/:slug/shared-work/:taskId/presence',
+    },
     { method: 'GET', path: '/api/projects/:slug/shared-work/:taskId/history' },
     { method: 'GET', path: '/api/projects/:slug/shared-work/:taskId/document' },
     {
