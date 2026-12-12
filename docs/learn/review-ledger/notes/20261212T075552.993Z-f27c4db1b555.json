@@ -1,0 +1,7 @@
+{
+  "revision": "995f3e33bc24bbbabdc093b09dfa7de13671632b",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Verified the added plan regression exercises listSessionProjectionEventsForThreads with two requested threads and one excluded thread. Its earlier empty prompt precedes the first real title. Same module and callers as the existing batched projection tests.","inputs":["src-server/services/orchestration/__tests__/event-store.test.ts"]}
+  ]
+}
