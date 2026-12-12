@@ -125,11 +125,11 @@ import { navigationStore } from '../contexts/navigation-store';
 import { toastStore } from '../contexts/ToastContext';
 import { MOBILE_MEDIA_QUERY } from '../hooks/useIsMobile';
 import { stationQueryDefaults } from '../lib/queryDefaults';
+import { recordStationUse } from '../lib/recentStations';
 import {
   forgetStationProbe,
   isProbeable,
   probeStation,
-  recordStationUse,
 } from '../lib/stationSwitcher';
 
 const station: SavedConnection = {
@@ -382,7 +382,7 @@ test('a row ends with one state word: Checking… until it answers, then Online'
     'Online',
   );
   // No health sentence, no age: the Station page has the reasons.
-  expect(online.textContent).toBe('LaptopOnline');
+  expect(online.textContent).toBe('Laptop Online');
   expect(screen.queryByText(/checked/)).toBeNull();
   // The active Station is not probed: its own status is already live.
   expect(fetchMock).toHaveBeenCalledOnce();
@@ -393,6 +393,7 @@ test('an unreachable Station reads Unreachable, greyed out, and is never switche
   const down = await screen.findByRole('menuitem', {
     name: 'Laptop, Unreachable',
   });
+  expect(down.textContent).toBe('Laptop Unreachable');
   expect((down as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(down);
   expect(select).not.toHaveBeenCalled();
@@ -492,7 +493,7 @@ test('offers Connect a device and Manage Station, and nothing else beside the St
   expect(
     within(menu)
       .getAllByRole('menuitem')
-      .map((item) => item.textContent?.replace(/(Checking…|Online)$/, '')),
+      .map((item) => item.textContent?.replace(/ (Checking…|Online)$/, '')),
   ).toEqual(['Laptop', 'Connect a device', 'Manage Station']);
   fireEvent.click(screen.getByRole('menuitem', { name: 'Connect a device' }));
   expect(connect).toHaveBeenCalledOnce();

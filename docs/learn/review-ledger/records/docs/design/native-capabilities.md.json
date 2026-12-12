@@ -126,7 +126,9 @@
 
     "src-ui/src/__tests__/PlatformProfile.test.tsx",
 
-    "src-desktop/src/native_route_authorization.rs"
+    "src-desktop/src/native_route_authorization.rs",
+
+    "src-server/runtime/routes/api-docs-launch.ts"
   ],
 
   "checks": [

@@ -1828,7 +1828,11 @@
 
     "src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx",
 
-    "src-ui/src/components/chat-dock/ChatPalette.tsx"
+    "src-ui/src/components/chat-dock/ChatPalette.tsx",
+
+    "packages/connect/src/core/pairingClient.ts",
+
+    "packages/connect/src/core/pairingRequests.ts"
   ],
 
   "checks": [

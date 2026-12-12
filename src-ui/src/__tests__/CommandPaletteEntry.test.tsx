@@ -119,6 +119,7 @@ vi.mock('../contexts/useShowSurface', () => ({
 }));
 
 let isMobileMock = false;
+let paletteShortcut: string | undefined;
 vi.mock('../platform/PlatformProfileContext', () => ({
   usePlatformProfile: () => ({ isMobile: isMobileMock }),
 }));
@@ -135,7 +136,7 @@ vi.mock('../contexts/KeyboardShortcutsContext', async (importOriginal) => {
   const registry = () => ({
     getDisplay: (id: string) =>
       id === 'command-palette'
-        ? actual.formatShortcutChord(['cmd'], 'k', true)
+        ? (paletteShortcut ?? actual.formatShortcutChord(['cmd'], 'k', true))
         : '',
     getAllShortcuts: () => [
       {
@@ -235,6 +236,7 @@ const highlighted = () =>
 
 beforeEach(() => {
   isMobileMock = false;
+  paletteShortcut = undefined;
   startup.active = false;
 });
 
@@ -269,9 +271,10 @@ describe('CommandPaletteEntry (#4694)', () => {
   test('the pill opens a keyboard-contained palette and Escape returns focus to it', async () => {
     await renderShell();
     const pill = screen.getByRole('button', {
-      name: /^Search or run a command/,
+      name: 'Search or run a command ⌘K',
     });
-    expect(pill.textContent).toContain('⌘K');
+    expect(pill.textContent).toBe('Search or run a command ⌘K');
+    expect(pill.title).toBe('Search or run a command (⌘K)');
     expect(screen.queryByRole('dialog')).toBeNull();
 
     // A tap need not focus the button; nothing here focuses it.
@@ -295,6 +298,16 @@ describe('CommandPaletteEntry (#4694)', () => {
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(pill));
+  });
+
+  test('clearing the shortcut leaves the desktop action without a keycap', async () => {
+    paletteShortcut = 'Not set';
+    await renderShell();
+    const label = 'Search or run a command';
+    const pill = screen.getByRole('button', { name: label });
+    expect(pill.textContent).toBe(label);
+    expect(pill.title).toBe(label);
+    expect(pill.querySelector('kbd')).toBeNull();
   });
 
   test('on a phone it is a glyph-only control with the same name', async () => {

@@ -218,17 +218,19 @@ function ProjectTaskSharingControlInner({
           : 'Not shared with Project viewers'}
       </strong>
       <p>
-        Sharing exposes existing and future human room messages and the shared
-        document verbatim to authorized Project viewers. Review them for paths,
-        secrets, and other private text first. Structured tool events and
-        attachment metadata are not included.
+        Project members can read the brief and all past and future messages from
+        people. Check for sensitive text before sharing.
       </p>
-      <Button pending={mutation.isPending} onClick={() => void change()}>
-        {shared ? 'Revoke sharing' : 'Share Task'}
-      </Button>
+      <details>
+        <summary>What stays private?</summary>
+        <p>
+          Your private Sessions, tool events and attachment details stay hidden.
+        </p>
+      </details>
       {publication.kind === 'shared' && (
         <>
           <Button
+            variant="primary"
             onClick={() => setInvitingShare(publication.publication.shareId)}
           >
             Invite a teammate
@@ -236,7 +238,7 @@ function ProjectTaskSharingControlInner({
           {invitingShare === publication.publication.shareId && (
             <Dialog
               title={publication.publication.task.title}
-              subtitle="Invite them to this Project. Their link opens this Task."
+              subtitle="The link opens this Task. Access covers the Project."
               closeLabel="Close invitation"
               onClose={() => setInvitingShare(undefined)}
             >
@@ -250,6 +252,13 @@ function ProjectTaskSharingControlInner({
           )}
         </>
       )}
+      <Button
+        variant={shared ? 'secondary' : 'primary'}
+        pending={mutation.isPending}
+        onClick={() => void change()}
+      >
+        {shared ? 'Revoke sharing' : 'Share Task'}
+      </Button>
       {notice ? <p>{notice}</p> : null}
     </div>
   );

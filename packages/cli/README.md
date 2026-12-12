@@ -250,9 +250,12 @@ grant or remove this administrative scope; legacy `access:manage` does not
 qualify. See [device administration](../../docs/reference/cli.md#environment) for
 setup, revocation and mixed-version limits.
 
-Service start/stop controls an existing OS service rather than building or
-installing a backend. See the [availability table](../../docs/reference/cli.md)
-for the full boundary and prerequisites.
+On the host or over SSH, run [`station service`](../../docs/reference/cli.md#interactive-station-service-menu)
+to show a QR invitation, review pairing requests, revoke device access or check
+server updates. The menu also starts and stops an installed OS service. A
+supported launcher service can download a verified update and restart when
+agent turns finish. Run `station open --manage` to open the Station overview
+in a browser on the host.
 
 `environment peers`, `environment credential rotate`, and `environment reset`
 remain checkout-only. `station environment access request` is the requester
@@ -278,9 +281,8 @@ This proves dependency resolution without claiming publication or
 native-keyring behavior. Windows and physical native-keyring verification are
 **NOT_VERIFIED** until exercised on those platforms.
 
-`station --help` includes a checkout-command note. That note currently lists
-`service` as a whole; the supported packaged exceptions are
-`service status|start|stop`, as described above.
+`station --help` separates the interactive service menu and
+`service status|start|stop` from checkout-only installation and removal.
 
 ## Requirements
 

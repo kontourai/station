@@ -1,0 +1,49 @@
+{
+  "revision": "4eb0380bac0f327ebee081ed3cbbc3e69483cc67",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced the lazy Station route through StationPage to the overview. The shell supplies its existing openUpdates callback. Routing, navigation ownership and the sidebar panel stay in place.","inputs":["src-ui/src/app-shell/AppViewContent.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked that the launch comparison still requires the same instance, boot and revision. The helper now loads independently of the Settings panel.","inputs":["src-ui/src/components/ServerOlderLaunchCheck.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Traced identity matching and the sidebar request consumer. Only the helper import changed. The sidebar still opens the lazy panel and matches status against the selected server.","inputs":["src-ui/src/components/updates/UpdatesControl.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the shared identity predicate and panel callers, the six dated Updates images and their captions. Importing the same predicate from the status module changes no card, release notes, history, saved Station preview or built-in server presentation. The original controlled captures remain dated evidence.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Reviewed the shared identity predicate and panel callers, the six dated Updates images and their captions. Importing the same predicate from the status module changes no card, release notes, history, saved Station preview or built-in server presentation. The original controlled captures remain dated evidence.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Reviewed the shared identity predicate and panel callers, the six dated Updates images and their captions. Importing the same predicate from the status module changes no card, release notes, history, saved Station preview or built-in server presentation. The original controlled captures remain dated evidence.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"Reviewed the shared identity predicate and panel callers, the six dated Updates images and their captions. Importing the same predicate from the status module changes no card, release notes, history, saved Station preview or built-in server presentation. The original controlled captures remain dated evidence.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"Reviewed the shared identity predicate and panel callers, the six dated Updates images and their captions. Importing the same predicate from the status module changes no card, release notes, history, saved Station preview or built-in server presentation. The original controlled captures remain dated evidence.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Reviewed the shared identity predicate and panel callers, the six dated Updates images and their captions. Importing the same predicate from the status module changes no card, release notes, history, saved Station preview or built-in server presentation. The original controlled captures remain dated evidence.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Reviewed the shared identity predicate and panel callers, the six dated Updates images and their captions. Importing the same predicate from the status module changes no card, release notes, history, saved Station preview or built-in server presentation. The original controlled captures remain dated evidence.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the shared identity predicate and panel callers, the six dated Updates images and their captions. Importing the same predicate from the status module changes no card, release notes, history, saved Station preview or built-in server presentation. The original controlled captures remain dated evidence.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Compared the six historical and current Updates examples to the extracted functions. The same archive classification, instance checks and in-flight states remain in use. No JSX, control labels, release picker, styles or dialog layout changed. Images were reviewed without recapture.","inputs":["src-ui/src/views/settings/coreUpdatePresentation.tsx"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Compared the six historical and current Updates examples to the extracted functions. The same archive classification, instance checks and in-flight states remain in use. No JSX, control labels, release picker, styles or dialog layout changed. Images were reviewed without recapture.","inputs":["src-ui/src/views/settings/coreUpdatePresentation.tsx"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"Compared the six historical and current Updates examples to the extracted functions. The same archive classification, instance checks and in-flight states remain in use. No JSX, control labels, release picker, styles or dialog layout changed. Images were reviewed without recapture.","inputs":["src-ui/src/views/settings/coreUpdatePresentation.tsx"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"Compared the six historical and current Updates examples to the extracted functions. The same archive classification, instance checks and in-flight states remain in use. No JSX, control labels, release picker, styles or dialog layout changed. Images were reviewed without recapture.","inputs":["src-ui/src/views/settings/coreUpdatePresentation.tsx"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Compared the six historical and current Updates examples to the extracted functions. The same archive classification, instance checks and in-flight states remain in use. No JSX, control labels, release picker, styles or dialog layout changed. Images were reviewed without recapture.","inputs":["src-ui/src/views/settings/coreUpdatePresentation.tsx"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Compared the six historical and current Updates examples to the extracted functions. The same archive classification, instance checks and in-flight states remain in use. No JSX, control labels, release picker, styles or dialog layout changed. Images were reviewed without recapture.","inputs":["src-ui/src/views/settings/coreUpdatePresentation.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified the SDK status query still passes scopeKey and the current connection predicate. Archive checks, identity and staging states moved unchanged into the UI status module.","inputs":["src-ui/src/views/settings/CoreUpdateCheck.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the source installer status query and apply scope. The host still passes its current connection predicate and the same correlated identity is required. The SDK interface is unchanged.","inputs":["src-ui/src/views/settings/SourceInstallerDisclosure.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Followed Server updates from the Station overview through the supplied shell callback to the same server-targeted Updates panel. The tray destinations and pairing action are unchanged.","inputs":["src-ui/src/views/station/StationOverview.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked overview callback forwarding and Fleet routes. The existing preview query and redirect still guard Fleet and the update action still targets the selected connection.","inputs":["src-ui/src/views/station/StationPage.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"The route fixture supplies the same shell action as production. Verified the Fleet tests still exercise the preview gate, routing and mobile flow.","inputs":["src-ui/src/views/station/__tests__/StationFleet.test.tsx"]}
+  ]
+}

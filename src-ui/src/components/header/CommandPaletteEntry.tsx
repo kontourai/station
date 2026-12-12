@@ -13,7 +13,7 @@ const LABEL = 'Search or run a command';
  * The button passes itself as the trigger: a tapped button is not focused on
  * every touch platform, and the palette returns focus to whatever opened it.
  * On a phone it is a glyph-only control so the toolbar row keeps its width;
- * desktop also includes the configured shortcut in the accessible name.
+ * both are named "Search or run a command".
  */
 export function CommandPaletteEntry() {
   const isMobile = useIsMobile();
@@ -23,7 +23,7 @@ export function CommandPaletteEntry() {
     ) ?? '';
   // The current binding, which Settings can change or clear. The header also
   // renders in fixtures without the shortcut provider; it shows no chord there.
-  const chord = isMobile || display === 'Not set' ? '' : display;
+  const chord = display && display !== 'Not set' ? display : '';
   return (
     <button
       type="button"
@@ -32,9 +32,9 @@ export function CommandPaletteEntry() {
           ? 'app-toolbar__icon-btn app-toolbar__palette-entry app-toolbar__palette-entry--compact'
           : 'app-toolbar__palette-entry'
       }
-      aria-label={chord ? `${LABEL} ${chord}` : LABEL}
+      aria-label={isMobile || !chord ? LABEL : `${LABEL} ${chord}`}
       aria-haspopup="dialog"
-      title={chord ? `${LABEL} (${chord})` : LABEL}
+      title={isMobile || !chord ? LABEL : `${LABEL} (${chord})`}
       onClick={(event) =>
         window.dispatchEvent(
           new CustomEvent('open-command-palette', {
@@ -45,10 +45,14 @@ export function CommandPaletteEntry() {
     >
       <SearchGlyph />
       {!isMobile && (
-        <span className="app-toolbar__palette-entry-label">{LABEL}</span>
+        <>
+          <span className="app-toolbar__palette-entry-label">{LABEL}</span>
+          {chord && ' '}
+          {chord && (
+            <kbd className="app-toolbar__palette-entry-chord">{chord}</kbd>
+          )}
+        </>
       )}
-      {chord && ' '}
-      {chord && <kbd className="app-toolbar__palette-entry-chord">{chord}</kbd>}
     </button>
   );
 }
