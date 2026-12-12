@@ -2203,6 +2203,15 @@ failed read offers Retry, disabled while the re-read runs. Full-size cards in th
 column. Status and one time align on the right. Hover or keyboard focus exposes
 the desktop row's ⋯ menu. A touch row keeps the agent named beside its mark.
 
+With **Station Fleet** enabled, global History offers other Stations this
+device can open. Select a saved sign-in to browse its recent chats. The
+[chooser](../../src-ui/src/components/chat/StationHistoryChooser.tsx)
+checks that [exact connection](../../src-ui/src/connections/history-profile.ts)
+and its current permissions. It never borrows a task connection. Selecting a
+chat switches to the original Station after normal navigation checks.
+Project-scoped History stays on its own Station. This is a live view. It
+neither merges histories nor changes the owner of a conversation.
+
 With the Pull request agent feedback preview enabled, the inbox also shows
 linked pull request chips and observed worktree diff counts. The PR chip opens
 the selected pull request beside Chat. If several are linked, it opens a chooser.
