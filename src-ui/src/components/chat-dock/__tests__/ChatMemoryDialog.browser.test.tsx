@@ -82,3 +82,49 @@ test('chat memory opens from More, works by keyboard and keeps the transcript no
     await browser.close();
   }
 }, 30000);
+
+test('a draft choice closes with one support check and no write', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(`
+    import {useState} from 'react';
+    import {createRoot} from 'react-dom/client';
+    import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
+    import {setClientCredentialResolver} from '@kontourai/station-sdk/client';
+    import ChatMemoryDialog from './src-ui/src/components/chat-dock/ChatMemoryDialog';
+    const authority={apiBase:location.origin,authorityKey:'host',isCurrent:()=>true};
+    setClientCredentialResolver(()=>({origin:location.origin,requestAuthority:authority}));
+    function Draft() {
+      const [mode, setMode] = useState('normal');
+      const [trigger, setTrigger] = useState();
+      return <>
+        <button onClick={e=>setTrigger(e.currentTarget)}>{mode}</button>
+        {trigger && <ChatMemoryDialog authority={authority} returnFocusTarget={trigger}
+          draft={{mode,onPick:setMode}} onClose={()=>setTrigger()}/>}
+      </>;
+    }
+    createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient()}><Draft/></QueryClientProvider>);
+  `);
+  try {
+    const requests: string[] = [];
+    await page.route('**/api/**', (route) => {
+      const request = route.request();
+      requests.push(`${request.method()} ${new URL(request.url()).pathname}`);
+      return route.fulfill({
+        json: {
+          success: true,
+          data: { modes: ['normal', 'read-only', 'temporary'] },
+        },
+      });
+    });
+    await page.getByRole('button', { name: 'normal' }).click();
+    await page.getByRole('radio', { name: 'Temporary' }).click();
+    await page.getByRole('button', { name: 'Use for this chat' }).click();
+    await page
+      .getByRole('button', { name: 'temporary' })
+      .and(page.locator(':focus'))
+      .waitFor({ timeout: 3000 });
+    expect(requests).toEqual(['GET /api/knowledge/memory/chat-modes']);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 30000);
