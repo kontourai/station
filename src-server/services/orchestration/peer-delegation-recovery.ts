@@ -232,7 +232,8 @@ export function createPeerDelegationAttemptStore(
      WHERE attempt_id = @attemptId
        AND (finished = 0 OR (
          finished = ${ATTEMPT_ARMED} AND @outcome = ${ATTEMPT_ARMED}
-         AND verified_revision_json IS NULL AND @revision IS NOT NULL
+         AND @sameOwner = 1 AND verified_revision_json IS NULL
+         AND @revision IS NOT NULL
        ))`,
   );
   const list = db.prepare(`
@@ -332,11 +333,13 @@ export function createPeerDelegationAttemptStore(
       attemptId: string,
       outcome: 'armed' | 'refused',
       revision?: VerifiedWorkspaceRevision,
+      sameOwner = false,
     ) =>
       finish.run({
         outcome: outcome === 'refused' ? ATTEMPT_REFUSED : ATTEMPT_ARMED,
         revision: revision ? JSON.stringify(revision) : null,
         attemptId,
+        sameOwner: sameOwner ? 1 : 0,
       }),
   };
 }
@@ -424,7 +427,12 @@ export class PeerDelegationRecovery {
           workspaceRevision.value === required.version.value
             ? workspaceRevision
             : undefined;
-        this.store.finish(attempt.attemptId, 'armed', verified);
+        this.store.finish(
+          attempt.attemptId,
+          'armed',
+          verified,
+          armed === 'already-armed',
+        );
       }
     } catch (error) {
       this.ports.warn(error);
