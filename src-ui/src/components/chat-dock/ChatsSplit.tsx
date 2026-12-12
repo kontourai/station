@@ -11,10 +11,6 @@ import {
 } from './ChatDockInboxPanel';
 import './ChatsSplit.css';
 
-function ShortcutKey({ chord }: { chord: string }) {
-  return chord && chord !== 'Not set' ? <kbd>{chord}</kbd> : null;
-}
-
 export function ChatsSplit(props: ChatDockInboxPanelProps) {
   const [open, setOpen] = useState(true);
   const listRef = useRef<HTMLDivElement>(null);
@@ -124,7 +120,11 @@ export function ChatsSplit(props: ChatDockInboxPanelProps) {
           aria-expanded={open}
           onClick={toggle}
         >
-          {showKeys && <ShortcutKey chord={shortcut} />}{' '}
+          {showKeys && shortcut && shortcut !== 'Not set' && (
+            <>
+              <kbd>{shortcut}</kbd>{' '}
+            </>
+          )}
           {open ? 'Hide chats' : 'Show chats'}
         </Button>
       </div>

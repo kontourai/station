@@ -680,6 +680,32 @@ for (const layout of ['desktop', 'mobile'] as const) {
   );
 
   test(
+    layout + ' can widen a Project search without clearing the query',
+    async () => {
+      deviceSettingsStore.set(
+        'inboxScope',
+        'project:["station:local","workshop"]',
+      );
+      mount(layout, async () => true);
+      const user = userEvent.setup();
+      if (layout === 'mobile')
+        await user.click(screen.getByRole('button', { name: 'Search chats' }));
+      const search = screen.getByRole<HTMLInputElement>('searchbox');
+      await user.type(search, 'First selection');
+      expect(
+        screen.getByText('No chats match “First selection” in Workshop'),
+      ).toBeTruthy();
+      await user.click(
+        screen.getByRole('button', { name: 'Search all projects' }),
+      );
+      expect(search.value).toBe('First selection');
+      expect(
+        screen.getByRole('button', { name: /^First selection\b/ }),
+      ).toBeTruthy();
+    },
+  );
+
+  test(
     layout +
       ' searches title, Project, agent and Station through the real shell',
     async () => {
@@ -724,7 +750,7 @@ for (const layout of ['desktop', 'mobile'] as const) {
       await user.type(screen.getByRole('searchbox'), 'missing');
       expect(
         screen.getByRole('button', {
-          name: layout === 'desktop' ? 'Clear search' : 'Clear filter',
+          name: 'Clear search',
         }),
       ).toBeTruthy();
       expect(

@@ -1179,7 +1179,7 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
         },
       });
       expect(screen.getByRole('alert').textContent).toContain(
-        'Couldn’t refresh the chats.',
+        "Couldn't refresh your chats",
       );
       fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
       expect(onRefresh).toHaveBeenCalledExactlyOnceWith(true);
@@ -1228,7 +1228,7 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
         },
       });
       expect(screen.getByRole('alert').textContent).toContain(
-        'Couldn’t refresh the chats.',
+        "Couldn't refresh your chats",
       );
       expect(screen.getByRole('button', { name: 'Retrying…' })).toHaveProperty(
         'disabled',
@@ -1337,7 +1337,7 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
         },
       });
       expect(screen.getByRole('alert').textContent).toContain(
-        'Couldn’t refresh the chats.',
+        "Couldn't refresh your chats",
       );
       expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
     });

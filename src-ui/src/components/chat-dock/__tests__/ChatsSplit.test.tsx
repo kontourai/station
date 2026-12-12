@@ -120,7 +120,10 @@ test('the footer follows configured shortcuts and hides unbound hints', async ()
       ).toBe('Idle chat'),
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Hide chats' }));
+    const hide = screen.getByRole('button', { name: 'Hide chats' });
+    expect(hide.querySelector('kbd')).toBeNull();
+    expect(hide.textContent).toBe('Hide chats');
+    fireEvent.click(hide);
     fireEvent.keyDown(document.body, { key: 'x', altKey: true });
     expect(screen.getByRole('article', { name: 'Open chat' }).textContent).toBe(
       'Idle chat',

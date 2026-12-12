@@ -15,18 +15,13 @@ import { ReadStatusNote } from '../inbox-row/ReadStatusNote';
 import { NewChatAction } from '../NewChatAction';
 import { ResizeEdge } from '../ResizeEdge';
 import { type ListRefresh, ListRefreshStatus } from '../refresh/ListRefresh';
-import {
-  ErrorState,
-  FilteredEmpty,
-  HeldReadNote,
-  SkeletonList,
-} from '../state';
+import { ErrorState, HeldReadNote, SkeletonList } from '../state';
 import {
   type CollapsibleInboxSectionId,
   InboxGroupList,
   type InboxGroupListProps,
 } from './ChatDockInboxRows';
-import { InboxEmpty } from './InboxEmpty';
+import { InboxEmpty, InboxSearchEmpty } from './InboxEmpty';
 import { InboxPullRequestFilter, InboxScopeFilter } from './InboxScopeFilter';
 import {
   type InboxPanelControllerOptions,
@@ -179,7 +174,6 @@ function ChatDockInboxPanelImpl({
   // Offline, an empty list is not "Nothing here yet": it is the last one this
   // browser saw, and the held-read note above already says so.
   const online = useOnline();
-  const searchProject = scope.projectChoices.get(scope.effectiveValue);
 
   return (
     <aside
@@ -234,7 +228,7 @@ function ChatDockInboxPanelImpl({
             variant="compact"
             title={
               items.length || sync.heldSince
-                ? 'Couldn’t refresh the chats.'
+                ? "Couldn't refresh your chats"
                 : "Couldn't load your chats"
             }
             onRetry={
@@ -262,19 +256,7 @@ function ChatDockInboxPanelImpl({
           <SkeletonList count={3} label="Loading chats and tasks" />
         ) : !hasAnyItems && (sync?.failed || !online) ? null : !hasAnyItems &&
           query.trim() ? (
-          <FilteredEmpty
-            query={query}
-            title={
-              searchProject
-                ? `No chats match “${query.trim()}” in ${searchProject.label}`
-                : `No chats match “${query.trim()}”`
-            }
-            clearLabel={searchProject ? 'Search all projects' : 'Clear search'}
-            onClear={() => {
-              if (searchProject) scope.onChange('all');
-              else setQuery('');
-            }}
-          />
+          <InboxSearchEmpty query={query} scope={scope} setQuery={setQuery} />
         ) : (
           !hasAnyItems && (
             <InboxEmpty
