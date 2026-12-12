@@ -217,3 +217,20 @@
   font-weight: 600;
   text-align: start;
 }
+
+.usage-views__outside-engines th,
+.usage-views__outside-engines td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.usage-views__cost-source {
+  color: var(--k-text-muted);
+}
+
+@media (max-width: 40rem) {
+  .usage-views__outside-engines th,
+  .usage-views__outside-engines td {
+    padding-inline: var(--k-space-1);
+  }
+}

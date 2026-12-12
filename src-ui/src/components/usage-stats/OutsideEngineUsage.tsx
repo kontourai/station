@@ -42,36 +42,42 @@ export function OutsideEngineUsage({
             <th scope="col">Current subscription</th>
             <th scope="col">Tokens</th>
             <th scope="col">Cost</th>
-            <th scope="col">Cost source</th>
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
-            <tr key={row.key}>
-              <th scope="row">
-                {engineDisplayLabel(row.provider) ?? row.provider}
-              </th>
-              <td>
-                {(row.provider === 'claude' || row.provider === 'codex') &&
-                row.receiptCount > 0 ? (
-                  <Subscription
-                    key={row.provider}
-                    row={row}
-                    query={query}
-                    scope={scope}
-                  />
-                ) : (
-                  '—'
-                )}
-              </td>
-              <td>
-                {usageRowValue(row, 'tokens')?.toLocaleString() ??
-                  'Not reported'}
-              </td>
-              <td>{usageRowCost(row, showEstimates)}</td>
-              <td>{usageCostSource(row, showEstimates, true)}</td>
-            </tr>
-          ))}
+          {rows.map((row) => {
+            const source = usageCostSource(row, showEstimates, true);
+            return (
+              <tr key={row.key}>
+                <th scope="row">
+                  {engineDisplayLabel(row.provider) ?? row.provider}
+                </th>
+                <td>
+                  {(row.provider === 'claude' || row.provider === 'codex') &&
+                  row.receiptCount > 0 ? (
+                    <Subscription
+                      key={row.provider}
+                      row={row}
+                      query={query}
+                      scope={scope}
+                    />
+                  ) : (
+                    '—'
+                  )}
+                </td>
+                <td>
+                  {usageRowValue(row, 'tokens')?.toLocaleString() ??
+                    'Not reported'}
+                </td>
+                <td>
+                  {usageRowCost(row, showEstimates)}
+                  {source !== '—' && (
+                    <div className="usage-views__cost-source">{source}</div>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
