@@ -24,8 +24,10 @@ the patch in Changes. Use the line’s comment marker to open its thread.
 **Comment and attach** adds feedback to the next message. Remove it in
 the composer to send the message without that comment.
 
-To follow one file with **Chat workspace** on, choose **More → Jump to a turn…
-→ Files**. Expand a path for the requests and replies in order. Station reads
+To follow one file with **Chat workspace** on, open **More → Work** in Chats
+or **More → Jump to a turn… → Files**. Expand a path for the requests and
+replies in order. Work marks the last observed change as added (A), modified
+(M), renamed (R) or deleted (D). Station reads
 one checkpoint list per execution session in the loaded turns. A missing
 checkpoint leaves a gap. A file can change between checkpoints for reasons
 outside the chat.

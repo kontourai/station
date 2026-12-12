@@ -116,14 +116,29 @@ On a phone: Same as the Usage tab.
 
 ### `chat-07` Work tab, whole chat
 
-The **Chat workspace** preview starts in **Jump to a turn…** (#6303, #6304).
-`ChatMessageList` owns the last focused event in the current reader window.
-`TranscriptTurnBrowser` links replies and checkpoint paths to their source
-rows, and sends open decisions to the existing review sheet. It fetches
-checkpoint lists on opening Files and a single patch on demand with
-**Parallel worktree changes**. Off keeps ordinary turn navigation. The
-whole-chat Work tab below remains planned. Keep the current entry until the
-replacement covers partial history, handoffs and review by revision.
+In the **Chat workspace** preview, **More → Work** in Chats replaces the
+whole-chat inventory command for an active, editable chat on this Station
+(#5447, #3416). Work is a top-level inspector tab beside Details so it is
+one selection away while reviewing a patch. On phones, returning to a
+message closes the inspector. Elsewhere, and with the preview off, the
+existing inventory still opens. Keep the answer's Basis entry for its
+assessment and sources until the answer-specific design lands.
+
+**Work** and **Jump to a turn…** share one reader window, decision sheet
+and checkpoint viewer (#6303, #6304). Keep the jump command for turn
+navigation and loading older pages. Use the latest observed file status,
+including D for deletion. Expanding a path opens each turn’s review actions
+in place, so a second Review link would repeat the path control. The
+checkpoint endpoint can report unavailable turns. Count only known changes
+and show the gap separately.
+
+Tool outcomes and activity counts use the loaded event window. A lower bound
+has **≥** and a dash means no loaded examples in incomplete history.
+GitHub items and declared outputs use the bounded inventory reader. Earlier
+executions' results open by handoff to
+avoid reading every execution just to open Work. Expand a produced item for
+its supported actions. Only declared outputs can be kept in a Task. A link
+to a GitHub issue alone does not declare an output.
 
 On a phone: A pushed screen with the same tabs.
 
