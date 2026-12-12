@@ -141,7 +141,10 @@ async function swipe(
     cancel?: boolean;
   } = {},
 ) {
-  const row = chatRow(page, name);
+  const row =
+    typeof name === 'string'
+      ? page.getByRole('button', { name, exact: true })
+      : chatRow(page, name);
   const box = await row.boundingBox();
   if (!box) throw new Error('Inbox row did not render');
   const x = Math.max(box.x + 30, Math.min(box.x + box.width - 30, 230));
@@ -452,12 +455,10 @@ test('cold Inbox swipes and popovers retain actions without opening or stopping 
     });
     expect(await page.locator('.inbox-row--swiped').count()).toBe(1);
     expect(
-      await page
-        .locator('.inbox-row--swiped')
-        .getByRole('button', {
-          name: /\bPlan the next release\b/,
-        })
-        .count(),
+      await chatRow(
+        page.locator('.inbox-row--swiped'),
+        /\bPlan the next release\b/,
+      ).count(),
     ).toBe(1);
     await page.getByRole('button', { name: 'Search chats' }).focus();
     await expect

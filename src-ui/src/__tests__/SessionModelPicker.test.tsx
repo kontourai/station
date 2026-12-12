@@ -656,7 +656,7 @@ describe('SessionModelPicker', () => {
     const picker = screen.getByRole('dialog', {
       name: 'Agent & model',
     });
-    const close = screen.getByRole('button', { name: 'Close model picker' });
+    const close = screen.getByRole('button', { name: 'Done' });
     const search = screen.getByPlaceholderText('Search all models…');
     const focusable = Array.from(
       picker.querySelectorAll<HTMLElement>(
