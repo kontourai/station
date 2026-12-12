@@ -104,7 +104,13 @@
 
     "src-ui/src/components/people/InviteFlow.tsx",
 
-    "src-ui/src/components/people/projectRoles.ts"
+    "src-ui/src/components/people/projectRoles.ts",
+
+    "src-ui/src/views/station/DeviceName.tsx",
+
+    "src-ui/src/views/station/StationDevices.tsx",
+
+    "packages/connect/src/core/deviceAccessLevels.ts"
   ],
 
   "checks": [

@@ -109,6 +109,10 @@ human approval, a provider charge or a physical device.
 | `c8450d0676` | 126 tests in 8 files | Station groups, account tokens, layout ownership and routes, Room agent dispatch, context and publication, scheduled work |
 | `34bc89131e` | 101 tests in 3 files | [Station Devices](../../src-ui/src/views/station/__tests__/StationDevices.test.tsx), Connect scope editor and Device activity. Checked account names, saved grants, extra permissions and personal Device labels. |
 
+At `443b03bb01`, the same 28 files passed together in one focused run
+(644 tests). The [guest journey](multiplayer-validation.md#local-observations-on-december-11-2026)
+also passed separately after the invitation and Device identity refactor.
+
 For release review, run the [browser checks](multiplayer-validation.md#run-the-local-checks)
 and repeat the focused suites for every changed boundary. Start with the
 [membership tests](../../src-server/services/projects/__tests__/project-membership-store.test.ts),
