@@ -135,7 +135,9 @@ function mount() {
 }
 
 function host(
-  routes: Partial<Record<'queue' | 'decision', () => Response>>,
+  routes: Partial<
+    Record<'queue' | 'decision' | 'proposals' | 'recall', () => Response>
+  >,
   capabilities: Record<string, boolean> = { privateMemoryReview: true },
 ) {
   const calls: { url: string; method: string; body?: unknown }[] = [];
@@ -150,6 +152,9 @@ function host(
       });
       if (url.includes('/.well-known/station/v1'))
         return reply(handshake(capabilities));
+      if (url.endsWith('/proposals') && routes.proposals)
+        return routes.proposals();
+      if (url.includes('/recall?') && routes.recall) return routes.recall();
       if (url.endsWith('/queue') && routes.queue) return routes.queue();
       if (url.endsWith('/open'))
         return reply({ success: true, data: { itemId: 'x' } });
@@ -198,7 +203,7 @@ test('shows the conflict with both pieces of evidence and records a decision wit
   await waitFor(() =>
     expect(calls.some((call) => call.url.endsWith('/open'))).toBe(true),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Remember the new one' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Use new' }));
   expect(
     await screen.findByText(/Saved as a note\. Decide this directly/),
   ).toBeTruthy();
@@ -286,4 +291,90 @@ test('a correction is sent as the value the person typed, from the overflow menu
     outcome: 'correct',
     correctedValue: 'MariaDB',
   });
+});
+
+test('the first memory can be retried without creating a second draft or deciding it', async () => {
+  let submitted = false;
+  let attempts = 0;
+  const calls = host({
+    queue: () =>
+      submitted
+        ? reply({ success: true, data: QUEUE })
+        : reply({ success: false }, 404),
+    proposals: () => {
+      if (++attempts === 1) return reply({ success: false }, 503);
+      submitted = true;
+      return reply({ success: true, data: { id: 'proposal' } }, 201);
+    },
+  });
+  mount();
+  await screen.findByText('Nothing saved yet');
+  fireEvent.click(screen.getByRole('button', { name: 'Add memory' }));
+  fireEvent.change(await screen.findByLabelText('Topic'), {
+    target: { value: 'Tone' },
+  });
+  fireEvent.change(screen.getByLabelText('What should Station remember?'), {
+    target: { value: ' Be concise. ' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Send for review' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+  await screen.findByRole('button', { name: 'Review' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  const writes = calls.filter((call) => call.method === 'POST');
+  expect(writes).toHaveLength(2);
+  expect(writes[0]?.body).toEqual({
+    requestKey: expect.any(String),
+    draft: { topic: 'Tone', value: 'Be concise.' },
+  });
+  expect(writes[1]?.body).toEqual(writes[0]?.body);
+});
+
+test('correcting a search result binds it to the current claim and a change of owner discards unsent words', async () => {
+  const calls = host({
+    queue: () =>
+      reply({ success: true, data: { items: [], recallableWithoutReview: 0 } }),
+    recall: () =>
+      reply({
+        success: true,
+        data: {
+          entries: [
+            {
+              ...view('old', 'Postgres', 'We use Postgres.'),
+              canCorrect: true,
+              review: { label: 'confirmed' },
+              replaces: [],
+              replacedBy: [],
+              conflictsWith: [],
+            },
+          ],
+          notes: [],
+        },
+      }),
+    proposals: () => reply({ success: true, data: { id: 'proposal' } }, 201),
+  });
+  const panel = mount();
+  fireEvent.click(await screen.findByRole('button', { name: 'Search' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Correct' }));
+  const editor = await screen.findByLabelText('What’s changed?');
+  expect((editor as HTMLTextAreaElement).value).toBe('Postgres');
+  fireEvent.change(editor, { target: { value: 'MariaDB' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send for review' }));
+  await screen.findByText('Ready for review.');
+  expect(calls.find((call) => call.url.endsWith('/proposals'))?.body).toEqual({
+    requestKey: expect.any(String),
+    draft: { replaces: 'old', value: 'MariaDB' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Add memory' }));
+  fireEvent.change(await screen.findByLabelText('Topic'), {
+    target: { value: 'Private topic' },
+  });
+  state.authorityKey = 'another';
+  panel.rerender(
+    <QueryClientProvider client={clients[0]!}>
+      <MemoryReview />
+    </QueryClientProvider>,
+  );
+  expect(screen.queryByDisplayValue('Private topic')).toBeNull();
+  expect(screen.queryByText('Postgres')).toBeNull();
+  expect(screen.queryByRole('dialog')).toBeNull();
 });
