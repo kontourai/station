@@ -1,0 +1,7 @@
+{
+  "revision": "b0bf5215bf2b04996cef0a3f0ec6ce037fd45908",
+
+  "notes": [
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"The focused Browser fixture now models the live page keyboard handler consuming forwarded events. It checks that the provider captures Close tab before the handler can forward it and that regular Browser tab closure reaches the selected tab mutation.","inputs":["src-ui/src/__tests__/useChatDockKeyboardShortcuts.imported.test.tsx"]}
+  ]
+}
