@@ -4,7 +4,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { IconButton } from '../../components/IconButton';
 import { CloseGlyph, PlusGlyph } from '../../components/icons/Glyph';
-import { useOptionalKeyboardShortcuts } from '../../contexts/KeyboardShortcutsContext';
+import {
+  type KeyboardShortcut,
+  useOptionalKeyboardShortcuts,
+} from '../../contexts/KeyboardShortcutsContext';
 import { nextTabIndex } from '../../utils/tab-navigation';
 import {
   type BrowserPaneApi,
@@ -104,7 +107,7 @@ export function BrowserTabs({
     },
     onError: (error) => setNotice(describeBrowserFailure(error)),
   });
-  const actions = useRef<Record<string, () => void | boolean>>({});
+  const actions = useRef<Record<string, KeyboardShortcut['handler']>>({});
   actions.current = {
     newTab: () => {
       if (!readOnly && ids.length < BROWSER_PANE_TAB_LIMIT && !create.isPending)

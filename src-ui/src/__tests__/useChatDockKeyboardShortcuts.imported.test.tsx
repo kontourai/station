@@ -16,12 +16,11 @@ import {
   setShortcutContext,
   useShortcutRegistry,
 } from '../contexts/KeyboardShortcutsContext';
-import { useKeyboardShortcut } from '../hooks/useKeyboardShortcut';
 import { useChatDockKeyboardShortcuts } from '../hooks/useChatDockKeyboardShortcuts';
+import { useKeyboardShortcut } from '../hooks/useKeyboardShortcut';
 import { writeShortcutOverrides } from '../settings/shortcutPreferences';
-
-import { browserPaneApi } from '../workspace-panes/browser-pane/browserPaneApi';
 import { BrowserTabs } from '../workspace-panes/browser-pane/BrowserTabs';
+import { browserPaneApi } from '../workspace-panes/browser-pane/browserPaneApi';
 
 const platform = vi.hoisted(() => {
   const original = Object.getOwnPropertyDescriptor(navigator, 'platform');
@@ -212,7 +211,7 @@ test.each(['keydown', 'station:desktop-close-tab'])(
       history: { entries: [], total: 0 },
       activity: { agentDriven: false },
     };
-    const requests = vi.fn((input: URL | RequestInfo, init?: RequestInit) =>
+    const requests = vi.fn((_input: URL | RequestInfo, init?: RequestInit) =>
       Promise.resolve(
         Response.json({
           success: true,
@@ -230,23 +229,23 @@ test.each(['keydown', 'station:desktop-close-tab'])(
       closeChat,
       true,
       <QueryClientProvider client={client}>
-        <div
+        <BrowserTabs
+          apiBase={apiBase}
+          api={browserPaneApi(apiBase, requests)}
+          projectSlug="station"
+          ids={['selected', 'remaining']}
+          selected="selected"
+          onSelect={vi.fn()}
+          onChange={changeTabs}
+          browserFocused
+          experienceEnabled
+        />
+        <textarea
+          aria-label="Browser page"
+          data-live-surface-keyboard=""
           onFocus={() => setShortcutContext('browserFocused', true)}
           onBlur={() => setShortcutContext('browserFocused', false)}
-        >
-          <BrowserTabs
-            apiBase={apiBase}
-            api={browserPaneApi(apiBase, requests)}
-            projectSlug="station"
-            ids={['selected', 'remaining']}
-            selected="selected"
-            onSelect={vi.fn()}
-            onChange={changeTabs}
-            browserFocused
-            experienceEnabled
-          />
-          <textarea aria-label="Browser page" data-live-surface-keyboard="" />
-        </div>
+        />
       </QueryClientProvider>,
     );
     const page = screen.getByRole('textbox', { name: 'Browser page' });
