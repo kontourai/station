@@ -51,6 +51,14 @@ export function TurnWork({
 }) {
   const [view, setView] = useState<View>('Turns');
   const [failed, setFailed] = useState(false);
+  const loadEarlier = async () => {
+    setFailed(false);
+    try {
+      await work.loadEarlier?.();
+    } catch {
+      setFailed(true);
+    }
+  };
   const sheet = useContext(ApprovalSheetContext);
   const turns = workTurns(landmarks, work.rows);
   const first = work.ready ? newDestination(work, turns) : undefined;
@@ -107,7 +115,15 @@ export function TurnWork({
         ))}
       </fieldset>
       {work.ready &&
-        (first === 'missing' || (view !== 'Turns' && work.partial)) && (
+        (first === 'missing' || (view !== 'Turns' && work.partial)) &&
+        (failed && work.loadEarlier ? (
+          <ErrorState
+            variant="compact"
+            title="Couldn't load earlier messages"
+            onRetry={loadEarlier}
+            retrying={work.loading}
+          />
+        ) : (
           <div className="turn-work__scope">
             <span>
               {first === 'missing'
@@ -119,23 +135,13 @@ export function TurnWork({
                 variant="secondary"
                 size="sm"
                 disabled={work.loading}
-                onClick={async () => {
-                  setFailed(false);
-                  try {
-                    await work.loadEarlier?.();
-                  } catch {
-                    setFailed(true);
-                  }
-                }}
+                onClick={loadEarlier}
               >
                 Load earlier
               </Button>
             )}
           </div>
-        )}
-      {failed && (
-        <ErrorState variant="compact" title="Earlier messages unavailable" />
-      )}
+        ))}
       {view === 'Turns' ? (
         children
       ) : !work.ready ? (
