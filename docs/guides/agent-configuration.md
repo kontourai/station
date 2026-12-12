@@ -106,7 +106,8 @@ their approved browser. This choice applies across that browser's Projects.
 Viewers and Commenters cannot read shared answers or their comments.
 
 As a Contributor, open **Ask agent** and choose a numbered answer. With
-three or more answers, open **Choose an answer**. The newest appears first,
+three or more answers, use **Latest** to jump to the newest or choose from
+the **Answer history** list. The newest appears first,
 with the requester and Agent. New answers leave your selection and draft in
 place. To send a draft attached to a different answer, return to that answer
 or choose **Detach answer** to start a new conversation.

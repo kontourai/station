@@ -1267,8 +1267,9 @@ test('an arriving third answer keeps the selected discussion and asks before dis
     'Answer 2 · You · editor',
     'Answer 1 · Teammate · editor',
   ]);
-  history.focus();
-  chooseAnswer(3);
+  const jump = await button('Latest answer · 3');
+  jump.focus();
+  fireEvent.click(jump);
   const dialog = await screen.findByRole('dialog', { name: 'Unsaved Changes' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
   expect(
@@ -1276,9 +1277,12 @@ test('an arriving third answer keeps the selected discussion and asks before dis
   ).toContain('Answer 1');
   expect(note).toHaveProperty('value', 'For the original only');
   expect(result.calls.some((path) => path.endsWith('/latest'))).toBe(false);
-  chooseAnswer(3);
+  fireEvent.click(jump);
   fireEvent.click(await button('Discard'));
   await screen.findByText('Latest answer');
+  expect(
+    screen.queryByRole('button', { name: 'Latest answer · 3' }),
+  ).toBeNull();
   fireEvent.click(await button('Comments'));
   expect(
     screen.getByRole('textbox', { name: 'Comment on this answer' }),

@@ -37,6 +37,8 @@ export function AnswerHistory({
   history: RefObject<HTMLFieldSetElement | null>;
 }) {
   const many = answers.length > 2;
+  const latest = answers.at(-1);
+  const jump = many && latest && latest.key !== selected;
   const focused = useRef(false);
   // A new publication can replace the focused buttons with a picker. Avoid
   // moving focus if someone is writing a comment or an agent request.
@@ -95,10 +97,26 @@ export function AnswerHistory({
         )}
         <span
           aria-live="polite"
-          className={many ? 'guest-agent__count' : 'sr-only'}
+          className={many && !jump ? 'guest-agent__count' : 'sr-only'}
         >
           {answers.length} {answers.length === 1 ? 'answer' : 'answers'}
         </span>
+        {jump && (
+          <Button
+            variant="ghost"
+            tone="link"
+            aria-label={`Latest answer · ${answers.length}`}
+            disabled={disabled}
+            onClick={() => {
+              // Keep a focus target when the shortcut disappears or the
+              // draft confirmation returns to this answer.
+              history.current?.querySelector('select')?.focus();
+              onSelect(latest.key);
+            }}
+          >
+            Latest · {answers.length}
+          </Button>
+        )}
       </fieldset>
       {revision !== undefined && (
         <StatusChip className="guest-agent__revision">

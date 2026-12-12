@@ -84,6 +84,9 @@ fieldset.guest-agent__history,
 .guest-agent__publication > .guest-agent__revision {
   margin-inline-end: auto;
 }
+.guest-agent__history > .button:not([aria-pressed]) {
+  margin-inline-start: auto;
+}
 .guest-agent__history .select {
   flex: 1 1 12rem;
   inline-size: 17rem;
