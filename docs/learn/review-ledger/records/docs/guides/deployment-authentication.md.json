@@ -118,7 +118,9 @@
 
     "src-ui/src/views/project-settings/AccessPanelView.tsx",
 
-    "src-ui/src/views/project-page/ProjectTaskSharingControl.tsx"
+    "src-ui/src/views/project-page/ProjectTaskSharingControl.tsx",
+
+    "src-ui/src/components/people/ProjectRolePicker.tsx"
   ],
 
   "checks": [
