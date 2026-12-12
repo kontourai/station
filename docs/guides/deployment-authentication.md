@@ -862,7 +862,7 @@ The recipient signs in and needs access to that Task, shared answers and
 comments. Station checks the exact publication and focuses the linked thread.
 The link grants no access and opening it sends no message or Agent request.
 
-Choose **Shared Tasks** to go back to this Project, then **Projects**
+Choose **Tasks** to go back to this Project, then **Projects**
 to switch Projects. Select a name to open it. The Task always
 opens on Brief, including when you return from the list. When a Task
 becomes unavailable, Station checks access again. Choose **Browse shared
