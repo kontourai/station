@@ -105,6 +105,9 @@ const PANE: NavigationView = {
 let browser: Awaited<ReturnType<typeof chromium.launch>>;
 
 beforeAll(async () => {
+  // Measure the loaded header. Keep the first transform of its lazy pane
+  // breadcrumb out of the DOM wait, just like the static header imports.
+  await import('../HeaderBreadcrumb');
   browser = await chromium.launch();
 });
 
