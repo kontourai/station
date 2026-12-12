@@ -150,7 +150,7 @@ on the host, from one of their own devices with owner-device standing, or from
 an eligible paired browser signed in with an operator passkey,
 which confirms each enable with the passkey
 ([Turn on Project sharing from a paired browser](operator-passkeys.md#turn-on-project-sharing-from-a-paired-browser)).
-Before sharing is on, an eligible caller sees **Sharing is off** and **Enable Project sharing**.
+Before sharing is on, an eligible caller sees **Sharing is off** and **Enable sharing**.
 Other callers see an explanation without disclosure of the sharing state. The owner
 chooses a role and creates a single-use invitation link. Share the link manually;
 no email is sent. The default link may be accepted by any authenticated person
@@ -698,17 +698,17 @@ separate work discussed in [#483](https://github.com/kontourai/station/issues/48
 ## Invite and manage people from a Project
 
 For feedback on a brief, open **Share** on the Task. If Project sharing
-is off, an authorized operator can choose **Enable Project sharing**.
+is off, an authorized operator can choose **Enable sharing**.
 Complete any passkey review. This makes you the Project owner and leaves
-the Task private. Check the audience and choose **Share Task**. Existing and future human room messages and the shared
-document become visible to authorized Project viewers. Choose **Invite a
-teammate**. Expand the published Tasks to see which one the link opens.
+the Task private. Check the audience and choose **Share Task**. Project
+viewers can now read the shared document and past and future messages from
+people. Choose **Invite**. Expand published Tasks to see which one the link opens.
 Expand current members to check who already belongs to the Project. Select
 a role to see what it permits. **Commenter** allows discussion with a
 participating browser. **Viewer** allows reading. Both roles cover all
 published Tasks, Project Room messages and files shared in those rooms.
 
-**Create invitation** checks the Task list again. If a publication changes,
+**Create link** checks the Task list again. If a publication changes,
 review the new list. If the destination disappears, reopen sharing from the
 Task. This check is a snapshot. The link grants Project membership even if
 someone withdraws that Task after the check. Withdrawing a Task does not
@@ -718,17 +718,17 @@ Choose the link based on who will open the Task.
 
 | Recipient | Action | What the link does |
 | --- | --- | --- |
-| Already has access | **Shared with Project → Copy member link** | Opens this publication after sign-in and browser approval. Creates no invitation and grants no permissions. |
-| Needs access | **Shared with Project → Invite a teammate** | Offers a Project role. Review every published Task before sending. |
+| Already has access | **Shared → Copy link** | Opens this publication after sign-in and browser approval. Creates no invitation and grants no permissions. |
+| Needs access | **Shared → Invite** | Offers a Project role. Review every published Task before sending. |
 | You, returning to your own workspace | **Task actions → Copy personal Task link** | Copies your workspace address. It cannot enroll a guest. |
 
 The member link uses the configured sign-in origin. It is available when
 Station can verify that origin for the published Project. If clipboard
-access fails, select and copy the address in the dialog. **Copy link for
-this computer** uses a loopback address. For a teammate on another computer,
-follow the sign-in address shortcut. If needed, turn on **Project sharing
-setting** in **Feature previews**, then check **Settings → System**. The
-deployment may control this value. Verify that the teammate can reach
+access fails, select and copy the address in the dialog. If you see **This computer only**,
+choose **Feature previews** and turn on **Project sharing setting**.
+When that preview is already on, choose **Sign-in address** to open
+**Settings → System**. The deployment may control this value.
+Verify that the teammate can reach
 the chosen address before sending a fresh link.
 
 For a Project invitation, choose **Invite people** in the Project header or
@@ -745,10 +745,10 @@ can reach before sending a link elsewhere. An address or a generated link is
 not proof of network reachability, TLS setup or public hosting.
 
 Choose the Project role and create the invitation. **Share this invitation**
-shows its actual expiry and **Copy invitation**, with the link available behind
+shows its actual expiry and **Copy link**, with the link available behind
 a disclosure for manual selection. Send it privately. The recipient signs in
 and explicitly accepts, then requests browser access. The Station operator
-uses **Review browser requests** to open Notifications and review the request.
+uses **Browser requests** to open Notifications and review the request.
 Check the account name and select **Use …’s Project access**. Browser
 approval requires an [owner passkey](operator-passkeys.md). Enter the number
 from the guest's screen on the consent page. If the Station has no trusted

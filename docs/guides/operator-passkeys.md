@@ -176,8 +176,8 @@ the Project-sharing enable route, with one passkey confirmation per Project
    even with an operator session. Sign in as operator as above.
 2. Open the Project's **Settings → People and access**. If you are not signed
    in, the section offers **Sign in as operator**. Once you are, it offers
-   **Enable Project sharing**.
-3. Choose **Enable Project sharing**. A separate consent-origin review opens.
+   **Enable sharing**.
+3. Choose **Enable sharing**. A separate consent-origin review opens.
    It names the Project and the **Owner**: the identity this browser acts as.
    Behind Tailscale Serve with WhoIs that is your tailnet identity, so your
    other tailnet devices manage the Project too. A browser with no person

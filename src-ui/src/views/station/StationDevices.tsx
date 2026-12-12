@@ -229,7 +229,6 @@ function AccessEditor({
       ) : null}
       <div className="station-access-editor__actions">
         <Button
-          size="sm"
           variant="danger"
           disabled={busy}
           onClick={onRemove}
@@ -238,7 +237,6 @@ function AccessEditor({
           {PAIRING_LABELS.removeDevice}
         </Button>
         <Button
-          size="sm"
           variant="primary"
           disabled={busy || unchanged}
           onClick={() => onSave(tokens, openedScope)}
@@ -357,8 +355,8 @@ function DeviceEntry({
   const accessText = accessLabel(device, effective ?? device.scope);
   const changeAccess = (
     <Button
-      size="sm"
       variant="ghost"
+      tone="link"
       aria-expanded={editing}
       aria-label={`Change access for ${device.name}`}
       disabled={busy}

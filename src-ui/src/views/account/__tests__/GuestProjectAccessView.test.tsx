@@ -199,12 +199,12 @@ test('an approved admin creates a manual invitation link stamped with the captur
 
   expect((await screen.findAllByText('Guest Admin')).length).toBeGreaterThan(0);
   expect(screen.getByText('can submit changes')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Create invitation' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Create link' }));
   const link = (await screen.findByDisplayValue(
     /\/account\/join#invitation=/,
   )) as HTMLInputElement;
   expect(link.value).toContain('/account/join#invitation=');
-  expect(screen.getByText(/Copy the link to share it/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Copy link' })).toBeTruthy();
   expect(stub.posts).toHaveLength(1);
   expect(stub.posts[0].body).toMatchObject({ expectedActor: admin.id });
 });
@@ -227,7 +227,7 @@ test('a read-only admin device inspects but cannot submit, with the operator-app
     ),
   ).toBeTruthy();
   const create = screen.getByRole('button', {
-    name: 'Create invitation',
+    name: 'Create link',
   }) as HTMLButtonElement;
   expect(create.disabled).toBe(true);
   expect(stub.posts).toHaveLength(0);
@@ -244,9 +244,7 @@ test('a non-admin never sees the enable-sharing action after a 403', async () =>
   const { onAccessLost } = mount();
 
   expect(await screen.findByText(/limited to Project admins/)).toBeTruthy();
-  expect(
-    screen.queryByRole('button', { name: 'Enable Project sharing' }),
-  ).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Enable sharing' })).toBeNull();
   expect(onAccessLost).not.toHaveBeenCalled();
 });
 
@@ -486,9 +484,7 @@ test('switching accounts clears the one-time invitation link', async () => {
       />
     </QueryClientProvider>,
   );
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Create invitation' }),
-  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Create link' }));
   await screen.findByDisplayValue(/\/account\/join#invitation=/);
   rerender(
     <QueryClientProvider client={client}>

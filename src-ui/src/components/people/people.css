@@ -167,6 +167,7 @@
 /* The Project invitation form (`InviteFlow`). */
 .invite-flow {
   display: grid;
+  min-inline-size: 0;
   gap: var(--k-space-3);
 }
 
@@ -193,20 +194,25 @@
   gap: var(--k-space-2);
 }
 
+.invite-flow__heading h3 {
+  margin: 0;
+}
 .invite-flow__help {
   min-width: 44px;
   min-height: 44px;
   color: var(--k-text-muted);
 }
 
-.invite-flow > .button {
-  justify-self: start;
+.invite-flow > .button,
+.invitation-link > .button {
+  justify-self: end;
   width: fit-content;
   min-height: 44px;
 }
 
 .invite-flow__address {
   display: grid;
+  min-inline-size: 0;
   gap: var(--k-space-1);
   padding: var(--k-space-3);
   border: var(--k-border-thin) solid var(--k-line);
@@ -215,6 +221,7 @@
 
 .invite-flow__address code {
   overflow-wrap: anywhere;
+  color: var(--k-text);
 }
 
 .invite-flow__address p,
@@ -238,14 +245,14 @@
   margin: 0;
 }
 
-.invitation-link > .button {
-  justify-self: start;
+.invitation-link summary {
   min-height: 44px;
+  line-height: 44px;
+  cursor: pointer;
 }
 
-.invitation-link label {
-  display: grid;
-  gap: var(--k-space-1);
+.invitation-link strong {
+  color: var(--k-text);
 }
 
 .invitation-link input {
