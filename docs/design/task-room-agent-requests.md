@@ -512,7 +512,11 @@ provider, complete invited/public and native acceptance remain unverified.
 Authorized history resolves human labels from the durable pairing registry and
 Agent names and run identities from the Agent/Session owners. Shared guest history
 keeps the pre-room anonymized Participant labels and excludes standalone status
-and thread-reply fragments. Publication side-effect failures are logged and do
+and thread-reply fragments. A returning guest can withdraw a waiting
+shared request from **Ask agent** without restoring its prompt. Shared
+answers are available through the checked publication reader. Losing
+execute access removes them from the member view, including room history.
+Publication side-effect failures are logged and do
 not turn an acknowledged dispatch or saved status into a client error. An answer
 that cannot be published retains a blocked room line with Open full run. These
 are local implementation contracts; rendered, live-provider and hosted evidence
