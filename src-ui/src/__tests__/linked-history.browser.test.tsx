@@ -96,16 +96,28 @@ test('History offers a scoped read-only link and withdraws visible and cached ch
           reads++;
           return route.fulfill({
             json: url.searchParams.has('conversation')
-              ? {
-                  messages: [
-                    { role: 'user', text: 'What changed?' },
-                    {
-                      role: 'assistant',
-                      text: 'Only the build configuration changed.',
-                    },
-                  ],
-                  truncated: false,
-                }
+              ? url.searchParams.get('session') === '0'
+                ? {
+                    messages: [
+                      {
+                        role: 'user',
+                        text: 'What was in the previous release?',
+                      },
+                    ],
+                    next: 1,
+                    truncated: false,
+                  }
+                : {
+                    previous: 0,
+                    messages: [
+                      { role: 'user', text: 'What changed?' },
+                      {
+                        role: 'assistant',
+                        text: 'Only the build configuration changed.',
+                      },
+                    ],
+                    truncated: false,
+                  }
               : {
                   conversations: [
                     {
@@ -169,6 +181,28 @@ test('History offers a scoped read-only link and withdraws visible and cached ch
         });
       }
     }
+    await button('Release notes').click();
+    await expectBrowser(dialog).toContainText(
+      'Only the build configuration changed.',
+    );
+    await expectBrowser(
+      dialog.getByRole('heading', { name: 'Release notes' }),
+    ).toBeVisible();
+    await button('Earlier messages').click();
+    await expectBrowser(dialog).toContainText(
+      'What was in the previous release?',
+    );
+    await expectBrowser(dialog).not.toContainText(
+      'Only the build configuration changed.',
+    );
+    await button('Later messages').click();
+    await expectBrowser(dialog).toContainText(
+      'Only the build configuration changed.',
+    );
+    await button('All linked chats').click();
+    await expectBrowser(dialog).not.toContainText(
+      'Only the build configuration changed.',
+    );
     await button('Release notes').click();
     await expectBrowser(dialog).toContainText(
       'Only the build configuration changed.',

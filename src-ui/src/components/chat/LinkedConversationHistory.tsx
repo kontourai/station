@@ -143,7 +143,7 @@ type HistoryProps = { scope: Scope; revision: string };
 
 function HistoryPage({ scope, revision }: HistoryProps) {
   const [pages, setPages] = useState<string[]>([]);
-  const [selected, select] = useState<string>();
+  const [selectedId, select] = useState<string>();
   const page = useLinkedConversationPage(scope, revision, pages.at(-1));
   if (page.isError)
     return (
@@ -164,12 +164,16 @@ function HistoryPage({ scope, revision }: HistoryProps) {
   if (!page.data || !page.isFetchedAfterMount)
     return <SkeletonList label="Loading conversations" />;
   const { conversations, next } = page.data;
+  const selected = conversations.find((item) => item.id === selectedId);
+  const chatTitle = (item: (typeof conversations)[number]) =>
+    item.title || 'Untitled conversation';
   if (selected)
     return (
       <HistoryText
         scope={scope}
         revision={revision}
-        id={selected}
+        id={selected.id}
+        title={chatTitle(selected)}
         back={() => select(undefined)}
       />
     );
@@ -188,7 +192,7 @@ function HistoryPage({ scope, revision }: HistoryProps) {
           {conversations.map((item) => (
             <PageRow
               key={item.id}
-              label={item.title || 'Untitled conversation'}
+              label={chatTitle(item)}
               description={new Date(item.updatedAt).toLocaleString()}
               onSelect={() => select(item.id)}
             />
@@ -222,14 +226,20 @@ function HistoryText({
   scope,
   revision,
   id,
+  title,
   back,
-}: HistoryProps & { id: string; back: () => void }) {
+}: HistoryProps & { id: string; title: string; back: () => void }) {
   const [session, setSession] = useState<number>();
   const text = useLinkedConversationText(scope, revision, id, session);
   const data = text.data;
   return (
     <>
-      <Button onClick={back}>All linked chats</Button>
+      <header className="content-stack">
+        <Button variant="ghost" onClick={back}>
+          All linked chats
+        </Button>
+        <h4>{title}</h4>
+      </header>
       {text.isError ? (
         <ErrorState
           title="Couldn't open this chat"
