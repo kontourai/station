@@ -83,7 +83,7 @@ export function InvitationScope({
   if (!tasks.data) return failure;
 
   const reviewed = tasks.data;
-  async function confirm() {
+  async function recheckPublications() {
     if (tasks.isError || tasks.isFetching) return false;
     const result = await tasks
       .refetch({ throwOnError: true })
@@ -152,7 +152,10 @@ export function InvitationScope({
           </details>
         </div>
       )}
-      {children({ blocked: tasks.isFetching || tasks.isError, confirm })}
+      {children({
+        blocked: tasks.isFetching || tasks.isError,
+        confirm: recheckPublications,
+      })}
     </>
   );
 }
