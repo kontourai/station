@@ -46,46 +46,36 @@ export type LiveStatusGlyphKind =
 
 export type LiveStatusTone = 'active' | 'attention' | 'broken' | 'neutral';
 
+const ICONS = {
+  'needs-you': NeedsYouGlyph,
+  archived: ArchiveGlyph,
+  canceled: CanceledGlyph,
+  reconnecting: RefreshGlyph,
+  attention: WarningGlyph,
+  'cut-off': WarningGlyph,
+  done: CheckGlyph,
+  failed: CloseGlyph,
+};
+
 export function LiveStatusGlyph({
   kind,
   animate = true,
-  className,
+  className = '',
 }: {
   kind: LiveStatusGlyphKind;
-  /** False draws the resting frame: a row that is not current does not orbit. */
   animate?: boolean;
   className?: string;
 }) {
+  const Icon = kind === 'working' || kind === 'idle' ? undefined : ICONS[kind];
   return (
     <span
-      className={
-        className ? `live-status-glyph ${className}` : 'live-status-glyph'
-      }
+      className={`live-status-glyph ${className}`}
       data-kind={kind}
-      data-animate={animate ? 'true' : 'false'}
+      data-animate={animate}
       aria-hidden="true"
     >
-      {kind === 'working' && (
-        <>
-          <span className="live-status-glyph__ring" />
-          <span className="live-status-glyph__orbit" />
-        </>
-      )}
-      {kind === 'reconnecting' && (
-        <span className="live-status-glyph__turn">
-          <RefreshGlyph />
-        </span>
-      )}
-      {kind === 'needs-you' && <NeedsYouGlyph />}
-      {kind === 'archived' && <ArchiveGlyph />}
-      {kind === 'canceled' && <CanceledGlyph />}
-      {(kind === 'attention' || kind === 'cut-off') && <WarningGlyph />}
-      {kind === 'done' && (
-        <span className="live-status-glyph__settle">
-          <CheckGlyph />
-        </span>
-      )}
-      {kind === 'failed' && <CloseGlyph />}
+      {Icon && <Icon />}
+      {kind === 'working' && <span className="live-status-glyph__orbit" />}
       {kind === 'idle' && <span className="live-status-glyph__dot" />}
     </span>
   );
