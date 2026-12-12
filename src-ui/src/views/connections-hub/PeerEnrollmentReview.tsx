@@ -36,7 +36,7 @@ function NativeReview({ review, disabled, onReviewed }: Props) {
         disabled={disabled || busy || !broker}
         onClick={open}
       >
-        {busy ? 'Waiting for review…' : 'Review on this computer'}
+        {busy ? 'Waiting for review…' : 'Review in the desktop app'}
       </Button>
       {failed && (
         <ErrorState

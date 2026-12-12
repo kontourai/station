@@ -435,7 +435,7 @@ already saved, review it in **Other Stations**. Starting setup again keeps
 the saved connection, even if another request finishes during approval.
 Check the receiving Station and revoke any unused grant before trying again.
 
-With the preview, choose **Review on this computer** or **Review in a new tab**.
+With the preview, choose **Review in the desktop app** or **Review in a new tab**.
 Check the sending Station, the receiving Station and its address. Choose
 **Request task access** and return to setup. Only then does the sender ask the
 receiver. After a reload or a Station switch, use the same sign-in and

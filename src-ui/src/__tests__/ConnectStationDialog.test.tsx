@@ -1041,7 +1041,7 @@ describe('Connect Station grant composition', () => {
         await waitFor(() => expect(request).toHaveProperty('disabled', false));
         fireEvent.click(request);
         const open = await screen.findByRole('button', {
-          name: reviewUrl ? 'Review in a new tab' : 'Review on this computer',
+          name: reviewUrl ? 'Review in a new tab' : 'Review in the desktop app',
         });
         expect(
           screen.queryByRole('button', { name: 'Check approval' }),
@@ -1104,7 +1104,7 @@ describe('Connect Station grant composition', () => {
       } else {
         fireEvent.click(
           await screen.findByRole('button', {
-            name: 'Review on this computer',
+            name: 'Review in the desktop app',
           }),
         );
         await screen.findByText('Couldn’t open the review');
