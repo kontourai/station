@@ -1322,8 +1322,9 @@ paths. A Git-detected rename carries the file ceiling over. When a recorded
 function disappears from its original scope, a unique same-scope match above
 700 lines can inherit its ceiling. A newly added file can use its largest
 transferred function ceiling if that exceeds 1,000 lines. The whole file,
-including imports and other code, must fit within that ceiling. Run the
-update command to record the new paths and measured sizes.
+including imports and other code, must fit within that ceiling. The source
+file gives up the transferred lines, down to the 1,000-line default. Run
+the update command to record the new paths and measured sizes.
 
 The owner enables enforcement in a follow-up PR when the queue is ready.
 Merge current `origin/main`, run the update command while still in advisory

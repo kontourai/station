@@ -234,9 +234,10 @@ function reconcileCeilings(
   const ceilings = new Map(Object.entries(recorded));
   const missing = [];
   function transfer(from, to) {
-    if (!targets.has(to) || ceilings.has(to)) return;
+    if (!targets.has(to) || ceilings.has(to)) return false;
     ceilings.set(to, ceilings.get(from));
     ceilings.delete(from);
+    return true;
   }
   for (const key of Object.keys(recorded)) {
     if (measured.has(key)) continue;
@@ -260,8 +261,7 @@ function reconcileCeilings(
       if (keys.length !== 1 || destinations?.length !== 1) continue;
       const [from] = keys;
       const [to] = destinations;
-      moves.set(to, ceilings.get(from));
-      transfer(from, to);
+      if (transfer(from, to)) moves.set(to, from);
     }
   }
   return ceilings;
@@ -286,10 +286,21 @@ function reconcileSnapshot(recorded, measured, targets, renames, added) {
   );
   // A new file may inherit its largest moved function's ceiling. Taking the
   // maximum keeps nested functions from granting the same lines twice.
-  for (const [key, limit] of moves) {
+  const grants = new Map();
+  for (const [key, from] of moves) {
     const path = functionFile(key);
     if (!added.has(path) || Object.hasOwn(recorded.files, path)) continue;
-    if (limit > (files.get(path) ?? LIMITS.files)) files.set(path, limit);
+    const limit = functions.get(key);
+    if (limit > (grants.get(path)?.limit ?? LIMITS.files))
+      grants.set(path, { limit, source: functionFile(from) });
+  }
+  // Transferring a ceiling must not let the original file refill those lines.
+  for (const [path, { limit, source }] of grants) {
+    files.set(path, limit);
+    const original = renames.get(source) ?? source;
+    const remaining = (files.get(original) ?? LIMITS.files) - limit;
+    if (remaining > LIMITS.files) files.set(original, remaining);
+    else files.delete(original);
   }
   return { files, functions };
 }
@@ -331,7 +342,9 @@ function main(args) {
     readBaseBaseline(mainRef)?.enforced
   )
     throw new Error(
-      'Merge origin/main to apply its enforced source size baseline.',
+      ref
+        ? 'Merge origin/main to apply its enforced source size baseline.'
+        : 'Fetch enough history to resolve the merge base with origin/main before checking its enforced source size baseline.',
     );
   const enforced = baseline.enforced || Boolean(base?.enforced);
   const head = resolveRef('HEAD');

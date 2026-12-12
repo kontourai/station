@@ -242,6 +242,16 @@ describe('source size ratchet', () => {
     expect(result.stderr).toContain(uiPath);
   });
 
+  it('asks for history when enforced main has no reachable common ancestor', () => {
+    const f = fixture({ files: {}, functions: {} });
+    f.git(['checkout', '--orphan', 'unrelated']);
+    f.commit('Start unrelated history');
+    const result = f.run();
+    expect(result.status, result.stderr).toBe(1);
+    expect(result.stderr).toContain('Fetch enough history');
+    expect(result.stderr).not.toContain('Merge origin/main');
+  });
+
   it('keeps a route callback ceiling when an earlier route is added', () => {
     const key = `${serverPath} > app.get("/existing") callback 2`;
     const f = fixture({ files: {}, functions: { [key]: 701 } });
@@ -379,6 +389,16 @@ describe('source size ratchet', () => {
     expect(f.readBaseline()).toBe(f.original);
 
     f.write(extracted, pane(1099, 1100));
+    f.write(uiPath, retained.repeat(12));
+    for (const args of [[], ['--update']]) {
+      const refill = f.run(...args);
+      expect(refill.status, refill.stderr).toBe(1);
+      expect(refill.stderr).toContain(
+        `${uiPath} — default limit 1000 lines, current 1200 lines`,
+      );
+      expect(f.readBaseline()).toBe(f.original);
+    }
+    f.write(uiPath, retained);
     const updated = f.run('--update');
     expect(updated.status, updated.stderr).toBe(0);
     expect(JSON.parse(f.readBaseline())).toEqual({
@@ -397,6 +417,45 @@ describe('source size ratchet', () => {
     expect(rejected.status, rejected.stderr).toBe(1);
     expect(rejected.stderr).toContain(
       `Baseline ${extracted} — recorded limit 1100 lines, proposed ceiling 1101 lines`,
+    );
+  });
+
+  it('deducts a transfer from a large source and checks the proposed split', () => {
+    const extracted = 'src-ui/src/ExtractedPane.tsx';
+    const f = fixture({
+      files: { [uiPath]: 2500 },
+      functions: { [paneKey]: 1100 },
+    });
+    f.write(uiPath, pane(1100, 2500));
+    f.commit('Track source before extracting Pane');
+    f.git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+    f.write(extracted, pane(1100, 1100));
+    f.write(uiPath, '// retained\n'.repeat(1401));
+    const growth = f.run();
+    expect(growth.status, growth.stderr).toBe(1);
+    expect(growth.stderr).toContain(
+      `${uiPath} — recorded limit 1400 lines, current 1401 lines`,
+    );
+    f.write(uiPath, '// retained\n'.repeat(1400));
+    const update = f.run('--update');
+    expect(update.status, update.stderr).toBe(0);
+    const snapshot = JSON.parse(f.readBaseline());
+    const valid = f.run();
+    expect(valid.status, valid.stderr).toBe(0);
+    snapshot.files[uiPath]++;
+    f.write(baselinePath, JSON.stringify(snapshot));
+    const raised = f.run();
+    expect(raised.status, raised.stderr).toBe(1);
+    expect(raised.stderr).toContain(
+      `Baseline ${uiPath} — recorded limit 1400 lines, proposed ceiling 1401 lines`,
+    );
+    delete snapshot.functions[`${extracted} > Pane`];
+    snapshot.files[uiPath]--;
+    f.write(baselinePath, JSON.stringify(snapshot));
+    const missing = f.run();
+    expect(missing.status, missing.stderr).toBe(1);
+    expect(missing.stderr).toContain(
+      `Baseline ${extracted} — default limit 1000 lines, proposed ceiling 1100 lines`,
     );
   });
 
