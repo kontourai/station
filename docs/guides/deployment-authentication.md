@@ -773,17 +773,30 @@ After acceptance, this entry requests an immutable account-bound Device and
 opens the accepted Project from the signed-in account’s current catalogue. A
 Task invitation carries its publication ID through local sign-in and browser
 approval. The recipient sees the brief first and can reply there or in Chat.
-A new browser starts with read access. If the Task says **Read-only**, the
-Project manager checks that the role permits discussion. The Station operator
-checks the browser separately. Under **Devices with
-access**, match the approved account and browser, choose **Change access**,
-select **Participate in shared Projects** and save. This setting applies to
-every shared Project on that browser. Each Project role still limits what the
-person can do. Reopen **Change access** to confirm the saved choice.
-The recipient chooses **Check reply access**. **Still read-only** means replies remain
-unavailable. If Station couldn't check, choose **Retry reply access**.
+A new browser starts with read access. If the Task says **Read-only**,
+check the role beside it.
+
+| What you see | Who can help |
+| --- | --- |
+| Viewer | Ask a Project admin for Commenter if you need to reply. |
+| Commenter or higher | Ask the Station operator to check this browser’s access. |
+| No role shown | Check both the Project role and browser permission. Station couldn’t verify the role. |
+
+Under **Devices with access**, the operator matches the approved account
+and browser, chooses **Change access**, selects **Participate in shared
+Projects** and saves. This setting applies to every shared Project on
+that browser. Each Project role still limits what the person can do.
+Reopen **Change access** to confirm the saved choice.
+
+Choose **Check reply access** after a change. The role comes from
+**My access**. Only the current Task room can enable replies.
+**Still read-only** means replies remain unavailable. If Station couldn't
+check, choose **Retry reply access**.
+
 Bookmarking the open Task preserves its destination. Reopening checks the
-current Project and exact publication again.
+current Project and exact publication again. Station watches for withdrawal
+in both Brief and Chat while connected. If access changes, ask the sender
+which link to use.
 It rechecks the exact signed-in principal around each read, removes stale query
 authority when the Station or account changes, and returns to Device approval
 when that grant is revoked. It never mounts the personal Station provider tree

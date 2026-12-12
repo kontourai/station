@@ -18,23 +18,30 @@ a read-only Task. The operator finds the browser by its approved account,
 checks its current grant and chooses **Participate in shared Projects**.
 The test saves each theme through Appearance and reopens Devices at 390 and
 1440 pixels. The list and editor must agree on the saved grant each time.
-The guest checks again and both browsers exchange messages.
-The guest keeps an unsent draft through an incoming reply and reopens the Task
-after reload. The test shows the guest's Chat and editable reply field, then
-uses **Revoke sharing** in the operator's Task. The open Chat must show the
-access change and remove the conversation and reply field before navigation.
-Reopening the bookmarked publication in the same browser must show the same
-recovery state. History requests return 404. The other published Task stays
-in the guest's list. Membership
-revocation is a separate operation. The same account and Device remain active.
 
-Run the [multiplayer checks](../plans/multiplayer-validation.md#run-the-local-checks)
-to reproduce this one-host journey. The fixture uses the operator API for
-Project and Task creation, enabling Project sharing, publishing the second
-Task, checking Device identity
-and removing membership. First-time participants still need to try the
-journey themselves. Active Chat has a live history stream. An idle Brief,
-an offline phone and a suspended browser need separate observations.
+A third browser accepts a Viewer invitation to the same publication with
+a different account. Both browsers get participation permission. A Viewer
+must see who can change their role, have no reply field and receive
+`404 Room not found` for a well-formed write to the visible Task.
+The Commenter sends a reply and keeps an unsent draft through the
+operator's response. The Viewer must see both messages.
+
+| When the operator chooses **Revoke sharing** | What must disappear before navigation |
+| --- | --- |
+| Commenter reading Chat | Visible messages and the editable reply field |
+| Viewer reading Brief | Visible brief text |
+
+Both browsers reopen their saved links and see the recovery state. History
+requests from the Commenter return 404. The other published Task stays in
+the list. Removing the Commenter from the Project separately leaves the
+account and approved Device active.
+
+Run the [multiplayer checks](../plans/multiplayer-validation.md#run-the-local-checks).
+The fixture uses the operator API to create the Project and Tasks, enable
+sharing, publish the second Task, invite the Viewer, change the Viewer’s
+browser permission, check Device identity and remove membership.
+The guest accounts and browser approvals are real. Automation leaves
+first-time human use, offline clients and suspended browsers unverified.
 
 The recipient sees the Project name, Task title and brief before the reply box.
 The following captures show the November 17 layout.

@@ -169,65 +169,69 @@ const discoveredRoom = (messageWrite: boolean, projectId = 'project-a') =>
     },
   });
 
-test('a Viewer can recheck a role change but only a fresh room grant reveals the composer', async () => {
-  let role = 'viewer';
-  let writable = false;
-  const accessReads: string[] = [];
-  vi.stubGlobal('fetch', async (input: string) => {
-    const path = new URL(input).pathname;
-    if (path === '/api/account-auth/session') return account();
-    if (path.endsWith('/shared-work'))
-      return success([summary('project-a', 'alpha', 'Shared planning')]);
-    if (path.endsWith('/history')) return success(history('Visible message'));
-    if (path.endsWith('/document')) return success({ kind: 'unavailable' });
-    if (path === `/api/tasks/${taskId}/room`) return discoveredRoom(writable);
-    if (path === '/api/tool-library/access') {
-      accessReads.push(role);
-      return Response.json({
-        success: true,
-        principalId: principalA,
-        data: {
+test.each(['project-a', 'alpha'])(
+  'a Viewer in room %s can recheck a role change but only a fresh room grant reveals the composer',
+  async (roomProjectKey) => {
+    let role = 'viewer';
+    let writable = false;
+    const accessReads: string[] = [];
+    vi.stubGlobal('fetch', async (input: string) => {
+      const path = new URL(input).pathname;
+      if (path === '/api/account-auth/session') return account();
+      if (path.endsWith('/shared-work'))
+        return success([summary('project-a', 'alpha', 'Shared planning')]);
+      if (path.endsWith('/history')) return success(history('Visible message'));
+      if (path.endsWith('/document')) return success({ kind: 'unavailable' });
+      if (path === `/api/tasks/${taskId}/room`)
+        return discoveredRoom(writable, roomProjectKey);
+      if (path === '/api/tool-library/access') {
+        accessReads.push(role);
+        return Response.json({
+          success: true,
           principalId: principalA,
-          station: { operator: false },
-          projects: [
-            { id: 'project-b', slug: 'alpha', role: 'owner' },
-            { id: 'project-a', slug: 'old', role: 'admin' },
-            { id: 'project-a', slug: 'alpha', role },
-          ],
-        },
-      });
-    }
-    throw new Error(`Unexpected fixture request ${path}`);
-  });
-  mount();
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Read shared Task' }),
-  );
-  expect(await screen.findByText('Viewer')).toBeTruthy();
-  const check = screen.getByRole('button', { name: 'Check reply access' });
-  const hint = () =>
-    document.getElementById(check.getAttribute('aria-describedby')!)
-      ?.textContent;
-  expect(hint()).toBe('Ask a Project admin for the Commenter role.');
-  const reply = () =>
-    screen.queryByRole('textbox', { name: 'Reply to this Task' });
-  expect(reply()).toBeNull();
-  role = 'commenter';
-  fireEvent.click(check);
-  expect(await screen.findByText('Commenter')).toBeTruthy();
-  expect(screen.getByText('Still read-only')).toBeTruthy();
-  expect(hint()).toContain(
-    'Ask the operator to check “Participate in shared Projects”',
-  );
-  expect(reply()).toBeNull();
-  writable = true;
-  fireEvent.click(check);
-  expect(
-    await screen.findByRole('textbox', { name: 'Reply to this Task' }),
-  ).toBeTruthy();
-  expect(screen.queryByText('Still read-only')).toBeNull();
-  expect(accessReads).toEqual(['viewer', 'commenter']);
-});
+          data: {
+            principalId: principalA,
+            station: { operator: false },
+            projects: [
+              { id: 'project-b', slug: 'alpha', role: 'owner' },
+              { id: 'project-a', slug: 'old', role: 'admin' },
+              { id: 'project-a', slug: 'alpha', role },
+            ],
+          },
+        });
+      }
+      throw new Error(`Unexpected fixture request ${path}`);
+    });
+    mount();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Read shared Task' }),
+    );
+    expect(await screen.findByText('Viewer')).toBeTruthy();
+    const check = screen.getByRole('button', { name: 'Check reply access' });
+    const hint = () =>
+      document.getElementById(check.getAttribute('aria-describedby')!)
+        ?.textContent;
+    expect(hint()).toBe('Ask a Project admin for the Commenter role.');
+    const reply = () =>
+      screen.queryByRole('textbox', { name: 'Reply to this Task' });
+    expect(reply()).toBeNull();
+    role = 'commenter';
+    fireEvent.click(check);
+    expect(await screen.findByText('Commenter')).toBeTruthy();
+    expect(screen.getByText('Still read-only')).toBeTruthy();
+    expect(hint()).toContain(
+      'Ask the operator to check “Participate in shared Projects”',
+    );
+    expect(reply()).toBeNull();
+    writable = true;
+    fireEvent.click(check);
+    expect(
+      await screen.findByRole('textbox', { name: 'Reply to this Task' }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Still read-only')).toBeNull();
+    expect(accessReads).toEqual(['viewer', 'commenter']);
+  },
+);
 
 test('a different Project’s writable room cannot authorize a guest reply', async () => {
   vi.stubGlobal('fetch', async (input: string) => {

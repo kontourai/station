@@ -157,6 +157,24 @@ control after a permission change. Keep
 synthetic screenshots separate from real participant evidence. Never
 publish invitation URLs, accounts, credentials or whole Station homes.
 
+### Run the guest journey across computers
+
+By default the [guest journey](../../tests/project-guest-shared-task-live.spec.ts)
+opens two clean local browser contexts. For a network check, run the same
+version of Playwright Core on two trusted computers. Use
+`playwright-core run-server` on each, bound to `127.0.0.1` with a fresh random
+path, a dedicated port and `--max-clients 1`. Forward each port over SSH to a
+different loopback port on the operator computer. Keep both endpoint URLs
+private. Close both servers and tunnels after the run.
+
+Set `STATION_COMMENTER_BROWSER_WS` and `STATION_VIEWER_BROWSER_WS` to the
+forwarded `ws://127.0.0.1:<port>/<path>` endpoints for the guest suite.
+[Guest setup](../../tests/helpers/guest-browser.ts) requires both when either
+is supplied. Playwright forwards only the isolated Station UI port. Verify
+the operating system and host at each end before claiming distinct machines.
+A tunnel supplies reachability for this test. It leaves public link setup,
+independent human use and execution on a second runner unverified.
+
 ## Two-person pilot
 
 1. **Start alone.** Use a fresh install with sharing off. Open a Project,

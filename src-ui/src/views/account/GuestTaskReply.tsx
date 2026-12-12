@@ -18,11 +18,20 @@ import { StatusChip } from '../../components/StatusChip';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { requireGuestAccount } from './guest-account-authority';
 
-function replyAccess(room: ProjectTaskRoomDiscovery, projectId: string) {
+function replyAccess(
+  room: ProjectTaskRoomDiscovery,
+  project: ProjectSharedTaskSummary['project'],
+) {
   switch (room.kind) {
     case 'opened':
     case 'existing':
-      if (room.scope.projectId !== projectId) return 'unavailable';
+      // TaskGraph keeps the original Project key. The Task UI stores the
+      // slug, while API callers can supply the local id.
+      if (
+        room.scope.projectId !== project.localProjectId &&
+        room.scope.projectId !== project.localProjectSlug
+      )
+        return 'unavailable';
       return room.capabilities.messageWrite ? 'allowed' : 'read-only';
     case 'denied':
       return 'read-only';
@@ -121,7 +130,7 @@ export function GuestTaskReply({
   if (room.isPending) return <SkeletonBlock label="Checking reply access" />;
   const access = room.isError
     ? 'unavailable'
-    : replyAccess(room.data, shared.project.localProjectId);
+    : replyAccess(room.data, shared.project);
   if (access === 'unavailable')
     return (
       <ErrorState

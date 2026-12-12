@@ -61,6 +61,13 @@ and checks the chosen actions. The [form](../../src-ui/src/components/people/Inv
 rechecks its selection on submit. Server checks remain authoritative for
 another client or a change made while the form is open.
 
+The [guest reply control](../../src-ui/src/views/account/GuestTaskReply.tsx)
+checks the Task room’s current write permission. TaskGraph may store the
+Project slug or the local ID. The room must match one of those keys on the
+publication. A read-only guest can see the Project role from **My access**
+when the account, Project ID and slug all match. This role tells the guest
+whom to ask. It cannot enable the composer.
+
 ### Other paths that matter for a team
 
 - [Project Rooms](../../src-server/runtime/routes/project-room-access.ts)
