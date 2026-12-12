@@ -47,6 +47,7 @@ export function CommandPaletteEntry() {
       {!isMobile && (
         <>
           <span className="app-toolbar__palette-entry-label">{LABEL}</span>
+          {chord && ' '}
           {chord && (
             <kbd className="app-toolbar__palette-entry-chord">{chord}</kbd>
           )}

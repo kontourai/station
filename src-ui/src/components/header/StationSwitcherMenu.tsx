@@ -451,7 +451,7 @@ function StationMenuSurface({
                     </span>
                     <span className="station-switcher__name" title={name}>
                       {name}
-                    </span>
+                    </span>{' '}
                     <span
                       className={`station-switcher__word${pending ? ' station-switcher__word--muted' : ''}`}
                     >
