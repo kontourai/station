@@ -7,6 +7,7 @@ import {
   type AgentSpec,
 } from '@kontourai/station-contracts/agent';
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
+import { DEPLOYMENT_AUTHENTICATION_VERSION } from '@kontourai/station-contracts/deployment-authentication';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import type { ProviderConnectionConfig } from '@kontourai/station-contracts/tool';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -19,6 +20,10 @@ import {
   taskRoomMemberAction,
 } from '../../../runtime/routes/task-member-admission.js';
 import { AgentService } from '../../agents/agent-service.js';
+import {
+  DeploymentAuthenticationService,
+  deploymentAccountPrincipal,
+} from '../../identity/deployment-authentication-service.js';
 import { ProjectMembershipStore } from '../project-membership-store.js';
 import { ProjectSharedTaskStore } from '../project-shared-task-store.js';
 import type { SharedAgentSelection } from '../task-room-shared-agent.js';
@@ -35,7 +40,8 @@ const scope = {
   portableProjectId: 'prj_shared',
 };
 const owner = humanPrincipal('deployment', 'owner', 'Owner');
-const guest = humanPrincipal('deployment', 'guest', 'Guest');
+const issuer = 'https://identity.example.test';
+const guest = deploymentAccountPrincipal(issuer, 'guest', 'Guest');
 const modelId = 'writer:local';
 const policy = {
   version: AGENT_SHARED_TURNS_VERSION,
@@ -391,4 +397,62 @@ test('rejects disabled, ambiguous, remote and custom provider settings', async (
     provider,
   ]);
   expect(await f.inspect()).toBeUndefined();
+});
+
+test('the authentication owner can withdraw a verified provider session while the Agent loads', async () => {
+  const f = await fixture();
+  const login = {
+    kind: 'authenticated' as const,
+    session: {
+      sessionId: 'original-account-session',
+      subject: 'guest',
+      displayName: 'Guest',
+      contacts: [],
+      authenticatedAt: '2026-12-12T04:00:00.000Z',
+      expiresAt: '2026-12-12T06:00:00.000Z',
+    },
+  };
+  let active = true;
+  const authentication = new DeploymentAuthenticationService(
+    {
+      version: DEPLOYMENT_AUTHENTICATION_VERSION,
+      issuer,
+      displayName: 'Example',
+      sessionCookies: ['account'],
+      endpoints: [{ path: '/logout', methods: ['POST'], operation: 'logout' }],
+      handle: vi.fn(),
+      authenticate: async () => login,
+      isVerifiedSessionCurrent: () => active,
+      sessionReferences: {
+        verify: async () => login,
+        revoke: async () => {
+          active = false;
+        },
+      },
+    },
+    () => Date.parse('2026-12-12T05:00:00.000Z'),
+  );
+  f.request.headers.set('Cookie', 'account=fixture');
+  expect((await authentication.authenticate(f.request)).kind).toBe(
+    'authenticated',
+  );
+  f.captureStanding.mockImplementation((request) =>
+    authentication.captureSharedTaskSession(request),
+  );
+  expect(await f.inspect()).toBeDefined();
+  const read = f.agents.findAgent.bind(f.agents);
+  const lookup = vi
+    .spyOn(f.agents, 'findAgent')
+    .mockImplementationOnce(async (slug) => {
+      const spec = await read(slug);
+      await authentication.revokeSessionReference(
+        login.session.sessionId,
+        f.request.signal,
+      );
+      return spec;
+    });
+  expect(await f.inspect()).toBeUndefined();
+  expect(lookup).toHaveBeenCalledOnce();
+  expect(active).toBe(false);
+  await authentication.close();
 });

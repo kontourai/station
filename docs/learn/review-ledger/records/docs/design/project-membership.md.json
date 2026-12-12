@@ -48,7 +48,17 @@
 
     "src-server/services/projects/task-room-shared-agent.ts",
 
-    "src-server/services/projects/__tests__/task-room-shared-agent.test.ts"
+    "src-server/services/projects/__tests__/task-room-shared-agent.test.ts",
+
+    "src-server/services/identity/deployment-authentication-service.ts",
+
+    "src-server/services/identity/deployment-authentication-validation.ts",
+
+    "src-server/services/identity/__tests__/deployment-authentication-service.test.ts",
+
+    "src-server/services/identity/__tests__/application-session-service.test.ts",
+
+    "src-server/services/identity/__tests__/local-account-provider.test.ts"
   ],
 
   "checks": [

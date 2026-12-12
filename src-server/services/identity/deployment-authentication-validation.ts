@@ -38,6 +38,18 @@ const sessionSchema = z
       .max(16),
   })
   .strict();
+// Private replay preconditions only. This record cannot authenticate a request.
+export const sharedTaskSessionReference = z
+  .object({
+    kind: z.literal('provider-session'),
+    issuer: text(2048),
+    principalId: z.string().regex(/^human:deployment:[a-f0-9]{64}$/),
+    sessionId: sessionSchema.shape.sessionId,
+    authenticatedAt: timestamp,
+    expiresAt: timestamp,
+  })
+  .strict();
+
 const resultSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('absent') }).strict(),
   z.object({ kind: z.literal('unavailable') }).strict(),

@@ -520,10 +520,16 @@ describe.each(['browser', 'native'] as const)(
         expect((await authentication.authenticate(request)).kind).toBe(
           'authenticated',
         );
+        expect(
+          authentication.captureSharedTaskSession(request),
+        ).toBeUndefined();
         const current = authentication.captureCurrentSession(request);
         expect(current()).toBe(true);
         const replacement = new Request(request);
         authentication.transferRequest(request, replacement);
+        expect(
+          authentication.captureSharedTaskSession(replacement),
+        ).toBeUndefined();
         const transferred = authentication.captureCurrentSession(replacement);
         expect(transferred()).toBe(true);
         // A copied Request without the owner's transfer has no admitted proof.

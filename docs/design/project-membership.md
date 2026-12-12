@@ -213,11 +213,21 @@ with default local settings and an exact model on the allowlist. A digest
 compares saved settings, but cannot detect a revoke followed by restoration
 of identical settings. A local URL alone cannot establish where a model runs.
 
-The [focused tests](../../src-server/services/projects/__tests__/task-room-shared-agent.test.ts)
-supply the authentication decision. Application continuations remain
-unsupported. No route calls this check or starts shared Task work. Execution
-still needs durable account, Device and configuration checks, a verified
-model and confinement at dispatch.
+For direct browser sign-in, the
+[authentication owner](../../src-server/services/identity/deployment-authentication-service.ts)
+can capture a private reference to the original provider session. After
+restart it compares the issuer, principal, session ID and timestamps with
+the live provider. A new login by the same person cannot replace the original.
+Browser and native application continuations have another revocable grant
+that this reference cannot verify. Both remain unsupported for shared work.
+
+The [configuration tests](../../src-server/services/projects/__tests__/task-room-shared-agent.test.ts)
+exercise a session revoked during the Agent read. The
+[local provider tests](../../src-server/services/identity/__tests__/local-account-provider.test.ts)
+reopen the account database and recheck the reference. No shared request
+route stores the reference or calls this check. Execution still needs the
+original Device grant, durable configuration checks, a verified model and
+confinement at dispatch.
 
 Private Sessions remain private by default. New Project work must explicitly
 record whether it is Project-shared. Sharing existing work requires a review
