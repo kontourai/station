@@ -2180,7 +2180,7 @@ describe('CI verification workflow contracts', () => {
       needs?: string | string[];
       if?: string;
       'timeout-minutes'?: number;
-      strategy?: { 'fail-fast'?: boolean; matrix?: { shard?: unknown } };
+      strategy?: { 'fail-fast'?: string; matrix?: { shard?: unknown } };
       steps?: Step[];
     };
     const jobs = (load(workflow('ci.yml')) as { jobs: Record<string, Job> })
@@ -2260,7 +2260,19 @@ describe('CI verification workflow contracts', () => {
     expect(jobs['full-regression'].needs).toEqual(['classify', 'fast-checks']);
 
     const shard = jobs['fast-checks-shard'];
-    expect(shard.strategy?.['fail-fast']).toBe(false);
+    for (const event of [
+      'pull_request_target',
+      'merge_group',
+      'push',
+      'workflow_dispatch',
+    ]) {
+      expect(
+        evaluateJobIf(String(shard.strategy?.['fail-fast']), {
+          github: { event_name: event },
+        }),
+        event,
+      ).toBe(event === 'merge_group');
+    }
     expect(shard.strategy?.matrix?.shard).toEqual(
       // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
       "${{ fromJSON(needs.fast-checks-plan.outputs.shards || '[1,2,3,4]') }}",
