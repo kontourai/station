@@ -154,7 +154,7 @@ export function createDialogSurface() {
       ) {
         event.preventDefault();
         (event.shiftKey
-          ? (stops.at(-1) ?? panel)
+          ? (stops[stops.length - 1] ?? panel)
           : (stops[0] ?? panel)
         ).focus();
       }
