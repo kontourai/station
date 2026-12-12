@@ -96,7 +96,7 @@ describe('ChatDockInboxPanel', () => {
     vi.restoreAllMocks();
   });
 
-  it('opens a Task’s Plan from its question count only with the preview enabled', () => {
+  it('opens a Task’s Plan from its question count', () => {
     const navigate = vi
       .spyOn(navigationStore, 'navigate')
       .mockImplementation(() => {});
@@ -105,14 +105,10 @@ describe('ChatDockInboxPanel', () => {
       kind: 'task',
       kindLabel: 'Task · Needs input',
     };
-    const { props, rerender } = renderPanel({
+    renderPanel({
       items: [task],
       workFacts: new Map([[task.id, { taskOpenQuestionCount: 2 }]]),
     });
-    expect(
-      screen.queryByRole('button', { name: '2 open questions' }),
-    ).toBeNull();
-    rerender(<ChatDockInboxPanel {...props} taskQuestionsEnabled />);
     fireEvent.click(screen.getByRole('button', { name: '2 open questions' }));
     expect(navigate).toHaveBeenCalledWith(
       '/tasks/question-task',

@@ -123,6 +123,23 @@ describe("keeping the person's hold alive", () => {
 });
 
 describe('Escape', () => {
+  test.each([
+    { type: 'alert', pending: false },
+    { type: 'prompt', pending: true },
+  ] as const)(
+    'does not answer a $type with pending=$pending',
+    ({ type, pending }) => {
+      const { onAnswer } = renderCard({
+        dialog: { ...CONFIRM, type },
+        pending,
+      });
+
+      fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' });
+
+      expect(onAnswer).not.toHaveBeenCalled();
+    },
+  );
+
   test('dismisses the confirm and does not reach the page around the card', () => {
     const outer = vi.fn();
     document.addEventListener('keydown', outer);

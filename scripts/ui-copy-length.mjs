@@ -432,10 +432,18 @@ export function inspectUiCopy(file, source) {
   return findings;
 }
 
-export function uiCopyFiles(root) {
+export function uiCopyFiles(root, extraRoots = []) {
   const files = execFileSyncBounded(
     'git',
-    ['ls-files', '-co', '--exclude-standard', '-z', '--', ...ROOTS],
+    [
+      'ls-files',
+      '-co',
+      '--exclude-standard',
+      '-z',
+      '--',
+      ...ROOTS,
+      ...extraRoots,
+    ],
     { cwd: root, encoding: 'utf8', windowsHide: true },
   )
     .split('\0')

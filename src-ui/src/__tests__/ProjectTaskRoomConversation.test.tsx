@@ -143,9 +143,7 @@ vi.mock('../workspace-panes/ProjectTaskRoomContext', () => ({
               work: {
                 sessionId: 'session-1',
                 workState: mocks.failedAnswer ? 'blocked' : 'working',
-                workName: mocks.failedAnswer
-                  ? "Answer couldn't be posted"
-                  : 'Task',
+                workName: 'Task',
               },
             },
           ]

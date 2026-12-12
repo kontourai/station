@@ -4311,6 +4311,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // authority. No station-control tool names either leaf.
     { method: 'GET', path: '/api/tasks/:taskId/resume' },
     { method: 'POST', path: '/api/tasks/:taskId/resume' },
+    // The operator reads retained results from the Task's own lead.
+    { method: 'GET', path: '/api/tasks/:taskId/remote-delegations' },
     // #5064 a person reopens a Task the Project Overview auto-resolved. It
     // writes one timestamp (`overviewReopenedAt`) on that Task's own record:
     // no status transition, no dispatch, no external or provider effect, and

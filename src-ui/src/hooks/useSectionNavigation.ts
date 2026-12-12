@@ -4,6 +4,7 @@ import {
   navigationStore,
   TRANSCRIPT_CHAT_FRAGMENT_SOURCE_INDEX_KEY,
 } from '../contexts/navigation-store';
+import { pushStationHistoryEntry } from '../contexts/station-history-bridge';
 import {
   dropReturnIntent,
   dropReturnIntentUnlessAt,
@@ -211,7 +212,7 @@ export function useSectionNavigation(
           [TRANSCRIPT_CHAT_FRAGMENT_SOURCE_INDEX_KEY]: _readerSourceIndex,
           ...state
         } = source ?? {};
-        window.history.pushState(source == null ? source : state, '', url);
+        pushStationHistoryEntry(source == null ? null : state, url.toString());
         setActiveSection(section);
         cancelFocusRef.current?.();
         cancelFocusRef.current = focusSection(section, scrollOnNavigate);

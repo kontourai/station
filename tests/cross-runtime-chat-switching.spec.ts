@@ -1164,13 +1164,15 @@ async function submitExactTurn({
   const requestsBeforeSubmit = executionRequests.length;
   await closeRunSetup(textarea);
   await textarea.fill(path.prompt);
-  await send.click();
-  await expect
-    .poll(() => executionRequests.slice(requestsBeforeSubmit).length)
-    .toBe(1);
-  const submitted = executionRequests.slice(requestsBeforeSubmit);
-  assertExactExecutionRequest(submitted, path);
-  return hasExactExecutionBinding(submitted, path);
+  return test.step(`Daily · Send to verified dispatch (${path.profile})`, async () => {
+    await send.click();
+    await expect
+      .poll(() => executionRequests.slice(requestsBeforeSubmit).length)
+      .toBe(1);
+    const submitted = executionRequests.slice(requestsBeforeSubmit);
+    assertExactExecutionRequest(submitted, path);
+    return hasExactExecutionBinding(submitted, path);
+  });
 }
 
 /**
@@ -1446,8 +1448,14 @@ test.describe('P1-G5 cross-runtime chat switching proof', () => {
   }) => {
     await seedCrossRuntimeRoutes(page);
 
-    await page.goto('/projects/alpha?dock=open&chat=conv-managed-alpha');
-
+    await test.step('Daily · Open chat to visible transcript', async () => {
+      await page.goto('/projects/alpha?dock=open&chat=conv-managed-alpha');
+      await expect(
+        page
+          .getByRole('log')
+          .getByText('Managed Alpha transcript loaded.', { exact: true }),
+      ).toBeVisible({ timeout: 15_000 });
+    });
     const chatList = page.getByRole('complementary', { name: 'Chats' });
     await expandIdleShelf(chatList);
     await expect(
@@ -1455,9 +1463,6 @@ test.describe('P1-G5 cross-runtime chat switching proof', () => {
         .getByRole('button', { name: /^Station Chat/ })
         .and(page.locator('[aria-current="true"]')),
     ).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('body')).toContainText(
-      'Managed Alpha transcript loaded.',
-    );
 
     await selectInventoryConversation(page, {
       title: 'Claude Alpha Chat',
@@ -1520,16 +1525,18 @@ test.describe('P1-G5 cross-runtime chat switching proof', () => {
     await dockComposer(page)
       .getByRole('button', { name: /^Project: / })
       .click();
-    await page
-      .getByRole('dialog', { name: 'Choose project' })
-      .getByRole('button', { name: /Beta Project/ })
-      .click();
-    await expect(
-      dockComposer(page).getByRole('button', {
-        name: 'Project: Beta Project',
-        exact: true,
-      }),
-    ).toBeVisible();
+    await test.step('Daily · Choose Project to updated composer', async () => {
+      await page
+        .getByRole('dialog', { name: 'Choose project' })
+        .getByRole('button', { name: /Beta Project/ })
+        .click();
+      await expect(
+        dockComposer(page).getByRole('button', {
+          name: 'Project: Beta Project',
+          exact: true,
+        }),
+      ).toBeVisible();
+    });
 
     await (
       await runSetupControl(dockComposer(page), (panel) =>

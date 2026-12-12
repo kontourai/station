@@ -294,7 +294,7 @@ export function skillOriginTag(skill: Skill): string {
     case 'project':
       return 'Written by you';
     case 'registry':
-      return 'From Browse';
+      return 'Added using Browse';
     case 'plugin':
       return skill.installedPluginName
         ? `From ${skill.installedPluginName}`

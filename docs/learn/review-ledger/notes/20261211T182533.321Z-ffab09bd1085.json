@@ -1,0 +1,9 @@
+{
+  "revision": "722fa82feba05d439f49c252d241a61ffc81e651",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"The current allowance parser accepts the negotiated account scope. The history parser keeps its stable schema. The real SDK hook test verifies the profile request URL and decoded window.","inputs":["packages/sdk/src/engine-accounts.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The current allowance parser accepts the negotiated account scope. The history parser keeps its stable schema. The real SDK hook test verifies the profile request URL and decoded window.","inputs":["packages/sdk/src/engine-accounts.ts"]}
+  ]
+}

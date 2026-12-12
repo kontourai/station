@@ -64,8 +64,9 @@ function validateSkills(
   return null;
 }
 
-const editorToolIntent = z
+const editorIntent = z
   .object({
+    expectedSharedTurns: z.record(z.unknown()).optional(),
     expectedTools: z.record(z.unknown()).nullable().optional(),
     sourceReview: z.record(z.string().uuid()).optional(),
     sourceConsent: z.record(z.string().uuid()).optional(),
@@ -77,6 +78,35 @@ class AgentWriteRefused extends Error {
   constructor(readonly response: Response) {
     super('Agent write refused');
   }
+}
+
+/** Compare again under the file lock, including when the editor saw no policy. */
+function sharedPolicyCheck(
+  c: Context,
+  expected: Record<string, unknown> | undefined,
+  submitted: AgentSpec['execution'] | null,
+) {
+  return (current: AgentSpec['execution']) => {
+    if (
+      isDeepStrictEqual(expected, current?.sharedTurns) &&
+      isDeepStrictEqual(expected, submitted?.sharedTurns) &&
+      (!expected ||
+        (submitted?.modelConnectionId === current?.modelConnectionId &&
+          submitted?.agentConnectionId === current?.agentConnectionId &&
+          submitted?.modelId === current?.modelId))
+    )
+      return;
+    throw new AgentWriteRefused(
+      c.json(
+        {
+          success: false,
+          persisted: false,
+          error: 'Shared model access changed. Reload the agent before saving.',
+        },
+        409,
+      ),
+    );
+  };
 }
 
 export type AgentToolReview = (
@@ -664,19 +694,25 @@ export function createAgentRoutes(
       try {
         const slug = param(c, 'slug');
         const { editorSave: submittedIntent, ...updates } = getBody(c);
-        const parsedIntent = editorToolIntent
-          .optional()
-          .safeParse(submittedIntent);
+        const parsedIntent = editorIntent.optional().safeParse(submittedIntent);
         if (!parsedIntent.success)
           return c.json(
             {
               success: false,
               persisted: false,
-              error: 'Review this agent’s tools and try again.',
+              error: 'Review this agent’s settings and try again.',
             },
             400,
           );
         const editorSave = parsedIntent.data;
+        const checkStoredExecution =
+          editorSave && Object.hasOwn(updates, 'execution')
+            ? sharedPolicyCheck(
+                c,
+                editorSave.expectedSharedTurns,
+                updates.execution,
+              )
+            : undefined;
         // #2436: only RAISING an Agent's effective default to full access needs
         // the authority; an edit that leaves an existing full-access default
         // as it is (a client resending the whole execution block) does not. A
@@ -789,10 +825,13 @@ export function createAgentRoutes(
               );
               beginMutation();
               const reviewedUpdate = { ...updates, ...(tools && { tools }) };
-              return tools && reviewAgentTools
-                ? agentService.updateAgent(slug, reviewedUpdate, {
-                    reviewedToolSources: true,
-                  })
+              const options = {
+                ...(tools &&
+                  reviewAgentTools && { reviewedToolSources: true as const }),
+                ...(checkStoredExecution && { checkStoredExecution }),
+              };
+              return Object.keys(options).length
+                ? agentService.updateAgent(slug, reviewedUpdate, options)
                 : agentService.updateAgent(slug, reviewedUpdate);
             },
             { resolveAgentSlug: () => slug, activationMode: 'defer' },

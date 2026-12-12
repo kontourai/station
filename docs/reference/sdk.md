@@ -547,6 +547,20 @@ be replayed to observe its own receipt without another send.
 Use `parseCliSessionGroupSyncInput` to validate a local sync plan before
 sending it.
 
+## Task remote delegations
+
+`useTaskRemoteDelegationsQuery(taskId, taskCreatedAt, scope)` reads the
+coordinator's retained attempts for the Task's lead. Pass the captured
+Station request scope. The query refreshes every 15 seconds while mounted
+and keys data by Station, authority and Task incarnation. A 404 returns
+`null`. An available Task with no records returns an empty attempts list.
+An accepted attempt can include `evidence.workspaceRevision` when the runner
+verified the requested Git commit. The field identifies the resource, commit
+and check time. `lookupDelegationAttempt` on the executing receiver can also
+return `workspaceRevision` directly on an accepted prepared claim.
+See [the recovery preview](../guides/delegation-attempt-claims.md#see-remote-work-on-the-task)
+for the fields and limits.
+
 ## Integration capability status and Task write-back
 
 The SDK root exports `fetchIntegrationStatus(apiBase, options?)` and
@@ -8070,6 +8084,10 @@ preview. The shared data shape lives in
 
 ## Engine account allowance
 
+Engine account usage windows may report `scope: 'account'` when the provider
+identifies a whole-account allowance. An omitted scope makes no account-wide
+claim. The SDK requests this field with `fields=window-scope` so older clients
+can keep reading the unextended account usage response.
 The engine accounts query exposes the provider allowance notice and receipt
 state on eligible account rows. `useProviderAllowanceMutation(scope)` submits a
 single account's accepted notice revision or withdraws it with `null`. It uses

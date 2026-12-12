@@ -1,0 +1,7 @@
+{
+  "revision": "0b4840cfaaaf078050209e36c09b8811b375a376",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Cites docs/reference/api.md; the only api.md change is the Session wait answer's new waitingOnPerson field (#6292), which the terminal design does not describe. No terminal claim changes.","inputs":["docs/design/terminal.md","docs/reference/api.md"]}
+  ]
+}

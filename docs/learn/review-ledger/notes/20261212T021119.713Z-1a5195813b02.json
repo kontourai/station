@@ -1,0 +1,7 @@
+{
+  "revision": "0b4840cfaaaf078050209e36c09b8811b375a376",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Cites docs/reference/api.md; the #6292 change adds an optional field to the Session wait answer, consistent with the guide's description of the API as the integration contract. No claim changes.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]}
+  ]
+}

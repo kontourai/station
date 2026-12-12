@@ -1,0 +1,35 @@
+{
+  "revision": "6abeec190f843931b034f6a49b65dc1b8a63b815",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked the named recovery stage against ShellBootBoundary and StationConnectingScreen, the saved connection action against ConnectionsProvider, and the Manage Stations event against the independently mounted OnboardingGate. The switch-back tests exercise pending and failed checks; the recovery retry test exercises successful re-entry.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the boot composition delta. The selected Station and saved-Station actions are available before the app opens. The built-in checks, authenticated Safe mode request, clean-document behavior and plugin admission still use the same conditions. Existing plugin, integration and architecture claims remain accurate.","inputs":["src-ui/src/app-shell/ShellBootBoundary.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed the boot composition delta. The selected Station and saved-Station actions are available before the app opens. The built-in checks, authenticated Safe mode request, clean-document behavior and plugin admission still use the same conditions. Existing plugin, integration and architecture claims remain accurate.","inputs":["src-ui/src/app-shell/ShellBootBoundary.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the boot composition delta. The selected Station and saved-Station actions are available before the app opens. The built-in checks, authenticated Safe mode request, clean-document behavior and plugin admission still use the same conditions. Existing plugin, integration and architecture claims remain accurate.","inputs":["src-ui/src/app-shell/ShellBootBoundary.tsx"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Reviewed both StationConnectingScreen calls. The stage names replace the step and answered props with the same access and native data waits. The authority observation, cache ownership, quarantine and retry scopes retain their existing behavior.","inputs":["src-ui/src/contexts/AuthorityQueryContext.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed both StationConnectingScreen calls. The stage names replace the step and answered props with the same access and native data waits. The authority observation, cache ownership, quarantine and retry scopes retain their existing behavior.","inputs":["src-ui/src/contexts/AuthorityQueryContext.tsx"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed ShellRecovery at its entry point. The lazy pending slot offers Station recovery controls while the module arrives. The boot composition still keeps the pairing and connection manager above the authority subtree, with the same provider order, auth, account and share routes, and plugin admission owner.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed ShellRecovery at its entry point. The lazy pending slot offers Station recovery controls while the module arrives. The boot composition still keeps the pairing and connection manager above the authority subtree, with the same provider order, auth, account and share routes, and plugin admission owner.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed ShellRecovery at its entry point. The lazy pending slot offers Station recovery controls while the module arrives. The boot composition still keeps the pairing and connection manager above the authority subtree, with the same provider order, auth, account and share routes, and plugin admission owner.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed ShellRecovery at its entry point. The lazy pending slot offers Station recovery controls while the module arrives. The boot composition still keeps the pairing and connection manager above the authority subtree, with the same provider order, auth, account and share routes, and plugin admission owner.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed ShellRecovery at its entry point. The lazy pending slot offers Station recovery controls while the module arrives. The boot composition still keeps the pairing and connection manager above the authority subtree, with the same provider order, auth, account and share routes, and plugin admission owner.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed ShellRecovery at its entry point. The lazy pending slot offers Station recovery controls while the module arrives. The boot composition still keeps the pairing and connection manager above the authority subtree, with the same provider order, auth, account and share routes, and plugin admission owner.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed ShellRecovery at its entry point. The lazy pending slot offers Station recovery controls while the module arrives. The boot composition still keeps the pairing and connection manager above the authority subtree, with the same provider order, auth, account and share routes, and plugin admission owner.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed ShellRecovery at its entry point. The lazy pending slot offers Station recovery controls while the module arrives. The boot composition still keeps the pairing and connection manager above the authority subtree, with the same provider order, auth, account and share routes, and plugin admission owner.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Reviewed ShellRecovery at its entry point. The lazy pending slot offers Station recovery controls while the module arrives. The boot composition still keeps the pairing and connection manager above the authority subtree, with the same provider order, auth, account and share routes, and plugin admission owner.","inputs":["src-ui/src/main.tsx"]}
+  ]
+}

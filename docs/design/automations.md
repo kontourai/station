@@ -427,7 +427,7 @@ How a run moves:
    Task question, authored as the run's Session and marked as the run's own
    (see "The question on the Task"). That open question raises the Task's
    `openQuestionCount`, which is what Home and the Inbox read for Needs you;
-   the `inbox-task-questions` preview only adds a shortcut to the Plan.
+   Inbox Task rows also link to the Plan.
    While the run waits nothing is armed and no turn is sent, and every turn
    into the Session except a person's own is refused.
 3. A person answers through `POST /automations/runs/:runId/answer` with

@@ -161,7 +161,7 @@ function skillMutationRefusal(error: unknown): SkillWriteRefusal | undefined {
 const FILTERS: readonly { value: SkillFilter | 'all'; label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'written', label: 'Written by you' },
-  { value: 'added', label: 'Added from Browse' },
+  { value: 'added', label: 'Added using Browse' },
   { value: 'apps', label: 'From apps' },
   { value: 'command', label: 'Has a command' },
 ];

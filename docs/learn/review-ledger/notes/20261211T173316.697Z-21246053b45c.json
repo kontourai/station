@@ -1,0 +1,7 @@
+{
+  "revision": "d4613ef42f18d3122c22559f5be76bb3a8c626b4",
+
+  "notes": [
+    {"path":"src-ui/AGENTS.md","note":"Reviewed existing copy-ratchet routes. Title-case coverage now includes the pane packages and the copy guide names the reserved live-list label rule.","inputs":["src-ui/AGENTS.md","docs/guides/ui-copy.md","scripts/ui-copy-length.mjs","scripts/ui-copy-style.mjs","scripts/ui-css-slop.mjs"]}
+  ]
+}

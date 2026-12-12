@@ -1,0 +1,27 @@
+{
+  "revision": "217fe0bfe311c15240085f87245a8ca366116f83",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the cited ChatDock entry points. The inspector now asks for the active engine connection account and displays a weekly limit from an account-wide seven-day observation. No cited pairing, provider setup, start, reply or navigation claim changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed the cited ChatDock entry points. The inspector now asks for the active engine connection account and displays a weekly limit from an account-wide seven-day observation. No cited pairing, provider setup, start, reply or navigation claim changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the cited ChatDock entry points. The inspector now asks for the active engine connection account and displays a weekly limit from an account-wide seven-day observation. No cited pairing, provider setup, start, reply or navigation claim changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed the cited ChatDock entry points. The inspector now asks for the active engine connection account and displays a weekly limit from an account-wide seven-day observation. No cited pairing, provider setup, start, reply or navigation claim changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the cited ChatDock entry points. The inspector now asks for the active engine connection account and displays a weekly limit from an account-wide seven-day observation. No cited pairing, provider setup, start, reply or navigation claim changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the cited ChatDock entry points. The inspector now asks for the active engine connection account and displays a weekly limit from an account-wide seven-day observation. No cited pairing, provider setup, start, reply or navigation claim changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the cited ChatDock entry points. The inspector now asks for the active engine connection account and displays a weekly limit from an account-wide seven-day observation. No cited pairing, provider setup, start, reply or navigation claim changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the cited ChatDock entry points. The inspector now asks for the active engine connection account and displays a weekly limit from an account-wide seven-day observation. No cited pairing, provider setup, start, reply or navigation claim changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed the cited ChatDock entry points. The inspector now asks for the active engine connection account and displays a weekly limit from an account-wide seven-day observation. No cited pairing, provider setup, start, reply or navigation claim changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the cited ChatDock entry points. The inspector now asks for the active engine connection account and displays a weekly limit from an account-wide seven-day observation. No cited pairing, provider setup, start, reply or navigation claim changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed the cited ChatDock entry points. The inspector now asks for the active engine connection account and displays a weekly limit from an account-wide seven-day observation. No cited pairing, provider setup, start, reply or navigation claim changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

@@ -565,7 +565,7 @@ release delivery.
 | What acts in a chat | **agent**, lowercase in running text; the reserved agent is **Station**. Never "the AI" or "your AI" |
 | What runs an agent, in UI copy | **engine** (Claude Code, Codex, OpenCode, **Station's engine**); never "AI app", "agent app", "built-in assistant", "default assistant" or "harness" |
 | When to say **Session** | only where the execution record is the subject (Activity, session detail); a chat in general copy is a **chat** |
-| Casing in running text | **Task** and **Project**, capital first letter; **Station** with an article ("a Station", "this Station") |
+| Casing in running text | **Task** and **Project**, capital first letter; **Station** with an article ("a Station", "this Station"); **Station Assistant** and **Station Control** keep their names |
 | The person who runs a Station | **Station operator** on first use, then "operator"; never "Station owner" or "administrator". Project roles keep their names: Viewer, Contributor, Admin, Owner |
 | The computer running Station | **Station**, or "computer" when the physical machine is meant; not "host", "server" or "machine" where Station or the computer is meant |
 | The phone and device control helper | **device helper**; never "device hub" |

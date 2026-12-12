@@ -9,6 +9,18 @@
     "src-ui/src/components/ServerOlderLaunchCheck.tsx"
   ],
   "screens": {
+    "station-overview-dark-desktop": [
+      "src-ui/src/views/station/StationOverview.tsx"
+    ],
+    "station-overview-light-desktop": [
+      "src-ui/src/views/station/StationOverview.tsx"
+    ],
+    "station-overview-dark-mobile": [
+      "src-ui/src/views/station/StationOverview.tsx"
+    ],
+    "station-overview-light-mobile": [
+      "src-ui/src/views/station/StationOverview.tsx"
+    ],
     "connect-request-waiting-dark-desktop": [
       "src-ui/src/components/OnboardingGate.tsx"
     ],

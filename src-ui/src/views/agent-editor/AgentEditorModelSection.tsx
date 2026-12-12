@@ -127,6 +127,15 @@ export function AgentEditorModelSection({
                   ? `Use the app default (${binding.connection.name})`
                   : 'Use the app default'}
               </option>
+              {form.execution.modelConnectionId &&
+                !modelConnectionOptions.some(
+                  (connection) =>
+                    connection.id === form.execution.modelConnectionId,
+                ) && (
+                  <option value={form.execution.modelConnectionId} disabled>
+                    {form.execution.modelConnectionId} — unavailable
+                  </option>
+                )}
               {modelConnectionOptions.map((connection) => (
                 <option
                   key={connection.id}
@@ -184,6 +193,7 @@ export function AgentEditorModelSection({
           )}
 
           <DefaultModelField
+            disabled={disabled}
             id="ae-model-id"
             label="Model"
             value={form.modelId}

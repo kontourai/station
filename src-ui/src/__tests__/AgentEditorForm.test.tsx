@@ -123,6 +123,38 @@ function baseProps(overrides: Record<string, unknown> = {}) {
 }
 
 describe('AgentEditorForm', () => {
+  test('an unavailable shared model policy remains inspectable without offering execution', () => {
+    agentConnections = [];
+    const form = createForm({
+      execution: {
+        agentConnectionId: '',
+        modelConnectionId: 'offline',
+        runtimeOptions: {},
+        sharedTurns: {
+          version: 'station.agent-shared-turns/v1',
+          mode: 'model-only',
+          allowedModelIds: ['writer:latest', 'offline:7b'],
+        },
+      },
+    });
+    render(<AgentEditorForm {...baseProps({ form, engineKind: 'model' })} />);
+    const disclosure = screen.getByRole('button', { name: 'View 2 models' });
+    expect(disclosure.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(disclosure);
+    expect(disclosure.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByLabelText('Model')).toHaveProperty('disabled', true);
+    expect(screen.getByLabelText('Provider')).toHaveProperty(
+      'value',
+      'offline',
+    );
+    expect(screen.getByText('writer:latest')).toBeTruthy();
+    expect(screen.getByText('offline:7b')).toBeTruthy();
+    expect(screen.getByText(/Shared requests are unavailable/)).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Provider' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+  });
   test('Codex instructions stay editable through typing and clearing', () => {
     agentConnections = [
       {

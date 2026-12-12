@@ -38,6 +38,12 @@ const STANDARD_ACTION =
   /(?:__action\b|__confirm\b|--(?:primary|secondary|danger)\b)/;
 const ACTION_TAG = /^(?:button|Button|ActionControl|NoticeAction)$/;
 const CONNECT_REACT_ROOT = 'packages/connect/src/react';
+const DIALOG_OWNERS = new Set([
+  // The shared surface owns the native dialog role for modal and inline frames.
+  'src-ui/src/components/ResponsiveDialogSurface.tsx',
+  'src-ui/src/components/ResponsiveDialogForm.tsx',
+  'src-ui/src/components/ResponsiveDialogInline.tsx',
+]);
 const ALERT_OWNERS = new Set(['packages/sdk/src/components/ErrorState.tsx']);
 // The kit's Badge and StatusBadge are uppercase mono tags with a 128px floor.
 // A state is a StatusChip, a kind or scope a Tag, a number a Count. Panes
@@ -720,6 +726,7 @@ export function inspectComponentStyle(file, source) {
   const alertOnly =
     file.endsWith('.ts') || file.startsWith(`${CONNECT_REACT_ROOT}/`);
   const countAlerts = !ALERT_OWNERS.has(file);
+  const countDialogs = !DIALOG_OWNERS.has(file);
   const resolveTag = createResolver();
   // `alert` is the nearest enclosing role="alert" element, if any.
   function visit(node, alert = undefined) {
@@ -764,7 +771,7 @@ export function inspectComponentStyle(file, source) {
       alert.hit = true;
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const tag = node.tagName.getText(ast);
-      if (tag === 'dialog') {
+      if (countDialogs && tag === 'dialog') {
         findings.push({ kind: 'bespoke-dialog', key: tag });
       }
       if (CALLOUT_TAG.test(tag)) {
@@ -847,6 +854,7 @@ export function inspectComponentStyle(file, source) {
             findings.push({ kind: 'bespoke-action', key: value });
           }
           if (
+            countDialogs &&
             name === 'role' &&
             /^(?:alert)?dialog$/.test(
               literalAttributeText(attribute.initializer) ?? '',

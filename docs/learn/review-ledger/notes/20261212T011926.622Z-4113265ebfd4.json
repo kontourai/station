@@ -1,0 +1,19 @@
+{
+  "revision": "9b35764d73fe0ca4e5eb98c6c3cd091cead990c9",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Verified the start model and Agent picker labels and tooltip ownership. Both controls read the same ready-Agent note as before, with the source type narrowed explicitly. No visible label, location, interaction, or layout changes in this follow-up.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Verified the start model and Agent picker labels and tooltip ownership. Both controls read the same ready-Agent note as before, with the source type narrowed explicitly. No visible label, location, interaction, or layout changes in this follow-up.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Verified the start model and Agent picker labels and tooltip ownership. Both controls read the same ready-Agent note as before, with the source type narrowed explicitly. No visible label, location, interaction, or layout changes in this follow-up.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Verified the start model and Agent picker labels and tooltip ownership. Both controls read the same ready-Agent note as before, with the source type narrowed explicitly. No visible label, location, interaction, or layout changes in this follow-up.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Verified the start model and Agent picker labels and tooltip ownership. Both controls read the same ready-Agent note as before, with the source type narrowed explicitly. No visible label, location, interaction, or layout changes in this follow-up.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Verified the start model and Agent picker labels and tooltip ownership. Both controls read the same ready-Agent note as before, with the source type narrowed explicitly. No visible label, location, interaction, or layout changes in this follow-up.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified the start model and Agent picker labels and tooltip ownership. Both controls read the same ready-Agent note as before, with the source type narrowed explicitly. No visible label, location, interaction, or layout changes in this follow-up.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]}
+  ]
+}

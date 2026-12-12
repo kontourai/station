@@ -1,0 +1,7 @@
+{
+  "revision": "217fe0bfe311c15240085f87245a8ca366116f83",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Traced the local Usage preview through authority-scoped rollups, the engine split, local receipt summary and cost provenance, and the shared device estimate preference. The local view filters the displayed rollup to this Station. Separate configured telemetry and usage export remain governed by their existing settings.","inputs":["docs/guides/monitoring.md"]}
+  ]
+}

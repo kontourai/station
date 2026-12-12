@@ -1,0 +1,15 @@
+{
+  "revision": "302d248887d3ac0a1d2e0da53477c49047c4e36b",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the dialog surface contract and its references. The surface, inline picker, and pane form now reuse the Escape helper already used by the menu hook. The dialog still checks the top dismissal layer, the picker still wraps Tab focus, and the form calls its existing cancel handler. All 150 focused dialog tests passed.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the dialog surface contract and its references. The surface, inline picker, and pane form now reuse the Escape helper already used by the menu hook. The dialog still checks the top dismissal layer, the picker still wraps Tab focus, and the form calls its existing cancel handler. All 150 focused dialog tests passed.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the dialog surface contract and its references. The surface, inline picker, and pane form now reuse the Escape helper already used by the menu hook. The dialog still checks the top dismissal layer, the picker still wraps Tab focus, and the form calls its existing cancel handler. All 150 focused dialog tests passed.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the dialog surface contract and its references. The surface, inline picker, and pane form now reuse the Escape helper already used by the menu hook. The dialog still checks the top dismissal layer, the picker still wraps Tab focus, and the form calls its existing cancel handler. All 150 focused dialog tests passed.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the dialog surface contract and its references. The surface, inline picker, and pane form now reuse the Escape helper already used by the menu hook. The dialog still checks the top dismissal layer, the picker still wraps Tab focus, and the form calls its existing cancel handler. All 150 focused dialog tests passed.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]}
+  ]
+}

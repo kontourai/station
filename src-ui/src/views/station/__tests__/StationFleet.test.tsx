@@ -14,6 +14,7 @@ import {
 } from '../../../../../tests/helpers/css-cascade-fixture';
 import { APP_DESTINATION_REGISTRY } from '../../../app-shell/destination-registry';
 import { resolveViewFromPath } from '../../../app-shell/routing';
+import { openUpdates } from '../../../components/updates/updatesEvents';
 import { StationNav } from '../StationNav';
 import { StationPage } from '../StationPage';
 
@@ -185,7 +186,7 @@ function renderRoute(path: string) {
     return (
       <QueryClientProvider client={client}>
         {!state.phone && <StationNav section={view.section} />}
-        <StationPage section={view.section} />
+        <StationPage section={view.section} onOpenUpdates={openUpdates} />
       </QueryClientProvider>
     );
   };

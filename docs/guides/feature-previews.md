@@ -69,7 +69,7 @@ The existing composition example is
 Its disabled branch skips optional probe work and continues ordinary routing.
 
 A preview with no server branch, whose only consumer is the UI
-(`continue-interrupted-turn`), is offered by the
+(`send-and-start-another`), is offered by the
 [registry's](../../src-server/services/feature-previews/feature-preview-registry.ts)
 own constructor through `rememberConsumer`, not a composition bind. The UI reads
 its choice from the catalog at each entry point; any server operation it uses

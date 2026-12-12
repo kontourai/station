@@ -38,9 +38,17 @@ of telling the user what happened.
    that name in `title`.
    - Bad: `<button title="Save">Save</button>`
    - Good: `<button>Save</button>`
-5. **Sentence case** for buttons, headings, toast eyebrows and labels ("Chat
-   settings", not "Chat Settings"). Use `…`, not `...`. Write settings paths
-   with `›` ("Settings › Privacy").
+5. **Sentence case** throughout Station, including buttons, headings, toast
+   eyebrows and labels. Write "Chat settings" and preserve the spelling of
+   proper names such as GitHub and Claude Code. Keep the capitalization of
+   keyboard names and the proper nouns from the glossary’s casing row and roles
+   clause. These are Task, Project, Station, Viewer, Contributor, Admin and Owner,
+   including their plurals. Preserve the product names Basis and Do Not Track.
+   The only uppercase copy treatment is one label rule for live lists. Its
+   `.st-list-label` rule is reserved in `src-ui/src/index.css` and must use
+   `font-size: var(--st-label)` with sentence-case source text. Use `…` for
+   ellipses and `›` for settings paths ("Settings › Privacy").
+   [Glossary](../glossary.md#user-facing-labels)
 6. **No filler or hype:** "Let's", "just", "simply", "please", exclamation
    marks, taglines as headings, "not X, it's Y", "not just" and em-dash
    punchlines. Prefer a full stop to an em-dash aside.
@@ -88,7 +96,7 @@ and the pre-push static gates.
 | Gate | Fails when a file gains |
 | --- | --- |
 | `npm run ui-copy-length:ratchet` ([script](../../scripts/ui-copy-length.mjs)) | copy over 140 characters or over two sentences |
-| `npm run ui-copy-style:ratchet` ([script](../../scripts/ui-copy-style.mjs)) | internal vocabulary (`jargon:<word>`), an issue reference, filler or `!`, "not just", `...`, emoji, an em-dash aside, a `title` that repeats the element's own visible text (`title-dup`), a failed read worded other than "Couldn't load" (`load-variant`), "Try again in a moment" (`retry-filler`), a string that opens with "Error:" or "Warning:" (`status-prefix`: the icon and tone carry severity), "HTTP 503" in rendered text (`http-status`), or visible text that is a kebab-case id on its own (`built-in`) or an id of three or more parts inside a sentence (`Failure for built-in-coding`) (`slug`: show the name), or a retired label in a work-status display (`retired-work-status`) |
+| `npm run ui-copy-style:ratchet` ([script](../../scripts/ui-copy-style.mjs)) | title-case copy (`title-case`), internal vocabulary (`jargon:<word>`), an issue reference, filler or `!`, "not just", `...`, emoji, an em-dash aside, a `title` that repeats the element's own visible text (`title-dup`), a failed read worded other than "Couldn't load" (`load-variant`), "Try again in a moment" (`retry-filler`), a string that opens with "Error:" or "Warning:" (`status-prefix`: the icon and tone carry severity), "HTTP 503" in rendered text (`http-status`), or visible text that is a kebab-case id on its own (`built-in`) or an id of three or more parts inside a sentence (`Failure for built-in-coding`) (`slug`: show the name), or a retired label in a work-status display (`retired-work-status`) |
 | `npm run state-primitives:ratchet` ([script](../../scripts/state-primitives-ratchet.mjs)) | a bespoke empty, loading or error treatment, and a CSS rule that frames an empty state with a dashed border (the baseline's `dashedEmptyFrameExceptions` names the one allowed rule): an empty state is a row in a list and centred text in a pane |
 | `npm run ui-css-slop:ratchet` ([script](../../scripts/ui-css-slop.mjs)) | a gradient, backdrop blur, infinite animation, literal `z-index` other than -1, 0 or 1, or a hex color outside a custom-property definition or a legacy-token `var()` fallback, which `lint:component-style` already counts (masks are exempt from the gradient and hex kinds); also a `font-weight` of 650 or more or bold, a literal `border-radius` (even beside a token) and a literal `box-shadow`, each also when it is the fallback of a `var()`, which move to the `--st-*` roles (counts start at today's and only fall). Type is stricter and has no baseline: a `px`, `rem` or viewport `font-size`, a size keyword (`x-large`, `larger`), viewport-only math (`calc(2vw + 1vh)`) and a `font-family` that is not a family token fail outright, in CSS, in a `font` shorthand, and in `.ts`/`.tsx` style objects, CSS strings, `el.style.*` assignments and `setProperty`, and `--update` cannot record them; `em` and `%` sizes are baselined and only fall ([theming](theming.md#station-roles)) |
 | `npm run lint:component-style` ([script](../../scripts/component-style-hygiene.mjs)) | a reference to a pre-`--k-*` token (`legacy-token`, now including `--health-*` and `--status-error`), the kit's `Badge`/`StatusBadge` in the shell (`state-badge`: use `StatusChip`, `Tag` or `Count`), a retired Button variant or size (`retired-button`), a native `<select>` (`raw-select`: use `Select`, or a `.choice-trigger` for a menu) and a solid fill that reads the kit action token instead of `--st-accent` (`kit-accent-fill`: a custom accent never reached it) and a callout whose action is a primary button or holds a second control (`callout-action`: one link), among its other kinds |
@@ -103,7 +111,14 @@ reader speaks them. Comments, identifiers, class names, `code`/`pre`/`kbd`
 text, log calls and test files are not copy. Known gap: a single-word string
 outside those slots, such as `const label = 'Legacy'`, is not read, because
 there it is usually an identifier.
-`ui-css-slop` skips the token sheet, font faces and generated theme CSS.
+The title-case check also covers Basis, Board, Connect and SDK UI source.
+`ui-css-slop` skips the token sheet, font faces and generated theme CSS. In
+stylesheets and literal inline styles it counts uppercase and capitalize
+transforms, small-caps variants, and enabled OpenType `smcp` and `c2sc`
+features. It also counts direct `toUpperCase()` and `toLocaleUpperCase()`
+calls in JSX text and copy props. First-character capitalization and avatar
+initials retain their casing. The scan does not trace text through helper
+functions or variables.
 
 The noun gate's `RETIRED_USER_TERMS` lists "AI app", "device hub", "Station
 owner", "built-in assistant", "default assistant" and "credential entry",
@@ -141,8 +156,9 @@ it: other attributes and multi-word constants are read too. Regenerate a baselin
 --update`) only to record shrinkage, or for an exception a reviewer accepted
 with a reason in the pull request, such as a loading spinner that must loop.
 
-The CSS ratchet also caps nonzero literal padding and gaps, uppercase
-transforms, letter spacing, `em` text sizes below 11px at the default Compact
+The copy-style ratchet caps title-case findings in source copy. The CSS
+ratchet caps casing changes outside the live-list label rule, nonzero
+literal padding and gaps, letter spacing, and `em` text sizes below 11px at the default Compact
 body size and CSS math that can shrink type roles. The math check follows
 custom properties in the stylesheet and token sheet. Subtraction, variable
 multipliers and `min()` need a provable 11px floor. Use `StatusChip`, `Tag`

@@ -1,0 +1,7 @@
+{
+  "revision": "b0a2c98f6d4587d6831179feb7b8bba87da6836f",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed compact New Chat setup guidance and composer placement. Empty guidance now uses the available inline space and wraps its controls when space is limited.","inputs":["src-ui/src/components/chat-start/ChatStart.css"]}
+  ]
+}

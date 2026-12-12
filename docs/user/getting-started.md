@@ -605,8 +605,9 @@ and choose **Start**. You do not need to choose anything first; the controls
 show what **Start** will use:
 
 - **Run settings** shows the Agent’s icon, the model it will use, and any
-  effort you chose, such as **Opus · High**. Choose an Agent first. **Model**
-  opens the **Agent & model** picker, which shows models for that Agent’s engine in **Favorites**, **Recent**,
+  effort you chose, such as **Opus · High**. Choose an Agent first, then select
+  the displayed model to open **Agent & model**. The picker shows that Agent’s
+  models in **Favorites**, **Recent**,
   and **All**. Search covers the whole engine. Favorites from other engines
   stay saved and the picker counts them below the list.
   **Effort** shows the levels the selected model reports. **Speed** appears
@@ -640,8 +641,8 @@ show what **Start** will use:
   without a project** to **Home folder** (a sandboxed Codex chat still gets
   a private folder). The setting applies to new chats; a chat that already
   ran keeps its folder.
-- **⋯** holds **Use a visual skill** while the **Visual skills** Feature
-  Preview is on, and **Copy link to this draft** while
+- **⋯** holds **Use a visual skill** (in New Chat, once a visual skill is
+  installed), and **Copy link to this draft** while
   [**Prompt links**](settings.md#feature-previews) is on.
 
 With [**Start on several models**](settings.md#feature-previews) enabled, open
@@ -873,6 +874,17 @@ In the chat header, **More** offers **Jump to a turn…** and **New chat from he
 once the chat has an answer. Project chats can offer **Turn into Task**.
 With **Open and Settled inbox** enabled, **Mark done** moves the chat to
 Settled and **Reopen** brings it back.
+
+In **Jump to a turn…**, choose **First new message** to return to the
+first new prompt or reply since you last had this chat in focus. Station
+remembers up to 12 recent chats in this window. Reloading clears those
+positions. If the last visit falls outside the loaded history, choose
+**Load earlier** when available. A question or request opens its review sheet.
+
+**Replies** pairs answers with their prompts. Choose either to jump there.
+**Files** groups [observed changes](https://github.com/kontourai/station/blob/main/docs/user/workspace-checkpoints.md) by path, including
+renames. Each view uses the loaded turns. You can keep reading while new
+messages arrive.
 
 On desktop, Chats shows the inbox and open chat side by side. On phones, pick
 a chat from the list and use Back to return.
@@ -1286,10 +1298,6 @@ initials. A row for work on another Station shows
 neither, since its project belongs to that Station.
 
 ### Prepare a visual skill
-
-Visual skills are a Feature Preview: turn on **Visual skills** in
-**Settings → Advanced → Feature previews** first. Off, the start composer and
-the agent list offer none, even if one is installed.
 
 Choose **⋯** then **Use a visual skill** in the start composer to browse
 installed visual skills, including when only one Agent is ready. A card describes its purpose, example and owning plugin. Choose

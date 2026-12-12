@@ -32,6 +32,13 @@ actor, Project, Task incarnation, operation and input digest must match the
 original intent. Generic HTTP errors and mismatched replies do not attest that
 nothing happened; a refused withdrawal does not prove the original work stopped.
 
+The [Agent editor](../guides/agent-configuration.md#inspect-shared-task-models)
+can display an existing model list even on an unsupported engine. It
+preserves that declaration on unrelated saves and omits it from new copies.
+The [update API](../reference/api.md#update-agent) checks the saved selection
+before applying an editor change. Neither inspection nor a successful save
+establishes shared execution support.
+
 The proposed MP-A/X private model-only path is **not implemented or qualified**.
 It would require `execution.sharedTurns` in `model-only` mode with the exact
 model in `allowedModelIds`, and an explicitly selected, enabled Ollama LLM
@@ -191,6 +198,11 @@ and serialized body limits, with an explicit notice and an Open full run action.
 One publication pass opens history at most once for all its pending answers. Publication
 rechecks the immutable request binding, Task incarnation, Project and owner;
 reconciliation repeats publication idempotently, never provider execution.
+When an answer append returns unavailable, the room checks the exact proposal
+in authorized history. A recorded answer refreshes connected readers on the
+same pass. Without confirmation the published Agent stays blocked with
+**Open full run**. The room uses the Agent’s blocked state for that action.
+A subscriber refresh failure does not change the publication outcome.
 
 Conversation hides brief revision links and presence events; Details retains the raw
 history. Owner history rebuilds display names and run identities from durable

@@ -2628,7 +2628,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   }, [chatWorkspace, refetchInventory, sideChatsEnabled]);
   const [renameTrigger, setRenameTrigger] = useState<HTMLElement | null>(null);
   const continueInProjectEnabled = previewFlags.has('continue-in-project');
-  const taskQuestionsEnabled = previewFlags.has('inbox-task-questions');
   const turnIntoTask =
     hostConversation &&
     activeSession &&
@@ -5092,11 +5091,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         accountScope: hostConversation
           ? (requestAuthority ?? undefined)
           : undefined,
-        connectionId: ['claude', 'codex', 'muse'].includes(
-          inspectorEngine ?? '',
-        )
-          ? chatEngineConnection?.id
-          : undefined,
+        connectionId: chatEngineConnection?.id,
         agent: activeChatAgent?.name ?? activeSession?.agentName,
         engine: chatEngineConnection?.name ?? inspectorEngine,
         provider: inspectorEngine,
@@ -6000,7 +5995,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
 
   const desktopInboxPanelProps = {
     items: taskItems,
-    taskQuestionsEnabled,
     authority: requestAuthority,
     agents,
     gitLocationByThreadId,
@@ -6730,7 +6724,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             backInHeader: !isMobile,
                             onNewChat: openNewChatDirect,
                             tasks: taskItems,
-                            taskQuestionsEnabled,
                             status: chatWorkspace ? workspaceStatus : undefined,
                             onOpenSearchPalette:
                               chatWorkspace && isMobile

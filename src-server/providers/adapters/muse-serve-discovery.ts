@@ -250,6 +250,7 @@ export function museQuotaResult(
       : undefined;
     const resetDeadlineAt = epochMsIso(value.resetsAtMs);
     windows.push({
+      scope: 'account',
       id,
       label,
       usedPercent,

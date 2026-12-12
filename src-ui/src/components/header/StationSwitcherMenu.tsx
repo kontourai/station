@@ -21,6 +21,7 @@ import { useManagedRemoteClientsLimit } from '../../hooks/useManagedRemoteClient
 import { useStationProbes } from '../../hooks/useStationProbes';
 import { useThisDeviceAccess } from '../../hooks/useThisDeviceAccess';
 import { copyToClipboard } from '../../lib/clipboard';
+import { readRecentStations } from '../../lib/recentStations';
 import { reachPhrase } from '../../lib/stationReach';
 import {
   ago,
@@ -29,7 +30,6 @@ import {
   matchesStationFilter,
   needsAccess,
   orderStations,
-  readRecentStations,
   type StationProbe,
   switchRowWord,
 } from '../../lib/stationSwitcher';
@@ -434,7 +434,7 @@ function StationMenuSurface({
                   </span>
                   <span className="station-switcher__name" title={name}>
                     {name}
-                  </span>
+                  </span>{' '}
                   <span
                     className={`station-switcher__word${pending ? ' station-switcher__word--muted' : ''}`}
                   >

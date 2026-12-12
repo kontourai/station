@@ -44,6 +44,7 @@ export async function readEngineAccountQuota(
       label:
         window.label ?? (window.id === 'primary' ? 'Primary' : 'Secondary'),
       usedPercent: window.usedPercent,
+      ...(window.scope ? { scope: window.scope } : {}),
       ...(window.windowDurationMins !== undefined
         ? { durationSeconds: window.windowDurationMins * 60 }
         : {}),
