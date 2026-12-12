@@ -112,6 +112,7 @@ export function useChatDockKeyboardShortcuts({
     true,
     0,
     BROWSER_UNFOCUSED,
+    false,
     !closeTabVisible,
   );
 

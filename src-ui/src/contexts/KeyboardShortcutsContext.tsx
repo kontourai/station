@@ -40,6 +40,8 @@ export interface KeyboardShortcut {
   priority?: number;
   when?: ShortcutWhen;
   disabled?: boolean;
+  /** Prefer a visible dock when multiple placements register Close tab. */
+  hiddenDock?: boolean;
 }
 
 /** Add a registered shortcut's current chord without changing unbound labels. */
@@ -498,7 +500,7 @@ export function KeyboardShortcutsProvider({
         const update = () => {
           const remaining = Array.from(registrations).reverse();
           const current =
-            remaining.find((entry) => !entry.disabled) ?? remaining[0];
+            remaining.find((entry) => !entry.hiddenDock) ?? remaining[0];
           if (current) shortcutsRef.current.set(shortcut.id, current);
           else shortcutsRef.current.delete(shortcut.id);
           publish();
@@ -538,7 +540,7 @@ export function KeyboardShortcutsProvider({
       return {
         ...shortcut,
         ...override,
-        disabled: shortcut.id === 'dock.closeTab' && shortcut.disabled,
+        disabled: false,
       };
     },
     [overrides, skillOverrides],

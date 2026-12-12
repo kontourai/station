@@ -12,6 +12,7 @@ import type { ReactNode } from 'react';
 import { afterAll, afterEach, beforeEach, expect, test, vi } from 'vitest';
 import {
   findShortcutConflicts,
+  formatShortcutChord,
   KeyboardShortcutsProvider,
   setShortcutContext,
   useShortcutRegistry,
@@ -294,9 +295,18 @@ test('native close yields to AppKit with a hidden dock and an unrelated matching
     false,
     <OtherShortcut handler={otherAction} />,
   );
-  expect(registry.getAllShortcuts()).toContainEqual(
-    expect.objectContaining({ id: 'dock.closeTab', disabled: true }),
+  expect(registry.getDefaultBinding('dock.closeTab')).toEqual({
+    key: 'w',
+    modifiers: ['cmd'],
+  });
+  expect(registry.getDisplay('dock.closeTab')).toBe(
+    formatShortcutChord(['cmd'], 'w'),
   );
+  expect(
+    findShortcutConflicts(registry.getAllShortcuts())
+      .find(({ chord }) => chord === 'cmd+w')
+      ?.shortcuts.map(({ id }) => id),
+  ).toEqual(expect.arrayContaining(['dock.closeTab', 'example.close']));
   const transcript = screen.getByRole('button', { name: 'Transcript' });
   expect(press(transcript, 'w', 'station:desktop-close-tab')).toBe(true);
   expect(closeChat).not.toHaveBeenCalled();
