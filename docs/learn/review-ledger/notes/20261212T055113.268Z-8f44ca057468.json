@@ -1,0 +1,13 @@
+{
+  "revision": "0074131cdeb2c4c2a799654247e87b35d5c39df2",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the Feature previews toolbar against the responsive UI inventory, theme and frontend control recipes. The native input uses the shared shrinking control and its ref restores focus. Local fixture measurements in both themes leave shared rules, SDK ownership and physical device limits unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the Feature previews toolbar against the responsive UI inventory, theme and frontend control recipes. The native input uses the shared shrinking control and its ref restores focus. Local fixture measurements in both themes leave shared rules, SDK ownership and physical device limits unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the Feature previews toolbar against the responsive UI inventory, theme and frontend control recipes. The native input uses the shared shrinking control and its ref restores focus. Local fixture measurements in both themes leave shared rules, SDK ownership and physical device limits unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the Feature previews toolbar against the responsive UI inventory, theme and frontend control recipes. The native input uses the shared shrinking control and its ref restores focus. Local fixture measurements in both themes leave shared rules, SDK ownership and physical device limits unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}
