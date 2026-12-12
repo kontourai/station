@@ -37,10 +37,11 @@ describe('resolveCodexMcpServers', () => {
       'http://127.0.0.1:41031/mcp/station-knowledge?token=knowledge',
     );
     expect(result.deliveredIds).toEqual(['station-knowledge']);
-    expect(result.configArgs).toContain(
-      'mcp_servers.station-knowledge.enabled_tools=[]',
-    );
-    expect(result.configArgs.join(' ')).not.toContain('station-control');
+    expect(result.configArgs).toEqual([]);
+    expect(result.privateConfig).toEqual({
+      'mcp_servers.station-knowledge.url':
+        'http://127.0.0.1:41031/mcp/station-knowledge?token=knowledge',
+    });
   });
 
   test('delivers exact and empty tool selections to Codex', () => {
