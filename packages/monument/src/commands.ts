@@ -440,6 +440,20 @@ export type InboxClaimNextResult =
   | { readonly kind: 'blocked'; readonly entry: InboxEntryRecord }
   | { readonly kind: 'empty' };
 
+/**
+ * Apply a host decision only to the exact queued head it inspected. A stale
+ * snapshot changes nothing. A retained placement precludes queued refusal.
+ */
+export type InboxAdvanceQueuedCommand = {
+  readonly type: 'inbox.advanceQueued';
+  readonly inboxId: string;
+  readonly expected: InboxEntryRecord;
+  readonly now: number;
+} & (
+  | { readonly to: 'placing'; readonly placement: string }
+  | { readonly to: 'refused'; readonly outcome: string | null }
+);
+
 /** Settle a `placing` entry with what its effect did. */
 export interface InboxSettleCommand {
   readonly type: 'inbox.settle';
@@ -451,7 +465,7 @@ export interface InboxSettleCommand {
 }
 export type InboxWriteResult =
   | { readonly kind: 'applied'; readonly entry: InboxEntryRecord }
-  /** The entry is missing or not `placing`. Nothing was written. */
+  /** The entry is missing or its preconditions changed. Nothing was written. */
   | { readonly kind: 'stale' };
 
 /**
@@ -618,6 +632,7 @@ export interface KernelResults {
   'requestKeys.release': RequestKeyReleaseResult;
   'inbox.submit': InboxSubmitResult;
   'inbox.claimNext': InboxClaimNextResult;
+  'inbox.advanceQueued': InboxWriteResult;
   'inbox.settle': InboxWriteResult;
   'inbox.release': InboxWriteResult;
   'inbox.move': InboxMoveResult;
@@ -662,6 +677,7 @@ export type KernelCommand =
   | RequestKeyReleaseCommand
   | InboxSubmitCommand
   | InboxClaimNextCommand
+  | InboxAdvanceQueuedCommand
   | InboxSettleCommand
   | InboxReleaseCommand
   | InboxEditCommand
