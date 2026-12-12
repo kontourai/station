@@ -35,6 +35,7 @@ import { consumePendingConnectionsModal } from '../lib/connectionModalEvents';
 import { StationPeerSetup } from '../views/station/StationPeerSetup';
 
 const wire = vi.hoisted(() => ({
+  observation: vi.fn(),
   start: vi.fn(),
   get: vi.fn(),
   complete: vi.fn(),
@@ -59,6 +60,9 @@ const wire = vi.hoisted(() => ({
     | typeof import('@kontourai/station-connect')['JoinDevicePairingPanel']
     | null,
   qrScanner: vi.fn(),
+}));
+vi.mock('@kontourai/station-sdk/authority-observation', () => ({
+  getAuthorityObservation: wire.observation,
 }));
 vi.mock('@kontourai/station-sdk', async (importOriginal) => {
   const actual =
@@ -222,6 +226,9 @@ async function identify(address = 'https://destination.test') {
 describe('Connect Station grant composition', () => {
   beforeEach(() => {
     sessionStorage.clear();
+    wire.observation
+      .mockReset()
+      .mockResolvedValue({ grant: { kind: 'operator' } });
     wire.stale = false;
     wire.unbound = false;
     wire.useConnections.mockReset();
@@ -591,6 +598,43 @@ describe('Connect Station grant composition', () => {
     expect(wire.select).not.toHaveBeenCalled();
   });
 
+  test('a long Station address works without a Fleet name', async () => {
+    const address =
+      'https://office-mac-on-the-other-side-of-town.example-tailnet.ts.net';
+    mount();
+    await identify(address);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Request selected access' }),
+    );
+    await waitFor(() => expect(wire.start).toHaveBeenCalledOnce());
+    expect(wire.start.mock.calls[0][1].apiBase).toBe(address);
+    expect(wire.start.mock.calls[0][1]).not.toHaveProperty('label');
+  });
+
+  test('the Fleet name stays with the same request after reopening setup', async () => {
+    wire.start.mockRejectedValue(new Error('No response'));
+    wire.get.mockRejectedValue(new StationHttpError(404, 'Unknown request'));
+    const view = mount();
+    await identify();
+    fireEvent.change(screen.getByLabelText('Name in Fleet (optional)'), {
+      target: { value: '  Office Mac  ' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Request selected access' }),
+    );
+    await screen.findByRole('button', { name: 'Retry this same request' });
+    const original = wire.start.mock.calls[0][1];
+    expect(original.label).toBe('Office Mac');
+    view.unmount();
+    mount();
+    await identify();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Retry this same request' }),
+    );
+    await waitFor(() => expect(wire.start).toHaveBeenCalledTimes(2));
+    expect(wire.start.mock.calls[1][1]).toEqual(original);
+  });
+
   test('identifies once, requests peer access from the captured controller, and saves Device access independently without activating it', async () => {
     mount();
     await identify();
@@ -851,6 +895,41 @@ describe('Connect Station grant composition', () => {
     expect(screen.queryByText(/Couldn't read the request status/)).toBeNull();
   });
 
+  test.each(['device', 'unavailable'])(
+    'keeps Device pairing independent when the sender authority is %s',
+    async (kind) => {
+      if (kind === 'device')
+        wire.observation.mockResolvedValue({
+          grant: { kind: 'device', grantedScopes: ['access:manage'] },
+        });
+      else wire.observation.mockRejectedValue(new Error('offline'));
+      mount(false);
+      await identify();
+      await screen.findByText(
+        kind === 'device'
+          ? /An operator on Kontour can connect/
+          : /Couldn’t check task access/,
+      );
+      expect(wire.observation).toHaveBeenCalledWith(
+        'https://controller.test',
+        expect.objectContaining({
+          requestScope: expect.objectContaining({
+            authorityKey: 'controller-authority',
+          }),
+        }),
+      );
+      expect(screen.getByLabelText(/Let Kontour send work/)).toHaveProperty(
+        'disabled',
+        true,
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Request selected access' }),
+      );
+      await screen.findByRole('button', { name: 'Approve device transport' });
+      expect(wire.start).not.toHaveBeenCalled();
+    },
+  );
+
   test('an operator refusal keeps the peer reference while Device pairing remains available', async () => {
     wire.start.mockRejectedValue(
       new StationHttpError(403, 'insufficient_scope'),
@@ -881,6 +960,34 @@ describe('Connect Station grant composition', () => {
     expect(wire.select).not.toHaveBeenCalled();
   });
 
+  test('a saved destination conflict explains recovery without asking for approval again', async () => {
+    const result = {
+      ...pending,
+      status: 'failed',
+      error:
+        'A task connection to this Station is already saved. Review it in Other Stations.',
+    };
+    wire.start.mockResolvedValue(result);
+    wire.get.mockResolvedValue(result);
+    mount();
+    await identify();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Request selected access' }),
+    );
+    await screen.findByText(result.error);
+    expect(screen.queryByText(/Approval expires/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Check approval' })).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Choose another Station' }),
+    );
+    await identify();
+    expect(
+      screen.getByRole('button', { name: 'Request selected access' }),
+    ).toHaveProperty('disabled', false);
+    expect(wire.start).toHaveBeenCalledOnce();
+    expect(wire.complete).not.toHaveBeenCalled();
+  });
+
   test('confirmed peer cancellation allows another destination without restarting setup', async () => {
     wire.cancel.mockImplementation(async (_base, id) => ({
       ...pending,
@@ -899,7 +1006,7 @@ describe('Connect Station grant composition', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Cancel peer request' }),
     );
-    await screen.findByText('Peer setup: cancelled.');
+    await screen.findByText('Task connection request cancelled.');
     fireEvent.click(
       screen.getByRole('button', { name: 'Choose another Station' }),
     );
@@ -1228,8 +1335,13 @@ describe('Connect Station grant composition', () => {
         authentication: { scheme: 'bearer', protocolVersion: 1 },
       });
       store.setCredential(controlling.id, 'controlling-origin-grant');
-      mount(false, store);
+      mount(true, store);
       await identify(address);
+      expect(screen.getByLabelText(/Let Kontour send work/)).toHaveProperty(
+        'disabled',
+        true,
+      );
+      expect(screen.getByText(/already using this Station/)).toBeTruthy();
       expect(
         screen.getByLabelText(`Use ${address} from this device`),
       ).toHaveProperty('disabled', true);

@@ -2242,7 +2242,9 @@ response, or partition an arbitrary caller-supplied key. Follow each operation's
 scope contract rather than assuming every SDK query is interchangeable.
 
 The outbound peer inventory (`usePeerCredentialsQuery`) uses the configured
-Station. A refused HTTP response carries its status in `StationHttpError`.
+Station by default. Pass `{ requestScope }` to bind the read and its cache to
+the selected Station and current authority. `fetchPeerCredentials` accepts
+the same scope and an optional abort signal. A refused HTTP response carries its status in `StationHttpError`.
 For remote callers, this inventory requires the `access:manage` grant.
 
 ### Remote session history
@@ -5828,7 +5830,10 @@ accept optional `resources` on `ResourcePostureVM`. The resource snapshot uses
 the `HostResourceSnapshot` contract from
 `@kontourai/station-contracts/system-status`. Consumers of older servers must
 keep omitted memory/process values unknown. CPU and resource sample timestamps
-are independent.
+are independent. `useResourcePostureForApiBaseQuery` accepts `requestScope`
+in its options to isolate readings by authority on the same Station.
+The Fleet preview shows drive space only when the host includes `storage`
+for that caller. A missing reading conveys no capacity or placement decision.
 
 ### Plugin publisher counts
 
@@ -7533,6 +7538,9 @@ UUID plus `apiBase`, expected `environmentId`, and optional `label`. Reuse the
 same UUID and exact intent after a lost acknowledgement; do not create another
 request automatically. GET reads local status. Completion explicitly checks
 approval and may install the separately granted peer credential on the server.
+Enrollment only adds destinations. A self-connection or a previously saved
+destination returns a `failed` receipt. The sender checks for an existing
+entry again when it saves. An explicit operator upsert remains separate.
 Cancellation affects local pending enrollment, not receiver revocation.
 
 The [query owner](../../packages/sdk/src/query-domains/peerEnrollments.ts) exports

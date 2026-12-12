@@ -460,7 +460,12 @@ selection, including for a plain Agent whose Project has a remote default.
 The Station choice scopes remote engine discovery. A remote counterpart must
 have the same Agent ID and receiver-computed definition fingerprint; names do
 not establish equivalence. The fingerprint covers the authored definition and
-referenced resource IDs, not the installed contents of those resources. An
+referenced resource IDs, including which tool servers were reviewed and the
+Agent's approval rules. Each Station assigns its own installation IDs to
+reviewed tool servers. Those IDs stay out of the comparison. The receiver
+checks its own reviewed installation when it resolves the tools. Replacing
+a server still requires local review. Older hosts that include installation
+IDs can report a mismatch until both Stations are updated. An
 unverified counterpart or failed inventory read stays an explicit gap. Selecting
 a paired route starts a new foreground conversation when the Paired Station
 chats preview is enabled; its Project is explicitly selected from that Station.

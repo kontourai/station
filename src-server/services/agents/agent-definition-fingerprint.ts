@@ -17,6 +17,20 @@ export function agentDefinitionFingerprint(
     provenance: _provenance,
     ...definition
   } = spec;
+  // Each Station reviews its own installation. Compare which sources were
+  // reviewed and their authored policy, never a machine-local instance ID.
+  // Session resolution still verifies the receiver's actual instance at use.
+  if (definition.tools?.mcpServerInstances) {
+    definition.tools = {
+      ...definition.tools,
+      mcpServerInstances: Object.fromEntries(
+        Object.keys(definition.tools.mcpServerInstances).map((id) => [
+          id,
+          'reviewed',
+        ]),
+      ),
+    };
+  }
   // The reserved Agent has the same display-name projection at discovery
   // and execution; a legacy on-disk name is not an authored edit.
   if (

@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 
 import { resolve } from 'node:path';
-import { _setApiBase } from '@kontourai/station-sdk';
+import {
+  _setApiBase,
+  setClientCredentialResolver,
+} from '@kontourai/station-sdk';
 import { chromium } from '@playwright/test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
@@ -213,6 +216,11 @@ beforeEach(() => {
   state.offlinePeer = 'unreachable';
   state.tunnelPhase = 'connected';
   _setApiBase(state.scope.apiBase);
+  state.scope.authorityKey = 'owner';
+  setClientCredentialResolver(() => ({
+    origin: state.scope.apiBase,
+    requestAuthority: { ...state.scope },
+  }));
   state.openDevice.mockReturnValue({ ok: true });
   state.openBrowser.mockReturnValue({ ok: true });
   state.status.mockReturnValue(
@@ -297,6 +305,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  setClientCredentialResolver(undefined);
   _setApiBase('');
   vi.unstubAllGlobals();
 });
@@ -725,17 +734,54 @@ test.each(['query timestamp', 'server sample age'] as const)(
   },
 );
 
+test('switching people on one Station hides the previous inventory before the next read completes', async () => {
+  const view = renderRoute('/station/other-stations');
+  await screen.findByText('Linux Studio');
+  state.operator = false;
+  state.scopes = ['access:manage'];
+  state.scope.authorityKey = 'other-person';
+  state.peerFetch.mockImplementationOnce(async () => peerForbidden());
+  view.go('/station/other-stations');
+  expect(screen.queryByText('Linux Studio')).toBeNull();
+  await screen.findByText(/as its owner/);
+  expect(screen.queryByText('Linux Studio')).toBeNull();
+});
+
+test('a host device sees the storage and inventory its Station returns without gaining enrollment rights', async () => {
+  state.enabled = true;
+  state.operator = false;
+  state.scopes = ['access:manage'];
+  state.offlinePeer = 'online';
+  renderRoute('/station/fleet');
+  const card = await findThisStation();
+  expect(state.posture).toHaveBeenCalledWith(
+    state.scope.apiBase,
+    expect.objectContaining({ requestScope: state.scope }),
+  );
+  expect(card.getByText('128.0 GB')).toBeTruthy();
+  await screen.findByRole('article', { name: 'Linux Studio' });
+  const restricted = within(
+    screen.getByRole('article', { name: 'Remote VPS' }),
+  );
+  fireEvent.click(
+    restricted.getByRole('button', { name: 'Connection details' }),
+  );
+  expect(restricted.getByText(/Ask the Station operator/)).toBeTruthy();
+  expect(
+    screen.queryByRole('button', { name: 'Connect for tasks' }),
+  ).toBeNull();
+});
+
 test('a non-owner sees the owner-only note without making a peer credentials request', async () => {
   state.enabled = true;
   state.operator = false;
+  state.posture.mockReturnValue(result({ kind: 'healthy', resources: {} }));
   renderRoute('/station/fleet');
   const card = await findThisStation();
 
   expect(card.getByText('Scoped device grant')).toBeTruthy();
   expectNotReported(card, ['Disk space available']);
-  expect(
-    screen.getByText(/Other Stations are visible to the owner/),
-  ).toBeTruthy();
+  expect(screen.getByText(/can’t list saved task connections/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   expect(state.peerFetch).not.toHaveBeenCalled();
 });
@@ -745,7 +791,7 @@ test('a forbidden peer inventory shows the owner-only note without a retry', asy
   state.peerFetch.mockImplementation(async () => peerForbidden());
   renderRoute('/station/fleet');
 
-  await screen.findByText(/Other Stations are visible to the owner/);
+  await screen.findByText(/can’t list saved task connections/);
   expect(state.peerFetch).toHaveBeenCalled();
   expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
 });

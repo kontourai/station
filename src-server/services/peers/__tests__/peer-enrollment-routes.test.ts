@@ -340,6 +340,68 @@ describe('server-owned peer enrollment through Station routes', () => {
     ).not.toContain(credential!);
   });
 
+  test('recognizes the sending Station by identity before requesting a grant', async () => {
+    const h = await stations();
+    const service = new PeerEnrollmentService(
+      h.store,
+      'Sender',
+      h.localHome,
+      undefined,
+      async () => h.input.environmentId,
+    );
+    const result = await service.start(h.input, () => true);
+    expect(result.status).toBe('failed');
+    expect(result.error).toContain('sending Station');
+    expect(h.pairing.listRequests()).toEqual([]);
+    expect(h.store.list()).toEqual([]);
+  });
+
+  test('new task setup preserves an existing connection even through a second address', async () => {
+    const h = await stations();
+    const original = await h.store.upsert({
+      environmentId: h.input.environmentId,
+      apiBase: 'https://studio.example.test',
+      credential: 'existing-fixture-grant',
+      scope: 'orchestration:read',
+    });
+    const result = (await readEnrollment(await h.start())).data;
+    expect(result.status).toBe('failed');
+    expect(result.error).toContain('already saved');
+    expect((await readEnrollment(await h.start())).data).toEqual(result);
+    expect(h.pairing.listRequests()).toEqual([]);
+    expect(h.store.list()).toEqual([original]);
+  });
+
+  test('a concurrent save during enrollment wins without overwriting its grant or replaying exchange', async () => {
+    let saveFirst: () => Promise<void>;
+    const h = await stations({
+      acquireMutationLock: async () => {
+        await saveFirst();
+        return () => {};
+      },
+    });
+    const other = new PeerCredentialStore(h.localHome);
+    saveFirst = async () => {
+      await other.upsert({
+        environmentId: h.input.environmentId,
+        apiBase: 'https://studio.example.test',
+        credential: 'concurrent-fixture-grant',
+        scope: 'orchestration:read',
+      });
+    };
+    await h.start();
+    expect((await h.approve()).status).toBe(200);
+    const result = (await readEnrollment(await h.complete())).data;
+    expect(result.status).toBe('failed');
+    expect(result.error).toContain('revoke any unused grant');
+    expect((await readEnrollment(await h.complete())).data).toEqual(result);
+    expect(h.store.get(h.input.environmentId)?.credential).toBe(
+      'concurrent-fixture-grant',
+    );
+    expect(h.exchangeCount()).toBe(1);
+    expect(h.pairing.listDevices()).toHaveLength(1);
+  });
+
   test('a wrong delegation number clears the sender’s receipt without issuing a grant', async () => {
     const h = await stations();
     const { data } = await readEnrollment(await h.start());

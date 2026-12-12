@@ -46,6 +46,7 @@ import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceCont
 import { useOpenDeviceInRegion } from '../../contexts/useOpenDeviceInRegion';
 import { useOpenBrowserSessionInRegion } from '../../contexts/useOpenInRegion';
 import { useThisStationName } from '../../hooks/useActiveStationName';
+import { STATION_READINESS_WATCH_MS } from '../../hooks/useExecutionStationCatalog';
 import {
   checkServerHealth,
   probeServerConnection,
@@ -60,8 +61,8 @@ import {
   StationHostIcon,
   StationPeerSetup,
   stationHealthBadges,
-  useStationPeers,
 } from './StationPeerSetup';
+import { useStationPeers } from './useStationData';
 
 const NOT_REPORTED = 'Not reported';
 const TELEMETRY_POLL_MS = 15_000;
@@ -224,7 +225,7 @@ function peerGuidance(peer: PeerCredentialSummary, health: Health) {
   if (health === 'connected')
     return 'Connected over SSH. The saved address has separate access settings.';
   return peerPlacementRefusals(peer).length
-    ? 'To send tasks, choose Connect for tasks and ask the owner to approve task access.'
+    ? 'This connection does not allow tasks. Ask the Station operator to review its permissions.'
     : 'Choose this Station when you delegate. It checks the Project folder and Agent before starting.';
 }
 
@@ -497,6 +498,7 @@ function ThisStationCard({ health }: { health: Health }) {
     enabled: online,
   });
   const posture = useResourcePostureForApiBaseQuery(apiBase, {
+    requestScope: scope ?? undefined,
     ...TELEMETRY,
     enabled: online,
   });
@@ -608,9 +610,7 @@ function ThisStationCard({ health }: { health: Health }) {
       }
       platform={platformLabel}
       cpu={cpu}
-      storage={
-        grant?.kind === 'operator' ? resources?.resources?.storage : undefined
-      }
+      storage={grant ? resources?.resources?.storage : undefined}
       memory={
         platform && platform !== 'darwin' && memory
           ? percent(100 * (1 - memory.freeBytes / memory.totalBytes))
@@ -653,7 +653,12 @@ function ThisStationCard({ health }: { health: Health }) {
 
 export default function StationFleet() {
   const { observation } = useAuthorityPersistence();
-  const isOperator = observation?.grant.kind === 'operator';
+  const {
+    peers,
+    forbidden: peersForbidden,
+    operator: isOperator,
+    canRead,
+  } = useStationPeers(STATION_READINESS_WATCH_MS);
   const connection = useConnectionStatus({
     checkHealth: checkServerHealth,
     probeEndpoint: probeServerConnection,
@@ -665,8 +670,7 @@ export default function StationFleet() {
       : connection.status === 'connecting'
         ? 'reconnecting'
         : 'offline';
-  const { peers, forbidden: peersForbidden } = useStationPeers(isOperator);
-  const peerReadFailed = isOperator && peers.isError && !peersForbidden;
+  const peerReadFailed = canRead && peers.isError && !peersForbidden;
   const ssh = useSshEnvironmentsQuery(TELEMETRY);
   const remote = useRemoteSessionsQuery({
     ...TELEMETRY,
@@ -690,19 +694,18 @@ export default function StationFleet() {
       sshById.set(id, view);
   }
   const peerById = new Map(
-    (isOperator && peers.isSuccess ? peers.data : [])
+    (canRead && peers.isSuccess ? peers.data : [])
       .filter((peer) => peer.environmentId !== observation?.environmentId)
       .map((peer) => [peer.environmentId, peer]),
   );
   const ids = new Set([...peerById.keys(), ...sshById.keys()]);
   return (
     <section className="station-section" aria-label="Execution hosts">
-      {isOperator && peers.isSuccess && health === 'connected' && (
+      {canRead && isOperator && peers.isSuccess && health === 'connected' && (
         <StationPeerSetup />
       )}
-      {(observation?.grant.kind === 'device' ||
-        (isOperator && peersForbidden)) && (
-        <p>Other Stations are visible to the owner when added as peers.</p>
+      {(!canRead || peersForbidden) && (
+        <p>This sign-in can’t list saved task connections.</p>
       )}
       {(peerReadFailed || ssh.isError) && (
         <ErrorState

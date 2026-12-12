@@ -5134,6 +5134,11 @@ export function configureRuntimeRoutes(
   // principal as the chat that produced the answer. An OS-alias fallback here
   // rejects new principal-owned Sessions and can select legacy-owned history.
   context.app.use('/agents/*', bindConversationReadAuthority);
+  // Tool review also checks Project membership on each save. Give it the
+  // same verified person as the Tool Library, including on the bare POST.
+  context.app.post('/agents', primeRoomRequestPrincipal);
+  context.app.put('/agents/:slug', primeRoomRequestPrincipal);
+  context.app.post('/agents/:slug/tools', primeRoomRequestPrincipal);
   context.app.use('/api/conversations', bindConversationReadAuthority);
   context.app.use('/api/conversations/*', bindConversationReadAuthority);
   context.app.use('/api/search', bindConversationReadAuthority);
@@ -13026,6 +13031,10 @@ export function configureRuntimeRoutes(
         peerCredentialStore,
         hostname(),
         context.configLoader.getProjectHomeDir(),
+        undefined,
+        async () =>
+          (await context.environmentSecurityService.getPublicHandshake())
+            .environmentId,
       ),
       peerReadiness,
     ),

@@ -1,31 +1,15 @@
 import { PAIRING_SCOPE_ORCHESTRATION_READ } from '@kontourai/station-contracts/environment-security';
-import {
-  type PeerCredentialSummary,
-  StationHttpError,
-  usePeerCredentialsQuery,
-} from '@kontourai/station-sdk';
+import type { PeerCredentialSummary } from '@kontourai/station-sdk';
 import { Button } from '../../components/Button';
 import { InlineLink } from '../../components/InlineLink';
 import { PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useThisStationName } from '../../hooks/useActiveStationName';
-import { STATION_READINESS_WATCH_MS } from '../../hooks/useExecutionStationCatalog';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { peerPlacementRefusals } from '../../utils/executionPlacement';
 import { STATION_SECTION_GLYPHS } from './station-glyphs';
 import { stationSectionPath } from './station-sections';
-
-export function useStationPeers(enabled: boolean) {
-  const peers = usePeerCredentialsQuery({
-    enabled,
-    refetchOnMount: 'always',
-    refetchInterval: STATION_READINESS_WATCH_MS,
-  });
-  const forbidden =
-    peers.error instanceof StationHttpError && peers.error.status === 403;
-  return { peers, forbidden };
-}
 
 // The paired route reports a public handshake, while the local client and
 // SSH report a live connection. Neither observation grants task access.

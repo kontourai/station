@@ -2,13 +2,37 @@ import { useConnections } from '@kontourai/station-connect';
 import type { PairedDevice } from '@kontourai/station-contracts';
 import type { DevicePairingAttentionItem } from '@kontourai/station-contracts/attention';
 import {
+  StationHttpError,
   useAttentionQuery,
   usePairedDevicesQuery,
   usePeerCredentialsQuery,
   useStationPeopleQuery,
 } from '@kontourai/station-sdk';
-import { useApiBase } from '../../contexts/ApiBaseContext';
+import {
+  useApiBase,
+  useHostRequestAuthorityScope,
+} from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
+
+import { taskConnectionAccess } from '../../hooks/useTaskConnectionAccess';
+
+export function useStationPeers(watchMs?: number) {
+  const { observation } = useAuthorityPersistence();
+  const scope = useHostRequestAuthorityScope();
+  const { operator, canRead: allowed } = taskConnectionAccess(observation);
+  const canRead = Boolean(scope?.isCurrent() && allowed);
+  const peers = usePeerCredentialsQuery({
+    enabled: canRead,
+    requestScope: scope ?? undefined,
+    ...(watchMs && {
+      refetchOnMount: 'always' as const,
+      refetchInterval: watchMs,
+    }),
+  });
+  const forbidden =
+    peers.error instanceof StationHttpError && peers.error.status === 403;
+  return { peers, forbidden, operator, canRead };
+}
 
 /** Devices that still have access, newest use first; revoked records are not access. */
 function devicesWithAccess(devices: readonly PairedDevice[]): PairedDevice[] {
@@ -33,11 +57,9 @@ export function usePendingDeviceRequests(): DevicePairingAttentionItem[] {
  * has no count rather than a zero that claims there is nothing.
  */
 export function useStationCounts() {
-  const { observation } = useAuthorityPersistence();
-  const isOperator = observation?.grant.kind === 'operator';
+  const { peers, canRead } = useStationPeers();
   const devices = usePairedDevicesQuery();
   const people = useStationPeopleQuery();
-  const peers = usePeerCredentialsQuery({ enabled: isOperator });
   const { connections } = useConnections();
   const pending = usePendingDeviceRequests();
   return {
@@ -46,7 +68,7 @@ export function useStationCounts() {
     // rest, and the page lists none of them.
     pending: pending.filter((request) => request.viewerCanDecide).length,
     people: people.data ? people.data.length : null,
-    otherStations: isOperator && peers.data ? peers.data.length : null,
+    otherStations: canRead && peers.isSuccess ? peers.data.length : null,
     saved: connections.length,
   };
 }

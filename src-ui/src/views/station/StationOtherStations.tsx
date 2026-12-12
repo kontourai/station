@@ -1,7 +1,4 @@
-import {
-  PAIRING_SCOPE_ACCESS_MANAGE,
-  stationReadinessReason,
-} from '@kontourai/station-contracts/environment-security';
+import { stationReadinessReason } from '@kontourai/station-contracts/environment-security';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
@@ -11,6 +8,7 @@ import { StatusChip } from '../../components/StatusChip';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { Tag } from '../../components/Tag';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
+import { STATION_READINESS_WATCH_MS } from '../../hooks/useExecutionStationCatalog';
 import { copyToClipboard } from '../../lib/clipboard';
 import { peerStationLabel } from '../../utils/peerEnvironmentOptions';
 import { PEER_CREDENTIAL_COMMAND } from '../connections-hub/peer-credential-command';
@@ -20,18 +18,14 @@ import {
   StationHostIcon,
   StationPeerSetup,
   stationHealthBadges,
-  useStationPeers,
 } from './StationPeerSetup';
+import { useStationPeers } from './useStationData';
 
 export function StationOtherStations() {
   const { observation, reobserve } = useAuthorityPersistence();
-  const grant = observation?.grant;
-  const operator = grant?.kind === 'operator';
-  const canRead =
-    operator ||
-    (grant?.kind === 'device' &&
-      grant.grantedScopes.includes(PAIRING_SCOPE_ACCESS_MANAGE));
-  const { peers, forbidden } = useStationPeers(canRead);
+  const { peers, forbidden, operator, canRead } = useStationPeers(
+    STATION_READINESS_WATCH_MS,
+  );
   const [copied, setCopied] = useState<boolean | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
   if (!observation)
@@ -68,7 +62,10 @@ export function StationOtherStations() {
       {operator ? (
         <StationPeerSetup />
       ) : (
-        <p>Only the owner can connect another Station for tasks.</p>
+        <p>
+          You can view task connections. Adding one requires operator access on
+          this Station.
+        </p>
       )}
       {peers.data.length === 0 ? (
         <Empty
@@ -116,7 +113,10 @@ export function StationOtherStations() {
           {setupOpen ? (
             <div id="station-peer-setup">
               <p>
-                Run <code>{PEER_CREDENTIAL_COMMAND}</code> in a terminal.
+                Use <code>{PEER_CREDENTIAL_COMMAND}</code> on the sending
+                Station only if you already have a delegation credential. This
+                command requires additional options and can replace a saved
+                connection.
               </p>
               <Button
                 size="sm"
