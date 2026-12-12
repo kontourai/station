@@ -166,10 +166,9 @@ export async function requestCurrentStationAccess(input: {
   /** Server-enforced intent: confirmation may create only an account-bound Device. */
   requireAccountBinding?: true;
   /**
-   * The grant to ask for, one of `REQUESTABLE_DEVICE_ACCESS_SCOPES`. Omitted,
-   * the Station issues its default grant, which carries `access:manage`; the
-   * device-pairing panel asks for `standard` so a phone or browser never
-   * inherits it. A Station that predates the field ignores it.
+   * The pairing panel explicitly requests Read-only for an account-bound
+   * guest and full Device access otherwise. Neither requests access:manage.
+   * The Station may include access:manage in its default grant if omitted.
    */
   scope?: string;
   /**
