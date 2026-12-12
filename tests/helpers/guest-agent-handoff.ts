@@ -321,6 +321,42 @@ export async function exerciseGuestAgentHandoff(input: {
   );
   expect(await inspect(viewer, 2)).toEqual(revision);
   await checkOriginal();
+  // The other account must land on the quoted thread, even after a newer
+  // answer arrives. Follow the same URL again after losing execute access.
+  await guest.bringToFront();
+  await guest
+    .context()
+    .grantPermissions(['clipboard-read', 'clipboard-write'], {
+      origin: new URL(guest.url()).origin,
+    });
+  await guest.getByRole('button', { name: 'Answer 1 · You' }).click();
+  await guest.getByRole('button', { name: /^Comments/ }).click();
+  await guest.getByRole('button', { name: 'Copy link to thread 1' }).click();
+  await expect(
+    guest.getByText(/^(Copied · This computer only|Link copied)$/),
+  ).toBeVisible();
+  const copied = new URL(
+    await guest.evaluate(() => navigator.clipboard.readText()),
+  );
+  expect(copied.origin).toBe(new URL(viewer.url()).origin);
+  expect(copied.pathname).toBe('/account');
+  expect(copied.search).toBe('');
+  const fragment = new URLSearchParams(copied.hash.slice(1));
+  expect([...fragment.keys()]).toEqual(['project', 'share', 'discussion']);
+  expect(fragment.get('share')).toBe(shareId);
+  expect(fragment.get('discussion')).toMatch(/^[a-f0-9]{64}$/);
+  await viewer.bringToFront();
+  await viewer.goto('about:blank');
+  await viewer.goto(copied.href);
+  const linked = viewer.getByRole('article', { name: 'Thread 1 · open' });
+  await expect(linked).toBeFocused({ timeout: 20000 });
+  await expect(linked).toContainText(
+    'Begin with the exact words Support confirmed.',
+  );
+  await expect(
+    linked.getByRole('button', { name: 'View answer 2' }),
+  ).toBeVisible();
+  await capture('discussion-link.png', viewer);
   await role(viewer, 'viewer');
   expect((await read(viewer, publications)).status).toBe(404);
   expect((await read(guest, publications)).status).toBe(200);
@@ -336,6 +372,13 @@ export async function exerciseGuestAgentHandoff(input: {
       exact: true,
     }),
   ).toHaveCount(0);
+  await viewer.goto('about:blank');
+  await viewer.goto(copied.href);
+  await expect(
+    viewer.getByText('This discussion is unavailable.', { exact: true }),
+  ).toBeVisible({ timeout: 20000 });
+  await expect(linked).toHaveCount(0);
+  await expect(ask(viewer)).toHaveCount(0);
   await expect(ask(guest)).toBeVisible();
   const history = await read(viewer, `${room}/history`);
   expect(history.status).toBe(200);
@@ -378,8 +421,15 @@ export async function exerciseGuestAgentHandoff(input: {
       .getByRole('button', { name: 'Turn off', exact: true })
       .click();
     const response = await saved;
-    expect(response.status()).toBe(200);
     const result = await response.json();
+    expect(result.success).toBe(true);
+    // A persisted edit can defer runtime activation. Check the effective
+    // guest capability below even when the operator save was accepted.
+    if (response.status() === 202) {
+      expect(result.configurationActivation?.status).toBe('pending');
+    } else {
+      expect(response.status()).toBe(200);
+    }
     expect(result.data.execution).toMatchObject({
       modelId,
       modelConnectionId: provider.id,

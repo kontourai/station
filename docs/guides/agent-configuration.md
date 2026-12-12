@@ -55,7 +55,7 @@ instructions. Keep secrets out of them.
 
 To change the list, open **Project settings → Agents → Manage models** as
 the operator. Select the local tags to share on the saved connection, then
-choose **Save models**. Unavailable tags stay visible until you remove them.
+choose **Save**. Unavailable tags stay visible until you remove them.
 If the connection has a default, change it in **Connections** before choosing
 a different tag. Station checks the installed tags when you save.
 

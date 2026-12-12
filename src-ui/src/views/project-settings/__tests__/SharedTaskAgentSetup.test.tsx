@@ -351,13 +351,13 @@ test('offers recovery for unavailable, remote, ambiguous or uninstalled models',
       },
     },
   ];
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh models' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   await screen.findByLabelText('Ollama connection');
   pick('Ollama connection', 'local');
   expect(screen.getByText('Set up a local model')).toBeTruthy();
   expect(create()).toHaveProperty('disabled', true);
   state.providers = [local];
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh models' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   expect(await screen.findByLabelText('Model')).toHaveProperty('value', '');
 });
 test.each(['preview', 'project', 'model', 'catalog', 'scope'] as const)(
@@ -409,7 +409,7 @@ async function manage() {
   fireEvent.click(await screen.findByRole('button', { name: 'Manage models' }));
   return screen.findByRole('dialog', { name: 'Shared Task models' });
 }
-const saveModels = () => screen.getByRole('button', { name: 'Save models' });
+const saveModels = () => screen.getByRole('button', { name: 'Save' });
 const expectedChange = (allowedModelIds: string[] | null) => ({
   editorSave: {
     sharedTaskModels: {

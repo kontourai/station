@@ -454,7 +454,7 @@ function ManageModelsDialog({
       <Dialog
         title="Shared Task models"
         eyebrow={agent.name}
-        subtitle="Changes cancel waiting requests. Work in progress may continue."
+        subtitle="Changes cancel queued requests. Active requests may finish."
         closeLabel="Close shared models"
         onClose={close}
         dismissible={!pending}
@@ -471,7 +471,7 @@ function ManageModelsDialog({
               pendingLabel="Saving…"
               onClick={() => void save(false)}
             >
-              Save models
+              Save
             </Button>
           </>
         }
@@ -483,7 +483,9 @@ function ManageModelsDialog({
             description={
               unsupported ? (
                 'This agent needs a local model without extra options.'
-              ) : (
+              ) : provider &&
+                tags.length &&
+                provider.config.defaultModel === undefined ? undefined : (
                 <>
                   {provider?.config.defaultModel !== undefined
                     ? 'Change the default in '
@@ -499,7 +501,7 @@ function ManageModelsDialog({
                 disabled={pending || models.isFetching}
                 onClick={() => void models.refetch()}
               >
-                Refresh models
+                Refresh
               </Button>
             }
           />
@@ -745,7 +747,7 @@ function SetupDialog({
       onClick={() => void models.refetch()}
       disabled={models.isFetching || pending}
     >
-      Refresh models
+      Refresh
     </Button>
   );
   return (
