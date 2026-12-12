@@ -389,6 +389,54 @@
   align-items: center;
   gap: var(--k-space-2);
 }
+.control.start-composer__workspace {
+  height: 28px;
+  min-height: var(--touch-target-min, 28px);
+  min-width: max-content;
+  border: 1px solid var(--k-line);
+  border-radius: var(--st-radius-pill);
+  padding-block: 0;
+  padding-inline: var(--k-space-2) var(--k-space-6);
+  background-color: transparent;
+  color: var(--k-text-muted);
+  font: inherit;
+  font-size: var(--k-text-sm);
+  white-space: nowrap;
+}
+.control.start-composer__workspace:not(:disabled):hover {
+  background-color: var(--k-panel);
+  color: var(--k-text);
+}
+.control.start-composer__workspace:focus-visible {
+  outline: 2px solid var(--k-focus);
+  outline-offset: 2px;
+}
+.start-composer__actions
+  > .start-composer__tools:has(.start-composer__workspace) {
+  flex-shrink: 1;
+  flex-wrap: wrap;
+  min-width: min-content;
+}
+.start-composer__tools:has(.start-composer__workspace) > .start-composer__tool {
+  flex-shrink: 0;
+}
+.start-composer__tools:has(.start-composer__workspace)
+  + .start-composer__chips {
+  flex: 1 1 0;
+  min-width: 112px;
+}
+.start-composer--draft
+  .start-composer__actions:has(
+    > .start-composer__tools .start-composer__workspace
+  ) {
+  flex-wrap: wrap;
+}
+.start-composer--draft
+  .start-composer__actions
+  > .start-composer__tools:has(.start-composer__workspace) {
+  flex: 4 1 min-content;
+  max-width: max-content;
+}
 .start-composer__tools:empty {
   display: none;
 }

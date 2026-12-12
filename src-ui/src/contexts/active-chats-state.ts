@@ -715,6 +715,7 @@ export type ChatUIState = {
    */
   queuedApprovalMode?: ApprovalMode;
   startAutopilot?: import('../lib/newChatIntent').StartAutopilot;
+  startWorkspaceMode?: import('@kontourai/station-contracts/workspace-isolation').WorkspaceIsolationMode;
   queuedApprovalDefaultNamespace?: string;
   /**
    * #2436: the latest server-recorded posture decision this client has
@@ -1007,6 +1008,7 @@ export type PersistedActiveChat = {
   requestedModel?: string | null;
   requestedModelSource?: EffectiveModelSource;
   requestedProviderOptions?: Record<string, unknown>;
+  startWorkspaceMode?: ChatUIState['startWorkspaceMode'];
   /** See ChatUIState.queuedApprovalMode (#2436). */
   queuedApprovalMode?: ApprovalMode;
   queuedApprovalDefaultNamespace?: string;
@@ -1361,6 +1363,10 @@ export function hydrateActiveChats(
       requestedProviderOptions: withoutLegacyApprovalMode(
         plainRecordOrUndefined(session.requestedProviderOptions),
       ),
+      ...(session.startWorkspaceMode === 'shared' ||
+      session.startWorkspaceMode === 'worktree'
+        ? { startWorkspaceMode: session.startWorkspaceMode }
+        : {}),
       ...(() => {
         const queued = isApprovalMode(session.queuedApprovalMode)
           ? session.queuedApprovalMode
@@ -1601,6 +1607,7 @@ export function serializeActiveChats(
       requestedModel: chat.requestedModel,
       requestedModelSource: chat.requestedModelSource,
       requestedProviderOptions: chat.requestedProviderOptions,
+      startWorkspaceMode: chat.startWorkspaceMode,
       // #2436: a queued pick survives a reload and rides the next send; the
       // folded posture is a cache of the server's record, ordered by its
       // sequence, so a newer recorded event replaces it.
@@ -1852,6 +1859,7 @@ export function mergeChatUpdates(
     'requestedProviderOptions' in nextUpdates ||
     'taskShaping' in nextUpdates ||
     'sentFromApp' in nextUpdates ||
+    'startWorkspaceMode' in nextUpdates ||
     'queuedApprovalMode' in nextUpdates ||
     'approvalPosture' in nextUpdates ||
     'defaultModel' in nextUpdates ||

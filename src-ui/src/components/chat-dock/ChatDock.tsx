@@ -3458,8 +3458,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       executionOnCurrentStation,
       options,
     );
-    if (sessionId && selection.permissions)
-      updateChat(sessionId, selection.permissions);
+    if (sessionId && (selection.permissions || selection.workspaceMode))
+      updateChat(sessionId, {
+        ...selection.permissions,
+        startWorkspaceMode: selection.workspaceMode,
+      });
     return {
       sessionId,
       agentSlug: agent.slug,

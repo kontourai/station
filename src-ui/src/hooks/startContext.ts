@@ -1,6 +1,7 @@
 import type { ProjectChatDefaultsView } from '@kontourai/station-contracts/project-chat-defaults';
+import type { WorkspaceIsolationMode } from '@kontourai/station-contracts/workspace-isolation';
 import type { RefetchOptions } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { resolveNewChatInitialContext } from '../components/modals/new-chat-modal-utils';
 import type { ProjectMetadata } from '../contexts/ProjectsContext';
 
@@ -24,12 +25,64 @@ export function resolveStartContextFromProjectSlug(
   return resolveNewChatInitialContext(defaultProjectSlug, projects);
 }
 
+export function useStartWorkspaceChoice(
+  context: string,
+  enabled: boolean,
+  defaults: ProjectChatDefaultsView | undefined,
+  initial?: WorkspaceIsolationMode,
+) {
+  const [choice, setChoice] = useState({ context, mode: initial });
+  const availability = enabled ? defaults?.workspaceChoice : undefined;
+  const selected = choice.context === context ? choice.mode : undefined;
+  const mode = availability && !availability.locked ? selected : undefined;
+  const currentMode = mode ?? availability?.defaultMode;
+  const lockedReason = availability?.locked
+    ? 'Workspace is managed by your organization.'
+    : undefined;
+  const unavailableReason = worktreeUnavailableReason(
+    availability?.worktreeBase,
+  );
+  return {
+    mode,
+    reset: () => setChoice({ context, mode: undefined }),
+    control: currentMode
+      ? {
+          mode: currentMode,
+          lockedReason,
+          unavailableReason,
+          onChange: (mode: WorkspaceIsolationMode) =>
+            setChoice({ context, mode }),
+        }
+      : undefined,
+  };
+}
+
+function worktreeUnavailableReason(
+  base?: NonNullable<
+    ProjectChatDefaultsView['workspaceChoice']
+  >['worktreeBase'],
+): string | undefined {
+  switch (base) {
+    case 'no-commits':
+      return 'Make a first commit to start in a new worktree.';
+    case 'not-git':
+      return 'A new worktree requires a Git repository.';
+    default:
+      return undefined;
+  }
+}
+
 export function worktreeBaseNoteForStation(
   defaults: ProjectChatDefaultsView | undefined,
   stationId: string,
+  mode?: WorkspaceIsolationMode,
 ): string | undefined {
-  return stationId === 'current' && defaults?.worktreeBase === 'no-commits'
-    ? 'This Project’s current branch has no commit yet. Make a first commit to start in a separate folder.'
+  if (stationId !== 'current' || mode === 'shared') return undefined;
+  if (defaults?.worktreeBase === 'no-commits')
+    return 'This Project’s current branch has no commit yet. Make a first commit to start in a separate folder.';
+  const choice = defaults?.workspaceChoice;
+  return choice && (mode ?? choice.defaultMode) === 'worktree'
+    ? worktreeUnavailableReason(choice.worktreeBase)
     : undefined;
 }
 

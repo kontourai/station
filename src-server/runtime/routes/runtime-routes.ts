@@ -42,6 +42,7 @@ import {
 } from '@kontourai/station-contracts/task-graph';
 import { TASK_ROOM_CONTEXT_VERSION } from '@kontourai/station-contracts/task-room-work';
 import { REPOSITORY_SIGN_IN_COMMANDS } from '@kontourai/station-contracts/terminal-transport';
+import { resolveWorkspaceIsolationMode } from '@kontourai/station-contracts/workspace-isolation';
 import { knowledgeRootIncarnationKey } from '@kontourai/station-shared/knowledge-root-identity';
 import { HANDOFF_DEFAULTS } from '@kontourai/station-supervisor/protocol';
 import { zodSchema } from 'ai';
@@ -57,6 +58,7 @@ import {
 } from '../../analytics/source-grant-store.js';
 import { acquireAgentIdentityMutationLockAtHome } from '../../domain/agent-registry.js';
 import { agentIncarnationUnderLock } from '../../domain/config-loader-agents.js';
+import { installedManagedAppSettings } from '../../domain/managed-settings.js';
 import { ProjectFileTransactions } from '../../domain/project-file-transactions.js';
 import { parseProjectPortableIdentity } from '../../domain/project-identity-record.js';
 import {
@@ -9078,6 +9080,12 @@ export function configureRuntimeRoutes(
     conversationIdOf: conversationIdForResolution,
     logger: context.logger,
   });
+  const startWorkspaceChoice = context.featurePreviews.bind({
+    id: 'start-workspace-choice',
+    label: 'Chat workspace choice',
+    description:
+      'Choose a new worktree or the current checkout for a Project chat on this Station.',
+  });
   const stagedHandoffPreview = context.featurePreviews.bind({
     id: 'staged-agent-changes',
     label: STAGED_CONVERSATION_HANDOFF_PREVIEW.label,
@@ -9413,6 +9421,7 @@ export function configureRuntimeRoutes(
           references,
           binding,
         ),
+      startWorkspaceChoice,
       stagedHandoffEnabled: () =>
         stagedHandoffPreview.select({
           enabled: () => true,
@@ -12385,11 +12394,32 @@ export function configureRuntimeRoutes(
             options,
           );
           if (!options.includeWorktreeBase) return view;
-          const worktreeBase = await readProjectChatWorktreeBase(
-            project,
+          const setting = installedManagedAppSettings()?.entries.get(
+            'defaultWorkspaceIsolation',
+          );
+          const locked = setting?.locked === true;
+          const defaultMode = resolveWorkspaceIsolationMode(
+            locked ? undefined : project.defaultWorkspaceIsolation,
             await context.orchestrationService.resolveStationDefaultWorkspaceIsolation?.(),
           );
-          return worktreeBase ? { ...view, worktreeBase } : view;
+          const showChoice = startWorkspaceChoice.select({
+            enabled: () => true,
+            disabled: () => false,
+          });
+          if (!showChoice && defaultMode !== 'worktree') return view;
+          const worktreeBase = await readProjectChatWorktreeBase(project);
+          return {
+            ...view,
+            ...(defaultMode === 'worktree'
+              ? {
+                  worktreeBase:
+                    worktreeBase === 'not-git' ? 'unchecked' : worktreeBase,
+                }
+              : {}),
+            ...(showChoice
+              ? { workspaceChoice: { defaultMode, locked, worktreeBase } }
+              : {}),
+          };
         },
         identityMutationCurrent: (request, choosingDirectory) => {
           return (

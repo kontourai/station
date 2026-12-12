@@ -8,7 +8,10 @@
  * soft fill, and a project whose own view is current is not highlighted.
  */
 import { resolve } from 'node:path';
+import { Select } from '@kontourai/ui/react';
 import { chromium } from '@playwright/test';
+import { render } from '@testing-library/react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, test } from 'vitest';
 import { paintLuminance } from '../../../tests/helpers/color-contrast';
 import {
@@ -17,6 +20,9 @@ import {
   chromiumRequired,
   resolveCssImports,
 } from '../../../tests/helpers/css-cascade-fixture';
+
+import { ComposerRunControl } from '../components/ComposerRunControl';
+import { AgentGlyph } from '../components/icons/Glyph';
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../');
 const chromiumAvailable = chromiumIsInstalled(REPO_ROOT);
@@ -32,8 +38,12 @@ const CSS = [
   '../components/editor-controls.css',
   '../components/project-sidebar/ProjectSidebar.css',
   '../components/ComposerChoice.css',
+  '../components/ComposerRunControl.css',
+  '../components/chat-start/StartComposer.css',
+  '../components/voice/VoiceOrb.css',
   '../components/control-surfaces.css',
   '../views/page-layout.css',
+  '../views/HomeView.css',
   '../views/ScheduleView.css',
 ]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
@@ -383,5 +393,153 @@ describe.skipIf(!chromiumAvailable)(
         await browser.close();
       }
     }, 60_000);
+  },
+);
+
+describe.skipIf(!chromiumAvailable)(
+  'Workspace in a narrow New chat toolbar',
+  () => {
+    test.each([
+      ['right dock', 1440, 392, 'Start'],
+      ['right dock with sign-in', 1440, 392, 'Sign in and start'],
+      ['bottom dock', 1024, 508, 'Start'],
+      ['Home', 390, 358, 'Start'],
+    ] as const)(
+      '%s keeps Workspace, Agent & model, and Attach visible',
+      async (surface, viewportWidth, composerWidth, startLabel) => {
+        assertNoImportsSurvive(CSS);
+        const browser = await chromium.launch();
+        try {
+          const page = await browser.newPage({
+            viewport: { width: viewportWidth, height: 900 },
+          });
+          const select = renderToStaticMarkup(
+            <Select
+              className="start-composer__workspace"
+              aria-label="Workspace"
+            >
+              <option>Current checkout</option>
+              <option>New worktree</option>
+            </Select>,
+          );
+          const runControl = render(
+            <ComposerRunControl
+              label="Claude Code · Default (recommended)"
+              modelLabel="Default (recommended)"
+              icon={<AgentGlyph />}
+            >
+              {null}
+            </ComposerRunControl>,
+          );
+          const chipMarkup =
+            runControl.getByTestId('run-setup-trigger').outerHTML;
+          runControl.unmount();
+          await page.setContent(`<!doctype html><html data-theme="light"><head><style>${CSS}</style></head>
+        <body><main class="${surface === 'Home' ? 'home-view__start' : 'new-chat-modal'}"><form class="start-composer ${surface === 'Home' ? 'start-composer--first-run' : 'start-composer--draft'}" style="width:${composerWidth}px;padding-inline:16px;box-sizing:border-box">
+          <div class="start-composer__box">
+            <div class="start-composer__bar"><div class="start-composer__actions">
+              <span class="start-composer__tools">
+                <button type="button" class="start-composer__tool" aria-label="Attach files">+</button>
+                <button type="button" class="voice-orb" aria-label="Speak message">◉</button>
+                ${select}
+              </span>
+              <fieldset class="composer-choices start-composer__chips">
+                ${chipMarkup}
+              </fieldset>
+              <button type="submit" class="button button--primary start-composer__start">${startLabel}</button>
+            </div></div>
+          </div>
+        </form></main></body></html>`);
+          const workspace = page.getByRole('combobox', { name: 'Workspace' });
+          for (const label of ['Current checkout', 'New worktree']) {
+            await workspace.selectOption({ label });
+            const measurement = await workspace.evaluate(
+              (select: HTMLSelectElement) => {
+                const style = getComputedStyle(select);
+                const ctx = document.createElement('canvas').getContext('2d')!;
+                ctx.font = [
+                  style.fontWeight,
+                  style.fontSize,
+                  style.fontFamily,
+                ].join(' ');
+                const rect = select.getBoundingClientRect();
+                const textWidth = ctx.measureText(
+                  select.selectedOptions[0].text,
+                ).width;
+                const paddingAndBorder = [
+                  style.paddingInlineStart,
+                  style.paddingInlineEnd,
+                  style.borderInlineStartWidth,
+                  style.borderInlineEndWidth,
+                ].reduce((sum, part) => sum + parseFloat(part), 0);
+                const actions = select.closest('.start-composer__actions')!;
+                const toolbar = actions.getBoundingClientRect();
+                const controls = Array.from(
+                  actions.querySelectorAll('button, select'),
+                  (control) => control.getBoundingClientRect(),
+                );
+                const overlaps = controls.some((a, i) =>
+                  controls
+                    .slice(i + 1)
+                    .some(
+                      (b) =>
+                        a.left < b.right &&
+                        b.left < a.right &&
+                        a.top < b.bottom &&
+                        b.top < a.bottom,
+                    ),
+                );
+                const horizontalOverflow = Math.max(
+                  0,
+                  ...controls.map((control) =>
+                    Math.max(
+                      toolbar.left - control.left,
+                      control.right - toolbar.right,
+                    ),
+                  ),
+                );
+                const model = actions
+                  .querySelector('.composer-run-control__model')!
+                  .getBoundingClientRect();
+                const chip = actions
+                  .querySelector('.composer-run-control')!
+                  .getBoundingClientRect();
+                const caret = actions
+                  .querySelector('.composer-run-control .choice-caret')!
+                  .getBoundingClientRect();
+                return {
+                  modelWidth: model.width,
+                  caretInside:
+                    caret.width > 0 &&
+                    caret.left >= model.right &&
+                    caret.right <= chip.right,
+                  textSpace: rect.width - paddingAndBorder,
+                  textWidth,
+                  overlaps,
+                  horizontalOverflow,
+                  toolbarHeight: toolbar.height,
+                };
+              },
+            );
+            expect(measurement.textSpace).toBeGreaterThanOrEqual(
+              measurement.textWidth,
+            );
+            expect(measurement.modelWidth).toBeGreaterThanOrEqual(44);
+            expect(measurement.caretInside).toBe(true);
+            expect(measurement.overlaps).toBe(false);
+            expect(measurement.horizontalOverflow).toBe(0);
+            if (surface === 'bottom dock')
+              expect(measurement.toolbarHeight).toBe(44);
+            expect(
+              await page
+                .getByRole('button', { name: 'Attach files' })
+                .boundingBox(),
+            ).toMatchObject({ width: 44, height: 44 });
+          }
+        } finally {
+          await browser.close();
+        }
+      },
+    );
   },
 );

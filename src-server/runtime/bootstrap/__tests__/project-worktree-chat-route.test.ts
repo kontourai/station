@@ -20,8 +20,16 @@ import {
   CLIENT_ORIGIN_HEADER,
   serializeClientReportedOrigin,
 } from '@kontourai/station-contracts/client-origin';
+import { summarizeManagedPolicy } from '@kontourai/station-contracts/managed-policy';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
-import type { ProjectWorktreesRead } from '@kontourai/station-contracts/workspace-isolation';
+import type {
+  ProjectWorktreesRead,
+  WorkspaceIsolationMode,
+} from '@kontourai/station-contracts/workspace-isolation';
+import {
+  decodeManagedPolicy,
+  managedPolicyDigest,
+} from '@kontourai/station-shared/managed-policy';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
@@ -29,6 +37,7 @@ import {
   TerminalHandoffAdapter,
 } from '../../../__test-utils__/scripted-continuity-adapter.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { installManagedAppSettings } from '../../../domain/managed-settings.js';
 import { createOrchestrationRoutes } from '../../../routes/orchestration/orchestration.js';
 import { createWorktreeOutputSettlementRoutes } from '../../../routes/orchestration/worktree-output-settlement.js';
 import { createProjectWorktreeRoutes } from '../../../routes/projects/project-worktree-routes.js';
@@ -71,6 +80,7 @@ describe('Project worktrees through the chat route', () => {
       for (const runtime of runtimes.splice(0).reverse())
         await runtime.shutdown();
     } finally {
+      installManagedAppSettings(null);
       vi.unstubAllGlobals();
       vi.unstubAllEnvs();
     }
@@ -92,6 +102,8 @@ describe('Project worktrees through the chat route', () => {
   function chatStation(
     project: ReturnType<typeof projectFixture>,
     turnOrdinalOffset = 0,
+    preview = { enabled: false },
+    defaultWorkspaceIsolation: WorkspaceIsolationMode = 'worktree',
   ) {
     const runtime = new StationRuntime({
       projectHomeDir: project.home,
@@ -117,7 +129,7 @@ describe('Project worktrees through the chat route', () => {
           id: 'project-example',
           slug: 'example',
           workingDirectory: project.repo,
-          defaultWorkspaceIsolation: 'worktree',
+          defaultWorkspaceIsolation,
         },
       ],
       resolveProjectSessionDirectory: async () => project.repo,
@@ -171,7 +183,7 @@ describe('Project worktrees through the chat route', () => {
             success: true,
             data: {
               workingDirectory: project.repo,
-              defaultWorkspaceIsolation: 'worktree',
+              defaultWorkspaceIsolation,
             },
           });
         default:
@@ -195,6 +207,10 @@ describe('Project worktrees through the chat route', () => {
         logger,
         getUserId: () => owner,
         isRequestPrincipalCurrent: () => true,
+        startWorkspaceChoice: {
+          select: ({ enabled, disabled }) =>
+            preview.enabled ? enabled() : disabled(),
+        },
         executeForegroundMessage: (input) =>
           runAsStationServer(() =>
             executeExecutionTargetMessage(
@@ -265,7 +281,11 @@ describe('Project worktrees through the chat route', () => {
             }
           : undefined,
       );
-    const send = (conversationId: string, clientTurnId: string) =>
+    const send = (
+      conversationId: string,
+      clientTurnId: string,
+      startWorkspaceMode?: WorkspaceIsolationMode,
+    ) =>
       app.request('/api/orchestration/chat', {
         method: 'POST',
         headers: {
@@ -280,6 +300,7 @@ describe('Project worktrees through the chat route', () => {
           message: 'Read the project.',
           conversationId,
           clientTurnId,
+          startWorkspaceMode,
           target: {
             environment: { kind: 'current' },
             agent,
@@ -319,6 +340,135 @@ describe('Project worktrees through the chat route', () => {
       .toMatchObject({ turnId: data.providerTurnId });
     return data.sessionId;
   }
+
+  function lockWorkspaceToCurrentCheckout() {
+    const location = '/test/workspace-policy.json';
+    const document = decodeManagedPolicy(location, {
+      kind: 'value',
+      value: {
+        schemaVersion: 1,
+        organization: 'Acme',
+        settings: {
+          defaultWorkspaceIsolation: { value: 'shared', locked: true },
+        },
+      },
+    });
+    installManagedAppSettings({
+      source: { kind: 'test-override', location },
+      document,
+      digest: managedPolicyDigest(document),
+      summary: summarizeManagedPolicy(document),
+    });
+  }
+
+  test('refuses a forced new worktree under a managed current-checkout lock', async () => {
+    const station = chatStation(
+      projectFixture(),
+      0,
+      { enabled: true },
+      'shared',
+    );
+    lockWorkspaceToCurrentCheckout();
+
+    const response = await station.send('managed-chat', 'start', 'worktree');
+    expect(response.status, await response.clone().text()).toBe(403);
+    expect(await response.json()).toMatchObject({
+      success: false,
+      code: 'managed_setting_locked',
+      key: 'defaultWorkspaceIsolation',
+    });
+    expect(station.adapter.starts).toHaveLength(0);
+  });
+
+  test.each([
+    { worktreeBase: 'not-git', locked: false },
+    { worktreeBase: 'commit', locked: false },
+    { worktreeBase: 'commit', locked: true },
+  ] as const)(
+    'reports $worktreeBase availability and lock $locked through chat-defaults',
+    async ({ worktreeBase, locked }) => {
+      const fixture = projectFixture();
+      const workingDirectory =
+        worktreeBase === 'commit'
+          ? fixture.repo
+          : join(fixture.repo, '..', 'folder');
+      if (worktreeBase === 'not-git') mkdirSync(workingDirectory);
+      const runtime = new StationRuntime({
+        projectHomeDir: fixture.home,
+        port: 0,
+        logLevel: 'error',
+      });
+      runtimes.push(runtime);
+      await runtime.initialize();
+      const { credential } =
+        await runtime['environmentSecurityService'].initialize();
+      const { slug } = await runtime['projectService'].createProject({
+        name: 'Shared checkout Project',
+        slug: 'shared-checkout',
+        workingDirectory,
+        defaultWorkspaceIsolation: locked ? 'worktree' : 'shared',
+      });
+      if (locked) {
+        lockWorkspaceToCurrentCheckout();
+        const storage = runtime['storageAdapter'];
+        // Exercise the route's precedence when storage supplies the saved override.
+        vi.spyOn(storage, 'getProject').mockImplementation(
+          (slug) => storage.projectRevision(slug).value,
+        );
+      }
+
+      async function readDefaults() {
+        const response = await runtime['codexToolDispatch']!(
+          new Request(`http://127.0.0.1/api/projects/${slug}/chat-defaults`, {
+            headers: { Authorization: `Bearer ${credential}` },
+          }),
+        );
+        expect(response.status, await response.clone().text()).toBe(200);
+        return response.json();
+      }
+
+      expect(await readDefaults()).not.toHaveProperty('data.workspaceChoice');
+      await runtime['featurePreviews'].setEnabled(
+        'start-workspace-choice',
+        true,
+      );
+      expect(await readDefaults()).toHaveProperty('data.workspaceChoice', {
+        defaultMode: 'shared',
+        locked,
+        worktreeBase,
+      });
+    },
+  );
+
+  test('refuses a workspace override while off and starts in the current checkout when enabled', async () => {
+    const project = projectFixture();
+    const preview = { enabled: false };
+    const station = chatStation(project, 0, preview);
+
+    const refused = await station.send('shared-chat', 'start', 'shared');
+    expect(refused.status, await refused.clone().text()).toBe(404);
+    expect(station.adapter.starts).toHaveLength(0);
+
+    preview.enabled = true;
+    const started = await station.send('shared-chat', 'start', 'shared');
+    expect(started.status, await started.clone().text()).toBe(200);
+    expect(station.adapter.starts).toHaveLength(1);
+    expect(station.adapter.starts[0]?.cwd).toBe(project.repo);
+  });
+
+  test('provisions an explicit worktree on a shared-default Project', async () => {
+    const project = projectFixture();
+    const station = chatStation(project, 0, { enabled: true }, 'shared');
+    const started = await station.send('worktree-chat', 'start', 'worktree');
+    expect(started.status, await started.clone().text()).toBe(200);
+    expect(station.adapter.starts).toHaveLength(1);
+    const cwd = station.adapter.starts[0]?.cwd;
+    if (!cwd) throw new Error('Missing worktree folder');
+    expect(cwd).not.toBe(project.repo);
+    expect(git(cwd, 'rev-parse', 'HEAD')).toBe(
+      git(project.repo, 'rev-parse', 'HEAD'),
+    );
+  });
 
   test('two new chats get separate worktrees and the first reuses its worktree after a reply and a restart', async () => {
     const project = projectFixture();

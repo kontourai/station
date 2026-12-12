@@ -1,0 +1,11 @@
+{
+  "revision": "212d6f2c97515c76b35e452f8b32093f2c6f8d8f",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Verified the shared composer policy over the final flex layout. The draft toolbar wraps Start at the trailing edge when its controls run out of room. Chromium confirmed that the wider bottom dock remains one row and that the right dock contains the controls with either Start label.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Verified the shared composer policy over the final flex layout. The draft toolbar wraps Start at the trailing edge when its controls run out of room. Chromium confirmed that the wider bottom dock remains one row and that the right dock contains the controls with either Start label.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Verified the shared composer policy over the final flex layout. The draft toolbar wraps Start at the trailing edge when its controls run out of room. Chromium confirmed that the wider bottom dock remains one row and that the right dock contains the controls with either Start label.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]}
+  ]
+}

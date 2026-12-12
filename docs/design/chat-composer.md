@@ -202,10 +202,14 @@ source and workspace controls, with specialist management still in Settings.
 Home and the chat dock share one start composer (`StartComposer`, driven in
 the dock by `NewChatModal`). Both use a centered heading, a compact Agent & model
 control beside Start inside the message box, and a Station/location line below
-it. The **Start on several models** preview adds **Add model** so one request
-can start up to four chats in order. The offer uses this Station's worktree
-status. It is available when the branch has a commit or Git could not be
-checked. Each accepted start must return a worktree receipt before Station
+it. The **Chat workspace choice** preview adds a draft-only workspace chip for
+Project chats on this Station. It opens on the Project's effective default.
+Toggle between **New worktree** and **Current checkout** before starting. A new
+worktree requires a Git commit. The chip explains when a worktree is unavailable
+or the organization has locked the choice.
+The **Start on several models** preview adds **Add model** in **Run settings** so
+one request can start up to four chats in order. With **Chat workspace choice**
+enabled, the draft needs **New worktree** and a confirmed Git commit. Each accepted start must return a worktree receipt before Station
 sends the next. Station
 waits up to 30 seconds for a start. An unanswered start, Stop, or unmounting
 the chat pane ends the sequence. Collapsing the dock keeps the sequence running.

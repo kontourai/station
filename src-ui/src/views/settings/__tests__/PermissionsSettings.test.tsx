@@ -151,7 +151,12 @@ test('the composer and Permissions page show the same four mode descriptions', a
     ],
   ]) {
     expect(
-      within(options).getByRole('radio', { name: `${label} ${description}` }),
+      within(options).getByRole('radio', {
+        name:
+          label === 'Full access'
+            ? `${label} Caution ${description} Stays until you change it.`
+            : `${label} ${description}`,
+      }),
     ).toBeTruthy();
     expect(within(page).getByText(description)).toBeTruthy();
   }
@@ -223,7 +228,7 @@ test('the summary jumps to its fact and the composer opens Settings in app', asy
   fireEvent.click(screen.getByRole('button', { name: /^Approval mode:/ }));
   fireEvent.click(
     await screen.findByRole('button', {
-      name: 'Permissions and safety settings',
+      name: 'Settings › Permissions and safety',
     }),
   );
   expect(window.location.pathname + window.location.search).toBe(

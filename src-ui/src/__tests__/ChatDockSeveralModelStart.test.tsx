@@ -84,6 +84,7 @@ import {
 
 const fixture = vi.hoisted(() => ({
   preview: true,
+  workspacePreview: false,
   sendAnother: false,
   mobile: false,
   effort: false,
@@ -100,6 +101,7 @@ const fixture = vi.hoisted(() => ({
   preferencesScopeStale: false,
   dispatchStart: undefined as (() => void) | undefined,
   worktreeBase: 'commit' as ProjectChatDefaultsView['worktreeBase'],
+  workspaceChoice: undefined as ProjectChatDefaultsView['workspaceChoice'],
   project: {
     slug: 'sample',
     name: 'Sample',
@@ -238,6 +240,7 @@ vi.mock('../contexts/ProjectsContext', () => ({
           version: 'station.project-chat-defaults/v1',
           projectSlug: slug,
           worktreeBase: fixture.worktreeBase,
+          workspaceChoice: fixture.workspaceChoice,
           model: { selection: 'fixed', lastUsed: [] },
           approvalMode: { selection: 'fixed', resolved: { source: 'none' } },
         } satisfies ProjectChatDefaultsView)
@@ -294,6 +297,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   useFeaturePreviewsQuery: () => ({
     data: [
       { id: 'several-model-start', enabled: fixture.preview },
+      { id: 'start-workspace-choice', enabled: fixture.workspacePreview },
       { id: 'send-and-start-another', enabled: fixture.sendAnother },
       { id: 'autopilot-mode', enabled: fixture.autopilot },
       { id: 'paired-station-chats', enabled: fixture.paired },
@@ -455,6 +459,7 @@ beforeEach(() => {
     removeListener: () => {},
   }));
   fixture.preview = true;
+  fixture.workspacePreview = false;
   fixture.sendAnother = false;
   fixture.mobile = false;
   fixture.effort = false;
@@ -471,6 +476,7 @@ beforeEach(() => {
   fixture.preferencesScopeStale = false;
   fixture.dispatchStart = undefined;
   fixture.worktreeBase = 'commit';
+  fixture.workspaceChoice = undefined;
   fixture.scope.isCurrent = () => fixture.authorityCurrent;
   fixture.project.defaultWorkspaceIsolation = 'worktree';
   window.localStorage.clear();
@@ -2273,6 +2279,185 @@ test.each([
     );
   },
 );
+
+test('the compact draft shows a full model name and opens Add model from Run settings', async () => {
+  const model = agents[0].modelOptions[0];
+  const name = model.name;
+  model.name = 'Model A · Preview';
+  onTestFinished(() => {
+    model.name = name;
+  });
+  await openDraft({ runSetup: false });
+  const draft = screen.getByRole('form', { name: 'Start work' });
+  const trigger = within(draft).getByTestId('run-setup-trigger');
+  expect(within(trigger).getByText('Model A · Preview')).toBeTruthy();
+  fireEvent.click(trigger);
+  expect(screen.getByRole('dialog', { name: 'Run settings' })).toBeTruthy();
+  await openAddModel();
+  expect(await screen.findByRole('button', { name: /^Model B/ })).toBeTruthy();
+});
+
+test.each([false, true])(
+  'sends the chosen workspace from New chat only with the workspace preview %s',
+  async (enabled) => {
+    fixture.workspacePreview = enabled;
+    if (enabled)
+      fixture.workspaceChoice = {
+        defaultMode: 'worktree',
+        locked: false,
+        worktreeBase: 'commit',
+      };
+    await openDraft({ runSetup: false });
+    const form = screen.getByRole('form', { name: 'Start work' });
+    const chip = within(form).queryByRole('combobox', { name: 'Workspace' });
+    if (enabled) {
+      fireEvent.change(
+        within(form).getByRole('combobox', { name: 'Workspace' }),
+        {
+          target: { value: 'shared' },
+        },
+      );
+      expect(
+        within(form).getByRole('option', {
+          name: 'Current checkout',
+          selected: true,
+        }),
+      ).toBeTruthy();
+    } else {
+      expect(chip).toBeNull();
+    }
+    fireEvent.click(within(form).getByRole('button', { name: 'Start' }));
+    await waitFor(() => expect(starts).toHaveLength(1));
+    expect(starts[0]).toMatchObject(
+      enabled
+        ? { startWorkspaceMode: 'shared' }
+        : { target: { workspace: { projectSlug: 'sample' } } },
+    );
+    if (!enabled) expect(starts[0]).not.toHaveProperty('startWorkspaceMode');
+    await act(async () => answer(0, enabled ? 'shared' : 'worktree'));
+  },
+);
+
+test('starts a new worktree from a shared-default Project and offers Add model after choosing it', async () => {
+  fixture.workspacePreview = true;
+  fixture.worktreeBase = undefined;
+  fixture.workspaceChoice = {
+    defaultMode: 'shared',
+    locked: false,
+    worktreeBase: 'commit',
+  };
+  await openDraft({ runSetup: false });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Workspace' }), {
+    target: { value: 'worktree' },
+  });
+  expect(
+    screen.getByRole('option', { name: 'New worktree', selected: true }),
+  ).toBeTruthy();
+  expect(screen.getByText('Runs in a new worktree')).toBeTruthy();
+  await openAddModel();
+  expect(await screen.findByRole('button', { name: /^Model B/ })).toBeTruthy();
+  fireEvent.keyDown(document, { key: 'Escape' });
+  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  await waitFor(() => expect(starts).toHaveLength(1));
+  expect(starts[0]).toHaveProperty('startWorkspaceMode', 'worktree');
+  await act(async () => answer(0, 'worktree'));
+});
+
+test.each([
+  ['not-git', false, 'A new worktree requires a Git repository.'],
+  ['no-commits', false, 'Make a first commit to start in a new worktree.'],
+  ['commit', true, 'Workspace is managed by your organization.'],
+] as const)(
+  'keeps the shared checkout when the worktree choice is %s (managed %s)',
+  async (worktreeBase, locked, reason) => {
+    fixture.workspacePreview = true;
+    fixture.worktreeBase = undefined;
+    fixture.workspaceChoice = { defaultMode: 'shared', locked, worktreeBase };
+    await openDraft({ runSetup: false });
+    const chip = screen.getByRole('combobox', { name: 'Workspace' });
+    expect(chip).toHaveProperty('disabled', locked);
+    expect(
+      within(chip).getByRole('option', {
+        name: 'Current checkout',
+        selected: true,
+      }),
+    ).toBeTruthy();
+    expect(
+      within(chip).getByRole('option', { name: 'New worktree' }),
+    ).toHaveProperty('disabled', !locked);
+    expect(chip.getAttribute('aria-describedby')).toBe(
+      screen.getByText(reason).id,
+    );
+    openRunSettings();
+    expect(screen.queryByRole('button', { name: 'Add model' })).toBeNull();
+  },
+);
+
+test('allows a single start and hides Add model when the worktree base is unchecked', async () => {
+  fixture.workspacePreview = true;
+  fixture.worktreeBase = 'unchecked';
+  fixture.workspaceChoice = {
+    defaultMode: 'worktree',
+    locked: false,
+    worktreeBase: 'unchecked',
+  };
+  await openDraft({ runSetup: false });
+  const start = screen.getByRole('button', { name: 'Start' });
+  expect(start).toHaveProperty('disabled', false);
+  openRunSettings();
+  expect(screen.queryByRole('button', { name: 'Add model' })).toBeNull();
+  fireEvent.keyDown(document, { key: 'Escape' });
+  fireEvent.click(start);
+  await waitFor(() => expect(starts).toHaveLength(1));
+  await act(async () => answer(0, 'worktree'));
+});
+
+test('blocks Start for a worktree-default Project in a non-Git folder', async () => {
+  fixture.workspacePreview = true;
+  fixture.worktreeBase = 'unchecked';
+  fixture.workspaceChoice = {
+    defaultMode: 'worktree',
+    locked: false,
+    worktreeBase: 'not-git',
+  };
+  await openDraft({ runSetup: false });
+  const start = screen.getByRole('button', { name: 'Start' });
+  expect(start).toHaveProperty('disabled', true);
+  const reason = document.getElementById(
+    start.getAttribute('aria-describedby') ?? '',
+  );
+  expect(reason?.textContent).toBe('A new worktree requires a Git repository.');
+  expect(fixture.dispatchStart).toBeDefined();
+  await act(async () => fixture.dispatchStart!());
+  expect(starts).toHaveLength(0);
+  expect(draftField().value).toBe(message);
+});
+
+test('describes why the workspace choice is disabled during a pending start', async () => {
+  fixture.sendAnother = true;
+  fixture.workspacePreview = true;
+  fixture.workspaceChoice = {
+    defaultMode: 'worktree',
+    locked: false,
+    worktreeBase: 'commit',
+  };
+  await openDraft({ runSetup: false });
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Send and start another' }),
+  );
+  await waitFor(() => expect(starts).toHaveLength(1));
+  const chip = screen.getByRole('combobox', { name: 'Workspace' });
+  expect(chip).toHaveProperty('disabled', true);
+  expect(
+    within(chip).getByRole('option', { name: 'New worktree', selected: true }),
+  ).toBeTruthy();
+  const reason = screen.getByText(
+    'Starting this chat. Wait before editing the draft.',
+  );
+  expect(chip.getAttribute('aria-describedby')).toBe(reason.id);
+  expect(draftField().getAttribute('aria-describedby')).toBe(reason.id);
+  await act(async () => answer(0, 'worktree'));
+});
 
 test('keeps a several-model draft unsent when its branch has no commit at Start', async () => {
   const refresh = await selectSeveral();

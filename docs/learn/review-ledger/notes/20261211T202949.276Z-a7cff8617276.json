@@ -1,0 +1,13 @@
+{
+  "revision": "c407af8ac7130b0f9b6051892b2fd5c99d26f50e",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"The authenticated chat-defaults case reads the stored Project override through FileStorageAdapter's raw revision to verify the route independently favors the managed default. Removing the route precedence made the test receive worktree instead of shared.","inputs":["docs/design/isolated-agent-runs.md","src-server/runtime/bootstrap/__tests__/project-worktree-chat-route.test.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Verified preview-on controls at the 392 px Right composer and 1024 px Bottom dock. The Workspace select keeps both labels visible and Attach stays 44 px. Preview-off training captures omit Workspace and still represent the default journey.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Verified preview-on controls at the 392 px Right composer and 1024 px Bottom dock. The Workspace select keeps both labels visible and Attach stays 44 px. Preview-off training captures omit Workspace and still represent the default journey.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Verified preview-on controls at the 392 px Right composer and 1024 px Bottom dock. The Workspace select keeps both labels visible and Attach stays 44 px. Preview-off training captures omit Workspace and still represent the default journey.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]}
+  ]
+}

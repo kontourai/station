@@ -386,7 +386,9 @@ vi.mock('@kontourai/station-sdk', () => ({
     };
   },
   useConnectAndMaterializeEngineMutation: () => ({ mutate: vi.fn() }),
-  useFeaturePreviewsQuery: () => ({ data: [] }),
+  useFeaturePreviewsQuery: () => ({
+    data: [{ id: 'start-workspace-choice', enabled: project.workspacePreview }],
+  }),
   useSshEnvironmentsQuery: () => ({
     data: [],
     isSuccess: true,
@@ -450,6 +452,13 @@ vi.mock('@kontourai/station-sdk', () => ({
         slug && project.worktreeBase
           ? {
               worktreeBase: project.worktreeBase,
+              workspaceChoice: project.workspaceAvailable
+                ? {
+                    defaultMode: 'worktree',
+                    locked: false,
+                    worktreeBase: project.worktreeBase,
+                  }
+                : undefined,
               model: { selection: 'fixed', lastUsed: [] },
               approvalMode: {
                 selection: 'fixed',
@@ -508,7 +517,11 @@ const { FirstRunStartProvider } = await import('../first-run-start');
 
 /** Home with nothing installed asks for an engine before anything is typed. */
 const nothingInstalled = { on: false };
-const project: { worktreeBase?: 'commit' | 'no-commits' } = {};
+const project: {
+  worktreeBase?: 'commit' | 'no-commits';
+  workspacePreview: boolean;
+  workspaceAvailable?: boolean;
+} = { workspacePreview: false };
 
 function FirstRunHome() {
   const found = useFoundEngines();
@@ -641,6 +654,8 @@ beforeEach(() => {
   resetEngineState();
   nothingInstalled.on = false;
   project.worktreeBase = undefined;
+  project.workspacePreview = false;
+  project.workspaceAvailable = false;
   intents.length = 0;
   dockDecides.result = 'verified';
   dockDecides.recordedAtDecision = [];
@@ -1532,6 +1547,45 @@ describe('Every step is bound to the attempt and what was asked for', () => {
     expect(engine.state.recorded).toEqual([]);
     expect(engine.state.config?.newChatDefault).toBeUndefined();
   });
+
+  test.each([false, true])(
+    'carries the workspace choice from Home through sign-in with the preview %s',
+    async (enabled) => {
+      project.worktreeBase = 'commit';
+      project.workspaceAvailable = true;
+      project.workspacePreview = enabled;
+      renderHome();
+      fireEvent.change(message(), { target: { value: DRAFT } });
+      if (enabled) {
+        fireEvent.change(
+          await screen.findByRole('combobox', { name: 'Workspace' }),
+          {
+            target: { value: 'shared' },
+          },
+        );
+        expect(
+          screen.getByRole('option', {
+            name: 'Current checkout',
+            selected: true,
+          }),
+        ).toBeTruthy();
+      } else {
+        expect(
+          screen.queryByRole('combobox', { name: 'Workspace' }),
+        ).toBeNull();
+      }
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Sign in and start' }),
+      );
+      await pasteCode(
+        await screen.findByRole('dialog', { name: /Sign in to Claude Code/ }),
+      );
+      await waitFor(() => expect(intents).toHaveLength(1), { timeout: 10_000 });
+      const selection = intents[0].detail.selection;
+      if (enabled) expect(selection).toHaveProperty('workspaceMode', 'shared');
+      else expect(selection).not.toHaveProperty('workspaceMode');
+    },
+  );
 
   test('Home keeps a sign-in message if the commit disappears before it resumes the start', async () => {
     project.worktreeBase = 'commit';

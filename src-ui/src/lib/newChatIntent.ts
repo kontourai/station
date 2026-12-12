@@ -6,6 +6,7 @@ import {
   type ApprovalMode,
   isApprovalMode,
 } from '@kontourai/station-contracts/provider';
+import type { WorkspaceIsolationMode } from '@kontourai/station-contracts/workspace-isolation';
 import { isRecord } from '../utils/isRecord';
 import type { NewChatModelChoice } from '../utils/modelCapabilities';
 
@@ -29,6 +30,7 @@ export interface NewChatStartSelection {
   /** The Permissions chip's pick, queued on the chat that starts. */
   approvalMode?: ApprovalMode;
   autopilot?: StartAutopilot;
+  workspaceMode?: WorkspaceIsolationMode;
 }
 
 /**
@@ -338,7 +340,14 @@ function optionalString(value: unknown): string | undefined | null {
 /** A malformed selection is refused whole, never partly applied. */
 function readSelection(value: unknown): NewChatStartSelection | undefined {
   if (!isRecord(value)) return undefined;
-  const { context, agentSlug, model, approvalMode, autopilot } = value;
+  const { context, agentSlug, model, approvalMode, autopilot, workspaceMode } =
+    value;
+  if (
+    workspaceMode !== undefined &&
+    workspaceMode !== 'shared' &&
+    workspaceMode !== 'worktree'
+  )
+    return undefined;
   let startAutopilot: StartAutopilot | undefined;
   if (autopilot !== undefined) {
     if (
@@ -398,6 +407,7 @@ function readSelection(value: unknown): NewChatStartSelection | undefined {
     ...(slug ? { agentSlug: slug } : {}),
     ...(choice ? { model: choice } : {}),
     ...(approvalMode !== undefined ? { approvalMode } : {}),
+    ...(workspaceMode ? { workspaceMode } : {}),
     ...(startAutopilot ? { autopilot: startAutopilot } : {}),
   };
 }

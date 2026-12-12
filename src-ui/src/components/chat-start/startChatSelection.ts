@@ -1,3 +1,4 @@
+import type { WorkspaceIsolationMode } from '@kontourai/station-contracts/workspace-isolation';
 import { createContext } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
 import type { ChatUIState } from '../../contexts/active-chats-state';
@@ -78,6 +79,7 @@ export type StartChatArguments = [
   /** The Permissions chip's pick, queued on the chat that opens. */
   approvalMode?: ApprovalMode,
   autopilot?: import('../../lib/newChatIntent').StartAutopilot,
+  workspaceMode?: WorkspaceIsolationMode,
 ];
 
 export function readStartChatSelection([
@@ -101,6 +103,7 @@ export function readStartChatSelection([
   ambientContext,
   approvalMode,
   autopilot,
+  workspaceMode,
 ]: StartChatArguments) {
   return {
     agent,
@@ -121,6 +124,7 @@ export function readStartChatSelection([
     executionOnCurrentStation,
     initialFiles,
     ambientContext,
+    workspaceMode,
     permissions:
       approvalMode || autopilot
         ? { queuedApprovalMode: approvalMode, startAutopilot: autopilot }
