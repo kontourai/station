@@ -9,6 +9,7 @@ import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy'
 import { Hono } from 'hono';
 import { z } from 'zod/v3';
 import { isSafePathSegment } from '../../knowledge-index/path-safety.js';
+import { ChatMemoryCaptureDenied } from '../../knowledge-store/chat-memory-policy.js';
 import {
   MemoryDecisionError,
   type MemoryReviewService,
@@ -211,6 +212,8 @@ export function createMemoryRoutes(deps: MemoryRouteDeps) {
         c.json({ success: true, data: { id } }, 201),
       );
     } catch (error) {
+      if (error instanceof ChatMemoryCaptureDenied)
+        return c.json({ success: false, error: error.message }, 403);
       if (
         error instanceof RequestKeyConflictError ||
         error instanceof RecordPurgedError

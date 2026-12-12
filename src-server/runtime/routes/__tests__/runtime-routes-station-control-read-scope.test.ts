@@ -959,6 +959,84 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     return response.json();
   }
 
+  test('only the owner controls chat memory and new proposals honor the chat setting', async () => {
+    const { base, featurePreviews, home } = await setup();
+    vi.stubEnv('STATION_HOME', home);
+    closers.push(() => {
+      vi.unstubAllEnvs();
+    });
+    const path = '/api/knowledge/memory';
+    const headers = {
+      authorization: 'Bearer ' + OPERATOR_CREDENTIAL,
+      'content-type': 'application/json',
+    };
+    const chat = (id: string, mode?: string) =>
+      fetch(base + path + '/chats/' + id, {
+        headers,
+        ...(mode ? { method: 'PUT', body: JSON.stringify({ mode }) } : {}),
+      });
+    expect((await chat('a-chat')).status).toBe(404);
+    expect((await fetch(base + path + '/chat-modes', { headers })).status).toBe(
+      404,
+    );
+    await featurePreviews.setEnabled('private-memory', true);
+    expect(await asOperatorUi(base, path + '/chat-modes')).toMatchObject({
+      data: { modes: ['normal', 'read-only', 'temporary'] },
+    });
+    expect(await (await chat('a-chat')).json()).toEqual({
+      success: true,
+      data: { mode: 'normal' },
+    });
+    expect((await chat('unknown', 'temporary')).status).toBe(403);
+    expect((await chat('b-chat', 'temporary')).status).toBe(403);
+    expect((await chat('a-chat', 'bogus')).status).toBe(400);
+    expect(
+      (await fetch(base + path + '/root', { headers, method: 'POST' })).status,
+    ).toBe(200);
+    const propose = () =>
+      fetch(base + path + '/proposals', {
+        headers,
+        method: 'POST',
+        body: JSON.stringify({
+          requestKey: 'chat-setting-case',
+          candidate: {
+            type: 'raw',
+            title: 'Example',
+            body: 'A chat note',
+            category: 'memory',
+            provenance: { agent: 'test', session_id: 'a-chat' },
+          },
+          evidence: { agent: 'test', proposal: 'A chat note' },
+        }),
+      });
+    for (const mode of ['read-only', 'temporary']) {
+      expect(await (await chat('a-chat', mode)).json()).toEqual({
+        success: true,
+        data: { mode },
+      });
+      expect((await propose()).status).toBe(403);
+      expect(await (await chat('a-agent')).json()).toMatchObject({
+        data: { mode: 'normal' },
+      });
+    }
+    expect(
+      (
+        await asTool(BOUND_OPERATOR, '/knowledge/memory/chats/a-chat', {
+          method: 'PUT',
+          body: JSON.stringify({ mode: 'normal' }),
+        })
+      ).success,
+    ).not.toBe(true);
+    await featurePreviews.setEnabled('private-memory', false);
+    expect((await chat('a-chat', 'normal')).status).toBe(404);
+    await featurePreviews.setEnabled('private-memory', true);
+    expect(await (await chat('a-chat')).json()).toMatchObject({
+      data: { mode: 'temporary' },
+    });
+    expect((await chat('a-chat', 'normal')).status).toBe(200);
+    expect((await propose()).status).toBe(201);
+  });
+
   test('the public MCP client reads a cataloged Agent and reports a missing slug under its caller credential', async () => {
     const { token } = mintStationControlMcpToken(
       'b-agent',

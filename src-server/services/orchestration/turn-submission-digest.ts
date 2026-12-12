@@ -217,6 +217,7 @@ export function foregroundTurnSubmissionDigest(input: {
   ephemeral?: boolean;
   clientObservation?: import('@kontourai/station-contracts/coordinator').CoordinatorClientObservation;
   expectedInputRequest?: unknown;
+  initialChatMemoryMode?: 'read-only' | 'temporary';
   setApprovalMode?: unknown;
   setApprovalModeBasedOn?: unknown;
 }): string {
@@ -245,6 +246,9 @@ export function foregroundTurnSubmissionDigest(input: {
         : {}),
       ephemeral: input.ephemeral ?? false,
       expectedInputRequest: input.expectedInputRequest ?? null,
+      ...(input.initialChatMemoryMode
+        ? { initialChatMemoryMode: input.initialChatMemoryMode }
+        : {}),
       setApprovalMode: input.setApprovalMode ?? null,
       setApprovalModeBasedOn: input.setApprovalModeBasedOn ?? null,
     },

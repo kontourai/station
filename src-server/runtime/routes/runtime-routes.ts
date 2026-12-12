@@ -478,6 +478,7 @@ import { resolveEffectiveAppSetting } from '../../domain/settings-effective.js';
 import { KnowledgeIndexAdapterRegistry } from '../../knowledge-index/index-adapter-registry.js';
 import { CONVERSATION_STORE_ADAPTER_ID } from '../../knowledge-store/adapters/conversation-store.js';
 import { createMarkdownFolderDescriptor } from '../../knowledge-store/adapters/markdown-folder.js';
+import { ChatMemoryPolicy } from '../../knowledge-store/chat-memory-policy.js';
 import { isLocalKnowledgeSourceRequestCurrent } from '../../knowledge-store/knowledge-source-observation-policy.js';
 import type { KnowledgeStoreProvider } from '../../knowledge-store/knowledge-store-provider.js';
 import {
@@ -570,6 +571,7 @@ import {
 import { createFleetInferenceRoutes } from '../../routes/inference/fleet-inference.js';
 import { createLocalV1GatewayRoutes } from '../../routes/inference/local-v1-gateway.js';
 import { createIntegrationStatusRoutes } from '../../routes/integrations/integration-status-routes.js';
+import { createChatMemoryRoutes } from '../../routes/knowledge/chat-memory-routes.js';
 import {
   createCrossProjectKnowledgeRoutes,
   createKnowledgeRoutes,
@@ -9344,6 +9346,26 @@ export function configureRuntimeRoutes(
         }
         return projectDelegationAttemptClaim(record, input.attemptId);
       },
+      initializeChatMemory: (c, owner, id, mode) => {
+        const request = c.req.raw;
+        const scope = conversationReadAuthorityForContext(c);
+        if (
+          !memoryEnabled() ||
+          scope.mode !== 'personal' ||
+          owner !== scope.userId ||
+          memoryReviewerKindForRequest(request) !== 'human' ||
+          !isRuntimeRequestPrincipalCurrent(
+            request,
+            context.environmentSecurityService,
+          ) ||
+          request.signal.aborted ||
+          conversationIdForResolution(id) ||
+          context.orchestrationService.sessionRecordedOwnerId(id)
+        ) {
+          throw new Error('Cannot set private memory for this new chat.');
+        }
+        chatMemory.set(owner, id, mode);
+      },
       withPrivateMemoryBrief: (c, send) => {
         const provider = memoryBriefProvider;
         if (!isPersonalHost || !provider) return send();
@@ -10021,7 +10043,7 @@ export function configureRuntimeRoutes(
         )
           return false;
         const access = privateMemoryAccess(memoryAccessDeps, request, owner);
-        if (!access) return false;
+        if (!access || !chatMemory.allowsRead(owner, sessionId)) return false;
         const matches = await access.read((scope, root, assertCurrent) =>
           memoryReview.matchingPitfallIds(
             scope,
@@ -10033,6 +10055,7 @@ export function configureRuntimeRoutes(
         );
         if (
           !matches?.length ||
+          !chatMemory.allowsRead(owner, sessionId) ||
           !access.isCurrent() ||
           context.orchestrationService.sessionRecordedOwnerId(sessionId) !==
             owner ||
@@ -12740,7 +12763,7 @@ export function configureRuntimeRoutes(
       })
     : undefined;
   /** A chat's id and every Session of it. */
-  const settleLineage = (conversationId: string) => [
+  const conversationLineageIds = (conversationId: string) => [
     ...new Set([
       conversationId,
       ...(
@@ -12749,6 +12772,14 @@ export function configureRuntimeRoutes(
       ).map((linked) => linked.sessionId),
     ]),
   ];
+  const ownsConversation = (person: string, id: string) => {
+    const owners = conversationLineageIds(id)
+      .map((session) =>
+        context.orchestrationService.sessionRecordedOwnerId(session),
+      )
+      .filter((owner): owner is string => owner !== undefined);
+    return owners.length > 0 && owners.every((owner) => owner === person);
+  };
   /** The chat's linked pull requests now, by the poller's key. */
   const settleLinks = (conversationId: string) => {
     // A list that cannot be read is not an empty one.
@@ -12776,20 +12807,13 @@ export function configureRuntimeRoutes(
     // that names an owner names the operator, and at least one does. A chat
     // another member started is never settled here, though the operator
     // can read it.
-    ownedByOperator: (conversationId) => {
-      const owners = settleLineage(conversationId)
-        .map((id) => context.orchestrationService.sessionRecordedOwnerId(id))
-        .filter((owner): owner is string => owner !== undefined);
-      return (
-        owners.length > 0 &&
-        owners.every((owner) => owner === LOCAL_OPERATOR_PRINCIPAL_ID)
-      );
-    },
+    ownedByOperator: (conversationId) =>
+      ownsConversation(LOCAL_OPERATOR_PRINCIPAL_ID, conversationId),
     busy: (conversationId) => {
       const events = context.orchestrationEventStore;
       // State that cannot be read is not "nothing going on".
       if (!events || !settleSessionReaders) return true;
-      const lineage = settleLineage(conversationId);
+      const lineage = conversationLineageIds(conversationId);
       return (
         // A turn running, or a message queued for the chat.
         lineage.some((id) => context.orchestrationService.hasActiveTurn(id)) ||
@@ -13978,11 +14002,43 @@ export function configureRuntimeRoutes(
       enabled: () => true,
       disabled: () => false,
     }) === true;
+  const chatMemory = new ChatMemoryPolicy(
+    context.configLoader.getProjectHomeDir(),
+    (id) => conversationIdForResolution(id) ?? id,
+  );
+  context.app.route(
+    '/api/knowledge',
+    createChatMemoryRoutes({
+      enabled: memoryEnabled,
+      policy: chatMemory,
+      owner: (request, id) => {
+        const scope = knowledgeReadAuthorities.get(request);
+        if (
+          scope?.mode !== 'personal' ||
+          !scope.userId ||
+          memoryReviewerKindForRequest(request) !== 'human' ||
+          !isRuntimeRequestPrincipalCurrent(
+            request,
+            context.environmentSecurityService,
+          )
+        )
+          return;
+        if (id === undefined) return scope.userId;
+        return ownsConversation(
+          scope.userId,
+          conversationIdForResolution(id) ?? id,
+        )
+          ? scope.userId
+          : undefined;
+      },
+    }),
+  );
   const memoryRootManager = new MemoryRootManager(
     context.knowledgeStoreProvider,
     context.storageAdapter,
     context.configLoader.getProjectHomeDir(),
     memoryEnabled,
+    chatMemory,
   );
   const memoryReview = new MemoryReviewService({
     manager: memoryRootManager,
@@ -14012,6 +14068,7 @@ export function configureRuntimeRoutes(
   memoryBriefProvider = createMemoryBriefProvider({
     ...memoryAccessDeps,
     review: memoryReview,
+    sessionAllowsRead: (owner, id) => chatMemory.allowsRead(owner, id),
   });
   const memoryRootPreviewGuard = async (
     c: import('hono').Context,
@@ -14135,6 +14192,16 @@ export function configureRuntimeRoutes(
       return false;
     }
     if (classifyKnowledgeRoot(root) === 'author-private') {
+      const caller = stationControlRequestAuthority(request);
+      if (
+        caller?.kind === 'caller' &&
+        (!caller.caller.principal ||
+          !chatMemory.allowsRead(
+            caller.caller.principal.id,
+            caller.caller.sessionId,
+          ))
+      )
+        return false;
       const authority = knowledgeReadAuthorities.get(request);
       const ownerId = root.readPolicy?.ownerId;
       if (

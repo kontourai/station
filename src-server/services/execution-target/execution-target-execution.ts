@@ -194,6 +194,9 @@ export interface ForegroundMessageInput
    * `authoredBy: 'person'`; absent everywhere else.
    */
   personAuthored?: true;
+  initialChatMemoryMode?: 'read-only' | 'temporary';
+  /** Host-bound closure. Never forwarded as a provider option. */
+  initializeChatMemory?: (conversationId: string) => void;
   conversationId?: string;
   attachments?: ChatAttachmentInput[];
   stagedSubmission?: StagedTurnSubmission;
@@ -1414,6 +1417,20 @@ export async function executeForegroundMessage(
         input.personChatStart !== true))
   )
     throw new PersonAuthoredTurnRequiredError();
+  if (input.initialChatMemoryMode) {
+    if (
+      binding ||
+      resolved.access.kind !== 'current' ||
+      !input.personAuthored ||
+      !input.initializeChatMemory ||
+      input.delegation ||
+      input.automaticBackground
+    )
+      throw new Error(
+        'Private memory choices on send require a new personal chat on this Station.',
+      );
+    input.initializeChatMemory(conversationId);
+  }
   // #2436 MEDIUM-1: a carried pick is recorded before anything starts, so the
   // session this send starts (or continues) is already in it, and it is
   // ordered by this receipt against every other decision (compare-and-set).

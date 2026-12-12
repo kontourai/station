@@ -167,6 +167,7 @@ const ADDRESSED = /^\/(?:api\/)?agents\/([^/]+)(\/.*)?$/;
 /** Orchestration routes whose body names the Agent a new turn runs on. */
 const TURN_WITH_TARGET = new Set([
   '/api/orchestration/chat',
+  '/api/orchestration/chat/with-private-memory',
   '/api/orchestration/chat/delegated',
   '/api/orchestration/chat/background',
   '/api/orchestration/delegations',

@@ -1180,6 +1180,33 @@ describe('executeForegroundMessage', () => {
     );
   });
 
+  test('a private first send cannot fall back to a normal turn if the mode cannot be recorded', async () => {
+    const deps = dependencies();
+    const initializeChatMemory = vi.fn(() => {
+      throw new Error('Settings unavailable');
+    });
+    await expect(
+      executeForegroundMessage(
+        {
+          message: 'go',
+          userId: 'owner',
+          personAuthored: true,
+          personChatStart: true,
+          target: {
+            environment: { kind: 'current' },
+            agent: agentId('station'),
+          },
+          initialChatMemoryMode: 'temporary',
+          initializeChatMemory,
+        },
+        deps,
+      ),
+    ).rejects.toThrow('Settings unavailable');
+    expect(initializeChatMemory).toHaveBeenCalledWith('conversation:test');
+    expect(deps.startSession).not.toHaveBeenCalled();
+    expect(deps.sendTurn).not.toHaveBeenCalled();
+  });
+
   test("#3290: a carried approval pick names the engine connection, which decides an ACP thread's approval control", async () => {
     const deps = dependencies();
     deps.getAgent = vi.fn(async (_access, id) => ({
