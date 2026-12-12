@@ -14,6 +14,10 @@ import { DatabaseSync } from 'node:sqlite';
  */
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
+import {
+  EXECUTION_PREPARATION_PROTOCOL,
+  type ExecutionPreparationRequirement,
+} from '@kontourai/station-contracts/execution-preparation';
 import type { InterruptTurnResult } from '@kontourai/station-contracts/orchestration';
 import { pullRequestFeedbackKey } from '@kontourai/station-contracts/pull-request-feedback';
 import {
@@ -428,6 +432,7 @@ function routes(
   const requestDelegation = (
     prompt: string,
     clientTurnId: string = randomUUID(),
+    preparation?: ExecutionPreparationRequirement,
   ) =>
     app.request('/delegations', {
       method: 'POST',
@@ -443,9 +448,11 @@ function routes(
           ...(options.forwarder
             ? {
                 workspace: {
-                  kind: 'project-portable',
                   portableProjectId: 'prj_shared',
                   resourceId: 'git.example/acme/repo',
+                  ...(preparation
+                    ? { kind: 'project-portable-prepared', preparation }
+                    : { kind: 'project-portable' }),
                 },
               }
             : {}),
@@ -737,7 +744,41 @@ describe('delegated task result delivery (#3158)', () => {
     }
   });
 
-  test('a sender restart recovers the original accepted turn from its recorded peer and wakes its parent once', async () => {
+  const peerRecoveryCases = [
+    {
+      name: 'recovers an unprepared attempt from the old sender schema',
+      mode: 'unprepared',
+      replyLost: true,
+      evidence: 'absent',
+    },
+    {
+      name: 'recovers the matching prepared revision after a lost reply',
+      mode: 'prepared',
+      replyLost: true,
+      evidence: 'matching',
+    },
+    {
+      name: 'ignores a mismatched revision from attempt lookup',
+      mode: 'prepared',
+      replyLost: true,
+      evidence: 'mismatched',
+    },
+    {
+      name: 'recovers a prepared result from an older runner without revision evidence',
+      mode: 'prepared',
+      replyLost: true,
+      evidence: 'absent',
+    },
+    {
+      name: 'retains the matching revision from a confirmed create',
+      mode: 'prepared',
+      replyLost: false,
+      evidence: 'matching',
+    },
+  ];
+
+  test.each(peerRecoveryCases)('$name', async (scenario) => {
+    const { mode, replyLost, evidence } = scenario;
     vi.useFakeTimers();
     const path = join(
       makeTempDir('peer-delegation-recovery-'),
@@ -748,6 +789,29 @@ describe('delegated task result delivery (#3158)', () => {
     const taskId = 'task:17798b04-a066-4e88-b8e2-9860db065ea1';
     const turnId = 'initial-remote-turn';
     const clientTurnId = 'portable-delegation-request';
+    const resourceId = 'git.example/acme/repo';
+    const version = { scheme: 'git-commit' as const, value: 'a'.repeat(40) };
+    const preparation =
+      mode === 'prepared'
+        ? {
+            protocol: EXECUTION_PREPARATION_PROTOCOL,
+            mode: 'existing-realization',
+            version,
+            guarantees: ['version-matched-when-checked'],
+          }
+        : undefined;
+    const checkedAt = new Date().toISOString();
+    const revision =
+      evidence === 'absent'
+        ? undefined
+        : {
+            resourceId,
+            scheme: version.scheme,
+            value: evidence === 'matching' ? version.value : 'b'.repeat(40),
+            checkedAt,
+          };
+    const revisionProjection = revision ? { workspaceRevision: revision } : {};
+    const expectedRevision = evidence === 'matching' ? revisionProjection : {};
     let credential = 'first-grant';
     let supportsAttemptSettlement = true;
     const forwarder = createRemoteStationForwarder({
@@ -800,7 +864,13 @@ describe('delegated task result delivery (#3158)', () => {
         lookupDelegationAttempt: async (input) => {
           expect(input.callerDeviceId).toBe('original-grant');
           return input.attemptId === postAttempts[0]
-            ? { attemptId: input.attemptId, state: 'accepted', taskId, turnId }
+            ? {
+                attemptId: input.attemptId,
+                state: 'accepted',
+                taskId,
+                turnId,
+                ...revisionProjection,
+              }
             : { attemptId: input.attemptId, state: 'none' };
         },
         observeDelegatedTask: async (input) => ({
@@ -825,6 +895,7 @@ describe('delegated task result delivery (#3158)', () => {
                 capabilities: {
                   portableExecutionOffers: true,
                   delegationAttemptClaims: true,
+                  executionPreparation: true,
                   ...(supportsAttemptSettlement
                     ? { delegationAttemptSettlement: true }
                     : {}),
@@ -846,7 +917,14 @@ describe('delegated task result delivery (#3158)', () => {
           clientTurnId,
         });
         expect(stored?.attemptId).toEqual(expect.any(String));
-        expect(sent).toMatchObject({ attemptId: stored?.attemptId });
+        expect(sent).toMatchObject({
+          attemptId: stored?.attemptId,
+          target: {
+            workspace: preparation
+              ? { kind: 'project-portable-prepared', resourceId, preparation }
+              : { kind: 'project-portable', resourceId },
+          },
+        });
         if (!stored)
           throw new Error('sender did not record the attempt before POST');
         postAttempts.push(stored.attemptId);
@@ -857,7 +935,32 @@ describe('delegated task result delivery (#3158)', () => {
           'later-turn',
           'the unrelated later result',
         );
-        throw new Error('acceptance reply lost');
+        if (replyLost) throw new Error('acceptance reply lost');
+        return Response.json({
+          success: true,
+          data: {
+            taskId,
+            conversationId: taskId,
+            sessionId: taskId,
+            turnId,
+            status: 'dispatched',
+            target: { kind: 'agent', id: 'writer' },
+            resolution: {
+              preparation: {
+                protocol: EXECUTION_PREPARATION_PROTOCOL,
+                mode: 'existing-realization',
+                resourceId,
+                requested: version,
+                observed: version,
+                guarantee: 'version-matched-when-checked',
+                checkedAt,
+                trackedChanges: 'none',
+                untrackedFiles: 0,
+                setup: 'not-performed',
+              },
+            },
+          },
+        });
       }
       if (url.pathname.includes('/delegations/attempts/')) {
         const attemptId = decodeURIComponent(
@@ -887,7 +990,7 @@ describe('delegated task result delivery (#3158)', () => {
         remoteEnvironmentId: environmentId,
         forwarder,
         peerPreviewEnabled: true,
-      }).requestDelegation('do the work', clientTurnId);
+      }).requestDelegation('do the work', clientTurnId, preparation);
       expect(unavailable.status).toBe(400);
       expect(await unavailable.json()).toMatchObject({
         error: expect.stringContaining('recovery storage is unavailable'),
@@ -904,6 +1007,7 @@ describe('delegated task result delivery (#3158)', () => {
       const unsupported = await caller.requestDelegation(
         'do the work',
         clientTurnId,
+        preparation,
       );
       expect(unsupported.status).toBe(403);
       expect(await unsupported.json()).toMatchObject({
@@ -913,21 +1017,31 @@ describe('delegated task result delivery (#3158)', () => {
         fetchPeer.mock.calls.some(([, init]) => init?.method === 'POST'),
       ).toBe(false);
       supportsAttemptSettlement = true;
-      const failed = await caller.requestDelegation(
+      const started = await caller.requestDelegation(
         'do the work',
         clientTurnId,
+        preparation,
       );
-      expect(failed.status).toBe(409);
-      expect(await failed.json()).toMatchObject({
-        code: 'delegation_attempt_indeterminate',
-        details: { attemptId: postAttempts[0], environmentId },
-      });
+      if (replyLost) {
+        expect(started.status).toBe(409);
+        expect(await started.json()).toMatchObject({
+          code: 'delegation_attempt_indeterminate',
+          details: { attemptId: postAttempts[0], environmentId },
+        });
+      } else {
+        expect(started.status, await started.clone().text()).toBe(200);
+      }
       expect(
-        await caller.requestDelegation('do the work', clientTurnId),
+        await caller.requestDelegation(
+          'do the work',
+          clientTurnId,
+          preparation,
+        ),
       ).toMatchObject({ status: 409 });
       const changed = await caller.requestDelegation(
         'different intent',
         clientTurnId,
+        preparation,
       );
       expect(changed.status).toBe(409);
       expect(await changed.json()).toMatchObject({
@@ -940,7 +1054,9 @@ describe('delegated task result delivery (#3158)', () => {
           {
             attemptId: postAttempts[0],
             environmentId,
-            evidence: { state: 'unknown' },
+            evidence: replyLost
+              ? { state: 'unknown' }
+              : { state: 'accepted', taskId, turnId, ...expectedRevision },
           },
         ],
         more: false,
@@ -956,6 +1072,18 @@ describe('delegated task result delivery (#3158)', () => {
       await first.delivery.idle();
       open.splice(open.indexOf(first), 1);
       first.store.close();
+      if (mode === 'unprepared') {
+        // Reopen a pending attempt written with the pre-revision schema.
+        const legacy = new DatabaseSync(path);
+        try {
+          legacy.exec(`
+            ALTER TABLE peer_delegation_attempts DROP COLUMN required_revision_json;
+            ALTER TABLE peer_delegation_attempts DROP COLUMN verified_revision_json;
+          `);
+        } finally {
+          legacy.close();
+        }
+      }
 
       credential = 'rotated-grant';
       const restarted = setup(path, {
@@ -982,23 +1110,29 @@ describe('delegated task result delivery (#3158)', () => {
       expect(restarted.starts).toHaveLength(0);
       // Simulate the original credential becoming available again.
       credential = 'first-grant';
-      await vi.advanceTimersByTimeAsync(15_000);
+      if (replyLost) await vi.advanceTimersByTimeAsync(15_000);
       await afterRestart.idle();
-      expect(readAttempts).toEqual(postAttempts);
-      expect(readReplies).toEqual([
-        {
-          status: 200,
-          body: {
-            success: true,
-            data: {
-              attemptId: postAttempts[0],
-              state: 'accepted',
-              taskId,
-              turnId,
-            },
-          },
-        },
-      ]);
+      await restarted.delivery.reconcile();
+      expect(readAttempts).toEqual(replyLost ? postAttempts : []);
+      expect(readReplies).toEqual(
+        replyLost
+          ? [
+              {
+                status: 200,
+                body: {
+                  success: true,
+                  data: {
+                    attemptId: postAttempts[0],
+                    state: 'accepted',
+                    taskId,
+                    turnId,
+                    ...revisionProjection,
+                  },
+                },
+              },
+            ]
+          : [],
+      );
       expect(warn.mock.calls).toEqual([]);
       expect(
         restarted.store
@@ -1038,6 +1172,7 @@ describe('delegated task result delivery (#3158)', () => {
               state: 'accepted',
               taskId,
               turnId,
+              ...expectedRevision,
               result: {
                 outcome: 'completed',
                 text: expect.stringContaining('\n> the original result'),
@@ -1052,7 +1187,7 @@ describe('delegated task result delivery (#3158)', () => {
       ).not.toContain('the unrelated later result');
       await vi.advanceTimersByTimeAsync(60_000);
       expect(postAttempts).toHaveLength(1);
-      expect(readAttempts).toHaveLength(1);
+      expect(readAttempts).toHaveLength(replyLost ? 1 : 0);
       expect(settlementReads).toBe(1);
       expect(restarted.starts).toHaveLength(1);
     } finally {

@@ -100,7 +100,16 @@ function RemoteDelegations({
                 <code>{attemptId}</code>
               </dd>
               <dt>Workspace revision</dt>
-              <dd>Unverified</dd>
+              <dd>
+                {evidence.state === 'accepted' && evidence.workspaceRevision ? (
+                  <>
+                    <code>{evidence.workspaceRevision.value}</code>
+                    <div>Matched when checked</div>
+                  </>
+                ) : (
+                  'Unverified'
+                )}
+              </dd>
               {evidence.state === 'accepted' && (
                 <>
                   <dt>Runner Task</dt>

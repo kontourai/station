@@ -25,6 +25,11 @@ import {
   type ExecutionConfinementRecord,
   STATION_CONFINEMENT_RECORD_METADATA_KEY,
 } from '@kontourai/station-contracts/execution-confinement';
+import {
+  isFullGitCommit,
+  parseVerifiedWorkspaceRevision,
+  verifiedWorkspaceRevisionFromReceipt,
+} from '@kontourai/station-contracts/execution-preparation';
 import type {
   EnvironmentRef,
   ExecutionModelRequest,
@@ -5162,7 +5167,15 @@ export async function inspectRemoteDelegationAttempt(
       reply.turnId.trim().length > 0 &&
       reply.turnId.length <= 512
     ) {
-      return { kind: 'accepted', taskId: reply.taskId, turnId: reply.turnId };
+      const workspaceRevision = parseVerifiedWorkspaceRevision(
+        reply.workspaceRevision,
+      );
+      return {
+        kind: 'accepted',
+        taskId: reply.taskId,
+        turnId: reply.turnId,
+        ...(workspaceRevision ? { workspaceRevision } : {}),
+      };
     }
   } catch {
     // An unavailable read supplies no evidence of whether the POST took effect.
@@ -6323,6 +6336,15 @@ export async function delegateTask(
           },
           input.delegation,
         ),
+        ...(preparedWorkspace?.preparation.version.scheme === 'git-commit' &&
+        isFullGitCommit(preparedWorkspace.preparation.version.value)
+          ? {
+              preparation: {
+                resourceId: preparedWorkspace.resourceId,
+                version: preparedWorkspace.preparation.version,
+              },
+            }
+          : {}),
       });
     }
     const remoteHandle = portableIntent
@@ -6372,7 +6394,11 @@ export async function delegateTask(
       TASK_SESSION_ID_PATTERN.test(handle.taskId) &&
       handle.turnId
     )
-      input.peerAttemptRecovery.confirm(handle.taskId, handle.turnId);
+      input.peerAttemptRecovery.confirm(
+        handle.taskId,
+        handle.turnId,
+        verifiedWorkspaceRevisionFromReceipt(handle.resolution?.preparation),
+      );
     if (selectedTarget.kind === 'peer' && orchestrationService) {
       orchestrationService.recordPeerDelegationActivityDispatch({
         taskId: handle.taskId,

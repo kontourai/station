@@ -11,6 +11,8 @@
  * receiver chooses an adapter by the admitted resource's kind.
  */
 
+import { isObjectRecord } from './record-guard.js';
+
 export const EXECUTION_PREPARATION_PROTOCOL =
   'station.execution-preparation/v1' as const;
 
@@ -83,4 +85,64 @@ export interface ExecutionPreparationReceipt {
   /** Untracked files are allowed in slice 1 and only counted, never named. */
   readonly untrackedFiles: number;
   readonly setup: 'not-performed';
+}
+
+/** The path-free workspace facts retained for a verified remote attempt. */
+export interface VerifiedWorkspaceRevision {
+  readonly resourceId: string;
+  readonly scheme: 'git-commit';
+  readonly value: string;
+  readonly checkedAt: string;
+}
+
+export function isFullGitCommit(value: unknown): value is string {
+  return (
+    typeof value === 'string' && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(value)
+  );
+}
+
+export function parseVerifiedWorkspaceRevision(
+  value: unknown,
+): VerifiedWorkspaceRevision | undefined {
+  if (!isObjectRecord(value)) return;
+  const { resourceId, scheme, value: commit, checkedAt } = value;
+  if (
+    typeof resourceId !== 'string' ||
+    !resourceId ||
+    resourceId.length > 512 ||
+    scheme !== 'git-commit' ||
+    !isFullGitCommit(commit) ||
+    typeof checkedAt !== 'string'
+  )
+    return;
+  const timestamp = Date.parse(checkedAt);
+  if (
+    !Number.isFinite(timestamp) ||
+    new Date(timestamp).toISOString() !== checkedAt
+  )
+    return;
+  return { resourceId, scheme, value: commit, checkedAt };
+}
+
+export function verifiedWorkspaceRevisionFromReceipt(
+  receipt: unknown,
+): VerifiedWorkspaceRevision | undefined {
+  if (
+    !isObjectRecord(receipt) ||
+    receipt.protocol !== EXECUTION_PREPARATION_PROTOCOL ||
+    receipt.mode !== 'existing-realization' ||
+    receipt.guarantee !== 'version-matched-when-checked' ||
+    receipt.trackedChanges !== 'none' ||
+    !isObjectRecord(receipt.requested) ||
+    !isObjectRecord(receipt.observed) ||
+    receipt.requested.scheme !== receipt.observed.scheme ||
+    receipt.requested.value !== receipt.observed.value
+  )
+    return;
+  return parseVerifiedWorkspaceRevision({
+    resourceId: receipt.resourceId,
+    scheme: receipt.observed.scheme,
+    value: receipt.observed.value,
+    checkedAt: receipt.checkedAt,
+  });
 }
