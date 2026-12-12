@@ -18,6 +18,7 @@ import { chromium } from '@playwright/test';
 import { cleanup, render } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest';
+import { getBlockingAccessibilityViolations } from '../../../../../tests/helpers/accessibility';
 import { resolveCssImports } from '../../../../../tests/helpers/css-cascade-fixture';
 import { WindowsCaption } from '../../../platform/native/WindowsCaption';
 import type { NavigationView } from '../../../types';
@@ -355,36 +356,49 @@ test('clearing the shortcut leaves the search button named without a keycap', ()
   }
 });
 
-test('the visible search label and its shortcut match the accessible name', async () => {
-  const context = await browser.newContext({
-    viewport: { width: 1440, height: 120 },
-  });
-  try {
-    const page = await context.newPage();
-    shortcut.display = 'Ctrl+K';
-    await page.setContent(
-      `<!doctype html><html data-theme="light"><head><style>${css}</style></head><body>${await headerMarkup(PANE)}</body></html>`,
-    );
-    const entry = page.getByRole('button', {
-      name: 'Search or run a command Ctrl+K',
-      exact: true,
+test.each(['light', 'dark'])(
+  'the visible search label and its shortcut match the accessible name in %s mode',
+  async (theme) => {
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 120 },
     });
-    expect(await entry.locator('kbd').isVisible()).toBe(true);
-    expect(
-      await entry.locator('.app-toolbar__palette-entry-label').isVisible(),
-    ).toBe(true);
-    const evidence = process.env.STATION_UI_EVIDENCE_DIR;
-    if (evidence)
-      await page.screenshot({ path: `${evidence}/palette-shortcut.png` });
-    const rule = 'label-content-name-mismatch';
-    const audit = await new AxeBuilder({ page })
-      .include('.app-toolbar__palette-entry')
-      .withRules([rule])
-      .analyze();
-    expect(audit.violations).toEqual([]);
-    expect(audit.passes.map((pass) => pass.id)).toEqual([rule]);
-  } finally {
-    shortcut.display = '';
-    await context.close();
-  }
-});
+    try {
+      const page = await context.newPage();
+      shortcut.display = 'Ctrl+K';
+      await page.setContent(
+        `<!doctype html><html data-theme="${theme}"><head><style>${css}</style></head><body>${await headerMarkup(PANE)}</body></html>`,
+      );
+      const entry = page.getByRole('button', {
+        name: 'Search or run a command Ctrl+K',
+        exact: true,
+      });
+      expect(await entry.locator('kbd').isVisible()).toBe(true);
+      expect(await entry.locator('kbd').textContent()).toBe('Ctrl+K');
+      expect(
+        await entry.locator('.app-toolbar__palette-entry-label').isVisible(),
+      ).toBe(true);
+      const evidence = process.env.STATION_UI_EVIDENCE_DIR;
+      if (evidence)
+        await page.screenshot({
+          path: `${evidence}/palette-shortcut-${theme}.png`,
+        });
+      expect(
+        await getBlockingAccessibilityViolations(
+          page,
+          'header-search',
+          '.app-toolbar__palette-entry',
+        ),
+      ).toEqual([]);
+      const rule = 'label-content-name-mismatch';
+      const audit = await new AxeBuilder({ page })
+        .include('.app-toolbar__palette-entry')
+        .withRules([rule])
+        .analyze();
+      expect(audit.violations).toEqual([]);
+      expect(audit.passes.map((pass) => pass.id)).toEqual([rule]);
+    } finally {
+      shortcut.display = '';
+      await context.close();
+    }
+  },
+);

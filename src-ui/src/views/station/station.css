@@ -248,6 +248,11 @@
   gap: var(--k-space-2);
 }
 
+.station-device-name__account {
+  overflow-wrap: anywhere;
+  font-size: var(--k-text-sm);
+}
+
 .station-device-name__meta {
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
@@ -277,6 +282,16 @@
   border: var(--k-border-thin) solid var(--k-line);
   border-radius: var(--k-radius-md);
   background: var(--k-panel);
+}
+
+.station-access-option:has(input:checked) {
+  border-color: var(--st-accent);
+  background: var(--k-panel-raised);
+}
+
+.station-access-option:has(input:focus-visible) {
+  outline: var(--k-focus-ring-width) solid var(--k-focus);
+  outline-offset: var(--k-space-1);
 }
 
 .station-access-option--disabled {

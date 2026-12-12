@@ -2,13 +2,13 @@ import { useConnections } from '@kontourai/station-connect';
 import { useId, useRef, useState } from 'react';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useStationProbes } from '../../hooks/useStationProbes';
+import { readRecentStations } from '../../lib/recentStations';
 import { releaseVersionShortLabel } from '../../lib/releaseVersionLabel';
 import {
   describeStationRow,
   isProbeable,
   needsAccess,
   orderStations,
-  readRecentStations,
 } from '../../lib/stationSwitcher';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { useBundledServerStatus } from '../../platform/useBundledServerStatus';
