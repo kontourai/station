@@ -130,21 +130,17 @@ test('a new read-only profile asks Station for just orchestration read', async (
   ).rejects.toThrow(/new Station name/);
 });
 test('each read-only request gets its own identity and refuses an expanded grant before saving', async () => {
-  const requestAccess = vi
-    .fn()
-    .mockResolvedValue({
-      offerId: 'offer',
-      proof: 'proof',
-      requestId: 'request',
-      matchNumber: '123456',
-      expiresAt: Date.now() + 60000,
-    });
-  const exchangePairing = vi
-    .fn()
-    .mockResolvedValue({
-      credential: 'example',
-      device: { scope: 'orchestration:read orchestration:operate' },
-    });
+  const requestAccess = vi.fn().mockResolvedValue({
+    offerId: 'offer',
+    proof: 'proof',
+    requestId: 'request',
+    matchNumber: '123456',
+    expiresAt: Date.now() + 60000,
+  });
+  const exchangePairing = vi.fn().mockResolvedValue({
+    credential: 'example',
+    device: { scope: 'orchestration:read orchestration:operate' },
+  });
   const set = vi.fn();
   for (const name of ['first', 'second']) {
     await expect(
