@@ -179,16 +179,16 @@ its sheet together. Desktop keeps the feature's inline card.
 
 ### Sheet drag handle
 
-A phone-width surface renders a
-drag handle centred over its panel's top edge
-([`useResponsiveSheetGesture`](../../src-ui/src/components/useResponsiveSheetGesture.ts),
-snap math in [`sheetSnap.ts`](../../src-ui/src/components/sheetSnap.ts)). It
-appears only while the panel is measured within 12px of its overlay's bottom
-edge, so floating cards and centred dialogs get none, and only for a
-dismissible `role="dialog"`: never for an `alertdialog`. The handle is a
-sibling of the panel, not a child, so consumer markup, scrolling and controls
-are untouched; its 44px hit area is 120px wide so it covers no title or close
-control.
+On a phone, a dismissible dialog shows a drag handle when the panel rests
+within 12px of the bottom of its overlay. Floating cards and centred dialogs
+omit it. The handle defaults to off for alerts. A surface can opt in with
+`sheetGesture`, as the [approval mode sheet](../../src-ui/src/components/badges/ComposerModeSheet.tsx)
+does to keep the handle visible during confirmation.
+
+[`useResponsiveSheetGesture`](../../src-ui/src/components/useResponsiveSheetGesture.ts)
+positions the handle above the panel as a sibling, with a 120px by 44px hit
+area clear of the title and close control. [`sheetSnap.ts`](../../src-ui/src/components/sheetSnap.ts)
+chooses the resting height.
 
 Dragging up grows the panel, past the consumer's own `max-height`, to Full:
 from where the panel rests up to the top safe area plus `--k-space-4`. Dragging

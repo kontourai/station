@@ -41,7 +41,7 @@ const fixture = `
         layer="dialog"
         ariaLabel="Fixture sheet"
         role={params.has('alert') ? 'alertdialog' : 'dialog'}
-        sheetGesture={!params.has('optout')}
+        sheetGesture={params.has('optout') ? false : params.has('optin') ? true : undefined}
         onClose={() => { setCloses(n => n + 1); if (!refuse) setOpen(false); }}
         overlayClassName="fixture-overlay"
         panelClassName="fixture-panel">
@@ -223,11 +223,14 @@ describe('sheet gesture preview', () => {
     expect(state.panel?.height).toBeCloseTo(300, 0);
   });
 
-  test('the handle no longer waits for the preview; none on an alertdialog or for a consumer that opts out', async () => {
+  test('the handle works without the preview, defaults off for alerts and respects explicit choices', async () => {
     await mount('off');
     expect((await geometry()).handle).not.toBeNull();
     await mount('alert');
     expect((await geometry()).handle).toBeNull();
+    // The approval sheet deliberately keeps its handle during confirmation.
+    await mount('alert&optin');
+    expect((await geometry()).handle).not.toBeNull();
     await mount('optout');
     expect((await geometry()).handle).toBeNull();
   });
