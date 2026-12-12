@@ -575,7 +575,7 @@ test('invitation setup and its created link remain usable at both widths and the
       throw new Error('Unexpected invitation fixture request: '+path);
     };
     const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
-    createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}><NavigationProvider><main style={{maxWidth:'1000px',margin:'auto',padding:'16px'}}><AccessSection slug="example" projectId="one"/></main></NavigationProvider></QueryClientProvider>);
+    createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}><NavigationProvider><main style={{width:'100%',maxWidth:'1000px',boxSizing:'border-box',margin:'auto',padding:'16px'}}><AccessSection slug="example" projectId="one"/></main></NavigationProvider></QueryClientProvider>);
   `;
   const authorityFixture: Plugin = {
     name: 'invitation-authority-fixture',
@@ -610,6 +610,16 @@ test('invitation setup and its created link remain usable at both widths and the
     mkdirSync(out, { recursive: true });
     page.setDefaultTimeout(5000);
     const create = page.getByRole('button', { name: 'Create link' });
+    const checkSteps = async (width: number) => {
+      const steps = page
+        .getByRole('list', { name: 'Invitation steps' })
+        .getByRole('listitem');
+      const rows = await steps.evaluateAll((items) =>
+        items.map((item) => Math.round(item.getBoundingClientRect().top)),
+      );
+      expect(rows).toHaveLength(3);
+      expect(new Set(rows).size).toBe(width === 390 ? 3 : 1);
+    };
     try {
       await create.waitFor();
       expect(await page.getByText('No invitations yet.').isVisible()).toBe(
@@ -622,6 +632,7 @@ test('invitation setup and its created link remain usable at both widths and the
         );
         for (const width of [390, 1440]) {
           await page.setViewportSize({ width, height: 900 });
+          await checkSteps(width);
           const box = await create.boundingBox();
           expect(box!.height).toBeGreaterThanOrEqual(44);
           const gap = await create.evaluate(
@@ -670,6 +681,7 @@ test('invitation setup and its created link remain usable at both widths and the
       );
       for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
+        await checkSteps(width);
         expect(await page.getByText('This computer only').isVisible()).toBe(
           true,
         );
