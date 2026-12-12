@@ -28,3 +28,92 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.turn-work,
+.turn-work__file,
+.turn-work__change,
+.turn-work__pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--k-space-2);
+}
+.turn-work__views {
+  min-inline-size: 0;
+  margin: 0;
+  border: 0;
+  display: flex;
+  gap: var(--k-space-1);
+  padding: var(--k-space-1);
+  background: var(--st-hover);
+  border-radius: var(--k-radius-md);
+}
+.turn-work__views .button {
+  flex: 1;
+  min-inline-size: 0;
+  padding-inline: var(--k-space-1);
+  min-block-size: 44px;
+}
+.turn-work__scope,
+.turn-work__review {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+  color: var(--k-text-muted);
+}
+.turn-work__pair {
+  gap: 0;
+}
+.turn-work__pair .button,
+.turn-work__file > .button {
+  justify-content: flex-start;
+  min-block-size: 44px;
+  white-space: normal;
+  text-align: start;
+}
+.turn-work__pair .button span,
+.turn-work__file > .button span:first-of-type {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.turn-work__pair .button + .button,
+.turn-work__file > .button span:last-child {
+  color: var(--k-text-muted);
+  font-weight: normal;
+}
+.turn-work__change {
+  border-inline-start: 2px solid var(--k-line);
+  margin-inline-start: var(--k-space-3);
+  padding-inline-start: var(--k-space-2);
+}
+.turn-work__change > .button {
+  justify-self: start;
+}
+.turn-work summary {
+  cursor: pointer;
+  padding-block: var(--k-space-3);
+}
+
+.turn-work__views .button[aria-pressed="true"],
+.turn-work__file > .button[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--st-accent) 14%, transparent);
+  color: var(--k-text);
+  font-weight: 600;
+}
+.turn-work__pair .button:first-child {
+  color: var(--k-text);
+  font-weight: 600;
+}
+.turn-work__file > .button span:last-child,
+.turn-work__scope {
+  font-size: var(--k-text-sm);
+}
+.turn-work__change {
+  border-inline-start-color: color-mix(
+    in srgb,
+    var(--st-accent) 45%,
+    var(--k-line)
+  );
+}

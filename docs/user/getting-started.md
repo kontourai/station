@@ -875,6 +875,17 @@ once the chat has an answer. Project chats can offer **Turn into Task**.
 With **Open and Settled inbox** enabled, **Mark done** moves the chat to
 Settled and **Reopen** brings it back.
 
+In **Jump to a turn…**, choose **First new message** to return to the
+first new prompt or reply since you last had this chat in focus. Station
+remembers up to 12 recent chats in this window. Reloading clears those
+positions. If the last visit falls outside the loaded history, choose
+**Load earlier** when available. A question or request opens its review sheet.
+
+**Replies** pairs answers with their prompts. Choose either to jump there.
+**Files** groups [observed changes](workspace-checkpoints.md) by path, including
+renames. Each view uses the loaded turns. You can keep reading while new
+messages arrive.
+
 On desktop, Chats shows the inbox and open chat side by side. On phones, pick
 a chat from the list and use Back to return.
 
