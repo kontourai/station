@@ -10,9 +10,11 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Count } from '../../components/Count';
 import { WorktreeDiscardControl } from '../../components/chat-dock/WorktreeDiscardControl';
+import { useWarningVisibility } from '../../components/notifications/hidden-warnings';
 import { PageRow } from '../../components/PageRow';
 import { StatusChip } from '../../components/StatusChip';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
+import { WarningNote } from '../../components/state/WarningNote';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
@@ -106,7 +108,13 @@ function WorktreeSize({
   );
 }
 
-export function ProjectKeptWorktrees({ slug }: { slug: string }) {
+export function ProjectKeptWorktrees({
+  slug,
+  projectName,
+}: {
+  slug: string;
+  projectName: string;
+}) {
   const scope = useHostRequestAuthorityScope();
   const { navigate } = useNavigation();
   const copy = useCopyToClipboardToast(true);
@@ -126,6 +134,22 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
     refetchOnWindowFocus: 'always',
   });
   const { data } = result;
+  const { hidden, onHide } = useWarningVisibility(
+    `kept-worktrees:${slug}`,
+    result.isRefetchError
+      ? {
+          label: `Worktree list for ${projectName} could not be refreshed`,
+          fingerprint: JSON.stringify([
+            result.dataUpdatedAt,
+            result.error instanceof StationHttpError
+              ? result.error.status
+              : undefined,
+          ]),
+        }
+      : result.isSuccess
+        ? null
+        : undefined,
+  );
   const sizeId = useId();
   const estimateId = useId();
   const previews = useFeaturePreviewsQuery(
@@ -261,15 +285,22 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
         </Button>
       )}
       {result.isPending && <SkeletonList count={2} label="Loading worktrees" />}
-      {result.isError && (
+      {result.isRefetchError && !hidden && (
+        <WarningNote
+          onHide={onHide}
+          retrying={result.isFetching}
+          onRetry={unsupported ? undefined : () => void result.refetch()}
+        >
+          Worktree list may be out of date
+        </WarningNote>
+      )}
+      {result.isError && !data && (
         <ErrorState
           variant="compact"
           title={
-            data
-              ? 'Worktree list may be out of date'
-              : unsupported
-                ? 'Worktree list unavailable on this Station'
-                : 'Could not list worktrees'
+            unsupported
+              ? 'Worktree list unavailable on this Station'
+              : 'Could not list worktrees'
           }
           description={
             unsupported
