@@ -1207,8 +1207,14 @@ finishes, does not bring it back unless that turn fails, stops or needs you.
 Hidden **Third-party** sessions stay hidden through external updates until you
 reopen them or bring them into Station.
 
-If this browser cannot save Snooze, the choice still holds for the current
-page session. Saved snoozes update other open tabs of this browser.
+With **Open and Settled inbox** on, **Snooze** and **Wake now** follow a
+Station chat across your devices. An approval, question, failure or stop
+brings it back early. If you lose connection, your choice takes effect here
+and syncs when you reconnect. A newer choice on Station wins.
+
+Tasks, third-party sessions and chats from another Station stay local.
+Other tabs of this browser share local snoozes. If the browser cannot save a
+choice, it still holds for this page session.
 
 **Discard draft** deletes an unstarted server Draft across devices. It first
 offers **Undo** for eight seconds and announces **Draft will be discarded**.

@@ -760,7 +760,15 @@ tray. A server Draft remains present for an eight-second Undo window before
 discard is sent. Unmounting the discard control or changing authority cancels
 that pending deletion; success is published only after the server confirms it.
 Snooze retains a session copy when browser storage cannot be written, and
-storage events refresh snoozes in other tabs of the same browser.
+storage events refresh local snoozes in other tabs of the same browser.
+With Open and Settled inbox enabled on a supporting host, a verified
+person's owned conversations use the same work-state snapshot in Home,
+Chats and plugin work lanes. It refreshes on reconnect, focus and every
+15 seconds in the foreground. The client keeps offline changes by verified
+authority and sends the last observed chat revision. Newer Station records
+win. Requests, failures and stops clear snoozes through the resolution
+observer. Tasks, unbound chats, third-party sessions and other Stations'
+rows continue to use this browser's storage.
 The implementation is shared by both Inbox presentations; Home and
 sidebar hosts retain their own actions.
 When Continue holds Home's only item of work, Recent work is not shown and
