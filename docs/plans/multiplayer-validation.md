@@ -11,6 +11,10 @@ proves. [#497](https://github.com/kontourai/station/issues/497) also requires
 two runners and a viewing client. A successful one-host pilot leaves that
 broader obligation open.
 
+Start with [multiplayer access control](multiplayer-access-control.md)
+to choose the smallest grant and check which actions the client and server
+actually support. Include both a positive and a refused action for every role.
+
 ## What to show
 
 **Start alone. Bring someone in at the decision.** Open a private Project,
@@ -82,6 +86,15 @@ The observations below span several revisions. They do not qualify a release.
   exchanged messages in separate browser contexts. Reopening after unsharing
   showed the recovery notice and history returned 404. The test retained eight
   local captures. Project setup and membership removal used the API.
+- At `43d93294f8`, the guest case passed with the Project-wide scope shown
+  to both people and a separate assertion that the open Chat lost access
+  before navigation. A previous combined attempt failed at startup because
+  a documentation commit changed HEAD mid-build. Keep HEAD fixed for the
+  entire browser suite, including setup and shutdown.
+- At `c8450d0676`, all five cases in the combined Chromium command below
+  passed in one run with no retries. The guest followed the host CLI approval
+  route. The [access review](multiplayer-access-control.md#evidence-and-limits)
+  records the separate UI, SDK and server checks.
 
 ## Run the local checks
 

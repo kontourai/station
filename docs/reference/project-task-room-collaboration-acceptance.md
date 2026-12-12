@@ -15,17 +15,18 @@ a read-only Task. The operator chooses **Participate in shared Projects** for
 that browser. The guest checks again and both browsers exchange messages.
 The guest keeps an unsent draft through an incoming reply and reopens the Task
 after reload. The test shows the guest's Chat and editable reply field, then
-uses **Revoke sharing** in the operator's Task. Reopening the bookmarked
-publication in the same guest browser shows the access change, clears the
-protected view and leaves history requests returning 404. Membership
+uses **Revoke sharing** in the operator's Task. The open Chat must show the
+access change and remove the conversation and reply field before navigation.
+Reopening the bookmarked publication in the same browser must show the same
+recovery state. History requests return 404. Membership
 revocation is a separate operation. The same account and Device remain active.
 
 Run the [multiplayer checks](../plans/multiplayer-validation.md#run-the-local-checks)
 to reproduce this one-host journey. The fixture uses the operator API for
 Project and Task creation, enabling Project sharing, checking Device identity
 and removing membership. First-time participants still need to try the
-journey themselves. Reopening a bookmark does not measure how quickly an idle
-client loses its view.
+journey themselves. Active Chat has a live history stream. An idle Brief,
+an offline phone and a suspended browser need separate observations.
 
 The recipient sees the Project name, Task title and brief before the reply box.
 The following captures show the November 17 layout.

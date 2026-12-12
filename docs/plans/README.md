@@ -16,6 +16,7 @@ Concrete execution plans that expand roadmap phases or major initiatives into im
 - [integration-completion-program.md](integration-completion-program.md) — Integration completion program
 - [issue-class-prevention.md](issue-class-prevention.md) — Issue class prevention
 - [live-surface-input-safety.md](live-surface-input-safety.md) — Live surface input safety: requirements for a spec-first redesign
+- [multiplayer-access-control.md](multiplayer-access-control.md) — Multiplayer access control
 - [multiplayer-validation.md](multiplayer-validation.md) — Multiplayer validation
 - [onboarding-improvement-rounds.md](onboarding-improvement-rounds.md) — Onboarding improvement rounds
 - [pane-workspace.md](pane-workspace.md) — Pane workspace implementation

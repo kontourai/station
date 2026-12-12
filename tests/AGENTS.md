@@ -6,7 +6,9 @@ For fixture and cleanup work, follow [Fixture fidelity and test effectiveness](.
 
 In a fresh worktree, run `npm run build:connect` after dependency setup. The E2E typecheck resolves Station Connect from its built declarations. Run `npm run install:playwright` if the configured browser directory lacks Chromium and its headless shell. Run `npm run typecheck:e2e` and `npm run test:fixtures:check` before the focused browser journey. A UI build or source guard alone cannot qualify a journey. Use `npm run test:journeys:profile` for raw CPU/allocation profiles and `npm run test:mutation:smoke` to prove the curated critical assertions fail under a known defect.
 
-For access-loss checks, first show the protected content or exercise the control under the original grant. After revocation, verify the recovery state and refusal from that same client. A hidden tab, navigation, or an unrelated server error can make an absence assertion pass. See the [multiplayer validation plan](../docs/plans/multiplayer-validation.md).
+Keep HEAD fixed through a live suite, including instance builds and shutdown. A commit during startup can leave the launcher's expected revision different from the built server's identity, even for a documentation change.
+
+For access-loss checks, first show the protected content or exercise the control under the original grant. Verify live removal before navigating, then check the saved link and the server response from that same client. A hidden tab, navigation, or an unrelated server error can make an absence assertion pass. See the [multiplayer validation plan](../docs/plans/multiplayer-validation.md).
 
 For unsaved-navigation tests, exercise the real navigation store and observe the committed URL before and after confirmation. A navigation spy alone cannot prove the registered guard ran. Use the runtime destination registry for route coverage instead of extracting literal strings; routes may be computed. Keep browser action deadlines separate from long provider/reference test budgets, and wait for actual animation settlement before comparing geometry.
 
