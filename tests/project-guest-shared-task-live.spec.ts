@@ -815,15 +815,44 @@ test.describe
                 exact: true,
               }),
             ).toBeVisible();
+            await expectEndAction(changeAccess);
             await changeAccess.click();
+            await expect(changeAccess).toBeHidden();
             await expect(participate).toBeChecked();
             await expect(saveAccess).toBeDisabled();
             await participate.focus();
             await expect(participate).toBeFocused();
             await expect(participate).toBeInViewport();
-            await expectEndAction(changeAccess);
+            const cancelAccess = devices.getByRole('button', {
+              name: 'Cancel access change',
+              exact: true,
+            });
+            const actions = devices.locator('.station-access-editor__actions');
+            const removeDevice = actions.getByRole('button', {
+              name: /^Remove /,
+            });
             await expectEndAction(saveAccess);
+            const removeBox = (await removeDevice.boundingBox())!;
+            const cancelBox = (await cancelAccess.boundingBox())!;
+            const saveBox = (await saveAccess.boundingBox())!;
+            const row = (await actions.boundingBox())!;
+            expect(Math.abs(row.x - removeBox.x)).toBeLessThanOrEqual(1);
+            expect(
+              Math.abs(row.x + row.width - saveBox.x - saveBox.width),
+            ).toBeLessThanOrEqual(1);
+            expect(removeBox.x + removeBox.width).toBeLessThan(cancelBox.x);
+            expect(cancelBox.x + cancelBox.width).toBeLessThan(saveBox.x);
+            expect(Math.abs(cancelBox.y - saveBox.y)).toBeLessThanOrEqual(1);
+            expect(cancelBox.height).toBeGreaterThanOrEqual(44);
             await capture(`operator-access-${width}-${theme}.png`, devices);
+            await devices.getByRole('radio', { name: /^Read-only/ }).check();
+            await expect(saveAccess).toBeEnabled();
+            await cancelAccess.click();
+            await expect(changeAccess).toBeFocused();
+            await changeAccess.click();
+            await expect(participate).toBeChecked();
+            await expect(saveAccess).toBeDisabled();
+            await cancelAccess.click();
           }
         }
         await devices.close();

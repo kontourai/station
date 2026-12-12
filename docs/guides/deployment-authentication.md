@@ -881,9 +881,11 @@ check the role beside it.
 
 Under **Devices with access**, the operator matches the approved account
 and browser, chooses **Change access**, selects **Participate in shared
-Projects** and saves. This setting applies to every shared Project on
+Projects** and chooses **Save**. This applies to every shared Project on
 that browser. Each Project role still limits what the person can do.
-Reopen **Change access** to confirm the saved choice.
+**Standard** adds a terminal permission to the Device. A guest account
+still cannot open a terminal. Choose **Cancel** to discard an edit or
+reopen **Change access** to confirm the saved choice.
 
 A Commenter waiting on the open Task sees **Can reply** when the room
 confirms the change. Choose **Check reply access** to check immediately.

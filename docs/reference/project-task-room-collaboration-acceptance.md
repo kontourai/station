@@ -22,6 +22,8 @@ a read-only Task. The operator finds the browser by its approved account,
 checks its current grant and chooses **Participate in shared Projects**.
 The test saves each theme through Appearance and reopens Devices at 390 and
 1440 pixels. The list and editor must agree on the saved grant each time.
+Select **Read-only** and choose **Cancel**. Focus must return to **Change
+access** and reopening must show the saved participation grant.
 At both widths, keep **Copy link** and **Invite** together on the right.
 For a loopback address, show **This computer only** and the settings action
 before copying or creating a link. Check that the final action in each

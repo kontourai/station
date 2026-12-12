@@ -292,6 +292,7 @@
 .station-access-option {
   display: flex;
   align-items: flex-start;
+  cursor: pointer;
   gap: var(--k-space-3);
   padding: var(--k-space-3);
   border: var(--k-border-thin) solid var(--k-line);
@@ -309,6 +310,15 @@
   outline-offset: var(--k-space-1);
 }
 
+.station-access-option input {
+  margin: var(--k-space-1) 0 0;
+  accent-color: var(--st-accent);
+}
+
+.station-access-option:has(input:disabled) {
+  cursor: default;
+}
+
 .station-access-option--disabled {
   opacity: 0.6;
 }
@@ -319,11 +329,19 @@
   font-size: var(--k-text-sm);
 }
 
-.station-access-editor__actions {
+.station-access-editor__actions,
+.station-access-editor__decision {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
   gap: var(--k-space-2);
+}
+
+.station-access-editor__actions {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.station-access-editor__decision {
+  margin-inline-start: auto;
 }
 
 .station-section__setup {
