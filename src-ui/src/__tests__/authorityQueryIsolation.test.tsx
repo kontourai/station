@@ -1938,7 +1938,7 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
         screen.getByRole('button', { name: 'More Station actions' }),
       );
       fireEvent.click(
-        await screen.findByRole('menuitem', { name: 'Manage Stations' }),
+        screen.getByRole('menuitem', { name: 'Manage Stations' }),
       );
       expect(opened).toEqual([{ mode: 'list' }]);
 
