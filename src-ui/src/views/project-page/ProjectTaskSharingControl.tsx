@@ -1,3 +1,4 @@
+import './ProjectTaskSharingControl.css';
 import type {
   ProjectSharedTaskPublication,
   ProjectSharedTaskPublicationExpectation,
@@ -152,7 +153,10 @@ function ProjectTaskSharingControlInner({
           <Dialog
             title="Task sharing"
             closeLabel="Close Task sharing"
-            onClose={() => setReviewing(false)}
+            onClose={() => {
+              setReviewing(false);
+              setNotice(undefined);
+            }}
           >
             {body}
           </Dialog>
@@ -234,25 +238,25 @@ function ProjectTaskSharingControlInner({
   }
 
   const content = (
-    <div className="project-page__task-sharing" aria-live="polite">
-      <strong>
-        {shared
-          ? 'Shared with Project viewers'
-          : 'Not shared with Project viewers'}
-      </strong>
-      <p>
-        Project members can read the brief and all past and future messages from
-        people.{' '}
-        {shared
-          ? 'Revoking stops access to this Task. Project membership stays the same.'
-          : 'Check for sensitive text before sharing.'}
-      </p>
-      <details>
-        <summary>What stays private?</summary>
+    <div className="task-sharing" aria-live="polite">
+      <div className="task-sharing__scope">
+        <strong>
+          {shared
+            ? 'Shared with Project viewers'
+            : 'Not shared with Project viewers'}
+        </strong>
         <p>
-          Your private Sessions, tool events and attachment details stay hidden.
+          Project members can read the brief and all past and future messages
+          from people. {!shared && 'Check for sensitive text before sharing.'}
         </p>
-      </details>
+        <details>
+          <summary>What stays private?</summary>
+          <p>
+            Your private Sessions, tool events and attachment details stay
+            hidden.
+          </p>
+        </details>
+      </div>
       {publication.kind === 'shared' && (
         <>
           {compact && (
@@ -271,6 +275,11 @@ function ProjectTaskSharingControlInner({
             <PeopleGlyph /> Invite a teammate
           </Button>
         </>
+      )}
+      {shared && (
+        <p className="task-sharing__removal">
+          Revoking stops access to this Task. Project membership stays the same.
+        </p>
       )}
       <Button
         variant={shared ? 'secondary' : 'primary'}
@@ -340,7 +349,7 @@ function MemberLink({
   }).toString();
   const href = url.href;
   return (
-    <div className="project-page__member-link">
+    <div className="task-sharing__member-link">
       <Button
         onClick={async () => {
           if (!authority.isCurrent()) return;

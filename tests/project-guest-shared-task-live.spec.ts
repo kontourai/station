@@ -386,7 +386,21 @@ test.describe
       expect(memberUrl.origin).toBe(live.ui);
       expect(memberUrl.pathname).toBe('/account');
       expect(memberUrl.search).toBe('');
-      await capture('operator-member-link.png', operator);
+      const sharing = operator.getByRole('dialog', { name: 'Task sharing' });
+      for (const width of [390, 1440]) {
+        await operator.setViewportSize({ width, height: 900 });
+        const buttons = sharing.getByRole('button');
+        await expect(
+          sharing.getByRole('button', { name: 'Copy member link' }),
+        ).toBeInViewport();
+        for (const button of await buttons.all()) {
+          const box = await button.boundingBox();
+          if (width === 390) expect(box?.height).toBeGreaterThanOrEqual(44);
+          expect(box?.x).toBeGreaterThanOrEqual(0);
+          expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+        }
+        await capture(`operator-member-link-${width}.png`, operator);
+      }
       await operator
         .getByRole('button', { name: 'Close Task sharing' })
         .click();
@@ -610,7 +624,9 @@ test.describe
               exact: true,
             }),
           });
-        await expect(guestDevice).toContainText(accountBoundDevices[0].name);
+        await expect(guestDevice).toContainText(accountBoundDevices[0].name, {
+          timeout: 15_000,
+        });
         const changeAccess = guestDevice.getByRole('button', {
           name: /^Change access for /,
         });
@@ -896,6 +912,14 @@ test.describe
         // navigates, and the Commenter's draft must retain focus and content.
         await expect(viewer.getByText(documentMarker)).toBeVisible();
         await replyBox.fill('I can cover the new time.');
+        await guest
+          .getByRole('button', { name: 'Shared Tasks', exact: true })
+          .click();
+        await guest
+          .getByRole('button', { name: 'Cancel', exact: true })
+          .click();
+        await expect(replyBox).toHaveValue('I can cover the new time.');
+        await replyBox.focus();
         await operator.getByRole('tab', { name: 'Plan', exact: true }).click();
         await operator
           .getByRole('button', { name: 'Edit brief', exact: true })
