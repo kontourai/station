@@ -1,0 +1,15 @@
+{
+  "revision": "40d15209a48d46ac8d09bcf09fc00414f4aa17c9",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Traced the active connection effect to the extracted recordStationUse function. It still writes the same device-local list of up to 20 IDs. Recovery and the Station menu use that list. Help warm-up after Home paint and manager focus handling are unchanged. The dated manager evidence remains scoped to its original build.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Traced the active connection effect to the extracted recordStationUse function. It still writes the same device-local list of up to 20 IDs. Recovery and the Station menu use that list. Help warm-up after Home paint and manager focus handling are unchanged. The dated manager evidence remains scoped to its original build.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Traced the active connection effect to the extracted recordStationUse function. It still writes the same device-local list of up to 20 IDs. Recovery and the Station menu use that list. Help warm-up after Home paint and manager focus handling are unchanged. The dated manager evidence remains scoped to its original build.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the menu against the connection guide. It still reads the same recent IDs, orders saved Stations, probes when opened, focuses the previous Station and restricts device invitations to confirmed access. The new import separates history from probe code.","inputs":["src-ui/src/components/header/StationSwitcherMenu.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed Other Stations in Updates and its preview gate. List order uses the same stored IDs as the menu through the extracted helper. Active Station exclusion, probe eligibility, guarded switching and update ownership are unchanged.","inputs":["src-ui/src/components/updates/SavedStationUpdates.tsx"]}
+  ]
+}
