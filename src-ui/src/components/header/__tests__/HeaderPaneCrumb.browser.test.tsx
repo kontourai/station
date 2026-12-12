@@ -331,6 +331,21 @@ test('Windows startup owns a drag region until the toolbar mounts', async () => 
   }
 });
 
+test('clearing the shortcut leaves the search button named without a keycap', () => {
+  shortcut.display = 'Not set';
+  try {
+    const header = render(
+      <Header currentView={PANE} onNavigate={() => undefined} />,
+    );
+    const label = 'Search or run a command';
+    const entry = header.getByRole('button', { name: label });
+    expect(entry.title).toBe(label);
+    expect(entry.querySelector('kbd')).toBeNull();
+  } finally {
+    shortcut.display = '';
+  }
+});
+
 test('the visible search label and its shortcut match the accessible name', async () => {
   const page = await browser.newPage({
     viewport: { width: 1440, height: 120 },
