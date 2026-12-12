@@ -212,6 +212,7 @@ import {
 } from '../../domain/migrations/029-worktree-output-settlements.js';
 import { USAGE_PROJECTION_CACHE_MIGRATION } from '../../domain/migrations/030-usage-projection-cache.js';
 import { ensureConversationForkContextRelationColumn } from '../../domain/migrations/031-conversation-fork-context-relation.js';
+import { SHARED_COMPUTE_GENERATIONS_MIGRATION } from '../../domain/migrations/033-shared-compute-generations.js';
 import {
   type CanonicalProposedChangeLookup,
   type RevisionAttributionAuthority,
@@ -467,6 +468,7 @@ import {
   type SessionWorkItemAdmissionRegistry,
 } from './session-work-item-admission.js';
 import type { SessionWorkItemCandidate } from './session-work-item-candidate.js';
+import { SharedComputeGenerations } from './shared-compute-generations.js';
 import {
   createSkillExperienceSnapshots,
   type SkillExperienceSnapshots,
@@ -3505,6 +3507,7 @@ export class EventStore {
       this.sweepOrphanedEventContent();
       // #373: lifetime usage's per-thread fold cache and its watermark.
       this.db.exec(USAGE_PROJECTION_CACHE_MIGRATION);
+      this.db.exec(SHARED_COMPUTE_GENERATIONS_MIGRATION);
       this.db
         .prepare(
           `INSERT OR IGNORE INTO orchestration_stream_identity(singleton, high_water)
@@ -14952,6 +14955,10 @@ export class EventStore {
     return createHash('sha256')
       .update(JSON.stringify(['station-stream-epoch/v1', epoch, recoveryId]))
       .digest('hex');
+  }
+
+  sharedComputeGenerations() {
+    return new SharedComputeGenerations(this.db, () => this.eventStreamEpoch());
   }
 
   /** Durable identity of this database, independent of its numeric cursor. */
