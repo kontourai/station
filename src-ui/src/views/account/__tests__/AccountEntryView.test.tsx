@@ -770,7 +770,7 @@ describe('invitation entry through real account SDK requests', () => {
       ).textContent,
     ).toContain('Shared project details');
     deviceReady = false;
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh Project' }));
     expect(
       await screen.findByRole('button', {
         name: 'Request access for this browser',

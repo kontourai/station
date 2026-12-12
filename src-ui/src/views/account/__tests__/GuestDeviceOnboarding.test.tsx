@@ -273,85 +273,106 @@ test('Device loss during detail read hides the whole catalogue and offers approv
   ).toBeNull();
 });
 
-test('opens an explicitly shared Task through the mounted Project journey', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: string) => {
-      const path = new URL(input).pathname;
-      if (path === '/api/account-auth/session') return account(principalA);
-      if (path === '/api/projects')
-        return success([view('Example Project', 'example')]);
-      if (path === '/api/projects/example')
-        return success(view('Example Project', 'example'));
-      if (path.endsWith('/shared-work'))
-        return success([
-          {
-            version: 'station.shared-project-task/v1',
-            project: {
-              stationId: 'station-1',
-              localProjectId: 'example-id',
-              localProjectSlug: 'example',
-              portableProjectId: 'portable-example',
+test.each(['Project list', 'member link'])(
+  'opens an explicitly shared Task through the %s',
+  async (entry) => {
+    const direct = entry === 'member link';
+    const shareId = '11111111-1111-4111-8111-111111111111';
+    let details = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const path = new URL(input).pathname;
+        if (path === '/api/account-auth/session') return account(principalA);
+        if (path === '/api/projects')
+          return success([view('Example Project', 'example')]);
+        if (path === '/api/projects/example') {
+          details += 1;
+          return success(view('Example Project', 'example'));
+        }
+        if (path.endsWith('/shared-work'))
+          return success([
+            {
+              version: 'station.shared-project-task/v1',
+              project: {
+                stationId: 'station-1',
+                localProjectId: 'example-id',
+                localProjectSlug: 'example',
+                portableProjectId: 'portable-example',
+              },
+              task: {
+                id: 'task-1',
+                title: 'Published Task',
+                status: 'done',
+                createdAt: '2026-09-20T00:00:00.000Z',
+              },
+              shareId,
+              sharedAt: '2026-09-20T00:01:00.000Z',
             },
-            task: {
-              id: 'task-1',
-              title: 'Published Task',
-              status: 'done',
-              createdAt: '2026-09-20T00:00:00.000Z',
-            },
-            shareId: '11111111-1111-4111-8111-111111111111',
-            sharedAt: '2026-09-20T00:01:00.000Z',
-          },
-        ]);
-      if (path.endsWith('/history')) return success({ kind: 'unavailable' });
-      if (path.endsWith('/document'))
-        return success({
-          kind: 'snapshot',
-          project: { id: 'example-id', slug: 'example' },
-          task: { id: 'task-1', createdAt: '2026-09-20T00:00:00.000Z' },
-          revision: 'revision-1',
-          text: 'Published document text',
-        });
-      return new Response(null, { status: 500 });
-    }),
-  );
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  render(
-    <QueryClientProvider client={client}>
-      <GuestDeviceOnboarding
-        apiBase={apiA}
-        principalId={principalA}
-        onAccountRequired={vi.fn()}
-      />
-    </QueryClientProvider>,
-  );
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Example Project' }),
-  );
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Published Task' }),
-  );
-  expect(await screen.findByText('Published document text')).toBeTruthy();
-  expect(
-    screen.getByRole('tab', { name: 'Brief' }).getAttribute('aria-selected'),
-  ).toBe('true');
-  fireEvent.click(screen.getByRole('tab', { name: 'Chat' }));
-  expect(
-    await screen.findByText('Shared history is unavailable.'),
-  ).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-  await waitFor(() =>
+          ]);
+        if (path.endsWith('/history')) return success({ kind: 'unavailable' });
+        if (path.endsWith('/document'))
+          return success({
+            kind: 'snapshot',
+            project: { id: 'example-id', slug: 'example' },
+            task: { id: 'task-1', createdAt: '2026-09-20T00:00:00.000Z' },
+            revision: 'revision-1',
+            text: 'Published document text',
+          });
+        return new Response(null, { status: 500 });
+      }),
+    );
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <GuestDeviceOnboarding
+          destination={
+            direct ? { projectId: 'example-id', shareId } : undefined
+          }
+          apiBase={apiA}
+          principalId={principalA}
+          onAccountRequired={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+    if (!direct) {
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Example Project' }),
+      );
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Published Task' }),
+      );
+    }
+    expect(await screen.findByText('Published document text')).toBeTruthy();
+    expect(details).toBe(direct ? 0 : 1);
+    expect(
+      screen.getByRole('tab', { name: 'Brief' }).getAttribute('aria-selected'),
+    ).toBe('true');
+    fireEvent.click(screen.getByRole('tab', { name: 'Chat' }));
+    expect(
+      await screen.findByText('Shared history is unavailable.'),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Published Task' }),
+      ),
+    );
+    await waitFor(() => expect(details).toBeGreaterThan(0));
+    expect(await screen.findByText('Example Project description')).toBeTruthy();
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: 'Published Task' }),
-    ),
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'All shared Projects' }));
-  await waitFor(() =>
-    expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: 'Example Project' }),
-    ),
-  );
-  expect(screen.queryByText('Published document text')).toBeNull();
-});
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'All shared Projects' }),
+    );
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Example Project' }),
+      ),
+    );
+    expect(screen.queryByText('Published document text')).toBeNull();
+  },
+);

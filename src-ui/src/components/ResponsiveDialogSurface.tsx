@@ -7,6 +7,7 @@ import {
   type ButtonHTMLAttributes,
   type CSSProperties,
   type KeyboardEvent,
+  type MouseEvent,
   type ReactNode,
   type RefObject,
   useContext,
@@ -321,14 +322,7 @@ function ResponsiveDialogFrame({
   });
 
   useEffect(() => {
-    if (
-      !open ||
-      !dismissible ||
-      historyMode !== 'entry' ||
-      typeof window === 'undefined'
-    ) {
-      return;
-    }
+    if (!open || !dismissible || historyMode !== 'entry') return;
     return registerDialogHistory(
       dialogHistoryId,
       () => onCloseRef.current(),
@@ -430,17 +424,13 @@ function ResponsiveDialogFrame({
     // Capture the trigger and set initial focus once per opening. Switching
     // between a dialog and a sheet keeps the user's chosen control.
     if (returnFocusRef.current) return;
-    const textarea = textareaRef?.current;
-    if (
-      preserveComposerFocus &&
-      textarea &&
-      textarea === document.activeElement
-    ) {
-      returnFocusRef.current = captureReturnFocus(textarea);
-      setPreservedTextarea(textarea);
+    const textarea = preserveComposerFocus ? textareaRef?.current : null;
+    const draft = textarea === document.activeElement ? textarea : null;
+    returnFocusRef.current = captureReturnFocus(draft ?? returnFocusTarget);
+    if (draft) {
+      setPreservedTextarea(draft);
       return;
     }
-    returnFocusRef.current = captureReturnFocus(returnFocusTarget);
     const focusInitial =
       initialFocusPolicy === 'always' ||
       (initialFocusPolicy === 'desktop' && !isMobile);
@@ -504,10 +494,10 @@ function ResponsiveDialogFrame({
     if (!open || preservedTextarea) return;
     const panel = panelRef.current;
     if (!panel) return;
-    let focusWithin = panel.contains(document.activeElement);
-    let lastFocused: Element | null = null;
+    let lastFocused = panel.contains(document.activeElement)
+      ? document.activeElement
+      : null;
     const onFocusIn = (event: FocusEvent) => {
-      focusWithin = true;
       lastFocused = event.target instanceof Element ? event.target : null;
     };
     const onFocusOut = (event: FocusEvent) => {
@@ -515,10 +505,11 @@ function ResponsiveDialogFrame({
         event.relatedTarget instanceof Node &&
         !panel.contains(event.relatedTarget)
       ) {
-        focusWithin = false;
+        lastFocused = null;
       }
     };
     const keepFocusInside = () => {
+      if (!lastFocused) return;
       const active = document.activeElement;
       const stranded =
         !active ||
@@ -528,9 +519,9 @@ function ResponsiveDialogFrame({
       // (a model picker, a menu): it returns focus to its own opener when it
       // closes, so this one leaves it be. `closest` still walks a removed
       // subtree, so a nested dialog that just unmounted is recognised.
-      const nested = lastFocused?.closest('[data-surface], [role="dialog"]');
+      const nested = lastFocused.closest('[data-surface], [role="dialog"]');
       if (nested && nested !== panel) return;
-      if (stranded && focusWithin) panel.focus();
+      if (stranded) panel.focus();
     };
     panel.addEventListener('focusin', onFocusIn);
     panel.addEventListener('focusout', onFocusOut);
@@ -592,6 +583,11 @@ function ResponsiveDialogFrame({
     } else {
       wrapTabFocus(event, controls);
     }
+  };
+
+  const keepDraftFocus = (event: MouseEvent) => {
+    if (event.button === 0 && preservedTextarea === document.activeElement)
+      event.preventDefault();
   };
 
   const panelProps = open
@@ -703,14 +699,10 @@ function ResponsiveDialogFrame({
       data-anchor-side={anchorVars ? anchorSide : undefined}
       role="presentation"
       data-yielded={yieldedTo > 0 && open ? '' : undefined}
-      onMouseDown={(event) => {
-        if (event.button === 0 && preservedTextarea === document.activeElement)
-          event.preventDefault();
-      }}
+      onMouseDown={keepDraftFocus}
       data-preserved-draft-focus={preservedTextarea ? '' : undefined}
       onPointerDown={(event) => {
-        if (event.button === 0 && preservedTextarea === document.activeElement)
-          event.preventDefault();
+        keepDraftFocus(event);
         if (
           dismissible &&
           dismissOnBackdrop &&

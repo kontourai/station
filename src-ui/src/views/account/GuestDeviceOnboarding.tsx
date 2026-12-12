@@ -135,7 +135,10 @@ export function GuestDeviceOnboarding({
         return classifyGuestReadFailure(cause, apiBase, principalId, signal);
       }
     },
-    enabled: !!selectedProject,
+    // Each shared read checks the current account and exact publication.
+    // Opening a Task needs only its verified catalogue Project. Load the
+    // administration view when the guest actually visits the Project.
+    enabled: !!selectedProject && !work?.shareId,
     retry: false,
     gcTime: 0,
   });
@@ -355,34 +358,31 @@ export function GuestDeviceOnboarding({
           )}
         </>
       )}
-      {detail.isPending && selectedProject && (
-        <SkeletonList count={1} label="Reading Project details" />
-      )}
       {detail.isError && !accountRequired && !approvalRequired && (
         <section className="account-entry__project-detail" role="alert">
           <p>Project details are unavailable.</p>
           <Button onClick={backToProjects}>Close</Button>
         </section>
       )}
-      {detail.isSuccess && selectedProject && (
+      {selected && !detail.isError && (
         <section
           className="account-entry__project-detail account-entry__project-detail--open"
-          aria-label={`${detail.data.name} details`}
+          aria-label={`${selected.name} details`}
         >
-          {!focusedTask && !framed && <h3>{detail.data.name}</h3>}
+          {!focusedTask && !framed && <h3>{selected.name}</h3>}
           <LazyBoundary
-            key={`${principalId}:${detail.data.id}:${detail.data.slug}`}
+            key={`${principalId}:${selected.id}:${selected.slug}`}
             load={loadSharedTasks}
             componentProps={{
               apiBase,
               principalId,
               initialShareId: work?.shareId,
               onSelectShare: (shareId?: string) =>
-                openWork({ projectId: detail.data.id, shareId }),
+                openWork({ projectId: selected.id, shareId }),
               project: {
-                name: detail.data.name,
-                id: detail.data.id,
-                slug: detail.data.slug,
+                name: selected.name,
+                id: selected.id,
+                slug: selected.slug,
               },
               onScopeLost: () => {
                 openWork();
@@ -394,7 +394,10 @@ export function GuestDeviceOnboarding({
             }}
             pending={<SkeletonList count={1} label="Opening shared Tasks" />}
           />
-          {!focusedTask && (
+          {!focusedTask && detail.isPending && (
+            <SkeletonList count={1} label="Reading Project details" />
+          )}
+          {!focusedTask && detail.isSuccess && (
             <>
               <ToolLibraryClientContext.Provider
                 value={{

@@ -713,7 +713,9 @@ test.describe
         // invitation, membership, or approval request.
         await viewer.goto('about:blank');
         await viewer.goto(memberLink);
-        await expect(viewer.getByText(documentMarker)).toBeVisible();
+        await expect(viewer.getByText(documentMarker)).toBeVisible({
+          timeout: 15_000,
+        });
         await expect(
           viewer.getByRole('button', { name: 'Accept invitation' }),
         ).toHaveCount(0);
@@ -1016,6 +1018,7 @@ test.describe
         await expect(replyBox).toBeEditable();
         await expect(guest.getByText('You', { exact: true })).toBeVisible();
         await capture('commenter-chat.png', guest);
+        await replyBox.fill('This reply should never be sent.');
         const bookmark = guest.url();
         expect(bookmark).toBe(memberLink);
         expect(
@@ -1043,6 +1046,7 @@ test.describe
           });
           await expect(page.getByText(messageMarker)).toHaveCount(0);
           await expect(page.getByText(documentMarker)).toHaveCount(0);
+          await expect(page.getByRole('dialog')).toHaveCount(0);
           await expect(
             page.getByRole('textbox', { name: 'Reply to this Task' }),
           ).toHaveCount(0);

@@ -105,10 +105,13 @@
 .account-entry__project-detail > * {
   margin-block: 0;
 }
+.account-entry__guest-home {
+  --icon-button-size: 44px;
+}
 .account-entry__guest-heading {
   display: flex;
   flex-wrap: wrap;
-  align-items: start;
+  align-items: center;
   justify-content: space-between;
   gap: 1rem;
 }
