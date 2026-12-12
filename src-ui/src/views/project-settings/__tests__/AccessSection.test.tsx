@@ -6,8 +6,13 @@ import {
   type ProjectAccessAdministrationView,
 } from '@kontourai/station-contracts/project-membership';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
+import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -552,10 +557,94 @@ test('a Station without sharing offers setup and a refresh instead of an unusabl
   expect(screen.getByRole('button', { name: 'Refresh access' })).toBeTruthy();
 });
 
+const share = '9bacc885-381d-4d4d-9432-527405ec7317';
+function publication(
+  project = view().scope,
+  shareId = share,
+  title = 'Release notes',
+) {
+  return {
+    version: 'station.shared-project-task/v1',
+    project,
+    task: {
+      id: 'task-a',
+      title,
+      status: 'ready',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    },
+    shareId,
+    sharedAt: '2026-01-01T00:00:00.000Z',
+  };
+}
+
+test('closing an invitation during the final publication check cancels submission', async () => {
+  let finish!: (value: Response) => void;
+  const pending = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  let reads = 0;
+  vi.mocked(fetch).mockImplementation(async (url) => {
+    const path = new URL(String(url)).pathname;
+    if (path.endsWith('/access')) return reply(view());
+    if (path.endsWith('/shared-work'))
+      return ++reads === 1 ? reply([publication()]) : pending;
+    throw new Error(`Unexpected request to ${path}`);
+  });
+  const dialog = mount(share);
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Create invitation' }),
+  );
+  await waitFor(() => expect(reads).toBe(2));
+  dialog.unmount();
+  await act(async () => {
+    finish(reply([publication()]));
+  });
+  expect(
+    vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'POST'),
+  ).toBe(false);
+});
+
+test('offline submission fails visibly and does not queue a grant on reconnect', async () => {
+  vi.mocked(fetch).mockImplementation(async (url) => {
+    const path = new URL(String(url)).pathname;
+    if (path.endsWith('/access')) return reply(view());
+    if (path.endsWith('/shared-work')) {
+      if (!onlineManager.isOnline()) throw new TypeError('Offline');
+      return reply([publication()]);
+    }
+    throw new Error(`Unexpected request to ${path}`);
+  });
+  mount(share);
+  const create = await screen.findByRole('button', {
+    name: 'Create invitation',
+  });
+  fireEvent.click(screen.getByLabelText('Require a verified email address'));
+  fireEvent.change(screen.getByLabelText('Email address'), {
+    target: { value: 'one@example.test' },
+  });
+  try {
+    onlineManager.setOnline(false);
+    fireEvent.click(create);
+    expect(
+      await screen.findByRole('button', { name: 'Check again' }),
+    ).toBeTruthy();
+    expect(create).toHaveProperty('disabled', true);
+  } finally {
+    await act(async () => onlineManager.setOnline(true));
+  }
+  expect(screen.getByLabelText('Email address')).toHaveProperty(
+    'value',
+    'one@example.test',
+  );
+  expect(
+    vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'POST'),
+  ).toBe(false);
+});
+
 test('a Task invitation requires the original publication and shows only current members', async () => {
   const current = view();
   current.members[1]!.status = 'revoked';
-  const original = '9bacc885-381d-4d4d-9432-527405ec7317';
+  const original = share;
   let shareId = '10745471-d0cc-498a-a44a-ae68346644ba';
   let scope = current.scope;
   let title = 'Release notes';
@@ -563,20 +652,7 @@ test('a Task invitation requires the original publication and shows only current
     const path = new URL(String(url)).pathname;
     if (path.endsWith('/access')) return reply(current);
     if (path.endsWith('/shared-work'))
-      return reply([
-        {
-          version: 'station.shared-project-task/v1',
-          project: scope,
-          task: {
-            id: 'task-a',
-            title,
-            status: 'ready',
-            createdAt: '2026-01-01T00:00:00.000Z',
-          },
-          shareId,
-          sharedAt: '2026-01-01T00:00:00.000Z',
-        },
-      ]);
+      return reply([publication(scope, shareId, title)]);
     throw new Error(`Unexpected request to ${path}`);
   });
   mount(original);

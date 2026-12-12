@@ -62,6 +62,10 @@ export function InvitationScope({
       return published;
     },
     retry: false,
+    // This check precedes a write. Never resume an old submission on reconnect.
+    networkMode: 'always',
+    // A cancelled refetch can resolve to the previous array. Keep fresh reads distinct.
+    structuralSharing: false,
     gcTime: 0,
   });
   if (tasks.isPending) return <SkeletonBlock label="Checking shared Tasks" />;
@@ -81,11 +85,15 @@ export function InvitationScope({
   const reviewed = tasks.data;
   async function confirm() {
     if (tasks.isError || tasks.isFetching) return false;
-    // A cancelled query must not fall back to its last successful data.
     const result = await tasks
       .refetch({ throwOnError: true })
       .catch(() => null);
-    if (!result?.isSuccess) return false;
+    if (
+      !publishedList.current ||
+      !result?.isSuccess ||
+      result.data === reviewed
+    )
+      return false;
     const current = new Map(
       result.data.map(({ shareId: id, task }) => [id, task.title]),
     );
@@ -95,7 +103,7 @@ export function InvitationScope({
     )
       return true;
     setChanged(true);
-    if (publishedList.current) publishedList.current.open = true;
+    publishedList.current.open = true;
     return false;
   }
   const members = view.members.filter((member) => member.status === 'active');
