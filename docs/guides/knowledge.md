@@ -610,8 +610,10 @@ The following rules apply to indexed hits.
   as a chunk. A title or category edit keeps the hit; a body edit that removes
   the indexed text withholds it. Withheld records are counted in
   `index.staleRecords`, and the CLI warns about them. Reindex to search them again.
-- A retired record is still returned while its body is unchanged; the route
-  does not check lifecycle status. Open the source record for its lifecycle.
+- With Scoped recall on, Station excludes retired and expired records from
+  indexed results too. With the preview off, an indexed excerpt can still
+  match an unchanged record after retirement or expiry. Open the source
+  record to check its status.
 - Hits the caller may not read, and withheld hits, do not shrink the answer.
   The route reads further down the ranking, up to 1,000 hits, until it has
   `topK` results. If it stops at that bound first, `index.scanLimitReached` is
