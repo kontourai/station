@@ -164,6 +164,9 @@ test('the Task reader refuses misbound share and membership rows', async () => {
   const publication = f.shares.admission(f.task.taskId);
   if (!publication) throw new Error('Expected a published Task');
   expect(read()?.member.principal.id).toBe(guest.id);
+  expect(
+    f.access.admit(f.request, f.task.taskId, taskRoomMemberAction('other')),
+  ).toBeUndefined();
   vi.spyOn(f.shares, 'admission').mockReturnValueOnce({
     ...publication,
     taskId: 'other',
@@ -228,6 +231,10 @@ test('the request principal, exact publication and Agent audience must all agree
 test('requires current standing from a supported authentication owner before and after loading', async () => {
   const f = await fixture();
   const read = vi.spyOn(f.agents, 'findAgent');
+  f.captureStanding.mockImplementationOnce(() => {
+    throw new Error('Authentication unavailable');
+  });
+  await expect(f.inspect()).resolves.toBeUndefined();
   f.captureStanding
     .mockReturnValueOnce(undefined)
     .mockReturnValueOnce({

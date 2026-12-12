@@ -17,8 +17,8 @@ export type TaskRoomAdmissionCapability =
   | 'edit-plan';
 
 export function taskRoomMemberAction(
-  capability: TaskRoomAdmissionCapability | 'shared-work',
-): ProjectMemberAction {
+  capability: TaskRoomAdmissionCapability | 'shared-work' | 'other',
+): ProjectMemberAction | undefined {
   switch (capability) {
     case 'discover':
     case 'history-read':
@@ -29,6 +29,8 @@ export function taskRoomMemberAction(
       return 'execute';
     case 'edit-plan':
       return 'edit';
+    default:
+      return undefined;
   }
 }
 
@@ -96,8 +98,9 @@ export function createTaskMemberAdmission(deps: {
   function admit(
     request: Request,
     taskId: string,
-    action: ProjectMemberAction,
+    action: ProjectMemberAction | undefined,
   ) {
+    if (!action) return undefined;
     const principalId = deps.principalId(request);
     if (!principalId) return undefined;
     let shares = requestShares.get(request);
@@ -128,7 +131,12 @@ export function createTaskMemberAdmission(deps: {
       selection: SharedAgentSelection,
     ) {
       const expected = structuredClone(selection);
-      const standing = sources.captureStanding(request);
+      let standing: ReturnType<typeof sources.captureStanding>;
+      try {
+        standing = sources.captureStanding(request);
+      } catch {
+        return undefined;
+      }
       if (
         !standing ||
         (standing.kind !== 'provider-session' &&
