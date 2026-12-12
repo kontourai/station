@@ -15,6 +15,7 @@ import type {
   TaskDispatchResult,
   TaskRecord,
 } from '@kontourai/station-contracts/task-graph';
+import { isSharedResultRef } from '@kontourai/station-contracts/task-room-work';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
@@ -36,6 +37,7 @@ import {
   type ProjectTaskRoomRequestAuthority,
   ProjectTaskRoomRuntime,
 } from '../project-task-room-runtime.js';
+import type { SharedTaskRoomTurn } from '../shared-task-room-turn.js';
 
 const task = {
   id: 'task-1',
@@ -251,6 +253,10 @@ function runtimeComposition(
       typeof ProjectTaskRoomRuntime
     >[0]['outputFeedbackTargets'];
     afterAppend?: () => void;
+    beforeAdmission?: () => void;
+    revalidating?: (active: boolean) => void;
+    afterLookup?: () => void;
+    sharedTurns?: boolean;
     readAgentRequests?: ConstructorParameters<
       typeof ProjectTaskRoomRuntime
     >[0]['readAgentRequests'];
@@ -271,12 +277,28 @@ function runtimeComposition(
   const taskRecord = options.taskRecord ?? task;
   let lifecycleAppendChecks = 0;
   const appendOutcomes: string[] = [];
+  const working = store.createProjectTaskRoomWorkingState({
+    ...(options.maxRetainedOperations
+      ? { maxRetainedOperations: options.maxRetainedOperations }
+      : {}),
+    ...(options.maxWorkingSnapshotBytes
+      ? { maxWorkingSnapshotBytes: options.maxWorkingSnapshotBytes }
+      : {}),
+    ...(options.responseTimeoutMs
+      ? { responseTimeoutMs: options.responseTimeoutMs }
+      : {}),
+  });
   const runtime = new ProjectTaskRoomRuntime({
     taskGraph: {
       readTaskView: (id) => (id === taskRecord.id ? taskRecord : null),
     },
     projectForId: (id) =>
-      id === task.projectId ? { id, slug: 'project' } : undefined,
+      id === task.projectId || (options.sharedTurns && id === 'project')
+        ? { id, slug: 'project' }
+        : undefined,
+    ...(options.sharedTurns
+      ? { readSharedTaskRoomTurn: store.readSharedTaskRoomTurn.bind(store) }
+      : {}),
     history: (authority) => {
       const history = store.createProjectTaskRoomHistory({
         capabilities: {
@@ -286,7 +308,16 @@ function runtimeComposition(
             return authority.capabilities.resolve(input);
           },
         },
-        agents: authority.agents,
+        agents: {
+          revalidate: async (receipt) => {
+            options.revalidating?.(true);
+            try {
+              return await authority.agents.revalidate(receipt);
+            } finally {
+              options.revalidating?.(false);
+            }
+          },
+        },
         outputFeedbackTargets: authority.outputFeedbackTargets,
         ...(options.unavailableAfterCommitOnce
           ? { unavailableAfterCommitOnce: true }
@@ -294,25 +325,36 @@ function runtimeComposition(
       });
       return {
         ...history,
+        findByProposal: async (
+          input: Parameters<typeof history.findByProposal>[0],
+        ) => {
+          const record = await history.findByProposal(input);
+          if (record) options.afterLookup?.();
+          return record;
+        },
         append: async (input: Parameters<typeof history.append>[0]) => {
-          const outcome = await history.append(input);
+          const admit = input.admitNewWrite;
+          const outcome = await history.append(
+            admit && options.beforeAdmission
+              ? {
+                  ...input,
+                  admitNewWrite: async () => {
+                    options.beforeAdmission?.();
+                    return admit();
+                  },
+                }
+              : input,
+          );
           appendOutcomes.push(outcome.kind);
           options.afterAppend?.();
           return outcome;
         },
       };
     },
-    working: store.createProjectTaskRoomWorkingState({
-      ...(options.maxRetainedOperations
-        ? { maxRetainedOperations: options.maxRetainedOperations }
-        : {}),
-      ...(options.maxWorkingSnapshotBytes
-        ? { maxWorkingSnapshotBytes: options.maxWorkingSnapshotBytes }
-        : {}),
-      ...(options.responseTimeoutMs
-        ? { responseTimeoutMs: options.responseTimeoutMs }
-        : {}),
-    }),
+    // Isolate explicit delivery from unrelated SQLite file-watch events.
+    working: options.sharedTurns
+      ? { ...working, watch: () => () => {} }
+      : working,
     outputFeedbackTargets: options.outputFeedbackTargets,
     requestAuthority: options.requestAuthority ?? {
       resolve: async () => ({
@@ -3711,4 +3753,272 @@ test('feedback delivery rechecks authority and Task incarnation after a durable 
     await runtime.close();
     store.close();
   }
+});
+
+describe('shared room answers', () => {
+  async function boundRoom(
+    options: Parameters<typeof runtimeComposition>[1] = {},
+  ) {
+    const store = new EventStore(
+      join(makeTempDir('shared-answer-'), 'events.sqlite'),
+    );
+    const epoch = store.eventStreamEpoch();
+    const turn: SharedTaskRoomTurn = {
+      sessionId: 'shared-session',
+      turnId: 'first-turn',
+      claimId: 'claim',
+      roomProjectId: options.taskRecord?.projectId ?? task.projectId,
+      shareId: 'share',
+      thread: {
+        projectId: task.projectId,
+        taskId: task.id,
+        taskCreatedAt: task.createdAt,
+        conversationId: 'shared-thread',
+        originSessionId: 'shared-session',
+      },
+      actorId: 'member-alice',
+      operationId: 'operation',
+      inputDigest: 'a'.repeat(64),
+      inferenceDigest: 'b'.repeat(64),
+      agentId: 'reviewer',
+      modelId: 'selected-model',
+      definitionFingerprint: `sha256:${'c'.repeat(64)}`,
+      computeDigest: 'd'.repeat(64),
+      agent: {
+        kind: 'agent',
+        subject: 'reviewer',
+        epoch,
+        generation: 1,
+        digest: 'e'.repeat(64),
+      },
+      compute: {
+        kind: 'provider',
+        subject: 'approved-provider',
+        epoch,
+        generation: 1,
+        digest: 'f'.repeat(64),
+      },
+    };
+    expect(await store.bindSharedTaskRoomTurn(turn, () => true)).toEqual({
+      kind: 'bound',
+    });
+    const composition = runtimeComposition(store, {
+      sharedTurns: true,
+      ...options,
+    });
+    return {
+      ...composition,
+      store,
+      turn,
+      close: async () => {
+        await composition.runtime.close();
+        store.close();
+      },
+    };
+  }
+  const current = () => true;
+
+  test('publishes the exact retained text once and never hydrates a personal run for the shared actor', async () => {
+    const readAgentRequests = vi.fn(async () => []);
+    const readAgentLifecycle = vi.fn(async () => undefined);
+    const { runtime, turn, close, appendOutcomes } = await boundRoom({
+      readAgentRequests,
+      readAgentLifecycle,
+      taskRecord: { ...task, projectId: 'project' },
+    });
+    try {
+      const emit = vi.fn();
+      const request = new Request('http://station');
+      expect(
+        await runtime.discover({ taskId: task.id, request }),
+      ).toMatchObject({ kind: 'opened' });
+      const subscription = await runtime.subscribe({
+        request,
+        taskId: task.id,
+        emit,
+      });
+      if (subscription.kind !== 'subscribed')
+        throw new Error('expected a room subscription');
+      subscription.activate();
+      readAgentRequests.mockClear();
+      const markdown = 'A 🌱 **shared** answer.\n';
+      const answer = await runtime.publishSharedAnswer(turn, markdown, current);
+      expect(isSharedResultRef(answer)).toBe(true);
+      expect(emit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'history',
+          records: [
+            expect.objectContaining({
+              body: { kind: 'human-message', text: markdown },
+            }),
+          ],
+        }),
+      );
+      subscription.unsubscribe();
+      const record = await runtime.readSharedAnswer(turn, current);
+      expect(record).toMatchObject({
+        principal: {
+          kind: 'agent',
+          agentId: turn.agentId,
+          ownerOperatorId: turn.actorId,
+        },
+        scope: { projectId: 'project', taskId: task.id },
+        body: { kind: 'human-message', text: markdown },
+      });
+      expect(answer).toMatchObject({
+        ...turn.thread,
+        sessionId: turn.sessionId,
+        turnId: turn.turnId,
+        sequence: record?.envelope.seq,
+        proposalDigest: record?.envelope.proposalDigest,
+        contentDigest: createHash('sha256').update(markdown).digest('hex'),
+      });
+      expect(
+        await runtime.publishSharedAnswer(turn, markdown, current),
+      ).toEqual(answer);
+      expect(
+        await runtime.publishSharedAnswer(turn, 'Replacement', current),
+      ).toBeUndefined();
+      expect(appendOutcomes()).toEqual(['committed']);
+      const history = await runtime.history({
+        taskId: task.id,
+        request: new Request('http://station'),
+        project: true,
+      });
+      expect(history).toMatchObject({
+        kind: 'available',
+        records: [{ body: { text: markdown } }],
+      });
+      expect(JSON.stringify(history)).not.toContain(turn.sessionId);
+      expect(JSON.stringify(history)).not.toContain(turn.actorId);
+      expect(readAgentRequests).not.toHaveBeenCalled();
+      expect(readAgentLifecycle).not.toHaveBeenCalled();
+    } finally {
+      await close();
+    }
+  });
+
+  test('rejects stale bindings and unrepresentable answers before append', async () => {
+    const taskRecord: TaskRecord = { ...task };
+    const { runtime, turn, close, appendOutcomes } = await boundRoom({
+      taskRecord,
+    });
+    try {
+      for (const changed of [
+        { shareId: 'other' },
+        { actorId: 'other' },
+        { agentId: 'other' },
+        { inferenceDigest: '0'.repeat(64) },
+      ]) {
+        expect(
+          await runtime.publishSharedAnswer(
+            { ...turn, ...changed },
+            'Answer',
+            current,
+          ),
+        ).toBeUndefined();
+      }
+      for (const text of ['', '\ud800', '🌱'.repeat(2049), '"'.repeat(8192)]) {
+        expect(
+          await runtime.publishSharedAnswer(turn, text, current),
+        ).toBeUndefined();
+      }
+      taskRecord.createdAt = '2026-10-30T00:00:00.000Z';
+      expect(
+        await runtime.publishSharedAnswer(turn, 'Stale incarnation', current),
+      ).toBeUndefined();
+      expect(appendOutcomes()).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+
+  test('an agent revalidation refusal cannot be mistaken for a missing answer', async () => {
+    let active = true;
+    const revalidating = vi.fn((checking: boolean) => {
+      active = !checking;
+    });
+    const { runtime, turn, close, appendOutcomes } = await boundRoom({
+      revalidating,
+    });
+    try {
+      expect(
+        await runtime.publishSharedAnswer(turn, 'Lost access', () => active),
+      ).toBeUndefined();
+      expect(revalidating).toHaveBeenCalledWith(true);
+      expect(active).toBe(true);
+      expect(appendOutcomes()).toEqual([]);
+      expect(await runtime.readSharedAnswer(turn, current)).toBeUndefined();
+    } finally {
+      await close();
+    }
+  });
+
+  test('a personal Task association cannot substitute for a missing shared binding reader', async () => {
+    const { runtime, turn, close, appendOutcomes } = await boundRoom({
+      sharedTurns: false,
+      taskRecord: { ...task, agentId: 'reviewer', sessionId: 'shared-session' },
+    });
+    try {
+      expect(
+        await runtime.publishSharedAnswer(turn, 'Unauthorized', current),
+      ).toBeUndefined();
+      expect(appendOutcomes()).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+
+  test('withdrawal at SQLite admission stops the write even after the room was opened', async () => {
+    let active = true;
+    const beforeAdmission = vi.fn(() => {
+      active = false;
+    });
+    const { runtime, turn, close, appendOutcomes } = await boundRoom({
+      beforeAdmission,
+    });
+    try {
+      expect(
+        await runtime.publishSharedAnswer(turn, 'Revoked', () => active),
+      ).toBeUndefined();
+      expect(beforeAdmission).toHaveBeenCalledOnce();
+      expect(appendOutcomes()).toEqual(['denied']);
+      expect(await runtime.readSharedAnswer(turn, current)).toBeUndefined();
+    } finally {
+      await close();
+    }
+  });
+
+  test('recovers a lost response and rechecks standing after the verified lookup', async () => {
+    let active = true;
+    const afterLookup = vi.fn();
+    const { runtime, turn, close, appendOutcomes } = await boundRoom({
+      afterLookup,
+      unavailableAfterCommitOnce: true,
+    });
+    try {
+      const reference = await runtime.publishSharedAnswer(
+        turn,
+        'Durable',
+        current,
+      );
+      expect(isSharedResultRef(reference)).toBe(true);
+      expect(appendOutcomes()).toEqual(['unavailable']);
+      afterLookup.mockImplementationOnce(() => {
+        active = false;
+      });
+      expect(
+        await runtime.readSharedAnswer(turn, () => active),
+      ).toBeUndefined();
+      expect(active).toBe(false);
+      expect(
+        await runtime.readSharedAnswer({ ...turn, claimId: 'other' }, current),
+      ).toBeUndefined();
+      expect(await runtime.readSharedAnswer(turn, current)).toMatchObject({
+        body: { text: 'Durable' },
+      });
+    } finally {
+      await close();
+    }
+  });
 });
