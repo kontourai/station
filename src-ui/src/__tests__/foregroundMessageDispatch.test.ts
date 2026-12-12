@@ -303,6 +303,18 @@ describe('dispatchForeground target', () => {
     expect(dispatchedTarget()).not.toHaveProperty('model');
   });
 
+  test('a reset suppresses the last reported model and its options', async () => {
+    await dispatchForeground(
+      baseInput({
+        requestedModel: null,
+        model: 'previous-model',
+        providerOptions: { effort: 'high', fastMode: true },
+        requestedProviderOptions: undefined,
+      }),
+    );
+    expect(dispatchedTarget()).not.toHaveProperty('model');
+  });
+
   test('carries a requested ACP mode without overriding the selected model', async () => {
     await dispatchForeground(
       baseInput({

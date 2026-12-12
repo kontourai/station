@@ -1262,7 +1262,9 @@ export function useChatInput({
       // runtime-reported model/options at the send seam.
       requestedModel: null,
       requestedModelSource: defaultModelSource ?? 'agent default',
-      requestedProviderOptions: undefined,
+      // A subsequent pick starts fresh, even while the previous model's
+      // reported options are still in the conversation snapshot.
+      requestedProviderOptions: {},
       ...(defaultProviderId
         ? {
             providerId: defaultProviderId,

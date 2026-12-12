@@ -959,7 +959,7 @@ describe('an approval pick as a server-ordered command (#2436)', () => {
     expect(wire.model?.options ?? {}).not.toHaveProperty('approvalMode');
   });
 
-  test('model controls are untouched by a pick, and a model reset keeps a queued pick', async () => {
+  test('model controls are untouched by an approval pick', async () => {
     const { composer, step, pick, send } = renderComposer();
     step(() => composer.result.current.handleModelSelect(modelX));
     step(() =>
@@ -971,6 +971,34 @@ describe('an approval pick as a server-ordered command (#2436)', () => {
     expect(wire.model?.options).toEqual({ effort: 'low' });
     expect(wire.setApprovalMode).toBe('ask');
   });
+
+  test.each([false, true])(
+    'a model reset keeps the queued approval and only later options (Fast mode picked: %s)',
+    async (pickFast) => {
+      activeChatsStore.updateChat(SESSION_ID, {
+        model: 'previous-model',
+        providerOptions: { effort: 'high', thinking: false },
+        requestedModel: 'previous-model',
+        requestedProviderOptions: { effort: 'low' },
+      });
+      const { composer, step, pick, send } = renderComposer();
+      await pick('ask');
+      step(() => composer.result.current.handleModelReset());
+      if (pickFast) {
+        step(() =>
+          composer.result.current.handleModelRuntimeOptionChange(
+            'fastMode',
+            true,
+          ),
+        );
+      }
+      const wire = await send('Use the default model', true);
+      expect(wire.setApprovalMode).toBe('ask');
+      expect(wire.model).toEqual(
+        pickFast ? { options: { fastMode: true } } : undefined,
+      );
+    },
+  );
 
   test.each([false, true])(
     'sends options alone on replies using the picker with agent scope %s',
