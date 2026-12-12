@@ -402,6 +402,10 @@
   padding-block: 0;
 }
 
+.chat-dock__body > .chat-input .chat-input__textarea-wrapper {
+  flex-shrink: 1;
+}
+
 .chat-error-details {
   margin: 8px 0 0;
   text-align: left;

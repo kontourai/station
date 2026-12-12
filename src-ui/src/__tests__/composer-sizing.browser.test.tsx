@@ -716,6 +716,16 @@ test.each([390, 1440])(
         await summary.click({ trial: true, timeout: 2000 });
         await draft.click({ trial: true, timeout: 2000 });
         await send.click({ trial: true, timeout: 2000 });
+        expect(
+          await send.evaluate((button) => {
+            const body = button.closest('.chat-dock__body');
+            if (!body) throw new Error('Send is outside the dock');
+            return (
+              button.getBoundingClientRect().bottom -
+              body.getBoundingClientRect().bottom
+            );
+          }),
+        ).toBeLessThanOrEqual(0.5);
         expect(await dock.evaluate((body) => body.scrollTop)).toBe(0);
       }
       const captures = process.env.STATION_PHONE_CLOSEOUT_CAPTURES;
