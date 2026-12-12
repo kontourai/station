@@ -1544,7 +1544,7 @@ test('two paired contributors publish and refine an approved agent answer throug
       success: true,
       data: { kind: 'available' },
     });
-    expect(JSON.stringify(payload.data)).not.toContain('Friday at 10');
+    expect(JSON.stringify(payload)).not.toContain('Friday at 10');
   }
   await f.membership.service.changeMember(
     f.scope,

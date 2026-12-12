@@ -196,6 +196,14 @@ function mount({
         commands.push(command);
         if (loseAck && commands.length === 1)
           throw new Error('connection closed');
+        const context = {
+          version: TASK_ROOM_SHARED_CONTEXT_VERSION,
+          brief,
+          results: command.context.results.map((reference) => ({
+            reference,
+            markdown,
+          })),
+        } as const;
         accepted = {
           ...task,
           version: TASK_ROOM_SHARED_WORK_VERSION,
@@ -206,13 +214,8 @@ function mount({
           modelId,
           inputDigest: await taskRoomModelOptionsDigest(command),
           context: {
-            version: TASK_ROOM_SHARED_CONTEXT_VERSION,
-            digest: 'a'.repeat(64),
-            brief,
-            results: command.context.results.map((reference) => ({
-              reference,
-              markdown,
-            })),
+            ...context,
+            digest: await taskRoomModelOptionsDigest(context),
           },
           thread,
           target: command.target,
@@ -260,6 +263,10 @@ function mount({
     auth,
     violations,
     client,
+    reopen: () => {
+      rendered.rerender(<div />);
+      rendered.rerender(view(principalId));
+    },
     replace: () => {
       session = replacement;
       rendered.rerender(view(session));
@@ -357,6 +364,24 @@ test('a removed model leaves its published answer readable without a misleading 
     screen.queryByRole('button', { name: 'Refine this answer' }),
   ).toBeNull();
   expect(result.commands).toEqual([]);
+});
+
+test('recovers and withdraws waiting work on return without restoring or replaying the prompt', async () => {
+  const result = mount();
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.change(field(), { target: { value: 'First private request' } });
+  fireEvent.click(await button('Send to agent'));
+  await button('Withdraw request');
+  result.reopen();
+  fireEvent.click(await button('Ask agent'));
+  const withdraw = await button('Withdraw earlier request 1 for editor');
+  expect(field()).toHaveProperty('value', '');
+  expect(screen.queryByText('First private request')).toBeNull();
+  fireEvent.click(withdraw);
+  await screen.findByText('Request withdrawn');
+  expect(result.commands).toHaveLength(1);
+  expect(result.violations).toEqual([]);
+  expect(result.auth).toEqual([]);
 });
 
 test('checks an unknown request before reusing exactly the same intent', async () => {

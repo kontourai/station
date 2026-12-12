@@ -1310,13 +1310,12 @@ revision and current transport/account authority are checked again before
 effects and delivery. Membership changes wake subscribed streams; an invalid
 captured admission closes the stream, and the 15-second idle recheck remains.
 
-Account-bound Devices cannot settle `/room/batches` or reach room attachments,
-memory, review or agent-request leaves in this slice; the discovery response
-does not advertise document writing for them. Member-started agent turns are
-not part of this delivery. The default-off `task-collaboration` preview changes
-member presentation, not authorization. These are personal runtime routes;
-local route and fixture-render evidence does not establish hosted or real
-two-person/device acceptance.
+Account-bound Devices cannot settle `/room/batches` or reach attachments,
+memory, review or personal agent requests. Discovery omits document writing.
+[Shared Task agent requests](#shared-task-agent-requests) use a separate
+preview, publication check and execute permission. General member history
+and live history updates exclude these answers. The `task-collaboration`
+preview changes presentation only. Hosted and human acceptance remain open.
 
 ### Shared Task updates
 

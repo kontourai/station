@@ -44,12 +44,17 @@ instructions. Keep secrets out of them.
 1. Save an enabled Ollama connection with the LLM capability and its standard
    local endpoint. Install the model locally and check the exact tag. When
    the connection has a default model, choose that same tag explicitly.
-2. Create the Agent through the [Agent API](../reference/api.md#create-agent)
-   with its Project slug, name and prompt. Include the following fields,
-   substituting the connection ID and installed model tag.
+2. Open **Project settings → Agents → Shared Task agent → Set up**.
+   Choose the connection and model, review the name and instructions,
+   then select **Create for contributors**. This leaves the default Agent
+   for personal work unchanged.
 3. Have a Contributor open the published Task on a participating browser
    and choose **Ask agent**. Another authorized Contributor can choose
    the numbered answer and **Refine this answer**. **Reply** stays a human message.
+
+For [API setup](../reference/api.md#create-agent), include these fields
+alongside the Project slug, name and instructions in `prompt`. Substitute
+your connection ID and the exact model tag.
 
 ```json
 {

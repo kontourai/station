@@ -101,7 +101,7 @@ export async function exerciseGuestAgentHandoff(input: {
   try {
     await setup.goto(
       new URL(
-        `/projects/${encodeURIComponent(slug)}/settings?section=agents`,
+        `/projects/${encodeURIComponent(slug)}/edit?section=agents`,
         operator.url(),
       ).href,
     );

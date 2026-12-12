@@ -169,7 +169,7 @@ function savedProject() {
 beforeEach(() => {
   fixtureApi.saved = { defaultAgent: undefined };
   fixtureApi.reads = 0;
-  window.history.replaceState({}, '', '/projects/demo/settings?section=agents');
+  window.history.replaceState({}, '', '/projects/demo/edit?section=agents');
   // The host scope's own origin may carry a credential, as it does in the app.
   setClientCredentialResolver(() => ({
     origin: fixtureApi.scope.apiBase,

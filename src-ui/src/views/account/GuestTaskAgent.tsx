@@ -27,6 +27,7 @@ import { MessageGlyph, SparkleGlyph } from '../../components/icons/Glyph';
 import { StatusChip } from '../../components/StatusChip';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { PublishedAnswer } from './GuestAgentAnswers';
+import { GuestPendingRequests } from './GuestPendingRequests';
 import {
   GuestAccountRequired,
   requireGuestAccount,
@@ -40,7 +41,7 @@ type Entry = {
   recheckRoom(): void;
 };
 type Available = Extract<SharedWorkCapability, { kind: 'available' }>;
-type Read = <T>(
+export type GuestAgentRead = <T>(
   signal: AbortSignal | undefined,
   run: (options: SharedWorkRequestOptions) => Promise<T>,
   checksGrant?: boolean,
@@ -110,7 +111,7 @@ function GuestAgentEntry({
     };
   }, [allowed]);
 
-  const read: Read = async (signal, run, checksGrant) => {
+  const read: GuestAgentRead = async (signal, run, checksGrant) => {
     const current = active.current;
     if (!current) throw new GuestAccountRequired();
     const bound = signal
@@ -259,7 +260,7 @@ function AgentPanel({
   id: string;
   offer: Available;
   open: boolean;
-  read: Read;
+  read: GuestAgentRead;
   recheck(): void;
 }) {
   const { apiBase, principalId, shared } = entry;
@@ -543,6 +544,15 @@ function AgentPanel({
             Remove unavailable answer
           </Button>
         )}
+        <GuestPendingRequests
+          id={id}
+          open={open}
+          apiBase={apiBase}
+          task={task}
+          principalId={principalId}
+          localOperation={pending?.intent.operationId}
+          read={read}
+        />
         {pending && (
           <div className="guest-agent__row">
             <StatusChip role="status" running={!terminal(state)}>

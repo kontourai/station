@@ -151,8 +151,9 @@ The [revision evidence composition suite](../../src-server/services/orchestratio
 Leave `STATION_GUEST_AGENT_PILOT_MODEL` unset for the ordinary guest journey.
 To exercise [two real model requests](../../tests/helpers/guest-agent-handoff.ts),
 set it to an exact installed local Ollama tag for the guest suite. Use an
-isolated Station, approved compute and synthetic content. The helper uses the
-operator API for the Agent, provider, preview switch and role changes.
+isolated Station, approved compute and synthetic content. The operator API sets
+the provider, preview and roles. The operator creates the Agent in Project
+settings and checks the saved audience, connection and model.
 
 | Step | Required observation |
 | --- | --- |

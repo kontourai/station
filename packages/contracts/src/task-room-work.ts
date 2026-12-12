@@ -74,7 +74,7 @@ export type TaskRoomWorkOutcome =
       reason: 'access' | 'conflict' | 'capacity' | 'input' | 'context';
     };
 
-// UNWIRED(#4659): negotiation only; no shared runtime is mounted yet.
+// Shared Task agents negotiate these independently of personal Task work.
 export const TASK_ROOM_SHARED_WORK_VERSION =
   'station.task-room-shared-work/v1' as const;
 export const TASK_ROOM_SHARED_CONTEXT_VERSION =
