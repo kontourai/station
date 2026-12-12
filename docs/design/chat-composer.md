@@ -304,13 +304,15 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   could not be opened keeps its recovery prompt in its place, and a session
   a link names (a notification, or an older Activity link) opens its reader:
   the dock does not open its own draft while that session is on its way in.
-  A phone (which
-  shows its Chats list) and a full-screen layout keep their own no-chat
-  state, and with no Agents the card remains and says so
+  An idle, visible full-screen desktop layout uses the same draft in its
+  Project. Its resting draft takes no Back entry and Escape leaves it in
+  place. It cannot fold the separate dock. A hidden layout waits until it
+  is shown. The draft owns setup when no Agents are available. Phones
+  open the Chats list first
   ([`ChatDock`](../../src-ui/src/components/chat-dock/ChatDock.tsx),
   [`ChatDockContentArea`](../../src-ui/src/components/chat-dock/ChatDockContentArea.tsx)).
-- **Leaving.** Escape, Back or **Cancel return** dismisses the
-  draft and hands back its text; on a phone this restores the dock size the
+- **Leaving.** Escape, Back or **Cancel return** dismisses an explicitly
+  opened draft and hands back its text. On a phone this restores the dock size the
   draft replaced. Start closes it as started before
   navigating, opening the chat at the size the dock had, as `focusSession`
   does. Going to another chat (tab, inbox, toast, `?chat=`, history),

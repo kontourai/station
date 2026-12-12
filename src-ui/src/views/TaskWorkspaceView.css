@@ -1358,6 +1358,87 @@
   min-width: 44px;
   font-size: var(--k-text-sm);
 }
+@media (max-width: 600px) {
+  .task-room-tabs.page__tabs {
+    gap: 0;
+    padding-inline: var(--k-space-1);
+  }
+  .task-room-tabs .button.page__tab {
+    flex-grow: 1;
+    justify-content: center;
+    padding-inline: var(--k-space-1);
+  }
+}
+
+@media (max-width: 340px) {
+  .task-room-tabs.page__tabs {
+    padding-inline: 0;
+  }
+  .task-room-tabs .button.page__tab {
+    padding-inline: calc(var(--k-space-1) / 2);
+  }
+}
+
+/* Give the first message the same focus as a new chat. The real room
+   composer stays mounted when the first row arrives or history reloads. */
+.project-task-room-conversation .task-room-messages:has(.task-room-welcome) {
+  flex: 0 1 auto;
+  margin-block-start: auto;
+}
+.task-room-messages:has(.task-room-welcome) ~ .task-room-composer {
+  width: min(100%, 48rem);
+  margin-inline: auto;
+  margin-block-end: auto;
+}
+.task-room-messages:has(.task-room-welcome)
+  ~ .task-room-composer
+  .room-composer__frame {
+  background: var(--k-panel-raised);
+  border-radius: var(--k-radius-md);
+}
+.task-room-messages:has(.task-room-welcome)
+  ~ .task-room-composer
+  textarea.room-composer__field {
+  min-height: clamp(44px, 12dvh, calc(var(--k-space-6) * 3));
+}
+.task-room-welcome.empty--prominent {
+  padding-block: var(--k-space-2);
+  gap: var(--k-space-3);
+}
+.task-room-welcome.empty--prominent > .empty__label {
+  font-size: var(--k-text-xl);
+  text-wrap: balance;
+}
+.task-room-welcome.empty--prominent > .empty__icon {
+  width: calc(var(--k-space-6) + var(--k-space-3));
+  height: calc(var(--k-space-6) + var(--k-space-3));
+  font-size: var(--k-text-xl);
+  background: var(--k-panel-raised);
+  color: var(--st-accent);
+}
+.task-room-welcome.empty--prominent > .empty__description {
+  max-width: 36ch;
+  text-wrap: balance;
+}
+@media (max-height: 700px) {
+  .task-room-welcome.empty--prominent > .empty__icon {
+    display: none;
+  }
+  .task-room-welcome.empty--prominent {
+    gap: var(--k-space-1);
+    padding: 0;
+  }
+  .task-room-messages:has(.task-room-welcome)
+    ~ .task-room-composer
+    textarea.room-composer__field {
+    min-height: 44px;
+  }
+}
+@media (max-height: 560px) {
+  .task-room-welcome.empty--prominent > .empty__description {
+    display: none;
+  }
+}
 .task-room-tabs [aria-selected="true"] {
   color: var(--k-text);
   border-bottom-color: var(--k-action);
