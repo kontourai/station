@@ -24,6 +24,7 @@ import { _setApiBase } from '@kontourai/station-sdk';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { NavigationProvider } from './src-ui/src/contexts/NavigationContext';
 import { DialogHistoryHostBoundary } from './src-ui/src/components/DialogHistoryHost';
+import { PageSection } from './src-ui/src/components/PageSection';
 import { SharedTaskAgentSetup } from './src-ui/src/views/project-settings/SharedTaskAgentSetup';
 import './src-ui/src/views/page-layout.css';
 import './src-ui/src/views/ProjectSettingsView.css';
@@ -33,9 +34,11 @@ setClientCredentialResolver(() => ({ origin: location.origin, requestAuthority: 
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 createRoot(document.getElementById('root')).render(
   <QueryClientProvider client={client}><NavigationProvider><DialogHistoryHostBoundary>
-    <section className="page-section project-settings__section">
-      <SharedTaskAgentSetup project={{ name: 'Scout', slug: 'scout', id: 'project' }} />
-    </section>
+    <div className="project-settings__body"><div className="project-settings__panel">
+      <PageSection title="Agents" className="project-settings__section">
+        <SharedTaskAgentSetup project={{ name: 'Scout', slug: 'scout', id: 'project' }} />
+      </PageSection>
+    </div></div>
   </DialogHistoryHostBoundary></NavigationProvider></QueryClientProvider>
 );
 `;
@@ -48,7 +51,7 @@ test.each([390, 1440])(
     const agent = {
       slug: 'helper',
       project: 'scout',
-      name: 'Research assistant',
+      name: 'Task helper for Scout',
       definitionFingerprint: `sha256:${'a'.repeat(64)}`,
       execution: {
         modelConnectionId: 'studio',
@@ -191,7 +194,32 @@ test.each([390, 1440])(
       await prompt
         .getByRole('button', { name: 'Turn off', exact: true })
         .click();
-      await page.getByRole('button', { name: 'Set up' }).waitFor();
+      const setup = page.getByRole('button', { name: 'Set up' });
+      await setup.waitFor();
+      expect((await setup.boundingBox())!.height).toBeGreaterThanOrEqual(
+        touch ? 44 : 32,
+      );
+      await page.getByText('Shared requests off').waitFor();
+      await page.getByRole('link', { name: agent.name }).waitFor();
+      for (const theme of ['dark', 'light']) {
+        await page.evaluate(
+          (theme) => (document.documentElement.dataset.theme = theme),
+          theme,
+        );
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        ).toBe(true);
+        const out = process.env.STATION_SHARED_MODELS_SCREENSHOTS;
+        if (out)
+          await page.screenshot({ path: `${out}/off-${width}-${theme}.png` });
+      }
+      if (touch) await setup.tap();
+      else await setup.press('Enter');
+      const name = page.getByLabel('Agent name');
+      await name.waitFor();
+      expect(await name.inputValue()).toBe('Task helper for Scout 2');
       expect(writes).toEqual([null]);
       expect(errors).toEqual([]);
     } finally {

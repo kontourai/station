@@ -450,6 +450,46 @@ test('a reviewed change saves only the selected shared models and preserves the 
   ).toHaveProperty('checked', false);
 });
 
+test('turning off keeps the old agent visible and setup creates a separate agent', async () => {
+  const { writes } = mount({ agents: [saved] });
+  await manage();
+  fireEvent.click(screen.getByRole('button', { name: 'Turn off…' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Turn off' }));
+  await screen.findByRole('button', { name: 'Set up' });
+  expect(screen.getByText('Shared requests off')).toBeTruthy();
+  expect(
+    screen.getByRole('link', { name: saved.name }).getAttribute('href'),
+  ).toBe('/agents/scout-helper');
+  await choose();
+  pick('Agent name', 'Scout helper');
+  expect(create()).toHaveProperty('disabled', true);
+  expect(screen.getByText('Choose a different agent name.')).toBeTruthy();
+  expect(writes).toEqual([expectedChange(null)]);
+});
+
+test('setup suggests the next available name across the whole Station', async () => {
+  const { writes } = mount({
+    agents: [
+      {
+        name: 'Task helper for Scout',
+        slug: 'task-helper-for-scout',
+        project: project.slug,
+      },
+      { name: 'Renamed', slug: 'task-helper-for-scout-2', project: 'other' },
+    ],
+  });
+  await choose();
+  expect(screen.getByLabelText('Agent name')).toHaveProperty(
+    'value',
+    'Task helper for Scout 3',
+  );
+  fireEvent.click(create());
+  await screen.findByText('Saved');
+  expect(writes).toMatchObject([
+    { name: 'Task helper for Scout 3', project: project.slug },
+  ]);
+});
+
 test('a missing connection never substitutes another and offline turn-off requires confirmation', async () => {
   const { writes, reads } = mount({
     agents: [saved],

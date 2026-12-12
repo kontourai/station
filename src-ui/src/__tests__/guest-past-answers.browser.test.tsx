@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
+  TASK_ROOM_CONTEXT_VERSION,
+  TASK_ROOM_SHARED_CONTEXT_VERSION,
   TASK_ROOM_SHARED_RESULT_VERSION,
   TASK_ROOM_SHARED_WORK_VERSION,
 } from '@kontourai/station-contracts/task-room-work';
@@ -39,6 +41,49 @@ createRoot(document.getElementById('root')).render(
 );
 `;
 
+const room = '/api/tasks/review/room';
+async function guestBrowser(width: number, responses: Record<string, unknown>) {
+  const touch = width === 390;
+  const routes: Record<string, unknown> = {
+    '/api/account-auth/session': {
+      principal: { id: principalId, kind: 'human', display: 'Guest' },
+      issuer: 'station:test',
+      expiresAt: '2099-01-01T00:00:00.000Z',
+      contacts: [],
+    },
+    ...responses,
+  };
+  const unexpected: string[] = [];
+  const { browser, page, errors } = await scrollBrowserFixture(
+    fixture,
+    [],
+    {
+      baseURL: 'https://station.test',
+      viewport: { width, height: 844 },
+      isMobile: touch,
+      hasTouch: touch,
+      reducedMotion: 'reduce',
+    },
+    async (target) => {
+      await target.route('https://station.test/api/**', (route) => {
+        const request = route.request();
+        const url = new URL(request.url());
+        if (
+          !(url.pathname in routes) ||
+          request.method() !== 'GET' ||
+          (url.pathname.startsWith(room) &&
+            url.searchParams.get('share') !== shareId)
+        )
+          unexpected.push(request.url());
+        return route.fulfill({
+          json: { success: true, data: routes[url.pathname] },
+        });
+      });
+    },
+  );
+  return { browser, page, errors, unexpected, routes };
+}
+
 test.each([390, 1440])(
   'past answers at %ipx support touch and keyboard without a request composer',
   async (width) => {
@@ -57,14 +102,7 @@ test.each([390, 1440])(
       proposalDigest: 'b'.repeat(64),
       contentDigest: createHash('sha256').update(markdown).digest('hex'),
     };
-    const room = '/api/tasks/review/room';
     const routes: Record<string, unknown> = {
-      '/api/account-auth/session': {
-        principal: { id: principalId, kind: 'human', display: 'Guest' },
-        issuer: 'station:test',
-        expiresAt: '2099-01-01T00:00:00.000Z',
-        contacts: [],
-      },
       [`${room}/agent-requests/shared-capabilities`]: {
         version: TASK_ROOM_SHARED_WORK_VERSION,
         kind: 'unavailable',
@@ -98,33 +136,9 @@ test.each([390, 1440])(
         ],
       },
     };
-    const unexpected: string[] = [];
-    const { browser, page, errors } = await scrollBrowserFixture(
-      fixture,
-      [],
-      {
-        baseURL: 'https://station.test',
-        viewport: { width, height: 844 },
-        isMobile: touch,
-        hasTouch: touch,
-        reducedMotion: 'reduce',
-      },
-      async (target) => {
-        await target.route('https://station.test/api/**', (route) => {
-          const request = route.request();
-          const url = new URL(request.url());
-          if (
-            !(url.pathname in routes) ||
-            request.method() !== 'GET' ||
-            (url.pathname.startsWith(room) &&
-              url.searchParams.get('share') !== shareId)
-          )
-            unexpected.push(request.url());
-          return route.fulfill({
-            json: { success: true, data: routes[url.pathname] },
-          });
-        });
-      },
+    const { browser, page, errors, unexpected } = await guestBrowser(
+      width,
+      routes,
     );
     try {
       expect(await page.evaluate(() => isSecureContext)).toBe(true);
@@ -199,6 +213,126 @@ test.each([390, 1440])(
       }
       await page.getByRole('button', { name: 'Reply', exact: true }).click();
       await page.getByText('Team discussion').waitFor();
+      expect(unexpected).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+  45_000,
+);
+
+test.each([390, 1440])(
+  'a changed model at %ipx requires a new choice and returns focus to the draft',
+  async (width) => {
+    const touch = width === 390;
+    const capabilities = `${room}/agent-requests/shared-capabilities`;
+    const offer = (modelIds: string[]) => ({
+      version: TASK_ROOM_SHARED_WORK_VERSION,
+      kind: 'available',
+      contextVersion: TASK_ROOM_SHARED_CONTEXT_VERSION,
+      resultVersion: TASK_ROOM_SHARED_RESULT_VERSION,
+      mode: 'model-only',
+      nextTurn: 'durable',
+      agents: [
+        {
+          agentId: 'editor',
+          definitionFingerprint: `sha256:${'a'.repeat(64)}`,
+          modelIds,
+        },
+      ],
+      context: {
+        version: TASK_ROOM_CONTEXT_VERSION,
+        title: 'Rollout',
+        description: '',
+        text: 'Friday at 11',
+        documentRevision: 'v1',
+        digest: createHash('sha256')
+          .update(
+            JSON.stringify([
+              TASK_ROOM_CONTEXT_VERSION,
+              'a',
+              'review',
+              createdAt,
+              'Rollout',
+              '',
+              'v1',
+              'Friday at 11',
+            ]),
+          )
+          .digest('hex'),
+      },
+    });
+    const { browser, page, errors, unexpected, routes } = await guestBrowser(
+      width,
+      {
+        [capabilities]: offer(['editor', 'writer']),
+        [`${room}/agent-requests/shared`]: {
+          version: TASK_ROOM_SHARED_WORK_VERSION,
+          records: [],
+        },
+        [`${room}/agent-results/shared`]: [],
+      },
+    );
+    try {
+      const styles = await page.addStyleTag({
+        content: resolveCssImports(
+          resolve(import.meta.dirname, '../index.css'),
+        ),
+      });
+      await styles.evaluate((element) => document.head.prepend(element));
+      const activate = async (name: string) => {
+        const button = page.getByRole('button', { name, exact: true });
+        if (touch) await button.tap();
+        else await button.press('Enter');
+      };
+      await activate('Ask agent');
+      const draft = page.getByRole('textbox', { name: 'Ask about this Task' });
+      const picker = page.getByRole('combobox', { name: 'Agent and model' });
+      await draft.fill('Which date should we announce?');
+      await activate('Reply');
+      routes[capabilities] = offer(['writer']);
+      await activate('Ask agent');
+      await draft.waitFor();
+      const send = page.getByRole('button', { name: 'Send to agent' });
+      expect(await send.isEnabled()).toBe(false);
+      expect(await picker.inputValue()).toBe('');
+      expect((await picker.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      if (!touch) await picker.focus();
+      for (const theme of ['dark', 'light']) {
+        await page.evaluate(
+          (theme) => (document.documentElement.dataset.theme = theme),
+          theme,
+        );
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        ).toBe(true);
+        const out = process.env.STATION_PAST_ANSWERS_SCREENSHOTS;
+        if (out) {
+          mkdirSync(out, { recursive: true });
+          await page.screenshot({
+            path: `${out}/reselect-${width}-${theme}.png`,
+          });
+        }
+      }
+      if (touch) {
+        await picker.tap();
+        await picker.selectOption({ label: 'editor · writer' });
+      } else {
+        expect(
+          await picker.evaluate((node) => node.matches(':focus-visible')),
+        ).toBe(true);
+        // Native typeahead commits the sole matching option across platforms.
+        await picker.press('e');
+      }
+      await page.getByText('editor · writer', { exact: true }).waitFor();
+      expect(
+        await draft.evaluate((node) => node === document.activeElement),
+      ).toBe(true);
+      expect(await draft.inputValue()).toBe('Which date should we announce?');
+      expect(await send.isEnabled()).toBe(true);
       expect(unexpected).toEqual([]);
       expect(errors).toEqual([]);
     } finally {

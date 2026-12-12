@@ -317,7 +317,6 @@ function AgentPanel({
     taskCreatedAt: shared.task.createdAt,
   };
   const [draft, setDraft] = useState('');
-  const [model, setModel] = useState<string>();
   const editor = useAnswerReviewDraft();
   const root = useRef<HTMLElement>(null);
   const history = useRef<HTMLFieldSetElement>(null);
@@ -345,10 +344,10 @@ function AgentPanel({
       modelId,
     })),
   );
-  const selectedModel =
-    model === undefined
-      ? models[0]
-      : models.find((option) => option.key === model);
+  // A refreshed offer must never redirect a draft to a different model or
+  // agent definition, even when only one choice remains.
+  const [model, setModel] = useState(() => models[0]?.key);
+  const selectedModel = models.find((option) => option.key === model);
   const brief = offer?.context;
   const publications = useQuery({
     ...localQuery,
@@ -572,19 +571,24 @@ function AgentPanel({
           <>
             <div className="guest-agent__row">
               <StatusChip>Text only · This Station</StatusChip>
-              {models.length === 1 ? (
+              {models.length === 1 && selectedModel ? (
                 <span>
-                  {models[0].agentId} · {models[0].modelId}
+                  {selectedModel.agentId} · {selectedModel.modelId}
                 </span>
               ) : (
                 <Select
                   aria-label="Agent and model"
                   disabled={locked || !!refine}
                   value={selectedModel?.key ?? ''}
-                  onChange={(event) => setModel(event.target.value)}
+                  onChange={(event) => {
+                    setModel(event.target.value);
+                    if (models.length === 1) field.current?.focus();
+                  }}
                 >
                   {!selectedModel && (
-                    <option value="">Choose an agent and model</option>
+                    <option value="" disabled>
+                      Choose an agent and model
+                    </option>
                   )}
                   {models.map((option) => (
                     <option key={option.key} value={option.key}>

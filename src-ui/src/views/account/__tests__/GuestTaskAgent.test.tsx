@@ -149,6 +149,7 @@ function mount({
   const auth: string[] = [];
   const violations: string[] = [];
   let session = reader;
+  let fingerprint = `sha256:${'a'.repeat(64)}`;
   let accepted: SharedWorkRecord | undefined;
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const request = new URL(url);
@@ -220,7 +221,7 @@ function mount({
             agents: [
               {
                 agentId,
-                definitionFingerprint: `sha256:${'a'.repeat(64)}`,
+                definitionFingerprint: fingerprint,
                 modelIds: availableModels,
               },
             ],
@@ -383,6 +384,10 @@ function mount({
         });
       });
     },
+    changeModels: (options: string[]) => {
+      availableModels = options;
+      fingerprint = `sha256:${'b'.repeat(64)}`;
+    },
     turnOff: async () => {
       historyOnly = true;
       await act(async () => {
@@ -478,6 +483,53 @@ test('a refinement follows the original model even when another model is first',
     { agentId, modelId, target: { kind: 'thread', thread } },
   ]);
 });
+
+test.each(['manual', 'refinement', 'default'])(
+  'a changed agent keeps the %s draft until the guest chooses the remaining model',
+  async (kind) => {
+    const result = mount({ availableModels: ['another', modelId] });
+    fireEvent.click(await button('Ask agent'));
+    const picker = () =>
+      screen.getByRole('combobox', { name: 'Agent and model' });
+    if (kind === 'refinement') {
+      fireEvent.click(await button('Answer 1 · Teammate'));
+      fireEvent.click(await button('Refine'));
+    } else if (kind === 'manual') {
+      fireEvent.change(picker(), {
+        target: {
+          value: screen.getByRole<HTMLOptionElement>('option', {
+            name: 'editor · local-model',
+          }).value,
+        },
+      });
+    }
+    fireEvent.change(field(), { target: { value: 'Keep my draft' } });
+    fireEvent.click(await button('Reply'));
+    result.changeModels([modelId]);
+    fireEvent.click(await button('Ask agent'));
+    await screen.findByDisplayValue('Keep my draft');
+    if (kind === 'refinement') fireEvent.click(await button('Detach answer'));
+    expect(await button('Send to agent')).toHaveProperty('disabled', true);
+    expect(result.commands).toEqual([]);
+    expect(picker()).toHaveProperty('value', '');
+    const choice = screen.getByRole<HTMLOptionElement>('option', {
+      name: 'editor · local-model',
+    });
+    fireEvent.change(picker(), { target: { value: choice.value } });
+    fireEvent.click(await button('Send to agent'));
+    await button('Withdraw');
+    expect(result.commands).toMatchObject([
+      {
+        agentId,
+        modelId,
+        prompt: 'Keep my draft',
+        target: { kind: 'new-thread' },
+        context: { results: [] },
+      },
+    ]);
+    expect(result.violations).toEqual([]);
+  },
+);
 
 test('a removed model leaves its published answer readable without a misleading refinement', async () => {
   const result = mount({ availableModels: ['another'] });
