@@ -8070,6 +8070,10 @@ preview. The shared data shape lives in
 
 ## Engine account allowance
 
+Engine account usage windows may report `scope: 'account'` when the provider
+identifies a whole-account allowance. An omitted scope makes no account-wide
+claim. The SDK requests this field with `fields=window-scope` so older clients
+can keep reading the unextended account usage response.
 The engine accounts query exposes the provider allowance notice and receipt
 state on eligible account rows. `useProviderAllowanceMutation(scope)` submits a
 single account's accepted notice revision or withdraws it with `null`. It uses

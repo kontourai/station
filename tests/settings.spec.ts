@@ -1028,7 +1028,9 @@ test.describe('Settings scope and provenance', () => {
       ).toBeVisible();
       await page.keyboard.press('Escape');
 
-      await page.getByRole('button', { name: /Search or jump to/ }).click();
+      await page
+        .getByRole('button', { name: /Search or run a command/ })
+        .click();
       const palette = page.getByRole('dialog', { name: 'Command palette' });
       await palette.getByRole('combobox').fill('your knowledge');
       const target = palette.getByRole('option', {
@@ -1092,7 +1094,9 @@ test.describe('Settings discovery and preferences', () => {
       await expect(target).toBeVisible();
       await search.clear();
 
-      await page.getByRole('button', { name: /Search or jump to/ }).click();
+      await page
+        .getByRole('button', { name: /Search or run a command/ })
+        .click();
       const palette = page.getByRole('dialog', { name: 'Command palette' });
       await palette.getByRole('combobox').fill(destination.title);
       await palette

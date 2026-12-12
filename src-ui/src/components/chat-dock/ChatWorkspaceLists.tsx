@@ -16,6 +16,7 @@ import { useChatSidebarSlots } from '../project-sidebar/chat-sidebar-slots';
 import { Empty, ErrorState, FilteredEmpty, SkeletonBlock } from '../state';
 import { useInboxGroups } from './useInboxGroups';
 import {
+  INBOX_STATUS_LABELS,
   INBOX_STATUSES,
   type InboxPanelControllerOptions,
   useInboxPanelController,
@@ -58,7 +59,7 @@ function SidebarFilters({ controller }: { controller: InboxController }) {
         })),
         ...INBOX_STATUSES.map((status, index) => ({
           key: status,
-          label: status,
+          label: INBOX_STATUS_LABELS[status],
           heading: index === 0 ? 'Status' : undefined,
           separatorBefore: index === 0,
           checked: statusFilter === status,

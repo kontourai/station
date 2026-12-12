@@ -1,0 +1,7 @@
+{
+  "revision": "863814b95e674829c1157b1a2c46ee7bbdc16a7b",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"Edited for #5960: the default-Project paragraph for send_message/delegate_task now says a busy shared folder applies the parallel-writer policy to the new Session, linking the canonical design section. Remaining claims (default Project resolution, opt-out with projectPath, refusal shapes) unchanged by this diff.","inputs":["docs/guides/self-configuring-agent.md","src-server/tools/station-control-delegation.ts"]}
+  ]
+}

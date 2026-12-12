@@ -20,6 +20,7 @@ import { useCopyToClipboardToast } from '../../hooks/useCopyToClipboardToast';
 import { formatBytes } from '../../utils/formatBytes';
 import { projectWorktreesQueryKey } from '../../utils/projectWorktreesQueryKey';
 import { relativeTimeAgoFromIso } from '../../utils/relativeTime';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import './ProjectKeptWorktrees.css';
 
 const PRESERVATION_LABEL = {
@@ -353,7 +354,9 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
             statusPlacement="label"
             status={
               <>
-                {running && <StatusChip running>Running</StatusChip>}
+                {running && (
+                  <StatusChip running>{WORK_STATUS_WORDS.working}</StatusChip>
+                )}
                 {status && <StatusChip tone="caution">{status}</StatusChip>}
                 {!descriptionId && preservation && (
                   <StatusChip>{preservation}</StatusChip>

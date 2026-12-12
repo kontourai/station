@@ -208,7 +208,7 @@ describe('Home coordinator card', () => {
     };
     render(<HomeCoordinatorCard />, { wrapper: wrapper() });
     expect(await screen.findByText('Needs review')).toBeTruthy();
-    expect(screen.getByText('Waiting on you')).toBeTruthy();
+    expect(screen.getByText('Needs you')).toBeTruthy();
   });
 
   test('shows an empty working picture after its read completes', async () => {

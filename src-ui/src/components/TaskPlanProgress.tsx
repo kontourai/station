@@ -4,6 +4,7 @@ import {
   projectTaskPlanProgress,
   sessionPlanProgressRead,
   type TaskPlanProgress,
+  taskPlanHaltWord,
   taskPlanProgressLabel,
 } from '../utils/taskPlanProgress';
 import type { WorkStatus } from '../views/home/work-status';
@@ -58,8 +59,6 @@ export function useTaskPlanProgress(
   });
 }
 
-const HALT_TEXT = { stopped: 'Stopped', waiting: 'Waiting' } as const;
-
 /**
  * One fixed-height line: "Agent plan 3/5" and a thin bar. The fraction and
  * any halt word carry the meaning in text; the bar's tone only repeats it.
@@ -79,6 +78,7 @@ export function TaskPlanProgressLine({
    */
   announce?: 'img' | 'text';
 }) {
+  const haltWord = taskPlanHaltWord(progress);
   const percent = Math.round((progress.done / progress.total) * 100);
   const state =
     progress.done === progress.total
@@ -101,7 +101,7 @@ export function TaskPlanProgressLine({
       )}
       <span className="task-plan-progress__text" aria-hidden="true">
         Agent plan {progress.done}/{progress.total}
-        {progress.halted ? ` · ${HALT_TEXT[progress.halted]}` : ''}
+        {haltWord ? ` · ${haltWord}` : ''}
         {progress.stale ? ' · Earlier turn' : ''}
       </span>
       <span className="task-plan-progress__track" aria-hidden="true">
