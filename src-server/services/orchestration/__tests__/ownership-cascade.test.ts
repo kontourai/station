@@ -776,7 +776,8 @@ test.each(['create', 'mark sent'] as const)(
         store.upsertSession({
           threadId: scope.threadId,
           provider: 'claude',
-          status: 'closed',
+          status:
+            scope === deleted && writer === 'mark sent' ? 'ready' : 'closed',
           createdAt: '2026-01-01T00:00:00.000Z',
           updatedAt: '2026-01-01T00:00:00.000Z',
           tenantExecutionContext: {
@@ -784,6 +785,19 @@ test.each(['create', 'mark sent'] as const)(
             source: 'session',
           },
         });
+      }
+      if (writer === 'mark sent') {
+        service.initialize();
+        await awaitSessionRecoveryCompleted(service);
+        const persisted = otherConnection.readSessionByThread(deleted.threadId);
+        if (!persisted) throw new Error('Expected persisted Session');
+        // A later storage projection can omit the context while the runtime
+        // retains the Session's recovered tenant binding.
+        const { tenantExecutionContext: _tenant, ...withoutTenant } = persisted;
+        otherConnection.upsertSession({ ...withoutTenant, status: 'closed' });
+        expect(
+          store.readSessionByThread(deleted.threadId)?.tenantExecutionContext,
+        ).toBeUndefined();
       }
       // Two writes create the previous-value recovery file as well as the primary.
       const first = await addComment(deleted);
