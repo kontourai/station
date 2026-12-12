@@ -310,6 +310,14 @@ a session list read every tenth round starting with the first. A round waits
 for all its responses. The runner checks the latest completed turn and the
 handshake contract and Station identity. A failure invalidates the run.
 
+Compare `readCounters.beforeIdle` with `afterIdle` and `beforeConcurrent` with
+`afterConcurrent`. Subtract the earlier totals for each purpose to find reads,
+thread-scoped reads, build time, refolded and reused projections, and refreshed
+and reused counts. A missing purpose has had no reads. Maximums are cumulative.
+The samples use the serving worker’s diagnostics outside the timed phases.
+Only numeric read counters enter the receipt. `seedMs` times the fixture writer,
+which groups text events in batches of up to 200 and writes attachments separately.
+
 Read `concurrentReads.handshakeMs` for the sample count, nearest-rank p50 and
 p99, and maximum round-trip time. The phase's `latencyMs` covers the entire
 batch. Client JSON parsing and scheduling can affect those observations.

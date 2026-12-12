@@ -63,6 +63,14 @@ test('busy scenario serves populated histories and concurrent public handshakes'
     allowDirty: true,
   });
   expect(receipt.fixture.totalEvents).toBe(5 + 4 * (2 + 3 * 53));
+  expect(receipt.seedMs).toBeGreaterThan(0);
+  expect(receipt.phases.idle.requests).toBe(0);
+  const counters = receipt.readCounters!;
+  const before = counters.beforeConcurrent['session-list'];
+  const after = counters.afterConcurrent['session-list'];
+  expect(after.reads - before.reads).toBeGreaterThanOrEqual(2);
+  expect(after.projectionReused).toBeGreaterThan(before.projectionReused);
+  expect(after.countReused).toBeGreaterThan(before.countReused);
   const phase = receipt.phases.concurrentReads;
   expect(phase).toMatchObject({
     requests: 24,

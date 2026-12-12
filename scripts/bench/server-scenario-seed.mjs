@@ -94,8 +94,8 @@ function* historyEvents(threadId, prefix, turns, images) {
 }
 // coCommit runs before its enclosing event is inserted. Reserve the final
 // event for that call so the nested writes retain the original tape order.
-// Only the additional text histories are batched, never attachment I/O.
-function seedTextHistory(id, turns) {
+// Blob writes must happen outside a transaction, even in the primary history.
+function seedHistory(id, prefix, turns, images) {
   const batch = [];
   function flush() {
     const last = batch.pop();
@@ -105,7 +105,12 @@ function seedTextHistory(id, turns) {
     });
     batch.length = 0;
   }
-  for (const event of historyEvents(id, id, turns, 0)) {
+  for (const event of historyEvents(id, prefix, turns, images)) {
+    if (event.attachments?.length) {
+      flush();
+      store.appendEvent(event);
+      continue;
+    }
     batch.push(event);
     if (batch.length === 200) flush();
   }
@@ -130,17 +135,11 @@ try {
       metadata: { userId: principal.id, agentSlug: 'perf-deterministic' },
     });
   }
-  for (const event of historyEvents(
-    threadId,
-    'perf',
-    options.turns,
-    options.images,
-  ))
-    store.appendEvent(event);
+  seedHistory(threadId, 'perf', options.turns, options.images);
   const { histories, turns } = options.busy ?? { histories: 0, turns: 0 };
   for (let i = 1; i <= histories; i += 1) {
     const id = `perf-session-${i}`;
-    seedTextHistory(id, turns);
+    seedHistory(id, id, turns, 0);
   }
   const events = store.listEventPage(threadId, {
     afterSequence: 0,

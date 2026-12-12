@@ -109,6 +109,40 @@ function children(pid) {
 
 // Launch the reads first so a fast handshake cannot finish before the batch starts.
 // Each round settles before the next one begins, bounding concurrency to three.
+// Store only the numeric read model counters. The diagnostics bundle also
+// contains unrelated installation metadata that must stay out of receipts.
+async function readCounters(call) {
+  const { json } = await call('/api/diagnostics/bundle');
+  const totals = json.sessionReadModel?.byPurpose;
+  assert(totals && typeof totals === 'object', 'missing read counters');
+  return Object.fromEntries(
+    Object.entries(totals).map(([purpose, values]) => [
+      purpose,
+      Object.fromEntries(
+        [
+          'reads',
+          'threadScopedReads',
+          'totalMs',
+          'maxTotalMs',
+          'buildMs',
+          'maxBuildMs',
+          'threadsConsidered',
+          'projectionRefolded',
+          'projectionReused',
+          'countRefreshed',
+          'countReused',
+        ].map((name) => {
+          assert(
+            Number.isFinite(values[name]) && values[name] >= 0,
+            'invalid read counter',
+          );
+          return [name, values[name]];
+        }),
+      ),
+    ]),
+  );
+}
+
 async function concurrentReads(call, readList, busy) {
   const { PUBLIC_STATION_HANDSHAKE_PATH, parsePublicStationHandshake } =
     await tsImport(
@@ -261,7 +295,7 @@ export async function runServerScenario({
     env.STATION_EXTERNAL_OPENCODE_SOURCE_ROOT,
     env.STATION_EXTERNAL_GROK_SOURCE_ROOT,
   ])
-    mkdirSync(path, { recursive: true });
+    mkdirSync(path, { recursive: true, mode: 0o700 });
   const receipt = {
     schemaVersion: 1,
     scenario: 'station-server-v1',
@@ -589,18 +623,22 @@ export async function runServerScenario({
         responseBytes: boot.bytes,
       };
     });
+    const seedStart = performance.now();
     const seedOutput = await command(
       root,
       [seedPath, JSON.stringify({ home, sessions, turns, images, busy })],
       env,
       controller.signal,
     );
+    receipt.seedMs = performance.now() - seedStart;
     receipt.fixture = JSON.parse(seedOutput.trim().split('\n').at(-1));
     assert.equal(receipt.fixture.sessions, sessions, 'seeded session count');
+    if (busy) receipt.readCounters = { beforeIdle: await readCounters(call) };
     await phase('idle', async () => {
       await idleWait(idleMs, undefined, { signal: controller.signal });
       return { childProcessCount: children(server.pid) };
     });
+    if (busy) receipt.readCounters.afterIdle = await readCounters(call);
     await phase('sessionDetail', async () => {
       const response = await call('/api/orchestration/sessions/perf-history');
       assert.equal(
@@ -666,6 +704,7 @@ export async function runServerScenario({
     };
     await phase('sessionList', readList);
     if (busy) {
+      receipt.readCounters.beforeConcurrent = await readCounters(call);
       await phase('concurrentReads', () =>
         concurrentReads(call, readList, busy),
       );
@@ -674,6 +713,16 @@ export async function runServerScenario({
       ...(await probe('sample')),
       childProcessCount: children(server.pid),
     };
+    if (busy) {
+      receipt.readCounters.afterConcurrent = await readCounters(call);
+      const { beforeConcurrent, afterConcurrent } = receipt.readCounters;
+      assert(
+        afterConcurrent['session-list']?.reads -
+          (beforeConcurrent['session-list']?.reads ?? 0) >=
+          receipt.phases.concurrentReads.listReads,
+        'missing measured list reads',
+      );
+    }
     assert.equal(
       git(root, 'rev-parse', 'HEAD'),
       sha,
