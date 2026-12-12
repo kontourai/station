@@ -1,0 +1,7 @@
+{
+  "revision": "c371f1429f1cbde9e6f6564414bbaaa5f71f4a06",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Verified the recheck still compares the Project, publication IDs and titles and refuses offline or dismissed submissions. Naming the local function recheckPublications leaves the guide and reviewed acceptance cases unchanged.","inputs":["src-ui/src/components/people/InvitationScope.tsx"]}
+  ]
+}
