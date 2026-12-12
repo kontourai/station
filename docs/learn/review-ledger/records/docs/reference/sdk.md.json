@@ -942,7 +942,15 @@
 
     "packages/contracts/src/project-shared-task.ts",
 
-    "src-ui/src/views/account/guest-task-presence.ts"
+    "src-ui/src/views/account/guest-task-presence.ts",
+
+    "packages/sdk/src/client/shared-answer-review.ts",
+
+    "packages/sdk/src/__tests__/shared-answer-review.test.ts",
+
+    "packages/contracts/src/task-review.ts",
+
+    "src-ui/src/views/account/GuestAnswerReview.tsx"
   ],
 
   "checks": [

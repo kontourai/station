@@ -64,7 +64,15 @@
 
     "src-server/routes/projects/__tests__/shared-task-presence.test.ts",
 
-    "src-ui/src/views/account/__tests__/GuestTaskPresence.test.tsx"
+    "src-ui/src/views/account/__tests__/GuestTaskPresence.test.tsx",
+
+    "tests/helpers/guest-answer-review.ts",
+
+    "src-ui/src/views/account/GuestAnswerReview.tsx",
+
+    "src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx",
+
+    "src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"
   ],
 
   "checks": [
