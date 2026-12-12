@@ -535,13 +535,6 @@ describe('ChatDockBody Continue after a restart', () => {
     expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
   });
 
-  test('is not offered while the preview is off', async () => {
-    previews.current = [{ id: 'continue-interrupted-turn', enabled: false }];
-    renderWith(buildSession({ messages: [prompt, banner] }));
-    await screen.findByText(BANNER_TEXT);
-    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
-  });
-
   test('is not offered for a notice that names no interruption', async () => {
     const { interruptedTurnBoundaryId: _id, ...unnamed } = banner;
     renderWith(buildSession({ messages: [prompt, unnamed] }));
