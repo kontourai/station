@@ -2617,6 +2617,18 @@ the Agent file lock. A mismatch returns HTTP `409` with `persisted: false`.
 Reload the Agent before editing again. Older hosts can reject the new
 intent with HTTP `400`. Retrying without it loses the comparison.
 
+An operator managing an existing [shared model list](../guides/agent-configuration.md#inspect-shared-task-models)
+sends only `editorSave.sharedTaskModels`. Include the current `principalId`,
+`projectId`, Project slug in `project`, the catalog's `definitionFingerprint`,
+the full saved execution in `expectedExecution` and `allowedModelIds`.
+Use one to 160 distinct installed local tags on the same connection, or
+`null` to turn off shared requests even when the model is offline.
+An empty list or mixed edit returns HTTP `400`. The personal host checks the
+preview, operator, Device, Project and reviewed Agent again under the file
+lock. A refused edit returns HTTP `403` or `409` with `persisted: false`.
+Reopen the list before retrying. This edit preserves personal settings and
+audience and cannot add sharing to an Agent.
+
 Direct clients that omit `editorSave` retain the existing replacement
 semantics. A client that sends a partial `execution` object can remove
 fields it omits. This check protects against stale editor saves. The host

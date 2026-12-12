@@ -50,6 +50,11 @@ import {
   configurationMutationStatus,
 } from '../system/configuration-activation.js';
 import type { RuntimeConnectionSummary } from './enriched-agents.js';
+import {
+  prepareSharedModelChange,
+  type SharedModelEditPorts,
+  sharedModelChange,
+} from './shared-task-models.js';
 
 function validateSkills(
   skills: string[] | undefined,
@@ -67,6 +72,7 @@ function validateSkills(
 const editorIntent = z
   .object({
     expectedSharedTurns: z.record(z.unknown()).optional(),
+    sharedTaskModels: sharedModelChange.optional(),
     expectedTools: z.record(z.unknown()).nullable().optional(),
     sourceReview: z.record(z.string().uuid()).optional(),
     sourceConsent: z.record(z.string().uuid()).optional(),
@@ -182,6 +188,7 @@ export function createAgentRoutes(
    */
   resolveStationDefaultApprovalMode?: () => Promise<unknown>,
   reviewAgentTools?: AgentToolReview,
+  sharedModels?: SharedModelEditPorts,
 ) {
   const app = new Hono();
 
@@ -522,12 +529,16 @@ export function createAgentRoutes(
     return updates.tools ? reviewed : undefined;
   }
 
-  function toolReviewError(c: Context, error: ToolLibraryRefusal) {
+  function reviewError(
+    c: Context,
+    error: ToolLibraryRefusal,
+    code = 'AGENT_TOOL_SETTINGS_REFUSED',
+  ) {
     return c.json(
       {
         success: false,
         persisted: false,
-        code: 'AGENT_TOOL_SETTINGS_REFUSED',
+        code,
         error: errorMessage(error),
       },
       error.code === 'forbidden' ? 403 : 409,
@@ -613,7 +624,7 @@ export function createAgentRoutes(
         configurationMutationStatus(mutation.activation, 201),
       );
     } catch (error: unknown) {
-      if (error instanceof ToolLibraryRefusal) return toolReviewError(c, error);
+      if (error instanceof ToolLibraryRefusal) return reviewError(c, error);
       return c.json(mutationErrorEnvelope(error), mutationErrorStatus(error));
     }
   });
@@ -705,6 +716,20 @@ export function createAgentRoutes(
             400,
           );
         const editorSave = parsedIntent.data;
+        const modelChange = editorSave?.sharedTaskModels;
+        if (
+          modelChange &&
+          (Object.keys(updates).length ||
+            Object.keys(editorSave ?? {}).length !== 1)
+        )
+          return c.json(
+            {
+              success: false,
+              persisted: false,
+              error: 'Save shared models separately.',
+            },
+            400,
+          );
         const checkStoredExecution =
           editorSave && Object.hasOwn(updates, 'execution')
             ? sharedPolicyCheck(
@@ -766,6 +791,15 @@ export function createAgentRoutes(
           ReturnType<typeof captureConfigurationMutation<AgentSpec>>
         >;
         try {
+          const changeSharedModels = modelChange
+            ? await prepareSharedModelChange(
+                sharedModels,
+                agentService,
+                c,
+                slug,
+                modelChange,
+              )
+            : undefined;
           mutation = await captureConfigurationMutation(
             applyAgentConfigurationMutation,
             async (beginMutation) => {
@@ -829,6 +863,7 @@ export function createAgentRoutes(
                 ...(tools &&
                   reviewAgentTools && { reviewedToolSources: true as const }),
                 ...(checkStoredExecution && { checkStoredExecution }),
+                ...(changeSharedModels && { changeSharedModels }),
               };
               return Object.keys(options).length
                 ? agentService.updateAgent(slug, reviewedUpdate, options)
@@ -839,7 +874,11 @@ export function createAgentRoutes(
         } catch (error) {
           if (error instanceof AgentWriteRefused) return error.response;
           if (error instanceof ToolLibraryRefusal)
-            return toolReviewError(c, error);
+            return reviewError(
+              c,
+              error,
+              modelChange ? 'AGENT_SHARED_MODELS_REFUSED' : undefined,
+            );
           throw error;
         }
         agentOps.add(1, { op: 'update' });

@@ -11,16 +11,19 @@ import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import { AGENT_AUDIENCE_VERSION } from '@kontourai/station-contracts/agent';
 import { PAIRING_SCOPE_ORCHESTRATION_OPERATE } from '@kontourai/station-contracts/environment-security';
 import { Hono } from 'hono';
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
+import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { createStagedPreToolPolicyEvaluator } from '../../../runtime/agents/pre-tool-policy.js';
 import { runtimeToolLibraryDependencies } from '../../../runtime/routes/tool-library-runtime.js';
 import { isAutoApprovedExternalTool } from '../../../runtime/tools/tool-approval.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { effectiveAgentAudience } from '../../../services/agents/agent-audience.js';
+import { agentDefinitionFingerprint } from '../../../services/agents/agent-definition-fingerprint.js';
 import { AgentService } from '../../../services/agents/agent-service.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
+import { EventStore } from '../../../services/orchestration/event-store.js';
 import { createSessionAgentResolver } from '../../../services/orchestration/session-agent-resolution.js';
 import {
   reviewAgentToolSources,
@@ -38,6 +41,7 @@ function fixture(
     candidate: Pick<AgentSpec, 'execution' | 'project'>,
   ) => Promise<string>,
   inherited?: string[],
+  sharing?: { epoch?: number; operator: boolean; writable: boolean },
 ) {
   const home = makeTempDir('station-agent-audience-');
   // An Agent may only be owned by a Project that exists (`owningProjectExists`).
@@ -46,7 +50,19 @@ function fixture(
     join(home, 'projects', 'clients', 'project.json'),
     JSON.stringify({ name: 'Clients', slug: 'clients' }),
   );
-  const configLoader = new ConfigLoader({ projectHomeDir: home });
+  const events = sharing
+    ? new EventStore(join(home, 'orchestration.sqlite'))
+    : undefined;
+  if (events)
+    onTestFinished(() => {
+      events.close();
+    });
+  const generations = events?.sharedComputeGenerations();
+  const providers = new FileStorageAdapter(home, undefined, generations);
+  const configLoader = new ConfigLoader({
+    projectHomeDir: home,
+    sharedComputePublication: generations,
+  });
   const metadata = new Map();
   const agentService = new AgentService(
     configLoader,
@@ -72,8 +88,11 @@ function fixture(
             getProject: () => project,
           },
           environmentSecurityService: {
-            authorizeCredential: () => true,
-            resolveGrantedScope: () => PAIRING_SCOPE_ORCHESTRATION_OPERATE,
+            authorizeCredential: () => sharing?.writable ?? true,
+            resolveGrantedScope: () =>
+              sharing && !sharing.writable
+                ? 'orchestration:read'
+                : PAIRING_SCOPE_ORCHESTRATION_OPERATE,
             verifyOperatorCredential: () => true,
           },
           knowledgeStoreProvider: { listRoots: async () => [] },
@@ -96,7 +115,10 @@ function fixture(
                 display: 'Fixture operator',
               },
             }),
-            operator: async () => undefined,
+            operator: async () => {
+              if (sharing && !sharing.operator)
+                throw new Error('Not an operator');
+            },
           }) as never,
       )
     : undefined;
@@ -139,6 +161,14 @@ function fixture(
                 { revalidate },
               )
           : undefined),
+      sharing && runtime
+        ? {
+            actor: runtime.actor,
+            providers,
+            generations: () => generations,
+            generation: () => sharing.epoch,
+          }
+        : undefined,
     ),
   );
   const create = async (body: Record<string, unknown>) => {
@@ -158,6 +188,7 @@ function fixture(
   return {
     home,
     configLoader,
+    providers,
     create,
     update,
     project,
@@ -949,3 +980,187 @@ test('ownership Save checks denied inherited tools even when the Agent has no to
   });
   expect(launch.agent?.toolServers?.map(({ id }) => id)).toEqual(['reports']);
 });
+
+async function sharedModelFixture() {
+  const sharing = {
+    epoch: 1 as number | undefined,
+    operator: true,
+    writable: true,
+  };
+  const f = fixture(undefined, [], sharing);
+  const provider = {
+    id: 'local',
+    name: 'Local',
+    type: 'ollama',
+    enabled: true,
+    capabilities: ['llm' as const],
+    config: {},
+  };
+  await f.providers.saveProviderConnection(provider);
+  const execution = {
+    approvalMode: 'ask',
+    modelConnectionId: 'local',
+    modelId: 'original',
+    sharedTurns: {
+      version: 'station.agent-shared-turns/v1',
+      mode: 'model-only',
+      allowedModelIds: ['original'],
+    },
+  };
+  expect(
+    (
+      await f.create({
+        slug: 'helper',
+        project: f.project.slug,
+        audience: {
+          version: AGENT_AUDIENCE_VERSION,
+          kind: 'project-permission',
+          permission: 'execute',
+        },
+        execution,
+      })
+    ).status,
+  ).toBe(201);
+  const read = () => f.configLoader.loadAgent('helper');
+  const initial = await read();
+  const change = (allowedModelIds: string[] | null, previous = initial) => ({
+    editorSave: {
+      sharedTaskModels: {
+        principalId: LOCAL_OPERATOR_PRINCIPAL_ID,
+        project: f.project.slug,
+        projectId: f.project.id,
+        expectedExecution: previous.execution,
+        definitionFingerprint: agentDefinitionFingerprint(previous, 'helper'),
+        allowedModelIds,
+      },
+    },
+  });
+  const query = vi.fn(async () =>
+    Response.json({ models: [{ name: 'writer', model: 'writer', size: 42 }] }),
+  );
+  vi.stubGlobal('fetch', query);
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  return { ...f, change, initial, read, query, sharing, provider };
+}
+
+test('a reviewed model change and offline turn-off preserve personal defaults and cannot revive consent', async () => {
+  const { change, initial, read, update, query, providers } =
+    await sharedModelFixture();
+  const save = await update('helper', change(['writer']));
+  expect(save.status, await save.clone().text()).toBe(200);
+  const saved = await read();
+  const { sharedTurns, ...personal } = initial.execution!;
+  expect(saved).toEqual({
+    ...initial,
+    execution: {
+      ...personal,
+      sharedTurns: { ...sharedTurns, allowedModelIds: ['writer'] },
+    },
+  });
+  expect(query).toHaveBeenCalledExactlyOnceWith(
+    'http://localhost:11434/api/tags',
+    expect.objectContaining({ method: 'GET' }),
+  );
+  expect((await update('helper', change(null))).status).toBe(409);
+  await providers.deleteProviderConnection('local');
+  expect((await update('helper', change(null, saved))).status).toBe(200);
+  expect(query).toHaveBeenCalledOnce();
+  expect(await read()).toEqual({ ...initial, execution: personal });
+  expect((await update('helper', change(['writer'], saved))).status).toBe(409);
+  expect((await read()).execution).toEqual(personal);
+});
+
+test('shared model management requires a current operator, writable Device, personal preview and exact Project', async () => {
+  const { change, initial, read, update, query, sharing } =
+    await sharedModelFixture();
+  const patch = change(['writer']);
+  const edit = patch.editorSave.sharedTaskModels;
+  for (const wrong of [{ projectId: 'other' }, { principalId: 'other' }]) {
+    expect(
+      (
+        await update('helper', {
+          editorSave: { sharedTaskModels: { ...edit, ...wrong } },
+        })
+      ).status,
+    ).toBe(403);
+  }
+  for (const denied of [
+    { operator: false },
+    { writable: false },
+    { epoch: undefined },
+  ]) {
+    Object.assign(
+      sharing,
+      { operator: true, writable: true, epoch: 1 },
+      denied,
+    );
+    expect((await update('helper', patch)).status).toBe(403);
+    expect((await update('helper', change(null))).status).toBe(403);
+  }
+  expect(query).not.toHaveBeenCalled();
+  expect(await read()).toEqual(initial);
+});
+
+test('model management rejects mixed edits, duplicates, unavailable models and a changed connection during inspection', async () => {
+  const { change, initial, read, update, query, providers, provider } =
+    await sharedModelFixture();
+  for (const patch of [
+    { ...change(null), execution: null },
+    { ...change(['writer']), prompt: 'Other instructions' },
+    change([]),
+    change(['writer', 'writer']),
+  ])
+    expect((await update('helper', patch)).status).toBe(400);
+  expect(query).not.toHaveBeenCalled();
+  expect((await update('helper', change(['missing']))).status).toBe(409);
+  query.mockImplementationOnce(async () => {
+    await providers.saveProviderConnection({ ...provider, enabled: false });
+    await providers.saveProviderConnection(provider);
+    return Response.json({
+      models: [{ name: 'writer', model: 'writer', size: 42 }],
+    });
+  });
+  expect((await update('helper', change(['writer']))).status).toBe(409);
+  expect(await read()).toEqual(initial);
+});
+
+test.each(['agent', 'policy', 'restore', 'preview', 'operator'] as const)(
+  'a concurrent %s change wins over shared model management at the file lock',
+  async (changed) => {
+    const { change, initial, read, update, sharing, configLoader } =
+      await sharedModelFixture();
+    const persist = configLoader.updateAgent.bind(configLoader);
+    let actual = initial;
+    vi.spyOn(configLoader, 'updateAgent').mockImplementationOnce(
+      async (...args) => {
+        if (changed === 'operator') sharing.operator = false;
+        if (changed === 'preview') sharing.epoch = 2;
+        if (changed === 'agent')
+          actual = await persist('helper', { prompt: 'New instructions' });
+        if (changed === 'restore') {
+          await persist('helper', {
+            execution: { modelConnectionId: 'local' },
+          });
+          actual = await persist('helper', { execution: initial.execution });
+          expect(actual).toEqual(initial);
+        }
+        if (changed === 'policy')
+          actual = await persist('helper', {
+            execution: { modelConnectionId: 'local' },
+          });
+        return persist(...args);
+      },
+    );
+    const response = await update('helper', change(['writer']));
+    expect(response.status).toBe(
+      changed === 'operator' || changed === 'preview' ? 403 : 409,
+    );
+    expect(await response.json()).toMatchObject({
+      persisted: false,
+      code: 'AGENT_SHARED_MODELS_REFUSED',
+    });
+    expect(await read()).toEqual(actual);
+  },
+);
