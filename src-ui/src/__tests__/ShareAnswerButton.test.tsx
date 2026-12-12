@@ -38,6 +38,7 @@ const { ShareAnswerButton } = await import(
   '../components/chat/ShareAnswerButton'
 );
 
+const share = { expiresAt: '2030-08-08T12:00:00.000Z' };
 const observation = [{ eventId: 'e1', method: 'turn.completed' }];
 
 function envelope(overrides: Record<string, unknown> = {}) {
@@ -126,6 +127,7 @@ describe('ShareAnswerButton', () => {
     });
     mutate.mockImplementationOnce((_input, callbacks) => {
       callbacks?.onSuccess?.({
+        share,
         token: 'https-token',
         permalink: 'https://server.invalid/share/https-token',
       });
@@ -186,14 +188,14 @@ describe('ShareAnswerButton', () => {
       value: { writeText: vi.fn(async () => undefined) },
     });
     mutate.mockImplementation((_input, handlers) =>
-      handlers.onSuccess({ share: {}, token: 'tok' }),
+      handlers.onSuccess({ share, token: 'tok' }),
     );
 
     render(<ShareAnswerButton provenance={envelope()} />);
     fireEvent.click(screen.getByRole('button'));
 
     expect(
-      await screen.findByText(/Share link copied\. It expires in 7 days/),
+      await screen.findByText(/Share link copied\. Expires .*2030/),
     ).toBeTruthy();
     // The link stays rendered — a self-dismissing notification would take the
     // only copy of the token with it.
@@ -213,7 +215,7 @@ describe('ShareAnswerButton', () => {
       // one this component trusts. Behind the UI proxy the backend's own
       // Host names a port that serves neither the SPA nor /share.
       handlers.onSuccess({
-        share: {},
+        share,
         token: 'tok',
         permalink: 'http://backend-that-cannot-serve-this:3141/share#t=tok',
       }),
@@ -238,7 +240,7 @@ describe('ShareAnswerButton', () => {
       },
     });
     mutate.mockImplementation((_input, handlers) =>
-      handlers.onSuccess({ share: {}, token: 'tok' }),
+      handlers.onSuccess({ share, token: 'tok' }),
     );
 
     render(<ShareAnswerButton provenance={envelope()} />);
@@ -250,6 +252,40 @@ describe('ShareAnswerButton', () => {
     expect(status.textContent).not.toContain('copied');
     expect(
       screen.getByText(`${window.location.origin}/share#t=tok`),
+    ).toBeTruthy();
+  });
+
+  it('retries a denied copy without minting again and clears the link on answer change', async () => {
+    const writeText = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('denied'))
+      .mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+    mutate.mockImplementation((_input, handlers) =>
+      handlers.onSuccess({ share, token: 'same-link' }),
+    );
+    const renderShare = (turnId: string) => (
+      <ShareAnswerButton
+        provenance={envelope({ turnId })}
+        uiOrigin="http://127.0.0.1:5173"
+      />
+    );
+    const { rerender } = render(renderShare('first'));
+    expect(screen.getByText(/only works on this computer/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Share answer/ }));
+    await screen.findByText(/Copy this link now. Expires .*2030/);
+    const link = screen.getByLabelText('Answer link').textContent;
+    fireEvent.click(screen.getByRole('button', { name: /Copy link/ }));
+    await screen.findByText(/Share link copied/);
+    expect(mutate).toHaveBeenCalledTimes(1);
+    expect(writeText.mock.calls).toEqual([[link], [link]]);
+    rerender(renderShare('second'));
+    expect(screen.queryByLabelText('Answer link')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Share answer (turn second)' }),
     ).toBeTruthy();
   });
 
