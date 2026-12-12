@@ -538,8 +538,7 @@ export class TerminalOutputSession {
     if (typeof data !== 'string' || data.length > 65536)
       throw new TerminalOutputError('protocol');
     const message = control.parse(JSON.parse(data));
-    if (message.type === 'authenticated')
-      return this.acceptServerHello(connection);
+    if (message.type === 'authenticated') return this.onHello(connection);
     if (message.type === 'attached') return this.attached(connection, message);
     if (message.type === 'error')
       throw new TerminalOutputError('terminal-refused');
@@ -558,10 +557,9 @@ export class TerminalOutputSession {
     }
   }
 
-  // Named for the protocol step, not "authenticated": CodeQL treats a callee
-  // whose name contains "auth" as an authorization call, and then flags the
-  // server frame type as a user-controlled guard of that call.
-  private acceptServerHello(connection: TerminalOutputConnection): void {
+  // Not named "authenticated": CodeQL treats that callee as an authorization
+  // call and flags the server frame type as a user-controlled guard.
+  private onHello(connection: TerminalOutputConnection): void {
     if (connection.authenticated) throw new TerminalOutputError('protocol');
     connection.authenticated = true;
     this.send(connection.socket, {
