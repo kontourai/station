@@ -687,6 +687,8 @@ export interface DelegatedTaskHandle {
   sessionId: string;
   /** Explicit name for the Session currently selected by this Conversation. */
   currentSessionId: string;
+  /** Activity thread on the sending Station for a task dispatched to a peer. */
+  activityThreadId?: string;
   status: 'dispatched';
   environment: {
     id: string;
@@ -6535,7 +6537,8 @@ export async function delegateTask(
           },
           'The selected Station could not start the delegated task',
         );
-    const handle =
+    // Only this Station can supply a local Activity destination.
+    const { activityThreadId: _remoteActivity, ...handle } =
       selectedTarget.kind === 'peer'
         ? normalizeDelegatedIdentity(remoteHandle)
         : remoteHandle;
@@ -6549,7 +6552,8 @@ export async function delegateTask(
         handle.turnId,
         verifiedWorkspaceRevisionFromReceipt(handle.resolution?.preparation),
       );
-    if (selectedTarget.kind === 'peer' && orchestrationService) {
+    if (selectedTarget.kind !== 'peer' || !orchestrationService) return handle;
+    const activityThreadId =
       orchestrationService.recordPeerDelegationActivityDispatch({
         taskId: handle.taskId,
         conversationId: handle.conversationId,
@@ -6576,8 +6580,7 @@ export async function delegateTask(
             }
           : {}),
       });
-    }
-    return handle;
+    return { ...handle, activityThreadId };
   }
   // #484 phase A, receiver-local only: past this point THIS Station is the
   // receiver (remote peer/ssh targets forwarded above), so the portable

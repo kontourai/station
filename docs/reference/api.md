@@ -4534,6 +4534,12 @@ saved peer. The [dispatcher](../../src-server/tools/station-control-delegation.t
 rejects a changed version or a switch to SSH or local execution before
 forwarding. This precondition stays on the sending Station.
 
+For a peer dispatch the sender can also return `activityThreadId` on the
+task handle. It identifies the Activity record created on the sender.
+The receiver’s `sessionId` and `currentSessionId` identify work on the
+receiver. The sender discards any `activityThreadId` supplied by a remote
+Station. A missing field means the client has no local link from this receipt.
+
 The owner can read up to 64 [Flow assignments](../../src-server/routes/orchestration/work-items.ts)
 with `GET /api/projects/:slug/work-items/assignments?localProjectId=…`.
 Open items come first. POST to the same path with `{action:"send",input}`

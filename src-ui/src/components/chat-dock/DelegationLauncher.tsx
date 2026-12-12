@@ -630,10 +630,18 @@ export function DelegationLauncher({
         setAuthorityStale(true);
         return;
       }
-      onDelegated(task, capturedTargetName, {
-        stationName: capturedStationName,
-        prompt: capturedDraft,
-      });
+      // A child Session is a local navigation target only for a local launch.
+      // A saved destination may reuse an ID that exists here.
+      onDelegated(
+        capturedEnvironmentId === 'current'
+          ? { ...task, activityThreadId: task.sessionId }
+          : task,
+        capturedTargetName,
+        {
+          stationName: capturedStationName,
+          prompt: capturedDraft,
+        },
+      );
     } catch {
       // React Query exposes the actionable error inline and keeps the draft,
       // Project/resource and machine choice: no automatic redispatch, and a

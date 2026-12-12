@@ -397,6 +397,28 @@ describe('DelegationLauncher', () => {
     ).toBe('true');
   });
 
+  test('opens a local delegation through its own child Session', async () => {
+    const onDelegated = vi.fn();
+    render(
+      <DelegationLauncher
+        isOpen
+        apiBase="http://station.test"
+        currentAgentId="codex"
+        initialPrompt="Run a local task"
+        onClose={vi.fn()}
+        onDelegated={onDelegated}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Delegate' }));
+    await waitFor(() =>
+      expect(onDelegated).toHaveBeenCalledWith(
+        expect.objectContaining({ activityThreadId: 'task:1' }),
+        expect.any(String),
+        expect.objectContaining({ stationName: 'This Station' }),
+      ),
+    );
+  });
+
   test('shows Agent-only targets and delegates to a saved SSH environment without a Project', async () => {
     const onDelegated = vi.fn();
     const localStart = vi.fn();
@@ -492,6 +514,7 @@ describe('DelegationLauncher', () => {
         requestScope: INVOCATION_SCOPE,
       }),
     );
+    expect(onDelegated.mock.calls[0][0].activityThreadId).toBeUndefined();
     expect(onDelegated).toHaveBeenCalledWith(
       expect.objectContaining({ taskId: 'task:1' }),
       'Remote Codex',

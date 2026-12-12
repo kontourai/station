@@ -518,8 +518,12 @@ when Paired Station chats is off or the destination uses SSH,
 retaining portable Project/resource admission and the explicit no-fallback
 refusals; **Run task** starts a task and does not place or migrate a
 foreground chat on a peer. Once the task is accepted the composer closes
-and the dock shows **Task started on <Station>.** with **Open task** into
-Chat. **Connect a Station for this task** keeps the
+and the dock shows **Task started on <Station>.** The dock and the start
+composer share one **Open task** action. It opens the sender’s Activity
+record for a peer and the local child Session for a local run. If a remote
+dispatch returns no sender record, the confirmation has no link. With
+Paired Station chats off, a peer record shows read-only task output through
+the sender’s authorized events API. **Connect a Station for this task** keeps the
 task draft, chosen Station and Project resource while setup opens; returning
 refreshes discovery and still requires an explicit **Run task** action.
 Editing the task message updates the originating draft, so Cancel retains

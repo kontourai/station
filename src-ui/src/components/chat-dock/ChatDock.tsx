@@ -7595,28 +7595,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       composerMenuTriggerRef.current?.focus(),
                     );
                   },
-                  onDelegated: (task, targetName) => {
+                  onDelegated: (task, _target, placement) => {
                     setIsDelegationLauncherOpen(false);
                     restoreComposerMenuFocus();
                     invalidate(orchestrationQueries.sessions().queryKey);
-                    showToast(
-                      `Delegated to ${targetName}`,
-                      task.sessionId,
-                      10_000,
-                      [
-                        {
-                          label: 'Open task',
-                          variant: 'primary',
-                          onClick: () => {
-                            // #1298: an attention-style link routed through the dock
-                            // — collapse a maximized dock first, same as the other
-                            // dock-owned navigation seams.
-                            collapseDockForNavigation();
-                            showSurface('chat', { session: task.sessionId });
-                          },
-                        },
-                      ],
-                    );
+                    notifyTaskStarted(task, placement.stationName);
                   },
                 }}
                 pending={null}

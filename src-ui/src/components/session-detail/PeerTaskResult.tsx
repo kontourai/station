@@ -1,0 +1,230 @@
+import { SESSION_STATUS_WORDS } from '@kontourai/station-contracts/session-attention';
+import {
+  type OrchestrationSessionSummary,
+  OrchestrationSessionsContext,
+} from '@kontourai/station-sdk';
+import {
+  type DelegatedTaskEventPage,
+  isApiRequestScope,
+  observeDelegatedTaskEvents,
+} from '@kontourai/station-sdk/client';
+import { useQuery } from '@tanstack/react-query';
+import { useContext, useId } from 'react';
+import { describeStationFailure } from '../../utils/stationFailure';
+import { Button } from '../Button';
+import { StatusSummary } from '../StatusSummary';
+import { Empty, ErrorState, SkeletonBlock } from '../state';
+
+const badges = {
+  queued: { label: SESSION_STATUS_WORDS.queued, tone: 'active' },
+  running: { label: SESSION_STATUS_WORDS.running, tone: 'active' },
+  stalled: { label: 'No progress', tone: 'caution' },
+  needs_input: { label: SESSION_STATUS_WORDS.answer, tone: 'caution' },
+  review_pending: { label: SESSION_STATUS_WORDS.approval, tone: 'caution' },
+  blocked: { label: SESSION_STATUS_WORDS.blocked, tone: 'caution' },
+  completed: { label: SESSION_STATUS_WORDS.done, tone: 'positive' },
+  canceled: { label: SESSION_STATUS_WORDS.stopped, tone: 'neutral' },
+  failed: { label: SESSION_STATUS_WORDS.failed, tone: 'negative' },
+  unknown: { label: 'Unknown', tone: 'neutral' },
+} as const;
+
+type Result = Pick<
+  DelegatedTaskEventPage,
+  'status' | 'nextCursor' | 'hasMore' | 'currentSessionId'
+> & {
+  replies: { turn: string; text: string; truncated: boolean }[];
+  pendingTurn?: string;
+  omitted: boolean;
+  failure?: string;
+};
+const MAX_REPLIES = 20;
+const MAX_TEXT = 16_384;
+const MAX_PAGES = 4;
+
+function isTerminal(status: Result['status']) {
+  return status === 'completed' || status === 'failed' || status === 'canceled';
+}
+
+function appendPage(
+  previous: Result | undefined,
+  page: DelegatedTaskEventPage,
+): Result {
+  const { status, nextCursor, hasMore, currentSessionId } = page;
+  const replies = [...(previous?.replies ?? [])];
+  let failure = previous?.failure;
+  let pendingTurn = previous?.pendingTurn;
+  for (const event of page.events) {
+    if (
+      event.kind === 'runtime' &&
+      event.severity === 'error' &&
+      typeof event.text === 'string'
+    )
+      failure = event.text;
+    if (event.kind !== 'message') continue;
+    // Some older engines omit turn IDs. End the implicit turn with its final event.
+    const turn = event.turnId ?? pendingTurn ?? `sequence:${event.sequence}`;
+    pendingTurn = event.method === 'turn.completed' ? undefined : turn;
+    if (typeof event.text !== 'string' || !event.text) continue;
+    const index = replies.findIndex((reply) => reply.turn === turn);
+    // A completed reply supersedes its deltas, even across page boundaries.
+    const partial =
+      event.method === 'content.text-delta' ? replies[index] : undefined;
+    const text = (partial?.text ?? '') + event.text;
+    replies[index < 0 ? replies.length : index] = {
+      turn,
+      text: text.slice(0, MAX_TEXT),
+      truncated: Boolean(
+        event.truncated || partial?.truncated || text.length > MAX_TEXT,
+      ),
+    };
+  }
+  return {
+    status,
+    nextCursor,
+    hasMore,
+    currentSessionId,
+    failure,
+    pendingTurn,
+    omitted: Boolean(previous?.omitted || replies.length > MAX_REPLIES),
+    replies: replies.slice(-MAX_REPLIES),
+  };
+}
+
+/** A sender's task grant can read projected output without opening a peer chat. */
+export function PeerTaskResult({
+  apiBase,
+  session,
+}: {
+  apiBase: string;
+  session: OrchestrationSessionSummary;
+}) {
+  const heading = useId();
+  const scope = useContext(OrchestrationSessionsContext)?.scope;
+  const { environmentId, environmentName, taskId } = session.delegation ?? {};
+  const current = () =>
+    scope?.isCurrent?.() === true &&
+    isApiRequestScope(scope) &&
+    scope.apiBase === apiBase;
+  const available = Boolean(
+    current() &&
+      environmentId?.trim() &&
+      taskId?.trim() &&
+      taskId !== '.' &&
+      taskId !== '..',
+  );
+  const result = useQuery<Result>({
+    queryKey: [
+      'peer-task-result',
+      apiBase,
+      scope?.authorityKey,
+      session.threadId,
+      environmentId,
+      taskId,
+    ],
+    enabled: available,
+    retry: false,
+    gcTime: 0,
+    refetchInterval: ({ state }) => {
+      const data = state.data;
+      if (state.error || !data || data.hasMore || isTerminal(data.status))
+        return false;
+      return data.status === 'running' || data.status === 'queued'
+        ? 2000
+        : 10000;
+    },
+    queryFn: async ({ client, queryKey, signal }) => {
+      // Resume at the sender's opaque cursor, retaining only bounded display text.
+      const prior = client.getQueryState<Result>(queryKey);
+      let output = prior?.status === 'success' ? prior.data : undefined;
+      for (let index = 0; ; index++) {
+        if (!available || !current() || !taskId || !environmentId)
+          throw new Error('Station unavailable');
+        const page = await observeDelegatedTaskEvents(
+          apiBase,
+          taskId,
+          {
+            environmentId,
+            cursor: output?.nextCursor,
+            limit: 100,
+          },
+          {
+            signal,
+            requestScope: scope,
+            redirect: 'error',
+            requireCredential: true,
+            maxResponseBytes: 2_000_000,
+          },
+        );
+        if (
+          !current() ||
+          !Object.hasOwn(badges, page.status) ||
+          !Array.isArray(page.events) ||
+          page.events.length > 100 ||
+          page.environment.id !== environmentId ||
+          page.taskId !== taskId ||
+          (output && output.currentSessionId !== page.currentSessionId) ||
+          !page.nextCursor ||
+          ((page.hasMore || page.events.length > 0) &&
+            page.nextCursor === output?.nextCursor)
+        ) {
+          throw new Error('Task result unavailable');
+        }
+        output = appendPage(output, page);
+        if (!output.hasMore || index + 1 === MAX_PAGES) return output;
+      }
+    },
+  });
+  if (!available)
+    return (
+      <ErrorState
+        title="Task unavailable"
+        description="Reconnect to the Station that sent this task."
+      />
+    );
+  if (result.isError)
+    return (
+      <ErrorState
+        title="Couldn't load task output"
+        description={describeStationFailure(result.error).body}
+        onRetry={() => void result.refetch()}
+        retrying={result.isFetching}
+      />
+    );
+  if (result.isPending) return <SkeletonBlock label="Reading task output" />;
+  const { status, replies, failure, omitted, hasMore } = result.data;
+  return (
+    <section className="sessions-detail" aria-labelledby={heading}>
+      <StatusSummary
+        title={`Task on ${environmentName || environmentId}`}
+        headingId={heading}
+        badge={badges[status]}
+      />
+      <div className="sessions-detail__scroll">
+        {omitted && <small>Showing the latest {MAX_REPLIES} replies.</small>}
+        {replies.map(({ turn, text, truncated }) => (
+          <div className="content-stack" key={turn}>
+            <div className="sessions-detail__event-body">{text}</div>
+            {truncated && <small>Showing part of this reply.</small>}
+          </div>
+        ))}
+        {status === 'failed' && failure ? (
+          <p className="sessions-detail__error">{failure}</p>
+        ) : !replies.length && !hasMore ? (
+          <Empty
+            title={
+              isTerminal(status) ? 'No output returned' : 'Waiting for output'
+            }
+          />
+        ) : null}
+        {hasMore && (
+          <Button
+            disabled={result.isFetching}
+            onClick={() => void result.refetch()}
+          >
+            Load more output
+          </Button>
+        )}
+      </div>
+    </section>
+  );
+}

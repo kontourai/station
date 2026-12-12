@@ -24,18 +24,36 @@ test('a remote start names its Station and opens its task in Activity', () => {
   const { result } = renderHook(() => useTaskStartedNotice(beforeNavigate), {
     wrapper,
   });
-  act(() => result.current({ sessionId: 'session:remote' }, 'brian-media'));
+  const task = {
+    sessionId: 'session:remote',
+    activityThreadId: 'activity:local',
+  };
+  act(() => result.current(task, 'brian-media'));
 
   const toast = toastStore
     .getSnapshot()
     .find((entry) => entry.message === 'Task started on brian-media.');
-  expect(toast).toBeDefined();
+  expect(toast?.sessionId).toBe('activity:local');
   const open = toast?.actions?.find((action) => action.label === 'Open task');
   expect(open).toBeDefined();
   expect(showSurface).not.toHaveBeenCalled();
   act(() => open!.onClick());
   expect(beforeNavigate).toHaveBeenCalledTimes(1);
   expect(showSurface).toHaveBeenCalledWith('chat', {
-    session: 'session:remote',
+    session: 'activity:local',
   });
+});
+
+test('a remote receipt without a sender record never links to a receiver session', () => {
+  const { result } = renderHook(() => useTaskStartedNotice(vi.fn()), {
+    wrapper: ToastProvider,
+  });
+  const task = { sessionId: 'session:remote', activityThreadId: undefined };
+  act(() => result.current(task, 'brian-media'));
+  const toast = toastStore
+    .getSnapshot()
+    .find((entry) => entry.message === 'Task started on brian-media.');
+  expect(toast).toBeDefined();
+  expect(toast?.sessionId).toBeUndefined();
+  expect(toast?.actions ?? []).toHaveLength(0);
 });

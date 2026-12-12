@@ -6,9 +6,18 @@ import type {
   OrchestrationSessionSummary,
 } from '@kontourai/station-contracts/orchestration';
 import { OrchestrationSessionsContext } from '@kontourai/station-sdk';
-import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
+import {
+  type DelegatedTaskEventPage,
+  setClientCredentialResolver,
+} from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { TurnChanges } from '../components/chat/TurnChanges';
 import { conversationConnection } from '../components/conversation/__tests__/fixtures';
@@ -16,7 +25,11 @@ import { ConversationConnectionProvider } from '../components/conversation/Conve
 import { SessionDetail } from '../components/session-detail/SessionDetail';
 import { PreviewProvider } from '../contexts/PreviewContext';
 
-const registry = vi.hoisted(() => ({ resolve: vi.fn(), remoteEnabled: true }));
+const registry = vi.hoisted(() => ({
+  resolve: vi.fn(),
+  remoteEnabled: true,
+  ready: true,
+}));
 vi.mock('../connections/StationConnectionsContext', () => ({
   useStationConnectionsOptional: () => registry,
 }));
@@ -87,6 +100,7 @@ const sourceRecord: OrchestrationSessionSummary = {
 const clients: QueryClient[] = [];
 afterEach(() => {
   cleanup();
+  registry.remoteEnabled = true;
   for (const client of clients.splice(0)) client.clear();
   setClientCredentialResolver(undefined);
   vi.unstubAllGlobals();
@@ -458,5 +472,184 @@ test.each([true, false])(
     }
     view.unmount();
     expect(release).toHaveBeenCalledOnce();
+    expect(urls.some((url) => url.includes('/delegations/'))).toBe(false);
   },
 );
+
+function taskPage(
+  events: DelegatedTaskEventPage['events'],
+  overrides: Partial<DelegatedTaskEventPage> = {},
+) {
+  const data: DelegatedTaskEventPage = {
+    taskId: 'peer-task',
+    conversationId: 'receiver-conversation',
+    sessionId: 'receiver-execution',
+    currentSessionId: 'receiver-execution',
+    environment: { id: 'receiver', name: 'Receiver', kind: 'current' },
+    target: { kind: 'agent', id: agentId('reviewer') },
+    status: 'completed',
+    events,
+    eventCount: events.length,
+    nextCursor: `station-task-events:v1:${events.at(-1)?.sequence ?? 0}`,
+    hasMore: false,
+    canInterrupt: false,
+    resumable: true,
+    ...overrides,
+  };
+  return Response.json({ success: true, data });
+}
+
+function showTask(fetchPage: typeof fetch, isCurrent = () => true) {
+  registry.remoteEnabled = false;
+  registry.resolve.mockClear();
+  const { requestScope } = conversationConnection('host');
+  const scope = { ...requestScope, isCurrent };
+  setClientCredentialResolver(() => ({
+    origin: scope.apiBase,
+    credential: 'record-fixture',
+    requestAuthority: scope,
+  }));
+  const request = vi.fn(fetchPage);
+  vi.stubGlobal('fetch', request);
+  const client = new QueryClient();
+  clients.push(client);
+  render(
+    <QueryClientProvider client={client}>
+      <OrchestrationSessionsContext.Provider
+        value={{ scope, streamLive: true }}
+      >
+        <SessionDetail
+          apiBase={scope.apiBase}
+          session={sourceRecord}
+          onTaskChanged={() => {}}
+          onAdopted={() => {}}
+          getSelectionIntent={() => 0}
+        />
+      </OrchestrationSessionsContext.Provider>
+    </QueryClientProvider>,
+  );
+  return request;
+}
+
+const completedReply = {
+  sequence: 3,
+  kind: 'message',
+  turnId: 'first',
+  method: 'turn.completed',
+  text: 'Report ready',
+} as const;
+
+test('without paired chats, the sender follows task pages and replaces streamed text with the final answer', async () => {
+  const request = showTask(async (input) => {
+    const cursor = new URL(String(input)).searchParams.get('cursor');
+    const delta = { ...completedReply, method: 'content.text-delta' };
+    if (!cursor)
+      return taskPage([{ ...delta, sequence: 1, text: 'Report ' }], {
+        status: 'running',
+        hasMore: true,
+      });
+    if (cursor === 'station-task-events:v1:1')
+      return taskPage([{ ...delta, sequence: 2, text: 'pending' }], {
+        status: 'running',
+      });
+    if (cursor === 'station-task-events:v1:2')
+      return taskPage([
+        completedReply,
+        {
+          ...completedReply,
+          turnId: 'second',
+          sequence: 4,
+          text: 'Next steps',
+          truncated: true,
+        },
+      ]);
+    throw new Error(`Unexpected task cursor ${cursor}`);
+  });
+  await screen.findByText('Report pending');
+  expect(
+    screen.getByRole('heading', { name: 'Task on Receiver' }),
+  ).toBeTruthy();
+  expect(screen.getByText('Running')).toBeTruthy();
+  await screen.findByText('Report ready', {}, { timeout: 4000 });
+  expect(screen.getByText('Done')).toBeTruthy();
+  expect(screen.getByText('Next steps')).toBeTruthy();
+  expect(screen.getByText('Showing part of this reply.')).toBeTruthy();
+  expect(screen.getAllByText(/Report/)).toHaveLength(1);
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(registry.resolve).not.toHaveBeenCalled();
+  expect(request).toHaveBeenCalledTimes(3);
+  for (const [url, init] of request.mock.calls) {
+    const target = new URL(String(url));
+    expect(target.origin + target.pathname).toBe(
+      'http://source.test/api/orchestration/delegations/peer-task/events',
+    );
+    expect(target.searchParams.get('environmentId')).toBe('receiver');
+    expect(init).toMatchObject({ method: 'GET', redirect: 'error' });
+  }
+});
+
+test.each([
+  { taskId: 'other-task' },
+  {
+    environment: {
+      id: 'other-station',
+      name: 'Receiver',
+      kind: 'current' as const,
+    },
+  },
+])(
+  'a foreign task result stays hidden until a matching retry %j',
+  async (mismatch) => {
+    let retry = false;
+    const request = showTask(async () =>
+      retry
+        ? taskPage([completedReply])
+        : taskPage([{ ...completedReply, text: 'Foreign reply' }], mismatch),
+    );
+    const button = await screen.findByRole('button', { name: 'Retry' });
+    expect(screen.queryByText('Foreign reply')).toBeNull();
+    retry = true;
+    fireEvent.click(button);
+    await screen.findByText('Report ready');
+    expect(request).toHaveBeenCalledTimes(2);
+  },
+);
+
+test('an answer received after the sender sign-in changes stays hidden', async () => {
+  let current = true;
+  const request = showTask(
+    async () => {
+      current = false;
+      return taskPage([completedReply]);
+    },
+    () => current,
+  );
+  await screen.findByText('Task unavailable');
+  expect(request).toHaveBeenCalledOnce();
+  expect(screen.queryByText('Report ready')).toBeNull();
+});
+
+test('a long task waits for the reader to load another batch and discloses bounded history', async () => {
+  let sequence = 0;
+  const request = showTask(async () => {
+    const events = Array.from({ length: 10 }, () => {
+      sequence += 1;
+      return {
+        ...completedReply,
+        sequence,
+        turnId: `t${sequence}`,
+        text: `Reply ${sequence}`,
+      };
+    });
+    return taskPage(events, { hasMore: sequence < 50 });
+  });
+  const load = await screen.findByRole('button', { name: 'Load more output' });
+  expect(request).toHaveBeenCalledTimes(4);
+  expect(screen.getByText('Reply 40')).toBeTruthy();
+  expect(screen.queryByText('Reply 20')).toBeNull();
+  expect(screen.getByText('Showing the latest 20 replies.')).toBeTruthy();
+  fireEvent.click(load);
+  await screen.findByText('Reply 50');
+  expect(request).toHaveBeenCalledTimes(5);
+  expect(screen.queryByRole('button', { name: 'Load more output' })).toBeNull();
+});

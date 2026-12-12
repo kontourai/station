@@ -114,6 +114,13 @@ reserved during comparison. If another task takes the last slot, keep the
 draft and check again. A lost response is a reason to look up the original
 attempt before retrying.
 
+After a peer accepts the task, choose **Open task** on the sending Station.
+You can also find it again in **Chats** by its task description. With
+**Paired Station chats** off, the task shows the receiving Station, status
+and read-only text replies. The receiver must still be reachable and allow
+the sender to read the task. To send work back, set up and approve a
+connection in the other direction.
+
 On the receiving Station, open **Stations (Execution hosts)** and choose
 **Manage capacity**. Limit simultaneous incoming Project turns or pause new
 ones. Existing turns can finish. An uncertain turn keeps its slot until

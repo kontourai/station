@@ -258,6 +258,8 @@ export interface DelegatedTaskHandle {
   sessionId: string;
   /** Explicit current-child spelling; equal to `sessionId` for 1:1 history. */
   currentSessionId: string;
+  /** Activity thread on the sending Station for a task dispatched to a peer. */
+  activityThreadId?: string;
   status: 'dispatched';
   environment: DelegatedTaskEnvironment;
   project?: {
