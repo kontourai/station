@@ -1,0 +1,9 @@
+{
+  "revision": "9d5e3383a03908cd614bcc1a2e5af5821f9fc2e1",
+
+  "notes": [
+    {"path":"docs/guides/documentation.md","note":"Compared the new exact review exclusion with the Pages allowlist and Station Docs generator. Published documents, manual topics and bundle identity are unchanged. The workflow's pinned Corpus check reproduced the missing classification and passed with the new entry.","inputs":["docs/guides/documentation.md","corpus.json"]},
+
+    {"path":"docs/pages/README.md","note":"Checked the review directories against the exact paths in corpus.json and traced public-docs.json through the Pages builder. Built all 19 admitted documents and validated links on 21 pages. The UI review stays out of the generated site. The reachability check detected its missing entry before the fix.","inputs":["docs/pages/README.md","corpus.json"]}
+  ]
+}
