@@ -1,0 +1,7 @@
+{
+  "revision": "4679373d01011c733ef6da60420f69fabae792b6",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked the Station menu against the connection and machine relationship guides. Separating the saved name from its state matches the spoken label. Status checks, disabled choices, Device access and destinations remain unchanged.","inputs":["src-ui/src/components/header/StationSwitcherMenu.tsx"]}
+  ]
+}
