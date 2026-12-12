@@ -127,7 +127,6 @@ export async function tailFixture(
     import {ChatMessageList} from './src-ui/src/components/chat/ChatMessageList';
     import {reloadKeepsHeld} from './src-ui/src/hooks/orchestration/readerPlace';
     import {ChatInputArea} from './src-ui/src/components/chat/ChatInputArea';
-    import {ChatStreamStatusFallback} from './src-ui/src/components/status/ChatStreamStatusFallback';
     import {ConversationOpenRecoveryNotice} from './src-ui/src/components/chat-dock/ConversationOpenRecoveryNotice';
     import {ChatStatusPill} from './src-ui/src/components/status/ChatStatusPill';
     const output = Array.from({length: 40}, (_, i) => 'file-' + i + '.ts').join('\\n');
@@ -167,6 +166,7 @@ export async function tailFixture(
       // The pending list's dock markup (QueuedMessages hangs this harness
       // without the app's stores): its presence wrapper, a row and its control.
       if(kind==='queued') return <div className="queued-messages-presence"><div className="queued-presence__clip"><section className="queued-messages" aria-label="Pending messages"><div className="queued-messages__toggle">1 pending</div><ol className="queued-messages__list"><li>Also check the release notes. <button type="button" className="button button--secondary">Send now</button></li></ol></section></div></div>;
+      if(kind==='reconnect-fallback') return <div className="chat-stream-status" role="status" data-chat-stream-status="tail-session"><span>Reconnecting live updates…</span></div>;
       if(kind==='stream-status') return <div className="chat-stream-status" role="status"><span>Your decision is recorded, but the engine has not acknowledged it yet.</span></div>;
       if(kind==='wait') return <div className="session-history-controls" role="status"><span>Waiting for the active turn to finish.</span><button type="button" className="button button--secondary">Check again</button></div>;
       return null;
@@ -283,9 +283,7 @@ export async function tailFixture(
             agentLabel="Dev Agent" agentIcon={<svg width="24" height="24"/>}
             agentEngineMove={nextTurn?{to:'Codex',nextTurn:true}:undefined}
             activityRef={setActivity}
-            activity={notice==='reconnect-fallback'
-              ? <ChatStreamStatusFallback status={{kind:'reconnecting',label:'Reconnecting live updates…',blocked:false}} onRepair={noop}/>
-              : <ChatStatusPill status={status} onResync={noop}/>}
+            activity={<ChatStatusPill status={status} onResync={noop}/>}
             onInputChange={noop} onSend={noop} onCancel={noop} onClearInput={noop} selectAttachmentFiles={noop} onRemoveAttachment={noop} onClearAttachments={noop} onModelSelect={noop} onModelReset={noop} onModelClose={noop} onModelOpen={noop} onModelRuntimeOptionChange={noop} onApprovalModeChange={noop} onCommandSelect={noop} onCommandClose={noop} onHistoryUp={noop} onHistoryDown={noop} onShowStats={noop} updateFromInput={noop} closeAll={noop}/>
         </div>
       </QueryClientProvider>;

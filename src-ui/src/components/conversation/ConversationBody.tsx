@@ -167,7 +167,6 @@ import { resolveNewChatAgentEnable } from '../modals/new-chat-agent-enable';
 import { StatusChip } from '../StatusChip';
 import { SessionFailureAlert } from '../session-failure/SessionFailureAlert';
 import { ErrorState, SkeletonList } from '../state';
-import { ChatStreamStatusFallback } from '../status/ChatStreamStatusFallback';
 import { ConversationComposer } from './ConversationComposer';
 import { useConversationConnection } from './ConversationConnectionContext';
 import {
@@ -965,15 +964,6 @@ function LiveConversationBody({
     apiBase,
     onOpenAgents: onOpenBackgroundTasks,
   });
-  const composerStatus =
-    !statusInPill && streamStatus && streamStatus.kind !== 'restored' ? (
-      <ChatStreamStatusFallback
-        status={streamStatus}
-        onRepair={() => openConnectionsModal({ mode: 'request-access' })}
-      />
-    ) : (
-      statusPill
-    );
   /*
    * One transitional state for the whole conversation, from the two things
    * that are actually still in flight after a reload: the conversation-open
@@ -2442,27 +2432,26 @@ function LiveConversationBody({
           />
         </BoundBrowserActivityProvider>
       )}
-      {activeSession.replay &&
-        streamStatus &&
-        streamStatus.kind !== 'restored' && (
-          <div
-            className="chat-stream-status"
-            role="status"
-            data-chat-stream-status={activeSession.id}
-            title="Live updates are paused; the remote request may still be running."
-          >
-            <span>{streamStatus.label}</span>
-            {streamStatus.blocked && (
-              <button
-                type="button"
-                className="button button--secondary"
-                disabled
-              >
-                Repair connection
-              </button>
-            )}
-          </div>
-        )}
+      {streamStatus && !statusInPill && streamStatus.kind !== 'restored' && (
+        <div
+          className="chat-stream-status"
+          role="status"
+          data-chat-stream-status={activeSession.id}
+          title="Live updates are paused; the remote request may still be running."
+        >
+          <span>{streamStatus.label}</span>
+          {streamStatus.blocked && (
+            <button
+              type="button"
+              className="button button--secondary"
+              disabled={Boolean(activeSession.replay)}
+              onClick={() => openConnectionsModal({ mode: 'request-access' })}
+            >
+              Repair connection
+            </button>
+          )}
+        </div>
+      )}
       {(activeSession.unacknowledgedDecisions?.length ?? 0) > 0 && (
         // #2880: a decision Station recorded that the engine has not
         // acknowledged. Shown beside the transcript, not in the streaming
@@ -3333,10 +3322,10 @@ function LiveConversationBody({
                     }}
                     pending={statusInPill ? statusPill : null}
                   />
-                  {!statusInPill && composerStatus}
+                  {!statusInPill && statusPill}
                 </>
               ) : (
-                composerStatus
+                statusPill
               )
             }
             contextMeter={

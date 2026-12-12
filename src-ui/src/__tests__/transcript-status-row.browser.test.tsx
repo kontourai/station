@@ -91,16 +91,13 @@ for (const [width, viewport] of VIEWPORTS) {
       const { browser, page, errors } = await tailFixture(viewport, { theme });
       try {
         await settledAtTail(page);
-        const before = await rowTop(page);
+        const before = await box(page, '.chat-messages');
         await setNotice(page, 'reconnect-fallback');
-        const status = await box(
-          page,
-          '.chat-input [role="status"]:has-text("Reconnecting live updates")',
-        );
+        const status = await box(page, '[data-chat-stream-status] > span');
         expect(status.y).toBeGreaterThanOrEqual(await lastContentBottom(page));
-        expect(await rowTop(page)).toBeCloseTo(before, 0);
+        expect(await box(page, '.chat-messages')).toEqual(before);
         await setNotice(page);
-        expect(await rowTop(page)).toBeCloseTo(before, 0);
+        expect(await box(page, '.chat-messages')).toEqual(before);
         expect(errors).toEqual([]);
       } finally {
         await browser.close();
