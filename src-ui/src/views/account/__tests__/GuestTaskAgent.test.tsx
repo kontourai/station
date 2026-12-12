@@ -857,6 +857,27 @@ test('explicit preview sends only checked events to the original agent and keeps
   expect(result.violations).toEqual([]);
 });
 
+test('preview names the selected revision and omits the original answer', async () => {
+  const result = mount({
+    revision: true,
+    review: (path) =>
+      path.includes('/updated/')
+        ? ok({ reference: revised, threads: [discussion] })
+        : ok({ reference, threads: [] }),
+  });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('Answer 2 · You'));
+  fireEvent.click(await button('Comments · 1'));
+  await chooseReply();
+  const dialog = screen.getByRole('dialog');
+  fireEvent.click(within(dialog).getByText('Task brief and selected answer'));
+  const details = within(dialog).getByText('Updated answer').closest('details');
+  expect(details?.open).toBe(true);
+  expect(details?.textContent).toContain(brief.text);
+  expect(dialog.textContent).not.toContain(markdown);
+  expect(result.commands).toEqual([]);
+});
+
 test.each(['resolved', 'edited'])(
   'a %s comment on the final read clears the preview and cannot dispatch stale text',
   async (mode) => {

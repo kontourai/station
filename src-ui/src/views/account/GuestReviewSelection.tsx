@@ -166,7 +166,7 @@ export function GuestReviewSelection({
           {preview ? (
             <>
               <details>
-                <summary>Task brief and original answer</summary>
+                <summary>Task brief and selected answer</summary>
                 <strong>{brief.title}</strong>
                 {brief.description && <p>{brief.description}</p>}
                 <pre>{brief.text}</pre>
