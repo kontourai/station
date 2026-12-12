@@ -373,6 +373,7 @@ test('recovers and withdraws waiting work on return without restoring or replayi
   fireEvent.click(await button('Send to agent'));
   await button('Withdraw request');
   result.reopen();
+  expect(screen.queryByRole('button', { name: 'Ask agent' })).toBeNull();
   fireEvent.click(await button('Ask agent'));
   const withdraw = await button('Withdraw earlier request 1 for editor');
   expect(field()).toHaveProperty('value', '');

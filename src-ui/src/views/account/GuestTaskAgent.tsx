@@ -21,7 +21,13 @@ import {
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { Select } from '@kontourai/ui/react';
 import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Button } from '../../components/Button';
 import { MessageGlyph, SparkleGlyph } from '../../components/icons/Glyph';
 import { StatusChip } from '../../components/StatusChip';
@@ -57,7 +63,11 @@ export function GuestTaskAgent({
   ...entry
 }: Entry & { enabled: boolean; children: ReactNode }) {
   const { apiBase, principalId, shared } = entry;
+  // React Query can retain the previous mount until the next timer even with
+  // gcTime zero. Reopening must verify access before showing any cached offer.
+  const visit = useId();
   const id = JSON.stringify([
+    visit,
     apiBase,
     principalId,
     shared.project,

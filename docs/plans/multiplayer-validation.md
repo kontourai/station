@@ -207,6 +207,20 @@ connection, preview and roles. Browser approval used the host CLI.
 The test leaves unassisted human onboarding, restart during actual inference
 and work on an independent execution runner open.
 
+At `38ed9ad77b`, the three-computer run passed in 6.4 minutes without
+retries. The operator used **Project settings → Agents → Set up** to create
+Release editor. The test checked the saved audience and model, then both
+guests inspected the original answer and its revision. After demotion,
+the second guest retained discussion access. General room history no
+longer included “Support confirmed”. The earlier test checked only the
+answer panel and publication list and missed that exposure. A mounted
+test also checks both history readers for the original answer.
+
+This run still used the API for the preview, provider and role changes
+and the CLI for browser approval. The setup and guest controls ran in
+Chromium. A separate remount test caught a stale offer on immediate
+return. Queries now belong to one visit and recheck access on reopen.
+
 ## Run the local checks
 
 Use the [development setup](../guides/development.md) in a sibling worktree.
