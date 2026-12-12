@@ -2,6 +2,7 @@ import type { ProjectSharedTaskSummary } from '@kontourai/station-contracts/proj
 import {
   appendProjectTaskRoomHumanMessage,
   discoverProjectTaskRoom,
+  type ProjectTaskRoomDiscovery,
 } from '@kontourai/station-sdk/project-task-rooms';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -12,6 +13,18 @@ import { RoomComposer } from '../../components/room/RoomComposer';
 import { StatusChip } from '../../components/StatusChip';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { requireGuestAccount } from './guest-account-authority';
+
+function replyAccess(room: ProjectTaskRoomDiscovery) {
+  switch (room.kind) {
+    case 'opened':
+    case 'existing':
+      return room.capabilities.messageWrite ? 'allowed' : 'read-only';
+    case 'denied':
+      return 'read-only';
+    default:
+      return 'unavailable';
+  }
+}
 
 export function GuestTaskReply({
   apiBase,
@@ -99,11 +112,8 @@ export function GuestTaskReply({
     }
   }
   if (room.isPending) return <SkeletonBlock label="Checking reply access" />;
-  if (
-    room.isError ||
-    room.data.kind === 'unavailable' ||
-    room.data.kind === 'not-found'
-  )
+  const access = room.isError ? 'unavailable' : replyAccess(room.data);
+  if (access === 'unavailable')
     return (
       <ErrorState
         variant="compact"
@@ -115,10 +125,7 @@ export function GuestTaskReply({
         }
       />
     );
-  if (
-    (room.data.kind !== 'opened' && room.data.kind !== 'existing') ||
-    !room.data.capabilities.messageWrite
-  )
+  if (access === 'read-only')
     return (
       <ReadOnlyReply
         checking={room.isFetching}

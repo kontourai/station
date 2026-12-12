@@ -519,21 +519,27 @@ test.describe
         await expect(
           operator.getByText('Task sharing revoked.', { exact: true }),
         ).toBeVisible();
-        // The Chat stream can already have removed the Task and its refresh
-        // button. Reopen the original publication in the same browser.
+        const expectAccessLost = async () => {
+          await expect(
+            guest.getByText(
+              'Shared Project access changed. Projects refreshed.',
+            ),
+          ).toBeVisible({ timeout: 15_000 });
+          await expect(guest.getByText(messageMarker)).toHaveCount(0);
+          await expect(replyBox).toHaveCount(0);
+          await expect(
+            guest.getByRole('tab', { name: 'Brief', exact: true }),
+          ).toHaveCount(0);
+          await expect(
+            guest.getByRole('button', { name: 'Refresh', exact: true }),
+          ).toBeVisible();
+        };
+        // Check the live Chat before navigation can clear it, then verify
+        // the saved publication independently in the same browser.
+        await expectAccessLost();
         await guest.goto('about:blank');
         await guest.goto(bookmark);
-        await expect(
-          guest.getByText('Shared Project access changed. Projects refreshed.'),
-        ).toBeVisible();
-        await expect(guest.getByText(messageMarker)).toHaveCount(0);
-        await expect(replyBox).toHaveCount(0);
-        await expect(
-          guest.getByRole('tab', { name: 'Brief', exact: true }),
-        ).toHaveCount(0);
-        await expect(
-          guest.getByRole('button', { name: 'Refresh', exact: true }),
-        ).toBeVisible();
+        await expectAccessLost();
         expect(
           (
             await guestRead(
