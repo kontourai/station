@@ -1,9 +1,9 @@
 import { type ReactNode, useRef } from 'react';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { useSheetGesturesPreview } from '../../hooks/useSheetGesturesPreview';
 import { useSwipeActions } from '../../hooks/useSwipeActions';
 import { formatNotificationTime } from '../../utils/notifications';
 import { SNOOZE_ACTION_LABEL } from '../inbox-row/snooze-presets';
-import { useSheetGesturesPreview } from '../useResponsiveSheetGesture';
 import { type InboxMark, InboxMarkTile } from './inboxPresentation';
 import { NoticeAction } from './NoticeAction';
 import { RowMenu, type RowMenuItem } from './RowMenu';

@@ -19,7 +19,6 @@ import { ConversationConnectionProvider } from '../conversation/ConversationConn
 import { ErrorState, SkeletonList } from '../state';
 
 export {
-  agentScheduleRefreshKey,
   ephemeralAfterQueueDiscard,
   findPrecedingUserTurn,
   latestQueuedRetryNotice,

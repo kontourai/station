@@ -1,3 +1,5 @@
+import { mayAnswerServerLogRequest } from '../../security/coding-authority.js';
+import { grantedPairingScope } from '../../security/pairing-route-scopes.js';
 /**
  * Conversation Routes - conversation and message management
  */
@@ -735,6 +737,7 @@ export function createConversationRoutes(
    * (a narrow composition), that request is refused like an off preview.
    */
   sideChatsPreview?: FeaturePreviewSelector,
+  isRequestPrincipalCurrent?: (request: Request) => boolean,
 ) {
   const app = new Hono();
   const sessionSummaries =
@@ -2533,6 +2536,11 @@ export function createConversationRoutes(
         c.req.raw,
         slug,
         conversationId,
+        mayAnswerServerLogRequest(
+          c.req.raw,
+          isRequestPrincipalCurrent,
+          grantedPairingScope(c),
+        ),
       );
       if (!read)
         return c.json({ success: false, error: 'Conversation not found' }, 404);

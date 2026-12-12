@@ -441,7 +441,7 @@ export const scenarios = [
         },
         ...(skill ? { skills: [skillId] } : {}),
         tools: {
-          mcpServers: [serverId, 'station-control'],
+          mcpServers: [serverId],
           mcpMode: 'replace',
         },
       });

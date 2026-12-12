@@ -16,6 +16,7 @@ const ROUTES: NavigationView[] = [
   { type: 'personal-board', boardSlug: 'daily' },
   { type: 'home' },
   { type: 'agents' },
+  { type: 'standing-agents' },
   { type: 'agent-new' },
   { type: 'agent-edit', slug: 'a' },
   { type: 'guidance' },
@@ -140,12 +141,7 @@ describe('page-frame registry', () => {
   });
 
   it('gives every split-pane route the same frame shape', () => {
-    for (const type of [
-      'agents',
-      'connections-tools',
-      'apps',
-      'guidance',
-    ] as const) {
+    for (const type of ['standing-agents', 'apps', 'guidance'] as const) {
       const spec = resolvePageFrame({ type } as NavigationView);
       expect({ type, ...spec }).toMatchObject({
         width: 'full',
@@ -155,8 +151,13 @@ describe('page-frame registry', () => {
     }
   });
 
-  it('gives the Providers and Engines pages, a provider and a subscription a flow page, with no rail beside them', () => {
+  it('gives Agents, Tools, Providers and Engines their own flow pages', () => {
     for (const view of [
+      { type: 'agents' },
+      { type: 'agent-new' },
+      { type: 'agent-edit', slug: 'a' },
+      { type: 'connections-tools' },
+      { type: 'connections-tool-edit', id: 't' },
       { type: 'connections-models' },
       { type: 'connections-model-edit', id: 'p' },
       { type: 'connections-subscription', id: 'claude' },

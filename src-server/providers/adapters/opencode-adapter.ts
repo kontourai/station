@@ -14,6 +14,7 @@
  * Saved connections stay ACP connection records; this adapter runs the ones
  * {@link isOpenCodeConnection} recognises. It adopts no session.
  */
+
 import crypto from 'node:crypto';
 import { realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -28,6 +29,7 @@ import {
 import type { EngineCommandOutcome } from '@kontourai/station-contracts/engine-commands';
 import {
   ACP_APPROVAL_TAKEOVER_FAILED_CODE,
+  ENGINE_APPROVAL_DECISIONS,
   type EngineId,
   readApprovalMode,
   type SessionLiveContinuity,
@@ -65,10 +67,10 @@ import {
 } from '../../services/plugins/untrusted-content-policy.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { resolveHomeDir } from '../../utils/paths.js';
+import type { BuiltinProviderAdapterMetadata } from '../adapter-shape.js';
 import {
   ApprovalGovernanceRefusedError,
   AttachmentInputUnsupportedError,
-  type ProviderAdapterMetadata,
   type ProviderAdapterShape,
   type ProviderInterruptTurnResult,
   type ProviderNativeSessionIdentity,
@@ -322,7 +324,8 @@ async function defaultBinaryIdentity(binary: string): Promise<string> {
 
 export class OpenCodeAdapter implements ProviderAdapterShape {
   readonly provider: EngineId = 'opencode';
-  readonly metadata: ProviderAdapterMetadata = {
+  readonly metadata: BuiltinProviderAdapterMetadata = {
+    approvalDecisions: ENGINE_APPROVAL_DECISIONS.opencode,
     displayName: ENGINE_NAME,
     description:
       'OpenCode: OpenCode 2 over its own server (opencode serve) where verified, otherwise over ACP.',

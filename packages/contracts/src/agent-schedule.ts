@@ -101,7 +101,8 @@ export type AgentWakeUpRefusalCode =
 
 /** The job a proposal asks for: the scheduler's own create body, minus what a person must choose. */
 export interface AgentJobProposalJob {
-  readonly name: string;
+  readonly name?: string;
+  readonly displayName?: string;
   readonly schedule:
     | {
         readonly kind: 'cron';
@@ -143,6 +144,8 @@ export interface AgentJobProposal {
   /** Why the agent wants it, in its own words. */
   readonly rationale?: string;
   readonly state: AgentJobProposalState;
+  /** Station holds a claim for this approval and has not settled it yet. */
+  readonly approvalPending?: true;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -152,6 +155,7 @@ export interface ConversationScheduledJob {
   readonly proposalId: string;
   /** The scheduler job's name; the job itself is read from the scheduler. */
   readonly name: string;
+  readonly jobId?: string;
 }
 
 /** A usage-limit stop in this conversation waiting for its reset. */
@@ -169,6 +173,8 @@ export interface ConversationUsageLimitResume {
  */
 export interface ConversationAutomation {
   readonly name: string;
+  /** Present when the scheduler can also fence mutations to this job. */
+  readonly jobId?: string;
   readonly enabled: boolean;
   /** ISO time of the next run; absent when disabled or none is due. */
   readonly nextRun?: string;
@@ -240,6 +246,7 @@ export function jobMatchesProposal(
   job: AgentJobProposalJob,
   body: {
     readonly name?: unknown;
+    readonly displayName?: unknown;
     readonly schedule?: unknown;
     readonly prompt?: unknown;
     readonly agent?: unknown;
@@ -249,6 +256,7 @@ export function jobMatchesProposal(
 ): boolean {
   return (
     body.name === job.name &&
+    body.displayName === job.displayName &&
     body.prompt === job.prompt &&
     (body.agent ?? undefined) === (job.agent ?? undefined) &&
     (body.projectId ?? undefined) === (job.projectId ?? undefined) &&

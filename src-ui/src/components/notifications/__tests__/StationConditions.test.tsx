@@ -35,6 +35,16 @@ beforeEach(() => {
 });
 afterEach(() => bannerStore.reset());
 
+test('shows offline Station details and Manage Stations immediately', () => {
+  render(<StationDetailsHost />);
+  act(openStationDetails);
+  const details = screen.getByRole('dialog', { name: 'Station details' });
+  expect(within(details).getByText('https://station.test')).toBeTruthy();
+  expect(
+    within(details).getByRole('button', { name: 'Manage Stations' }),
+  ).toBeTruthy();
+});
+
 test('opens local Station facts only on request and closes the panel when selection changes', () => {
   const view = render(<StationDetailsHost />);
   expect(screen.queryByRole('dialog')).toBeNull();

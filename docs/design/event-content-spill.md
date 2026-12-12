@@ -498,6 +498,13 @@ serves the route, so a flag would name a state nothing computes.
 6. Toasts offer "Review" (open the card) and Deny, and inbox notifications offer Deny (opening one is the review), for a spilled
    request.
 
+The exact request inspector gets the current binding digest from Station.
+Approve once stays disabled until the inspector has loaded and displayed the
+matching request and tool arguments. On click the inspector checks the digest
+against its latest read, then sends the digest of the rendered content. If the
+request changes while the decision is in flight, the server refuses the old
+proof. Deny can be sent while the content loads.
+
 ### Server-side guarantee
 
 For a request with `spilledContent`, an `accept`, `acceptForSession` or

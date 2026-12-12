@@ -199,7 +199,17 @@ CREATE TABLE IF NOT EXISTS agent_job_proposals (
 CREATE INDEX IF NOT EXISTS agent_job_proposals_conversation
   ON agent_job_proposals (conversation_id, state);
 CREATE INDEX IF NOT EXISTS agent_job_proposals_created
-  ON agent_job_proposals (conversation_id, created_at)`;
+  ON agent_job_proposals (conversation_id, created_at);
+CREATE TABLE IF NOT EXISTS agent_job_proposal_claims (
+  proposal_id TEXT PRIMARY KEY,
+  person_id TEXT NOT NULL,
+  request_key TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS agent_job_proposal_results (
+  proposal_id TEXT PRIMARY KEY,
+  job_name TEXT NOT NULL,
+  job_id TEXT
+)`;
 
 /** Wake-up states a person or the agent can still act on. */
 const OPEN_WAKE_UP_STATES = "('needs_approval', 'pending')";
@@ -304,6 +314,7 @@ function proposalOf(row: Record<string, unknown>): AgentJobProposal & {
     state: (row.state === 'approving'
       ? 'open'
       : String(row.state)) as AgentJobProposalState,
+    ...(row.state === 'approving' ? { approvalPending: true as const } : {}),
     createdAt: iso(Number(row.created_at)),
     updatedAt: iso(Number(row.updated_at)),
   };
@@ -316,6 +327,7 @@ export function publicJobProposal(record: AgentJobProposal): AgentJobProposal {
     job: record.job,
     ...(record.rationale ? { rationale: record.rationale } : {}),
     state: record.state,
+    ...(record.approvalPending ? { approvalPending: true as const } : {}),
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
   };
@@ -584,13 +596,96 @@ export function createSqliteAgentScheduleStore(
       return (
         db
           .prepare(
-            "SELECT id, job_json FROM agent_job_proposals WHERE conversation_id = ? AND state = 'approved' ORDER BY updated_at DESC LIMIT ?",
+            `SELECT p.id, p.job_json, r.job_name, r.job_id
+             FROM agent_job_proposals p
+             LEFT JOIN agent_job_proposal_results r ON r.proposal_id = p.id
+            WHERE p.conversation_id = ? AND p.state = 'approved'
+            ORDER BY p.updated_at DESC LIMIT ?`,
           )
           .all(conversationId, limit) as Record<string, unknown>[]
-      ).map((row) => ({
-        proposalId: String(row.id),
-        name: (JSON.parse(String(row.job_json)) as AgentJobProposalJob).name,
-      }));
+      ).flatMap((row) => {
+        const name =
+          row.job_name ??
+          (JSON.parse(String(row.job_json)) as AgentJobProposalJob).name;
+        return typeof name === 'string'
+          ? [
+              {
+                proposalId: String(row.id),
+                name,
+                ...(typeof row.job_id === 'string'
+                  ? { jobId: row.job_id }
+                  : {}),
+              },
+            ]
+          : [];
+      });
+    },
+    jobProposalApproval(id: string) {
+      const row = db
+        .prepare(
+          'SELECT person_id, request_key FROM agent_job_proposal_claims WHERE proposal_id = ?',
+        )
+        .get(id) as { person_id: string; request_key: string } | undefined;
+      return row
+        ? { personId: row.person_id, key: row.request_key }
+        : undefined;
+    },
+    claimJobProposal(
+      id: string,
+      personId: string,
+      key: string,
+      now: number,
+    ): boolean {
+      return writeTransaction(db, 'claim_job_proposal', () => {
+        const updated = db
+          .prepare(
+            "UPDATE agent_job_proposals SET state = 'approving', settled_by = ?, updated_at = ? WHERE id = ? AND state = 'open'",
+          )
+          .run(personId, now, id) as { changes?: number | bigint };
+        if (Number(updated.changes ?? 0) !== 1) return false;
+        db.prepare(
+          'INSERT INTO agent_job_proposal_claims (proposal_id, person_id, request_key) VALUES (?, ?, ?)',
+        ).run(id, personId, key);
+        return true;
+      });
+    },
+    settleJobProposal(
+      id: string,
+      personId: string,
+      key: string,
+      result: { name: string; jobId?: string } | undefined,
+      now: number,
+    ) {
+      return writeTransaction(db, 'settle_job_proposal', () => {
+        const updated = db
+          .prepare(
+            `UPDATE agent_job_proposals SET state = ?, settled_by = ?, updated_at = ?
+            WHERE id = ? AND state = 'approving' AND EXISTS (
+              SELECT 1 FROM agent_job_proposal_claims
+               WHERE proposal_id = ? AND person_id = ? AND request_key = ?
+            )`,
+          )
+          .run(
+            result ? 'approved' : 'open',
+            result ? personId : null,
+            now,
+            id,
+            id,
+            personId,
+            key,
+          ) as { changes?: number | bigint };
+        if (Number(updated.changes ?? 0) !== 1) return false;
+        if (result) {
+          db.prepare(
+            'INSERT INTO agent_job_proposal_results (proposal_id, job_name, job_id) VALUES (?, ?, ?)',
+          ).run(id, result.name, result.jobId ?? null);
+        } else {
+          db.prepare(
+            'DELETE FROM agent_job_proposal_claims WHERE proposal_id = ?',
+          ).run(id);
+        }
+        return true;
+      });
     },
     /**
      * Move a proposal `from` one state `to` another; false when it is no
@@ -615,17 +710,17 @@ export function createSqliteAgentScheduleStore(
       return Number(result.changes ?? 0) === 1;
     },
     /**
-     * Startup: an Approve a restart cut short is open again. Only claims
-     * made before `claimedBefore` (this process's start): an Approve this
-     * process already claimed is still running. If its job was created,
-     * approving again is refused by the scheduler as a duplicate name.
+     * Startup only reopens legacy claims. A claim with a request key can
+     * recover the exact scheduler receipt even if creation already committed.
      * Returns how many were reopened.
      */
     reopenInterruptedApprovals(claimedBefore: number, now: number): number {
       const result = db
         .prepare(
           `UPDATE agent_job_proposals SET state = 'open', settled_by = NULL, updated_at = ?
-           WHERE state = 'approving' AND updated_at < ?`,
+           WHERE state = 'approving' AND updated_at < ? AND NOT EXISTS (
+             SELECT 1 FROM agent_job_proposal_claims WHERE proposal_id = agent_job_proposals.id
+           )`,
         )
         .run(now, claimedBefore) as { changes?: number | bigint };
       return Number(result.changes ?? 0);

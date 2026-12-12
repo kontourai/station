@@ -172,7 +172,7 @@ export function SecretBindingsSection() {
       >
         <summary className="editor__expandable-header">
           <span id="secret-bindings-heading" className="editor__section-title">
-            Advanced: Secret bindings
+            Secret bindings
           </span>
         </summary>
         <div className="editor__expandable-content">

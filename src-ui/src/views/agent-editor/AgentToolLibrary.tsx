@@ -134,8 +134,9 @@ export function AgentToolLibrary({
     )
     .filter(
       (source) =>
-        source.kind === 'integration' ||
-        (!source.installed && source.providesTools === true),
+        source.id !== 'station-control' &&
+        (source.kind === 'integration' ||
+          (!source.installed && source.providesTools === true)),
     );
   const catalogs = Object.fromEntries(
     sources.map((source) => [

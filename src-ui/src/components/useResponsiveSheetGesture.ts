@@ -3,14 +3,10 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
   useCallback,
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
-  useSyncExternalStore,
 } from 'react';
-import { developerFeatures } from '../hooks/developer-features';
-import { deviceSettingsStore } from '../lib/device-settings-store';
 import { motionTokenMs } from '../lib/reduced-motion';
 import { TAP_MOVE_THRESHOLD } from './chat-dock/dockSnap';
 import {
@@ -46,8 +42,8 @@ const HANDLE_WIDTH = 120;
 const EXPANDED_ATTRIBUTE = 'data-sheet-expanded';
 
 interface UseResponsiveSheetGestureOptions {
-  /** Preview on, phone width, open, dismissible, not an alertdialog. */
   enabled: boolean;
+  startFull?: boolean;
   overlayRef: RefObject<HTMLDivElement | null>;
   panelRef: RefObject<HTMLDivElement | null>;
   onDismiss: () => void;
@@ -105,23 +101,6 @@ function clearInlineGeometry(panel: HTMLElement) {
 }
 
 /**
- * Whether the Swipe actions device preview is on (swipe row actions; the
- * sheet handle itself is no longer behind it). Read from the store
- * directly rather than through `useDeveloperFeatures`: every dialog renders
- * this surface, and `DeviceSettingsContext` arms haptics when it loads, which
- * the surface has no business depending on.
- */
-export function useSheetGesturesPreview(): boolean {
-  return developerFeatures(
-    useSyncExternalStore(
-      deviceSettingsStore.subscribe,
-      deviceSettingsStore.getSnapshot,
-      deviceSettingsStore.getSnapshot,
-    ),
-  ).sheetGestures;
-}
-
-/**
  * Drag-to-expand and drag-to-dismiss for a `ResponsiveDialogSurface` sheet on
  * a phone.
  *
@@ -140,6 +119,7 @@ export function useSheetGesturesPreview(): boolean {
  */
 export function useResponsiveSheetGesture({
   enabled,
+  startFull,
   overlayRef,
   panelRef,
   onDismiss,
@@ -192,11 +172,13 @@ export function useResponsiveSheetGesture({
   // Track the panel's geometry while the gesture is offered.
   useLayoutEffect(() => {
     const panel = panelRef.current;
-    if (!enabled || !panel) {
-      setDocked(false);
-      return;
-    }
+    if (!enabled || !panel) return;
     syncHandle();
+    if (startFull) {
+      overlayRef.current?.setAttribute(EXPANDED_ATTRIBUTE, '');
+      overlayRef.current?.removeAttribute('data-sheet-start-full');
+      syncHandle();
+    }
     window.addEventListener('resize', syncHandle);
     window.visualViewport?.addEventListener('resize', syncHandle);
     const observer =
@@ -205,32 +187,18 @@ export function useResponsiveSheetGesture({
         : new ResizeObserver(syncHandle);
     observer?.observe(panel);
     if (overlayRef.current) observer?.observe(overlayRef.current);
+    const overlay = overlayRef.current;
     return () => {
+      cleanupRef.current?.();
+      clearSettleTimer();
+      overlay?.removeAttribute(EXPANDED_ATTRIBUTE);
+      if (overlay) publishFullHeight(overlay, null);
+      clearInlineGeometry(panel);
       window.removeEventListener('resize', syncHandle);
       window.visualViewport?.removeEventListener('resize', syncHandle);
       observer?.disconnect();
     };
-  }, [enabled, overlayRef, panelRef, syncHandle]);
-
-  // Withdrawing the gesture (closed, preview off, desktop width) returns the
-  // sheet to its own CSS geometry.
-  useEffect(() => {
-    if (enabled) return;
-    cleanupRef.current?.();
-    clearSettleTimer();
-    overlayRef.current?.removeAttribute(EXPANDED_ATTRIBUTE);
-    if (overlayRef.current) publishFullHeight(overlayRef.current, null);
-    const panel = panelRef.current;
-    if (panel) clearInlineGeometry(panel);
-  }, [clearSettleTimer, enabled, overlayRef, panelRef]);
-
-  useEffect(
-    () => () => {
-      cleanupRef.current?.();
-      clearSettleTimer();
-    },
-    [clearSettleTimer],
-  );
+  }, [clearSettleTimer, enabled, overlayRef, panelRef, startFull, syncHandle]);
 
   const settle = useCallback(
     (

@@ -15,13 +15,7 @@ import {
   approvalRetiredBy,
   isSubagentApprovalRequest,
 } from '@kontourai/station-shared/runtime-event-projection';
-import {
-  toolRequestAllGrantFromPayload,
-  toolRequestFromPayload,
-  toolRequestRuleGrantFromPayload,
-  toolRequestServerGrantFromPayload,
-  toolRequestSessionGrantFromPayload,
-} from '@kontourai/station-shared/tool-request-preview';
+import { toolRequestFromPayload } from '@kontourai/station-shared/tool-request-preview';
 import type { ChatMessage } from '../../types';
 
 /** One card for the pending-approvals strip: the transcript's own part shape. */
@@ -201,11 +195,8 @@ export function unansweredApprovalRequests(
       ...(request.spilledContent || hasRuntimeEventContentRefs(args)
         ? { approvalContentEvent: request }
         : {}),
-      approvalSessionGrant: toolRequestSessionGrantFromPayload(request.payload),
-      approvalServerGrant: toolRequestServerGrantFromPayload(request.payload),
-      approvalRuleGrant: toolRequestRuleGrantFromPayload(request.payload),
-      ...(toolRequestAllGrantFromPayload(request.payload)
-        ? { approvalAllGrant: true as const }
+      ...(request.allowedDecisions
+        ? { allowedDecisions: request.allowedDecisions }
         : {}),
     };
   });

@@ -1,0 +1,65 @@
+{
+  "revision": "aa57a2349814547740c358a4bc3b6859ee30f252",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the CLI entry and linked reference. This update narrows choices within commands already listed in the introduction.","inputs":["README.md","docs/reference/cli.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Checked the historical managed-chat record against the current event reader. The terminal keeps the one-call flag through the existing orchestration routing and acceptance boundary.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","packages/cli/src/commands/session-client.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the CLI operation and request-state owners. The command hint shares a formatter while the source event still owns scope.","inputs":["docs/architecture/abstraction-review.md","docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the delegation status and Tool Library boundaries. Task observation projects a single boolean from the already selected request and leaves the authority of the status reader in place.","inputs":["docs/architecture/module-map.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the one-call section against the new toast test. The toast consumes the same request marker as inline chat and the approval inbox and exposes only the current-call answer.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/hooks/orchestration/__tests__/approvalHandlers.test.ts"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked the linked CLI reference against the scope change. The edited command guidance applies to approval choices, outside the diagnostic collection flow.","inputs":["docs/design/cli-triage.md","docs/reference/cli.md"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"Reviewed the changed delegate caller and task observation against preparation and attempt tracking. The scope marker is attached on request observation, after the existing preparation and dispatch.","inputs":["docs/design/remote-execution-preparation.md","packages/cli/src/__tests__/delegate.test.ts","packages/cli/src/commands/delegate.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/station-peer-pairing.md","note":"Checked forwarded task status against peer targeting and caller authorization. The paired Station can carry one-call scope in its response. Pairing, credential routing, and authority are unchanged.","inputs":["docs/design/station-peer-pairing.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked request admission and task status against the added presentation field. Existing Task Room authority still selects the request and controls who can answer.","inputs":["docs/design/task-room-agent-requests.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the Keep them guidance against the terminal and app regressions. The visible choices now match the documented one-call scope.","inputs":["docs/guides/agent-configuration.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/agent-development.md","note":"Checked the SDK client entry and delegated observation. The marker is optional output for an already open request and does not change the input fields.","inputs":["docs/guides/agent-development.md","packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked engine connection and provider readiness steps against the delegation diff. The optional field is set on a tool approval after dispatch.","inputs":["docs/guides/connections.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked attempt identity and status receipt ownership. The marker is drawn from the current open request and is not used to resolve attempt identity.","inputs":["docs/guides/delegation-attempt-claims.md","packages/sdk/src/client/delegations.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the reviewed transfer and peer inputs against the delegation diff. The status projection adds a single request-scope boolean and changes no home-transfer input or credential.","inputs":["docs/guides/home-transfer-controller.md","packages/sdk/src/client/delegations.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the CLI and SDK integration references. Existing commands still accept the same argument shapes, and clients can honor one-call scope when the Station reports it.","inputs":["docs/guides/integrating-station.md","docs/reference/cli.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the existing peer and execution relationships against the changed status projection. The serving Station supplies the scope for its selected request.","inputs":["docs/guides/machine-relationships.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Checked runner ownership and protected bindings against the SDK and server changes. The change affects presentation of an already opened request and retains the selected runner.","inputs":["docs/guides/private-runner-partition.md","packages/sdk/src/client/delegations.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Checked the linked execution and delegation fields. Single-call scope is published on observation without changing a project's configured constraints or admission.","inputs":["docs/guides/product-law-authoring.md","packages/sdk/src/client/delegations.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Checked the SDK and server module references. Scope handling uses the existing task observation projection and CLI command owners.","inputs":["docs/guides/repository-layout.md","packages/sdk/src/client/delegations.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked delegated request decisions. A task whose approval is scoped to a single call can be shown without a session decision in the CLI.","inputs":["docs/guides/self-configuring-agent.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked delegated Task authority and remote request binding. The presentation field carries scope without adding any principal, answer eligibility or command authority.","inputs":["docs/guides/work-board-security.md","packages/sdk/src/client/delegations.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Checked package staging and preparation against the changed SDK output. The marker is only present during pending approval observation after dispatch.","inputs":["docs/guides/workspace-packages.md","packages/sdk/src/client/delegations.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the proof boundary. Terminal fixture requests, mounted app tests and the mocked Claude callback prove the scope paths covered in this round.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked delegated status and answer routes. Status can report an optional one-call marker for the current request. Command admission and status codes are unchanged.","inputs":["docs/reference/api.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Documented availability of the operate session key and per-request response hints. Scoped tests check TUI selection, streamed chat and confirmed JSON, delegated status and continuation.","inputs":["docs/reference/cli.md","packages/cli/src/__tests__/core-http.test.ts","packages/cli/src/__tests__/delegate.test.ts","packages/cli/src/commands/delegate.ts","packages/cli/src/commands/operate/derive.ts","packages/cli/src/commands/operate/render.ts","packages/cli/src/commands/operate/state.ts","packages/cli/src/commands/session-client.ts","packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the delegated status and CLI boundary. A scope marker copied from a canonical approval event describes the current call while preserving the request identity and command shape.","inputs":["docs/reference/contracts.md","packages/cli/src/commands/delegate.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Documented the optional singleCallApproval field on the delegated status projection. Server and terminal fixtures check that it reaches callers and narrows the hint.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the delegation example states and approvals against the changed observation projection. A one-call approval supplies one decision and does not add a standing grant.","inputs":["examples/self-configuring-agent/README.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Checked the terminal reference and real HTTP command tests. Existing commands keep their invocation shape and surface the choices supported by the selected request.","inputs":["packages/cli/README.md","docs/reference/cli.md","packages/cli/src/__tests__/core-http.test.ts","packages/cli/src/commands/session-client.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked SDK ownership guidance and the referenced API documentation. The optional output field travels through the existing client type and callers use the current subpath.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}
