@@ -187,44 +187,70 @@ conversation. So the chat surfaces withhold what would continue the Task's
 work in another conversation. That is another Agent, a context reset, an
 engine change, and the Task's Dispatch and board Start.
 
-A chat started by an automation rule is held: it cannot be copied, and
-another chat's Agent cannot read it, so its content stays in that
-conversation. This holds for every chat a rule started, whoever the rule
-admits. It is deliberately strict while the new item triggers are a preview;
-there is no way yet for the person to release a chat. Station decides it from
-the conversation's own record: its Session's Task binding and that Task's
-`createdBy`. If the Task is deleted, the rule's own record of the start keeps
-the chat held. Station refuses each copy itself, whatever the preview state
-and whatever the client:
+A chat started by an automation rule is held. The rule's runtime records
+the start on the Session when it reserves it, before the Agent starts; no
+route or client writes that record. The hold reads it through the
+conversation's lineage, so a later Session of the same conversation is held
+too, and through verified delegation, so a chat the held chat's Agent
+delegated to is held with it and counts as its own. A person who presses
+Start on a rule's Task starts an ordinary chat: nothing is recorded for it.
+It is deliberately strict while the new item triggers are a preview; there
+is no way yet for the person to release a chat.
 
-- The conversation fork route answers 403 `conversation_fork_automation_held`
-  once the caller's read of the source is confirmed. That covers edit and
-  resend and side chats.
-- Task shaping from the chat answers 403 `automation_chat_held`. So do adding
-  a reference to it to another Task, and minting a share link for it. A
-  reference to the rule's own Task is allowed.
-- A handoff to another Station answers the same, after the caller's read.
+A chat begun before this Station recorded rule starts has no record. For
+those only, Station asks the rule's own ledger whether the chat's Task and
+Session were its start. A ledger that cannot be read answers "not held", so
+a person's ordinary Task chat keeps working; only such an older rule chat
+loses its hold while the ledger is down. If Station cannot read its own
+records of the conversation at all, it answers "held": copies and other
+chats' Agents are refused, and a person still works in the chat. The hold
+reads no Task record, so deleting the Task does not lift it.
 
-**New chat from this message** and **Save to Project** are withheld only in
-the client. The first sends nothing that names the source conversation. The
-second creates a Task from what the person typed, then links it back to the
-chat, and that link is refused.
+What is held, whatever the preview state and whatever the client:
 
-Another conversation's Agent does not read a held chat. Each route that
-returns a conversation's content to a Station Control caller asks
-`heldFrom(target, caller)` once the caller's ordinary read is admitted. When
-the target is held and is not the caller's own conversation, it answers 403
-`automation_chat_held`. Searches leave the held chat's rows out. A row
-without a snippet would still tell the caller what the chat contains, because
-it matched. A caller-less Agent request cannot show the
-chat is its own, so it is refused too. A person in the app and Station's own
-server code are never refused.
+- Fork, side chat, and edit and resend answer 403
+  `conversation_fork_automation_held` once the caller's read of the source
+  is confirmed.
+- New Task from the chat (Task shaping), Add to Task (a reference to it on
+  any Task but the rule's own), a share link, and Continue on another
+  Station answer 403 `automation_chat_held`, after the caller's read.
+- Another chat's Agent cannot read its transcript, events, digest, turn
+  basis, Task basis or search hits, or send it work. Each of those routes
+  asks once the caller's ordinary read is admitted, so a caller who could
+  not read the chat gets the route's own answer. Searches leave the held
+  chat's rows out. An Agent request with no caller identity, and a request
+  a paired Station forwarded, cannot show the chat is their own, so they
+  are refused too.
+- Its own Agent cannot send work into, or start, a conversation other than
+  its own and its delegates, on this Station or another: those sends answer
+  403 `automation_chat_held`. A new chat it starts here is its delegate and
+  is held with it, and its delegates' results still reach it.
+
+What is not held:
+
+- Chat titles in lists. A title is taken from the first prompt, and the
+  chat's Agent can set it.
+- The session inventory: attachment names, tool names, output items and
+  child Session ids.
+- What the chat's own Agent writes to its own Task (summary, records,
+  thread replies), to Project memory and the library, and its
+  notifications.
+- The person's own export of the chat, and whole-home transfer.
+- **New chat from this message** and **Save to Project**, which are
+  withheld only in the app. The first sends nothing that names the source
+  conversation. The second creates a Task from what the person typed, then
+  links it back to the chat, and that link is refused.
+
+A person in the app and Station's own server code are never refused.
 
 `GET /api/orchestration/sessions/:threadId/automation-hold` returns
-`{ ruleStarted, held }` for a Session the caller can read. The chat menus,
-message actions and Details follow it. Only a Task's dispatched Session can
-be one a rule started. So the client asks only for a Session whose id has a
-Task's shape (`isTaskSessionIdShape`), or for the chat the Task view shows.
+`{ held }` for a Session the caller can read. The client asks for the
+Session on screen whatever its id, since a continuation or a delegate has
+an ordinary id. Where the chat's state shows (the dock's header and the
+Task view), a held chat carries the **Automation chat** chip with one
+reason, `AUTOMATION_CHAT_HELD_REASON`. The refused actions stay in their
+menus, disabled, with that reason.
+
 The Settings source row counts only the streams armed now, never the
 source-wide outcome.
 

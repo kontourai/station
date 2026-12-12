@@ -12,8 +12,11 @@ import type { AutomationChatHold } from '@kontourai/station-contracts/automation
  *
  * A held chat is not copied by fork, side chat, edit and resend, New Task,
  * Add to Task, share or Continue on another Station; another chat's Agent
- * does not read it or send it work; and its own Agent sends work only within
- * its own chat and delegates. Read from server facts only, never from a
+ * does not read its transcript, events, digest, turn or Task basis or search
+ * hits, or send it work; and its own Agent sends work only within its own
+ * chat and delegates. Its title in lists, the session inventory, and what its
+ * own Agent writes to its Task, Project memory, the library and
+ * notifications are not held. Read from server facts only, never from a
  * preview, so turning a preview off brings nothing back.
  */
 export interface AutomationChatHoldPorts {

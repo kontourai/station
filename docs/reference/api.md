@@ -1165,10 +1165,11 @@ refused. This is Station proposal acceptance, not a Builder Kit gate receipt. Se
 
 ### A chat an automation rule started
 
-A chat started by an automation rule is held: it cannot be copied, and
-another chat's Agent cannot read it. The rule's approval and budget apply to
-that one conversation, so its content stays in it. Station refuses these for
-a held chat, whatever the Feature Preview state:
+A chat started by an automation rule is held. So is a later Session of the
+same conversation, and a chat the held chat's Agent delegated to, which
+counts as its own. A person's Start of a rule's Task starts an ordinary
+chat. Station refuses these for a held chat, whatever the Feature Preview
+state:
 
 - `shapingSource` naming the chat, a Task reference to it on any Task but the
   rule's own, and a share link for one of its answers. Each answers 403
@@ -1179,9 +1180,9 @@ a held chat, whatever the Feature Preview state:
   answers the same 403 once the caller's read of the chat is confirmed. It
   sends nothing to the peer.
 - A Station Control caller from another conversation reading the chat or
-  sending it work. These answer 403 `automation_chat_held` with
-  `AUTOMATION_CHAT_HELD_READ_MESSAGE`, after the caller's ordinary read is
-  admitted:
+  sending it work, and a request a paired Station forwarded. These answer
+  403 `automation_chat_held` with `AUTOMATION_CHAT_HELD_READ_MESSAGE`, after
+  the caller's ordinary read is admitted:
   - `GET /api/conversations/:id/read`;
   - `GET /agents/:slug/conversations/:id/messages`;
   - `GET /api/orchestration/session-activity/:sessionId/digest`;
@@ -1190,22 +1191,35 @@ a held chat, whatever the Feature Preview state:
     `event-window`;
   - `GET /api/orchestration/sessions/:threadId/turns/:turnId/basis`;
   - `GET /api/orchestration/sessions/:threadId/turns/:turnId/assessment/target`;
+  - `GET /api/tasks/:taskId/basis`, `POST /api/tasks/:taskId/basis/app-read`
+    and the Task reference reads, when an answer, input or kept tool result
+    in them came from the chat;
   - `POST /api/orchestration/session-control/send`;
   - `POST /api/orchestration/chat` naming the chat's `conversationId`;
-  - `POST /api/orchestration/chat/:conversationId/continue`.
+  - `POST /api/orchestration/chat/:conversationId/continue`;
+  - `POST /api/orchestration/delegations/:taskId/continue` and
+    `POST /api/orchestration/delegations/:taskId/respond`.
 - In that caller's searches, `GET /api/conversations/work/search` and
   `POST /api/search` leave the chat's rows out, so no snippet of it is
   returned.
+- The held chat's own Agent sending work into, or starting, a conversation
+  other than its own and its delegates, here or on another Station, through
+  the same send routes. These answer 403 `automation_chat_held` with
+  `AUTOMATION_CHAT_HELD_SEND_MESSAGE`. A new chat it starts here is its
+  delegate and is held with it.
 
-The chat's own Agent, a person in the app and Station itself are not refused.
-A request from an Agent with no caller identity is refused, because it cannot
-show the chat is its own.
+The chat's own Agent, its delegates, a person in the app and Station itself
+are not refused. A request from an Agent with no caller identity is refused,
+because it cannot show the chat is its own.
+
+Not held: the chat's title in lists (taken from the first prompt, and the
+Agent can set it); the session inventory (attachment names, tool names,
+output items, child Session ids); what the chat's own Agent writes to its
+Task, Project memory, the library and notifications; the person's own export;
+and whole-home transfer.
 
 `GET /api/orchestration/sessions/:threadId/automation-hold` returns
-`{ ruleStarted, held }` for a Session the caller can read. Otherwise it
-returns 404.
-`ruleStarted` says an automation rule started the Session's Task; `held` says
-the copies above are refused. Both are true for every chat a rule started.
+`{ held }` for a Session the caller can read. Otherwise it returns 404.
 
 ## A Task's worktree
 

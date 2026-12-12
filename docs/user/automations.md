@@ -533,24 +533,33 @@ rule's approval and budget apply to that one conversation.
 - The Task's **Dispatch** button is disabled and says why. Its board card
   offers **Open Task** instead of **Start**.
 
-A chat started by an automation rule cannot be copied or read by another
-chat's Agent. These hold whether or not the preview is on:
+A chat started by an automation rule stays its own: its work isn't copied
+into another chat, Task or share link, and other chats' Agents can't read it.
+These hold whether or not the preview is on:
 
-- Fork, edit and resend, and side chat are not offered. Station refuses them
-  if asked directly.
-- **New Task from this**, **Add to Task** and **Share** are not offered.
-  Station refuses them if asked directly.
-- **New chat from this message** and **Save to Project** are not offered.
-  Station refuses to link another Task back to the chat.
-- Another chat's Agent can't read the chat, find its messages in a search, or
-  send it work. The chat's own Agent still reads it.
-- The chat can't be handed off to another Station.
+- Fork, edit and resend, side chat, **New Task from this**, **Add to Task**
+  and **Save to Project** show as unavailable, with the reason. **Share**
+  and **New chat from this message** are not offered. Station refuses each
+  of them if asked directly.
+- Another chat's Agent can't read the chat, its basis or its digest, find
+  its messages in a search, or send it work.
+- The chat's own Agent can't send work into another chat, except chats it
+  started itself. Those chats are held with it.
+- The chat can't be continued on another Station.
 
-You can still open, read and keep working in the chat yourself. The chat
-shows **Automation chat** in its Details and on its approval prompts,
-including the phone's approval sheet. The same note shows where one of its
-approvals is answered away from the chat: the inbox row, the attention card,
-the notification list and the request details.
+You can still open, read and keep working in the chat yourself. It stays
+held when it continues in a new session. A chat you start yourself from the
+rule's Task is an ordinary chat.
+
+Some things are not held: the chat's title in lists, the names of its
+attachments and tools in the chat's inventory, what its Agent writes to its
+Task, Project memory, the library and notifications, your own export of the
+chat, and a whole-home transfer.
+
+The chat shows **Automation chat** in its header, its Details and on its
+approval prompts, including the phone's approval sheet. The same note shows
+where one of its approvals is answered away from the chat: the inbox row,
+the attention card, the notification list and the request details.
 
 This applies to every chat an automation rule started, whoever the rule lets
 start it.
