@@ -4,7 +4,7 @@ import type {
   KnowledgeStoreRoot,
 } from '@kontourai/station-contracts/knowledge-store';
 
-function current(record: KitRecord) {
+export function isCurrentKnowledgeRecord(record: KitRecord) {
   if (record.status === 'retired') return false;
   const expiry =
     record.expires_at !== undefined
@@ -16,7 +16,7 @@ function current(record: KitRecord) {
 }
 
 function match(record: KitRecord, phrase: string, terms: string[]) {
-  if (!current(record)) return;
+  if (!isCurrentKnowledgeRecord(record)) return;
   const title = record.title.toLowerCase();
   const body = record.body.toLowerCase();
   const exact = [record.id, ...(record.aliases ?? [])].some(

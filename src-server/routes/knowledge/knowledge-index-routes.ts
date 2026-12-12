@@ -32,7 +32,10 @@ import {
   SESSION_BACKED_BUILD_FORBIDDEN_ERROR,
 } from '../../knowledge-store/session-backed-roots.js';
 import { chunkKnowledgeText } from '../../services/knowledge/knowledge-storage.js';
-import { localRecall } from '../../services/knowledge/local-recall.js';
+import {
+  isCurrentKnowledgeRecord,
+  localRecall,
+} from '../../services/knowledge/local-recall.js';
 import { errorMessage } from '../schemas/schemas.js';
 import { projectKnowledgePersistenceError } from './knowledge-persistence-errors.js';
 import { MEMORY_PREVIEW_DISABLED } from './memory-routes.js';
@@ -111,6 +114,7 @@ function isPlausibleRootId(value: unknown): value is string {
 
 interface SearchIndexBody {
   localRegistrationId?: unknown;
+  indexedRegistrationId?: unknown;
   query?: unknown;
   topK?: unknown;
   rootIds?: unknown;
@@ -413,7 +417,12 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
         return c.json(MEMORY_PREVIEW_DISABLED, 404);
       const scoped = deps.scopedRecallEnabled?.() === true;
       const local = body.localRegistrationId !== undefined;
-      if (local && !scoped)
+      const indexed = body.indexedRegistrationId !== undefined;
+      const pinned = local || indexed;
+      const registrationId = local
+        ? body.localRegistrationId
+        : body.indexedRegistrationId;
+      if (pinned && !scoped)
         return c.json(
           {
             success: false,
@@ -427,10 +436,11 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
           404,
         );
       if (
-        local &&
-        (rootIds?.length !== 1 ||
-          typeof body.localRegistrationId !== 'string' ||
-          !body.localRegistrationId)
+        pinned &&
+        ((local && indexed) ||
+          rootIds?.length !== 1 ||
+          typeof registrationId !== 'string' ||
+          !registrationId.trim())
       )
         return c.json(
           { success: false, error: 'Choose one registered source.' },
@@ -474,6 +484,29 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
             visibleRoots.set(root.id, root);
         }
         rootIds = [...visibleRoots.keys()];
+        const roots = [...visibleRoots.values()];
+        if (
+          pinned &&
+          (roots.length !== 1 ||
+            roots[0].registrationId !== registrationId ||
+            roots[0].readPolicy ||
+            roots[0].adapterId === 'conversation-store')
+        )
+          return c.json(
+            {
+              success: false,
+              error: 'Source changed or unavailable. Refresh your sources.',
+            },
+            409,
+          );
+        if (indexed && !embedder)
+          return c.json(
+            {
+              success: false,
+              error: 'Choose a search model to use the index.',
+            },
+            503,
+          );
         if (!embedder) {
           if (filter && Object.keys(filter).length > 0)
             return c.json(
@@ -490,19 +523,6 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
                 error: 'Use at most 1,024 characters for local search.',
               },
               400,
-            );
-          const roots = [...visibleRoots.values()];
-          if (
-            local &&
-            (roots.length !== 1 ||
-              roots[0].registrationId !== body.localRegistrationId)
-          )
-            return c.json(
-              {
-                success: false,
-                error: 'Source changed or unavailable. Refresh your sources.',
-              },
-              409,
             );
           const result = await localRecall(
             deps.store,
@@ -539,12 +559,31 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
       }
       if (!embedder)
         return c.json({ success: false, error: NO_EMBEDDER_ERROR }, 400);
+      const generations = await deps.indexProvider.generations?.(rootIds);
+      if (indexed && generations?.length === 0) {
+        const response = c.json({
+          success: true,
+          data: [],
+          index: {
+            mode: 'indexed',
+            emptyIndex: true,
+            staleRoots: [],
+            staleRecords: 0,
+            scanLimitReached: false,
+          },
+        });
+        return deps.guardReadResponse
+          ? deps.guardReadResponse(
+              c.req.raw,
+              [...visibleRoots.values()],
+              response,
+            )
+          : response;
+      }
       const [vector] = await embedder.embed([body.query]);
       const embeddingIdentity = knowledgeEmbeddingIdentity(embedder);
       const staleRoots: KnowledgeSearchIndexReport['staleRoots'] = [];
-      for (const generation of (await deps.indexProvider.generations?.(
-        rootIds,
-      )) ?? []) {
+      for (const generation of generations ?? []) {
         if (generation.embeddingIdentity === embeddingIdentity) continue;
         if (staleRoots.some((stale) => stale.rootId === generation.rootId)) {
           continue;
@@ -609,6 +648,7 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
           }
           if (!current) continue; // K3's "never treat a hit as the record" rule — module doc.
           const { record } = current;
+          if (scoped && !isCurrentKnowledgeRecord(record)) continue;
           // The excerpt is current only while the record still produces it.
           if (!current.chunks.has(hit.text)) {
             staleRecordKeys.add(recordKey);
@@ -637,7 +677,16 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
         staleRecords: staleRecordKeys.size,
         scanLimitReached,
       };
-      const response = c.json({ success: true, data: results, index });
+      if (scoped && !deps.scopedRecallEnabled?.())
+        return c.json(
+          { success: false, error: 'Scoped recall is no longer available.' },
+          409,
+        );
+      const response = c.json({
+        success: true,
+        data: results,
+        index: indexed ? { ...index, mode: 'indexed' } : index,
+      });
       return deps.guardReadResponse
         ? deps.guardReadResponse(
             c.req.raw,

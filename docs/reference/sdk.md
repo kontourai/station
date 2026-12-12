@@ -5675,6 +5675,11 @@ unknown options and use an embedding connection. A direct response reports
 Display partial coverage separately from an empty result. Scores are local
 ranking weights and cannot be compared with vector distances.
 
+For indexed search, use `indexedRegistrationId` in place of
+`localRegistrationId` with one root. Verify `index.mode === 'indexed'`.
+Show `index.emptyIndex`, stale roots or stale records separately from
+a search with no matches. This option never falls back to direct search.
+
 On a host supporting Scoped recall, pass the selected root’s registration ID
 as `expectedRegistrationId` to `createKnowledgeRecord`. A changed registration
 returns HTTP 409. Reload the sources and ask the user to select a destination

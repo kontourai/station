@@ -4,13 +4,17 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { KnowledgeSourceSearch } from '../components/KnowledgeSourceSearch';
+import { KnowledgeSearchPanel } from '../views/KnowledgeSearchPanel';
 
 const state = vi.hoisted(() => ({
   authorityKey: 'owner',
   enabled: true,
   search: vi.fn(),
   save: vi.fn(),
+  roots: vi.fn(),
+  copy: vi.fn(),
 }));
+vi.mock('../lib/clipboard', () => ({ copyToClipboard: state.copy }));
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
     apiBase: 'http://station.test',
@@ -18,6 +22,7 @@ vi.mock('../contexts/ApiBaseContext', () => ({
   }),
 }));
 vi.mock('@kontourai/station-sdk', () => ({
+  useKnowledgeRootsQuery: state.roots,
   useFeaturePreviewsQuery: () => ({
     data: [{ id: 'scoped-recall', enabled: state.enabled }],
   }),
@@ -130,4 +135,111 @@ test('search clears evidence on a changed query, source, or authority and never 
   state.enabled = false;
   update();
   expect(screen.queryByRole('searchbox')).toBeNull();
+});
+
+test('the source picker pins the selected registration, clears evidence on removal and copies a resolvable citation', async () => {
+  const authority = { apiBase: 'http://station.test', authorityKey: 'owner' };
+  const project = {
+    ...root,
+    id: 'root:release',
+    registrationId: 'second',
+    scope: { kind: 'project', projectSlug: 'atlas' },
+    displayName: 'Release',
+  };
+  state.roots.mockReturnValue({
+    data: [
+      root,
+      project,
+      {
+        ...root,
+        readPolicy: { kind: 'author-private' },
+        displayName: 'Private',
+      },
+      { ...root, adapterId: 'conversation-store', displayName: 'Chats' },
+    ],
+  });
+  const client = new QueryClient();
+  const panel = () => (
+    <QueryClientProvider client={client}>
+      <KnowledgeSearchPanel indexReady authority={authority} />
+    </QueryClientProvider>
+  );
+  const view = render(panel());
+  expect(state.roots).toHaveBeenCalledWith(
+    expect.objectContaining({
+      requestScope: authority,
+      requireRequestScope: true,
+      keepPreviousData: false,
+    }),
+  );
+  expect(
+    screen.getAllByRole('option').map((option) => option.textContent),
+  ).toEqual(['Personal', 'atlas · Release', 'Text', 'Agent index']);
+  const source = screen.getByLabelText('Knowledge source');
+  fireEvent.change(source, {
+    target: {
+      value: screen
+        .getByRole('option', { name: 'atlas · Release' })
+        .getAttribute('value'),
+    },
+  });
+  fireEvent.change(screen.getByLabelText('Search method'), {
+    target: { value: 'indexed' },
+  });
+  const search = screen.getByRole('searchbox');
+  state.search
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce({
+      index: { mode: 'indexed', staleRecords: 1 },
+      results: [{ ...hit, rootId: project.id }],
+    });
+  fireEvent.change(search, { target: { value: 'original' } });
+  fireEvent.keyDown(search, { key: 'Enter' });
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+  expect(await screen.findByText(/Index out of date/)).toBeTruthy();
+  expect(state.search).toHaveBeenLastCalledWith(
+    authority.apiBase,
+    {
+      rootIds: [project.id],
+      indexedRegistrationId: 'second',
+      query: 'original',
+      topK: 5,
+    },
+    { requestScope: authority },
+  );
+  expect(screen.getByText('Original').tagName).toBe('MARK');
+  fireEvent.click(screen.getByText(hit.title));
+  state.copy.mockResolvedValueOnce(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Copy citation' }));
+  await screen.findByText('Copied');
+  expect(state.copy).toHaveBeenCalledWith('Saved title [root:release / item1]');
+  state.roots.mockReturnValue({
+    data: [root, { ...project, registrationId: 'replacement' }],
+  });
+  view.rerender(panel());
+  expect(screen.queryByText(hit.title)).toBeNull();
+  expect(screen.queryByRole('searchbox')).toBeNull();
+  expect(screen.getByText(/Source changed/)).toBeTruthy();
+  expect(state.search).toHaveBeenCalledTimes(2);
+});
+
+test('never presents a partial scan or an unverified source as a clean miss', async () => {
+  state.search
+    .mockResolvedValueOnce({
+      index: { mode: 'local', scanLimitReached: true },
+      results: [],
+    })
+    .mockResolvedValueOnce({
+      index: { mode: 'local' },
+      results: [{ ...hit, rootId: 'other' }],
+    });
+  mount();
+  const input = screen.getByRole('searchbox');
+  fireEvent.change(input, { target: { value: 'original' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  await screen.findByText(/Partial results/);
+  expect(screen.queryByText('No matching records')).toBeNull();
+  fireEvent.keyDown(input, { key: 'Enter' });
+  await screen.findByText('Couldn’t search this source');
+  expect(screen.queryByText(hit.title)).toBeNull();
 });

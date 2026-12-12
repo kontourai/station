@@ -83,8 +83,10 @@ partial results in both themes at 390px and 1440px, plus narrow desktop panes.
 
 | Evidence | What it can establish |
 | --- | --- |
-| [Onboarding smoke](../../tests/knowledge-onboarding-smoke.spec.ts) | Browser and isolated host, personal Markdown copy, direct record lookup, empty result and preview toggle. Vault connection alone leaves ordinary Markdown recall unverified. |
+| [Onboarding smoke](../../tests/knowledge-onboarding-smoke.spec.ts) | Browser and isolated host, personal Markdown copy, direct record lookup, source picker, citation IDs, empty result and preview toggle. Vault connection alone leaves ordinary Markdown recall unverified. |
 | [Mounted routes](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts) | Caller and Project checks through the local server. Native MCP search before and after publishing a Task decision. No model reasoning. |
+| [Source and inspector browser](../../src-ui/src/__tests__/memory-sources.browser.test.tsx) | Production picker, search and Standing Agent note controls with fixture data, hit testing and keyboard focus in both themes. |
+| [Index route](../../src-server/routes/knowledge/__tests__/knowledge-index.routes.test.ts) | Pinned and ordinary search over the same SQLite index with a deterministic embedding fixture. |
 | [Project settings browser](../../src-ui/src/__tests__/project-coordination-settings.browser.test.tsx) | Production controls, routed API fixtures, draft protection and layout. |
 | [Project dispatch](../../src-server/services/projects/__tests__/project-session-context-seam.test.ts) | Text delivered to adapter boundaries. |
 | [Task learning](../../src-server/services/projects/__tests__/task-learning-promotion.test.ts) | Candidate selection, store identity and reviewed publication. [Mounted Task routes](../../src-server/runtime/routes/__tests__/runtime-routes-task-learning.test.ts) exercise completion and indexed search. |

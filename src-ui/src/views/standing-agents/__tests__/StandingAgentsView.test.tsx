@@ -136,6 +136,18 @@ test('reviews an intent-first proposal before creating an agent and shows its in
   expect(
     screen.getByText('Start the home chat to manage channels.'),
   ).toBeTruthy();
+  const add = screen.getByRole('button', { name: 'Add note' });
+  fireEvent.click(add);
+  const first = screen.getByLabelText('Memory note 1');
+  expect(document.activeElement).toBe(first);
+  fireEvent.change(first, { target: { value: 'Check staging' } });
+  fireEvent.click(add);
+  expect(document.activeElement).toBe(screen.getByLabelText('Memory note 2'));
+  fireEvent.click(screen.getByRole('button', { name: 'Remove memory note 2' }));
+  expect(document.activeElement).toBe(first);
+  expect(screen.getByDisplayValue('Check staging')).toBe(first);
+  fireEvent.click(screen.getByRole('button', { name: 'Remove memory note 1' }));
+  expect(document.activeElement).toBe(add);
   expect(writes).toEqual([
     {
       name: 'Morning brief',

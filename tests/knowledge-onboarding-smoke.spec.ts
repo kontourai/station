@@ -193,6 +193,20 @@ test.describe
         await expect(
           section.getByText(record.body, { exact: true }),
         ).toHaveCount(0);
+        await page.goto('/customize/knowledge');
+        const panel = page.getByRole('region', { name: 'Search sources' });
+        await expect(panel.getByLabel('Knowledge source')).toContainText(
+          /Personal/i,
+        );
+        const lookup = panel.getByRole('searchbox');
+        await lookup.fill('atlas-1187');
+        await lookup.press('Enter');
+        await expect(panel.locator('mark')).toHaveText('ATLAS-1187');
+        await panel.getByText('Deployment checklist', { exact: true }).click();
+        await expect(panel.getByText(record.id, { exact: true })).toBeVisible();
+        await expect(
+          panel.getByText(personalRoot.id, { exact: true }),
+        ).toBeVisible();
       } finally {
         expect(
           (
@@ -203,6 +217,13 @@ test.describe
         ).toBe(true);
       }
       await page.reload();
+      await expect(
+        page.getByRole('heading', { name: /Agents can search your files/ }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('region', { name: 'Search sources' }),
+      ).toHaveCount(0);
+      await page.goto('/settings?view=knowledge');
       await expect(
         section.locator('.knowledge-store-section__card'),
       ).toBeVisible();

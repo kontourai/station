@@ -2,37 +2,47 @@ import type { KnowledgeStoreRoot } from '@kontourai/station-contracts/knowledge-
 import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import {
   type ApiRequestScope,
+  type KnowledgeSearchResult,
   searchKnowledgeIndexWithReport,
 } from '@kontourai/station-sdk/client';
 import { knowledgeRootIncarnationKey } from '@kontourai/station-shared/knowledge-root-identity';
+import { Select } from '@kontourai/ui/react';
 import { useMutation } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
+import { copyToClipboard } from '../lib/clipboard';
 import { userFacingErrorMessage } from '../utils/errorText';
 import { Button } from './Button';
-import { SearchGlyph } from './icons/Glyph';
+import { CopyGlyph, SearchGlyph } from './icons/Glyph';
 import { PersonalRecordEditor } from './PersonalRecordEditor';
 import { Empty, ErrorState } from './state';
 import './KnowledgeSourceSearch.css';
 
-export function KnowledgeSourceSearch({ root }: { root: KnowledgeStoreRoot }) {
+export function canSearchText(root: KnowledgeStoreRoot) {
+  return (
+    !root.readPolicy &&
+    ['kit-default-store', 'kit-obsidian-store'].includes(root.adapterId)
+  );
+}
+
+export function useScopedRecallAuthority() {
   const authority = useHostRequestAuthorityScope();
   const previews = useFeaturePreviewsQuery(
     authority?.apiBase,
     { enabled: !!authority, keepPreviousData: false },
     authority ?? undefined,
   );
-  if (
-    !authority ||
-    !root.registrationId ||
-    root.readPolicy ||
-    !['kit-default-store', 'kit-obsidian-store'].includes(root.adapterId) ||
-    previews.isError ||
-    !previews.data?.some(
+  return !previews.isError &&
+    previews.data?.some(
       (preview) => preview.id === 'scoped-recall' && preview.enabled,
     )
-  )
-    return null;
+    ? authority
+    : null;
+}
+
+export function KnowledgeSourceSearch({ root }: { root: KnowledgeStoreRoot }) {
+  const authority = useScopedRecallAuthority();
+  if (!authority || !root.registrationId || !canSearchText(root)) return null;
   return (
     <SourceSearch
       key={JSON.stringify([
@@ -50,17 +60,22 @@ export function KnowledgeSourceSearch({ root }: { root: KnowledgeStoreRoot }) {
   );
 }
 
-function SourceSearch({
+export function SourceSearch({
+  mode: initialMode = 'local',
+  allowIndex = false,
   canAddNote,
   rootId,
   registrationId,
   authority,
 }: {
+  mode?: 'local' | 'indexed';
+  allowIndex?: boolean;
   canAddNote: boolean;
   rootId: string;
   registrationId: string;
   authority: ApiRequestScope;
 }) {
+  const [mode, setMode] = useState(initialMode);
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState('');
   const searchInput = useRef<HTMLInputElement>(null);
@@ -74,22 +89,31 @@ function SourceSearch({
         {
           query: text,
           rootIds: [rootId],
-          localRegistrationId: registrationId,
+          ...(mode === 'local'
+            ? { localRegistrationId: registrationId }
+            : { indexedRegistrationId: registrationId }),
           topK: 5,
         },
         { requestScope: authority },
       );
       if (
-        result.index?.mode !== 'local' ||
+        result.index?.mode !== mode ||
         result.index.skippedRoots?.length ||
         result.results.some((hit) => hit.rootId !== rootId)
       )
-        throw new Error('Local search is unavailable for this source.');
+        throw new Error('Search is unavailable for this source.');
       return result;
     },
   });
   const text = query.trim();
   const result = search.data;
+  const incomplete = result?.index?.emptyIndex
+    ? 'Nothing indexed yet.'
+    : result?.index?.staleRoots?.length || result?.index?.staleRecords
+      ? 'Index out of date. Rebuild to include changed records.'
+      : result?.index?.scanLimitReached
+        ? 'Partial results. Search reached its record limit.'
+        : null;
   const submit = () => {
     if (text && !search.isPending) search.mutate(text);
   };
@@ -113,13 +137,28 @@ function SourceSearch({
       ) : (
         <>
           <search aria-label="Search this source" className="page__search-row">
+            {allowIndex && (
+              <Select
+                aria-label="Search method"
+                value={mode}
+                onChange={(event) => {
+                  search.reset();
+                  setMode(
+                    event.target.value === 'indexed' ? 'indexed' : 'local',
+                  );
+                }}
+              >
+                <option value="local">Text</option>
+                <option value="indexed">Agent index</option>
+              </Select>
+            )}
             <input
               ref={searchInput}
               type="search"
               className="editor-input"
               value={query}
               aria-label="Search this source"
-              placeholder="Search records"
+              placeholder={allowIndex ? 'Search' : 'Search records'}
               maxLength={1024}
               onChange={(event) => {
                 setSaved('');
@@ -161,31 +200,80 @@ function SourceSearch({
           {result && (
             <>
               <p role="status">
-                {result.index?.scanLimitReached
-                  ? 'Partial results. Search reached its record limit.'
-                  : result.results.length === 5
+                {incomplete ??
+                  (result.results.length === 5
                     ? 'Top 5 matches'
                     : result.results.length === 1
                       ? '1 match'
-                      : `${result.results.length} matches`}
+                      : `${result.results.length} matches`)}
               </p>
-              {!result.results.length && (
+              {!incomplete && !result.results.length && (
                 <Empty
                   label="No matching records"
                   description="Try a shorter phrase or check another source."
                 />
               )}
-              {result.results.map((hit) => (
-                <details key={hit.recordId}>
-                  <summary>{hit.title}</summary>
-                  <p>{hit.excerpt}</p>
-                  <code>{hit.recordId}</code>
-                </details>
+              {result.results.map((hit, index) => (
+                <SearchHit
+                  key={JSON.stringify([hit.recordId, index])}
+                  hit={hit}
+                  text={text}
+                />
               ))}
             </>
           )}
         </>
       )}
     </div>
+  );
+}
+
+function SearchHit({
+  hit,
+  text,
+}: {
+  hit: KnowledgeSearchResult;
+  text: string;
+}) {
+  const [copied, setCopied] = useState<boolean>();
+  const start = hit.excerpt.toLowerCase().indexOf(text.toLowerCase());
+  return (
+    <details>
+      <summary>
+        <strong>{hit.title}</strong>
+        <p>
+          {start === -1 ? (
+            hit.excerpt
+          ) : (
+            <>
+              {hit.excerpt.slice(0, start)}
+              <mark>{hit.excerpt.slice(start, start + text.length)}</mark>
+              {hit.excerpt.slice(start + text.length)}
+            </>
+          )}
+        </p>
+      </summary>
+      <div className="page__search-row">
+        <code>{hit.rootId}</code>
+        <span aria-hidden="true">/</span>
+        <code>{hit.recordId}</code>
+        <Button
+          variant="ghost"
+          onClick={async () =>
+            setCopied(
+              await copyToClipboard(
+                `${hit.title} [${hit.rootId} / ${hit.recordId}]`,
+              ),
+            )
+          }
+        >
+          <CopyGlyph />
+          Copy citation
+        </Button>
+        {copied !== undefined && (
+          <span role="status">{copied ? 'Copied' : 'Couldn’t copy'}</span>
+        )}
+      </div>
+    </details>
   );
 }

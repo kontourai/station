@@ -178,6 +178,29 @@
   padding: 1.25rem;
 }
 
+/* Inspectors already provide a frame and gutters. Keep the shared header
+   and its action wrapping without drawing a second card inside the pane. */
+.page-section--embedded {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+.page-section--embedded > .page-section__header,
+.page-section--embedded > .page-section__body {
+  padding: 0;
+  border: 0;
+}
+.page-section--embedded > .page-section__body:not(:empty) {
+  padding-block-start: var(--k-space-3);
+}
+.page-section--embedded .page-row__content {
+  flex: 1;
+}
+.page-section--embedded .page-row__content > .editor-textarea {
+  margin-block-start: var(--k-space-2);
+}
+
 .page-section-group {
   padding-block-start: var(--k-space-5);
 }

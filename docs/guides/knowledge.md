@@ -54,11 +54,21 @@ own these paths.
 ## Scoped recall preview
 
 Turn on **Scoped recall** in Settings → Advanced → Feature previews.
-Open **Your knowledge** or expand a Project knowledge store. **Search this
-source** reads that registered file store directly. Try a distinctive phrase
-from a saved record. Expand a result for its excerpt and record ID. Reconnecting
-the same location creates a new registration. Refresh the source before searching
-again. Older stores without registration IDs have no direct search box.
+In **Customize → Knowledge**, choose a personal or Project store under
+**Search sources**. Try a distinctive phrase from a record. **Text** reads
+current file records directly. With a search model, **Agent index** sends
+the query to that model and searches the same index used by the CLI and
+Knowledge tools. The results reflect your access. A particular agent can
+have narrower access.
+
+Expand a match to see its source and record IDs or **Copy citation**. An
+empty or outdated index can miss records. Try **Text** on a file store or
+run `./station knowledge reindex --root <id>`. After reconnecting a source,
+choose **Refresh** and select it again. The picker excludes conversations,
+author-private roots and older stores without registration IDs.
+
+You can also search a file store directly from **Your knowledge** or an
+expanded Project knowledge store.
 
 In a default personal file store, choose **Add note** to type a note or
 select a Markdown or text file up to 64 KiB. Review and edit the copy before

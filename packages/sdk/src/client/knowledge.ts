@@ -562,6 +562,8 @@ export interface SearchKnowledgeIndexOptions {
   /** Direct search pinned to the one registered file source named in rootIds.
    * Send only to a host offering the enabled Scoped recall preview. */
   localRegistrationId?: string;
+  /** Search the agent index for one current registration. Never fall back to text. */
+  indexedRegistrationId?: string;
   query: string;
   topK?: number;
   rootIds?: string[];
@@ -584,7 +586,9 @@ export interface KnowledgeSearchResult {
  * embedding connection (#2727, #2728). Only roots the caller may read appear. */
 export interface KnowledgeSearchIndexReport {
   /** Direct Kit record search when Scoped recall is on without an embedder. */
-  mode?: 'local';
+  mode?: 'local' | 'indexed';
+  /** No chunks exist for the selected registration in the index. */
+  emptyIndex?: boolean;
   /** Accessible roots that direct search cannot inspect. */
   skippedRoots?: string[];
   /** Roots indexed by another, or an unknown, embedding generation. Their

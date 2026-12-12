@@ -894,8 +894,12 @@ keep management controls unavailable until a successful refresh.
 
 With [Scoped recall](../guides/knowledge.md#scoped-recall-preview) enabled,
 `POST /api/knowledge/index/search` accepts `query`, one ID in `rootIds` and
-that root’s `localRegistrationId` to read current file records directly.
-A changed or inaccessible selection returns 409. Without an embedding
+either `localRegistrationId` for direct file search or `indexedRegistrationId`
+for the agent index. Supply the root’s current registration ID. A changed
+or inaccessible selection returns 409 before the query is embedded. Setting
+both options returns 400. Pinned indexed search requires an embedding
+connection (503 if unavailable). It reports `index.mode` as `indexed` and
+sets `index.emptyIndex` when the provider reports zero indexed chunks. Without an embedding
 provider, the preview also uses local search for unpinned queries. A local
 response includes `index.mode` set to `local`, `skippedRoots` and
 `scanLimitReached` in the index report. An empty selection searches no roots.
