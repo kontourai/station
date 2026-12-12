@@ -9,7 +9,9 @@ import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import { ArrowLeftGlyph } from '../../components/icons/Glyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
+import { PageRow } from '../../components/PageRow';
 import { MyAccessPanel } from '../../components/profile/MyAccessPanel';
 import { Empty, SkeletonList } from '../../components/state';
 import { ToolLibraryClientContext } from '../agent-editor/ToolLibraryContext';
@@ -75,6 +77,7 @@ export function GuestDeviceOnboarding({
     clientInstanceId: randomCorrelationId(),
   }));
   const [pairingDismissed, setPairingDismissed] = useState(false);
+  const projectRows = useRef(new Map<string, HTMLLIElement>());
   const [work, setWork] = useState(destination);
   const openWork = useCallback(
     (next?: SharedWorkDestination) => {
@@ -254,6 +257,13 @@ export function GuestDeviceOnboarding({
   }
 
   const focusedTask = Boolean(selected && work?.shareId);
+  const backToProjects = () => {
+    openWork();
+    if (selected)
+      requestAnimationFrame(() =>
+        projectRows.current.get(selected.id)?.querySelector('button')?.focus(),
+      );
+  };
   return (
     <section
       className={
@@ -261,14 +271,25 @@ export function GuestDeviceOnboarding({
           ? 'account-entry__guest-home account-entry__guest-home--task'
           : 'account-entry__guest-home'
       }
-      aria-label={focusedTask ? selected?.name : undefined}
-      aria-labelledby={focusedTask ? undefined : 'shared-projects-title'}
+      aria-label={selected?.name}
+      aria-labelledby={selected ? undefined : 'shared-projects-title'}
     >
-      {focusedTask ? (
-        <Button variant="ghost" tone="link" onClick={() => openWork()}>
-          All shared Projects
-        </Button>
-      ) : (
+      {!focusedTask && selected && (
+        <div className="account-entry__guest-heading">
+          <Button variant="ghost" tone="link" onClick={backToProjects}>
+            <ArrowLeftGlyph /> All shared Projects
+          </Button>
+          <Button
+            onClick={() => {
+              void projects.refetch();
+              void detail.refetch();
+            }}
+          >
+            Refresh
+          </Button>
+        </div>
+      )}
+      {!selected && (
         <>
           <div className="account-entry__guest-heading">
             <div>
@@ -297,14 +318,18 @@ export function GuestDeviceOnboarding({
               {projects.data
                 .filter((project) => project.slug !== hiddenProject)
                 .map((project) => (
-                  <li key={project.id}>
-                    <div>
-                      <strong>{project.name}</strong>
-                      {project.description && <p>{project.description}</p>}
-                    </div>
-                    <Button onClick={() => openWork({ projectId: project.id })}>
-                      Read Project details
-                    </Button>
+                  <li
+                    key={project.id}
+                    ref={(element) => {
+                      if (element) projectRows.current.set(project.id, element);
+                      else projectRows.current.delete(project.id);
+                    }}
+                  >
+                    <PageRow
+                      title={project.name}
+                      description={project.description}
+                      onSelect={() => openWork({ projectId: project.id })}
+                    />
                   </li>
                 ))}
             </ul>
@@ -317,7 +342,7 @@ export function GuestDeviceOnboarding({
       {detail.isError && !accountRequired && !approvalRequired && (
         <section className="account-entry__project-detail" role="alert">
           <p>Project details are unavailable.</p>
-          <Button onClick={() => openWork()}>Close</Button>
+          <Button onClick={backToProjects}>Close</Button>
         </section>
       )}
       {detail.isSuccess && selectedProject && (

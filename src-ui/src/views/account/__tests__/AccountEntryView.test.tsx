@@ -648,9 +648,13 @@ describe('invitation entry through real account SDK requests', () => {
       /approval|waiting/i,
     );
     expect(
-      await screen.findByText(/Available Projects/, undefined, {
-        timeout: 5_000,
-      }),
+      await screen.findByRole(
+        'button',
+        { name: 'All shared Projects' },
+        {
+          timeout: 5_000,
+        },
+      ),
     ).toBeTruthy();
     expect(
       (

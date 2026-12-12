@@ -12,7 +12,7 @@ import {
   unshareProjectTask,
 } from '@kontourai/station-sdk/project-shared-tasks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { ErrorState } from '../../components/state';
@@ -68,6 +68,8 @@ function ProjectTaskSharingControlInner({
 }) {
   useDecisionSurface('task-sharing');
   const client = useQueryClient();
+  const sharingTrigger = useRef<HTMLButtonElement>(null);
+  const [reviewing, setReviewing] = useState(false);
   const [invitingShare, setInvitingShare] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const key = [
@@ -130,6 +132,29 @@ function ProjectTaskSharingControlInner({
     query.error instanceof StationRequestAuthorityError ||
     (query.error instanceof StationHttpError &&
       [401, 403, 404].includes(query.error.status));
+  function surface(trigger: string, body: ReactNode) {
+    if (!compact) return body;
+    return (
+      <>
+        <Button
+          ref={sharingTrigger}
+          aria-haspopup="dialog"
+          onClick={() => setReviewing(true)}
+        >
+          {trigger}
+        </Button>
+        {reviewing && (
+          <Dialog
+            title="Task sharing"
+            closeLabel="Close Task sharing"
+            onClose={() => setReviewing(false)}
+          >
+            {body}
+          </Dialog>
+        )}
+      </>
+    );
+  }
   if (authority && projectId && query.isError && !readDenied) {
     const failure = (
       <ErrorState
@@ -146,14 +171,7 @@ function ProjectTaskSharingControlInner({
         }
       />
     );
-    return compact ? (
-      <details className="task-room-share">
-        <summary>Sharing unavailable</summary>
-        {failure}
-      </details>
-    ) : (
-      failure
-    );
+    return surface('Sharing unavailable', failure);
   }
   if (
     !authority ||
@@ -219,7 +237,10 @@ function ProjectTaskSharingControlInner({
       </strong>
       <p>
         Project members can read the brief and all past and future messages from
-        people. Check for sensitive text before sharing.
+        people.{' '}
+        {shared
+          ? 'Revoking stops access to this Task. Project membership stays the same.'
+          : 'Check for sensitive text before sharing.'}
       </p>
       <details>
         <summary>What stays private?</summary>
@@ -228,29 +249,15 @@ function ProjectTaskSharingControlInner({
         </p>
       </details>
       {publication.kind === 'shared' && (
-        <>
-          <Button
-            variant="primary"
-            onClick={() => setInvitingShare(publication.publication.shareId)}
-          >
-            Invite a teammate
-          </Button>
-          {invitingShare === publication.publication.shareId && (
-            <Dialog
-              title={publication.publication.task.title}
-              subtitle="The link opens this Task. Access covers the Project."
-              closeLabel="Close invitation"
-              onClose={() => setInvitingShare(undefined)}
-            >
-              <AccessSection
-                slug={slug}
-                projectId={publication.publication.project.localProjectId}
-                allowEnableSharing={false}
-                invitationShareId={invitingShare}
-              />
-            </Dialog>
-          )}
-        </>
+        <Button
+          variant="primary"
+          onClick={() => {
+            setReviewing(false);
+            setInvitingShare(publication.publication.shareId);
+          }}
+        >
+          Invite a teammate
+        </Button>
       )}
       <Button
         variant={shared ? 'secondary' : 'primary'}
@@ -262,13 +269,27 @@ function ProjectTaskSharingControlInner({
       {notice ? <p>{notice}</p> : null}
     </div>
   );
-  return compact ? (
-    <details className="task-room-share">
-      <summary>{shared ? 'Shared with Project' : 'Share · Private'}</summary>
-      {content}
-    </details>
-  ) : (
-    content
+  return (
+    <>
+      {surface(shared ? 'Shared with Project' : 'Share · Private', content)}
+      {publication.kind === 'shared' &&
+        invitingShare === publication.publication.shareId && (
+          <Dialog
+            title={publication.publication.task.title}
+            subtitle="The link opens this Task. Access covers the Project."
+            returnFocusTarget={sharingTrigger.current}
+            closeLabel="Close invitation"
+            onClose={() => setInvitingShare(undefined)}
+          >
+            <AccessSection
+              slug={slug}
+              projectId={publication.publication.project.localProjectId}
+              allowEnableSharing={false}
+              invitationShareId={invitingShare}
+            />
+          </Dialog>
+        )}
+    </>
   );
 }
 

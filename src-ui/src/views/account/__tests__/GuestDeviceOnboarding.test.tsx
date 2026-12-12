@@ -151,7 +151,7 @@ test('a Project removed during detail read leaves no stale detail in UI or cache
     </QueryClientProvider>,
   );
   fireEvent.click(
-    await screen.findByRole('button', { name: 'Read Project details' }),
+    await screen.findByRole('button', { name: 'Example Project' }),
   );
   resolveDetail(
     Response.json(
@@ -260,7 +260,7 @@ test('Device loss during detail read hides the whole catalogue and offers approv
     </QueryClientProvider>,
   );
   fireEvent.click(
-    await screen.findByRole('button', { name: 'Read Project details' }),
+    await screen.findByRole('button', { name: 'Example Project' }),
   );
   expect(
     await screen.findByRole('button', {
@@ -328,11 +328,30 @@ test('opens an explicitly shared Task through the mounted Project journey', asyn
     </QueryClientProvider>,
   );
   fireEvent.click(
-    await screen.findByRole('button', { name: 'Read Project details' }),
+    await screen.findByRole('button', { name: 'Example Project' }),
   );
   fireEvent.click(
-    await screen.findByRole('button', { name: 'Read shared Task' }),
+    await screen.findByRole('button', { name: 'Published Task' }),
   );
   expect(await screen.findByText('Published document text')).toBeTruthy();
-  expect(screen.getByText('Shared history is unavailable.')).toBeTruthy();
+  expect(
+    screen.getByRole('tab', { name: 'Brief' }).getAttribute('aria-selected'),
+  ).toBe('true');
+  fireEvent.click(screen.getByRole('tab', { name: 'Chat' }));
+  expect(
+    await screen.findByText('Shared history is unavailable.'),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Published Task' }),
+    ),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'All shared Projects' }));
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Example Project' }),
+    ),
+  );
+  expect(screen.queryByText('Published document text')).toBeNull();
 });

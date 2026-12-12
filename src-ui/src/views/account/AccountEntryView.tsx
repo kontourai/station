@@ -571,7 +571,10 @@ export function AccountEntryView({
                     apiBase,
                     principalId: session.data.principal.id,
                     destination,
-                    onWorkChange: setDestination,
+                    onWorkChange: (next?: SharedWorkDestination) => {
+                      setJoined(false);
+                      setDestination(next);
+                    },
                     onAccountRequired: () => {
                       setJoined(false);
                       void client.resetQueries({

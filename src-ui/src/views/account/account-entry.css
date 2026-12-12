@@ -105,8 +105,7 @@
 .account-entry__project-detail > * {
   margin-block: 0;
 }
-.account-entry__guest-heading,
-.account-entry__project-list > li {
+.account-entry__guest-heading {
   display: flex;
   flex-wrap: wrap;
   align-items: start;
@@ -124,8 +123,6 @@
   margin: 0;
   list-style: none;
 }
-.account-entry__project-list > li,
-.account-entry__shared-task-list > li,
 .account-entry__shared-task-heading,
 .account-entry__project-detail {
   padding: 0.85rem;
@@ -150,7 +147,6 @@
   margin: 0;
   list-style: none;
 }
-.account-entry__shared-task-list > li,
 .account-entry__shared-tasks-heading,
 .account-entry__shared-task-heading {
   display: flex;
@@ -159,17 +155,10 @@
   justify-content: space-between;
   gap: 1rem;
 }
-.account-entry__shared-task-list > li > div {
-  display: grid;
-  flex: 1 1 14rem;
-  min-width: 0;
-  gap: 0.25rem;
-}
 .account-entry__shared-tasks-heading > h4,
 .account-entry__shared-task-heading > h5 {
   flex: 1 1 14rem;
 }
-.account-entry__shared-task-list strong,
 .account-entry__shared-task-detail p {
   overflow-wrap: anywhere;
 }
@@ -194,15 +183,18 @@
   border-radius: 6px;
   background: var(--bg-secondary);
 }
-.account-entry__project-list > li > div {
-  display: grid;
-  flex: 1 1 14rem;
-  min-width: 0;
-  align-content: start;
-  gap: 0.25rem;
-}
-.account-entry__project-list strong {
+.account-entry
+  :is(.account-entry__project-list, .account-entry__shared-task-list)
+  .page-row__link {
+  min-block-size: 44px;
   overflow-wrap: anywhere;
+  text-align: start;
+}
+.account-entry
+  :is(.account-entry__project-list, .account-entry__shared-task-list)
+  li
+  + li {
+  border-block-start: 1px solid var(--k-line);
 }
 .account-entry__guest-home + .button,
 .account-entry__guest-access + .button,
@@ -353,7 +345,7 @@
   margin-block: -0.5rem 1rem;
 }
 
-.account-entry__guest-home--task > .button {
+.account-entry__guest-home--task .account-entry__shared-task-detail > .button {
   justify-self: start;
 }
 .account-entry__task-account {

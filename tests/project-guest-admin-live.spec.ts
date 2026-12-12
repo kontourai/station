@@ -11,6 +11,7 @@ import { readE2EOperatorCredential } from './helpers/e2e-operator-credential';
 import { test } from './helpers/fixture-audit';
 import {
   allocateLiveStation,
+  prepareLiveStationBuild,
   requestGuestBrowserAccess,
   startStation,
   stationRootForLiveHome,
@@ -26,12 +27,13 @@ test.describe
 
     // biome-ignore lint/correctness/noEmptyPattern: Playwright requires fixture destructuring before testInfo
     test.beforeAll(async ({}, testInfo) => {
-      testInfo.setTimeout(180_000);
+      testInfo.setTimeout(240_000);
       live = await allocateLiveStation(
         'station-guest-admin-',
         'guest-admin-proof',
       );
-      await startStation(live, true, {
+      await prepareLiveStationBuild(live, localLabEnvironment());
+      await startStation(live, false, {
         logFile: testInfo.outputPath(`${live.instance}.log`),
         environment: {
           ...localLabEnvironment(),
@@ -180,7 +182,7 @@ test.describe
         expect(confirmation.status).toBe(200);
 
         await expect(
-          guest.getByRole('heading', { name: 'Available Projects' }),
+          guest.getByRole('button', { name: 'All shared Projects' }),
         ).toBeVisible({ timeout: 15_000 });
 
         const listDevices = async () => {
@@ -259,9 +261,6 @@ test.describe
             };
           });
 
-        await guest
-          .getByRole('button', { name: 'Read Project details' })
-          .click();
         await expect(
           guest.getByRole('heading', { name: 'People and access' }),
         ).toBeVisible({ timeout: 15_000 });
@@ -351,11 +350,8 @@ test.describe
         });
         await guest.reload();
         await expect(
-          guest.getByRole('heading', { name: 'Available Projects' }),
+          guest.getByRole('button', { name: 'All shared Projects' }),
         ).toBeVisible({ timeout: 15_000 });
-        await guest
-          .getByRole('button', { name: 'Read Project details' })
-          .click();
         await expect(
           guest.getByRole('heading', { name: 'People and access' }),
         ).toBeVisible({ timeout: 15_000 });

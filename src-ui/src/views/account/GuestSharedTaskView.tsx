@@ -23,7 +23,12 @@ import {
   SharedTaskHistoryList,
 } from '../../components/conversation/SharedTaskHistoryList';
 import { IconButton } from '../../components/IconButton';
-import { CloseGlyph, RefreshGlyph } from '../../components/icons/Glyph';
+import {
+  ArrowLeftGlyph,
+  CloseGlyph,
+  RefreshGlyph,
+} from '../../components/icons/Glyph';
+import { PageRow } from '../../components/PageRow';
 import {
   PageFrameActions,
   useIsPageFramed,
@@ -90,19 +95,17 @@ export function GuestSharedTaskView({
   onScopeLost: () => void;
 }) {
   const client = useQueryClient();
-  const [manualTaskId, setManualTaskId] = useState<string>();
   const [selectedShareId, setSelectedShareId] = useState(initialShareId);
   const selectShare = useCallback(
     (shareId?: string) => {
       setSelectedShareId(shareId);
-      if (!shareId) setManualTaskId(undefined);
       onSelectShare?.(shareId);
     },
     [onSelectShare],
   );
-  const [tab, setTab] = useState(initialShareId ? 'Brief' : 'Chat');
+  const [tab, setTab] = useState('Brief');
   const [notice, setNotice] = useState<string>();
-  const taskTriggers = useRef(new Map<string, HTMLButtonElement>());
+  const taskTriggers = useRef(new Map<string, HTMLLIElement>());
   const onScopeLostRef = useRef(onScopeLost);
   onScopeLostRef.current = onScopeLost;
   const projectKey = [apiBase, principalId, project.id, project.slug] as const;
@@ -128,11 +131,21 @@ export function GuestSharedTaskView({
     retry: false,
     gcTime: 0,
   });
-  const selected = tasks.data?.find((candidate) =>
-    manualTaskId
-      ? candidate.task.id === manualTaskId
-      : candidate.shareId === selectedShareId,
+  // A Task can be withdrawn and published again under the same Task id.
+  // Only an explicit selection can move the reader to a new publication.
+  const selected = tasks.data?.find(
+    (candidate) => candidate.shareId === selectedShareId,
   );
+  const returnToTasks = () => {
+    selectShare();
+    if (selectedShareId)
+      requestAnimationFrame(() =>
+        taskTriggers.current
+          .get(selectedShareId)
+          ?.querySelector('button')
+          ?.focus(),
+      );
+  };
   const selectedKey = selected
     ? [
         selected.project.stationId,
@@ -353,26 +366,23 @@ export function GuestSharedTaskView({
         ) : (
           <ul className="account-entry__shared-task-list">
             {tasks.data.map((summary: ProjectSharedTaskSummary) => (
-              <li key={summary.shareId}>
-                <div>
-                  <strong>{summary.task.title}</strong>
-                  <small>{taskStatusLabel(summary.task.status)}</small>
-                </div>
-                <Button
-                  ref={(element) => {
-                    if (element)
-                      taskTriggers.current.set(summary.task.id, element);
-                    else taskTriggers.current.delete(summary.task.id);
-                  }}
-                  onClick={() => {
+              <li
+                key={summary.shareId}
+                ref={(element) => {
+                  if (element)
+                    taskTriggers.current.set(summary.shareId, element);
+                  else taskTriggers.current.delete(summary.shareId);
+                }}
+              >
+                <PageRow
+                  title={summary.task.title}
+                  description={taskStatusLabel(summary.task.status)}
+                  onSelect={() => {
                     setNotice(undefined);
-                    setManualTaskId(summary.task.id);
                     selectShare(summary.shareId);
-                    setTab('Chat');
+                    setTab('Brief');
                   }}
-                >
-                  Read shared Task
-                </Button>
+                />
               </li>
             ))}
           </ul>
@@ -384,21 +394,17 @@ export function GuestSharedTaskView({
           aria-label={`${selected.task.title} shared content`}
         >
           {framedTask ? (
-            <PageFrameActions>{refreshAction}</PageFrameActions>
+            <>
+              <PageFrameActions>{refreshAction}</PageFrameActions>
+              <Button variant="ghost" tone="link" onClick={returnToTasks}>
+                <ArrowLeftGlyph /> Shared Tasks
+              </Button>
+            </>
           ) : (
             <div className="account-entry__shared-task-heading">
               <h5>{selected.task.title}</h5>
               {refreshAction}
-              <IconButton
-                aria-label="Close"
-                onClick={() => {
-                  const taskId = selected.task.id;
-                  selectShare();
-                  requestAnimationFrame(() =>
-                    taskTriggers.current.get(taskId)?.focus(),
-                  );
-                }}
-              >
+              <IconButton aria-label="Close" onClick={returnToTasks}>
                 <CloseGlyph />
               </IconButton>
             </div>
@@ -411,9 +417,10 @@ export function GuestSharedTaskView({
             activation="automatic"
             activeKey={tab}
             onSelect={(key) => setTab(key as typeof tab)}
-            items={(framedTask ? ['Brief', 'Chat'] : ['Chat', 'Brief']).map(
-              (name) => ({ key: name, label: name }),
-            )}
+            items={['Brief', 'Chat'].map((name) => ({
+              key: name,
+              label: name,
+            }))}
           />
           <div
             role="tabpanel"

@@ -40,7 +40,12 @@ async function reviewInvitation(
     await setOperatorTheme(operator, theme);
     await operator.goto(taskUrl);
     await operator.getByText('Shared with Project', { exact: true }).click();
-    await operator.getByRole('button', { name: 'Invite a teammate' }).click();
+    const review = operator.getByRole('dialog', { name: 'Task sharing' });
+    await expect(
+      review.getByText(/Project membership stays the same/),
+    ).toBeVisible();
+    await review.getByRole('button', { name: 'Invite a teammate' }).click();
+    await expect(review).toHaveCount(0);
     await expect(operator.locator('html')).toHaveAttribute('data-theme', theme);
     await inviteDialog.getByText('2 published Tasks', { exact: true }).click();
     const list = inviteDialog.getByRole('list', {
@@ -357,6 +362,9 @@ test.describe
       await expect(
         operator.getByRole('button', { name: 'Invite a teammate' }),
       ).toBeVisible();
+      await operator
+        .getByRole('button', { name: 'Close Task sharing' })
+        .click();
       await reviewInvitation(
         operator,
         otherTitle,
@@ -441,7 +449,7 @@ test.describe
         await approveGuestBrowserOnHost(live, pairingRequest.requestId, shown);
 
         await expect(
-          guest.getByRole('button', { name: 'All shared Projects' }),
+          guest.getByRole('button', { name: 'Shared Tasks', exact: true }),
         ).toBeVisible({ timeout: 15_000 });
 
         // Exact admitted Device identity, read from the real operator
@@ -519,7 +527,7 @@ test.describe
             theme,
           );
           await expect(
-            guest.getByRole('button', { name: 'All shared Projects' }),
+            guest.getByRole('button', { name: 'Shared Tasks', exact: true }),
           ).toBeVisible({ timeout: 15_000 });
           await expect(guest.getByText(documentMarker)).toBeVisible();
         };
@@ -727,6 +735,13 @@ test.describe
         await inviteDialog
           .getByRole('button', { name: 'Close invitation' })
           .click();
+        await expect(operator.getByRole('dialog')).toHaveCount(0);
+        await expect(
+          operator.getByRole('button', {
+            name: 'Shared with Project',
+            exact: true,
+          }),
+        ).toBeFocused();
         await operator
           .getByRole('tab', { name: 'Conversation', exact: true })
           .click();
@@ -764,6 +779,39 @@ test.describe
         await expect(replyBox).toHaveValue('One more thing');
         await replyBox.fill('');
         await guest.getByRole('tab', { name: 'Brief', exact: true }).click();
+        // Return through the same Project without hunting for a second
+        // details button. Each row restores focus and opens the same Brief.
+        await guest.setViewportSize({ width: 390, height: 844 });
+        await guest
+          .getByRole('button', { name: 'Shared Tasks', exact: true })
+          .click();
+        const taskRow = guest.getByRole('button', {
+          name: 'Review the launch checklist',
+          exact: true,
+        });
+        await expect(taskRow).toBeFocused();
+        await expect(
+          guest.getByRole('button', { name: otherTitle, exact: true }),
+        ).toBeVisible();
+        await expect(guest.getByText(unpublishedTitle)).toHaveCount(0);
+        expect((await readLayout()).horizontalOverflow).toBe(false);
+        await capture('guest-project-narrow-dark.png', guest);
+        await guest
+          .getByRole('button', { name: 'All shared Projects' })
+          .click();
+        const projectRow = guest.getByRole('button', {
+          name: 'Release planning',
+          exact: true,
+        });
+        await expect(projectRow).toBeFocused();
+        await projectRow.press('Enter');
+        await taskRow.press('Enter');
+        await expect(
+          guest.getByRole('tab', { name: 'Brief', exact: true }),
+        ).toHaveAttribute('aria-selected', 'true');
+        await expect(guest.getByText(documentMarker)).toBeVisible();
+        await expect(replyBox).toBeEditable();
+        await guest.setViewportSize({ width: 1440, height: 900 });
         const darkTheme = await guest.evaluate(() =>
           document.documentElement.getAttribute('data-theme'),
         );
@@ -897,6 +945,9 @@ test.describe
         ).toBe(shareId);
         await expect(viewer.getByText(documentMarker)).toBeVisible();
         const viewerBookmark = viewer.url();
+        await operator
+          .getByRole('button', { name: 'Shared with Project', exact: true })
+          .click();
         await operator
           .getByRole('button', { name: 'Revoke sharing', exact: true })
           .click();

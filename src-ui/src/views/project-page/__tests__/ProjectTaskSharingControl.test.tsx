@@ -148,9 +148,7 @@ describe('ProjectTaskSharingControl', () => {
       );
       if (compact)
         fireEvent.click(
-          await screen.findByText('Sharing unavailable', {
-            selector: 'summary',
-          }),
+          await screen.findByRole('button', { name: 'Sharing unavailable' }),
         );
       expect(
         await screen.findByText('Unable to check Task sharing'),
@@ -158,10 +156,6 @@ describe('ProjectTaskSharingControl', () => {
       expect(screen.queryByText('Task sharing is unavailable here')).toBeNull();
       expect(screen.queryByRole('button', { name: 'Share Task' })).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-      if (compact)
-        fireEvent.click(
-          await screen.findByText('Share · Private', { selector: 'summary' }),
-        );
       expect(
         await screen.findByRole('button', { name: 'Share Task' }),
       ).toBeTruthy();
@@ -169,6 +163,31 @@ describe('ProjectTaskSharingControl', () => {
       expect(share).not.toHaveBeenCalled();
     },
   );
+
+  test('closing the sharing review returns to the Task without publishing', async () => {
+    getPublication.mockResolvedValue(unshared);
+    render(
+      <ProjectTaskSharingControl
+        compact
+        slug="example"
+        projectId="project-1"
+        task={task}
+      />,
+      { wrapper: wrapper() },
+    );
+    const trigger = await screen.findByRole('button', {
+      name: 'Share · Private',
+    });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const review = await screen.findByRole('dialog', { name: 'Task sharing' });
+    expect(screen.getByRole('button', { name: 'Share Task' })).toBeTruthy();
+    fireEvent.keyDown(review, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+    expect(share).not.toHaveBeenCalled();
+    expect(unshare).not.toHaveBeenCalled();
+  });
 
   test('missing request authority cannot read or mutate through an ambient target', () => {
     authorityState.current = undefined;
