@@ -15,7 +15,7 @@ import { userFacingErrorMessage } from '../utils/errorText';
 import { Button } from './Button';
 import { CopyGlyph, SearchGlyph } from './icons/Glyph';
 import { PersonalRecordEditor } from './PersonalRecordEditor';
-import { Empty, ErrorState } from './state';
+import { ErrorState, FilteredEmpty } from './state';
 import './KnowledgeSourceSearch.css';
 
 export function canSearchText(root: KnowledgeStoreRoot) {
@@ -199,19 +199,29 @@ export function SourceSearch({
           )}
           {result && (
             <>
-              <p role="status">
-                {incomplete ??
-                  (result.results.length === 5
-                    ? 'Top 5 matches'
-                    : result.results.length === 1
-                      ? '1 match'
-                      : `${result.results.length} matches`)}
-              </p>
-              {!incomplete && !result.results.length && (
-                <Empty
-                  label="No matching records"
-                  description="Try a shorter phrase or check another source."
-                />
+              {incomplete || result.results.length ? (
+                <p role="status">
+                  {incomplete ??
+                    (result.results.length === 5
+                      ? 'Top 5 matches'
+                      : result.results.length === 1
+                        ? '1 match'
+                        : `${result.results.length} matches`)}
+                </p>
+              ) : (
+                <div role="status">
+                  <FilteredEmpty
+                    query={text}
+                    noun="this source"
+                    clearLabel="Clear search"
+                    onClear={() => {
+                      setSaved('');
+                      setQuery('');
+                      search.reset();
+                      searchInput.current?.focus();
+                    }}
+                  />
+                </div>
               )}
               {result.results.map((hit, index) => (
                 <SearchHit

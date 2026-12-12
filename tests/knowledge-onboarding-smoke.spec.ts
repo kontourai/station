@@ -141,6 +141,10 @@ test.describe
         const original = join(vaultDir, 'welcome.md');
         const contents = readFileSync(original, 'utf8');
         await file.setInputFiles(original);
+        await expect(
+          section.getByText('welcome.md', { exact: true }),
+        ).toBeVisible();
+        await expect(section.getByText(/Changes won’t sync/)).toBeVisible();
         await expect(section.getByLabel('Title', { exact: true })).toHaveValue(
           'welcome',
         );
@@ -189,7 +193,14 @@ test.describe
         await section
           .getByRole('button', { name: 'Search', exact: true })
           .click();
-        await expect(section.getByText('No matching records')).toBeVisible();
+        await expect(
+          section.getByText(
+            'Nothing in this source matches “no-such-ticket-9988”',
+          ),
+        ).toBeVisible();
+        await section.getByRole('button', { name: 'Clear search' }).click();
+        await expect(search).toHaveValue('');
+        await expect(search).toBeFocused();
         await expect(
           section.getByText(record.body, { exact: true }),
         ).toHaveCount(0);

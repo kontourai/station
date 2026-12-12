@@ -238,7 +238,7 @@ test('never presents a partial scan or an unverified source as a clean miss', as
   fireEvent.change(input, { target: { value: 'original' } });
   fireEvent.keyDown(input, { key: 'Enter' });
   await screen.findByText(/Partial results/);
-  expect(screen.queryByText('No matching records')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull();
   fireEvent.keyDown(input, { key: 'Enter' });
   await screen.findByText('Couldn’t search this source');
   expect(screen.queryByText(hit.title)).toBeNull();

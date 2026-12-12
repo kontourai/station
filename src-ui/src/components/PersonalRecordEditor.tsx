@@ -28,6 +28,7 @@ export function PersonalRecordEditor({
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [reading, setReading] = useState(false);
+  const [importedFile, setImportedFile] = useState('');
   const [fileError, setFileError] = useState('');
   const { guard, DiscardModal } = useUnsavedGuard(!!(title || body));
   useEffect(() => {
@@ -67,6 +68,7 @@ export function PersonalRecordEditor({
         await file.arrayBuffer(),
       );
       if (!text.trim() || text.includes('\0')) throw new Error();
+      setImportedFile(file.name);
       setTitle(file.name.replace(/\.[^.]+$/, ''));
       setBody(text);
     } catch {
@@ -80,10 +82,7 @@ export function PersonalRecordEditor({
   return (
     <div className="content-stack">
       <DiscardModal />
-      <p>
-        Save a copy in your personal store. Agents with access can look it up.
-        Changes to the original won’t sync.
-      </p>
+      <p>Agents with access can search your personal notes.</p>
       {!title && !body && (
         <label className="content-stack">
           Start from a file (.md, .markdown or .txt)
@@ -98,6 +97,11 @@ export function PersonalRecordEditor({
             }}
           />
         </label>
+      )}
+      {importedFile && (title || body) && (
+        <p>
+          Copy of <strong>{importedFile}</strong> · Changes won’t sync
+        </p>
       )}
       {fileError && (
         <ErrorState
@@ -115,6 +119,7 @@ export function PersonalRecordEditor({
         disabled={pending}
         onChange={(event) => {
           setFileError('');
+          if (!event.target.value && !body) setImportedFile('');
           setTitle(event.target.value);
         }}
       />
@@ -127,6 +132,7 @@ export function PersonalRecordEditor({
         disabled={pending}
         onChange={(event) => {
           setFileError('');
+          if (!event.target.value && !title) setImportedFile('');
           setBody(event.target.value);
         }}
       />

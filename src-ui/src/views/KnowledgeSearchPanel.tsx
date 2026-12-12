@@ -65,8 +65,7 @@ export function KnowledgeSearchPanel({ authority, indexReady }: PanelProps) {
       ) : (
         <Empty
           variant="compact"
-          label="No searchable sources"
-          description="Connect a personal or project store below."
+          label="Connect a personal or project store to search it."
         />
       )}
     </PageSection>
