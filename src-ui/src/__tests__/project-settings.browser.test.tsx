@@ -560,7 +560,7 @@ test('invitation setup and its created link remain usable at both widths and the
     const owner=humanPrincipal('deployment','owner','Station owner');
     const at=new Date().toISOString();
     const invitation={id:'invite-one',recipientEmail:null,role:'viewer',actions:['view'],invitedBy:owner,status:'pending',expiresAt:new Date(Date.now()+7*86400_000).toISOString(),createdAt:at};
-    const view={version:PROJECT_MEMBERSHIP_VERSION,actingPrincipal:owner,invitationOrigin:'http://127.0.0.1:45678',scope:{stationId:'station-one',localProjectId:'one',localProjectSlug:'example',portableProjectId:'prj_one'},members:[{principal:owner,role:'owner',actions:PROJECT_MEMBER_ROLES.owner,status:'active',revision:1,grantedBy:owner,updatedAt:at}],invitations:[invitation]};
+    const view={version:PROJECT_MEMBERSHIP_VERSION,actingPrincipal:owner,invitationOrigin:'http://127.0.0.1:45678',scope:{stationId:'station-one',localProjectId:'one',localProjectSlug:'example',portableProjectId:'prj_one'},members:[{principal:owner,role:'owner',actions:PROJECT_MEMBER_ROLES.owner,status:'active',revision:1,grantedBy:owner,updatedAt:at}],invitations:[]};
     setClientCredentialResolver(()=>({origin:'http://station.test',requestAuthority:{apiBase:'http://station.test',authorityKey:'fixture',isCurrent:()=>true}}));
     window.fetch=async(input,init)=>{
       const path=new URL(String(input),'http://station.test').pathname;
@@ -568,7 +568,9 @@ test('invitation setup and its created link remain usable at both widths and the
       if(path==='/api/projects/example/access') return Response.json({success:true,data:view});
       if(path==='/api/projects/example/access/invitations' && init?.method==='POST') {
         const requested=JSON.parse(init.body);
-        return Response.json({success:true,data:{token:'k'.repeat(43),invitation:{...invitation,recipientEmail:requested.email,role:requested.role,actions:PROJECT_MEMBER_ROLES[requested.role],expiresAt:requested.expiresAt}}});
+        const created={...invitation,recipientEmail:requested.email,role:requested.role,actions:PROJECT_MEMBER_ROLES[requested.role],expiresAt:requested.expiresAt};
+        view.invitations.push(created);
+        return Response.json({success:true,data:{token:'k'.repeat(43),invitation:created}});
       }
       throw new Error('Unexpected invitation fixture request: '+path);
     };
@@ -610,6 +612,9 @@ test('invitation setup and its created link remain usable at both widths and the
     const create = page.getByRole('button', { name: 'Create link' });
     try {
       await create.waitFor();
+      expect(await page.getByText('No invitations yet.').isVisible()).toBe(
+        true,
+      );
       for (const theme of ['dark', 'light']) {
         await page.evaluate(
           (value) => document.documentElement.setAttribute('data-theme', value),
@@ -651,6 +656,7 @@ test('invitation setup and its created link remain usable at both widths and the
         { cause },
       );
     }
+    await page.getByRole('button', { name: 'Cancel invitation' }).waitFor();
     expect(await create.count()).toBe(0);
     expect(
       await page

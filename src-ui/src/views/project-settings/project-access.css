@@ -65,7 +65,7 @@
 
 .project-access__journey {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
   gap: var(--k-space-3);
   margin: 0;
   padding: 0;
