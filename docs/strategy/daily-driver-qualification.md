@@ -38,6 +38,28 @@ Timing budgets are versioned as `daily-driver-v1`
 The report carries the sampled aggregates, never a figure for a measure it
 did not sample.
 
+## Browser action timings
+
+On a clean revision, record `git rev-parse HEAD` with the Playwright report
+from this focused run (#6305).
+
+```sh
+npm run test:e2e:product -- \
+  --spec=tests/cross-runtime-chat-switching.spec.ts \
+  --spec=tests/connect-reconnect-banner.spec.ts \
+  --grep='switches managed|keeps deterministic Claude|deduplicates probes'
+```
+
+Read the `Daily ·` step durations in milliseconds in each phase’s
+`test-results/<instance>/<phase>/report.json`. Require all three tests and
+five steps to pass. Keep failed or missing observations with the run.
+Opening includes navigation through the visible chat. Project choice ends
+when the draft shows its new Project. Send ends at the verified dispatch
+for each engine fixture. Reconnection requires the new boot ID and the
+original document. These durations include Playwright actions and assertion
+polling. Scripted responses do not measure a live engine or a populated
+server. Keep the corresponding reports separate.
+
 ## How to run it
 
 Each browser command needs a clean checkout. It builds and launches that
