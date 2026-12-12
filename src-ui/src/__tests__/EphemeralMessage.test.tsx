@@ -52,6 +52,29 @@ test('a completion outside loaded history uses the shared subagent disclosure wi
   expect(screen.getByText('Via Build Station')).toBeTruthy();
 });
 
+test('renders the outcome and summary of a legacy background notice', async () => {
+  render(
+    <EphemeralMessage
+      msg={{
+        content: 'Task failed',
+        backgroundTaskNotice: {
+          status: 'failed',
+          title: 'Check the build',
+          summary: 'The command exited with code 1.',
+        },
+      }}
+      idx={0}
+      fontSize={14}
+      isRemoving={false}
+      onDismiss={vi.fn()}
+    />,
+  );
+  const card = await screen.findByTestId('background-task-notice');
+  expect(card.textContent).toContain('Task failed');
+  expect(card.textContent).toContain('Check the build');
+  expect(card.textContent).toContain('The command exited with code 1.');
+});
+
 // The HTML branch renders through a code-split sanitizer so DOMPurify stays out
 // of the first-paint bundle. These pin what the split must preserve: the markup
 // still arrives, and it still arrives sanitized.
