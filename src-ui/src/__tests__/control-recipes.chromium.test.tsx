@@ -448,8 +448,9 @@ describe.skipIf(!chromiumAvailable)(
           const chipMarkup =
             runControl.getByTestId('run-setup-trigger').outerHTML;
           runControl.unmount();
+          // The draft is a size container. It needs a dock height to paint its children.
           await page.setContent(`<!doctype html><html data-theme="light"><head><style>${CSS}</style></head>
-        <body><main class="${surface === 'Home' ? 'home-view__start' : 'new-chat-modal'}"><form class="start-composer ${surface === 'Home' ? 'start-composer--first-run' : 'start-composer--draft'}" style="width:${composerWidth}px;padding-inline:16px;box-sizing:border-box">
+        <body><main style="height:380px" class="${surface === 'Home' ? 'home-view__start' : 'new-chat-modal'}"><form class="start-composer ${surface === 'Home' ? 'start-composer--first-run' : 'start-composer--draft'}" style="width:${composerWidth}px;padding-inline:16px;box-sizing:border-box">
           <div class="start-composer__box">
             <div class="start-composer__bar"><div class="start-composer__actions">
               <span class="start-composer__tools">
@@ -497,9 +498,14 @@ describe.skipIf(!chromiumAvailable)(
                 ].reduce((sum, part) => sum + parseFloat(part), 0);
                 const actions = select.closest('.start-composer__actions')!;
                 const toolbar = actions.getBoundingClientRect();
-                const controls = Array.from(
-                  actions.querySelectorAll('button, select'),
-                  (control) => control.getBoundingClientRect(),
+                const elements = actions.querySelectorAll('button, select');
+                const controls = Array.from(elements, (control) =>
+                  control.getBoundingClientRect(),
+                );
+                const reachable = controls.every(({ x, y, width, height }, i) =>
+                  elements[i].contains(
+                    document.elementFromPoint(x + width / 2, y + height / 2),
+                  ),
                 );
                 const overlaps = controls.some((a, i) =>
                   controls
@@ -541,6 +547,7 @@ describe.skipIf(!chromiumAvailable)(
                   textSpace: rect.width - paddingAndBorder,
                   textWidth,
                   overlaps,
+                  reachable,
                   horizontalOverflow,
                   toolbarHeight: toolbar.height,
                 };
@@ -556,6 +563,7 @@ describe.skipIf(!chromiumAvailable)(
             expect(measurement.modelWidth).toBeGreaterThanOrEqual(44);
             expect(measurement.caretInside).toBe(true);
             expect(measurement.overlaps).toBe(false);
+            expect(measurement.reachable).toBe(true);
             expect(measurement.horizontalOverflow).toBe(0);
             if (surface.startsWith('bottom dock') && !more && !another)
               expect(measurement.toolbarHeight).toBe(44);
