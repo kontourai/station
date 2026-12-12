@@ -1,0 +1,7 @@
+{
+  "revision": "a7a4e02a23532424dd3d6f0add6740a26d1de6c3",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the approval row text boundary. A separating space lets the radio announce the mode label and the same description that appears in Permissions settings. Adapter rules and dispatch use their existing paths.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/components/badges/ComposerModeSheet.tsx"]}
+  ]
+}

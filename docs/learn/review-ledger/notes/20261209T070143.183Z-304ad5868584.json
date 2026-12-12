@@ -1,0 +1,37 @@
+{
+  "revision": "ec027abfc1b2f4aa0559bdbe16b56b7b8db8597c",
+
+  "notes": [
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Recaptured and inspected the corresponding 390px operator session state in the passing official Chromium journey. The fixture used its own stores, synthetic Device labels and virtual WebAuthn.","inputs":["docs/learn/media/operator-s3-paired-before-sign-in.png","src-server/__test-utils__/operator-session-browser-fixture.ts","tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Recaptured and inspected the corresponding 390px operator session state in the passing official Chromium journey. The fixture used its own stores, synthetic Device labels and virtual WebAuthn.","inputs":["docs/learn/media/operator-s3-consent-sign-in.png","src-server/__test-utils__/operator-session-browser-fixture.ts","tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Recaptured and inspected the corresponding 390px operator session state in the passing official Chromium journey. The fixture used its own stores, synthetic Device labels and virtual WebAuthn.","inputs":["docs/learn/media/operator-s3-paired-after-sign-in.png","src-server/__test-utils__/operator-session-browser-fixture.ts","tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Recaptured and inspected the corresponding 390px operator session state in the passing official Chromium journey. The fixture used its own stores, synthetic Device labels and virtual WebAuthn.","inputs":["docs/learn/media/operator-s3-other-browser-refused.png","src-server/__test-utils__/operator-session-browser-fixture.ts","tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Recaptured and inspected the corresponding 390px operator session state in the passing official Chromium journey. The fixture used its own stores, synthetic Device labels and virtual WebAuthn.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-server/__test-utils__/operator-session-browser-fixture.ts","src-server/runtime/consent/consent-listener.ts","src-server/services/consent/consent-transactions.ts","tests/operator-sessions.spec.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Recaptured and inspected the corresponding 390px operator session state in the passing official Chromium journey. The fixture used its own stores, synthetic Device labels and virtual WebAuthn.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-server/__test-utils__/operator-session-browser-fixture.ts","src-server/runtime/consent/consent-listener.ts","src-server/services/consent/consent-transactions.ts","tests/operator-sessions.spec.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Recaptured and inspected the corresponding 390px operator session state in the passing official Chromium journey. The fixture used its own stores, synthetic Device labels and virtual WebAuthn.","inputs":["docs/learn/media/operator-s4-step-up-review.png","src-server/__test-utils__/operator-session-browser-fixture.ts","src-server/runtime/consent/consent-listener.ts","src-server/services/consent/consent-transactions.ts","tests/operator-sessions.spec.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Recaptured and inspected the corresponding 390px operator session state in the passing official Chromium journey. The fixture used its own stores, synthetic Device labels and virtual WebAuthn.","inputs":["docs/learn/media/operator-s4-after-step-up.png","src-server/__test-utils__/operator-session-browser-fixture.ts","src-server/runtime/consent/consent-listener.ts","src-server/services/consent/consent-transactions.ts","tests/operator-sessions.spec.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-cancelled.png","note":"Recaptured and inspected the corresponding 390px operator session state in the passing official Chromium journey. The fixture used its own stores, synthetic Device labels and virtual WebAuthn.","inputs":["docs/learn/media/operator-s4-step-up-cancelled.png","src-server/runtime/consent/__tests__/operator-sessions.test.ts","src-server/runtime/consent/consent-listener.ts","src-server/services/consent/consent-transactions.ts","tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the updated walkthrough evidence. The Task and inspection views use the current workspace styling and continue to illustrate the same persisted Task and approval boundary.","inputs":["docs/architecture/abstraction-review.md","docs/learn/walkthroughs.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the updated Project sharing fixture. Its desktop credential now comes from the same session mint path as the local grant route, and the module ownership diagram remains accurate.","inputs":["docs/architecture/module-map.md","src-server/runtime/routes/__tests__/runtime-routes-project-sharing-step-up.test.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the corrected locality fixture against the current authority predicates. Its pairing setup supplies request capability and number and uses the same current deny predicate as the runtime.","inputs":["docs/design/operator-device-access.md","src-server/runtime/__tests__/operator-credential-host-locality.test.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked the updated principal fixture. It now reaches the same identity and telemetry routes with a number-confirmed Device; the attribution and scope guidance still applies.","inputs":["docs/guides/monitoring.md","src-server/runtime/routes/__tests__/runtime-routes-device-session-chat-principal.test.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed the recaptured operator fixture and Project sharing setup. Device elevation still follows the documented separate consent origin, live session and passkey verification.","inputs":["docs/guides/operator-passkeys.md","src-server/runtime/routes/__tests__/runtime-routes-project-sharing-step-up.test.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the refreshed Project and request inspection captures. The saved Backlog Task and open, expand and close inspection are shown with current navigation and synthetic names.","inputs":["docs/user/getting-started.md","docs/learn/media.json#/captures/0","docs/learn/media.json#/captures/3","docs/learn/media.json#/captures/4","docs/learn/media/inspect-request.png","docs/learn/media/inspect-request.webm","docs/learn/media/project-with-task.png"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the updated operator capture entries in the media manifest. The shown Work and request inspection media retain their own evidence and the guide’s approval boundaries remain accurate.","inputs":["docs/guides/starter-work.md","docs/learn/media.json"]}
+  ]
+}

@@ -2,9 +2,9 @@ import {
   redactSecrets,
   redactStackLocations,
 } from '@kontourai/station-shared/redaction';
-import { useState } from 'react';
+import { type Ref, useState } from 'react';
 import { Button } from '../components/Button';
-import { WarningGlyph } from '../components/icons/Glyph';
+import { ErrorState } from '../components/state';
 import { copyToClipboard } from '../lib/clipboard';
 import './WorkspacePaneFailure.css';
 
@@ -36,6 +36,8 @@ export interface WorkspacePaneFailureContext {
    * after running it, so the pane remounts on the new state.
    */
   back?: { label: string; onBack: () => void };
+  /** Keep Retry as the main recovery when Back leaves the current surface. */
+  preferRetry?: boolean;
   /**
    * The pane's own chrome goes with its renderer, so an owner whose chrome
    * could minimize it offers that here instead (e.g. collapse the chat dock).
@@ -100,65 +102,80 @@ export function WorkspacePaneFailure({
   detail,
   context,
   onRetry,
+  trustedActions,
   className,
 }: {
   paneName: string;
   detail?: WorkspacePaneFailureDetail;
   context?: WorkspacePaneFailureContext;
-  onRetry: () => void;
   className?: string;
-}) {
+} & (
+  | { onRetry: () => void; trustedActions?: never }
+  | {
+      onRetry?: never;
+      trustedActions: Record<
+        'retry' | 'back' | 'dismiss',
+        Ref<HTMLButtonElement>
+      >;
+    }
+)) {
   const [copied, setCopied] = useState<'idle' | 'copied' | 'failed'>('idle');
   const text = detailText(paneName, detail);
+  const back = context?.back;
+  const primaryBack = context?.preferRetry ? undefined : back;
+  const subject = context?.subject;
   return (
     <section
       className={`workspace-pane-failure${className ? ` ${className}` : ''}`}
       aria-label={`${paneName} unavailable`}
     >
-      <div className="workspace-pane-failure__card" role="alert">
+      <div className="workspace-pane-failure__card">
         {context?.dismiss ? (
           <button
             type="button"
             className="workspace-pane-failure__dismiss"
-            onClick={context.dismiss.onDismiss}
+            ref={trustedActions?.dismiss}
+            onClick={trustedActions ? undefined : context.dismiss.onDismiss}
           >
             {context.dismiss.label}
           </button>
         ) : null}
-        <span className="workspace-pane-failure__icon" aria-hidden="true">
-          <WarningGlyph />
-        </span>
-        <h2 className="workspace-pane-failure__title">
-          {paneName} couldn’t open
-        </h2>
-        {context?.subject ? (
-          <p className="workspace-pane-failure__subject">
-            <span className="workspace-pane-failure__subject-label">
-              {context.subject.label}
-            </span>
-            <span
-              className="workspace-pane-failure__subject-name"
-              title={context.subject.name}
+        <ErrorState
+          variant="prominent"
+          title={`${paneName} couldn’t open`}
+          description={
+            subject && (
+              <span className="workspace-pane-failure__subject">
+                <span className="workspace-pane-failure__subject-label">
+                  {subject.label}
+                </span>
+                <span
+                  className="workspace-pane-failure__subject-name"
+                  title={subject.name}
+                >
+                  {cappedSubject(subject.name)}
+                </span>
+              </span>
+            )
+          }
+          action={
+            <Button
+              variant="primary"
+              ref={trustedActions?.retry}
+              onClick={primaryBack?.onBack ?? onRetry}
             >
-              {cappedSubject(context.subject.name)}
-            </span>
-          </p>
-        ) : null}
-        <p className="workspace-pane-failure__reason">
-          Station hit an unexpected error while showing this{' '}
-          {paneName.toLowerCase()}.{' '}
-          {context?.back
-            ? `Try again, or ${context.back.label.toLowerCase()} and open something else.`
-            : 'Try again to reload just this pane.'}
-        </p>
-        <div className="workspace-pane-failure__actions">
-          <Button variant="primary" onClick={onRetry}>
-            Retry
+              {primaryBack?.label ?? 'Retry'}
+            </Button>
+          }
+        />
+        {context?.preferRetry && back && (
+          <Button
+            ref={trustedActions?.back}
+            onClick={trustedActions ? undefined : back.onBack}
+          >
+            {back.label}
           </Button>
-          {context?.back ? (
-            <Button onClick={context.back.onBack}>{context.back.label}</Button>
-          ) : null}
-        </div>
+        )}
         {/* Inside the card, under its actions: the raw error belongs to
             this failure, not to the page around it. */}
         <details className="workspace-pane-failure__details">

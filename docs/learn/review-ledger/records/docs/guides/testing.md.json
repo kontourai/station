@@ -318,7 +318,13 @@
 
     "tests/home-font-swap.spec.ts",
 
-    "tests/helpers/orchestration.ts"
+    "tests/helpers/orchestration.ts",
+
+    "scripts/source-size-ratchet.mjs",
+
+    "scripts/source-size-baseline.json",
+
+    "scripts/check-prepush-static-gates.mjs"
   ],
 
   "checks": [

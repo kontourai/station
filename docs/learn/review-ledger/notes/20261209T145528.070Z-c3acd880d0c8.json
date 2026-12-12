@@ -1,0 +1,9 @@
+{
+  "revision": "9876c460d7d72d518e4ab7fe8e51901a19713ffb",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the cold Help coverage at 1280 and 390 pixels in both themes. The Home fixture now models the synthetic chat's Worktree settlement GET as a successful read with no chat worktree. The coverage still exercises a blocked chunk, retry and Project-scoped launch.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/helpers/task-first-home.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the task-first Home fixture against the Worktree settlement response contract and the audited route rules. It supplies only the exact GET for its synthetic session. The lost-access journey now verifies the shell mounted before it revokes the real throwaway credential.","inputs":["docs/guides/testing.md","tests/helpers/task-first-home.ts"]}
+  ]
+}

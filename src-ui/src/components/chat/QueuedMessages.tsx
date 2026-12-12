@@ -1091,7 +1091,7 @@ export function QueuedMessages({
       {held?.unavailable && (
         <div className="queued-messages__hold" role="status">
           <span className="queued-messages__failure-text">
-            Couldn’t load inbox entries.
+            Couldn't load inbox entries.
           </span>
           <button
             type="button"

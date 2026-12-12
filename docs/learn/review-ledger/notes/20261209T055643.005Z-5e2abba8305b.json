@@ -1,0 +1,275 @@
+{
+  "revision": "3d8ecbae4514cff1315dcc56f136b3c324135c4b",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Added the #6048 'Make this Station reachable from Connect a device' section; checked the diagnosis codes, port order, authority, managed-policy refusal and undo against tailscale-serve-exposure.ts, station-reachability-routes.ts and runtime-routes.ts, and that the preview row and pairing-scope leaves match station-runtime.ts and pairing-route-scopes.ts.","inputs":["docs/guides/connections.md","src-server/runtime/bootstrap/station-runtime.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the new phone paragraph (Make reachable on my tailnet, Stop sharing on my tailnet) against DevicePairingPanel.tsx and StationReachabilityFix.tsx copy; the link now uses the absolute GitHub URL for public hygiene.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the new host-reachability preview row (id, label, off by default) against the binding in station-runtime.ts; other rows unchanged.","inputs":["docs/user/settings.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Added the three /api/pairing/reachability leaves; checked shapes, status codes, authority and the Funnel/ownership guarantees against station-reachability-routes.ts, tailscale-serve-exposure.ts and the contracts parser. Other pairing and route claims re-read against the runtime-routes.ts and pairing-route-scopes.ts diff: unchanged.","inputs":["docs/reference/api.md","packages/connect/src/react/DevicePairingPanel.tsx","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Added the preview-gated diagnosis and fix flow to the Connect a device description; checked against DevicePairingPanel.tsx (404 keeps the old form, Use another address, Stop sharing). The ingress allowlist change in environment-security-service.ts only adds the reachability leaves; other claims unchanged.","inputs":["docs/reference/connect.md","packages/connect/src/react/DevicePairingPanel.tsx","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/ssh/__tests__/environment-security-service.test.ts","src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"station-routes row now names StationReachability and StationTailnetPublication with their parsers, checked against packages/contracts/src/station-routes.ts; other rows unaffected by the runtime and scope diffs.","inputs":["docs/reference/contracts.md","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/station-routes.md","note":"Tailscale HTTPS bullet now notes the preview publish path and resolver invalidation, checked against public-ingress-origin.ts invalidate() and runtime-routes.ts; the discovery contract itself is unchanged.","inputs":["docs/design/station-routes.md","packages/contracts/src/station-routes.ts"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Added that a ui-bootstrap browser (home-possession) can make the Station reachable and no paired Device can; checked mayChangeReachability in runtime-routes.ts and the allowlist leaves in environment-security-service.ts.","inputs":["docs/architecture/modules/identity-and-access.md","src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Noted that a Make reachable mapping counts as a Serve mapping for the outside-agent Serve check; public-ingress-origin.ts gained only invalidate() and a non-caching in-flight read, so the 30-second sweep claims are unchanged.","inputs":["docs/reference/outside-agent-oauth.md","src-server/security/pairing-route-scopes.ts","src-server/services/tailscale/public-ingress-origin.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Owner-device standing bullet now says ingress admits the reachability leaves but the route refuses owner devices; checked environment-security-service.ts, pairing-route-scopes.ts and mayChangeReachability in runtime-routes.ts.","inputs":["docs/security/remote-access-threat-model.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"The diff only mounts the preview-gated /api/pairing/reachability routes inside configureDevicePairingHostRoutes and adds their options helper; checked each citing page's claims about other routes and none changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"The diff only binds the off-by-default host-reachability Feature Preview on non-hosted Stations and passes it to the route context; checked each citing page and no stated claim changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"The diff only binds the off-by-default host-reachability Feature Preview on non-hosted Stations and passes it to the route context; checked each citing page and no stated claim changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The diff only binds the off-by-default host-reachability Feature Preview on non-hosted Stations and passes it to the route context; checked each citing page and no stated claim changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The diff only binds the off-by-default host-reachability Feature Preview on non-hosted Stations and passes it to the route context; checked each citing page and no stated claim changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"The diff only binds the off-by-default host-reachability Feature Preview on non-hosted Stations and passes it to the route context; checked each citing page and no stated claim changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"The diff only binds the off-by-default host-reachability Feature Preview on non-hosted Stations and passes it to the route context; checked each citing page and no stated claim changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"The diff only binds the off-by-default host-reachability Feature Preview on non-hosted Stations and passes it to the route context; checked each citing page and no stated claim changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"The diff only binds the off-by-default host-reachability Feature Preview on non-hosted Stations and passes it to the route context; checked each citing page and no stated claim changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"The diff only binds the off-by-default host-reachability Feature Preview on non-hosted Stations and passes it to the route context; checked each citing page and no stated claim changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"The diff only binds the off-by-default host-reachability Feature Preview on non-hosted Stations and passes it to the route context; checked each citing page and no stated claim changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"The diff only binds the off-by-default host-reachability Feature Preview on non-hosted Stations and passes it to the route context; checked each citing page and no stated claim changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"The diff only binds the off-by-default host-reachability Feature Preview on non-hosted Stations and passes it to the route context; checked each citing page and no stated claim changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"The diff only binds the off-by-default host-reachability Feature Preview on non-hosted Stations and passes it to the route context; checked each citing page and no stated claim changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The diff only binds the off-by-default host-reachability Feature Preview on non-hosted Stations and passes it to the route context; checked each citing page and no stated claim changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The diff only binds the off-by-default host-reachability Feature Preview on non-hosted Stations and passes it to the route context; checked each citing page and no stated claim changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The diff only binds the off-by-default host-reachability Feature Preview on non-hosted Stations and passes it to the route context; checked each citing page and no stated claim changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"The diff only binds the off-by-default host-reachability Feature Preview on non-hosted Stations and passes it to the route context; checked each citing page and no stated claim changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"The diff only binds the off-by-default host-reachability Feature Preview on non-hosted Stations and passes it to the route context; checked each citing page and no stated claim changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The diff only binds the off-by-default host-reachability Feature Preview on non-hosted Stations and passes it to the route context; checked each citing page and no stated claim changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"The diff only binds the off-by-default host-reachability Feature Preview on non-hosted Stations and passes it to the route context; checked each citing page and no stated claim changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"The diff only binds the off-by-default host-reachability Feature Preview on non-hosted Stations and passes it to the route context; checked each citing page and no stated claim changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The diff only binds the off-by-default host-reachability Feature Preview on non-hosted Stations and passes it to the route context; checked each citing page and no stated claim changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The diff only binds the off-by-default host-reachability Feature Preview on non-hosted Stations and passes it to the route context; checked each citing page and no stated claim changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The diff only binds the off-by-default host-reachability Feature Preview on non-hosted Stations and passes it to the route context; checked each citing page and no stated claim changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The diff only binds the off-by-default host-reachability Feature Preview on non-hosted Stations and passes it to the route context; checked each citing page and no stated claim changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The diff only binds the off-by-default host-reachability Feature Preview on non-hosted Stations and passes it to the route context; checked each citing page and no stated claim changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"The diff only binds the off-by-default host-reachability Feature Preview on non-hosted Stations and passes it to the route context; checked each citing page and no stated claim changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The diff only binds the off-by-default host-reachability Feature Preview on non-hosted Stations and passes it to the route context; checked each citing page and no stated claim changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The diff only binds the off-by-default host-reachability Feature Preview on non-hosted Stations and passes it to the route context; checked each citing page and no stated claim changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The diff only binds the off-by-default host-reachability Feature Preview on non-hosted Stations and passes it to the route context; checked each citing page and no stated claim changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"The diff only binds the off-by-default host-reachability Feature Preview on non-hosted Stations and passes it to the route context; checked each citing page and no stated claim changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The diff only adds three explicit access:manage leaves (personal tokens refused) for the reachability routes; checked each citing page and no existing scope claim changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"The diff only adds three explicit access:manage leaves (personal tokens refused) for the reachability routes; checked each citing page and no existing scope claim changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"The diff only adds three explicit access:manage leaves (personal tokens refused) for the reachability routes; checked each citing page and no existing scope claim changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"The diff only adds three explicit access:manage leaves (personal tokens refused) for the reachability routes; checked each citing page and no existing scope claim changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"The diff only adds three explicit access:manage leaves (personal tokens refused) for the reachability routes; checked each citing page and no existing scope claim changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"The diff only adds three explicit access:manage leaves (personal tokens refused) for the reachability routes; checked each citing page and no existing scope claim changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The diff only adds three explicit access:manage leaves (personal tokens refused) for the reachability routes; checked each citing page and no existing scope claim changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The diff only adds three explicit access:manage leaves (personal tokens refused) for the reachability routes; checked each citing page and no existing scope claim changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The diff only adds three explicit access:manage leaves (personal tokens refused) for the reachability routes; checked each citing page and no existing scope claim changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"The diff only adds three explicit access:manage leaves (personal tokens refused) for the reachability routes; checked each citing page and no existing scope claim changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"The diff only adds three explicit access:manage leaves (personal tokens refused) for the reachability routes; checked each citing page and no existing scope claim changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"The diff only adds three explicit access:manage leaves (personal tokens refused) for the reachability routes; checked each citing page and no existing scope claim changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The diff only adds three explicit access:manage leaves (personal tokens refused) for the reachability routes; checked each citing page and no existing scope claim changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The diff only adds three explicit access:manage leaves (personal tokens refused) for the reachability routes; checked each citing page and no existing scope claim changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"The diff only adds three explicit access:manage leaves (personal tokens refused) for the reachability routes; checked each citing page and no existing scope claim changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The diff only adds three explicit access:manage leaves (personal tokens refused) for the reachability routes; checked each citing page and no existing scope claim changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"The diff only adds three explicit access:manage leaves (personal tokens refused) for the reachability routes; checked each citing page and no existing scope claim changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The diff only adds three explicit access:manage leaves (personal tokens refused) for the reachability routes; checked each citing page and no existing scope claim changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The diff only adds three explicit access:manage leaves (personal tokens refused) for the reachability routes; checked each citing page and no existing scope claim changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"The diff only adds three explicit access:manage leaves (personal tokens refused) for the reachability routes; checked each citing page and no existing scope claim changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"The diff only adds three explicit access:manage leaves (personal tokens refused) for the reachability routes; checked each citing page and no existing scope claim changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"The diff only adds the reachability GET and two POST leaves to the credentialMayManagePairing exact-leaf list; checked each citing page and no other admission claim changed.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"The diff only adds the reachability GET and two POST leaves to the credentialMayManagePairing exact-leaf list; checked each citing page and no other admission claim changed.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"The diff only adds the reachability GET and two POST leaves to the credentialMayManagePairing exact-leaf list; checked each citing page and no other admission claim changed.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"The diff only adds the reachability GET and two POST leaves to the credentialMayManagePairing exact-leaf list; checked each citing page and no other admission claim changed.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The diff only adds the reachability GET and two POST leaves to the credentialMayManagePairing exact-leaf list; checked each citing page and no other admission claim changed.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"The diff only adds the reachability GET and two POST leaves to the credentialMayManagePairing exact-leaf list; checked each citing page and no other admission claim changed.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The diff only adds the reachability GET and two POST leaves to the credentialMayManagePairing exact-leaf list; checked each citing page and no other admission claim changed.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"The diff adds the preview-gated diagnosis, publish and stop-sharing flow; with the preview off (404) the panel is unchanged, so the citing pages' claims still hold.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"The diff adds the preview-gated diagnosis, publish and stop-sharing flow; with the preview off (404) the panel is unchanged, so the citing pages' claims still hold.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"The diff adds the preview-gated diagnosis, publish and stop-sharing flow; with the preview off (404) the panel is unchanged, so the citing pages' claims still hold.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"The diff adds the preview-gated diagnosis, publish and stop-sharing flow; with the preview off (404) the panel is unchanged, so the citing pages' claims still hold.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/design/outside-agent-mcp-r3-evidence.md","note":"Adds invalidate() and stops a stale in-flight read from repopulating the cache; the 30-second cadence, Serve parsing and suspension behaviour cited here are unchanged.","inputs":["src-server/services/tailscale/public-ingress-origin.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Adds invalidate() and stops a stale in-flight read from repopulating the cache; the 30-second cadence, Serve parsing and suspension behaviour cited here are unchanged.","inputs":["src-server/services/tailscale/public-ingress-origin.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Only extends the promoted-device denied list with the reachability leaves; the cited behaviour is unchanged.","inputs":["src-server/services/ssh/__tests__/environment-security-service.test.ts"]},
+
+    {"path":"docs/design/station-routes.md","note":"Adds the reachability paths, types and parsers beside the unchanged routes contract; the cited routes claims still hold.","inputs":["packages/contracts/src/station-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Only the station-routes row gained the reachability types; checked the citing pages do not depend on that row's wording.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Only the station-routes row gained the reachability types; checked the citing pages do not depend on that row's wording.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Only the station-routes row gained the reachability types; checked the citing pages do not depend on that row's wording.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Only a host-reachability preview row was added; the citing pages' claims about other settings and previews are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Only a host-reachability preview row was added; the citing pages' claims about other settings and previews are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Only the reachability leaves paragraph was added after /api/system/routes; the citing pages' referenced sections are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Only the reachability leaves paragraph was added after /api/system/routes; the citing pages' referenced sections are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/automations.md","note":"Only the owner-device standing bullet gained the reachability refusal; checked the citing pages' references.","inputs":["docs/security/remote-access-threat-model.md"]},
+
+    {"path":"docs/glossary.md","note":"Only the Connect a device paragraph gained the preview-gated fix flow; the citing pages' references are unchanged.","inputs":["docs/reference/connect.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Only a new reachability section was added; existing anchors and claims the citing pages use are unchanged.","inputs":["docs/guides/connections.md"]}
+  ]
+}

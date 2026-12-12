@@ -14,16 +14,18 @@ import {
   type PairingScope,
   parsePairingScope,
 } from '@kontourai/station-contracts/environment-security';
+import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
 import {
   STATION_GROUP_LABELS,
   type StationPerson,
 } from '@kontourai/station-contracts/station-groups';
 import { useStationPeopleQuery } from '@kontourai/station-sdk';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { Button } from '../../components/Button';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageCreateAction } from '../../components/PageCreateAction';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
+import { navigationStore } from '../../contexts/navigation-store';
 import { useThisStationName } from '../../hooks/useActiveStationName';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useManagedRemoteClientsLimit } from '../../hooks/useManagedRemoteClientsRefusal';
@@ -48,11 +50,11 @@ const ACCESS_OPTIONS: ReadonlyArray<{
 }> = [
   { choice: 'read-only', ...DEVICE_ACCESS_LEVELS['read-only'] },
   { choice: 'delegation', ...DEVICE_ACCESS_LEVELS.delegation },
-  { choice: 'standard', ...DEVICE_ACCESS_LEVELS.standard },
   {
     choice: COLLABORATOR_MANAGEMENT_CHOICE,
     ...DEVICE_ACCESS_LEVELS['collaborator-management'],
   },
+  { choice: 'standard', ...DEVICE_ACCESS_LEVELS.standard },
 ];
 
 /** The person a device is tied to, when the Station says so. */
@@ -129,6 +131,20 @@ function sameTokens(
   return a.length === b.length && a.every((token) => b.includes(token));
 }
 
+/** Read and operate means participation only for an account-bound browser. */
+function isParticipation(device: PairedDevice, scope: string): boolean {
+  return (
+    describeDeviceAccountBinding(device) !== null &&
+    sameTokens(parsePairingScope(scope) ?? [], PAIRING_SCOPE_PRESETS.delegation)
+  );
+}
+
+function accessLabel(device: PairedDevice, scope: string): string {
+  return isParticipation(device, scope)
+    ? DEVICE_ACCESS_LEVELS['collaborator-management'].label
+    : describeDeviceScope(scope);
+}
+
 function AccessEditor({
   device,
   capNote,
@@ -148,20 +164,28 @@ function AccessEditor({
   const accountBound = describeDeviceAccountBinding(device) !== null;
   const [openedScope] = useState(device.scope);
   const [choice, setChoice] = useState<ScopeBaseChoice | null>(() =>
-    closestBasePreset(device.scope),
+    isParticipation(device, openedScope)
+      ? COLLABORATOR_MANAGEMENT_CHOICE
+      : closestBasePreset(openedScope),
   );
   const held = parsePairingScope(openedScope) ?? [];
   const tokens = scopeAfterEdit(held, choice);
   const unchanged = sameTokens(tokens, held);
+  const hasExtras = unseenTokens(held).length > 0;
   const replacesOthers =
-    choice === COLLABORATOR_MANAGEMENT_CHOICE && unseenTokens(held).length > 0;
+    choice === COLLABORATOR_MANAGEMENT_CHOICE &&
+    held.some((permission) => !tokens.includes(permission));
+  // Delegation only differs from participation when it preserves extra grants.
+  const options =
+    accountBound && !hasExtras
+      ? ACCESS_OPTIONS.filter((option) => option.choice !== 'delegation')
+      : ACCESS_OPTIONS;
   return (
     <div className="station-access-editor">
       {capNote ? <p className="station-devices__note">{capNote}</p> : null}
       {replacesOthers ? (
-        <p className="station-devices__note">
-          Participating in shared Projects is exactly read and operate. It
-          removes the other permissions this browser holds.
+        <p role="status" className="station-devices__note">
+          Saving removes the other permissions this browser holds.
         </p>
       ) : null}
       <fieldset
@@ -169,7 +193,7 @@ function AccessEditor({
         disabled={busy}
         aria-label={`Access for ${device.name}`}
       >
-        {ACCESS_OPTIONS.map((option) => {
+        {options.map((option) => {
           const needsAccount =
             option.choice === COLLABORATOR_MANAGEMENT_CHOICE && !accountBound;
           return (
@@ -189,7 +213,9 @@ function AccessEditor({
                 <span className="station-access-option__detail">
                   {needsAccount
                     ? 'Only for a browser signed in to an account.'
-                    : option.detail}
+                    : accountBound && option.choice === 'standard'
+                      ? 'Adds a terminal permission. Guest access still depends on separate checks.'
+                      : option.detail}
                 </span>
               </span>
             </label>
@@ -202,8 +228,14 @@ function AccessEditor({
         </p>
       ) : null}
       <div className="station-access-editor__actions">
-        <Button size="sm" variant="danger" disabled={busy} onClick={onRemove}>
-          Remove device
+        <Button
+          size="sm"
+          variant="danger"
+          disabled={busy}
+          onClick={onRemove}
+          aria-label={`${PAIRING_LABELS.removeDevice} ${device.name}`}
+        >
+          {PAIRING_LABELS.removeDevice}
         </Button>
         <Button
           size="sm"
@@ -301,7 +333,7 @@ function DeviceEntry({
         person
           ? `${person.displayName}’s ${STATION_GROUP_LABELS[person.group].label} role`
           : 'A person’s role'
-      } caps this device to ${describeDeviceScope(effective)}. It was granted ${describeDeviceScope(device.scope)}.`
+      } caps this device to ${accessLabel(device, effective)}. It was granted ${accessLabel(device, device.scope)}.`
     : null;
   const nameProblem = renaming ? problem : null;
   const editorProblem = !renaming && editing ? problem : null;
@@ -322,7 +354,7 @@ function DeviceEntry({
       onRename={onRename}
     />
   );
-  const accessText = describeDeviceScope(effective ?? device.scope);
+  const accessText = accessLabel(device, effective ?? device.scope);
   const changeAccess = (
     <Button
       size="sm"
@@ -426,6 +458,11 @@ function DeviceEntry({
  * A refusal or a cancelled confirmation shows beside the device it concerns.
  */
 export function StationDevices() {
+  const request = useSyncExternalStore(
+    navigationStore.subscribe,
+    () => new URLSearchParams(window.location.search).get('request'),
+    () => null,
+  );
   const isMobile = useIsMobile();
   const { query, devices } = useDevicesWithAccess();
   const people = useStationPeopleQuery();
@@ -552,7 +589,7 @@ export function StationDevices() {
       <Empty
         variant="compact"
         label="Devices appear here once you approve them"
-        description="Connect a phone or computer, and it appears here once you approve it."
+        description="Choose Connect a device to add a phone or computer."
       />
     );
   else {
@@ -622,16 +659,15 @@ export function StationDevices() {
   return (
     <div className="station-section">
       <PageCreateAction
-        label="Connect a device"
+        label={PAIRING_LABELS.connectDevice}
         phone="inline"
         onClick={() => openConnectionsModal({ mode: 'pair-host' })}
       />
-      <PendingAccessRequests />
+      <PendingAccessRequests focusRequest={request} />
       {body}
       {devices && devices.length > 0 ? (
         <p className="station-devices__footnote">
-          Removing a device or raising its access asks you to confirm with your
-          passkey.
+          If prompted, confirm the access change with your passkey.
         </p>
       ) : null}
       <AllowedAddresses stationName={stationName} admin={admin} />
@@ -648,7 +684,7 @@ export function StationDevices() {
               : `${confirmRemove.name} loses access to ${stationName} immediately. It can connect again later.`
             : ''
         }
-        confirmLabel="Remove"
+        confirmLabel={PAIRING_LABELS.removeDevice}
         variant="danger"
         // The same bottom sheet "Confirm it's you" uses on a phone.
         overlayClassName="responsive-sheet"

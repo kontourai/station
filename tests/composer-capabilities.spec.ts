@@ -7,6 +7,7 @@ import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import { test } from './helpers/fixture-audit';
 import {
+  emitMockOrchestrationEvent,
   installMockOrchestrationSse,
   waitForMockOrchestrationSse,
 } from './helpers/orchestration';
@@ -31,6 +32,9 @@ const PROJECT = {
   layoutCount: 0,
   hasKnowledge: false,
 };
+
+const LONG_MODEL_NAME =
+  'CODEX (BRIAN-MEDIA PROXY) / GPT 6.1 Sol with an intentionally long display label';
 
 const AGENTS = [
   {
@@ -220,7 +224,7 @@ async function seedRoutes(
                   {
                     id: 'gpt-6.1-sol',
                     originalId: 'gpt-6.1-sol',
-                    name: 'CODEX (BRIAN-MEDIA PROXY) / GPT 6.1 Sol',
+                    name: LONG_MODEL_NAME,
                   },
                 ],
               },
@@ -811,9 +815,7 @@ for (const [label, viewport] of [
     await expect(dialog).toBeHidden();
     await expect(mic).toBeFocused();
   });
-  test(`${label}: typing keeps Stop fixed at the send-row edge`, async ({
-    page,
-  }, testInfo) => {
+  test(`${label}: typing keeps Stop in place`, async ({ page }, testInfo) => {
     await page.setViewportSize(viewport);
     const executionRequests: Array<Record<string, unknown>> = [];
     await installMockOrchestrationSse(page);
@@ -835,27 +837,24 @@ for (const [label, viewport] of [
       exact: true,
     });
     const textarea = messageComposer.getByRole('textbox');
-    await expect(textarea).toHaveAttribute('placeholder', /follow-up|Steer/);
+    await expect(textarea).toHaveAttribute('placeholder', 'Write a message…');
     const stop = page.getByRole('button', { name: 'Stop the current turn' });
     await expect(stop).toBeVisible();
     await evidence(page, testInfo, `running-turn-empty-${label}.png`);
     if (label === 'phone') {
-      // An empty phone draft has nothing to send or steer: Send and its
-      // Steer/Queue segment take no room, and Run setup gets the width.
+      // The compact Queue/Steer control remains visible during the turn.
       await expect(
-        messageComposer.locator('.chat-input__submit-controls'),
-      ).toBeHidden();
-      expect(
-        await messageComposer
-          .locator('.chat-input__submit-controls')
-          .boundingBox(),
-      ).toBeNull();
+        page.getByRole('button', { name: 'Queue for next turn', exact: true }),
+      ).toBeDisabled();
     }
 
     const before = (await stop.boundingBox())!;
     await textarea.fill('a follow-up');
     await expect(
-      page.getByRole('button', { name: 'Send', exact: true }),
+      page.getByRole('button', {
+        name: 'Queue for next turn',
+        exact: true,
+      }),
     ).toBeVisible();
     const after = (await stop.boundingBox())!;
     const geometry = await page.locator('.chat-controls-row').evaluate((row) =>
@@ -878,6 +877,16 @@ for (const [label, viewport] of [
     const executionRequests: Array<Record<string, unknown>> = [];
     await installMockOrchestrationSse(page);
     await seedRoutes(page, executionRequests);
+    // This host can stage the files, but cannot hold them in the busy queue.
+    const response = await page.request.get('/.well-known/station/v1');
+    expect(response.ok()).toBe(true);
+    const handshake = (await response.json()) as {
+      capabilities: Record<string, unknown>;
+    };
+    delete handshake.capabilities.followUpAttachments;
+    await page.route('**/.well-known/station/v1', (route) =>
+      route.fulfill({ json: handshake }),
+    );
     const { composer, started } = await openStartComposer(page, label);
     await closeRunSetup(page);
     await composer
@@ -895,7 +904,20 @@ for (const [label, viewport] of [
       exact: true,
     });
     const textarea = messageComposer.getByRole('textbox');
-    await expect(textarea).toHaveAttribute('placeholder', /follow-up|Steer/);
+    await expect(textarea).toHaveAttribute('placeholder', 'Write a message…');
+    const conversationId = executionRequests[0].conversationId;
+    await emitMockOrchestrationEvent(page, 'orchestration:snapshot', {
+      sessions: [
+        {
+          provider: 'codex',
+          threadId: conversationId,
+          conversationId,
+          model: 'gpt-6.1-sol',
+          status: 'running',
+          durability: STEERING_ENGINE_DURABILITY,
+        },
+      ],
+    });
     const stop = page.getByRole('button', { name: 'Stop the current turn' });
     await expect(stop).toBeVisible();
     await evidence(page, testInfo, `running-turn-empty-${label}.png`);
@@ -911,7 +933,7 @@ for (const [label, viewport] of [
       await runSetupControl(page, (panel) =>
         panel.locator('.chat-input__model-name'),
       ),
-    ).toHaveText('CODEX (BRIAN-MEDIA PROXY) / GPT 6.1 Sol');
+    ).toHaveText(LONG_MODEL_NAME);
     const modelName = await runSetupControl(page, (panel) =>
       panel.locator('.chat-input__model-name'),
     );
@@ -921,17 +943,23 @@ for (const [label, viewport] of [
       ),
     ).toBe('ellipsis');
     if (label === 'phone') {
-      // Truncation belongs to the compact trigger; the open sheet has room for full choices.
       await closeRunSetup(page);
-      const summary = page
-        .getByTestId('run-setup-trigger')
-        .locator('.composer-choice__value');
-      await expect(summary).toHaveCSS('text-overflow', 'ellipsis');
+      const trigger = page
+        .locator('.chat-controls-row')
+        .getByTestId('run-setup-trigger');
+      await expect(trigger).toHaveAccessibleName(
+        new RegExp(LONG_MODEL_NAME.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+      );
+      await expect(
+        trigger.locator('.composer-run-control__agent-mark'),
+      ).toBeVisible();
+      const labelBox = await trigger
+        .locator('.chat-input__chip-stack')
+        .boundingBox();
       expect(
-        await summary.evaluate(
-          (element) => element.scrollWidth > element.clientWidth,
-        ),
-      ).toBe(true);
+        labelBox?.width,
+        'the narrow trigger collapses the visible label',
+      ).toBe(0);
       await runSetupControl(page, (panel) =>
         panel.locator('.chat-input__model-name'),
       );
@@ -949,39 +977,45 @@ for (const [label, viewport] of [
       expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
     }
     const [nameBox, caretBox, nameClipped] = await Promise.all([
-      agentChip.locator('.chat-input__agent-name').boundingBox(),
+      agentChip.locator('.composer-run-panel__identity-name').boundingBox(),
       agentChip.locator('.choice-caret').boundingBox(),
       agentChip
-        .locator('.chat-input__agent-name')
+        .locator('.composer-run-panel__identity-name')
         .evaluate((element) => element.scrollWidth > element.clientWidth),
     ]);
     expect(nameBox!.x + nameBox!.width).toBeLessThanOrEqual(caretBox!.x);
     if (label === 'phone')
       expect(nameClipped, 'clipped, not wrapped').toBe(true);
 
-    // Stop sits at the end of the controls row, before and after a draft
-    // reveals Send: nothing to its right, and it does not move.
-    const row = page.locator('.chat-controls-row');
-    const stopBefore = await stop.boundingBox();
-    const rowBox = await row.boundingBox();
-    expect(stopBefore && rowBox).toBeTruthy();
-    const rowPaddingEnd = await row.evaluate(
-      (element) =>
-        Number.parseFloat(getComputedStyle(element).paddingInlineEnd) || 0,
-    );
+    const stopBefore = (await stop.boundingBox())!;
     if (label === 'phone') {
+      const activity = page.getByRole('region', {
+        name: 'Conversation status',
+        exact: true,
+      });
+      await expect(
+        activity.getByRole('button', {
+          name: 'Stop the current turn',
+          exact: true,
+        }),
+      ).toBeVisible();
+      const rowBox = (await page.locator('.chat-controls-row').boundingBox())!;
       expect(
-        rowBox!.x +
-          rowBox!.width -
-          rowPaddingEnd -
-          (stopBefore!.x + stopBefore!.width),
-        'Stop ends at the row edge, not beside a hidden Send/Queue gap',
-      ).toBeLessThanOrEqual(1);
+        stopBefore.y + stopBefore.height,
+        'Stop stays above the send controls',
+      ).toBeLessThanOrEqual(rowBox.y);
+      expect(
+        stopBefore.height,
+        'Stop remains a phone touch target',
+      ).toBeGreaterThanOrEqual(44);
     }
     await closeRunSetup(page);
     await textarea.fill('a follow-up');
     await expect(
-      page.getByRole('button', { name: 'Send', exact: true }),
+      page.getByRole('button', {
+        name: 'Queue for next turn',
+        exact: true,
+      }),
     ).toBeVisible();
     const stopAfter = await stop.boundingBox();
     expect(stopAfter!.x).toBeCloseTo(stopBefore!.x, 0);
@@ -989,13 +1023,18 @@ for (const [label, viewport] of [
       page.getByRole('button', { name: 'Send mode: Queue' }),
     ).toBeVisible();
     await evidence(page, testInfo, `running-turn-queue-${label}.png`);
-    await page.getByRole('button', { name: 'Send mode: Queue' }).click();
     await page
-      .getByRole('button', { name: /Steer (this turn|when safe)/ })
+      .getByRole('button', { name: 'Send mode: Queue', exact: true })
       .click();
     await expect(
       page.getByRole('button', { name: 'Send mode: Steer' }),
-    ).toBeVisible();
+    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(
+      page.getByRole('button', {
+        name: 'Steer current turn',
+        exact: true,
+      }),
+    ).toBeEnabled();
     await evidence(page, testInfo, `running-turn-steer-${label}.png`);
     if (label === 'desktop') {
       const originalTheme = await page
@@ -1052,7 +1091,10 @@ for (const [label, viewport] of [
     await closeRunSetup(page);
     await textarea.fill('with a file');
     await expect(
-      page.getByRole('button', { name: 'Send', exact: true }),
+      page.getByRole('button', {
+        name: 'Queue for next turn',
+        exact: true,
+      }),
     ).toBeDisabled();
     await closeRunSetup(page);
     await textarea.press('Enter');
@@ -1146,12 +1188,12 @@ test.describe('on a touch phone', () => {
       micBox!.x + micBox!.width / 2,
       micBox!.y + micBox!.height / 2,
     );
-    await expect(
-      page.getByRole('dialog', { name: 'Microphone unavailable' }),
-    ).toContainText(/unavailable|not supported/i);
-    const reasonBox = await page
-      .getByRole('dialog', { name: 'Microphone unavailable' })
-      .boundingBox();
+    const reason = page.getByRole('dialog', { name: 'Microphone unavailable' });
+    await expect(reason).toContainText(/unavailable|not supported/i);
+    await reason.evaluate((panel) =>
+      Promise.all(panel.getAnimations().map((animation) => animation.finished)),
+    );
+    const reasonBox = await reason.boundingBox();
     expect(reasonBox).toBeTruthy();
     expect(reasonBox!.x).toBeGreaterThanOrEqual(0);
     expect(reasonBox!.y).toBeGreaterThanOrEqual(0);

@@ -104,6 +104,11 @@ export interface AgentScheduleCompositionDeps {
   agentProject(agentSlug: string): Promise<string | undefined>;
   /** #5070: whether a job proposal may name a Project. */
   projectSchedulesEnabled?(): boolean;
+  readProposalReceipt?(
+    proposalId: string,
+    personId: string,
+    key: string,
+  ): { name: string; jobId: string } | undefined;
   projectExists?(projectId: string): boolean;
   principalMayInProject?(
     principalId: string,
@@ -147,6 +152,7 @@ export interface AutomationProposalCompositionDeps {
   operator(request: Request): Promise<AutomationProposalOperator | undefined>;
   /** #5869: whether the `automation-steps` preview is on; absent means off. */
   stepsEnabled?(): boolean;
+  newItemsPreview?: AutomationProposalRoutesDeps['newItemsPreview'];
   /** #5869: whether a rule's Agent runs on an engine that may run steps. */
   steppedEngine?: SteppedEngineCheck;
 }
@@ -393,6 +399,9 @@ export function composeAgentSchedule(
         ),
     };
   };
+  const maySetProjectJob = (projectId: string, creatorId: string) =>
+    deps.projectExists?.(projectId) === true &&
+    deps.principalMayInProject?.(creatorId, projectId, 'execute') === true;
   const mayViewProjectJob = (c: Context, projectId: string) => {
     if (requestMayBeAnAgent(c.req.raw)) return false;
     const requester = person(c);
@@ -547,6 +556,7 @@ export function composeAgentSchedule(
       (await proposals?.untrustedContent(conversationId)) ?? true,
     projectName: (projectId) => proposals?.projectName(projectId),
     stepsEnabled: () => proposals?.stepsEnabled?.() === true,
+    newItemsPreview: proposals?.newItemsPreview,
     ...(proposals?.steppedEngine
       ? { steppedEngine: proposals.steppedEngine }
       : {}),
@@ -563,6 +573,10 @@ export function composeAgentSchedule(
     dispatchActor: deps.dispatchActor,
     person,
     jobAgentTarget,
+    mayApproveProjectJob: maySetProjectJob,
+    ...(deps.readProposalReceipt
+      ? { readProposalReceipt: deps.readProposalReceipt }
+      : {}),
     ...(deps.projectSchedulesEnabled
       ? { projectSchedulesEnabled: deps.projectSchedulesEnabled }
       : {}),
@@ -631,9 +645,7 @@ export function composeAgentSchedule(
     person,
     admitAutomationTarget: admitAutomationTargetFor(deps, person),
     jobOwner: jobOwnerFor(deps, person),
-    maySetProjectJob: (projectId, creatorId) =>
-      deps.projectExists?.(projectId) === true &&
-      deps.principalMayInProject?.(creatorId, projectId, 'execute') === true,
+    maySetProjectJob,
     admitAutomationJob: admitAutomationJobFor(person),
     mayReadAutomationJob: (c, job) => {
       if (job.projectId) return mayViewProjectJob(c, job.projectId);
@@ -711,7 +723,6 @@ export function composeAgentSchedule(
     jobProposals: createJobProposalApproval({
       store: deps.hosted ? undefined : deps.store,
       person,
-      logger: deps.logger,
       ...(deps.now ? { now: deps.now } : {}),
     }),
     wakeUpConversation: (wakeUpId) =>

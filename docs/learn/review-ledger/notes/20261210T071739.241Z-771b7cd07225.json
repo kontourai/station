@@ -1,0 +1,13 @@
+{
+  "revision": "67af59bc8077308d303af577ebd574a3d8db6178",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Only the Chat return behavior control changed, from a native select to the kit Select with the same label, options and saved device setting. Searched the citing pages for 'select', 'dropdown', 'return' and 'Chat return': none describes the control's element, and no claim about Settings rows, deep links or telemetry changes.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Only the Chat return behavior control changed, from a native select to the kit Select with the same label, options and saved device setting. Searched the citing pages for 'select', 'dropdown', 'return' and 'Chat return': none describes the control's element, and no claim about Settings rows, deep links or telemetry changes.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Only the Chat return behavior control changed, from a native select to the kit Select with the same label, options and saved device setting. Searched the citing pages for 'select', 'dropdown', 'return' and 'Chat return': none describes the control's element, and no claim about Settings rows, deep links or telemetry changes.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Only the Chat return behavior control changed, from a native select to the kit Select with the same label, options and saved device setting. Searched the citing pages for 'select', 'dropdown', 'return' and 'Chat return': none describes the control's element, and no claim about Settings rows, deep links or telemetry changes.","inputs":["src-ui/src/views/SettingsView.tsx"]}
+  ]
+}

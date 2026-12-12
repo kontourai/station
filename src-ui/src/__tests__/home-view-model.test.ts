@@ -1198,9 +1198,33 @@ describe('orchestration display identity', () => {
     });
 
     expect(item.title).toBe('Ship the Home history fix');
-    expect(item.cwdLabel).toBe(
-      '…/station-worktrees/ui-chat-project-affordances',
-    );
+    expect(item.cwdLabel).toBe('ui-chat-project-affordances');
+  });
+
+  test('a folder Station made for the chat reads "Chat workspace", never its hash path', () => {
+    const [item] = buildHomeWorkItems({
+      chats: {},
+      agents: [],
+      sessions: [
+        {
+          threadId: 'scratch-thread',
+          provider: 'codex',
+          status: 'ready',
+          displayTitle: 'Quick question',
+          cwd: '/station-home/scratch/7d4a21fd9c0e4b1a',
+          cwdManagedWorkspace: true,
+          createdAt: '2026-07-30T00:00:00Z',
+          updatedAt: '2026-07-30T00:00:00Z',
+          isLoaded: true,
+          isPersisted: true,
+          answerability: { answerable: true },
+          eventCount: 1,
+        },
+      ] as any,
+    });
+
+    expect(item.cwdLabel).toBe('Chat workspace');
+    expect(item.cwdLabel).not.toContain('7d4a21fd');
   });
 
   test('falls back to the existing task title when historical sessions lack a prompt title', () => {

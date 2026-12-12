@@ -1,8 +1,13 @@
 import type { TaskOutputCreateInput } from '@kontourai/station-contracts';
+import type {
+  HtmlReplyReference,
+  PublishedHtmlReply,
+} from '@kontourai/station-contracts/html-reply';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
 import { Hono } from 'hono';
 import { z } from 'zod/v3';
 import { resolveClientOriginForRequest } from '../../security/runtime-request-security.js';
+import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { SessionOutputsModule } from '../../services/orchestration/session-outputs-module.js';
 import type { TaskGraphService } from '../../services/projects/task-graph-service.js';
 import {
@@ -15,14 +20,27 @@ import {
 import { isBoundedSafePng } from '../../services/projects/workspace-file-preview-service.js';
 import { getBody, param, validate } from '../schemas/schemas.js';
 
-const createSchema = z
-  .object({
-    operationId: z.string().min(1).max(160),
-    relativePath: z.string().min(1).max(4096),
-    title: z.string().min(1).max(240),
-    declaredMediaType: z.string().max(160).optional(),
-  })
-  .strict();
+const createSchema = z.union([
+  z
+    .object({
+      operationId: z.string().min(1).max(160),
+      relativePath: z.string().min(1).max(4096),
+      title: z.string().min(1).max(240),
+      declaredMediaType: z.string().max(160).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      htmlReply: z
+        .object({
+          version: z.literal(1),
+          sessionId: z.string().min(1).max(512),
+          pageId: z.string().uuid(),
+        })
+        .strict(),
+    })
+    .strict(),
+]);
 const keepDeclaredSchema = z
   .object({ operationId: z.string().min(1).max(160) })
   .strict();
@@ -45,6 +63,11 @@ export function createTaskOutputRoutes(
     ) => boolean;
     isRequestPrincipalCurrent: (request: Request) => boolean;
     resolveProjectWorkspace: (projectId: string) => string | undefined;
+    resolveHtmlReply?: (
+      taskId: string,
+      reference: HtmlReplyReference,
+      request: Request,
+    ) => { page: PublishedHtmlReply; current(): boolean } | undefined;
   },
 ) {
   const app = new Hono();
@@ -188,18 +211,39 @@ export function createTaskOutputRoutes(
   });
   app.post('/:taskId/outputs', validate(createSchema), async (c) => {
     try {
+      const taskId = param(c, 'taskId');
+      const input = getBody(c) as z.infer<typeof createSchema>;
+      const origin = resolveClientOriginForRequest(c.req.raw);
+      if ('htmlReply' in input) {
+        const source = options?.resolveHtmlReply?.(
+          taskId,
+          input.htmlReply,
+          c.req.raw,
+        );
+        if (!source) return c.json(notFound(), 404);
+        const result = await outputs.keepHtmlReply(
+          taskId,
+          source.page.reference,
+          source.page.html,
+          source.current,
+          origin,
+        );
+        return c.json({ success: true, data: result.output }, 201);
+      }
       return c.json(
         {
           success: true,
           data: await outputs.create(
-            param(c, 'taskId'),
-            getBody(c) as TaskOutputCreateInput,
-            resolveClientOriginForRequest(c.req.raw),
+            taskId,
+            input satisfies TaskOutputCreateInput,
+            origin,
           ),
         },
         201,
       );
     } catch (error) {
+      if (error instanceof FeaturePreviewDisabledError)
+        return c.json(error.refusal, 404);
       return respondError(c, error);
     }
   });

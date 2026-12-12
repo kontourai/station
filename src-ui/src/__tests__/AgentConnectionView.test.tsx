@@ -293,6 +293,22 @@ const DEFAULT_AGENT_CATALOG: unknown[] = [
 let agentConnections: unknown[] = DEFAULT_AGENT_CONNECTIONS;
 let agentCatalog: unknown[] = DEFAULT_AGENT_CATALOG;
 /**
+ * The Feature Previews the page reads (`useSurfaceVisibilityFlags`). The engine
+ * page's Program field and Environment editor are the `engine-launch-settings`
+ * preview, so it is on by default here and the tests that prove it hidden
+ * turn it off.
+ */
+const LAUNCH_SETTINGS_ON = [{ id: 'engine-launch-settings', enabled: true }];
+let featurePreviews: { id: string; enabled: boolean }[] = LAUNCH_SETTINGS_ON;
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () =>
+    new Set(
+      featurePreviews
+        .filter((preview) => preview.enabled)
+        .map((preview) => preview.id),
+    ),
+}));
+/**
  * #592 slice 2: the merged Add-engine catalogue's second population. Empty
  * by default so every pre-existing native-only test is unchanged; tests that
  * exercise the ACP half set this explicitly.
@@ -322,6 +338,7 @@ vi.mock('../components/acp-connections/useStartChatWithEngine', () => ({
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
+  useFileSystemBrowseQuery: () => ({ data: undefined }),
   // The account overview names the host from the scope it reads accounts on.
   useDevicePresentation: () => devicePresentation,
   splitACPArgs: (value: string) => value.split(' ').filter(Boolean),
@@ -612,6 +629,7 @@ import { AgentConnectionView } from '../views/AgentConnectionView';
 describe('AgentConnectionView', () => {
   beforeEach(() => {
     published.last = null;
+    featurePreviews = LAUNCH_SETTINGS_ON;
     smokeData = null;
     smokeError = null;
     acpRegistryPending = false;
@@ -3067,6 +3085,7 @@ describe('AgentConnectionView', () => {
       const config = {
         envConfigured: ['DEMO_TOKEN', 'EMPTY_MASK'],
         configHome: '/fixture-config',
+        binaryPath: '/fixture-program',
       };
       connectionQueryData = {
         ...DEFAULT_AGENT_CONNECTIONS[0],
@@ -3113,6 +3132,261 @@ describe('AgentConnectionView', () => {
       ]) {
         expect(screen.queryByText(label, { exact: true })).toBeNull();
       }
+    });
+
+    test('Program saves on blur and confirms clearing saved environment variables', async () => {
+      connectionQueryData = {
+        ...DEFAULT_AGENT_CONNECTIONS[0],
+        config: { envConfigured: ['DEMO_TOKEN'] },
+      };
+      await render(
+        <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+      );
+      await openAdvanced();
+      expect(screen.getByText('Automatic')).toBeTruthy();
+      const input = screen.getByLabelText('Program');
+      fireEvent.change(input, { target: { value: '/opt/codex' } });
+      fireEvent.blur(input);
+      const confirm = await screen.findByRole('button', {
+        name: 'Change program',
+      });
+      expect(save).not.toHaveBeenCalled();
+      fireEvent.click(confirm);
+      expect(save.mock.lastCall?.[0].connection.config).toEqual({
+        binaryPath: '/opt/codex',
+        envConfigured: [],
+      });
+    });
+
+    // The Program field and the Environment editor are the
+    // `engine-launch-settings` Feature Preview. Off, or not offered at all,
+    // the page is what it was before them; on, both are there.
+    test.each([
+      ['off', [{ id: 'engine-launch-settings', enabled: false }]],
+      ['not offered', []],
+    ])(
+      'Program and Environment are hidden while the preview is %s',
+      async (_state, previews) => {
+        featurePreviews = previews;
+        connectionQueryData = {
+          ...DEFAULT_AGENT_CONNECTIONS[0],
+          config: { envConfigured: ['DEMO_TOKEN'] },
+        };
+        await render(
+          <AgentConnectionView
+            selectedRuntimeId="codex"
+            onNavigate={vi.fn()}
+          />,
+        );
+        await openAdvanced();
+        expect(screen.queryByLabelText('Program')).toBeNull();
+        expect(
+          screen.queryByRole('list', { name: 'Engine environment variables' }),
+        ).toBeNull();
+        expect(
+          screen.queryByRole('button', { name: 'Add variable' }),
+        ).toBeNull();
+        expect(screen.queryByText('DEMO_TOKEN')).toBeNull();
+        // The rest of the card is untouched.
+        expect(screen.getByLabelText('Provider')).toBeTruthy();
+      },
+    );
+
+    test('Program and Environment are shown while the preview is on', async () => {
+      connectionQueryData = {
+        ...DEFAULT_AGENT_CONNECTIONS[0],
+        config: { envConfigured: ['DEMO_TOKEN'] },
+      };
+      await render(
+        <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+      );
+      await openAdvanced();
+      expect(screen.getByLabelText('Program')).toBeTruthy();
+      expect(
+        screen.getByRole('list', { name: 'Engine environment variables' }),
+      ).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Add variable' })).toBeTruthy();
+    });
+
+    // With the preview off a missing program still shows the install steps,
+    // because there is no Program field to send the person to.
+    test.each([
+      ['on', LAUNCH_SETTINGS_ON, false],
+      ['off', [{ id: 'engine-launch-settings', enabled: false }], true],
+    ])(
+      'a missing selected program with the preview %s',
+      async (_state, previews, offersInstall) => {
+        featurePreviews = previews;
+        connectionQueryData = {
+          ...DEFAULT_AGENT_CONNECTIONS[0],
+          status: 'missing_prerequisites',
+          config: { binaryPath: '/opt/missing-codex' },
+          prerequisites: [
+            {
+              id: 'codex-cli',
+              name: 'Codex CLI',
+              description:
+                "The program set for this engine isn't at /opt/missing-codex.",
+              status: 'missing',
+              source: 'connection-override',
+              category: 'required',
+              installGuide: { steps: ['Change the program path.'] },
+            },
+          ],
+        };
+        await render(
+          <AgentConnectionView
+            selectedRuntimeId="codex"
+            onNavigate={vi.fn()}
+          />,
+        );
+        expect(Boolean(screen.queryByTestId('native-engine-install'))).toBe(
+          offersInstall,
+        );
+        expect(Boolean(screen.queryByLabelText('Program'))).toBe(
+          !offersInstall,
+        );
+        // With the preview off the page still says the program is missing, and
+        // points at the preview that holds the field to change it.
+        const hint = screen.queryByText(/To change the program, turn on/);
+        expect(Boolean(hint)).toBe(offersInstall);
+        if (offersInstall) {
+          const link = screen.getByRole('link', {
+            name: 'Engine program and environment',
+          });
+          expect(link.getAttribute('href')).toBe(
+            '/settings?view=feature-previews&highlight=feature-previews',
+          );
+        }
+      },
+    );
+
+    test('a healthy engine with the preview off has no hint about the program', async () => {
+      featurePreviews = [];
+      connectionQueryData = DEFAULT_AGENT_CONNECTIONS[0];
+      await render(
+        <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+      );
+      expect(screen.queryByText(/To change the program, turn on/)).toBeNull();
+    });
+
+    test('Environment replaces a credential while preserving the other saved names', async () => {
+      connectionQueryData = {
+        ...DEFAULT_AGENT_CONNECTIONS[0],
+        config: { envConfigured: ['DEMO_TOKEN', 'OPENAI_API_KEY'] },
+      };
+      await render(
+        <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Replace OPENAI_API_KEY' }),
+      );
+      const input = screen.getByLabelText('OPENAI_API_KEY', {
+        selector: 'input',
+      });
+      expect(input.getAttribute('type')).toBe('password');
+      fireEvent.change(input, { target: { value: 'fixture-key' } });
+      fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
+      expect(save.mock.lastCall?.[0].connection.config).toEqual({
+        env: { OPENAI_API_KEY: 'fixture-key' },
+        envConfigured: ['DEMO_TOKEN'],
+      });
+    });
+
+    test.each([
+      ['OPENAI_API_KEY', false],
+      ['NODE_OPTIONS', true],
+    ])(
+      'Environment adds %s with the correct retention flow',
+      async (name, reenter) => {
+        connectionQueryData = {
+          ...DEFAULT_AGENT_CONNECTIONS[0],
+          config: { envConfigured: ['DEMO_TOKEN'] },
+        };
+        await render(
+          <AgentConnectionView
+            selectedRuntimeId="codex"
+            onNavigate={vi.fn()}
+          />,
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Add variable' }));
+        fireEvent.change(screen.getByLabelText('Name', { selector: 'input' }), {
+          target: { value: name },
+        });
+        fireEvent.change(
+          screen.getByLabelText('Value', { selector: 'input' }),
+          {
+            target: { value: 'fixture-new-value' },
+          },
+        );
+        if (reenter) {
+          expect(
+            screen.getByRole('heading', { name: 'Re-enter values' }),
+          ).toBeTruthy();
+          expect(
+            screen
+              .getByRole('button', { name: /^Save$/ })
+              .hasAttribute('disabled'),
+          ).toBe(true);
+          fireEvent.change(
+            screen.getByLabelText('DEMO_TOKEN', { selector: 'input' }),
+            {
+              target: { value: 'fixture-reentered-value' },
+            },
+          );
+        }
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: reenter ? /^Save$/ : /^Add$/,
+          }),
+        );
+        const sent = JSON.parse(JSON.stringify(save.mock.lastCall?.[0]));
+        expect(sent.connection.config).toEqual(
+          reenter
+            ? {
+                env: {
+                  DEMO_TOKEN: 'fixture-reentered-value',
+                  [name]: 'fixture-new-value',
+                },
+              }
+            : {
+                env: { [name]: 'fixture-new-value' },
+                envConfigured: ['DEMO_TOKEN'],
+              },
+        );
+      },
+    );
+
+    test.each([
+      ['OPENAI_API_KEY', false],
+      ['ANTHROPIC_BASE_URL', true],
+    ])('Environment confirms removal of %s', async (name, reenter) => {
+      connectionQueryData = {
+        ...DEFAULT_AGENT_CONNECTIONS[0],
+        config: { envConfigured: ['DEMO_TOKEN', name] },
+      };
+      await render(
+        <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: `Remove ${name}` }));
+      expect(save).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: /^Remove$/ }));
+      if (reenter) {
+        expect(save).not.toHaveBeenCalled();
+        fireEvent.change(
+          screen.getByLabelText('DEMO_TOKEN', { selector: 'input' }),
+          {
+            target: { value: 'fixture-reentered-value' },
+          },
+        );
+        fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
+      }
+      const sent = JSON.parse(JSON.stringify(save.mock.lastCall?.[0]));
+      expect(sent.connection.config).toEqual(
+        reenter
+          ? { env: { DEMO_TOKEN: 'fixture-reentered-value' } }
+          : { envConfigured: ['DEMO_TOKEN'] },
+      );
     });
 
     test('B10: with a proxy the route line comes first, then the warning for every chat; Details names the proxy key', async () => {
@@ -3562,6 +3836,8 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
     );
 
+    // Advanced is remembered per engine, so the second engine starts closed.
+    await openAdvanced();
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
       'Codex',
     );
@@ -4293,6 +4569,48 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
     );
     expect(detailStatus().tile).toBe('Not allowed');
+  });
+
+  test('a program pin and locked environment make the engine controls read-only', async () => {
+    managedPolicy.summary = {
+      organization: 'Acme',
+      supportUrl: null,
+      lockedSettings: [],
+      limits: {},
+      engines: {
+        allowed: null,
+        acpRegistryAgents: true,
+        pinned: [
+          {
+            engine: 'codex',
+            locked: true,
+            fields: ['binaryPath', 'environment'],
+            environmentNames: ['OPENAI_API_KEY'],
+          },
+        ],
+      },
+    };
+    const codex = {
+      ...DEFAULT_AGENT_CONNECTIONS[0],
+      config: { engineId: 'codex', envConfigured: ['DEMO_TOKEN'] },
+    };
+    agentConnections = [codex, DEFAULT_AGENT_CONNECTIONS[1]];
+    connectionQueryData = codex;
+    await render(
+      <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+    );
+    await openAdvanced();
+    expect(screen.getByLabelText('Program').hasAttribute('disabled')).toBe(
+      true,
+    );
+    expect(
+      screen.getByText('Set by your organization', { exact: true }),
+    ).toBeTruthy();
+    expect(screen.getByText('DEMO_TOKEN')).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Replace DEMO_TOKEN' }),
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add variable' })).toBeNull();
   });
 
   // Retry check repairs a failed check; it cannot lift a policy refusal.

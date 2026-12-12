@@ -4,11 +4,14 @@ import { useNavigation } from '../../contexts/NavigationContext';
 import { useSystemStatus } from '../../hooks/useSystemStatus';
 import type { NavigationView } from '../../types';
 import { agentEngineDescriptor } from '../../utils/engine';
-import { LightbulbGlyph } from '../icons/Glyph';
+import { Button } from '../Button';
+import { LightbulbGlyph, MessageGlyph } from '../icons/Glyph';
 import {
   buildSetupBannerContent,
   shouldShowSetupBanner,
 } from '../onboardingGateUtils';
+import { Empty } from '../state';
+import './ChatEmptyState.css';
 
 interface ChatEmptyStateProps {
   agentSlug: string;
@@ -71,9 +74,12 @@ export function ChatEmptyState({
   // to set up a connection it could not use here either.
   if (!canSend) {
     return (
-      <div className="empty-state">
-        <h3>This chat is empty</h3>
-      </div>
+      <Empty
+        className="chat-empty-state"
+        variant="prominent"
+        icon={<MessageGlyph />}
+        label="This chat is empty"
+      />
     );
   }
 
@@ -105,45 +111,51 @@ export function ChatEmptyState({
           : { type: 'connections-models' };
 
     return (
-      <div className="empty-state" data-testid="chat-empty-state-unconfigured">
-        <h3>Connect a model to start chatting</h3>
-        <p className="empty-state__detail">{content.title}</p>
-        {content.description && <p>{content.description}</p>}
-        <button
-          type="button"
-          className="empty-state__cta"
-          onClick={() => navigate(getPathForView(targetView)!)}
-        >
-          {content.actionLabel}
-        </button>
+      <div
+        className="chat-empty-state"
+        data-testid="chat-empty-state-unconfigured"
+      >
+        <Empty
+          variant="prominent"
+          icon={<MessageGlyph />}
+          label="Connect a model to start chatting"
+          description={
+            <>
+              <span>{content.title}</span>
+              {content.description && (
+                <span className="chat-empty-state__hint">
+                  {content.description}
+                </span>
+              )}
+            </>
+          }
+          action={
+            <Button
+              variant="primary"
+              onClick={() => navigate(getPathForView(targetView)!)}
+            >
+              {content.actionLabel}
+            </Button>
+          }
+        />
       </div>
     );
   }
 
   return (
-    <div className="empty-state">
-      <h3>Start a chat</h3>
-      <p>Type a message below to chat with {agentName}</p>
-      <p
-        style={{
-          fontSize: '0.9em',
-          color: 'var(--text-muted)',
-          marginTop: '8px',
-        }}
-      >
-        <LightbulbGlyph /> Type{' '}
-        <code
-          style={{
-            padding: '2px 6px',
-            background: 'var(--bg-tertiary)',
-            borderRadius: '3px',
-            fontFamily: 'var(--font-mono)',
-          }}
-        >
-          /
-        </code>{' '}
-        to see available commands
-      </p>
-    </div>
+    <Empty
+      className="chat-empty-state"
+      variant="prominent"
+      icon={<MessageGlyph />}
+      label="Start a chat"
+      description={
+        <>
+          <span>Type a message below to chat with {agentName}</span>
+          <span className="chat-empty-state__hint">
+            <LightbulbGlyph /> Type <code>/</code> to see available commands
+          </span>
+        </>
+      }
+    />
   );
 }

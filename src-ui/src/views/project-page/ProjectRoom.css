@@ -80,10 +80,6 @@
   gap: 2px;
 }
 
-.project-room__faces > .task-room-avatar {
-  font-size: calc(var(--st-label) * 0.8);
-}
-
 .project-room__names {
   overflow: hidden;
   text-overflow: ellipsis;

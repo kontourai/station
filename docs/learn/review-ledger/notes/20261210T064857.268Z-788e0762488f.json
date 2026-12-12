@@ -1,0 +1,7 @@
+{
+  "revision": "0773c4395937e22b8ff406645ea283027572a82c",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the start composer, account mutation, and send hook together. Clarified when a local first turn waits and verified the held-write case with Chromium and the focused approval-default regression.","inputs":["docs/design/chat-composer.md"]}
+  ]
+}

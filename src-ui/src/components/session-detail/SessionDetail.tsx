@@ -218,6 +218,7 @@ function SessionDetailContent({
   chatFontSize = 14,
   session,
   onTaskChanged,
+  onOwnedWorkRemoved,
   onAdopted,
   onContinueInChat,
   getSelectionIntent,
@@ -250,6 +251,7 @@ function SessionDetailContent({
   chatFontSize?: number;
   session: OrchestrationSessionSummary;
   onTaskChanged: () => void;
+  onOwnedWorkRemoved?: () => void;
   onAdopted: (
     session: AdoptedSessionResult,
     intent: number,
@@ -378,6 +380,7 @@ function SessionDetailContent({
       conversationSession={conversationSession}
       conversationWritable={conversationWritable}
       onTaskChanged={onTaskChanged}
+      onOwnedWorkRemoved={onOwnedWorkRemoved}
       events={events}
       connected={connected}
       visualViewport={visualViewport}

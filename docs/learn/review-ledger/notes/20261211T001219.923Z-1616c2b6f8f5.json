@@ -1,0 +1,13 @@
+{
+  "revision": "01a5d2e1f3bd8ce0ba59e463c3534eae3380db56",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Checked the registered plugin host and scoped reader boundary. SDKAdapter supplies its work snapshot when the host has captured a Station scope. The standard provider still supplies navigation, shortcuts, dialogs and other host services in placements that lack a scope.","inputs":["src-ui/src/core/SDKAdapter.tsx"]},
+
+    {"path":"examples/coding-starter/README.md","note":"Checked the registered plugin host and scoped reader boundary. SDKAdapter supplies its work snapshot when the host has captured a Station scope. The standard provider still supplies navigation, shortcuts, dialogs and other host services in placements that lack a scope.","inputs":["src-ui/src/core/SDKAdapter.tsx"]},
+
+    {"path":"examples/minimal-layout/README.md","note":"Checked the registered plugin host and scoped reader boundary. SDKAdapter supplies its work snapshot when the host has captured a Station scope. The standard provider still supplies navigation, shortcuts, dialogs and other host services in placements that lack a scope.","inputs":["src-ui/src/core/SDKAdapter.tsx"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked the registered plugin host and scoped reader boundary. SDKAdapter supplies its work snapshot when the host has captured a Station scope. The standard provider still supplies navigation, shortcuts, dialogs and other host services in placements that lack a scope.","inputs":["src-ui/src/core/SDKAdapter.tsx"]}
+  ]
+}

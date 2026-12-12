@@ -1,0 +1,7 @@
+{
+  "revision": "78c23a455c677a5464e7889e81dfd135abd59164",
+
+  "notes": [
+    {"path":"docs/design/station-connection.md","note":"Reviewed the side-chat fixture, the real tab removal path, and the saved conversation inventory assertion. The mounted test now waits for the selected parent and the removed tab together. The point read, stored relation, and Station routing contracts stay intact.","inputs":["docs/design/station-connection.md","src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]}
+  ]
+}

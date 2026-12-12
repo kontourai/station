@@ -1,0 +1,147 @@
+{
+  "revision": "60fb4ed4e4ffee371fc21271a39e2909a833361e",
+
+  "notes": [
+    {"path":"docs/architecture/modules/orchestration.md","note":"Reviewed the delegation coordinator, receipt transaction, persisted tool-part projection and incoming Session link. Documented the shared delivery key for confirmed local results and the boundary for remote and older results.","inputs":["docs/architecture/modules/orchestration.md"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Reviewed the cited route composition and SSE boundary. Delegation result publication uses the existing authorized canonical stream and persisted sequence after commit. The change leaves route registration and authentication, browser and device routing, and dispatch admission contracts as documented.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the cited event persistence and transcript readers. Confirmed local delegation delivery appends a bounded outgoing row within its delivery receipt transaction. Event framing, authority, page limits, and the existing tool result projection still apply.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Reviewed the cited event persistence and transcript readers. Confirmed local delegation delivery appends a bounded outgoing row within its delivery receipt transaction. Event framing, authority, page limits, and the existing tool result projection still apply.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Reviewed the cited event persistence and transcript readers. Confirmed local delegation delivery appends a bounded outgoing row within its delivery receipt transaction. Event framing, authority, page limits, and the existing tool result projection still apply.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Reviewed the cited event persistence and transcript readers. Confirmed local delegation delivery appends a bounded outgoing row within its delivery receipt transaction. Event framing, authority, page limits, and the existing tool result projection still apply.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the cited event persistence and transcript readers. Confirmed local delegation delivery appends a bounded outgoing row within its delivery receipt transaction. Event framing, authority, page limits, and the existing tool result projection still apply.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Reviewed the cited event persistence and transcript readers. Confirmed local delegation delivery appends a bounded outgoing row within its delivery receipt transaction. Event framing, authority, page limits, and the existing tool result projection still apply.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Reviewed the cited event persistence and transcript readers. Confirmed local delegation delivery appends a bounded outgoing row within its delivery receipt transaction. Event framing, authority, page limits, and the existing tool result projection still apply.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reviewed the cited event persistence and transcript readers. Confirmed local delegation delivery appends a bounded outgoing row within its delivery receipt transaction. Event framing, authority, page limits, and the existing tool result projection still apply.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the cited event persistence and transcript readers. Confirmed local delegation delivery appends a bounded outgoing row within its delivery receipt transaction. Event framing, authority, page limits, and the existing tool result projection still apply.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Reviewed the cited event persistence and transcript readers. Confirmed local delegation delivery appends a bounded outgoing row within its delivery receipt transaction. Event framing, authority, page limits, and the existing tool result projection still apply.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Reviewed the cited event persistence and transcript readers. Confirmed local delegation delivery appends a bounded outgoing row within its delivery receipt transaction. Event framing, authority, page limits, and the existing tool result projection still apply.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed delivery decisions, authority, and restart behavior. A confirmed local start or steer now co-commits an outgoing transcript record using the same delivery key. The existing start and steer receipts still govern deduplication on re-drive.","inputs":["src-server/services/orchestration/delegation-result-delivery.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed delivery decisions, authority, and restart behavior. A confirmed local start or steer now co-commits an outgoing transcript record using the same delivery key. The existing start and steer receipts still govern deduplication on re-drive.","inputs":["src-server/services/orchestration/delegation-result-delivery.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Reviewed delivery decisions, authority, and restart behavior. A confirmed local start or steer now co-commits an outgoing transcript record using the same delivery key. The existing start and steer receipts still govern deduplication on re-drive.","inputs":["src-server/services/orchestration/delegation-result-delivery.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed provider mapping and public turn and tool semantics. Child-scoped message deltas feed the child work fold and cannot finish the parent turn or change approval handling.","inputs":["src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed provider mapping and public turn and tool semantics. Child-scoped message deltas feed the child work fold and cannot finish the parent turn or change approval handling.","inputs":["src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Reviewed provider mapping and public turn and tool semantics. Child-scoped message deltas feed the child work fold and cannot finish the parent turn or change approval handling.","inputs":["src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed provider mapping and public turn and tool semantics. Child-scoped message deltas feed the child work fold and cannot finish the parent turn or change approval handling.","inputs":["src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed provider mapping and public turn and tool semantics. Child-scoped message deltas feed the child work fold and cannot finish the parent turn or change approval handling.","inputs":["src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the cited placement and child attribution. A structured child finish reason enriches its own terminal event while keeping the task, model and transcript bindings.","inputs":["src-server/providers/adapters/claude-adapter-child-work.ts"]}
+  ]
+}

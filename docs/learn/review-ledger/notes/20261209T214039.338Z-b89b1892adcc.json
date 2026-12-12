@@ -1,0 +1,9 @@
+{
+  "revision": "0cf76b7e943d15744ded3053b98118c426017296",
+
+  "notes": [
+    {"path":"docs/design/station-connection.md","note":"Reviewed the attached conversation journey against the current Chat dock. Continue in Station lives outside the transcript reader and still submits the exact adoption command and carries the draft into the owned child without a confirmation dialog.","inputs":["tests/conversation-surfaces.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the attached conversation journey against the current Chat dock. Continue in Station lives outside the transcript reader and still submits the exact adoption command and carries the draft into the owned child without a confirmation dialog.","inputs":["tests/conversation-surfaces.spec.ts"]}
+  ]
+}

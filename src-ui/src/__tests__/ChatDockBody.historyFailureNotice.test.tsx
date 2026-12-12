@@ -12,6 +12,7 @@
  */
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -481,9 +482,7 @@ describe('ChatDockBody history-failure notice (station#3427)', () => {
               : 'Status unavailable — resync this conversation',
         }),
       ).toBeTruthy();
-      expect(
-        screen.queryByRole('button', { name: /Needs approval/ }),
-      ).toBeNull();
+      expect(screen.queryByRole('button', { name: /Needs you/ })).toBeNull();
     },
   );
 
@@ -645,7 +644,7 @@ describe('ChatDockBody history-failure notice (station#3427)', () => {
             setStreamConnectionState('http://localhost:3242', 'caught-up'),
           );
           if (scenario === 'approval-focus')
-            await screen.findByRole('button', { name: /Needs approval/ });
+            await screen.findByRole('button', { name: /Needs you/ });
           else await screen.findByText('Connected');
         }
         await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
@@ -792,6 +791,7 @@ describe('ChatDockBody history-failure notice (station#3427)', () => {
           threadId: 'thread-alpha',
           method: 'request.opened',
           requestId: 'req-cached',
+          allowedDecisions: approvalDecisions(),
           requestType: 'approval',
           title: 'Allow Bash',
           payload: { toolName: 'Bash', toolCallId: 'sub-call', agentId: 'a1' },

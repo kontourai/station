@@ -44,7 +44,7 @@
   width: var(--k-space-1);
   height: var(--k-space-1);
   border-radius: var(--k-radius-control);
-  background: var(--k-action);
+  background: var(--st-accent);
 }
 .updates-panel section {
   min-width: 0;
@@ -178,5 +178,58 @@
   align-items: center;
   gap: var(--k-space-2);
   min-height: calc(var(--k-space-6) + var(--k-space-3));
+  font-size: var(--k-text-sm);
+}
+
+/* One disclosure style in Updates: the shared caret at body-small size, so a
+   fold never outsizes a section heading. Native folds draw the same caret. */
+.updates-panel .disclosure-toggle {
+  min-height: calc(var(--k-space-6) + var(--k-space-3));
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.updates-panel .disclosure-toggle:hover {
+  color: var(--k-text);
+}
+.updates-panel details > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  min-height: calc(var(--k-space-6) + var(--k-space-3));
+  padding-block: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  list-style: none;
+  cursor: pointer;
+}
+.updates-panel details > summary::-webkit-details-marker {
+  display: none;
+}
+.updates-panel details > summary::before {
+  content: "";
+  flex: 0 0 auto;
+  width: var(--k-space-2);
+  height: var(--k-space-2);
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform var(--motion-base) var(--ease-standard);
+}
+.updates-panel details[open] > summary::before {
+  transform: rotate(45deg);
+}
+.updates-panel .updates-panel__built-in {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.updates-panel__links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+.updates-panel__copy-status {
+  color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }

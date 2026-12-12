@@ -1,11 +1,11 @@
 .auto-select-modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.5);
+  background: var(--overlay-modal, rgba(0, 0, 0, 0.5));
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 2000;
+  z-index: var(--layer-dialog, 10000);
 }
 
 .auto-select-modal {
@@ -53,15 +53,6 @@
   padding: 8px 0;
 }
 
-/* The modal's status region: the no-results line for a search with no
-   matches. Not an Empty-family state (the shared Empty is unreachable from
-   packages/sdk) — a one-line status inside the search interaction. */
-.auto-select-modal__status {
-  padding: 40px;
-  text-align: center;
-  color: var(--text-muted);
-}
-
 .auto-select-modal__skeleton-row {
   display: flex;
   align-items: center;
@@ -70,12 +61,7 @@
 }
 
 .auto-select-modal__skeleton-icon {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
   flex-shrink: 0;
-  background: var(--border-primary);
-  animation: auto-select-modal__pulse 1.2s ease-in-out infinite;
 }
 
 .auto-select-modal__skeleton-lines {
@@ -85,25 +71,8 @@
   flex: 1;
 }
 
-.auto-select-modal__skeleton-line {
-  height: 10px;
-  border-radius: 4px;
-  background: var(--border-primary);
-  animation: auto-select-modal__pulse 1.2s ease-in-out infinite;
-}
-
 .auto-select-modal__skeleton-line--short {
   width: 55%;
-}
-
-@keyframes auto-select-modal__pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.45;
-  }
 }
 
 .auto-select-modal__item {
@@ -263,4 +232,11 @@
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* The kit draws an empty state as a dashed card; inside this modal it is a row
+   of the list, so outside Station's own shell (which restyles it) it must not
+   bring its frame along. */
+.auto-select-modal__content .empty--compact {
+  border: 0;
 }

@@ -1,0 +1,7 @@
+{
+  "revision": "21155ad507ebf906931a3ec16fc9cfdd7e4bc963",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Checked after review fixes: items dated up to 10 minutes after Station's clock wait as not_yet and later ones are refused; per-stream poll status with typed reasons and the most severe overall outcome; repository ignores case for every type; an unmarkable outside-author conversation fails its delivery with untrusted-marks-unavailable; per-request checks cover previews and the scheduler only; downgrade steps verified against the store refusing unknown types and the action scan states.","inputs":["docs/design/automations.md","packages/contracts/src/automation.ts","src-server/runtime/automation-actions-runtime.ts","src-server/services/automation/__tests__/automation-actions-runtime.test.ts","src-server/services/automation/__tests__/github-poll.test.ts","src-server/services/automation/automation-config-validation.ts","src-server/services/automation/automation-intake.ts","src-server/services/automation/automation-intent.ts","src-server/services/automation/automation-ledger.ts","src-server/services/automation/github-poll.ts","src-server/services/scheduling/external-monitor.ts"]}
+  ]
+}

@@ -33,7 +33,6 @@ import {
   subscribeStreamConnectionState,
 } from '../../hooks/orchestration/streamConnectionState';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
-import { checkHostCompatibility } from '../../lib/compatibility';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import {
   checkServerHealth,
@@ -286,18 +285,23 @@ export function ConnectionBannerSource() {
 
   const { data: compat } = useQuery({
     queryKey: ['host-compatibility', apiBase],
-    queryFn: ({ signal }) =>
-      checkHostCompatibility(
+    queryFn: async ({ signal }) => {
+      // A Station answers on an address it only added to its list when the
+      // request carries this device's own bearer.
+      const credential = activeConnection
+        ? getConnectionCredential(activeConnection.id)
+        : undefined;
+      const { checkHostCompatibility } = await import(
+        '../../lib/compatibility'
+      );
+      return checkHostCompatibility(
         apiBase,
         signal,
         undefined,
         undefined,
-        // A Station answers a page on an address it only added to its list
-        // solely when the request carries this device's own bearer.
-        activeConnection
-          ? getConnectionCredential(activeConnection.id)
-          : undefined,
-      ),
+        credential,
+      );
+    },
     enabled: showCompat,
     retry: false,
     staleTime: 60_000,

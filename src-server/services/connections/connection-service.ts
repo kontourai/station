@@ -179,6 +179,7 @@ import {
   MemoryConnectionSmokeEvidenceStore,
   type StoredConnectionSmokeResult,
 } from './connection-smoke-evidence-store.js';
+import { keepUnchangedInvalidProgram } from './engine-program.js';
 import { projectFleetContributionManifest } from './fleet-contribution-manifest.js';
 import type {
   AppConfigLaunchabilitySnapshot,
@@ -2441,7 +2442,12 @@ export class ConnectionService {
             ...(agentConnections[settingsId] ?? {}),
             name: connection.name,
             enabled: connection.enabled,
-            config,
+            config: keepUnchangedInvalidProgram(
+              settingsId,
+              config,
+              connection.config,
+              agentConnections[settingsId]?.config,
+            ),
           },
         };
       });

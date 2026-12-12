@@ -4,6 +4,7 @@ import {
 } from '@kontourai/station-contracts/authority-observation';
 import { expect, type Page, test } from '@playwright/test';
 import { E2E_STATION_COMPATIBILITY } from './helpers/current-station-contract';
+import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 
 const ENVIRONMENT_ID = '11111111-1111-4111-8111-111111111111';
 const CANARY_SECRET = 'credential-canary-never-render';
@@ -345,6 +346,7 @@ async function seedCredentialRecoveryRoutes(
     }
     await route.fulfill(json({ success: true, data: [] }));
   });
+  await mockShellRecoveryStatus(page);
   return { recovery };
 }
 

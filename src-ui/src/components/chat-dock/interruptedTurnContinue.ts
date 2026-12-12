@@ -1,8 +1,5 @@
 import type { ChatMessage } from '../../types';
 
-/** The Feature Preview that offers Continue after a restart cut a turn off. */
-export const CONTINUE_INTERRUPTED_TURN_PREVIEW_ID = 'continue-interrupted-turn';
-
 /**
  * The interrupted-turn boundary `row` can offer Continue for: only while that
  * interruption is still the conversation's latest state. The latest row other

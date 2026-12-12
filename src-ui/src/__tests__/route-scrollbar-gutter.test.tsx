@@ -22,7 +22,7 @@ test('fill routes keep the whole scrollport while flow routes reserve space befo
     ]
       .map((file) => resolveCssImports(resolve(file)))
       .join('\n');
-    for (const type of ['agents', 'settings'] as const) {
+    for (const type of ['guidance', 'agents', 'settings'] as const) {
       const markup = renderToStaticMarkup(
         <PageFrame spec={resolvePageFrame({ type })} routeIdentity={type}>
           <div id="route-body" style={{ height: 20 }}>
@@ -40,7 +40,7 @@ test('fill routes keep the whole scrollport while flow routes reserve space befo
           outer: (el as HTMLElement).offsetWidth,
         }));
       const short = await read();
-      if (type === 'agents') {
+      if (type === 'guidance') {
         expect(short.gutter).toBe('auto');
         expect(short.width).toBe(short.outer);
       } else {

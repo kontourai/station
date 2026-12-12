@@ -583,3 +583,28 @@ describe('ChatDockActiveIdentity side chat (preview)', () => {
     expect(screen.queryByRole('button', { name: /^Back to/ })).toBeNull();
   });
 });
+
+describe('a chat sent from an app (#5463)', () => {
+  const session = {
+    id: 'chat-app',
+    title: 'Who owes us money?',
+    agentSlug: 'enterprise-assistant',
+    agentName: 'Enterprise assistant',
+  } as ChatSession;
+
+  test('the header says which app sent it', () => {
+    render(
+      <ChatDockActiveIdentity
+        session={session}
+        sentFromApp="Enterprise"
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.getByText('Sent from Enterprise')).toBeTruthy();
+  });
+
+  test('a chat started anywhere else carries no such label', () => {
+    render(<ChatDockActiveIdentity session={session} onClose={() => {}} />);
+    expect(screen.queryByText(/Sent from/)).toBeNull();
+  });
+});

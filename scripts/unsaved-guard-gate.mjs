@@ -133,6 +133,7 @@ export const KNOWN_DIRTY_STATE_EDITORS = [
   'src-ui/src/views/apps/AppDetailsDialog.tsx',
   'src-ui/src/views/ProjectSettingsView.tsx',
   'src-ui/src/views/SkillsView.tsx',
+  'src-ui/src/views/IntegrationsView.tsx',
   'src-ui/src/views/agent-editor/useAgentsViewModel.ts',
   'src-ui/src/views/agent-editor/AgentEditorWorkflows.tsx',
   'src-ui/src/views/agent-editor/AgentToolDiscovery.tsx',
@@ -144,6 +145,7 @@ export const KNOWN_DIRTY_STATE_EDITORS = [
   'src-ui/src/views/task-workspace/TaskMemoryPanel.tsx',
   'src-ui/src/views/settings/WorkloadBudgetSettings.tsx',
   'src-ui/src/views/settings/StationRoutesSection.tsx',
+  'src-ui/src/views/standing-agents/StandingAgentsView.tsx',
 ];
 
 // Non-editor false positives for the heuristic below. Starts empty by

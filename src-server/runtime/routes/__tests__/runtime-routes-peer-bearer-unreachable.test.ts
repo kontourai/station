@@ -131,9 +131,14 @@ describe('no HTTP route returns an outbound peer bearer (#2377 C2b)', () => {
       proof: offer.challenge,
       deviceName: 'probe device',
     });
-    pairing.confirmRequest(request.requestId, {
-      kind: 'presented-credential',
-    });
+    pairing.confirmRequest(
+      request.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: request.matchNumber, mayDeny: true },
+    );
     const device = pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,

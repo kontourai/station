@@ -1,0 +1,9 @@
+{
+  "revision": "e675ce1f5f12c3eb77fc791d5e6acd0756be1ab7",
+
+  "notes": [
+    {"path":"docs/reference/connect.md","note":"Checked the LocalStorageAdapter read, write, removal and key enumeration behavior and the ConnectionStore credential routing. The reference describes the boolean results. Saved profiles and credentials still use their existing adapters.","inputs":["packages/connect/src/core/storage.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Checked the LocalStorageAdapter read, write, removal and key enumeration behavior and the ConnectionStore credential routing. The reference describes the boolean results. Saved profiles and credentials still use their existing adapters.","inputs":["packages/connect/src/core/storage.ts"]}
+  ]
+}

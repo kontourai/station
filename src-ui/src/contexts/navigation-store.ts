@@ -3,22 +3,43 @@ import {
   type SurfaceDeepLinkIntent,
 } from '@kontourai/station-contracts/surface-deep-link';
 import { MAX_WORKSPACE_PANE_IDENTITY_SEGMENT_LENGTH } from '@kontourai/station-contracts/workspace-pane-layout-adapter';
-import { getLegacyPathRedirect } from '../app-shell/routing';
 import {
+  getLegacyPathRedirect,
+  resolveViewFromPath,
+} from '../app-shell/routing';
+import {
+  adoptDialogFragmentEntry,
   DIALOG_HISTORY_KEY,
+  DIALOG_INDEXED_KEY,
+  MOBILE_READER_HISTORY_PREFIX,
   setCollapsedDialogEntryAdopter,
   withoutDialogStamps,
 } from '../components/dialog-history';
 import { hasChatMessageHash } from '../lib/chat-message-link';
 import { deviceSettingsStore } from '../lib/device-settings-store';
+import { localManagementDestination } from '../lib/local-management-destination';
 import { noteLocationCommitted } from '../lib/page-presses';
-import { type DockMode, normalizeDockMode } from '../types';
+import {
+  type DockMode,
+  type NavigationView,
+  normalizeDockMode,
+} from '../types';
 import {
   type OpenFilePreviewIntent,
   parseOpenFilePreviewIntent,
   serializeOpenFilePreviewIntent,
 } from '../workspace-panes/openFilePreviewIntent';
-import { MAIN_PAGE_HISTORY_KEY } from './main-page-history';
+import {
+  MAIN_PAGE_HISTORY_KEY,
+  mainPageOf,
+  stampMainPage,
+} from './main-page-history';
+import {
+  bindStationHistory,
+  markStationHistoryPage,
+  observeStationHistoryPop,
+  pushStationHistoryEntry,
+} from './station-history-bridge';
 import {
   clearSurfaceDeepLinkParams,
   parseSurfaceDeepLink,
@@ -26,6 +47,8 @@ import {
 
 /** An exact temporary return location, owned and restored by this navigator. */
 export type NavigationLocation = Readonly<{ pathname: string; search: string }>;
+
+export type ActiveChatHistory = 'visit' | 'replace' | 'replace-empty';
 
 function canonicalSearch(search: string): string {
   const params = new URLSearchParams(search);
@@ -79,6 +102,8 @@ export const LAST_PROJECT_LAYOUT_KEY = 'lastProjectLayout';
 const LAYOUT_TAB_MEMORY_KEY = 'station-layout-tabs';
 const NAVIGATION_INDEX_KEY = '__stationNavigationIndex';
 const TRANSCRIPT_CHAT_LINK_KEY = '__stationTranscriptChatLink';
+export const TRANSCRIPT_CHAT_FRAGMENT_SOURCE_INDEX_KEY =
+  '__stationTranscriptChatFragmentSourceIndex';
 
 export function isTranscriptChatLinkEntry(): boolean {
   return (
@@ -102,13 +127,21 @@ export function navigationEntryIndex(value: unknown): number | undefined {
   return historyIndex(value);
 }
 
-function historyIndex(value: unknown): number | undefined {
+/** A fragment has its own Back step but still shows the source reader. */
+export function readerNavigationEntryIndex(value: unknown): number | undefined {
+  return (
+    historyIndex(value, TRANSCRIPT_CHAT_FRAGMENT_SOURCE_INDEX_KEY) ??
+    historyIndex(value)
+  );
+}
+
+function historyIndex(
+  value: unknown,
+  key = NAVIGATION_INDEX_KEY,
+): number | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value))
     return undefined;
-  const descriptor = Object.getOwnPropertyDescriptor(
-    value,
-    NAVIGATION_INDEX_KEY,
-  );
+  const descriptor = Object.getOwnPropertyDescriptor(value, key);
   return descriptor && Number.isSafeInteger(descriptor.value)
     ? (descriptor.value as number)
     : undefined;
@@ -122,6 +155,68 @@ function readLayoutTabMemory(): Record<string, string> {
   } catch {
     return {};
   }
+}
+
+/** #6116: the place last left on each saved Station connection. */
+const STATION_LOCATIONS_KEY = 'station-locations-v1';
+/** Enough for every Station someone switches between; the oldest go first. */
+const STATION_LOCATIONS_LIMIT = 20;
+
+type StationLocation = {
+  pathname: string;
+  search: string;
+  lastProject: string | null;
+  lastProjectLayout: string | null;
+  /** The dock's Project binding (`chatDockProjectSlug`) on that Station. */
+  dockProject: string | null;
+  savedAt: number;
+};
+
+function readStationLocations(): Record<string, StationLocation> {
+  try {
+    const raw = localStorage.getItem(STATION_LOCATIONS_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : {};
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+      return {};
+    const locations: Record<string, StationLocation> = {};
+    for (const [id, value] of Object.entries(parsed)) {
+      const entry = value as Partial<StationLocation> | null;
+      if (
+        typeof entry?.pathname !== 'string' ||
+        !entry.pathname.startsWith('/') ||
+        typeof entry.search !== 'string'
+      )
+        continue;
+      locations[id] = {
+        pathname: entry.pathname,
+        search: entry.search,
+        lastProject:
+          typeof entry.lastProject === 'string' ? entry.lastProject : null,
+        lastProjectLayout:
+          typeof entry.lastProjectLayout === 'string'
+            ? entry.lastProjectLayout
+            : null,
+        dockProject:
+          typeof entry.dockProject === 'string' ? entry.dockProject : null,
+        savedAt: typeof entry.savedAt === 'number' ? entry.savedAt : 0,
+      };
+    }
+    return locations;
+  } catch {
+    return {};
+  }
+}
+
+function writeStationLocations(locations: Record<string, StationLocation>) {
+  const kept = Object.entries(locations)
+    .sort(([, a], [, b]) => b.savedAt - a.savedAt)
+    .slice(0, STATION_LOCATIONS_LIMIT);
+  try {
+    localStorage.setItem(
+      STATION_LOCATIONS_KEY,
+      JSON.stringify(Object.fromEntries(kept)),
+    );
+  } catch {}
 }
 
 function getDefaultNavigationState(): NavigationState {
@@ -248,9 +343,12 @@ class NavigationStore {
   private navigationGeneration = {};
   private guardGeneration = {};
   private navigationHref = '';
+  private transcriptChatLinkState: unknown;
   private restoringPop = false;
   private replayingPop = false;
-  private pendingPopDelta: number | undefined;
+  private pendingPop:
+    | { delta: number; destination: NavigationView }
+    | undefined;
   /**
    * True from the moment a guarded traversal is being travelled back
    * (`history.go(-delta)`) until that bounce lands. The entry the browser is
@@ -283,6 +381,10 @@ class NavigationStore {
    * a reload the neighbours are unknown, which callers treat as "not mine".
    */
   private readonly entryLocations = new Map<number, NavigationLocation>();
+  private readonly navigationGuardKeeps = new Map<
+    symbol,
+    (destination: NavigationView) => boolean
+  >();
   private readonly navigationGuardOwners = new Map<symbol, string>();
   private readonly guardOwnerListeners = new Set<(owner: string) => void>();
   /** Whether any registered guard protects `owner`'s content (it is dirty). */
@@ -365,20 +467,20 @@ class NavigationStore {
             ...(window.history.state ?? {}),
             [NAVIGATION_INDEX_KEY]: this.historyIndex,
           },
+          // No URL: stamping the index keeps the entry's own URL.
           '',
-          window.location.href,
         );
       }
       // The first commit above ran before the index was known.
       this.entryLocations.clear();
       this.rememberEntryLocation();
+      // Register before the first dialog mounts. This listener adopts a linked
+      // fragment while it has no state, before the dialog listener stamps it.
       window.addEventListener('popstate', this.handlePopState);
       // This store owns navigation indices; `dialog-history` owns the dialog
       // layer. Installed rather than called because the dependency runs that
       // way — that module cannot import this one back without a cycle.
-      setCollapsedDialogEntryAdopter((state) =>
-        this.adoptCollapsedDialogEntry(state),
-      );
+      setCollapsedDialogEntryAdopter((state) => this.adoptNextEntry(state));
       // archive#settings-revamp (deliberate choice,
       // documented per the reviewer's request — the alternative was "any
       // navigation heals it," rejected because dockMode also drives
@@ -405,6 +507,8 @@ class NavigationStore {
     if (newEntry || href !== this.navigationHref)
       this.navigationGeneration = {};
     this.navigationHref = href;
+    this.transcriptChatLinkState =
+      href && isTranscriptChatLinkEntry() ? window.history.state : undefined;
     this.state = state;
     if (state.isDockMaximized) this.lastDockMaximized = true;
     this.rememberEntryLocation();
@@ -429,6 +533,12 @@ class NavigationStore {
       if (farthest === undefined) break;
       this.entryLocations.delete(farthest);
     }
+  }
+
+  /** A browser push discards all entries after the new one. */
+  private pruneForwardLocations() {
+    for (const index of this.entryLocations.keys())
+      if (index > this.historyIndex) this.entryLocations.delete(index);
   }
 
   /** The store's index for the current history entry (monotonic per push). */
@@ -479,6 +589,7 @@ class NavigationStore {
 
   private handlePopState = (event: PopStateEvent) => {
     this.departedHistoryIndex = this.historyIndex;
+    const browserDelta = observeStationHistoryPop(event);
     const targetIndex = historyIndex(event.state);
     if (targetIndex !== undefined && targetIndex !== this.historyIndex)
       this.navigationGeneration = {};
@@ -491,15 +602,32 @@ class NavigationStore {
     }
     if (this.restoringPop) {
       this.restoringPop = false;
-      const delta = this.pendingPopDelta;
-      this.pendingPopDelta = undefined;
-      if (delta !== undefined) {
-        this.runNavigationGuards(() => {
-          this.replayingPop = true;
-          window.history.go(delta);
-        });
+      const pending = this.pendingPop;
+      this.pendingPop = undefined;
+      if (pending) {
+        this.runNavigationGuards(
+          () => {
+            this.replayingPop = true;
+            window.history.go(pending.delta);
+          },
+          undefined,
+          { destination: pending.destination },
+        );
       }
       return;
+    }
+    const linkedSource = this.transcriptChatLinkState;
+    if (linkedSource && event.state == null) {
+      adoptDialogFragmentEntry(
+        event,
+        linkedSource,
+        new URL(this.navigationHref),
+        (state) =>
+          this.adoptNextEntry(
+            state,
+            readerNavigationEntryIndex(linkedSource) ?? this.historyIndex,
+          ),
+      );
     }
     const newState = this.parseUrl();
 
@@ -559,13 +687,23 @@ class NavigationStore {
     ) {
       if (
         !this.navigationGuardBypass &&
-        this.navigationGuards.size > 0 &&
+        (oldUrl.pathname === currentUrl.pathname
+          ? this.navigationGuards.size > 0
+          : this.hasBlockingGuardFor(
+              resolveViewFromPath(currentUrl.pathname + currentUrl.search),
+            )) &&
         targetIndex !== undefined &&
         !isSameMountedSettingsTraversal
       ) {
-        const delta = targetIndex - this.historyIndex;
-        if (delta !== 0) {
-          this.pendingPopDelta = delta;
+        const indexDelta = targetIndex - this.historyIndex;
+        if (indexDelta !== 0) {
+          const delta = browserDelta || indexDelta;
+          this.pendingPop = {
+            delta,
+            destination: resolveViewFromPath(
+              currentUrl.pathname + currentUrl.search,
+            ),
+          };
           this.restoringPop = true;
           window.history.go(-delta);
           return;
@@ -602,7 +740,11 @@ class NavigationStore {
       `${window.location.pathname}${window.location.search}`,
     );
     if (legacyRedirect) {
-      window.history.replaceState(window.history.state, '', legacyRedirect);
+      window.history.replaceState(
+        window.history.state,
+        '',
+        legacyRedirect + window.location.hash,
+      );
     }
 
     const params = new URLSearchParams(window.location.search);
@@ -692,32 +834,27 @@ class NavigationStore {
   getSnapshot = () => this.state;
 
   /**
-   * Adopts the entry a collapsed dialog layer leaves behind, which holds a URL
-   * this store never pushed for.
+   * Adopts a linked reader fragment or the entry a collapsed dialog leaves.
    *
-   * It arrives carrying the index of the entry beneath it — a dialog's marker
-   * push copies the state it lands on, and `updateParams` rewrites whatever
-   * index it already found — and two adjacent entries sharing an index make
-   * `handlePopState` compute a delta of 0, the value that means "no traversal
-   * to guard" and skips `runNavigationGuards`. Assign the index a `navigate`
-   * of this store's own would have, so a Back off this entry is a real
-   * traversal and the unsaved-changes guard is consulted.
+   * A fragment has no index and a collapsed dialog inherited the index below
+   * it. Assigning the next index gives Back a delta of one for either entry.
    *
-   * Deriving the state and advancing the index are separated so the caller can
-   * order the advance after its history write succeeds; this store stays the
-   * only writer of `historyIndex`, but it is no longer the one that decides
-   * when the write counted.
+   * The caller supplies a fresh state object. The store advances its own index
+   * only when the caller commits the successful history write.
    */
-  private adoptCollapsedDialogEntry(state: Record<string, unknown>): {
-    state: Record<string, unknown>;
-    commit: () => void;
-  } {
+  private adoptNextEntry(
+    state: Record<string, unknown>,
+    readerIndex?: number,
+  ): () => void {
     const nextIndex = this.historyIndex + 1;
-    return {
-      state: { ...state, [NAVIGATION_INDEX_KEY]: nextIndex },
-      commit: () => {
-        this.historyIndex = nextIndex;
-      },
+    if (readerIndex !== undefined) {
+      state[TRANSCRIPT_CHAT_LINK_KEY] = true;
+      state[TRANSCRIPT_CHAT_FRAGMENT_SOURCE_INDEX_KEY] = readerIndex;
+    }
+    state[NAVIGATION_INDEX_KEY] = nextIndex;
+    return () => {
+      this.historyIndex = nextIndex;
+      if (readerIndex !== undefined) this.pruneForwardLocations();
     };
   }
 
@@ -738,7 +875,16 @@ class NavigationStore {
   wouldNavigationGuardBlock(pathname: string): boolean {
     if (this.navigationGuards.size === 0) return false;
     const target = parseNavigationTarget(pathname, window.location.href);
-    return target.pathname !== window.location.pathname;
+    if (target.pathname === window.location.pathname) return false;
+    return this.hasBlockingGuardFor(
+      resolveViewFromPath(target.pathname + target.search),
+    );
+  }
+
+  private hasBlockingGuardFor(destination: NavigationView): boolean {
+    return [...this.navigationGuards.keys()].some(
+      (identity) => !this.navigationGuardKeeps.get(identity)?.(destination),
+    );
   }
 
   /**
@@ -754,9 +900,12 @@ class NavigationStore {
       cancelNavigation?: () => void,
     ) => void,
     owner?: string | null,
+    keeps?: (destination: NavigationView) => boolean,
   ): () => void {
     this.guardGeneration = {};
     this.navigationGuards.set(identity, guard);
+    if (keeps) this.navigationGuardKeeps.set(identity, keeps);
+    else this.navigationGuardKeeps.delete(identity);
     if (owner) {
       this.navigationGuardOwners.set(identity, owner);
       for (const listener of [...this.guardOwnerListeners]) listener(owner);
@@ -764,6 +913,7 @@ class NavigationStore {
     return () => {
       if (this.navigationGuards.get(identity) !== guard) return;
       this.navigationGuards.delete(identity);
+      this.navigationGuardKeeps.delete(identity);
       this.navigationGuardOwners.delete(identity);
       // An approved form may become clean while preparation awaits. Removal
       // only loosens the guard set; additions/replacements revoke admission.
@@ -783,15 +933,20 @@ class NavigationStore {
     cancelled?: () => void,
     options: {
       owner?: string;
+      destination?: NavigationView;
       skipGuard?: { identity: symbol; owner: string };
     } = {},
   ): void {
-    const { owner, skipGuard } = options;
+    const { owner, destination, skipGuard } = options;
     const guards = [...this.navigationGuards.entries()]
       .filter(
         ([identity]) =>
           (owner === undefined ||
             this.navigationGuardOwners.get(identity) === owner) &&
+          !(
+            destination &&
+            this.navigationGuardKeeps.get(identity)?.(destination)
+          ) &&
           !(
             skipGuard !== undefined &&
             identity === skipGuard.identity &&
@@ -884,7 +1039,15 @@ class NavigationStore {
               this.guardGeneration === guards &&
               captured.current(),
           },
-          (proceed, cancel) => this.runNavigationGuards(proceed, cancel),
+          (proceed, cancel) => {
+            const target = parseNavigationTarget(
+              pathname,
+              window.location.href,
+            );
+            this.runNavigationGuards(proceed, cancel, {
+              destination: resolveViewFromPath(target.pathname + target.search),
+            });
+          },
           () => {
             if (this.isNavigating) return false;
             const previousBypass = this.navigationGuardBypass;
@@ -922,14 +1085,18 @@ class NavigationStore {
       !this.navigationGuardBypass &&
       this.wouldNavigationGuardBlock(pathname)
     ) {
-      this.runNavigationGuards(() => {
-        this.navigationGuardBypass = true;
-        try {
-          this.navigate(pathname, params, options);
-        } finally {
-          this.navigationGuardBypass = false;
-        }
-      });
+      this.runNavigationGuards(
+        () => {
+          this.navigationGuardBypass = true;
+          try {
+            this.navigate(pathname, params, options);
+          } finally {
+            this.navigationGuardBypass = false;
+          }
+        },
+        undefined,
+        { destination: resolveViewFromPath(target.pathname + target.search) },
+      );
       return;
     }
     if (this.isNavigating) return;
@@ -1028,16 +1195,16 @@ class NavigationStore {
     const nextIndex = options?.replace
       ? this.historyIndex
       : this.historyIndex + 1;
-    const nextHistoryState: Record<string, unknown> = {
-      ...withoutDialogStamps(window.history.state ?? {}),
-      [NAVIGATION_INDEX_KEY]: nextIndex,
-    };
+    const currentHistoryState = window.history.state;
+    const nextHistoryState = withoutDialogStamps(currentHistoryState ?? {});
+    nextHistoryState[NAVIGATION_INDEX_KEY] = nextIndex;
     // A dialog's same-URL Back marker belongs only to the entry on which the
     // dialog opened. Carrying it into a new route makes ordinary dialog
     // cleanup treat the destination as its own marker and immediately Back
     // out of the navigation (observed from New Chat's Connect repair).
     // A transcript link and its source share the mobile reader's Inbox boundary.
     const marker = nextHistoryState[DIALOG_HISTORY_KEY];
+    delete nextHistoryState[TRANSCRIPT_CHAT_FRAGMENT_SOURCE_INDEX_KEY];
     if (options?.transcriptChatLink) {
       nextHistoryState[TRANSCRIPT_CHAT_LINK_KEY] = true;
     } else {
@@ -1046,24 +1213,29 @@ class NavigationStore {
     if (
       !options?.transcriptChatLink ||
       typeof marker !== 'string' ||
-      !marker.startsWith('station-mobile-reader:')
+      !marker.startsWith(MOBILE_READER_HISTORY_PREFIX)
     ) {
       delete nextHistoryState[DIALOG_HISTORY_KEY];
+    } else if (
+      !options?.replace ||
+      currentHistoryState?.[DIALOG_INDEXED_KEY] === true
+    ) {
+      nextHistoryState[DIALOG_INDEXED_KEY] = true;
     }
     // Likewise `main`'s page stamp: it says what the entry being LEFT showed.
     // The region model stamps the destination itself when it is `/`.
     delete nextHistoryState[MAIN_PAGE_HISTORY_KEY];
-    if (options?.replace)
+    if (options?.replace) {
       window.history.replaceState(nextHistoryState, '', url.toString());
-    else window.history.pushState(nextHistoryState, '', url.toString());
+      if (!nextHistoryState[DIALOG_HISTORY_KEY]) markStationHistoryPage();
+    } else {
+      pushStationHistoryEntry(nextHistoryState, url.toString());
+    }
     // The moment a link's URL is committed, before any route renders it: a
     // press after this is the person using the arriving page.
     noteLocationCommitted();
     this.historyIndex = nextIndex;
-    // A push discards every forward entry the browser held; a replace keeps them.
-    if (!options?.replace)
-      for (const index of [...this.entryLocations.keys()])
-        if (index > nextIndex) this.entryLocations.delete(index);
+    if (!options?.replace) this.pruneForwardLocations();
     const next = this.parseUrl();
     const previousProject = this.state.selectedProject;
     this.commitState(next, true);
@@ -1175,6 +1347,82 @@ class NavigationStore {
     this.navigate(`/projects/${slug}`);
   }
 
+  /** #6116: the saved connection whose place the URL currently is. */
+  private stationLocationOwner: string | null = null;
+
+  /**
+   * #6116: a Station switch keeps each Station's place. The location being
+   * left (route, query, last Project and layout, the dock's Project) is
+   * remembered under the connection being left, and the entering
+   * connection's remembered place is restored, or Home on a first visit.
+   * Without this the URL outlived the switch, and its `chat`/`dock` params
+   * opened the previous Station's chat on the new one.
+   *
+   * Idempotent per connection (see `enterStationScope`). The first
+   * connection a document enters is where it already is, not a switch.
+   *
+   * Replaces the current entry rather than pushing one, and skips navigation
+   * guards: the switch has already happened. Earlier entries still hold the
+   * previous Station's routes; Back onto one reads it on this Station.
+   */
+  enterStation(connectionId: string) {
+    const leavingConnectionId = this.stationLocationOwner;
+    if (leavingConnectionId === connectionId) return;
+    this.stationLocationOwner = connectionId;
+    if (typeof window === 'undefined') return;
+    if (leavingConnectionId === null) {
+      bindStationHistory(connectionId);
+      return;
+    }
+    const enteringId = connectionId;
+    const memory = readStationLocations();
+    // A host launcher opened this tab directly on a local page. It never
+    // showed that page on the previously selected Station.
+    const management = localManagementDestination();
+    if (!management) {
+      memory[leavingConnectionId] = {
+        pathname: window.location.pathname,
+        search: window.location.search,
+        lastProject: this.lastProject,
+        lastProjectLayout: this.lastProjectLayout,
+        dockProject: deviceSettingsStore.get('chatDockProjectSlug'),
+        savedAt: Date.now(),
+      };
+      writeStationLocations(memory);
+    }
+    const entering = memory[enteringId];
+    this.lastProject = entering?.lastProject ?? null;
+    this.lastProjectLayout = entering?.lastProjectLayout ?? null;
+    try {
+      if (this.lastProject)
+        localStorage.setItem(LAST_PROJECT_KEY, this.lastProject);
+      else localStorage.removeItem(LAST_PROJECT_KEY);
+      if (this.lastProjectLayout)
+        localStorage.setItem(LAST_PROJECT_LAYOUT_KEY, this.lastProjectLayout);
+      else localStorage.removeItem(LAST_PROJECT_LAYOUT_KEY);
+    } catch {}
+    // A Project named on the other Station may not exist on this one.
+    if (entering?.dockProject)
+      deviceSettingsStore.set('chatDockProjectSlug', entering.dockProject);
+    else deviceSettingsStore.reset('chatDockProjectSlug');
+    // A path, not an absolute URL: the place belongs to this document, so it
+    // never carries an origin that could differ from the document's own.
+    const place =
+      management ?? `${entering?.pathname ?? '/'}${entering?.search ?? ''}`;
+    const state = withoutDialogStamps(window.history.state ?? {});
+    state[NAVIGATION_INDEX_KEY] = this.historyIndex;
+    delete state[TRANSCRIPT_CHAT_LINK_KEY];
+    delete state[TRANSCRIPT_CHAT_FRAGMENT_SOURCE_INDEX_KEY];
+    delete state[MAIN_PAGE_HISTORY_KEY];
+    delete state[DIALOG_HISTORY_KEY];
+    window.history.replaceState(state, '', place);
+    bindStationHistory(connectionId);
+    noteLocationCommitted();
+    this.commitState(this.parseUrl(), true);
+    this.notify();
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }
+
   /** See `NavigationState.openFilePreviewIntentFrom`; null outside `setLayout`. */
   private nextPreviewIntentFrom: 'pane' | 'link' | null = null;
 
@@ -1258,11 +1506,20 @@ class NavigationStore {
       this.updateParams(clearSurfaceDeepLinkParams());
   }
 
-  setActiveChat(id: string | null) {
-    this.updateParams({
+  setActiveChat(id: string | null, intent?: ActiveChatHistory) {
+    const params = {
       ...(isTranscriptChatLinkEntry() && clearSurfaceDeepLinkParams()),
       chat: id,
-    });
+    };
+    if (intent === 'visit' && id !== this.state.activeChat) {
+      const path = window.location.pathname;
+      const mainPage =
+        path === '/' ? mainPageOf(window.history.state) : undefined;
+      this.navigate(path, params);
+      if (mainPage) stampMainPage(mainPage);
+    } else {
+      this.updateParams(params);
+    }
   }
 
   setActiveTab(tabId: string | null) {

@@ -161,6 +161,7 @@ interface StagedPreToolPolicyDeps {
     invocation: InvocationContext,
   ) => Promise<UnattendedGrantResolution>;
   toolNameMapping: Map<string, MCPToolNameMappingEntry>;
+  toolApprovalRules?(tool: ToolCallContext): AgentSpec['tools'];
   isGranted(tool: ToolCallContext): boolean;
   /**
    * #2613: the agent's explicit `tools.unattendedAutoApprove` opt-in. Asked
@@ -831,12 +832,13 @@ export function createStagedPreToolPolicyEvaluator(
               mapping.provenance.originalToolName,
             )
           : external.key;
+    const toolRules = deps.toolApprovalRules?.(tool) ?? deps.spec.tools;
     const explicitAsk =
-      (external.ambiguous && !!deps.spec.tools?.askBeforeUse?.length) ||
+      (external.ambiguous && !!toolRules?.askBeforeUse?.length) ||
       resolveAuthoredToolApproval(
         [tool.toolName, approvalName, mapping?.original ?? approvalName],
-        deps.spec.tools?.autoApprove,
-        deps.spec.tools?.askBeforeUse,
+        toolRules?.autoApprove,
+        toolRules?.askBeforeUse,
         sourceKey,
       ) === 'ask';
     if (explicitAsk && !autopilotActiveBeforeGuardian) return requiredAsk();

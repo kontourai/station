@@ -61,7 +61,7 @@ const NEXT_STEP: Readonly<
   Record<string, { label: string; route: string } | undefined>
 > = {
   agents: { label: 'New agent', route: '/agents/new' },
-  guidance: { label: 'Browse skills', route: '/registry/skills' },
+  skills: { label: 'Browse skills', route: '/skills?tab=browse' },
   providers: { label: 'Add a provider', route: '/customize/providers/new' },
   tools: { label: 'Add tool server', route: '/customize/tools/new' },
   knowledge: { label: 'Set up search', route: '/customize/knowledge' },
@@ -426,21 +426,15 @@ function NothingCanStartBanner() {
       title="Nothing can start a chat yet."
       ariaLabel="Nothing can start a chat yet."
       action={
-        <>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => navigate('/customize/engines')}
-          >
-            Open Engines
-          </Button>
-          <InlineLink
-            to={words.providerLink.to}
-            className="customize-callout__link"
-          >
-            {words.providerLink.label}
-          </InlineLink>
-        </>
+        // One link. The other way in (a provider) stays on its own card.
+        <Button
+          variant="ghost"
+          tone="link"
+          size="sm"
+          onClick={() => navigate('/customize/engines')}
+        >
+          Open Engines
+        </Button>
       }
     >
       {words.sentence}

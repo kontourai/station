@@ -35,9 +35,10 @@ import {
   type ChildWorkItem,
   projectDelegateChildWork,
 } from '@kontourai/station-contracts/child-work';
-import type {
-  ClientOrigin,
-  ClientOriginActor,
+import {
+  AUTOMATIC_DELEGATION_TOOL_NAME,
+  type ClientOrigin,
+  type ClientOriginActor,
 } from '@kontourai/station-contracts/client-origin';
 import type { NoProjectChatFolder } from '@kontourai/station-contracts/config';
 import type {
@@ -62,10 +63,14 @@ import {
 } from '@kontourai/station-contracts/execution-confinement';
 import {
   HTML_REPLY_PUBLICATION_ID_PREFIX,
-  type HtmlReplyPage,
   type HtmlReplyReference,
+  type PreparedHtmlReply,
 } from '@kontourai/station-contracts/html-reply';
 import type { SessionGrantScope } from '@kontourai/station-contracts/input-request';
+import {
+  type AllowedApprovalDecision,
+  readAllowedApprovalDecisions,
+} from '@kontourai/station-contracts/input-request';
 import {
   type LearningReviewRevisionRef,
   parseLearningContextContributions,
@@ -214,6 +219,7 @@ import type { ConversationMessage } from '@kontourai/station-shared/conversation
 import {
   harnessAnswersToInputContent,
   inputRequestFromRequestEvent,
+  inputRequestUrlFromRequestEvent,
   validateInputRequestContent,
 } from '@kontourai/station-shared/input-request';
 import { requestIdsSettledByTurnAbort } from '@kontourai/station-shared/request-settlement';
@@ -408,6 +414,7 @@ import {
 import { withEngineMcpAccountOwner } from '../plugins/engine-mcp-oauth.js';
 import { recordPersonApprovedExternalTool } from '../plugins/mediated-untrusted-content-gate.js';
 import {
+  isInteractivePersonStart,
   isPersonChatStart,
   type ProjectChatDefaultsService,
 } from '../projects/project-chat-defaults.js';
@@ -437,6 +444,7 @@ import type { UsageTelemetryProperties } from '../usage-telemetry-inventory.js';
 import { AdapterRetirement } from './adapter-retirement.js';
 import type { ResolveAdoptedChildExecutionBinding } from './adopted-child-execution-binding.js';
 import type { AdoptionLedger, AdoptionReservation } from './adoption-ledger.js';
+import { publishApprovalDecisions } from './approval-choices.js';
 import {
   ApprovalPosture,
   type ApprovalPostureDecision,
@@ -499,6 +507,10 @@ import {
   type CredentialRecoveryModule,
   createCredentialRecoveryModule,
 } from './credential-recovery-module.js';
+import type {
+  ConfirmedDelegationDelivery,
+  DelegationResultRow,
+} from './delegation-result-delivery.js';
 import { assertInheritedDelegationToolPolicy } from './delegation-tool-policy.js';
 import { DeltaCoalescer, isCoalescableDelta } from './delta-coalescer.js';
 import { splitOversizedDeltas } from './delta-splitting.js';
@@ -543,6 +555,7 @@ import {
   ForegroundInvocationUnavailableError,
 } from './foreground-invocation-admission.js';
 import { HostImageTurnCapture } from './host-image-turn-capture.js';
+import { redactInputRequestLinkBody } from './input-request-link-redaction.js';
 import { InternalStopSuppression } from './internal-stop-suppression.js';
 import {
   type DurableTurnHandoff,
@@ -1503,6 +1516,8 @@ interface OrchestrationServiceOptions {
   preToolPolicyReplaced?: (threadId: string) => Promise<boolean>;
   /** #3628: the `coordinator-session` preview; absent reads as off. */
   coordinatorEnabled?: () => boolean;
+  /** The `chat-station-tools` preview; absent reads as off. */
+  chatStationToolsEnabled?: () => boolean;
   resolveSessionAgent?: (
     input: ProviderSessionStartInput,
     captured?: { agentId: string; spec: AgentSpec },
@@ -1657,7 +1672,9 @@ function samePeerPendingRequest(
     a.eventId === b.eventId &&
     a.threadId === b.threadId &&
     a.body === b.body &&
-    a.callerCanRespond === b.callerCanRespond
+    a.callerCanRespond === b.callerCanRespond &&
+    a.approvalOnceUnavailable === b.approvalOnceUnavailable &&
+    JSON.stringify(a.allowedDecisions) === JSON.stringify(b.allowedDecisions)
   );
 }
 
@@ -1670,6 +1687,8 @@ export interface PeerReportedPendingRequest {
   threadId?: string;
   body?: string;
   callerCanRespond?: boolean;
+  approvalOnceUnavailable?: true;
+  allowedDecisions?: AllowedApprovalDecision[];
 }
 
 /** Every peer delegation Activity record's thread id starts with this. */
@@ -6076,6 +6095,9 @@ export class OrchestrationService {
       );
     const id = idRefused ? undefined : rawId;
     const reported = input.pendingRequest;
+    const allowedDecisions = readAllowedApprovalDecisions(
+      reported?.allowedDecisions,
+    );
     const title = reported?.title?.trim();
     const body = reported?.body?.trim();
     // The binding pair is stored only whole and within bounds; a cut id
@@ -6104,6 +6126,10 @@ export class OrchestrationService {
             : {}),
           ...(typeof reported?.callerCanRespond === 'boolean'
             ? { callerCanRespond: reported.callerCanRespond }
+            : {}),
+          ...(allowedDecisions ? { allowedDecisions } : {}),
+          ...(reported?.approvalOnceUnavailable === true
+            ? { approvalOnceUnavailable: true as const }
             : {}),
           observedAt: new Date().toISOString(),
         }
@@ -6255,7 +6281,12 @@ export class OrchestrationService {
       const endedAt = performance.now();
       this.readModelMeasurement.record({
         purpose: options.purpose,
-        scope: options.threadIds || options.selectThreadIds ? 'threads' : 'all',
+        scope:
+          options.threadIds ||
+          options.selectThreadIds ||
+          options.newestLimit !== undefined
+            ? 'threads'
+            : 'all',
         totalMs: endedAt - startedAt,
         buildMs: endedAt - buildStartedAt,
         ...sample,
@@ -6305,10 +6336,18 @@ export class OrchestrationService {
         (threadId) => threadIds.has(threadId) && canList(threadId),
       ) ?? options.threadIds;
     const only = selected ? new Set(selected) : undefined;
-    const readableThreadIds = [...threadIds].filter(
+    let readableThreadIds = [...threadIds].filter(
       (threadId) => (!only || only.has(threadId)) && canList(threadId),
     );
     const readableThreadSet = new Set(readableThreadIds);
+    if (options.newestLimit !== undefined) {
+      const createdAt = (threadId: string) =>
+        (this.sessionReadModel.get(threadId) ??
+          persistedByThread.get(threadId))!.createdAt;
+      readableThreadIds = readableThreadIds
+        .sort((a, b) => createdAt(a).localeCompare(createdAt(b)))
+        .slice(-options.newestLimit);
+    }
     sample.threadsConsidered = readableThreadIds.length;
     // archive#4466: batched over every readable thread in a fixed number of
     // SQL round trips instead of one `listSessionProjectionEvents` +
@@ -6851,6 +6890,52 @@ export class OrchestrationService {
       ...(tenantExecutionContext ? { tenantExecutionContext } : {}),
     });
     if (!stillDesignated()) return undefined;
+    return resolved.agent?.toolServers?.find(
+      (server) => server.id === 'station-control',
+    );
+  }
+
+  /**
+   * The Station Control server a person's running Session should gain because
+   * its Agent now attaches it (Station tools from chat). The Agent is
+   * re-resolved the way a start resolves it, so the selection, the canonical
+   * server and the Session's own credential scope are the start's. Only a
+   * Session a person owns qualifies: an agent-started Session, a delegated
+   * child or an unowned one never gains tools mid-run. Undefined when the
+   * preview is off, the Agent does not attach Station Control, or anything is
+   * unreadable.
+   */
+  async resolveAgentStationControl(threadId: string) {
+    this.initialize();
+    if (this.options.chatStationToolsEnabled?.() !== true) return undefined;
+    const store = this.options.eventStore;
+    const resolver = this.options.resolveSessionAgent;
+    const session = store?.readSessionByThread(threadId);
+    const principal = this.resolveSessionActingPrincipal(threadId);
+    if (
+      !store ||
+      !resolver ||
+      !session ||
+      !principal ||
+      principal.source !== 'session-owner'
+    )
+      return undefined;
+    const metadata = this.readLatestSessionStartMetadata(threadId);
+    if (!metadata) return undefined;
+    const tenantExecutionContext =
+      this.sessionAuthz.tenantContextFor(threadId) ??
+      session.tenantExecutionContext;
+    const resolved = await resolver({
+      threadId,
+      provider: session.provider,
+      metadata,
+      ...(session.cwd ? { cwd: session.cwd } : {}),
+      ...(tenantExecutionContext ? { tenantExecutionContext } : {}),
+    });
+    if (this.options.chatStationToolsEnabled?.() !== true) return undefined;
+    const current = this.resolveSessionActingPrincipal(threadId);
+    if (current?.source !== 'session-owner' || current.id !== principal.id)
+      return undefined;
     return resolved.agent?.toolServers?.find(
       (server) => server.id === 'station-control',
     );
@@ -7918,6 +8003,7 @@ export class OrchestrationService {
   inspectInputReplyContext(
     reference: AttentionRequestReference,
     authority: SessionReadScope,
+    linkView?: { mayAnswer: boolean },
   ): AttentionInputReplyContext {
     this.initialize();
     const unavailable = (): AttentionInputReplyContext => ({
@@ -7941,15 +8027,16 @@ export class OrchestrationService {
       )
         return unavailable();
       const adapter = this.options.adapterRegistry.get(session.provider);
-      if (
-        !adapter ||
-        !readCurrentInputRequest(
-          this.options.eventStore,
-          reference,
-          adapter.provider,
-        )
-      )
-        return unavailable();
+      if (!adapter) return unavailable();
+      const inputRequest = readCurrentInputRequest(
+        this.options.eventStore,
+        reference,
+        adapter.provider,
+        { includeLink: linkView !== undefined },
+      );
+      if (!inputRequest) return unavailable();
+      const linkRequest =
+        linkView && inputRequestUrlFromRequestEvent(inputRequest);
       const summary = buildOrchestrationSessionSummary({
         readOwnedWork: this.readOwnedWork,
         readDurabilityProfile: this.durabilityProfileForProvider,
@@ -8008,6 +8095,17 @@ export class OrchestrationService {
                 summary.appliedModel ??
                 summary.reportedModel ??
                 summary.requestedModel,
+            }
+          : {}),
+        ...(linkRequest
+          ? {
+              linkRequest: {
+                ...linkRequest,
+                body: redactInputRequestLinkBody(
+                  linkRequest.body,
+                  linkView?.mayAnswer === true,
+                ),
+              },
             }
           : {}),
         capabilities: adapter.metadata.capabilities.filter(
@@ -9395,6 +9493,64 @@ export class OrchestrationService {
     });
   }
 
+  publishAutomaticDelegationResult(
+    row: DelegationResultRow,
+    delivery: ConfirmedDelegationDelivery,
+    recipientAnchor: boolean,
+    markDelivered: () => boolean,
+  ): boolean {
+    const store = this.options.eventStore;
+    const session = store?.readSessionByThread(row.childSessionId);
+    if (!store || !session) return false;
+    const requestKey = `delegation-result:${row.deliveryId}`;
+    if (store.hasEventId(requestKey)) return true;
+    const exactRecipient =
+      recipientAnchor ||
+      store
+        .listTurnEventsByMethods(
+          delivery.sessionId,
+          delivery.turnId,
+          ['turn.started'],
+          128,
+        )
+        .some(
+          ({ payload }) =>
+            payload.clientOrigin?.sender?.requestKey === requestKey,
+        );
+    const alreadySettled = new Error(
+      'Delegation delivery was already settled.',
+    );
+    try {
+      return this.publishCanonicalEvent(
+        {
+          eventId: requestKey,
+          threadId: row.childSessionId,
+          provider: session.provider,
+          ...(row.childTurnId ? { turnId: row.childTurnId } : {}),
+          createdAt: new Date().toISOString(),
+          method: 'tool.completed',
+          itemId: requestKey,
+          toolCallId: requestKey,
+          toolName: AUTOMATIC_DELEGATION_TOOL_NAME,
+          stationDelivery: {
+            sessionId: delivery.sessionId,
+            requestKey,
+            text: row.text.slice(0, 200),
+            ...(exactRecipient ? {} : { recipientAnchor: false }),
+          },
+          status: 'success',
+          output: { success: true, data: { outcome: delivery.outcome } },
+        },
+        () => {
+          if (!markDelivered()) throw alreadySettled;
+        },
+      );
+    } catch (error) {
+      if (error === alreadySettled) return true;
+      throw error;
+    }
+  }
+
   appendConversationFork(event: CanonicalRuntimeEvent): void {
     this.conversationLineage.appendConversationFork(event);
   }
@@ -9754,15 +9910,12 @@ export class OrchestrationService {
             )
               ? internal.delegationProvenance.context
               : undefined;
-          const startDispatchOrigin: TurnDispatchOrigin = isPersonChatStart(
-            postureInput,
-            context,
-            internal,
-          )
-            ? 'interactive'
-            : attestedStartDelegation
-              ? 'delegation'
-              : 'unknown';
+          const startDispatchOrigin: TurnDispatchOrigin =
+            isInteractivePersonStart(postureInput, context, internal)
+              ? 'interactive'
+              : attestedStartDelegation
+                ? 'delegation'
+                : 'unknown';
           const autopilotActive =
             !managedCeilingRefuses('never') &&
             this.isAutopilotActiveFor(postureInput.threadId, {
@@ -9771,6 +9924,8 @@ export class OrchestrationService {
                 ? { attestedDelegation: attestedStartDelegation }
                 : {}),
               dispatchOrigin: startDispatchOrigin,
+              startConversationId:
+                internal?.conversationIdentity?.conversationId,
             });
           const confinement = inheritedHost
             ? 'host'
@@ -13857,6 +14012,28 @@ export class OrchestrationService {
               'request_content_not_loaded',
               'Load the full request before allowing it.',
             );
+          const allowedDecisions =
+            contentRequest?.allowedDecisions ??
+            (contentRequest &&
+            binding?.required &&
+            contentStore &&
+            command.viewedContentDigest === binding.viewedContentDigest
+              ? contentStore.resolveCanonicalEventContent(contentRequest)
+                  .allowedDecisions
+              : undefined);
+          if (
+            allowedDecisions &&
+            !allowedDecisions.some(
+              (choice) =>
+                choice.decision === command.decision &&
+                (choice.decision === 'cancel' ||
+                  choice.sessionGrantScope === command.sessionGrantScope),
+            )
+          )
+            throw new RequestEventGuardError(
+              'request_verification_unavailable',
+              'Open the request to review its current choices.',
+            );
           const inputForm = inputRequestFromRequestEvent(
             currentQuestionRequest?.state === 'found' &&
               currentQuestionRequest.event.payload.method === 'request.opened'
@@ -16040,7 +16217,7 @@ export class OrchestrationService {
             );
             continue;
           }
-          event = withoutUndeclaredAllGrant(
+          event = withDeclaredApprovalLimits(
             adapter,
             event,
             this.options.logger,
@@ -17167,7 +17344,8 @@ export class OrchestrationService {
       : current.event.payload;
     return (
       opened.method === 'request.opened' &&
-      toolRequestSessionGrantFromPayload(opened.payload) === 'edit-mode'
+      toolRequestSessionGrantFromPayload(opened.payload, opened.provider) ===
+        'edit-mode'
     );
   }
 
@@ -17710,7 +17888,7 @@ export class OrchestrationService {
   captureHtmlReplyPublisher(
     sessionId: string,
   ):
-    | ((conversationId: string, page: HtmlReplyPage) => HtmlReplyReference)
+    | ((conversationId: string, page: PreparedHtmlReply) => HtmlReplyReference)
     | null
     | undefined {
     const adapterId =
@@ -17869,6 +18047,7 @@ export class OrchestrationService {
           method: 'request.opened',
           requestType: 'approval',
           title: 'Allow this server log query?',
+          approvalOrigin: 'server-log',
           payload: { toolName: 'read_logs' },
           description,
         })
@@ -17961,6 +18140,18 @@ export class OrchestrationService {
         threadId,
         this.readStartConfinementStamp(threadId),
       ) === 'host'
+    );
+  }
+
+  sessionMayUseFullAccess(threadId: string): boolean {
+    const mode = this.approvalPosture.decision(threadId)?.approvalMode;
+    if (mode === 'ask' || mode === 'auto') return false;
+    // The scheduler cannot resolve a Default pick asynchronously at claim time.
+    // Hold host-stamped chats until they have an explicit restricted mode.
+    return (
+      mode === 'never' ||
+      this.approvalPosture.appliedOf(threadId)?.mode === 'never' ||
+      this.sessionRunsHost(threadId)
     );
   }
 
@@ -18422,6 +18613,7 @@ export class OrchestrationService {
       readonly parentConversationId?: string;
       readonly parentSessionId?: string;
     },
+    startConversationId?: string,
   ): {
     conversationId: string;
     ancestorConversationIds: string[];
@@ -18429,7 +18621,9 @@ export class OrchestrationService {
   } {
     const conversationId =
       this.options.eventStore?.conversationForSession(threadId)
-        ?.conversationId ?? threadId;
+        ?.conversationId ??
+      startConversationId ??
+      threadId;
     const ancestorConversationIds = new Set<string>();
     const attestedAncestorSessionIds = new Set<string>();
     const visited = new Set<string>([threadId]);
@@ -18584,6 +18778,7 @@ export class OrchestrationService {
         readonly parentSessionId?: string;
       };
       dispatchOrigin?: TurnDispatchOrigin;
+      startConversationId?: string;
       allowPreFirstTurnDisplay?: boolean;
     },
   ): readonly AutopilotGrant[] {
@@ -18596,7 +18791,11 @@ export class OrchestrationService {
       conversationId,
       ancestorConversationIds,
       attestedAncestorSessionIds,
-    } = this.autopilotLineageOf(threadId, options?.attestedDelegation);
+    } = this.autopilotLineageOf(
+      threadId,
+      options?.attestedDelegation,
+      options?.startConversationId,
+    );
     if (
       !this.isAutopilotDispatchEligible(
         threadId,
@@ -18639,6 +18838,7 @@ export class OrchestrationService {
         readonly parentSessionId?: string;
       };
       dispatchOrigin?: TurnDispatchOrigin;
+      startConversationId?: string;
     },
   ): boolean {
     return this.autopilotGrantsFor(threadId, options).length > 0;
@@ -19392,8 +19592,9 @@ export class OrchestrationService {
     // The SAFE wrapper (B4): a sanitizer exception must never drop this
     // event or crash the adapter stream — it logs and forces every claiming
     // block unattested instead.
-    event = safeSanitizeUIBlockEventProvenance(event, (message, meta) =>
-      this.options.logger.warn(message, meta),
+    event = safeSanitizeUIBlockEventProvenance(
+      publishApprovalDecisions(event),
+      (message, meta) => this.options.logger.warn(message, meta),
     );
     let declined = false;
     if (this.discardedDraftThreads.has(event.threadId)) {
@@ -21278,24 +21479,35 @@ function adoptionConfinement(grant: unknown): AdoptionConfinement {
  * before the event is stored, so no surface offers a grant the adapter would
  * narrow to the per-tool one.
  */
-function withoutUndeclaredAllGrant(
+function withDeclaredApprovalLimits(
   adapter: ProviderAdapterShape,
   event: CanonicalRuntimeEvent,
   logger: { warn(message: string, meta?: Record<string, unknown>): void },
 ): CanonicalRuntimeEvent {
   if (event.method !== 'request.opened') return event;
+  if (event.approvalOrigin !== undefined) {
+    const { approvalOrigin: _adapterOrigin, ...opening } = event;
+    event = opening;
+  }
+  const declared = adapter.metadata.approvalDecisions;
   const offered = event.payload;
-  if (
-    !offered ||
-    !Object.hasOwn(offered, 'sessionGrantAll') ||
-    adapter.metadata.sessionGrantScopes?.includes('all')
-  )
+  const stripAll =
+    offered?.sessionGrantAll === true &&
+    !adapter.metadata.sessionGrantScopes?.includes('all');
+  if (!stripAll && (!declared || (declared.once && declared.session)))
     return event;
   const payload = { ...offered };
-  delete payload.sessionGrantAll;
-  logger.warn('Ignored a session-wide grant offer from an adapter without it', {
-    provider: adapter.provider,
-    threadId: event.threadId,
-  });
+  if (declared && !declared.once) payload.approvalOnceUnavailable = true;
+  if (declared && !declared.session) payload.singleCallApproval = true;
+  if (stripAll) {
+    delete payload.sessionGrantAll;
+    logger.warn(
+      'Ignored a session-wide grant offer from an adapter without it',
+      {
+        provider: adapter.provider,
+        threadId: event.threadId,
+      },
+    );
+  }
   return { ...event, payload };
 }

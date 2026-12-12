@@ -9,7 +9,7 @@
   transform: translateX(-50%);
   padding: var(--k-space-3) var(--k-space-4);
   border: 1px solid var(--k-line-strong);
-  border-radius: var(--k-radius-overlay);
+  border-radius: var(--st-radius-card);
   background: var(--k-panel-raised);
   box-shadow: var(--k-shadow);
   color: var(--k-text);

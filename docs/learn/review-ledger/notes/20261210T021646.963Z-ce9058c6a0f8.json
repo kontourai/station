@@ -1,0 +1,7 @@
+{
+  "revision": "25323327eac237a9a446c66be940b689aab9fe07",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the schedule and Agent model setup coverage entries against the current Repeat and Advanced controls and the unchanged selection outcomes.","inputs":["tests/schedule.spec.ts"]}
+  ]
+}

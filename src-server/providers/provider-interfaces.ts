@@ -44,6 +44,14 @@ export interface IAgentRegistryProvider {
 export interface IIntegrationRegistryProvider {
   readonly registryKey?: string;
   readonly displayName?: string;
+  reviewDefinition?(
+    id: string,
+    registryId: string,
+  ): Promise<{
+    item: RegistryItem;
+    definition: ToolDef;
+    origin: import('@kontourai/station-contracts/tool').ToolOrigin;
+  } | null>;
   installWithDefinition?(
     id: string,
     expectedRegistryId?: string,
@@ -107,6 +115,8 @@ export interface ISchedulerProvider {
   readonly id: string;
   readonly displayName: string;
   readonly capabilities: SchedulerCapability[];
+  /** See `SchedulerProviderInfo.requestKeyReplayMs`. */
+  readonly requestKeyReplayMs?: number;
   getFormFields?(): SchedulerFormField[];
   listJobs(): Promise<SchedulerJob[]>;
   addJob(opts: AddJobOpts): Promise<string>;

@@ -42,8 +42,10 @@ updates the notice to request attention. Decisions shown in Station details take
 over an existing loss notice and do not also raise a toast. Setup-return guidance is inline on the current page,
 and short action outcomes use toasts. No global banner stack is mounted.
 
-A fresh phone without a real saved Station instead shows the QR-first welcome
-before the protected workspace mounts. Its connection manager and pending
+A fresh phone without a real saved Station instead shows the welcome before
+the protected workspace mounts: the phone Camera app steps for the computer's
+QR code first, then an inline pairing-code card, then Station's own scanner,
+nearby Stations and the sample (#6048). Its connection manager and pending
 pairing owner retain their stable recovery lifetime. Once a saved Station exists,
 including an offline one, the normal Station control and details own recovery.
 Selected-Station changes fence live toast callbacks through the scoped provider;
@@ -64,7 +66,7 @@ that never blocks starting work (`first-run-01` change 6). It does not lead
 into engine or personalization questions. There is no setup run to open afterwards: Home lists what Station
 found (section 4.1), and About you is an optional section in Settings.
 
-New chat opens the start composer (Run setup, Project and Start) as a draft
+New chat opens the start composer (Agent & model, Project and Start) as a draft
 in the chat dock. A setup card appears when no Agent can respond (or the
 Agent picked in the menu cannot). Under each Agent's **Details** it shows the
 server's reason, server-supplied prerequisites and links

@@ -1,0 +1,7 @@
+{
+  "revision": "41c74517e1d104d80aea5072fb7fed66683737a9",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Rewrote Answer from your phone and steps 2-4 of Connect your phone: Station menu → Connect a device, QR with Opens Station (Nightly) and Change, Camera app opens the app, browser fallback types the code, new-phone welcome order, Devices with access and Remove; removed the nonexistent Settings → Devices path; Remove instead of Revoke; manager offers Scan a QR code, Enter a pairing code, Connect a Station. The welcome card opening without focus keeps its steps first, as described.","inputs":["docs/user/getting-started.md","src-ui/src/components/MobileWelcomeBoundary.tsx"]}
+  ]
+}

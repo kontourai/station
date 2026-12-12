@@ -258,8 +258,8 @@ summary compaction. Changing the switch affects the next turn.
 ### Inspect context and cache
 
 Enable **Context and cache inspector** on a personal Station and open the
-context meter in a Station Agent chat. The stats panel refreshes while open
-and shows the latest observed model step for the current turn. The token
+Usage tab from the context meter in a Station Agent chat. **Context and cache**
+refreshes while Usage is open and shows the latest observed model step for the current turn. The token
 breakdown estimates prompt parts independently of the provider's token count.
 Delegated work counts delegation tool content included in the prompt. The
 child conversation's own model usage remains in the usage tree.
@@ -322,7 +322,9 @@ or causal cost savings. Those remain separate acceptance observations.
 [Controlled visual captures](../learn/media/agent-efficiency-captures.json) retain
 390/1440 light/dark examples. The learning comparisons show access granted →
 read refused in the same captured component, with synthetic owner data. They do
-not establish a live account, installed app or causal savings result.
+not establish a live account, installed app or causal savings result. They predate
+the formatted source time and the shared dialog layout: the Learning source dialog
+in them shows the raw timestamp.
 
 ## Run an isolated GitHub repair
 

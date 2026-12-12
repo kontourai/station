@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  baselineGrowth,
   FILLER,
   inspectUiCopyStyle,
   JARGON,
@@ -205,5 +206,123 @@ describe('UI copy style policy', () => {
         (kind) => kind === 'title-dup',
       ),
     ).toHaveLength(1);
+  });
+
+  it('flags a status word prefix, an HTTP status and a shown slug', () => {
+    expect(kinds('<p>{"Error: the engine stopped"}</p>')).toContain(
+      'status-prefix',
+    );
+    expect(kinds("showToast('Warning: low disk');")).toContain('status-prefix');
+    expect(kinds('<p>Error: {code}</p>')).toContain('status-prefix');
+    expect(
+      kinds('<p>Station answered HTTP 503 for this request.</p>'),
+    ).toContain('http-status');
+    expect(kinds('<span>built-in-coding</span>')).toContain('slug');
+    expect(kinds('<Row title="github-token-binding" />')).toContain('slug');
+  });
+
+  it('leaves examples, ordinary hyphenated words and sentences alone', () => {
+    for (const source of [
+      '<input placeholder="my-agent-name" />',
+      '<p>Read-only access</p>',
+      '<p>A built-in layout</p>',
+      '<p>The Errors tab lists Warnings</p>',
+      '<p>Station answered with a server error.</p>',
+    ]) {
+      expect(
+        kinds(source).filter((kind) =>
+          ['status-prefix', 'http-status', 'slug'].includes(kind),
+        ),
+        source,
+      ).toEqual([]);
+    }
+  });
+
+  it('flags a two-part id on its own and a three-part id inside a sentence', () => {
+    expect(kinds('<span>built-in</span>')).toContain('slug');
+    expect(kinds('<p>Failure for built-in-coding</p>')).toContain('slug');
+    expect(
+      kinds('<p>Couldn’t load layouts for my-project-name.</p>'),
+    ).toContain('slug');
+  });
+
+  it('leaves two-part compounds, paths and addresses inside a sentence alone', () => {
+    for (const source of [
+      '<p>A built-in layout needs no setup.</p>',
+      '<p>Open the read-only view.</p>',
+      '<p>See docs/getting-started-guide-intro for more.</p>',
+      '<p>Write to owner@my-long-host-name.</p>',
+    ]) {
+      expect(
+        kinds(source).filter((kind) => kind === 'slug'),
+        source,
+      ).toEqual([]);
+    }
+  });
+});
+
+describe('one phrase per read state (CONSISTENCY K)', () => {
+  it('flags the four wordings of a failed read that "Couldn\'t load" replaces', () => {
+    for (const text of [
+      'Could not load projects',
+      'Unable to load apps',
+      'Failed to load the list',
+      'Couldn\u2019t load notes',
+    ])
+      expect(styleKinds(text), text).toEqual(['load-variant']);
+  });
+
+  it('accepts the one phrase, a refresh that failed, and a load in the middle of an unrelated word', () => {
+    for (const text of [
+      "Couldn't load projects",
+      "Couldn't refresh run history",
+      'Upload a file',
+      'Download failed',
+    ])
+      expect(styleKinds(text), text).toEqual([]);
+  });
+
+  it('flags the filler that tells the reader to do what Retry already offers', () => {
+    expect(styleKinds('Try again in a moment.')).toEqual(['retry-filler']);
+    expect(styleKinds('Not created. Try again in a moment.')).toEqual([
+      'retry-filler',
+    ]);
+  });
+
+  it('reads rendered strings only: JSX text, a copy attribute and a title prop', () => {
+    expect(
+      kinds(
+        `export const A = () => <ErrorState title="Unable to load apps" description="Try again in a moment." />;`,
+      ),
+    ).toEqual(['load-variant', 'retry-filler']);
+    // A log call and a comment are not copy.
+    expect(
+      kinds(
+        `// Could not load the file\nconsole.error('Could not load the file');\nexport const A = () => null;`,
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe('rewriting the baseline', () => {
+  const previous = { 'a.tsx': { filler: 2 }, 'b.tsx': { 'em-dash': 1 } };
+
+  it('may tighten: fewer findings, or a file gone', () => {
+    expect(baselineGrowth({ 'a.tsx': { filler: 1 } }, previous)).toEqual([]);
+  });
+
+  it('refuses a count that grows', () => {
+    expect(baselineGrowth({ 'a.tsx': { filler: 3 } }, previous)).toEqual([
+      { file: 'a.tsx', key: 'filler', added: 1 },
+    ]);
+  });
+
+  it('refuses a new kind in a file, and a new file', () => {
+    expect(
+      baselineGrowth(
+        { 'a.tsx': { filler: 2, emoji: 1 }, 'c.tsx': { filler: 1 } },
+        previous,
+      ).map((g) => `${g.file}:${g.key}`),
+    ).toEqual(['a.tsx:emoji', 'c.tsx:filler']);
   });
 });

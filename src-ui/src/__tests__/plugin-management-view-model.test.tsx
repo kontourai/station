@@ -16,6 +16,10 @@ import {
 } from '../views/plugin-management/usePluginManagementViewModel';
 
 const mocks = vi.hoisted(() => ({
+  addLayoutApp: vi.fn(async () => ({ slug: 'enterprise' })),
+  addPaneApp: vi.fn(async () => ({ slug: 'drops' })),
+  layoutAppsCapability: true as boolean | null,
+  featurePreviews: undefined as unknown,
   installMutate: vi.fn(),
   previewMutate: vi.fn(),
   requestInstallConsent: vi.fn(),
@@ -71,6 +75,7 @@ const mocks = vi.hoisted(() => ({
   proposalQueryIds: [] as Array<string | null | undefined>,
   updateMutate: vi.fn(),
   removeMutate: vi.fn(),
+  removeAppsMutate: vi.fn(),
   // #2323 S4: what `GET /api/plugin-sources` reported.
   localSources: [] as unknown[],
   // Absent unless a test mounts the toast surface.
@@ -120,6 +125,13 @@ vi.mock('../hooks/useUrlSelection', () => ({
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
+  // #5462: the install review's "Where it goes" placement.
+  useAddPluginLayoutAppMutation: () => ({ mutateAsync: mocks.addLayoutApp }),
+  useAddPluginPaneAppMutation: () => ({ mutateAsync: mocks.addPaneApp }),
+  usePluginLayoutAppsCapability: () => ({ data: mocks.layoutAppsCapability }),
+  usePluginPaneAppsCapability: () => ({ data: true }),
+  useFeaturePreviewsQuery: () => ({ data: mocks.featurePreviews }),
+  useConversationsQuery: () => ({ data: undefined }),
   useAddProjectLayoutFromPluginMutation: () => ({
     mutateAsync: mocks.addLayoutFromPlugin,
   }),
@@ -136,6 +148,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   usePluginProvidersQuery: () => ({ data: undefined, isLoading: false }),
   usePluginProviderToggleMutation: () => ({ mutate: vi.fn() }),
   usePluginRemoveMutation: () => ({ mutate: mocks.removeMutate }),
+  useRemovePluginPaneAppsMutation: () => ({ mutate: mocks.removeAppsMutate }),
   usePluginLifecycleProposalQuery: (id: string | null | undefined) => {
     mocks.proposalQueryIds.push(id);
     return id
@@ -172,6 +185,9 @@ vi.mock('@kontourai/station-sdk/plugin-local-sources-query', () => ({
 
 describe('usePluginManagementViewModel', () => {
   beforeEach(() => {
+    mocks.addLayoutApp.mockClear();
+    mocks.addPaneApp.mockClear();
+    mocks.featurePreviews = undefined;
     mocks.queryClient.invalidateQueries.mockReset();
     mocks.requestConsent.mockReset();
     mocks.requestInstallConsent.mockReset();
@@ -211,6 +227,7 @@ describe('usePluginManagementViewModel', () => {
     mocks.updateMutate.mockReset();
     mocks.toast = null;
     mocks.removeMutate.mockReset();
+    mocks.removeAppsMutate.mockReset();
     mocks.localSources = [];
     window.history.replaceState(null, '', '/plugins');
   });
@@ -1260,6 +1277,112 @@ describe('usePluginManagementViewModel', () => {
   });
 
   /**
+   * #5462 (`apps-05` change 1): the review's "Where it goes" is carried out
+   * once the install succeeds, in place of asking for a project afterwards.
+   */
+  test('puts the installed app in the sidebar and a chosen project, as the review said', async () => {
+    mocks.projects = [{ slug: 'demo', name: 'Demo' }];
+    const { result } = renderHook(() => usePluginManagementViewModel());
+    await primePreview(result, {
+      ...PREVIEW,
+      dependencies: [],
+      permissions: { required: [], autoGranted: [], pendingConsent: [] },
+    });
+    await act(async () => {
+      await result.current.install([], 'preserve', {
+        placement: {
+          sidebar: { kind: 'layout', layoutSlug: 'enterprise' },
+          project: { slug: 'demo', name: 'Demo' },
+        },
+      });
+    });
+    await act(async () => {
+      await mocks.installOnSuccess?.({
+        plugin: { name: 'enterprise-layout', displayName: 'Enterprise' },
+        layout: { slug: 'enterprise' },
+      } as never);
+    });
+    expect(mocks.addLayoutApp).toHaveBeenCalledExactlyOnceWith({
+      plugin: 'enterprise-layout',
+      layoutSlug: 'enterprise',
+    });
+    expect(mocks.addLayoutFromPlugin).toHaveBeenCalledExactlyOnceWith({
+      projectSlug: 'demo',
+      plugin: 'enterprise-layout',
+    });
+    // Already placed: the project picker is not opened afterwards.
+    expect(result.current.layoutAssignment).toBeNull();
+  });
+
+  test('declining trusted access still puts the installed app where the review said', async () => {
+    mocks.requestInstallConsent.mockResolvedValue(true);
+    mocks.requestConsent.mockResolvedValue(false);
+    const { result } = renderHook(() => usePluginManagementViewModel());
+    await primePreview(result, {
+      ...PREVIEW,
+      permissions: {
+        required: ['plugin.server'],
+        autoGranted: [],
+        pendingConsent: [{ permission: 'plugin.server', tier: 'trusted' }],
+      },
+    });
+    await act(async () => {
+      await result.current.install([], 'preserve', {
+        placement: {
+          sidebar: { kind: 'layout', layoutSlug: 'enterprise' },
+          project: null,
+        },
+      });
+    });
+    await act(async () => {
+      await mocks.installOnSuccess?.({
+        plugin: { name: 'enterprise-layout', displayName: 'Enterprise' },
+        layout: { slug: 'enterprise' },
+        permissions: {
+          pendingConsent: [{ permission: 'plugin.server', tier: 'trusted' }],
+        },
+      } as never);
+    });
+    expect(mocks.addLayoutApp).toHaveBeenCalledExactlyOnceWith({
+      plugin: 'enterprise-layout',
+      layoutSlug: 'enterprise',
+    });
+    // The decline is still what the person reads.
+    expect(result.current.message?.text).toContain('Enterprise is active');
+  });
+
+  test('says which placement failed, and keeps the install', async () => {
+    mocks.addLayoutApp.mockRejectedValueOnce(
+      new Error('Plugin layout not found'),
+    );
+    const { result } = renderHook(() => usePluginManagementViewModel());
+    await primePreview(result, {
+      ...PREVIEW,
+      dependencies: [],
+      permissions: { required: [], autoGranted: [], pendingConsent: [] },
+    });
+    await act(async () => {
+      await result.current.install([], 'preserve', {
+        placement: {
+          sidebar: { kind: 'layout', layoutSlug: 'enterprise' },
+          project: null,
+        },
+      });
+    });
+    await act(async () => {
+      await mocks.installOnSuccess?.({
+        plugin: { name: 'enterprise-layout', displayName: 'Enterprise' },
+        layout: { slug: 'enterprise' },
+      } as never);
+    });
+    expect(result.current.message?.type).toBe('error');
+    expect(result.current.message?.text).toContain(
+      'Enterprise is installed but not in your sidebar',
+    );
+    expect(mocks.addLayoutFromPlugin).not.toHaveBeenCalled();
+  });
+
+  /**
    * What survives after the install: the trusted tier. A same-origin click
    * cannot authorize it, so the server leaves it pending and the existing
    * host-approval path runs against the installed tree. Declining THAT leaves
@@ -1483,6 +1606,48 @@ describe('update and remove saved without being applied', () => {
       type: 'warning',
       text: 'network-kit was updated, but Station did not say whether it is active. If its row reads Needs recovery, choose Recover plugin there.',
     });
+  });
+
+  // #6086: the apps the remove question named go once the plugin has.
+  test('removes the named apps only after the plugin is removed, and says so when they could not be', async () => {
+    mocks.removeAppsMutate.mockReset();
+    let finish: (() => void) | undefined;
+    mocks.removeMutate.mockImplementation((_target, options) => {
+      finish = () => options.onSuccess({ success: true });
+    });
+    const { result } = renderHook(() => usePluginManagementViewModel());
+    act(() => result.current.remove('network-kit', ['network', 'network-2']));
+    expect(mocks.removeAppsMutate).not.toHaveBeenCalled();
+    mocks.removeAppsMutate.mockImplementation((_input, options) =>
+      options.onError(new Error('Board not found')),
+    );
+    await act(async () => finish?.());
+    expect(mocks.removeAppsMutate).toHaveBeenCalledWith(
+      { plugin: 'network-kit', slugs: ['network', 'network-2'] },
+      expect.anything(),
+    );
+    expect(result.current.message).toEqual({
+      type: 'error',
+      text: 'Removed network-kit. Its apps are still in your sidebar.',
+    });
+  });
+
+  test('a failed removal leaves the apps alone, and no named apps means no app removal', async () => {
+    mocks.removeAppsMutate.mockReset();
+    mocks.removeMutate.mockImplementationOnce((_target, options) =>
+      options.onError(new Error('Removal failed')),
+    );
+    const { result } = renderHook(() => usePluginManagementViewModel());
+    await act(async () => {
+      result.current.remove('network-kit', ['network']);
+    });
+    mocks.removeMutate.mockImplementationOnce((_target, options) =>
+      options.onSuccess({ success: true }),
+    );
+    await act(async () => {
+      result.current.remove('network-kit');
+    });
+    expect(mocks.removeAppsMutate).not.toHaveBeenCalled();
   });
 
   test('a removal is reported as a toast, which reads at phone width where the empty list hides the detail message', async () => {
@@ -1821,7 +1986,7 @@ describe('InstallPreviewModal', () => {
     expect(
       (
         screen.getByRole('button', {
-          name: 'Confirm Install',
+          name: 'Install',
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
@@ -1874,10 +2039,83 @@ describe('InstallPreviewModal', () => {
     expect(
       (
         screen.getByRole('button', {
-          name: 'Confirm Install',
+          name: 'Install',
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(false);
+  });
+
+  /**
+   * #5462 (`apps-05` change 1): with Plugin apps on, the review asks where the
+   * app goes and hands that choice to the install; with it off it asks nothing.
+   */
+  test('asks where the app goes and hands the choice to the install', async () => {
+    mocks.featurePreviews = [{ id: 'pane-apps', enabled: true }];
+    mocks.projects = [{ slug: 'demo', name: 'Demo' }];
+    const onConfirm = vi.fn();
+    render(
+      <InstallPreviewModal
+        previewData={{
+          valid: true,
+          manifest: {
+            name: 'enterprise-layout',
+            displayName: 'Enterprise',
+            version: '1.0.0',
+            layout: { slug: 'enterprise' },
+          } as never,
+          components: [{ type: 'layout', id: 'enterprise' }],
+          conflicts: [],
+        }}
+        previewSkips={new Set()}
+        installPending={false}
+        onClose={vi.fn()}
+        onToggleSkip={vi.fn()}
+        onConfirm={onConfirm}
+      />,
+    );
+    expect(screen.getByRole('heading', { name: 'Where it goes' })).toBeTruthy();
+    const sidebar = screen.getByRole('checkbox', {
+      name: 'Your sidebar, under Apps · only you',
+    }) as HTMLInputElement;
+    expect(sidebar.checked).toBe(true);
+    fireEvent.change(screen.getByLabelText('A project, as a view'), {
+      target: { value: 'demo' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
+    await waitFor(() =>
+      expect(onConfirm).toHaveBeenLastCalledWith('preserve', undefined, {
+        sidebar: { kind: 'layout', layoutSlug: 'enterprise' },
+        project: { slug: 'demo', name: 'Demo' },
+      }),
+    );
+  });
+
+  test('asks nothing about placement while Plugin apps is off', () => {
+    mocks.featurePreviews = [];
+    const onConfirm = vi.fn();
+    render(
+      <InstallPreviewModal
+        previewData={{
+          valid: true,
+          manifest: {
+            name: 'enterprise-layout',
+            displayName: 'Enterprise',
+            version: '1.0.0',
+            layout: { slug: 'enterprise' },
+          } as never,
+          components: [{ type: 'layout', id: 'enterprise' }],
+          conflicts: [],
+        }}
+        previewSkips={new Set()}
+        installPending={false}
+        onClose={vi.fn()}
+        onToggleSkip={vi.fn()}
+        onConfirm={onConfirm}
+      />,
+    );
+    expect(screen.queryByRole('heading', { name: 'Where it goes' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
+    expect(onConfirm).toHaveBeenLastCalledWith('preserve');
   });
 
   test('falls back to the component id when the manifest declares no name', () => {

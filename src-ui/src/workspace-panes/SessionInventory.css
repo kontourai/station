@@ -354,10 +354,6 @@
   background: color-mix(in srgb, var(--bg-primary) 54%, var(--bg-secondary));
 }
 
-.session-inventory__empty-state[data-state="empty"] {
-  border-style: dashed;
-}
-
 .session-inventory__empty-state p,
 .session-inventory__gaps ul {
   margin: 0.35rem 0 0;

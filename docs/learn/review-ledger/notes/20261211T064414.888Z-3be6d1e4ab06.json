@@ -1,0 +1,15 @@
+{
+  "revision": "49258f8b0f3520078b51dd686bd19f0dc9c24257",
+
+  "notes": [
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"Reviewed the child reader after #6218. The grouped calls use inline disclosure. The exact summary, matching details, Success text, 4.5 to 1 contrast on all three surfaces and collapse all retain browser coverage.","inputs":["tests/child-transcript-chat.spec.ts"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"Reviewed the child reader after #6218. The grouped calls use inline disclosure. The exact summary, matching details, Success text, 4.5 to 1 contrast on all three surfaces and collapse all retain browser coverage.","inputs":["tests/child-transcript-chat.spec.ts"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"Reviewed the child reader after #6218. The grouped calls use inline disclosure. The exact summary, matching details, Success text, 4.5 to 1 contrast on all three surfaces and collapse all retain browser coverage.","inputs":["tests/child-transcript-chat.spec.ts"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"Reviewed the child reader after #6218. The grouped calls use inline disclosure. The exact summary, matching details, Success text, 4.5 to 1 contrast on all three surfaces and collapse all retain browser coverage.","inputs":["tests/child-transcript-chat.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the child reader after #6218. The grouped calls use inline disclosure. The exact summary, matching details, Success text, 4.5 to 1 contrast on all three surfaces and collapse all retain browser coverage.","inputs":["tests/child-transcript-chat.spec.ts"]}
+  ]
+}

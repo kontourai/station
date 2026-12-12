@@ -1,0 +1,137 @@
+{
+  "revision": "ea47cd66155f70f859d9f2801aadd67ce41cf58b",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"Checked for #5462: glossary adds how an installed app reaches its Apps row; no term this document uses changed.","inputs":["CONTEXT-MAP.md","docs/glossary.md"]},
+
+    {"path":"CONTEXT.md","note":"Checked for #5462: glossary adds how an installed app reaches its Apps row; no term this document uses changed.","inputs":["CONTEXT.md","docs/glossary.md"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/adr/0017-browser-preview-host.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"Checked for #5462: environment-security.ts only gains the optional pluginLayoutApps capability flag; no claim here enumerates the flags.","inputs":["docs/adr/0020-distribution-two-trains-channels-as-pointers.md","packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked for #5462: the SDK barrel only adds addPluginLayoutApp exports; no export this document cites changed; runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/architecture.md","packages/sdk/src/index.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked for #5462: catalog.ts changes only how promptActions counts layout tab actions; the cited types and parsers are unchanged; runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed; personal-layouts.ts adds POST /layouts/from-plugin-layout beside from-plugin-pane; existing Board routes, policy and identity are unchanged.","inputs":["docs/architecture/module-map.md","packages/contracts/src/catalog.ts","src-server/routes/me/personal-layouts.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/architecture/modules/background-services.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked for #5462: environment-security.ts only gains the optional pluginLayoutApps capability flag; no claim here enumerates the flags; runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/design/answer-share-permalinks.md","packages/contracts/src/environment-security.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/design/browser-preview-host-spike.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/design/browser-preview-pane-mvp.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked for #5462: environment-security.ts only gains the optional pluginLayoutApps capability flag; no claim here enumerates the flags; runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/design/channel-home-authority.md","packages/contracts/src/environment-security.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"Checked for #5462: the SDK barrel only adds addPluginLayoutApp exports; no export this document cites changed.","inputs":["docs/design/knowledge-recall-ui.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/design/local-bootstrap-token.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/design/operator-device-access.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/pane-host-contract.md","note":"Checked for #5462: the SDK barrel only adds addPluginLayoutApp exports; no export this document cites changed.","inputs":["docs/design/pane-host-contract.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/design/project-membership.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"Checked for #5462: adds the pluginLayoutApps flag; the flag mechanism this document relies on is unchanged.","inputs":["docs/design/remote-execution-preparation.md","src-server/capabilities/station-capability-flags.ts"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked for #5462: personal-layouts.ts adds POST /layouts/from-plugin-layout beside from-plugin-pane; existing Board routes, policy and identity are unchanged.","inputs":["docs/design/shell-ownership-and-boards.md","src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/design/station-peer-pairing.md","note":"Checked for #5462: environment-security.ts only gains the optional pluginLayoutApps capability flag; no claim here enumerates the flags.","inputs":["docs/design/station-peer-pairing.md","packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/design/survey-flow-review.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/design/task-room-agent-requests.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed; docs/reference/api.md gains #5462 additions (app detail facts, Where it goes, from-plugin-layout) that do not contradict this document.","inputs":["docs/design/terminal.md","docs/reference/api.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked for #5462: docs/reference/contracts.md gains #5462 additions (app detail facts, Where it goes, from-plugin-layout) that do not contradict this document.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked for #5462: docs/user/settings.md gains #5462 additions (app detail facts, Where it goes, from-plugin-layout) that do not contradict this document.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/guides/browser-workspace.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/guides/delegation-attempt-claims.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/guides/deployment-authentication.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/guides/deployment.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked for #5462: docs/user/settings.md gains #5462 additions (app detail facts, Where it goes, from-plugin-layout) that do not contradict this document.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked for #5462: environment-security.ts only gains the optional pluginLayoutApps capability flag; no claim here enumerates the flags; runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/guides/home-transfer-controller.md","packages/contracts/src/environment-security.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked for #5462: docs/guides/plugins.md gains #5462 additions (app detail facts, Where it goes, from-plugin-layout) that do not contradict this document; docs/reference/api.md gains #5462 additions (app detail facts, Where it goes, from-plugin-layout) that do not contradict this document; docs/reference/contracts.md gains #5462 additions (app detail facts, Where it goes, from-plugin-layout) that do not contradict this document; docs/reference/sdk.md gains #5462 additions (app detail facts, Where it goes, from-plugin-layout) that do not contradict this document.","inputs":["docs/guides/integrating-station.md","docs/guides/plugins.md","docs/reference/api.md","docs/reference/contracts.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/guides/local-collaboration-lab.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/guides/machine-relationships.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/guides/mobile-device-workspace.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/guides/operator-passkeys.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked for #5462: the SDK barrel only adds addPluginLayoutApp exports; no export this document cites changed.","inputs":["docs/guides/responsive-ui.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/guides/starter-work.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked for #5462: the SDK barrel only adds addPluginLayoutApp exports; no export this document cites changed.","inputs":["docs/guides/theming.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/guides/walkthroughs.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/guides/web-push-notifications.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/guides/work-board-security.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked for #5462: the SDK barrel only adds addPluginLayoutApp exports; no export this document cites changed.","inputs":["docs/patterns/backend.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked for #5462: the SDK barrel only adds addPluginLayoutApp exports; no export this document cites changed.","inputs":["docs/patterns/frontend.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/reference/config.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked for #5462: environment-security.ts only gains the optional pluginLayoutApps capability flag; no claim here enumerates the flags; runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/reference/connect.md","packages/contracts/src/environment-security.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/reference/env-vars.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/reference/session-api.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked for #5462: catalog.ts changes only how promptActions counts layout tab actions; the cited types and parsers are unchanged.","inputs":["docs/reference/shared.md","packages/contracts/src/catalog.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked for #5462: the generated bundle only picks up the workspace-surfaces sentence about from-plugin-layout.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/reference/usage-telemetry.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reviews/personal-boards-20261016/README.md","note":"Checked for #5462: personal-layouts.ts adds POST /layouts/from-plugin-layout beside from-plugin-pane; existing Board routes, policy and identity are unchanged.","inputs":["docs/reviews/personal-boards-20261016/README.md","src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked for #5462: environment-security.ts only gains the optional pluginLayoutApps capability flag; no claim here enumerates the flags; runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/security/remote-access-threat-model.md","packages/contracts/src/environment-security.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked for #5462: docs/guides/plugins.md gains #5462 additions (app detail facts, Where it goes, from-plugin-layout) that do not contradict this document.","inputs":["docs/user/getting-started.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked for #5462: personal-layouts.ts adds POST /layouts/from-plugin-layout beside from-plugin-pane; existing Board routes, policy and identity are unchanged.","inputs":["docs/user/personal-boards.md","src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/user/pull-request-guides.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["docs/user/workspace-checkpoints.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["examples/mcp-ui-demo/README.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"Checked for #5462: the SDK barrel only adds addPluginLayoutApp exports; no export this document cites changed.","inputs":["examples/meeting-transcription/README.md","packages/sdk/src/index.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Checked for #5462: runtime-routes.ts only gains the resolvePluginLayout dependency for the new personal-layout route; nothing this document states changed.","inputs":["examples/station-sessions-mcp/README.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked for #5462: docs/reference/contracts.md gains #5462 additions (app detail facts, Where it goes, from-plugin-layout) that do not contradict this document.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked for #5462: docs/reference/sdk.md gains #5462 additions (app detail facts, Where it goes, from-plugin-layout) that do not contradict this document.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked for #5462: the SDK barrel only adds addPluginLayoutApp exports; no export this document cites changed.","inputs":["packages/sdk/README.md","packages/sdk/src/index.ts"]},
+
+    {"path":"README.md","note":"Checked for #5462: docs/guides/plugins.md gains #5462 additions (app detail facts, Where it goes, from-plugin-layout) that do not contradict this document.","inputs":["README.md","docs/guides/plugins.md"]}
+  ]
+}

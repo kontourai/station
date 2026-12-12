@@ -6,6 +6,11 @@
  */
 import { expect, type Page, test } from '@playwright/test';
 import { buildMcpAppsSandboxProxyDocument } from '../src-server/runtime/mcp/mcp-ui-frame-server.js';
+import {
+  readMcpUiFrameOrigin,
+  setMcpUiBootConfig,
+} from './helpers/mcp-ui-frame';
+import { FIRST_RENDER_TIMEOUT_MS } from './helpers/region-placement';
 
 const stationBaseUrl = process.env.PW_BASE_URL;
 if (!stationBaseUrl) {
@@ -26,12 +31,14 @@ const STATUS_READY = JSON.stringify({
 });
 
 const SEED_STORAGE = `
-  window.localStorage.setItem('station-connect-connections', JSON.stringify([
-    { id: 'c1', name: 'Agent Proof', url: window.location.origin, lastConnected: Date.now() }
-  ]));
-  window.localStorage.setItem('station-connect-connections-active', 'c1');
-  window.localStorage.setItem('lastProject', 'mcp-proof');
-  window.localStorage.setItem('lastProjectLayout', 'mixed');
+  if (window === window.top) {
+    window.localStorage.setItem('station-connect-connections', JSON.stringify([
+      { id: 'c1', name: 'Agent Proof', url: window.location.origin, lastConnected: Date.now() }
+    ]));
+    window.localStorage.setItem('station-connect-connections-active', 'c1');
+    window.localStorage.setItem('lastProject', 'mcp-proof');
+    window.localStorage.setItem('lastProjectLayout', 'mixed');
+  }
 `;
 
 const PROJECT = {
@@ -214,10 +221,13 @@ test.describe('MCP UI layout tabs', () => {
     };
     await page.route('**/config/app', (route) => route.fulfill(configOff));
     await page.route('**/api/config/app', (route) => route.fulfill(configOff));
+    await setMcpUiBootConfig(page, { mcpUiHost: false });
 
     await page.goto('/projects/mcp-proof/layouts/mixed');
 
-    await expect(page.getByRole('button', { name: 'Overview' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Overview' })).toBeVisible({
+      timeout: FIRST_RENDER_TIMEOUT_MS,
+    });
     await expect(page.getByRole('button', { name: 'Tool UI' })).toBeVisible();
     await expect(page.getByText('Mixed MCP Layout')).toBeVisible();
     await expect(
@@ -230,9 +240,19 @@ test.describe('MCP UI layout tabs', () => {
     await expect(
       page.getByText('Mocked tool catalog does not expose UI metadata.'),
     ).toBeVisible();
-    await expect(page.getByText('ref: demo-server/visual-tool')).toBeVisible();
-    await expect(page.getByText('server: demo-server')).toBeVisible();
-    await expect(page.getByText('tool: visual-tool')).toBeVisible();
+    const details = page.getByRole('region', {
+      name: 'MCP UI details',
+      exact: true,
+    });
+    await expect(
+      details.getByText('Reference: demo-server/visual-tool', { exact: true }),
+    ).toBeVisible();
+    await expect(
+      details.getByText('Server: demo-server', { exact: true }),
+    ).toBeVisible();
+    await expect(
+      details.getByText('Tool: visual-tool', { exact: true }),
+    ).toBeVisible();
 
     await page.getByRole('button', { name: 'Overview' }).click();
     await expect(
@@ -264,6 +284,10 @@ test.describe('MCP UI layout tabs', () => {
     await page.route('**/api/config/app', (route) =>
       route.fulfill(configWithFlag),
     );
+    await setMcpUiBootConfig(page, {
+      mcpUiHost: true,
+      mcpUiFrameOrigin: undefined,
+    });
     await page.route(
       '**/integrations/demo-server/ui/visual-tool/resource',
       (route) =>
@@ -318,7 +342,8 @@ test.describe('MCP UI layout tabs', () => {
     await seedRoutes(page);
 
     // The sandbox proxy must have a browser origin distinct from Station.
-    const frameOrigin = 'http://127.0.0.1:9787';
+    const frameOrigin = await readMcpUiFrameOrigin();
+    expect(frameOrigin).not.toBe(STATION_ORIGIN);
     const configWithFrame = {
       status: 200,
       contentType: 'application/json',

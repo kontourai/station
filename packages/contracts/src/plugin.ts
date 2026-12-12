@@ -1,5 +1,6 @@
 import type { PluginCommandContribution } from './agent-plugin.js';
 import type { CHAT_CHANNEL_ADAPTER_VERSION } from './chat-app.js';
+import { boundaryText, closedRecord } from './contract-validation.js';
 import type { KnowledgeNamespaceConfig } from './knowledge.js';
 import type {
   OperationalEventProjection,
@@ -211,6 +212,7 @@ export const PERMISSION_TIERS: Record<string, PermissionTier> = {
   'events.read-payload': 'trusted',
   'chat.channels.register': 'trusted',
   'automations.triggers.register': 'trusted',
+  'standing-agents.templates.register': 'active',
   'providers.register': 'trusted',
   'plugin.server': 'trusted',
   'system.config': 'trusted',
@@ -286,6 +288,45 @@ export interface PluginChatChannelEntry {
 export interface PluginAutomationTriggerEntry {
   id: string;
   version: 1;
+}
+
+/** Starter metadata for an Agent declared by the same plugin. */
+export interface PluginStandingAgentTemplateEntry {
+  id: string;
+  version: 1;
+  title: string;
+  agentId: string;
+}
+
+export function parsePluginStandingAgentTemplate(
+  value: unknown,
+): PluginStandingAgentTemplateEntry | null {
+  if (
+    !closedRecord(value, ['id', 'version', 'title', 'agentId']) ||
+    !isCanonicalPluginId(value.id) ||
+    value.id === 'constructor' ||
+    value.id === 'prototype' ||
+    value.version !== 1 ||
+    !boundaryText(value.title, 120) ||
+    !isCanonicalPluginId(value.agentId)
+  )
+    return null;
+  return {
+    id: value.id,
+    version: 1,
+    title: value.title,
+    agentId: value.agentId,
+  };
+}
+
+/** Operator catalog snapshot. Entries carry no execution authority. */
+export interface PluginOperationalContributionCatalog {
+  automationTriggers: Array<
+    PluginAutomationTriggerEntry & { pluginId: string }
+  >;
+  standingAgentTemplates: Array<
+    PluginStandingAgentTemplateEntry & { pluginId: string }
+  >;
 }
 
 export type PluginOperationalEventObservationOutcome =
@@ -387,6 +428,7 @@ export interface PluginManifest {
   operationalEventSubscriptions?: PluginOperationalEventSubscriptionEntry[];
   chatChannels?: PluginChatChannelEntry[];
   automationTriggers?: PluginAutomationTriggerEntry[];
+  standingAgentTemplates?: PluginStandingAgentTemplateEntry[];
   providers?: PluginProviderEntry[];
   integrations?: { required?: string[] };
   tools?: { required?: string[] };
@@ -452,6 +494,14 @@ export interface PluginComponent {
   conflict?: ConflictInfo;
   /** False when omission would change the installed package truth. */
   skippable?: boolean;
+  /**
+   * #5995: present on an Agent whose definition names no engine and that has
+   * no engine choice recorded yet, while the `plugin-agent-engine-choice`
+   * Feature Preview is on. The install gives the Agent `defaultConnectionId`
+   * (the engine Station's default Agent uses; `null` keeps Station's own
+   * engine) unless the install request's `agentEngines` names another.
+   */
+  engine?: { defaultConnectionId: string | null };
 }
 
 export interface PluginUpdateRecord {

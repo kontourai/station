@@ -289,6 +289,7 @@ export function ChatStatusPill({
   }, [status?.action, status?.kind, announcement, onRecoveryFocus]);
   const currentLabel = current?.label;
   const currentCount = current?.count;
+  const currentTool = current?.tool;
   const hasClock = current?.clockFrom !== undefined;
   // biome-ignore lint/correctness/useExhaustiveDependencies: measure when the visible label, badge, or clock column changes; clock ticks stay isolated.
   useLayoutEffect(() => {
@@ -320,7 +321,7 @@ export function ChatStatusPill({
         easing: style.getPropertyValue('--ease-standard').trim(),
       },
     );
-  }, [currentLabel, currentCount, hasClock]);
+  }, [currentLabel, currentCount, currentTool, hasClock]);
   const celebrate = current?.kind === 'resumed' || current?.kind === 'restored';
 
   const activate = () => {
@@ -348,7 +349,10 @@ export function ChatStatusPill({
       key={current.kind}
     >
       <LiveStatusGlyph kind={current.glyph} />
-      <span className="chat-status-pill__label">{current.label}</span>
+      <span className="chat-status-pill__label">
+        {current.label}
+        {current.tool && ` · ${current.tool}`}
+      </span>
       {/* The button is named by the words it shows, then where it goes
           (Label in Name); an `aria-label` here left the count and the clock out. */}
       {opensAgents &&
@@ -369,7 +373,15 @@ export function ChatStatusPill({
         </span>
       )}
       {current.clockFrom !== undefined && (
-        <PillClock from={current.clockFrom} />
+        <>
+          <span
+            className="chat-status-pill__clock-separator"
+            aria-hidden="true"
+          >
+            ·
+          </span>
+          <PillClock from={current.clockFrom} />
+        </>
       )}
       {children && <ChatActivityMarks items={children} />}
       {shownAction === 'details' &&
@@ -436,7 +448,9 @@ export function ChatStatusPill({
                           ? undefined
                           : hasCheckBack && current.kind === 'waiting'
                             ? `Waiting · ${checkBack?.nextTime}`
-                            : current.label
+                            : current.tool
+                              ? `${current.label} · ${current.tool}`
+                              : current.label
                 }
                 aria-expanded={
                   shownAction === 'details' && !opensAgents

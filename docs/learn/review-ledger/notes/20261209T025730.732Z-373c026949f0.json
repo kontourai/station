@@ -1,0 +1,11 @@
+{
+  "revision": "f98da2b5e6ebd91c74f8eb3863041f2460b3fe80",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked unreadable Standing Agent settings hold managed routines while ordinary schedules continue. The setup and preview-off behavior remain as described.","inputs":["src-server/services/orchestration/standing-agents-service.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked a host without the preview API explains feature availability without mounting controls. Proposal and home-chat steps still match the guide.","inputs":["src-ui/src/views/standing-agents/StandingAgentsView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the inspector reports the scheduler's manual-run result separately from its occurrence toggle. Instructions, memory and peer controls still match the guide.","inputs":["src-ui/src/views/standing-agents/StandingAgentInspector.tsx"]}
+  ]
+}

@@ -159,7 +159,7 @@ test('an unreported start and unreported usage render absent, not as zero', () =
   // The model's absence is said once; the kind follows. No usage clause.
   expect(meta).toBe('Model not reported · Subagent');
   // The status column carries the status alone: no start, so no elapsed.
-  expect(statusColumn(container)?.textContent).toBe('Running');
+  expect(statusColumn(container)?.textContent).toBe('Working');
   expect(statusColumn(container)?.querySelector('small')).toBeNull();
   expect(container.textContent).not.toMatch(/0 tokens|0s|tool use/);
 });
@@ -200,7 +200,7 @@ test('reported values print — including a reported zero', () => {
     'Model not reported · Explore',
   );
   // The elapsed time is the status column's, measured from the reported start.
-  expect(statusColumn(container)?.textContent).toBe('Running1m 0s');
+  expect(statusColumn(container)?.textContent).toBe('Working1m 0s');
   expect(statusColumn(container)?.querySelector('small')?.textContent).toBe(
     '1m 0s',
   );
@@ -391,7 +391,7 @@ test('a collapsed delegate polls one bounded turn, shows its own tool, and clear
   const model = row({
     producer: 'station-delegate',
     childId: 'delegate-live',
-    progress: 'Working',
+    progress: 'Checking the source',
   });
   const view = render(
     <QueryClientProvider client={client}>
@@ -491,7 +491,7 @@ test('a collapsed delegate polls one bounded turn, shows its own tool, and clear
     screen.queryByText('Write', { selector: '.child-work-activity__name' }),
   ).toBeNull();
   expect(screen.queryByText('OlderTool')).toBeNull();
-  expect(screen.getByText('Working')).toBeTruthy();
+  expect(screen.getByText('Checking the source')).toBeTruthy();
   expect(useOrchestrationSessionQuery).not.toHaveBeenCalled();
   expect(fetcher).toHaveBeenCalledTimes(5);
   for (const [url] of fetcher.mock.calls) {

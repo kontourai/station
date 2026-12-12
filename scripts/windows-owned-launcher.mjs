@@ -7,6 +7,7 @@ import {
   probeExactProcessIdentity,
 } from '../packages/shared/src/process-identity.mjs';
 import { execFileSyncBounded } from './lib/bounded-capture.mjs';
+import { scaleLivenessMs } from './lib/liveness-scale.mjs';
 import { createWindowsOwnedControlStdin } from './lib/windows-owned-control-stdin.mjs';
 import {
   createWindowsOwnedProtocol,
@@ -59,7 +60,9 @@ if (command) {
             {
               encoding: 'utf8',
               windowsHide: true,
-              timeout: PROCESS_BIRTH_FINGERPRINT_TIMEOUT_MS,
+              // A liveness bound: the first run of a freshly compiled guard
+              // is slow on a saturated host, so it follows the published scale.
+              timeout: scaleLivenessMs(PROCESS_BIRTH_FINGERPRINT_TIMEOUT_MS),
               killSignal: 'SIGKILL',
               maxBuffer: 4096,
             },

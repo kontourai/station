@@ -1543,7 +1543,16 @@ function configureRuntimeSecurity(
       });
       return c.json({ error: { code: 'authentication_required' } }, 401);
     }
-    const authorization = c.req.header('authorization');
+    const anthropicKey =
+      c.req.method === 'POST' && c.req.path === '/v1/messages'
+        ? c.req.header('x-api-key')
+        : undefined;
+    const bearer = c.req.header('authorization');
+    if (anthropicKey !== undefined && bearer !== undefined) {
+      return c.json({ error: { code: 'ambiguous_credential' } }, 400);
+    }
+    const authorization =
+      anthropicKey === undefined ? bearer : `Bearer ${anthropicKey}`;
     const bearerCredential = parseStrictBearer(authorization);
     const cookieCredential =
       authorization === undefined

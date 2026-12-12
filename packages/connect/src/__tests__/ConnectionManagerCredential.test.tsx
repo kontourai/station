@@ -14,6 +14,7 @@ import { registerConnectionCandidateProvider } from '../core/connectionCandidate
 import type { StorageAdapter } from '../core/types';
 import { ConnectionManagerModalContent } from '../react/ConnectionManagerModalContent';
 import { ConnectionsProvider } from '../react/ConnectionsContext';
+import { pairingHandshake } from './fixtures/pairing-handshake';
 
 // These cases drive the saved-Station flows as the packaged app, which may ask
 // any Station for access. The rule that a web page asks only from the
@@ -88,6 +89,8 @@ describe('Connection Manager credential recovery', () => {
       'fetch',
       vi.fn(async (input: URL | RequestInfo) => {
         const path = new URL(String(input)).pathname;
+        if (path === '/.well-known/station/v1')
+          return pairingHandshake(true, 'environment-workspace');
         if (path === '/.well-known/station/v1/pairing/access-request') {
           return Response.json(
             {
@@ -95,6 +98,7 @@ describe('Connection Manager credential recovery', () => {
               offerId: 'offer-workspace',
               proof: 'proof-workspace',
               requestId: 'request-workspace',
+              matchNumber: '482913',
               expiresAt: Date.now() + 60_000,
             },
             { status: 202 },
@@ -113,9 +117,6 @@ describe('Connection Manager credential recovery', () => {
             delivery: 'browser-cookie',
           });
         }
-        // checkOne's incidental public-handshake probe after the add; not
-        // relevant to this flow. Let it fail closed like an unreachable
-        // older host would — checkOne already tolerates that.
         throw new Error(`Unexpected fetch: ${path}`);
       }),
     );
@@ -238,6 +239,8 @@ describe('Connection Manager credential recovery', () => {
       'fetch',
       vi.fn(async (input: URL | RequestInfo) => {
         const path = new URL(String(input)).pathname;
+        if (path === '/.well-known/station/v1')
+          return pairingHandshake(true, 'environment-remote');
         if (path === '/.well-known/station/v1/pairing/access-request') {
           return Response.json(
             {
@@ -245,6 +248,7 @@ describe('Connection Manager credential recovery', () => {
               offerId: 'offer-remote',
               proof: 'proof-remote',
               requestId: 'request-remote',
+              matchNumber: '482913',
               expiresAt: Date.now() + 60_000,
             },
             { status: 202 },

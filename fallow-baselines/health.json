@@ -551,14 +551,6 @@
         "count": 3
       }
     },
-    "packages/cli/src/commands/active-local-station.ts": {
-      "complexity_moderate": {
-        "count": 1
-      },
-      "crap_high": {
-        "count": 1
-      }
-    },
     "packages/cli/src/commands/approvals.ts": {
       "complexity_high": {
         "count": 1
@@ -2910,6 +2902,14 @@
       }
     },
     "packages/shared/src/accepted-release.mjs": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "packages/shared/src/active-local-station.ts": {
+      "complexity_moderate": {
+        "count": 1
+      },
       "crap_high": {
         "count": 1
       }

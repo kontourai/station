@@ -78,7 +78,15 @@
 
     "src-server/services/automation/automation-ledger.ts",
 
-    "src-server/services/automation/__tests__/github-poll.test.ts"
+    "src-server/services/automation/__tests__/github-poll.test.ts",
+
+    "src-server/services/automation/automation-config-validation.ts",
+
+    "src-server/runtime/automation-actions-runtime.ts",
+
+    "src-server/routes/orchestration/automation-proposals.ts",
+
+    "src-server/services/automation/__tests__/automation-actions-runtime.test.ts"
   ],
 
   "checks": [

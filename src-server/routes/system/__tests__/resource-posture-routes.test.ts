@@ -1,6 +1,8 @@
 import type { HostResourceSnapshot } from '@kontourai/station-contracts/system-status';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { readJson } from '../../../__test-utils__/read-json.js';
+import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
+import { createStationStorageProbe } from '../../../services/infra/station-storage.js';
 import { createResourcePostureRoutes } from '../resource-posture-routes.js';
 
 // archive#3089: proves the route half of "route -> query -> rendered state"
@@ -64,8 +66,11 @@ describe('GET /resource-posture', () => {
   });
 });
 
-test('resource diagnostics describe the answering process and host memory', async () => {
-  const app = createResourcePostureRoutes({
+function diagnostics(
+  stationStorage?: ReturnType<typeof createStationStorageProbe>,
+) {
+  return createResourcePostureRoutes({
+    stationStorage,
     resourcePosture: {
       observe: async () => ({
         kind: 'unavailable',
@@ -78,6 +83,10 @@ test('resource diagnostics describe the answering process and host memory', asyn
       }),
     },
   });
+}
+
+test('resource diagnostics describe the answering process and host memory', async () => {
+  const app = diagnostics();
   const response = await app.request('/resource-posture');
   const body = await readJson<{
     success: boolean;
@@ -91,4 +100,97 @@ test('resource diagnostics describe the answering process and host memory', asyn
   );
   expect(body.data.resources.memory.totalBytes).toBeGreaterThan(0);
   expect(body.data.resources.memory.freeBytes).toBeGreaterThanOrEqual(0);
+});
+
+async function readResources(
+  app: ReturnType<typeof diagnostics>,
+  owner = true,
+) {
+  const request = new Request('http://station.test/resource-posture');
+  setRuntimeAuthenticatedRequestPrincipal(request, {
+    credential: 'test',
+    authority: owner ? 'operator-credential' : 'device-credential',
+    source: 'bearer',
+  });
+  const response = await app.fetch(request);
+  expect(response.status).toBe(200);
+  expect(response.headers.get('cache-control')).toBe('no-store');
+  return (
+    await readJson<{ data: { resources: HostResourceSnapshot } }>(response)
+  ).data.resources;
+}
+
+test('only the personal operator with Fleet enabled reads available blocks on the Station volume', async () => {
+  let enabled = false;
+  const read = vi.fn(async () => ({ blocks: 128, bavail: 32, bsize: 4096 }));
+  const app = diagnostics(
+    createStationStorageProbe(
+      '/private/station',
+      {
+        select: (branches) =>
+          enabled ? branches.enabled() : branches.disabled(),
+      },
+      read,
+    ),
+  );
+  expect((await readResources(app)).storage).toBeUndefined();
+  enabled = true;
+  expect((await readResources(app, false)).storage).toBeUndefined();
+  expect(read).not.toHaveBeenCalled();
+  const resources = await readResources(app);
+  expect(read).toHaveBeenCalledWith('/private/station');
+  expect(resources.storage).toEqual({
+    totalBytes: 524288,
+    availableBytes: 131072,
+  });
+  expect(JSON.stringify(resources)).not.toContain('/private/station');
+});
+
+test('a missing volume or invalid reading leaves the other diagnostics intact', async () => {
+  const read = vi
+    .fn()
+    .mockRejectedValueOnce(new Error('/private/home'))
+    .mockResolvedValueOnce({ blocks: 0, bavail: 1, bsize: 4096 });
+  const app = diagnostics(
+    createStationStorageProbe(
+      '/private/home',
+      {
+        select: (branches) => branches.enabled(),
+      },
+      read,
+    ),
+  );
+  for (const _ of [1, 2]) {
+    const resources = await readResources(app);
+    expect(resources.storage).toBeUndefined();
+    expect(resources.memory.totalBytes).toBeGreaterThan(0);
+  }
+  expect(read).toHaveBeenCalledTimes(2);
+});
+
+test('a stalled mount cannot accumulate probes or hold up diagnostics', async () => {
+  const read = vi.fn(() => new Promise<never>(() => {}));
+  const app = diagnostics(
+    createStationStorageProbe(
+      '/private/home',
+      {
+        select: (branches) => branches.enabled(),
+      },
+      read,
+    ),
+  );
+  const results = await Promise.all([readResources(app), readResources(app)]);
+  for (const resources of results) expect(resources.storage).toBeUndefined();
+  expect(read).toHaveBeenCalledOnce();
+});
+
+test('the production sampler reads the actual volume containing the requested home', async () => {
+  const app = diagnostics(
+    createStationStorageProbe(import.meta.dirname, {
+      select: (branches) => branches.enabled(),
+    }),
+  );
+  const resources = await readResources(app);
+  expect(resources.storage?.totalBytes).toBeGreaterThan(0);
+  expect(resources.storage?.availableBytes).toBeGreaterThanOrEqual(0);
 });

@@ -155,6 +155,8 @@ interface ChatDockMobileHeaderProps {
   reportedStart?: ReactNode;
   routeLabel?: string;
   stationName?: string;
+  /** #5463: the app this chat was sent from (`apps-06` change 4). */
+  sentFromApp?: string;
   sessionProjectMismatchLabel?: string | null;
   agentIdentity: { name: string; slug: string; icon?: string } | null;
   projectScope?: { name: string; onClear: () => void };
@@ -169,10 +171,12 @@ interface ChatDockMobileHeaderProps {
   extentToggle?: ChatDockMobileExtentToggle | null;
   onNewChat: () => void;
   overflow: ChatDockMobileOverflowActions;
+  notice?: ReactNode;
 }
 
 /** Project and conversation context stay directly operable; secondary actions use the sheet. */
 export function ChatDockMobileHeader({
+  notice,
   inboxActive = false,
   inboxToolsHostRef,
   hasConversation = true,
@@ -183,6 +187,7 @@ export function ChatDockMobileHeader({
   reportedStart,
   routeLabel,
   stationName,
+  sentFromApp,
   sessionProjectMismatchLabel,
   agentIdentity,
   projectScope,
@@ -232,7 +237,7 @@ export function ChatDockMobileHeader({
   ]
     .filter(Boolean)
     .join(', ');
-  return (
+  const header = (
     <div
       className={`chat-dock__header chat-dock__mobile-header${childTrail ? ' chat-dock__mobile-header--child' : ''}`}
       data-center-chats={
@@ -351,6 +356,7 @@ export function ChatDockMobileHeader({
                   ` · ${routeLabel}`}
                 {sessionProjectMismatchLabel &&
                   ` · ${sessionProjectMismatchLabel}`}
+                {sentFromApp && ` · Sent from ${sentFromApp}`}
               </span>
             )}
         </span>
@@ -480,5 +486,11 @@ export function ChatDockMobileHeader({
         )
       )}
     </div>
+  );
+  return (
+    <>
+      {header}
+      {notice}
+    </>
   );
 }

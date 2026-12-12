@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  within,
+} from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -77,6 +84,9 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
 vi.mock('../../../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: vi.fn() }),
 }));
+vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => new Set(),
+}));
 vi.mock('../../../hooks/useActiveStationName', () => ({
   useThisStationName: () => state.name,
 }));
@@ -100,10 +110,16 @@ vi.mock('../../settings/StationNameControl', () => ({
 
 import { OPEN_STATION_DETAILS_EVENT } from '../../../components/notifications/stationDetailsEvents';
 import {
+  openUpdates,
+  takeOpenUpdatesRequest,
+  useOpenUpdatesRequest,
+} from '../../../components/updates/updatesEvents';
+import {
   BANNER_IDS,
   BANNER_PRIORITY,
   bannerStore,
 } from '../../../contexts/banner-store';
+import { consumePendingConnectionsModal } from '../../../lib/connectionModalEvents';
 import { StationIdentityLine } from '../StationIdentityLine';
 import { StationOverview } from '../StationOverview';
 
@@ -124,6 +140,7 @@ function Page({ phone }: { phone: boolean }) {
       </p>
       <StationOverview
         phone={phone}
+        onOpenUpdates={openUpdates}
         renaming={renaming}
         onRenameDone={() => setRenaming(false)}
       />
@@ -155,6 +172,30 @@ beforeEach(() => {
 });
 
 describe('the Station page overview', () => {
+  it.each([true, false])(
+    'opens pairing and targets server updates (phone %s)',
+    (phone) => {
+      renderOverview(phone);
+      const controls = within(
+        screen.getByRole('group', { name: 'Server controls' }),
+      );
+      const updates = renderHook(useOpenUpdatesRequest);
+      consumePendingConnectionsModal();
+      fireEvent.click(
+        controls.getByRole('button', { name: 'Connect a device' }),
+      );
+      expect(consumePendingConnectionsModal()).toEqual({ mode: 'pair-host' });
+      fireEvent.click(controls.getByRole('button', { name: 'Server updates' }));
+      expect(updates.result.current).toMatchObject({
+        target: 'server',
+        pending: true,
+      });
+      act(() => {
+        takeOpenUpdatesRequest(updates.result.current.sequence);
+      });
+    },
+  );
+
   it('keeps the Station’s scope and this browser’s scope under their own headings and notes', () => {
     renderOverview();
     const station = screen.getByRole('region', { name: /^This Station/ });
@@ -420,7 +461,7 @@ describe('the Station page overview', () => {
       ),
     ).toBeTruthy();
     expect(
-      within(station).getByText('A separate consent from opening a Station.'),
+      within(station).getByText('Connect another Station to run tasks.'),
     ).toBeTruthy();
     expect(within(device).getByText('3 saved on this device.')).toBeTruthy();
   });

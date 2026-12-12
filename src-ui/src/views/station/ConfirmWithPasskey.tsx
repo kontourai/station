@@ -11,11 +11,13 @@ import { Dialog } from '../../components/Dialog';
 export function ConfirmWithPasskey({
   stationName,
   reviewUrl,
+  asksForNumber,
   onCancel,
 }: {
   stationName: string;
   /** Already checked against the Station's own consent origin. */
   reviewUrl: string;
+  asksForNumber?: string;
   onCancel: () => void;
 }) {
   return (
@@ -37,8 +39,9 @@ export function ConfirmWithPasskey({
       }
     >
       <p>
-        {stationName} opens a page where you confirm with your passkey. Nothing
-        is applied until you do.
+        {stationName} opens a page where you{' '}
+        {asksForNumber ? <>type the number {asksForNumber} shows and </> : null}
+        confirm with your passkey. Nothing is applied until you do.
       </p>
       <p role="status" className="station-passkey__status">
         Waiting for your confirmation…

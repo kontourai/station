@@ -13,19 +13,30 @@
  */
 
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   entryState,
   flushHistoryTraversals,
+  reportHistoryPositions,
 } from '../../__tests__/fixtures/history-traversals';
-import { DIALOG_HISTORY_KEY } from '../../components/dialog-history';
+import { useChatDockOverlays } from '../../components/chat-dock/useChatDockOverlays';
+import {
+  DIALOG_HISTORY_KEY,
+  registerDialogHistory,
+} from '../../components/dialog-history';
 import { MOBILE_MEDIA_QUERY } from '../../hooks/useIsMobile';
+import { useSectionNavigation } from '../../hooks/useSectionNavigation';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { toRegionArrangementRecord } from '../../regions/region-arrangement-record';
 import { KeyboardShortcutsProvider } from '../KeyboardShortcutsContext';
-import { NavigationProvider } from '../NavigationContext';
-import { navigationStore } from '../navigation-store';
+import { NavigationProvider, useNavigation } from '../NavigationContext';
+import {
+  isTranscriptChatLinkEntry,
+  navigationEntryIndex,
+  navigationStore,
+  readerNavigationEntryIndex,
+} from '../navigation-store';
 import { RegionModelProvider, useRegionModel } from '../RegionModelContext';
 
 // The anchor reads a pull request's forge state through the SDK; the link
@@ -895,5 +906,405 @@ describe('a chat link on a phone opens its pane over Chat (supersedes #2049 B5)'
     );
     expect(current().regions.bottom.maximized).toBe(true);
     expect(LINK.openPathInMain).not.toHaveBeenCalled();
+  });
+});
+
+const noop = () => {};
+const linkContext = {
+  projectSlug: null,
+  projectId: null,
+  dockProjectSlug: null,
+  openPathInMain: null,
+};
+
+// Mount the dock's reader state with the provider's real surface intents
+// and history layer. The transcript body only needs to show their result.
+function Reader() {
+  const { activeChat, setActiveChat } = useNavigation();
+  const {
+    importedSessionId,
+    mobileInboxOpen,
+    setImportedSessionId,
+    setMobileInboxOpen,
+  } = useChatDockOverlays({
+    isMobile: true,
+    composerMenuTriggerRef: useRef(null),
+    setDeviceSetting: noop,
+    setShowNewChatModalState: noop,
+    hasConversationIntent: Boolean(activeChat),
+    transcriptChatLink: isTranscriptChatLinkEntry(),
+    onReaderIntent: noop,
+  });
+  const chat = !mobileInboxOpen && (importedSessionId ?? activeChat);
+  const reading = Boolean(chat);
+  useLayoutEffect(() => {
+    if (activeChat) setMobileInboxOpen(false);
+  }, [activeChat, setMobileInboxOpen]);
+  useLayoutEffect(() => {
+    if (!reading) return;
+    return registerDialogHistory(
+      'station-mobile-reader:fixture',
+      (reason) => {
+        if (reason !== 'back') return;
+        setImportedSessionId(null);
+        setMobileInboxOpen(true);
+        setActiveChat(null);
+      },
+      null,
+      { adoptLiveEntry: true },
+    );
+  }, [reading, setActiveChat, setImportedSessionId, setMobileInboxOpen]);
+
+  const nextChat =
+    chat === 'Chat A' ? 'Chat B' : chat === 'Chat B' ? 'Chat C' : null;
+  if (!chat) {
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          setActiveChat('Chat A');
+          setMobileInboxOpen(false);
+        }}
+      >
+        Open Chat A
+      </button>
+    );
+  }
+  return (
+    <section aria-label="Chat reader">
+      <h2>{chat}</h2>
+      <button
+        type="button"
+        onClick={() => {
+          setActiveChat(null);
+          setImportedSessionId(null);
+          setMobileInboxOpen(true);
+        }}
+      >
+        Close reader
+      </button>
+      {nextChat && (
+        <MarkdownLinkContext.Provider value={linkContext}>
+          <ChatMarkdownAnchor
+            href={`/?surface=chat&${new URLSearchParams({ session: nextChat })}`}
+          >
+            Read {nextChat}
+          </ChatMarkdownAnchor>
+        </MarkdownLinkContext.Provider>
+      )}
+    </section>
+  );
+}
+
+function SectionPush() {
+  const { navigateToSection } = useSectionNavigation(
+    ['workspace', 'layouts'],
+    'workspace',
+    { scrollOnNavigate: false },
+  );
+  return (
+    <>
+      <a href="#workspace">Jump to workspace</a>
+      <button type="button" onClick={() => navigateToSection('layouts')}>
+        Layouts
+      </button>
+    </>
+  );
+}
+
+describe('fragment navigation in the phone chat reader', () => {
+  async function openReader(withSection = false) {
+    await mount(
+      <>
+        <Reader />
+        {withSection && <SectionPush />}
+      </>,
+    );
+    act(() => screen.getByRole('button', { name: 'Open Chat A' }).click());
+    expect(screen.queryByRole('heading', { name: 'Chat A' })).not.toBeNull();
+  }
+
+  async function followTranscriptLink(chat = 'Chat B') {
+    act(() => screen.getByRole('link', { name: `Read ${chat}` }).click());
+    expect(screen.queryByRole('heading', { name: chat })).not.toBeNull();
+  }
+
+  async function addFragment(fragment = 'anything') {
+    act(() => {
+      window.location.hash = fragment;
+    });
+    await flushHistoryTraversals();
+  }
+
+  async function back() {
+    act(() => window.history.back());
+    await flushHistoryTraversals();
+  }
+
+  test.each([true, false])(
+    'keeps the linked chat through a fragment and three Back presses (entry positions: %s)',
+    async (positions) => {
+      const reporting = positions ? reportHistoryPositions() : undefined;
+      try {
+        await openReader();
+        await followTranscriptLink();
+        const linkedUrl = window.location.href;
+        const linkedIndex = navigationStore.getHistoryIndex();
+        const write = vi.spyOn(window.history, 'replaceState');
+
+        await addFragment();
+        expect(window.location.href).toBe(`${linkedUrl}#anything`);
+        // The first write must already carry the route index. A layer stamp
+        // on its own gives the entry state before the store can adopt it.
+        expect(navigationEntryIndex(write.mock.calls[0][0])).toBe(
+          linkedIndex + 1,
+        );
+        expect(write.mock.calls[0][0]).toMatchObject({
+          [DIALOG_HISTORY_KEY]: 'station-mobile-reader:fixture',
+        });
+        expect(
+          screen.queryByRole('heading', { name: 'Chat B' }),
+        ).not.toBeNull();
+        expect(isTranscriptChatLinkEntry()).toBe(true);
+        expect(navigationEntryIndex(window.history.state)).toBe(
+          linkedIndex + 1,
+        );
+        expect(navigationStore.getHistoryIndex()).toBe(linkedIndex + 1);
+
+        await back();
+        expect(window.location.href).toBe(linkedUrl);
+        expect(navigationStore.getHistoryIndex()).toBe(linkedIndex);
+        expect(
+          screen.queryByRole('heading', { name: 'Chat B' }),
+        ).not.toBeNull();
+        await back();
+        expect(
+          screen.queryByRole('heading', { name: 'Chat A' }),
+        ).not.toBeNull();
+        await back();
+        expect(
+          screen.queryByRole('button', { name: 'Open Chat A' }),
+        ).not.toBeNull();
+      } finally {
+        reporting?.stop();
+      }
+    },
+  );
+
+  test('a second transcript link after a fragment keeps both earlier chats in the reader history', async () => {
+    const reporting = reportHistoryPositions();
+    try {
+      await openReader();
+      await followTranscriptLink();
+      await addFragment();
+      await followTranscriptLink('Chat C');
+
+      await back();
+      expect(window.location.hash).toBe('#anything');
+      expect(screen.queryByRole('heading', { name: 'Chat B' })).not.toBeNull();
+      await back();
+      expect(window.location.hash).toBe('');
+      expect(screen.queryByRole('heading', { name: 'Chat B' })).not.toBeNull();
+      await back();
+      expect(screen.queryByRole('heading', { name: 'Chat A' })).not.toBeNull();
+      await back();
+      expect(
+        screen.queryByRole('button', { name: 'Open Chat A' }),
+      ).not.toBeNull();
+    } finally {
+      reporting.stop();
+    }
+  });
+
+  test.each([false, true])(
+    'closing the linked reader keeps one index for the entry (fragment: %s)',
+    async (fragment) => {
+      await openReader();
+      await followTranscriptLink();
+      if (fragment) await addFragment();
+      const index = navigationStore.getHistoryIndex();
+      act(() => screen.getByRole('button', { name: 'Close reader' }).click());
+      await flushHistoryTraversals();
+      expect(
+        screen.queryByRole('button', { name: 'Open Chat A' }),
+      ).not.toBeNull();
+      expect(window.history.state?.[DIALOG_HISTORY_KEY]).toBeUndefined();
+      expect(navigationEntryIndex(window.history.state)).toBe(index);
+      expect(navigationStore.getHistoryIndex()).toBe(index);
+
+      await back();
+      expect(window.location.hash).toBe('');
+      expect(navigationStore.getHistoryIndex()).toBe(index - 1);
+      expect(
+        screen.queryByRole('heading', { name: fragment ? 'Chat B' : 'Chat A' }),
+      ).not.toBeNull();
+    },
+  );
+
+  test.each([false, true])(
+    'Back consults a guard after a section push and reader close (fragment: %s)',
+    async (fragment) => {
+      await openReader(true);
+      await followTranscriptLink();
+      if (fragment) await addFragment();
+      act(() => screen.getByRole('button', { name: 'Layouts' }).click());
+      const section = window.history.state;
+      expect(readerNavigationEntryIndex(section)).toBe(
+        navigationEntryIndex(section),
+      );
+      act(() => screen.getByRole('button', { name: 'Close reader' }).click());
+      await flushHistoryTraversals();
+      const guard = vi.fn();
+      const unregister = navigationStore.registerNavigationGuard(
+        Symbol(),
+        guard,
+      );
+      try {
+        await back();
+        expect(guard).toHaveBeenCalledOnce();
+      } finally {
+        unregister();
+      }
+    },
+  );
+
+  test('Back and Forward keep the reader over a Project Settings fragment and section push', async () => {
+    const projectSettings = '/projects/example/edit';
+    act(() => navigationStore.navigate(projectSettings, { dock: 'open' }));
+    await openReader(true);
+    act(() => screen.getByRole('link', { name: 'Jump to workspace' }).click());
+    await flushHistoryTraversals();
+    const fragmentUrl = window.location.href;
+    expect(window.location.pathname).toBe(projectSettings);
+    expect(window.location.hash).toBe('#workspace');
+    expect(screen.getByRole('heading', { name: 'Chat A' })).toBeTruthy();
+
+    act(() => screen.getByRole('button', { name: 'Layouts' }).click());
+    const sectionUrl = window.location.href;
+    expect(new URL(sectionUrl).searchParams.get('section')).toBe('layouts');
+    await back();
+    expect(window.location.href).toBe(fragmentUrl);
+    expect(screen.getByRole('heading', { name: 'Chat A' })).toBeTruthy();
+
+    act(() => window.history.forward());
+    await flushHistoryTraversals();
+    expect(screen.getByRole('heading', { name: 'Chat A' })).toBeTruthy();
+    expect(window.location.href).toBe(sectionUrl);
+  });
+
+  test.each([
+    { positions: true, lastChat: 'Chat B' },
+    { positions: false, lastChat: 'Chat A' },
+  ])(
+    'Back, Forward, Back after a fragment close ends on $lastChat (entry positions: $positions)',
+    async ({ positions, lastChat }) => {
+      const reporting = positions ? reportHistoryPositions() : undefined;
+      try {
+        await openReader();
+        const sourceUrl = window.location.href;
+        await followTranscriptLink();
+        const linkedUrl = window.location.href;
+        await addFragment();
+        act(() => screen.getByRole('button', { name: 'Close reader' }).click());
+        await flushHistoryTraversals();
+        const closedUrl = window.location.href;
+
+        await back();
+        expect(window.location.href).toBe(linkedUrl);
+        expect(
+          screen.queryByRole('heading', { name: 'Chat B' }),
+        ).not.toBeNull();
+        act(() => window.history.forward());
+        await flushHistoryTraversals();
+        expect(window.location.href).toBe(closedUrl);
+        expect(
+          screen.queryByRole('button', { name: 'Open Chat A' }),
+        ).not.toBeNull();
+        await back();
+        expect(window.location.href).toBe(positions ? linkedUrl : sourceUrl);
+        expect(screen.getByRole('heading', { name: lastChat })).toBeTruthy();
+      } finally {
+        reporting?.stop();
+      }
+    },
+  );
+
+  test('a new linked fragment after Back removes discarded forward destinations', async () => {
+    const reporting = reportHistoryPositions();
+    try {
+      await openReader();
+      await followTranscriptLink();
+      await addFragment('first');
+      await addFragment('second');
+      await back();
+      await back();
+      expect(navigationStore.adjacentLocation(1)).not.toBeNull();
+
+      await addFragment('replacement');
+      expect(window.navigation?.canGoForward).toBe(false);
+      expect(navigationStore.adjacentLocation(1)).toBeNull();
+    } finally {
+      reporting.stop();
+    }
+  });
+
+  test.each([false, true])(
+    'a dialog over a linked reader keeps its own fragment (query rewritten: %s)',
+    async (rewrite) => {
+      await openReader();
+      await followTranscriptLink();
+      const index = navigationStore.getHistoryIndex();
+      const closeDialog = vi.fn();
+      const release = registerDialogHistory('reader-settings', closeDialog);
+      try {
+        if (rewrite)
+          act(() => navigationStore.updateParams({ fontSize: '18' }));
+        await addFragment();
+        expect(closeDialog).not.toHaveBeenCalled();
+        expect(isTranscriptChatLinkEntry()).toBe(false);
+        expect(navigationStore.getHistoryIndex()).toBe(index);
+        expect(screen.queryByRole('heading', { name: 'Chat B' })).toBeNull();
+        await back();
+        expect(closeDialog).not.toHaveBeenCalled();
+        expect(isTranscriptChatLinkEntry()).toBe(true);
+      } finally {
+        release();
+        await flushHistoryTraversals();
+      }
+    },
+  );
+
+  test('an ordinary reader keeps its fragment without adopting a navigation entry', async () => {
+    await openReader();
+    const index = navigationStore.getHistoryIndex();
+    await addFragment();
+    expect(screen.queryByRole('heading', { name: 'Chat A' })).not.toBeNull();
+    expect(window.location.hash).toBe('#anything');
+    expect(entryState(window.history.state)).toBeNull();
+    expect(navigationStore.getHistoryIndex()).toBe(index);
+
+    await back();
+    expect(window.location.hash).toBe('');
+    expect(screen.queryByRole('heading', { name: 'Chat A' })).not.toBeNull();
+    await back();
+    expect(
+      screen.queryByRole('button', { name: 'Open Chat A' }),
+    ).not.toBeNull();
+  });
+
+  test('a rejected linked fragment write leaves the navigation index at the linked chat', async () => {
+    await openReader();
+    await followTranscriptLink();
+    const index = navigationStore.getHistoryIndex();
+    const write = vi
+      .spyOn(window.history, 'replaceState')
+      .mockImplementationOnce(() => {
+        throw new DOMException('History write rejected', 'SecurityError');
+      });
+    await addFragment();
+    expect(write).toHaveBeenCalled();
+    expect(navigationEntryIndex(write.mock.calls[0][0])).toBe(index + 1);
+    expect(window.location.hash).toBe('#anything');
+    expect(navigationStore.getHistoryIndex()).toBe(index);
   });
 });

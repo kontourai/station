@@ -23,6 +23,7 @@ import {
   AUTOMATION_EXECUTION_LIMITS,
   AUTOMATION_SCHEMA_VERSION,
   type AutomationEvent,
+  type AutomationEventType,
   type AutomationRefusalReason,
   type AutomationSourceKind,
 } from '@kontourai/station-contracts/automation';
@@ -68,6 +69,32 @@ export type WorkflowRunNormalizationContext = Readonly<{
   maxEventAgeMs?: number;
 }>;
 
+/** Stamp an allow-listed Telltale observation with Station's source and clocks. */
+export function githubAutomationEvent(
+  type: AutomationEventType,
+  observation: {
+    semanticKey: string;
+    fields: Readonly<Record<string, string>>;
+  },
+  context: {
+    source: { id: string; kind: AutomationSourceKind };
+    receivedAt: number;
+    occurredAt: number;
+  },
+): AutomationEvent {
+  return {
+    schemaVersion: AUTOMATION_SCHEMA_VERSION,
+    eventId: randomUUID(),
+    sourceId: context.source.id,
+    sourceKind: context.source.kind,
+    type,
+    semanticKey: observation.semanticKey,
+    occurredAt: new Date(context.occurredAt).toISOString(),
+    receivedAt: new Date(context.receivedAt).toISOString(),
+    fields: { ...observation.fields },
+  };
+}
+
 /**
  * A Telltale workflow-run observation as Station's Automation event: the
  * same allow-listed fields and semantic key, stamped with the source it
@@ -81,17 +108,10 @@ export function workflowRunNormalization(
   return {
     kind: 'event',
     updatedAtMs: observation.updatedAtMs,
-    event: {
-      schemaVersion: AUTOMATION_SCHEMA_VERSION,
-      eventId: randomUUID(),
-      sourceId: context.source.id,
-      sourceKind: context.source.kind,
-      type: WORKFLOW_RUN_COMPLETED,
-      semanticKey: observation.semanticKey,
-      occurredAt: new Date(observation.updatedAtMs).toISOString(),
-      receivedAt: new Date(context.receivedAt).toISOString(),
-      fields: { ...observation.fields },
-    },
+    event: githubAutomationEvent(WORKFLOW_RUN_COMPLETED, observation, {
+      ...context,
+      occurredAt: observation.updatedAtMs,
+    }),
   };
 }
 

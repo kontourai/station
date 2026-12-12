@@ -1,0 +1,19 @@
+{
+  "revision": "a7ea6c02fb309e6b9495e6ec975dd56b58360be4",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Checked the new standing-agents subpath resolves to its domain contract and is additive to the existing package exports.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the new standing-agents subpath resolves to its domain contract and is additive to the existing package exports.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the new standing-agents subpath resolves to its domain contract and is additive to the existing package exports.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked the new standing-agents subpath resolves to its domain contract and is additive to the existing package exports.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/README.md","note":"Checked the new standing-agents subpath resolves to its domain contract and is additive to the existing package exports.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the Standing Agents preview adds a separate settings entry and a usage section. The existing feature-preview and agent efficiency guidance still applies to each feature described.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the Standing Agents preview adds a separate settings entry and a usage section. The existing feature-preview and agent efficiency guidance still applies to each feature described.","inputs":["docs/user/settings.md"]}
+  ]
+}

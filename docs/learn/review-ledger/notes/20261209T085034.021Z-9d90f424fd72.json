@@ -1,0 +1,15 @@
+{
+  "revision": "9733d2ac865e8b618baf484a3c93a08f38b44ae3",
+
+  "notes": [
+    {"path":"docs/guides/web-push-notifications.md","note":"#6048 slice 6: removed the renderPairingEndpointSuggestions prop pass-through only; panel navigation and focus behaviour unchanged.","inputs":["packages/connect/src/react/ConnectionManagerModalContent.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"#6048 slice 6: removed the renderPairingEndpointSuggestions prop pass-through only; panel navigation and focus behaviour unchanged.","inputs":["packages/connect/src/react/ConnectionManagerModalContent.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"#6048 slice 6: removed the renderPairingEndpointSuggestions prop pass-through only; panel navigation and focus behaviour unchanged.","inputs":["packages/connect/src/react/ConnectionManagerModalContent.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"#6048 slice 6: removed the renderPairingEndpointSuggestions prop pass-through only; panel navigation and focus behaviour unchanged.","inputs":["packages/connect/src/react/ConnectionManagerModalContent.tsx"]},
+
+    {"path":"packages/connect/README.md","note":"#6048 slice 6: removed the renderPairingEndpointSuggestions prop pass-through only; panel navigation and focus behaviour unchanged.","inputs":["packages/connect/src/react/ConnectionManagerModalContent.tsx"]}
+  ]
+}

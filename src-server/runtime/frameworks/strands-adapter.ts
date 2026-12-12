@@ -742,6 +742,7 @@ export class StrandsFramework {
       | 'toolNameReverseMapping'
       | 'logger'
       | 'serverPort'
+      | 'runtimeOwnedStation'
     >,
   ): Promise<ITool[]> {
     const loaded = await loadStrandsTools({

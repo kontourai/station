@@ -1,0 +1,7 @@
+{
+  "revision": "02b8948f572484551aa2c0fe719dbffeb073250c",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"endpoint-check paragraph: 5-second deadline is now an overall deadline in createStationEndpointProbe; the 400 list names loopback and unspecified hosts per isLoopbackOrUnspecifiedHost, which the route calls. Other claims citing the panel are unchanged.","inputs":["docs/reference/api.md"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "6f5e10c487959c222c1cc067f0ca5f241462d15e",
+
+  "notes": [
+    {"path":"docs/guides/feature-previews.md","note":"settings.md change is the autopilot-mode row wording (adds the composer control); preview lifecycle and registry claims unchanged.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]}
+  ]
+}

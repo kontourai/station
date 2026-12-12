@@ -41,5 +41,5 @@
 
 .resize-edge:not(:has(> *)):hover::after,
 .resize-edge:not(:has(> *)):focus-visible::after {
-  background: var(--k-action);
+  background: var(--st-accent);
 }

@@ -84,7 +84,7 @@ Pane (work surface — target state; most are routes today and stay routable):
 | surface | note |
 | --- | --- |
 | Home | descriptor already exists (`workspace-home-pane.ts`); placement is epic slice M2 |
-| Chat | already a pane; the dock and the fullscreen layout are placements |
+| Chat | shared pane in the dock, the fullscreen layout and the Chat workspace preview’s `/chats` route |
 | Activity (retired) | Session links now open Chat; the inbox and Home own work lists |
 | Console Board | already a Console Kit view behind D8; first extraction candidate |
 | Agents | list+detail work surface |
@@ -93,7 +93,7 @@ Pane (work surface — target state; most are routes today and stay routable):
 | Review queue | work surface |
 | Notifications | work surface (the bell is shell chrome; the page is a pane) |
 | Automations (formerly Schedule) | work surface |
-| Guidance (skills/commands) | work surface |
+| Skills | work surface |
 | Coding / evidence / previews / task room / spatial board | panes today |
 
 Shell (fixed machinery):

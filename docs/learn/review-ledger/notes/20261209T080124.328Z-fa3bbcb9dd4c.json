@@ -1,0 +1,9 @@
+{
+  "revision": "c8ba55f9ee6e053a5a1980b0464ae433dbba9d39",
+
+  "notes": [
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"addToolSchema gains optional mcpLoading enum; api.md documents it; agent-smoke-confidence's cited claims are about other schemas and still hold.","inputs":["src-server/routes/schemas/schema-definitions/runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"addToolSchema gains optional mcpLoading enum; api.md documents it; agent-smoke-confidence's cited claims are about other schemas and still hold.","inputs":["src-server/routes/schemas/schema-definitions/runtime.ts"]}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "revision": "cf81112141b4d25734c3ad73825f660816f49866",
+
+  "notes": [
+    {"path":"docs/learn/media/connections-models.png","note":"Historical Models page capture. AgentConnectionView gained a line pointing to the preview when a saved program is missing and the preview is off; the capture shows the model page from its recorded revision and not that state.","inputs":["docs/learn/media/connections-models.png","src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Historical Models and Engines navigation recording. The engine page change is a hint line for a missing saved program with the preview off, a state the recording does not show; the navigation it illustrates is unchanged.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/views/AgentConnectionView.tsx"]}
+  ]
+}

@@ -221,7 +221,7 @@ test('shows display notes, discloses a lost read and recovers without counting n
   fetcher.mockRejectedValue(new Error('offline'));
   await act(() => client.refetchQueries({ queryKey: ['conversation-inbox'] }));
   expect(
-    await screen.findByText('Couldn’t load inbox entries.', undefined, {
+    await screen.findByText("Couldn't load inbox entries.", undefined, {
       timeout: 3_000,
     }),
   ).toBeTruthy();
@@ -342,7 +342,7 @@ test('a failed refresh makes a previously available count unavailable, never zer
   await screen.findByText('1 pending');
   failed = true;
   await act(() => client.refetchQueries({ queryKey: ['conversation-inbox'] }));
-  await screen.findByText('Couldn’t load inbox entries.', undefined, {
+  await screen.findByText("Couldn't load inbox entries.", undefined, {
     timeout: 3_000,
   });
   expect(screen.queryByText(/0 pending/)).toBeNull();
@@ -369,7 +369,7 @@ test('one missed read keeps the pending rows instead of flickering to unavailabl
   failures = 1;
   const seen: string[] = [];
   const observer = new MutationObserver(() => {
-    if (screen.queryByText('Couldn’t load inbox entries.')) seen.push('lost');
+    if (screen.queryByText("Couldn't load inbox entries.")) seen.push('lost');
     if (!screen.queryByText('1 pending')) seen.push('gone');
   });
   observer.observe(document.body, { subtree: true, childList: true });
@@ -397,7 +397,7 @@ test('an authority refusal is final and is not retried', async () => {
   refused = true;
   const before = fetcher.mock.calls.length;
   await act(() => client.refetchQueries({ queryKey: ['conversation-inbox'] }));
-  await screen.findByText('Couldn’t load inbox entries.');
+  await screen.findByText("Couldn't load inbox entries.");
   await new Promise((resolve) => setTimeout(resolve, 1_000));
   expect(fetcher.mock.calls.length).toBe(before + 1);
 });

@@ -1,0 +1,9 @@
+{
+  "revision": "42ca8e687deeb1067aae0ca4d8a0dde495a68515",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the Task-first Home fixture examples against the current helper. The helper still admits only the listed request methods and now supplies the exact Worktree settlement read needed by the conversation view.","inputs":["tests/helpers/task-first-home.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the Task-first Home fixture examples against the current helper. The helper still admits only the listed request methods and now supplies the exact Worktree settlement read needed by the conversation view.","inputs":["tests/helpers/task-first-home.ts"]}
+  ]
+}

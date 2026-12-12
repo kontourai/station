@@ -78,6 +78,37 @@ describe('HTML reply sandbox bridge', () => {
       ),
     ).toContain("frame-ancestors 'none'");
   });
+  test('relays only the current opaque frame’s bounded highlight hint', () => {
+    const p = proxy();
+    const hint = { type: 'html-reply-highlight-choice', choiceId: 'layout-a' };
+    p.dispatch({ type: 'html-reply-load', html: '<p>Layout</p>' });
+    p.parent.postMessage.mockClear();
+    p.dispatch(hint, 'null', p.child.contentWindow);
+    expect(p.parent.postMessage).not.toHaveBeenCalled();
+    p.dispatch({
+      type: 'html-reply-load',
+      html: '<p>Layout</p>',
+      choiceHints: true,
+    });
+    p.dispatch(hint, 'https://station.example', p.child.contentWindow);
+    p.dispatch(hint, 'null', { postMessage: vi.fn() });
+    p.dispatch(
+      { ...hint, choiceId: 'x'.repeat(49) },
+      'null',
+      p.child.contentWindow,
+    );
+    p.dispatch(
+      { type: 'html-reply-choose', choiceId: 'layout-a' },
+      'null',
+      p.child.contentWindow,
+    );
+    expect(p.parent.postMessage).not.toHaveBeenCalled();
+    p.dispatch({ ...hint, text: 'Discarded' }, 'null', p.child.contentWindow);
+    expect(p.parent.postMessage).toHaveBeenCalledExactlyOnceWith(
+      hint,
+      'https://station.example',
+    );
+  });
   test('authenticates the host and puts restrictive CSP before authored HTML', () => {
     const p = proxy();
     p.dispatch(

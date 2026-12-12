@@ -1,0 +1,9 @@
+{
+  "revision": "9733d2ac865e8b618baf484a3c93a08f38b44ae3",
+
+  "notes": [
+    {"path":"docs/design/outside-agent-mcp-r3-evidence.md","note":"#6048 slice 6: added resolveOwned tests (shared listener excluded; undefined when all shared). Existing admission and parser tests unchanged.","inputs":["src-server/services/tailscale/__tests__/public-ingress-origin.test.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"#6048 slice 6: added resolveOwned tests (shared listener excluded; undefined when all shared). Existing admission and parser tests unchanged.","inputs":["src-server/services/tailscale/__tests__/public-ingress-origin.test.ts"]}
+  ]
+}

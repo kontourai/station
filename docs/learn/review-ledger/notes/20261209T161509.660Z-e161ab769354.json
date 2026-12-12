@@ -1,0 +1,7 @@
+{
+  "revision": "da010b87a262ef3b9be326aacfb573a3f0a89709",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"#5462: identity inventory names adding a plugin pane or layout to your apps as projected","inputs":["docs/reference/api.md","src-server/routes/plugins/plugin-identity-enumeration.ts"]}
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "revision": "0c8a24945695337ab5c8efa2d7a2efab038f5189",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked Task dispatch through the HTTP boundary and worktree provisioner. The route returns the typed refusal with separate details and the Project module still owns preparation.","inputs":["docs/architecture/module-map.md","src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the Task dispatch route change and its shared worktree preparation logic. Ordinary chat preparation retains its existing message and chat composer control ownership is unchanged.","inputs":["docs/design/chat-composer.md","src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked the merged worktree readiness and shared deadline helper. Branch-only discard and branch restoration retain their ownership checks. A timed-out repository open can still release a late result.","inputs":["docs/design/isolated-agent-runs.md","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the linked API reference. The added Task dispatch details and worktree settlement choices do not change terminal binding, transport or access.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the linked worktree settlement and Task dispatch API examples. Typed worktree refusals are conflicts and the changed-file payload is separate from the sentence.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked Project Tasks Details and the unselected row toast. The same Task checkout validation still decides whether a dispatch starts, with bounded changed filenames available in Details.","inputs":["docs/guides/starter-work.md","src-ui/src/__tests__/ProjectTasksSection.test.tsx","src-ui/src/views/project-page/ProjectTasksSection.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the leave-folder and clear-record requests, distinct server refusals, branch evidence and Task dispatch 409 response. The dirty Project refusal includes the bounded changed-file list.","inputs":["docs/reference/api.md","src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the recorded worktree metadata and branch-only settlement fields. Task refusal details stay on the Task route, while discard uses the additive workspace-isolation contract.","inputs":["docs/reference/contracts.md","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked Task dispatch through the SDK error envelope and the additive worktree settlement options. Existing project inventory and preview-specific size results are separate.","inputs":["docs/reference/sdk.md","src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/task-basis-mcp-app.md","note":"Checked the Task route egress change against the Basis app flow. The 409 is limited to typed worktree dispatch refusals and does not change the Task Basis read or write routes.","inputs":["docs/reference/task-basis-mcp-app.md","src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked discard and clear-record choices, Task Details changed-file presentation, and kept-worktree sizing. The guide describes which paths may be left alone and which worktree facts the app displays.","inputs":["docs/user/getting-started.md","src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked the public worktree-settlement import and SDK Task dispatch error behavior. The additive settlement request flags and typed Task refusal details require no new SDK import path.","inputs":["packages/sdk/README.md","src-server/routes/orchestration/tasks.ts"]}
+  ]
+}

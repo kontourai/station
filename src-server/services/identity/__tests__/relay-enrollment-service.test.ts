@@ -481,9 +481,12 @@ describe('RelayEnrollmentService startup recovery', () => {
       deviceName: 'Existing unrelated Device',
       requesterPosition: 'unproven',
     });
-    pairing.confirmRequest(existingRequest.requestId, {
-      kind: 'presented-credential',
-    });
+    pairing.confirmRequest(
+      existingRequest.requestId,
+      { kind: 'presented-credential' },
+      undefined,
+      { matchNumber: existingRequest.matchNumber, mayDeny: true },
+    );
     const existingDevice = pairing.exchange({
       offerId: existingOffer.offerId,
       proof: existingOffer.challenge,

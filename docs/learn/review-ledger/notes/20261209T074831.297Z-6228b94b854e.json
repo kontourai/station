@@ -1,0 +1,9 @@
+{
+  "revision": "0f728529cfdf38bb6e740355fa2ebeedddfa37c3",
+
+  "notes": [
+    {"path":"docs/guides/feature-previews.md","note":"Only the desktop-nearby preview description changed (Windows or macOS desktop app); id, label, default-off binding and admission route are unchanged. Checked citing pages: feature-previews.md and settings.md remain accurate.","inputs":["src-server/routes/system/feature-previews.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Only the desktop-nearby preview description changed (Windows or macOS desktop app); id, label, default-off binding and admission route are unchanged. Checked citing pages: feature-previews.md and settings.md remain accurate.","inputs":["src-server/routes/system/feature-previews.ts"]}
+  ]
+}

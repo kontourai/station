@@ -668,7 +668,10 @@ test('a mixed tool run and pending permission stay available', async ({
       payload: { toolName: 'shell_exec' },
     },
   });
-  const approval = page.getByRole('button', { name: /^Needs approval/ });
+  const approval = page.getByRole('button', {
+    name: 'Needs you — show the request',
+    exact: true,
+  });
   await expect(approval).toBeVisible();
   await approval.click();
   await expect(

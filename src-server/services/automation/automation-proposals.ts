@@ -24,11 +24,11 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {
   AUTOMATION_ACTION_KINDS,
+  AUTOMATION_EVENT_TYPES,
   AUTOMATION_EXECUTION_LIMITS,
   AUTOMATION_PROPOSAL_LIMITS,
   AUTOMATION_PROPOSAL_UNTRUSTED_COPY,
   type AutomationConfiguration,
-  type AutomationMatcher,
   type AutomationProposal,
   type AutomationProposalDescription,
   type AutomationProposalRefusalCode,
@@ -104,7 +104,7 @@ const sourceBodySchema = z
 
 const matcherSchema = z
   .object({
-    type: z.string(),
+    type: z.enum(AUTOMATION_EVENT_TYPES),
     where: z.record(z.string(), z.union([z.string(), z.array(z.string())])),
   })
   .strict();
@@ -509,7 +509,7 @@ export async function planRuleProposal(
     name: input.name,
     ...(sourceId !== undefined ? { sourceId } : {}),
     ...(sourceProposalId !== undefined ? { sourceProposalId } : {}),
-    match: input.match as AutomationMatcher,
+    match: input.match,
     ...(input.episode
       ? { episode: input.episode as AutomationRuleProposalInput['episode'] }
       : {}),

@@ -5,6 +5,11 @@
  * `ComposerActionsMenu` renders it when its host passes an action, and nothing
  * while the preview is off.
  */
+export const sideChatMenuCopy = {
+  label: 'Open a side chat',
+  hint: 'Re-reads this chat',
+};
+
 export type SideChatMenuAction = {
   onSelect: () => void;
   /** Why it cannot run now; shown under the label in place of the hint. */
@@ -27,10 +32,9 @@ export function SideChatMenuRow({
       disabled={Boolean(action.disabledReason)}
       onClick={run(action.onSelect)}
     >
-      Open a side chat
+      {sideChatMenuCopy.label}
       <span className="composer-actions-menu__item-hint">
-        {/* The cost: a side chat's first message re-reads this chat. */}
-        {action.disabledReason ?? 'Re-reads this chat'}
+        {action.disabledReason ?? sideChatMenuCopy.hint}
       </span>
     </button>
   );

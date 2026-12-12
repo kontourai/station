@@ -134,7 +134,21 @@
 
     "src-ui/src/platform/native/DesktopWindowShortcuts.tsx",
 
-    "src-ui/src/components/CommandPalette.tsx"
+    "src-ui/src/components/CommandPalette.tsx",
+
+    "src-ui/src/lib/trayNavigation.ts",
+
+    "src-ui/src/views/station/StationOverview.tsx",
+
+    "packages/cli/src/commands/service-menu.ts",
+
+    "src-ui/src/components/LocalManagementLaunch.tsx",
+
+    "src-ui/src/components/LocalUiSessionGate.tsx",
+
+    "src-ui/src/lib/local-management-destination.ts",
+
+    "packages/cli/src/commands/service-updates.ts"
   ],
 
   "checks": [

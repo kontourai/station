@@ -158,7 +158,7 @@ test('global search opens a historical message from the header and restores its 
     await page.goto('/');
     await page
       .getByRole('banner')
-      .getByRole('button', { name: /Search or jump to/ })
+      .getByRole('button', { name: /Search or run a command/ })
       .click();
     const search = page.getByRole('dialog', {
       name: 'Search this Station',
@@ -166,7 +166,21 @@ test('global search opens a historical message from the header and restores its 
     });
     const input = search.getByRole('combobox', { name: 'Search', exact: true });
     await expect(input).toBeFocused();
-    await input.fill(needle);
+    const [results] = await Promise.all([
+      page.waitForResponse(
+        (response) => {
+          const request = response.request();
+          return (
+            request.method() === 'POST' &&
+            new URL(response.url()).pathname === '/api/search' &&
+            request.postDataJSON()?.query === needle
+          );
+        },
+        { timeout: 30_000 },
+      ),
+      input.fill(needle),
+    ]);
+    expect(results.ok()).toBe(true);
     const historical = search
       .getByRole('listbox')
       .getByRole('option', { name: /Read matched message/ })

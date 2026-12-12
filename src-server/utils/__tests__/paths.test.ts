@@ -64,6 +64,24 @@ describe('expandTilde', () => {
     expect(expandTilde('dev/github')).toBe('dev/github');
   });
 
+  // A Windows home path may use a backslash, which is an ordinary file name
+  // character elsewhere.
+  test.skipIf(process.platform !== 'win32')(
+    'expands ~\\sub to <home>\\sub on Windows',
+    () => {
+      expect(expandTilde('~\\bin\\claude.exe')).toBe(
+        join(homedir(), 'bin\\claude.exe'),
+      );
+    },
+  );
+
+  test.skipIf(process.platform === 'win32')(
+    'does not read ~\\sub as a home path off Windows',
+    () => {
+      expect(expandTilde('~\\bin\\claude')).toBe('~\\bin\\claude');
+    },
+  );
+
   test('does NOT expand a ~ that is not the leading segment', () => {
     // The corrupt shape the old bug produced (cwd + a literal ~ segment).
     expect(expandTilde('/foo/~/bar')).toBe('/foo/~/bar');

@@ -1,0 +1,7 @@
+{
+  "revision": "a26c4b3c6ba151f5b084babfb2728a0184bb43b1",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the macOS denial wording against the probe mapping and the MACOS_LOCAL_NETWORK_REMEDY copy shown by ConnectionManagerDiscoverPanel.","inputs":["docs/user/settings.md"]}
+  ]
+}

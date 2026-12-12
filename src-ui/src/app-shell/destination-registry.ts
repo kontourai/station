@@ -1,4 +1,9 @@
 import type { NavigationView } from '../types';
+import {
+  STATION_FLEET_LABEL,
+  STATION_FLEET_PATH,
+  STATION_FLEET_PREVIEW,
+} from '../views/station/station-sections';
 
 type ManagementDestinationId =
   | 'agents'
@@ -21,6 +26,7 @@ export const CUSTOMIZE_NAV_GROUP_ORDER = [
 export type CustomizeNavGroupId = (typeof CUSTOMIZE_NAV_GROUP_ORDER)[number];
 
 export type DestinationIconId =
+  | 'chats'
   | 'agents'
   | 'appearance'
   | 'customize'
@@ -392,6 +398,16 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
     view: { type: 'home' },
   },
   {
+    id: 'chats',
+    route: '/chats',
+    label: () => 'Chats',
+    icon: 'chats',
+    previewFlag: 'chat-workspace',
+    sidebar: { order: 10 },
+    managementViewTypes: ['chats'],
+    view: { type: 'chats' },
+  },
+  {
     id: 'agents',
     route: '/agents',
     label: () => 'Agents',
@@ -404,46 +420,16 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
     view: { type: 'agents' },
   },
   {
-    id: 'guidance',
-    route: '/guidance',
-    // #2144 slice 4: the surface is called Skills. The id, the route and the
-    // `guidance` view member are unchanged — this is the LABEL a reader sees,
-    // and the retired word survives as a keyword so ⌘K still answers it.
+    id: 'skills',
+    aliases: ['guidance', 'guidance-skills', 'guidance-commands'],
+    route: '/skills',
     label: () => 'Skills',
-    keywords: ['guidance', 'skills', 'commands', 'playbooks', 'prompts'],
+    keywords: ['guidance', 'commands', 'playbooks', 'prompts'],
     icon: 'guidance',
-    // Straight to the tab the page would add, so opening Skills is one
-    // history entry and Back leaves it.
-    customizeNav: {
-      group: 'your-agents',
-      order: 20,
-      route: '/guidance?tab=skills',
-    },
+    customizeNav: { group: 'your-agents', order: 20 },
     managementGroup: 'guidance',
     managementViewTypes: ['guidance'],
-  },
-  {
-    id: 'guidance-commands',
-    route: '/guidance',
-    label: () => 'Commands',
-    // The retired words stay as KEYWORDS, not as the label: someone who
-    // learned "playbooks" must still find the surface that replaced it, while
-    // reading the one noun that survives.
-    keywords: ['commands', 'slash', 'playbooks', 'prompts', 'guidance'],
-    hiddenFromNav: true,
-    palette: { order: 20, params: { tab: 'commands' } },
-  },
-  {
-    id: 'guidance-skills',
-    route: '/guidance',
-    label: () => 'Skills',
-    keywords: ['skills', 'guidance'],
-    hiddenFromNav: true,
-    palette: {
-      order: 30,
-      params: { tab: 'skills' },
-      goTo: { order: 70, kind: 'Customize' },
-    },
+    palette: { order: 30, goTo: { order: 70, kind: 'Customize' } },
   },
   {
     // Connections is no longer a destination: its parts are the items below,
@@ -543,6 +529,16 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
     view: { type: 'station', section: 'overview' },
   },
   {
+    id: 'station-fleet',
+    route: STATION_FLEET_PATH,
+    label: () => STATION_FLEET_LABEL,
+    keywords: ['fleet', 'station', 'execution hosts'],
+    previewFlag: STATION_FLEET_PREVIEW,
+    hiddenFromNav: true,
+    palette: { order: 57 },
+    view: { type: 'station', section: 'fleet' },
+  },
+  {
     id: 'plugins',
     // The published id of the Registry, which Apps › Discover replaced.
     aliases: ['registry'],
@@ -583,6 +579,18 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
             label: `${attentionCount} need attention`,
           }
         : null,
+  },
+  {
+    id: 'standing-agents',
+    route: '/standing-agents',
+    label: () => 'Standing Agents',
+    icon: 'agents',
+    keywords: ['standing agents', 'routines', 'persistent chat'],
+    previewFlag: 'standing-agents',
+    sidebar: { order: 65 },
+    palette: { order: 68 },
+    managementViewTypes: ['standing-agents'],
+    view: { type: 'standing-agents' },
   },
   {
     id: 'schedule',

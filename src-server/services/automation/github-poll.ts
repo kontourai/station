@@ -22,12 +22,29 @@
 
 import {
   AUTOMATION_EXECUTION_LIMITS,
+  type AutomationEvent,
+  type AutomationEventType,
   type AutomationPollOutcome,
+  type AutomationPollRecord,
+  type AutomationPollStream,
+  type AutomationRefusalReason,
   type AutomationRule,
   type AutomationSource,
+  GITHUB_NEW_ITEM_EVENTS,
+  type GitHubNewItemEventType,
+  type GitHubNewItemResource,
   type GitHubPollAutomationSource,
+  isGitHubNewItemEventType,
 } from '@kontourai/station-contracts/automation';
-import { githubPollStep } from '@kontourai/telltale';
+import {
+  type GitHubCreatedPollCursor,
+  type GitHubItemListing,
+  githubCreatedCursorAfter,
+  githubCreatedPollStep,
+  githubPollStep,
+  listGitHubIssues,
+  listGitHubPullRequests,
+} from '@kontourai/telltale';
 import { errorMessage } from '../../utils/error-message.js';
 import type { Logger } from '../../utils/logger.js';
 import type {
@@ -37,18 +54,22 @@ import type {
 import {
   type GitHubWorkflowRunListing,
   listGitHubWorkflowRuns,
+  withGitHubCredential,
 } from '../scheduling/external-monitor.js';
 import type { IntegrationSecretResolver } from '../secrets/secret-binding-administration.js';
+import { sourceGrantsRuleAction } from './automation-config-validation.js';
 import {
   recordAutomationEvent,
   recordAutomationRefusal,
 } from './automation-intake.js';
 import type {
   AutomationLedger,
+  CreatedPollOutcome,
   SharedAutomationLedger,
 } from './automation-ledger.js';
 import type { AutomationStore } from './automation-store.js';
 import {
+  githubAutomationEvent,
   WORKFLOW_RUN_COMPLETED,
   workflowRunNormalization,
 } from './github-workflow-run.js';
@@ -61,6 +82,113 @@ const GITHUB_POLL_RUNS_PER_PAGE = 20;
 /** Above this many pinned workflow files, one repository-wide listing is cheaper. */
 const MAX_POLLED_WORKFLOW_FILES = 4;
 const WORKFLOW_PATH = /^\.github\/workflows\/([A-Za-z0-9_.-]{1,100}\.ya?ml)$/;
+
+const ITEM_LISTERS: Readonly<
+  Record<
+    GitHubNewItemResource,
+    (
+      input: Parameters<typeof listGitHubIssues>[0],
+    ) => Promise<GitHubItemListing>
+  >
+> = { issue: listGitHubIssues, pull_request: listGitHubPullRequests };
+
+/** One stream per new item type, from the contract's table. */
+const CREATED_STREAMS = (
+  Object.keys(GITHUB_NEW_ITEM_EVENTS) as GitHubNewItemEventType[]
+).map((type) => {
+  const { resource } = GITHUB_NEW_ITEM_EVENTS[type];
+  return { type, resource, list: ITEM_LISTERS[resource] };
+});
+type CreatedStream = (typeof CREATED_STREAMS)[number];
+
+const ANONYMOUS_ITEM_POLL_INTERVAL_MS = 15 * 60_000;
+
+/**
+ * How long a stream waits after its last look, from the source's current
+ * settings: its interval, and at least 15 minutes for a new item stream
+ * without a credential. A changed interval applies at once.
+ */
+function pollStreamSpacingMs(
+  source: GitHubPollAutomationSource,
+  stream: AutomationPollStream,
+): number {
+  const interval =
+    source.pollIntervalMs ?? AUTOMATION_EXECUTION_LIMITS.defaultPollIntervalMs;
+  return stream === 'workflow_run' || source.credentialSecretBinding
+    ? interval
+    : Math.max(interval, ANONYMOUS_ITEM_POLL_INTERVAL_MS);
+}
+
+/**
+ * The poll records with each stream's next look, worked out from the
+ * current configuration as the poller decides it. A stopped stream, or a
+ * source no longer configured, has none.
+ */
+export function withNextPollTimes(
+  polls: readonly AutomationPollRecord[],
+  sources: readonly AutomationSource[],
+): AutomationPollRecord[] {
+  return polls.map((poll) => {
+    const source = sources.find(
+      (entry): entry is GitHubPollAutomationSource =>
+        entry.id === poll.sourceId && entry.kind === 'github-poll',
+    );
+    if (!source || !poll.streams) return poll;
+    return {
+      ...poll,
+      streams: poll.streams.map((stream) =>
+        stream.reason === 'invalid_cursor' ||
+        stream.reason === 'repository_changed'
+          ? stream
+          : {
+              ...stream,
+              nextDueAt: new Date(
+                Date.parse(stream.lastPolledAt) +
+                  pollStreamSpacingMs(source, stream.stream),
+              ).toISOString(),
+            },
+      ),
+    };
+  });
+}
+
+/**
+ * How far an item's `created_at` may be ahead of Station's clock and still
+ * wait for it (`not_yet`). Beyond this the item is refused and the stream
+ * moves on, so a wildly wrong date cannot stop the stream.
+ */
+export const FUTURE_ITEM_SKEW_MS = 10 * 60_000;
+
+export function githubNewItemsPreviewEnabled(
+  preview: FeaturePreviewSelector | undefined,
+): boolean {
+  return (
+    preview?.select({ enabled: () => true, disabled: () => false }) === true
+  );
+}
+
+export const GITHUB_NEW_ITEMS_PREVIEW_REFUSAL = {
+  success: false,
+  error:
+    'Enable GitHub new issue and pull request triggers in Settings → Advanced → Feature previews.',
+  code: 'feature_preview_disabled',
+  previewId: 'github-automation-new-items',
+  settingsPath: '/settings?view=feature-previews&highlight=feature-previews',
+} as const;
+
+export class GitHubNewItemsPreviewDisabled extends Error {
+  constructor() {
+    super(GITHUB_NEW_ITEMS_PREVIEW_REFUSAL.error);
+  }
+}
+
+export function assertGitHubNewItemsPreview(
+  type: unknown,
+  preview: FeaturePreviewSelector | undefined,
+): void {
+  if (isGitHubNewItemEventType(type) && !githubNewItemsPreviewEnabled(preview))
+    throw new GitHubNewItemsPreviewDisabled();
+}
 
 type MonitorFetch = (input: string, init: RequestInit) => Promise<Response>;
 
@@ -83,12 +211,30 @@ export type GitHubPollSourceSummary = Readonly<{
 
 export interface GitHubPollAutomationPollerOptions {
   preview: FeaturePreviewSelector;
+  newItemsPreview?: FeaturePreviewSelector | undefined;
   store: Pick<AutomationStore, 'read' | 'actionableRules'>;
   /** Opened on the first due poll; closed with the poller. */
-  ledger: Pick<SharedAutomationLedger, 'get' | 'close'>;
+  ledger: Pick<SharedAutomationLedger, 'get' | 'getExisting' | 'close'>;
   fetcher?: MonitorFetch;
   integrationSecretResolver?: IntegrationSecretResolver;
   logger?: Logger;
+}
+
+/**
+ * The `github-automation-new-items` preview, bound once at runtime
+ * composition. Hosted Stations never bind it, so it is never offered there.
+ */
+export function bindGitHubNewItemsPreview(
+  featurePreviews: FeaturePreviewRegistry,
+  hosted: boolean,
+): FeaturePreviewSelector | undefined {
+  if (hosted) return undefined;
+  return featurePreviews.bind({
+    id: 'github-automation-new-items',
+    label: 'GitHub new issue and pull request triggers',
+    description:
+      'Watch for new GitHub issues and pull requests using GitHub API requests. With GitHub automation Tasks enabled, rules can let outside contributors start Tasks that require approval.',
+  });
 }
 
 export function composeGitHubAutomationObservation(
@@ -146,6 +292,67 @@ function isDuePollSource(
   );
 }
 
+function emptyCounts() {
+  return {
+    matched: 0,
+    noMatch: 0,
+    ignored: 0,
+    duplicate: 0,
+    refused: 0,
+    seen: 0,
+  };
+}
+
+type PollCounts = ReturnType<typeof emptyCounts>;
+type PollOutcome = GitHubPollSourceSummary['outcome'];
+
+function recordObservation(
+  ledger: AutomationLedger,
+  source: GitHubPollAutomationSource,
+  rules: readonly AutomationRule[],
+  type: AutomationEventType,
+  normalized:
+    | { kind: 'event'; event: AutomationEvent }
+    | { kind: 'refused'; semanticKey: string; reason: AutomationRefusalReason },
+  now: number,
+  counts: PollCounts,
+): void {
+  counts.seen += 1;
+  if (normalized.kind === 'refused') {
+    recordAutomationRefusal({
+      ledger,
+      sourceId: source.id,
+      semanticKey: normalized.semanticKey,
+      eventType: type,
+      reason: normalized.reason,
+      now,
+    });
+    counts.refused += 1;
+    return;
+  }
+  const result = recordAutomationEvent({
+    ledger,
+    rules,
+    source,
+    event: normalized.event,
+    transportId: normalized.event.semanticKey,
+    now,
+  });
+  counts[result.outcome === 'no-match' ? 'noMatch' : result.outcome] += 1;
+}
+
+const POLL_OUTCOME_ORDER: readonly PollOutcome[] = [
+  'unavailable',
+  'unauthorized',
+  'partial',
+  'ok',
+  'skipped-stopping',
+  'skipped-source-changed',
+  'skipped-disabled',
+  'skipped-not-due',
+  'skipped-no-rules',
+];
+
 export class GitHubPollAutomationPoller {
   constructor(private readonly options: GitHubPollAutomationPollerOptions) {}
 
@@ -157,32 +364,42 @@ export class GitHubPollAutomationPoller {
     now: number;
     signal: AbortSignal;
   }): Promise<GitHubPollSourceSummary[]> {
-    if (
-      !this.options.preview.select({
-        enabled: () => true,
-        disabled: () => false,
-      })
-    )
-      return [];
     let sources: GitHubPollAutomationSource[];
     try {
-      sources = this.options.store.read().sources.filter(isDuePollSource);
+      const enabled = this.observationsEnabled();
+      const existing = this.options.ledger.getExisting();
+      if (!enabled) {
+        existing?.retainCreatedPollStreams([]);
+        return [];
+      }
+      const configuration = this.options.store.read();
+      sources = configuration.sources.filter(isDuePollSource);
+      if (existing) {
+        const armed = githubNewItemsPreviewEnabled(this.options.newItemsPreview)
+          ? sources.flatMap((source) =>
+              CREATED_STREAMS.filter(({ type }) =>
+                configuration.rules.some(
+                  (rule) =>
+                    rule.sourceId === source.id &&
+                    rule.mode !== 'off' &&
+                    rule.match.type === type &&
+                    sourceGrantsRuleAction(source, rule),
+                ),
+              ).map(({ resource }) => ({ sourceId: source.id, resource })),
+            )
+          : [];
+        existing.retainCreatedPollStreams(armed);
+      }
     } catch (error) {
-      this.options.logger?.warn('Automation policy unavailable; poll skipped', {
-        error: errorMessage(error),
-      });
+      this.options.logger?.warn(
+        'Automation policy or cursor cleanup unavailable; poll skipped',
+        {
+          error: errorMessage(error),
+        },
+      );
       return [];
     }
     if (sources.length === 0) return [];
-    let ledger: AutomationLedger;
-    try {
-      ledger = this.options.ledger.get();
-    } catch (error) {
-      this.options.logger?.warn('Automation ledger unavailable; poll skipped', {
-        error: errorMessage(error),
-      });
-      return [];
-    }
     const summaries: GitHubPollSourceSummary[] = [];
     for (const source of sources) {
       if (
@@ -194,7 +411,7 @@ export class GitHubPollAutomationPoller {
       )
         break;
       try {
-        summaries.push(await this.pollSource(ledger, source, input));
+        summaries.push(await this.pollSource(source, input));
       } catch (error) {
         this.options.logger?.warn('Automation poll failed', {
           sourceId: source.id,
@@ -209,18 +426,43 @@ export class GitHubPollAutomationPoller {
     this.options.ledger.close();
   }
 
+  private observationsEnabled(): boolean {
+    return this.options.preview.select({
+      enabled: () => true,
+      disabled: () => false,
+    });
+  }
+
+  /**
+   * The check made before every GitHub request: the scheduler is stopping,
+   * or a preview this look needs was turned off. It reads no configuration.
+   */
+  private requestRefusal(
+    signal: AbortSignal,
+    type: AutomationEventType,
+  ): 'skipped-stopping' | 'skipped-disabled' | undefined {
+    if (signal.aborted) return 'skipped-stopping';
+    if (
+      !this.observationsEnabled() ||
+      (isGitHubNewItemEventType(type) &&
+        !githubNewItemsPreviewEnabled(this.options.newItemsPreview))
+    )
+      return 'skipped-disabled';
+    return undefined;
+  }
+
+  /**
+   * The full check, before a listing and again before anything it found is
+   * recorded: the request check, plus the source unchanged and a rule of
+   * this type still acting on it.
+   */
   private pollRefusal(
     source: GitHubPollAutomationSource,
     signal: AbortSignal,
+    type: AutomationEventType,
   ): GitHubPollSourceSummary['outcome'] | undefined {
-    if (signal.aborted) return 'skipped-stopping';
-    if (
-      !this.options.preview.select({
-        enabled: () => true,
-        disabled: () => false,
-      })
-    )
-      return 'skipped-disabled';
+    const refused = this.requestRefusal(signal, type);
+    if (refused) return refused;
     const current = this.options.store
       .read()
       .sources.find((entry) => entry.id === source.id);
@@ -230,40 +472,75 @@ export class GitHubPollAutomationPoller {
       JSON.stringify(current) !== JSON.stringify(source)
     )
       return 'skipped-source-changed';
-    if (this.options.store.actionableRules(source.id).length === 0)
+    if (
+      !this.options.store
+        .actionableRules(source.id)
+        .some((rule) => rule.match.type === type)
+    )
       return 'skipped-no-rules';
     return undefined;
   }
 
   private async pollSource(
-    ledger: AutomationLedger,
     source: GitHubPollAutomationSource,
     input: { now: number; signal: AbortSignal },
   ): Promise<GitHubPollSourceSummary> {
-    const counts = {
-      matched: 0,
-      noMatch: 0,
-      ignored: 0,
-      duplicate: 0,
-      refused: 0,
-      seen: 0,
-    };
-    const state = ledger.pollState(source.id);
-    const interval =
-      source.pollIntervalMs ??
-      AUTOMATION_EXECUTION_LIMITS.defaultPollIntervalMs;
-    if (state && input.now < state.lastPolledAt + interval)
-      return { sourceId: source.id, outcome: 'skipped-not-due', ...counts };
+    const counts = emptyCounts();
     const rules = this.options.store.actionableRules(source.id);
-    // No rule can act on anything this poll would find: spend no quota.
-    if (rules.length === 0)
-      return { sourceId: source.id, outcome: 'skipped-no-rules', ...counts };
+    const enabled = githubNewItemsPreviewEnabled(this.options.newItemsPreview);
+    const workflowRules = rules.filter(
+      (rule) => rule.match.type === WORKFLOW_RUN_COMPLETED,
+    );
+    if (!workflowRules.length && (!enabled || !rules.length))
+      return {
+        sourceId: source.id,
+        outcome: rules.length ? 'skipped-disabled' : 'skipped-no-rules',
+        ...counts,
+      };
+    const ledger = this.options.ledger.get();
+    const outcomes: PollOutcome[] = [];
+    if (workflowRules.length)
+      outcomes.push(
+        await this.pollWorkflow(ledger, source, input, workflowRules, counts),
+      );
+    if (enabled) {
+      for (const stream of CREATED_STREAMS) {
+        if (!rules.some((rule) => rule.match.type === stream.type)) continue;
+        outcomes.push(
+          await this.pollCreated(ledger, source, input, stream, counts),
+        );
+      }
+    }
+    const outcome =
+      POLL_OUTCOME_ORDER.find((candidate) => outcomes.includes(candidate)) ??
+      (rules.length ? 'skipped-disabled' : 'skipped-no-rules');
+    return { sourceId: source.id, outcome, ...counts };
+  }
+
+  private async pollWorkflow(
+    ledger: AutomationLedger,
+    source: GitHubPollAutomationSource,
+    input: { now: number; signal: AbortSignal },
+    rules: readonly AutomationRule[],
+    counts: PollCounts,
+  ): Promise<PollOutcome> {
+    const state = ledger.pollState(source.id);
+    if (
+      state &&
+      input.now <
+        state.lastPolledAt + pollStreamSpacingMs(source, 'workflow_run')
+    )
+      return 'skipped-not-due';
 
     const files = pinnedWorkflowFiles(rules);
     const listings: GitHubWorkflowRunListing[] = [];
     for (const workflowFile of files ?? [undefined]) {
-      const refusal = this.pollRefusal(source, input.signal);
-      if (refusal) return { sourceId: source.id, outcome: refusal, ...counts };
+      const refusal = this.pollRefusal(
+        source,
+        input.signal,
+        WORKFLOW_RUN_COMPLETED,
+      );
+      if (refusal) return refusal;
       listings.push(
         await listGitHubWorkflowRuns(
           {
@@ -281,9 +558,15 @@ export class GitHubPollAutomationPoller {
       );
     }
     const failed = listings.find((listing) => listing.kind === 'failed');
-    const refusal = this.pollRefusal(source, input.signal);
-    if (refusal) return { sourceId: source.id, outcome: refusal, ...counts };
-    const currentRules = this.options.store.actionableRules(source.id);
+    const refusal = this.pollRefusal(
+      source,
+      input.signal,
+      WORKFLOW_RUN_COMPLETED,
+    );
+    if (refusal) return refusal;
+    const currentRules = this.options.store
+      .actionableRules(source.id)
+      .filter((rule) => rule.match.type === WORKFLOW_RUN_COMPLETED);
     const observedAt = Date.now();
     if (failed?.kind === 'failed') {
       const outcome =
@@ -298,7 +581,7 @@ export class GitHubPollAutomationPoller {
         outcome: failed.outcome,
         detail: failed.detail,
       });
-      return { sourceId: source.id, outcome, ...counts };
+      return outcome;
     }
 
     // Telltale orders observations oldest first so an episode opens on the
@@ -315,37 +598,19 @@ export class GitHubPollAutomationPoller {
       observedAt,
       maxEventAgeMs: AUTOMATION_EXECUTION_LIMITS.maxEventAgeMs,
     });
-    for (const observation of step.observations) {
-      counts.seen += 1;
-      const normalized = workflowRunNormalization(observation, {
-        source,
-        receivedAt: observedAt,
-      });
-      if (normalized.kind === 'refused') {
-        recordAutomationRefusal({
-          ledger,
-          sourceId: source.id,
-          semanticKey: normalized.semanticKey,
-          eventType: WORKFLOW_RUN_COMPLETED,
-          reason: normalized.reason,
-          now: observedAt,
-        });
-        counts.refused += 1;
-        continue;
-      }
-      const result = recordAutomationEvent({
+    for (const observation of step.observations)
+      recordObservation(
         ledger,
-        rules: currentRules,
         source,
-        event: normalized.event,
-        transportId: normalized.event.semanticKey,
-        now: observedAt,
-      });
-      if (result.outcome === 'matched') counts.matched += 1;
-      else if (result.outcome === 'no-match') counts.noMatch += 1;
-      else if (result.outcome === 'ignored') counts.ignored += 1;
-      else counts.duplicate += 1;
-    }
+        currentRules,
+        WORKFLOW_RUN_COMPLETED,
+        workflowRunNormalization(observation, {
+          source,
+          receivedAt: observedAt,
+        }),
+        observedAt,
+        counts,
+      );
     const outcome = step.outcome === 'partial' ? 'partial' : 'ok';
     ledger.recordPoll({
       sourceId: source.id,
@@ -353,10 +618,195 @@ export class GitHubPollAutomationPoller {
       outcome,
       cursorMs: step.cursor.cursorMs,
     });
-    return {
-      sourceId: source.id,
-      outcome,
-      ...counts,
-    };
+    return outcome;
+  }
+
+  private async pollCreated(
+    ledger: AutomationLedger,
+    source: GitHubPollAutomationSource,
+    input: { now: number; signal: AbortSignal },
+    stream: CreatedStream,
+    counts: PollCounts,
+  ): Promise<PollOutcome> {
+    const { type, resource } = stream;
+    const key = { sourceId: source.id, resource };
+    const refusal = this.pollRefusal(source, input.signal, type);
+    if (refusal) return refusal;
+    const state = ledger.createdPollState(key);
+    if (
+      state?.lastOutcome === 'invalid_cursor' ||
+      state?.lastOutcome === 'repository_changed'
+    )
+      return 'unavailable';
+    if (
+      state &&
+      input.now < state.lastPolledAt + pollStreamSpacingMs(source, resource)
+    )
+      return 'skipped-not-due';
+
+    const listing = await this.listCreated(
+      source,
+      stream,
+      state?.cursor,
+      input.signal,
+    );
+    // A source or rule changed during the listing: nothing it found counts.
+    const superseded = this.pollRefusal(source, input.signal, type);
+    if (superseded) return superseded;
+    const observedAt = Date.now();
+    const step = githubCreatedPollStep({
+      resource,
+      repository: source.repository,
+      listing,
+      cursor: state?.cursor,
+      observedAt,
+      maxEventAgeMs: AUTOMATION_EXECUTION_LIMITS.maxEventAgeMs,
+    });
+    const rules = this.options.store
+      .actionableRules(source.id)
+      .filter((rule) => rule.match.type === type);
+    let committed: GitHubCreatedPollCursor | undefined = state?.cursor;
+    let notYet = false;
+    let clockBehind = false;
+    if (step.cursor) {
+      const finalCursor = step.cursor;
+      for (const observation of step.observations) {
+        // An item dated after Station's clock (GitHub's clock can be ahead)
+        // waits for a later poll: the cursor stays before it, so neither it
+        // nor anything numbered after it is skipped.
+        if (
+          observation.kind === 'event' &&
+          observation.createdAtMs > observedAt &&
+          observation.createdAtMs <= observedAt + FUTURE_ITEM_SKEW_MS
+        ) {
+          notYet = true;
+          break;
+        }
+        const after = githubCreatedCursorAfter(finalCursor, observation);
+        const beyondSkew =
+          observation.kind === 'event' && observation.createdAtMs > observedAt;
+        if (beyondSkew) clockBehind = true;
+        ledger.commitCreatedPoll(
+          key,
+          {
+            lastPolledAt: input.now,
+            lastOutcome: step.outcome,
+            cursor: after,
+          },
+          () =>
+            recordObservation(
+              ledger,
+              source,
+              rules,
+              type,
+              observation.kind === 'refused'
+                ? observation
+                : beyondSkew
+                  ? // Beyond the tolerated skew: refused, and passed.
+                    {
+                      kind: 'refused',
+                      semanticKey: observation.semanticKey,
+                      reason: 'clock_behind',
+                    }
+                  : {
+                      kind: 'event',
+                      event: githubAutomationEvent(type, observation, {
+                        source,
+                        receivedAt: observedAt,
+                        occurredAt: observation.createdAtMs,
+                      }),
+                    },
+              observedAt,
+              counts,
+            ),
+        );
+        committed = after;
+      }
+    }
+    // A request failure is the stream's state; otherwise a refused item says
+    // the clock is behind before a held one says it is waiting.
+    const completed = step.outcome === 'ok' || step.outcome === 'partial';
+    const outcome: CreatedPollOutcome =
+      completed && clockBehind
+        ? 'clock_behind'
+        : completed && notYet
+          ? 'not_yet'
+          : step.outcome;
+    const stopped =
+      outcome === 'invalid_cursor' || outcome === 'repository_changed';
+    // The stream row is also its poll record. Trailing non-items are covered
+    // only once every observation has committed.
+    ledger.commitCreatedPoll(
+      key,
+      {
+        lastPolledAt: input.now,
+        lastOutcome: outcome,
+        cursor: notYet ? committed : step.cursor,
+        ...(outcome === 'partial' && step.behind !== undefined
+          ? { behind: step.behind }
+          : {}),
+      },
+      () => undefined,
+    );
+    if (outcome === 'not_yet' || outcome === 'clock_behind') return 'partial';
+    return stopped ? 'unavailable' : outcome;
+  }
+
+  private async listCreated(
+    source: GitHubPollAutomationSource,
+    stream: CreatedStream,
+    cursor: GitHubCreatedPollCursor | undefined,
+    signal: AbortSignal,
+  ): Promise<GitHubItemListing> {
+    const failed = (
+      outcome: 'unauthorized' | 'unavailable',
+      detail: string,
+    ): GitHubItemListing => ({ kind: 'failed', outcome, detail });
+    try {
+      return await withGitHubCredential<GitHubItemListing>(
+        {
+          binding: source.credentialSecretBinding,
+          resolver: this.options.integrationSecretResolver,
+          integrationId: 'automation:github-poll',
+          signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
+        },
+        async (secret) => {
+          const token = secret?.environment.GITHUB_TOKEN;
+          if (source.credentialSecretBinding && !token)
+            return failed(
+              'unauthorized',
+              'GitHub credential binding is unavailable.',
+            );
+          const fetcher = this.options.fetcher ?? globalThis.fetch;
+          // Before and after each request: the previews and the scheduler
+          // only. The source and its rules are checked around the listing.
+          const disarmed = () => this.requestRefusal(signal, stream.type);
+          return await stream.list({
+            repository: source.repository,
+            cursor,
+            signal,
+            ...(token ? { token } : {}),
+            fetch: async (url, init) => {
+              if (disarmed())
+                throw new Error('GitHub item polling is disarmed');
+              const response = await fetcher(url, init);
+              if (!disarmed()) return response;
+              void response.body?.cancel().catch(() => undefined);
+              throw new Error('GitHub item polling is disarmed');
+            },
+          });
+        },
+        {
+          succeeded: (listing) =>
+            listing.kind === 'items' &&
+            listing.stopped !== 'unavailable' &&
+            listing.stopped !== 'unauthorized',
+          unauthorized: () =>
+            failed('unauthorized', 'GitHub credential binding is unavailable.'),
+        },
+      );
+    } catch {
+      return failed('unavailable', 'GitHub item poll failed.');
+    }
   }
 }

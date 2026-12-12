@@ -294,22 +294,17 @@ export function InboxContextLine({
 }: {
   parts: readonly InboxContextPart[];
   className?: string;
-  /**
-   * The tray shows the work’s identity and names a Station when it runs remotely. The page
-   * shows every part.
-   */
+  /** The tray shows project, machine, agent and engine. */
   compact?: boolean;
 }) {
   const agent = allParts.find((part) => part.kind === 'agent');
   const parts = compact
-    ? allParts.filter(
-        (part) =>
-          part.kind === 'project' ||
-          part.kind === 'chat' ||
-          part.kind === 'agent' ||
-          (part.kind === 'engine' &&
-            (part.brief ?? part.value) !== agent?.value) ||
-          (part.kind === 'station' && part.remote),
+    ? (['project', 'station', 'agent', 'engine'] as const).flatMap((kind) =>
+        allParts.filter(
+          (part) =>
+            part.kind === kind &&
+            (kind !== 'engine' || (part.brief ?? part.value) !== agent?.value),
+        ),
       )
     : allParts;
   if (parts.length === 0) return null;

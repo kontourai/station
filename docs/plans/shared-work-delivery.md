@@ -1,7 +1,8 @@
 # Shared work delivery ledger
 
-Status: open program, last refreshed 2026-10-04. Owner request: drive the full
-discussed program to completion. The product target is
+This plan covers the broader program. Use the [multiplayer validation plan](multiplayer-validation.md)
+for the two-person pilot, observed gaps and checks to run before making a
+collaboration claim. The product target is
 [Shared Task channels](../design/shared-task-channels.md). The GitHub program
 [#3034](https://github.com/kontourai/station/issues/3034) and its linked issues
 and pull requests hold the live state of each track; this plan does not copy it.

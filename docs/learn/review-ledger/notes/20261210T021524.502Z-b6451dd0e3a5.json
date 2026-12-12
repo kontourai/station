@@ -1,0 +1,7 @@
+{
+  "revision": "25323327eac237a9a446c66be940b689aab9fe07",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked Agents editor coverage. The fixture registers the native engine and still tests native model selection and provider-specific controls.","inputs":["tests/agents-editor-roundtrip.spec.ts"]}
+  ]
+}

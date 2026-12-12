@@ -153,35 +153,28 @@ or session's approval mode can still refuse them. Preview runs in a disposable
 browser with profile-wide RTC routing restrictions and denied DNS/HTTP egress. These controls
 are separate from the accepted viewer-side WebRTC limitation above.
 
-Other authored Agents, including direct Claude and Codex Agents, need the
-built-in `station-control` MCP server attached. In the Agent's tool settings,
-attach it and select `html_preview` and `html_render`. For Claude and Codex,
-the equivalent configuration is:
+Use Station Assistant, or a designated coordinator session on an engine that
+supports Station Control. Station provides the server to those sessions
+automatically. Ordinary Agents and Project tool defaults cannot attach it.
+An ACP engine needs MCP passthrough to receive Station Control. Approval still
+depends on the session’s approval mode and Station policy.
 
-```json
-{
-  "tools": {
-    "mcpServers": ["station-control"],
-    "available": ["station-control_html_preview", "station-control_html_render"]
-  }
-}
-```
+## Choose or keep a visual reply
 
-For an Agent using an **ACP engine**, attach the server without an `available` filter:
+Turn on **Visual reply actions** in **Settings → Advanced → Feature previews**.
+When an agent publishes choices, select **Choose** below the visual reply to
+add that choice to your draft. Review the draft and send it when ready. A page
+can highlight one of its choices to point it out. Choices stay visible while
+the reply composer is unavailable and become selectable when it is ready.
 
-```json
-{
-  "tools": {
-    "mcpServers": ["station-control"]
-  }
-}
-```
+**Open beside** opens the same reply in the right region when there is room.
+**Pin to Board** adds it to the Session or Task Board. A pin follows access to
+the original conversation. When the conversation belongs to a Task, use
+**Keep in Task** to save a downloadable copy in its Outputs. The action may
+appear under **More visual reply actions**. A downloaded copy can run scripts
+outside Station's sandbox when you open it in a browser.
 
-ACP passthrough exposes the server's full tool catalog. Station refuses
-per-tool `available` filters or disabled-tool selections on this path with
-`engine-unsupported`; do not copy the Claude/Codex filter into an Agent using an ACP engine.
-An ACP engine without MCP passthrough cannot use these tools. Merge server
-entries into existing arrays rather than removing other tool servers. Start a
-new conversation after saving tool settings. Authored Agents may optionally
-configure auto-approval; otherwise approve the calls when the engine asks.
-Codex policy `never`, for example, can refuse either call.
+The same switch offers **Open beside** and **Pin to Board** for eligible MCP App
+previews. These actions are available to the Station operator. App pins require
+access to the original Session and use the current App resource to display its
+recorded result.

@@ -404,13 +404,23 @@ function isAuthorizationServerIssuer(value: string): boolean {
   }
 }
 
-export const integrationEnabledSchema = z.object({ enabled: z.boolean() });
+export const integrationEnabledSchema = z.object({
+  enabled: z.boolean(),
+  executionReview: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional(),
+});
 export const integrationToolsApplySchema = z.object({
   disabledTools: z.array(z.string()),
 });
 
 // Agent tools
-export const addToolSchema = z.object({ toolId: z.string().min(1) });
+export const addToolSchema = z.object({
+  toolId: z.string().min(1),
+  /** Set only when the Agent has no loading preference yet. */
+  mcpLoading: z.enum(['on-demand', 'always']).optional(),
+});
 export const updateAllowedSchema = z.object({ allowed: z.array(z.string()) });
 // Unattended exact-tool grants (archive#2037). The HTTP boundary rejects blank
 // values early; the store repeats the same validation for direct callers.

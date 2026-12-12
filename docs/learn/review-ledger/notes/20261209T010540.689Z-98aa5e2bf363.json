@@ -1,0 +1,25 @@
+{
+  "revision": "401f0ca01c21ace6de56e72f0f029e9f17428a10",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked that the Command Palette owner still supplies the shared overlay and panel for the chat palette. The Inbox controller retains selection and filtering, and the panel keeps its anchored geometry.","inputs":["docs/architecture/module-map.md","src-ui/src/components/CommandPalette.tsx","src-ui/src/components/chat-dock/ChatPalette.tsx","src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the shared palette action, empty state and touch sizing against the composer design. Phone and coarse-pointer controls retain their touch floor and the phone list keeps its status groups.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatPalette.tsx","src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the command palette owner after moving the reusable markup back into it. The tray and palette shortcut registration and command intent stay with the same owners.","inputs":["docs/guides/desktop-tray.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked both palettes after sharing their shell. The command palette keeps its phone sheet. In Chat workspace, Ctrl+O opens chat search and Ctrl+Enter uses the dock activation path.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked that the inventory now names the live chat palette and workspace list controls. Their compact touch geometry uses the shared touch-target token and the retired preview-only switcher entry was removed.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the updated action inventory and palette rules. Buttons and empty states use the shared components, and the coarse-pointer rule supplies the existing touch target token.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the inventory correction against the existing chat activation path. The removed switcher entry described a retired client control. The active palette still opens through the Inbox controller and existing requests.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the replacement action and empty states against the shared Button and Empty primitives. The palette action inventory lists the live surfaces and touch sizing uses the shell token.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the reserved shortcuts and plugin command registration against CommandPalette after the shell extraction was consolidated. The existing SDK command and binding contracts retain the same entry points.","inputs":["docs/reference/sdk.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the destination registry palette coverage after synchronizing the existing Global Find test with the real lazy search module. The case still verifies that the modifier opens the app beside the current page and Enter opens it as a page.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/__tests__/CommandPalette.test.tsx"]}
+  ]
+}

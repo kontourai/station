@@ -179,8 +179,8 @@ describe('buildStationResetPlan', () => {
       'otelTelemetryEndpoint',
       'otelTelemetryKeyRef',
       // Permissions
-      'approvalGuardian',
       'defaultApprovalMode',
+      'approvalGuardian',
       // Agent runs
       'region',
       'systemPrompt',

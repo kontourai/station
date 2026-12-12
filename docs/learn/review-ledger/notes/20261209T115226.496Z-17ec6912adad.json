@@ -1,0 +1,11 @@
+{
+  "revision": "8ce3a7a3769dd728ae93b3dc936421803563a4a4",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the reply toolbar at the container boundary. With Chat workspace on, the separate model chip can shrink and Run setup folds its label and engine mismatch text at 420px or less. The dot, accessible description and open setup preserve the engine mismatch. Focused Chromium checks cover 360px and 390px in light and dark with and without a draft. Removing the folding rules reproduced horizontal overflow.","inputs":["docs/design/chat-composer.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the new narrow Chat workspace instructions against the rendered Run setup indicator and its engine details. The focused Chromium test opens Run setup and checks the displayed Agent default after exercising the phone toolbar.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the changed composer stylesheet against the documented touch and overlay behavior. The preview reply composer folds by its own width while keeping 44px controls and the existing Run setup dialog behavior. Measured touch targets, row overflow and run setup beside Send in Chromium at 360px and 390px with both themes and draft states.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/control-surfaces.css"]}
+  ]
+}

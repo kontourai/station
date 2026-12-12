@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { FIRST_RENDER_TIMEOUT_MS } from './helpers/region-placement';
 
 const BASE_EVENTS = [
   {
@@ -201,16 +202,16 @@ test.describe('Monitoring', () => {
         await page.setViewportSize({ width, height: 900 });
         await seedMonitoringRoutes(page);
         await page.goto('/developer/telemetry');
+        const live = page.getByRole('button', { name: 'LIVE', exact: true });
+        await expect(live).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT_MS });
         await page.evaluate(
           (value) => document.documentElement.setAttribute('data-theme', value),
           theme,
         );
-        const live = page.getByRole('button', { name: 'LIVE', exact: true });
         const clear = page.getByRole('button', {
           name: 'CLEAR ALL',
           exact: true,
         });
-        await expect(live).toBeVisible();
         await expect(clear).toBeVisible();
         await expect(page.locator('.time-filter-button')).toContainText(
           'Last 5 min',
@@ -222,15 +223,17 @@ test.describe('Monitoring', () => {
         const readActions = () =>
           page.locator('.monitoring-toolbar').evaluate((toolbar) => {
             const origin = toolbar.getBoundingClientRect();
+            // Keep Chromium layout precision and discard float subtraction noise.
+            const toLayoutUnits = (pixels: number) => Math.round(pixels * 64);
             return [
               ...toolbar.querySelectorAll('.live-mode-toggle, .btn-secondary'),
             ].map((button) => {
               const rect = button.getBoundingClientRect();
               return {
-                x: rect.x - origin.x,
-                y: rect.y - origin.y,
-                width: rect.width,
-                height: rect.height,
+                x: toLayoutUnits(rect.x - origin.x),
+                y: toLayoutUnits(rect.y - origin.y),
+                width: toLayoutUnits(rect.width),
+                height: toLayoutUnits(rect.height),
               };
             });
           });
@@ -294,6 +297,22 @@ test.describe('Monitoring', () => {
     await expect(messageCounts).toHaveText(['12', '7']);
 
     const logEntries = page.locator('.log-entry');
+    const reloadHistory = async () => {
+      await Promise.all([
+        page.waitForResponse((response) => {
+          const url = new URL(response.url());
+          return (
+            response.ok() &&
+            response.request().method() === 'GET' &&
+            url.pathname === '/monitoring/events' &&
+            url.searchParams.has('start') &&
+            url.searchParams.has('end')
+          );
+        }),
+        page.reload(),
+      ]);
+      await expect(logEntries).toHaveCount(5);
+    };
     await expect(logEntries).toHaveCount(5);
     await expect(logEntries.filter({ hasText: 'AGENT-START' })).toHaveCount(1);
     await expect(logEntries.filter({ hasText: 'TOOL-CALL' })).toHaveCount(1);
@@ -331,8 +350,7 @@ test.describe('Monitoring', () => {
     await expect(page.getByText(/conversation:alpha-/)).toBeVisible();
     await expect(logEntries).toHaveCount(3);
 
-    await page.reload();
-    await expect(logEntries).toHaveCount(5);
+    await reloadHistory();
 
     await logEntries
       .filter({ hasText: 'TOOL-CALL' })
@@ -341,8 +359,7 @@ test.describe('Monitoring', () => {
     await expect(page.getByText('tool:tool-call-alpha-000001')).toBeVisible();
     await expect(logEntries).toHaveCount(2);
 
-    await page.reload();
-    await expect(logEntries).toHaveCount(5);
+    await reloadHistory();
 
     await logEntries
       .filter({ hasText: 'HEALTH' })

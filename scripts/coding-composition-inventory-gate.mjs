@@ -131,7 +131,24 @@ const expectedDependencies = new Map(
     // The transcript renders the Session's checkpoint patch read-only
     // with the same viewer used by Coding and pull request review.
     'src-ui/src/components/chat/TurnChanges.tsx': 'presentation',
+    'src-ui/src/components/chat/TurnWorkPatch.tsx': 'presentation',
     'src-ui/src/components/chat-dock/useChatDockViewModel.ts': 'navigation',
+    'src-ui/src/components/coding-layout/ChatCodingInspectorPanel.css':
+      'presentation',
+    'src-ui/src/components/coding-layout/ChatCodingInspectorPanel.tsx':
+      'privileged-renderer',
+    'src-ui/src/components/coding-layout/ChatInspectorCustomization.tsx':
+      'presentation',
+    'src-ui/src/components/coding-layout/ChatInspectorDetails.tsx':
+      'privileged-renderer',
+    'src-ui/src/components/coding-layout/ChatInspectorLineage.tsx':
+      'privileged-renderer',
+    'src-ui/src/components/coding-layout/ChatInspectorSetup.tsx':
+      'privileged-renderer',
+    'src-ui/src/components/coding-layout/ChatInspectorTurnPatch.tsx':
+      'git-review',
+    'src-ui/src/components/coding-layout/ChatInspectorUsage.tsx':
+      'privileged-renderer',
     'src-ui/src/components/coding-layout/CodingInspectorPanel.css':
       'presentation',
     'src-ui/src/components/coding-layout/CodingInspectorPanel.tsx':
@@ -179,6 +196,8 @@ const expectedDependencies = new Map(
       'privileged-renderer',
     'src-ui/src/components/coding-layout/DiffCommentThread.tsx': 'git-review',
     'src-ui/src/components/coding-layout/DiffPanel.css': 'presentation',
+    'src-ui/src/components/coding-layout/turn-comment-gutter.css':
+      'presentation',
     'src-ui/src/components/coding-layout/DiffPanel.tsx': 'git-review',
     // The Diff toolbar's four glyphs, kept out of the entry's shared Glyph
     // module: drawn pixels, nothing decided.

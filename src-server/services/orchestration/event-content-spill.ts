@@ -63,6 +63,8 @@ type JsonRecord = { [key: string]: Json };
  * inline, including every field that decides what a person is offered
  * (`inputRequest`, `suggestions`, grant fields, `title`), so a form can never
  * turn into a one-click Allow because its questions were moved out.
+ * Keep inputRequest and engine-mcp.status servers inline so their links can
+ * be withheld from readers at the event boundary, including content bindings.
  */
 const SPILLABLE_ROOTS: Readonly<
   Record<string, readonly (readonly string[])[]>

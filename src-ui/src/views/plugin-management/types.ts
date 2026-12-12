@@ -45,6 +45,14 @@ export interface ReadyPlugin {
   }>;
   agents?: Array<{ slug: string }>;
   providers?: Array<{ type: string }>;
+  /**
+   * #5462: what the installed app is, as the server derived it from the
+   * manifest and layouts. Untrusted until `parseRegistryAppFacts` reads it;
+   * absent from an older server.
+   */
+  app?: unknown;
+  /** Manifest `capabilities`: what the app says it uses from Station. */
+  capabilities?: string[];
   providerDetails?: Array<{
     type: string;
     module: string;

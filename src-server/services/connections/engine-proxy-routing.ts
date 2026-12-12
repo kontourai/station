@@ -199,18 +199,22 @@ export function engineProxyLaunch(
 ): {
   env: Record<string, string> | undefined;
   args: string[];
+  binaryPath?: unknown;
   route?: EngineProxyRoute;
 } {
+  const program =
+    config?.binaryPath === undefined ? {} : { binaryPath: config.binaryPath };
   // #4520: under a locked managed environment the user's model-proxy route
   // is not applied either; it would send the engine's traffic to an
   // endpoint the administrator did not choose.
   if (managedEngineEnvironmentLocked(engine))
-    return { env: undefined, args: [] };
+    return { ...program, env: undefined, args: [] };
   const env = connectionSpawnEnv(config, engine);
   const proxy = resolveEngineProxy(config, connections);
-  if (!proxy) return { env, args: [] };
+  if (!proxy) return { ...program, env, args: [] };
   if (engine === 'claude') {
     return {
+      ...program,
       env: {
         ...env,
         ANTHROPIC_BASE_URL: claudeProxyBaseUrl(proxy.baseUrl),
@@ -247,6 +251,7 @@ export function engineProxyLaunch(
     return ['-c', `${key}=${toml}`];
   });
   return {
+    ...program,
     env: { ...env, STATION_ENGINE_PROXY_KEY: proxy.apiKey },
     args,
     route: proxy.route,

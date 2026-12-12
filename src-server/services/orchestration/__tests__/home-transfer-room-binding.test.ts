@@ -36,9 +36,14 @@ async function fixture(probe?: HomeTransferRoomBindingServiceOptions['probe']) {
     proof: offer.challenge,
     deviceName: 'controller participant',
   });
-  security.devicePairing.confirmRequest(request.requestId, {
-    kind: 'presented-credential',
-  });
+  security.devicePairing.confirmRequest(
+    request.requestId,
+    {
+      kind: 'presented-credential',
+    },
+    undefined,
+    { matchNumber: request.matchNumber, mayDeny: true },
+  );
   const participant = security.devicePairing.exchange({
     offerId: offer.offerId,
     proof: offer.challenge,
@@ -125,9 +130,14 @@ function pairTransferDevice(
     proof: offer.challenge,
     deviceName: name,
   });
-  security.devicePairing.confirmRequest(request.requestId, {
-    kind: 'presented-credential',
-  });
+  security.devicePairing.confirmRequest(
+    request.requestId,
+    {
+      kind: 'presented-credential',
+    },
+    undefined,
+    { matchNumber: request.matchNumber, mayDeny: true },
+  );
   const participant = security.devicePairing.exchange({
     offerId: offer.offerId,
     proof: offer.challenge,
@@ -389,9 +399,14 @@ describe('home transfer room binding', () => {
       proof: secondOffer.challenge,
       deviceName: 'other participant',
     });
-    f.security.devicePairing.confirmRequest(secondRequest.requestId, {
-      kind: 'presented-credential',
-    });
+    f.security.devicePairing.confirmRequest(
+      secondRequest.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: secondRequest.matchNumber, mayDeny: true },
+    );
     const second = f.security.devicePairing.exchange({
       offerId: secondOffer.offerId,
       proof: secondOffer.challenge,

@@ -5,6 +5,7 @@ import {
   writeSnooze,
 } from '../../utils/activity-snooze-store';
 import type { readInboxPins } from '../../utils/inbox-pin-store';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import {
   type LiveLaneId,
   partitionHomeWorkItems,
@@ -100,11 +101,19 @@ export function groupMobileActivity(
     [...partition.idle, ...(partition.drafts ?? [])].map((item) => item.id),
   );
   const groups: MobileActivityGroup[] = [
-    { id: 'needsYou', label: 'Needs attention', items: partition.needsYou },
-    { id: 'running', label: 'Working', items: partition.running },
+    {
+      id: 'needsYou',
+      label: WORK_STATUS_WORDS.needsYou,
+      items: partition.needsYou,
+    },
+    {
+      id: 'running',
+      label: WORK_STATUS_WORDS.working,
+      items: partition.running,
+    },
     {
       id: resolution ? 'open' : 'idle',
-      label: 'Open',
+      label: WORK_STATUS_WORDS.idle,
       items: items.filter((item) => openIds.has(item.id)),
     },
     ...(!resolution

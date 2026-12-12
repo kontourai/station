@@ -168,7 +168,7 @@ export function OAuthClientSection({
 }
 
 /** The secret lives in a secret binding; this control never sees its value. */
-function OAuthClientSecretBinding({
+export function OAuthClientSecretBinding({
   integrationId,
   unavailable,
   issuerDeclared,
@@ -233,7 +233,7 @@ function OAuthClientSecretBinding({
       ) : bindings.isError || configured.isError ? (
         <ErrorState
           variant="compact"
-          title="Couldn’t load secrets"
+          title="Couldn't load secrets"
           description={userFacingErrorMessage(
             bindings.error ?? configured.error,
           )}

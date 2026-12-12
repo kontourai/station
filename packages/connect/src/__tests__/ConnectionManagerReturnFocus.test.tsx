@@ -109,6 +109,32 @@ describe('Connection Manager return focus (station#1245)', () => {
     }
   });
 
+  test('an empty nearby search offers a pairing code that opens code entry', async () => {
+    const unregister = registerConnectionCandidateProvider({
+      id: 'fixture.empty',
+      discover: async () => [],
+    });
+    const view = mountModal(undefined, 'discover');
+    try {
+      await screen.findByText('No Stations found.');
+      expect(
+        screen.getByRole('list', {
+          name: 'Your computer may not appear because:',
+        }),
+      ).toBeTruthy();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Enter a pairing code' }),
+      );
+      expect(
+        await screen.findByRole('textbox', { name: 'Pairing code' }),
+      ).toBeTruthy();
+      expect(screen.queryByText('No Stations found.')).toBeNull();
+    } finally {
+      view.unmount();
+      unregister();
+    }
+  });
+
   test('restores to an explicit parent-owned trigger when the chooser trigger was replaced', () => {
     const addComputer = document.createElement('button');
     const replacedChooserOption = document.createElement('button');

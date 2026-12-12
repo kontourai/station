@@ -4155,6 +4155,7 @@ describe('Muse parity: the subscription allowance through usage/read', () => {
         windows: [
           {
             id: 'window',
+            scope: 'account',
             label: 'Current window',
             usedPercent: 42,
             observedAt: '2026-11-13T15:00:00.000Z',
@@ -4163,6 +4164,7 @@ describe('Muse parity: the subscription allowance through usage/read', () => {
           },
           {
             id: 'weekly',
+            scope: 'account',
             label: 'Weekly',
             usedPercent: 107,
             observedAt: '2026-11-13T15:00:00.000Z',

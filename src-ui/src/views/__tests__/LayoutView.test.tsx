@@ -450,7 +450,7 @@ describe('LayoutView terminal states (4-HOME-009)', () => {
 
     expect(screen.queryByTestId('full-screen-loader')).toBeNull();
     expect(screen.getByRole('alert').textContent).toContain(
-      'This layout could not be loaded',
+      "Couldn't load this layout",
     );
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
   });

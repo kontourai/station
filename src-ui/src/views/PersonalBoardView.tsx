@@ -102,7 +102,7 @@ export function PersonalBoardView({ boardSlug }: { boardSlug: string }) {
   // it would replace that screen, so only the person's own Boards offer it.
   const pluginApp = typeof board?.config.plugin === 'string';
   return (
-    <SDKAdapter layout={layout}>
+    <SDKAdapter layout={layout} appName={pluginApp ? layout.name : undefined}>
       {!pluginApp && (
         <Button onClick={() => setAuthoring(true)}>Build dashboard</Button>
       )}
@@ -113,6 +113,7 @@ export function PersonalBoardView({ boardSlug }: { boardSlug: string }) {
         <LayoutRenderer
           layout={layout}
           canLaunchPrompts={false}
+          showIdentity={pluginApp}
           activeTab={activeTab}
           activeTabId={activeTab?.id}
           onTabChange={setActiveTabId}

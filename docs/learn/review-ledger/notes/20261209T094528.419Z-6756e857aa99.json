@@ -1,0 +1,7 @@
+{
+  "revision": "3556040e685c1ae323fda0375110ba79c1b27c68",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"ChatDock.engineSwitchGate now pins that a collapsed phone chat taken full screen restores open (Restore never closes the dock), matching this page's Restore paragraph; an open dock still restores open.","inputs":["docs/guides/responsive-ui.md","src-ui/src/__tests__/ChatDock.engineSwitchGate.test.tsx"]}
+  ]
+}

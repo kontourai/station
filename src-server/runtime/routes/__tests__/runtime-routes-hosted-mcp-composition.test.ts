@@ -297,6 +297,118 @@ describe('configureRuntimeRoutes hosted station-control MCP composition', () => 
     expect(ids(await offered(false))).toEqual(['settle-when-done']);
   });
 
+  // #5869: the real runtime composition binds the GitHub new item triggers
+  // preview on a personal Station only.
+  test('hosted runtimes do not offer GitHub new item triggers; a personal runtime offers it', async () => {
+    const offered = async (hosted: boolean) => {
+      const home = makeTempDir('station-new-items-previews-');
+      if (hosted) {
+        const registryPath = join(home, 'tenants.json');
+        writeFileSync(
+          registryPath,
+          JSON.stringify({
+            schemaVersion: 1,
+            tenants: [{ id: 'alpha', authority: 'alpha.example.test' }],
+          }),
+        );
+        process.env[registryFileEnv] = registryPath;
+      } else delete process.env[registryFileEnv];
+      const previews = new FeaturePreviewRegistry(
+        home,
+        createLogger({ name: 'new-items-previews-test', level: 'error' }),
+      );
+      const persistence = new FileStorageAdapter(home);
+      const app = new Hono();
+      bindOperatorPrincipal(app);
+      await configureRuntimeRoutes(
+        runtimeContext(app, home, {
+          featurePreviews: previews,
+          storageAdapter: persistence,
+          knowledgeStoreProvider: new KnowledgeStoreProvider(persistence),
+        }),
+      );
+      return previews;
+    };
+    const ids = (previews: FeaturePreviewRegistry) =>
+      previews
+        .list()
+        .map((preview) => preview.id)
+        .filter((id) => id === 'github-automation-new-items');
+    const hosted = await offered(true);
+    expect(ids(hosted)).toEqual([]);
+    await expect(
+      hosted.setEnabled('github-automation-new-items', true),
+    ).rejects.toThrow();
+    expect(ids(await offered(false))).toEqual(['github-automation-new-items']);
+  });
+
+  test.each([false, true])(
+    'gateway mounting follows the host boundary (hosted: %s)',
+    async (hosted) => {
+      const home = makeTempDir('station-gateway-composition-');
+      if (hosted) {
+        const registryPath = join(home, 'tenants.json');
+        writeFileSync(
+          registryPath,
+          JSON.stringify({
+            schemaVersion: 1,
+            tenants: [{ id: 'alpha', authority: 'alpha.example.test' }],
+          }),
+        );
+        process.env[registryFileEnv] = registryPath;
+      } else delete process.env[registryFileEnv];
+      const previews = new FeaturePreviewRegistry(
+        home,
+        createLogger({ name: 'gateway-composition-test' }),
+      );
+      const localV1GatewayPreview = previews.bind({
+        id: 'local-v1-gateway',
+        label: 'Local API gateway',
+        description: 'Fixture',
+      });
+      // Supply an enabled selector in both modes to exercise the route mount's own host guard.
+      await previews.setEnabled('local-v1-gateway', true);
+      const persistence = new FileStorageAdapter(home);
+      const app = new Hono();
+      app.use('/v1/*', async (c, next) => {
+        setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+          kind: 'credential',
+          credential: 'inference-credential',
+          authority: 'device-credential',
+          source: 'bearer',
+        });
+        await next();
+      });
+      await configureRuntimeRoutes(
+        runtimeContext(app, home, {
+          featurePreviews: previews,
+          localV1GatewayPreview,
+          providerService: { listProviderConnections: () => [] },
+          environmentSecurityService: {
+            devicePairing: { environmentId: () => 'test-environment' },
+            identifyDevice: () => undefined,
+          },
+          storageAdapter: persistence,
+          knowledgeStoreProvider: new KnowledgeStoreProvider(persistence),
+        }),
+      );
+      expect(
+        app.routes.some(
+          ({ method, path }) => method === 'GET' && path === '/v1/models',
+        ),
+      ).toBe(!hosted);
+      if (!hosted) {
+        const response = await app.request(
+          'http://127.0.0.1/v1/models',
+          { headers: { host: '127.0.0.1' } },
+          loopbackEnv(),
+        );
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual({ object: 'list', data: [] });
+      }
+    },
+  );
+
   test('hosted runtimes do not offer or enable private memory', async () => {
     const home = makeTempDir('station-hosted-memory-');
     const registryPath = join(home, 'tenants.json');

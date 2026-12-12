@@ -3169,7 +3169,7 @@ describe('TaskWorkspaceView', () => {
     render(<TaskWorkspaceView taskId="task-alpha" />);
 
     expect(screen.getByRole('alert').textContent).toContain(
-      'Couldn’t load Task outputs: Try again in a moment.',
+      "Couldn't load Task outputs: Try again in a moment.",
     );
     expect(screen.getByRole('alert').textContent).not.toContain('Offline');
     fireEvent.click(screen.getByRole('button', { name: 'Retry outputs' }));

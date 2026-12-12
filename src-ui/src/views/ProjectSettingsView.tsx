@@ -34,7 +34,7 @@ import {
 } from '../components/project-icon/ProjectIconPicker';
 import { SectionNavigation } from '../components/SectionNavigation';
 import { StationPath } from '../components/StationPath';
-import { ErrorState, Skeleton } from '../components/state';
+import { ErrorState, SkeletonBlock } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useConfig } from '../contexts/ConfigContext';
 import { useNavigation } from '../contexts/NavigationContext';
@@ -60,6 +60,7 @@ import { MemorySection } from './project-settings/MemorySection';
 import { NewChatDefaultsSection } from './project-settings/NewChatDefaultsSection';
 import { OverviewNotificationsSection } from './project-settings/OverviewNotificationsSection';
 import { ProjectCheckoutFreshnessNotice } from './project-settings/ProjectCheckoutFreshnessNotice';
+import { ProjectKeptWorktrees } from './project-settings/ProjectKeptWorktrees';
 import { ProjectLifecycleSection } from './project-settings/ProjectLifecycleSection';
 import { ProjectModelsSection } from './project-settings/ProjectModelsSection';
 import { ProjectPullRequestSettings } from './project-settings/ProjectPullRequestSettings';
@@ -357,7 +358,7 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
       <div className="page page--full">
         <div className="project-settings__body">
           <ErrorState
-            title="Could not load project settings"
+            title="Couldn't load project settings"
             description={userFacingErrorMessage(loadError)}
             action={<Button onClick={() => refetchProject()}>Retry</Button>}
           />
@@ -369,14 +370,8 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
   if (isLoading || !form) {
     return (
       <div className="page page--full">
-        <div
-          className="project-settings__body"
-          role="status"
-          aria-label="Loading project"
-        >
-          <Skeleton variant="block" />
-          <Skeleton variant="block" />
-          <Skeleton variant="block" />
+        <div className="project-settings__body">
+          <SkeletonBlock count={3} label="Loading project" />
         </div>
       </div>
     );
@@ -804,7 +799,7 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
               {modelConnectionsQuery.isError && (
                 <ErrorState
                   variant="compact"
-                  title="Could not load providers"
+                  title="Couldn't load providers"
                   description={userFacingErrorMessage(
                     modelConnectionsQuery.error,
                   )}
@@ -896,6 +891,9 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
                   </select>
                 }
               />
+              {activeSection === 'thread-execution' && (
+                <ProjectKeptWorktrees slug={slug} />
+              )}
             </PageSection>
           </div>
 

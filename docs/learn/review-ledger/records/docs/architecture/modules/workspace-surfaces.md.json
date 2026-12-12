@@ -14,7 +14,11 @@
 
     "src-ui/src/app-shell/__tests__/destination-registry.test.ts",
 
-    "src-ui/src/__tests__/CommandPalette.test.tsx"
+    "src-ui/src/__tests__/CommandPalette.test.tsx",
+
+    "src-ui/src/App.tsx",
+
+    "src-ui/src/app-shell/routing.ts"
   ],
 
   "checks": []

@@ -15,6 +15,7 @@ import {
   seedOrchestrationRoutes,
 } from './helpers/orchestration';
 import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture';
+import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 
 const parent = 'conv-running';
 const parentTitle =
@@ -77,6 +78,7 @@ async function seed(
   { includeTool = false } = {},
 ) {
   await seedOrchestrationRoutes(page);
+  await mockShellRecoveryStatus(page);
   await seedActiveChats(page, [
     {
       sessionId: parent,
@@ -454,7 +456,12 @@ for (const viewport of [
         );
         if (name === 'Back to parent chat') {
           await page.goto(childUrl);
-          await expect(trail).toBeVisible();
+          await expect(
+            page.getByRole('status', { name: 'Loading Station', exact: true }),
+          ).toBeHidden({ timeout: 20_000 });
+          await expect(trail).toContainText('Review files', {
+            timeout: 15_000,
+          });
         }
       }
     });
@@ -483,19 +490,24 @@ test('tool success has readable contrast in active, parent and child chat cards'
   );
   /**
    * The parent's one call is a card in the transcript ("Read guide.md"); the
-   * child's several calls fold into one summary line ("Read 1 file, ran 1
-   * search, …") that opens their cards in a sheet.
+   * child's several calls fold into one summary line that discloses their
+   * details inline.
    */
   const successContrast = async ({ batched = false } = {}) => {
     const transcript = page.getByRole('log', {
       name: 'Conversation transcript',
     });
     let cards = transcript;
+    const batch = transcript.getByRole('button', {
+      name: 'Read 1 file, ran 1 search, used 1 tool',
+      exact: true,
+    });
     if (batched) {
-      const summary = transcript.locator('.tool-call-batch__summary').first();
-      await expect(summary).toBeVisible();
-      await summary.click();
-      cards = page.locator('.tool-call-batch-sheet__panel');
+      await batch.click();
+      await expect(batch).toHaveAttribute('aria-expanded', 'true');
+      const controls = await batch.getAttribute('aria-controls');
+      expect(controls).toBeTruthy();
+      cards = transcript.locator(`[id="${controls}"]`);
     }
     const call = cards.locator('.tool-call').first();
     // A cold first load mounts the transcript's chunks before the card.
@@ -507,9 +519,8 @@ test('tool success has readable contrast in active, parent and child chat cards'
     await expect(footer).toContainText('Success');
     const ratio = await contrastRatio(footer);
     if (batched) {
-      await page
-        .getByRole('button', { name: 'Close tool call details' })
-        .click();
+      await batch.click();
+      await expect(batch).toHaveAttribute('aria-expanded', 'false');
       await expect(cards).toBeHidden();
     }
     return ratio;

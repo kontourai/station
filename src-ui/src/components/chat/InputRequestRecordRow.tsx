@@ -8,7 +8,7 @@ const OUTCOME_LABEL: Record<InputRequestOutcome, string> = {
   pending: 'Waiting for you',
   accepted: 'Answered',
   declined: 'Declined',
-  cancelled: 'Cancelled',
+  cancelled: 'Canceled',
   allowed: 'Allowed',
   denied: 'Denied',
   opened: 'Opened',

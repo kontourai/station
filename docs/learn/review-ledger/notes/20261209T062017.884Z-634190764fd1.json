@@ -1,0 +1,7 @@
+{
+  "revision": "cfff425f0a878ba533836986542a6ebce58da2d0",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"PR 6058 review round: NearbyDiscovery.tsx's local-only description is now the single sentence 'It may share this computer's tailnet address with the local network, on any Wi-Fi it joins.'; settings.md's added consent sentence states the same fact. Other claims unchanged.","inputs":["docs/user/settings.md","src-ui/src/views/station/NearbyDiscovery.tsx"]}
+  ]
+}

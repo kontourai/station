@@ -332,6 +332,9 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         'defaultWorkspaceIsolation',
         'knowledgeStores',
         'lanDiscoveryEnabled',
+        // #6048: confirmed against `LanListeners.configure` (`=== true`) —
+        // absent is off.
+        'lanListenerEnabled',
         'mcpUiHost',
         // #4389: confirmed against `OrchestrationService.noProjectChatFolder`
         // (`?? DEFAULT_NO_PROJECT_CHAT_FOLDER`) — absent is 'private'.

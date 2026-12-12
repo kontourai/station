@@ -1,0 +1,7 @@
+{
+  "revision": "fe3e74781607b189a25893711281d51c7cfe41b8",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Deliveries route: nextDueAt is worked out when read from the last look and the current interval; a stopped stream has none. Matches withNextPollTimes in the route.","inputs":["docs/reference/api.md","src-server/routes/operations/automations.ts"]}
+  ]
+}

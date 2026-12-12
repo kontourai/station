@@ -1,4 +1,5 @@
 import {
+  HTML_REPLY_LIMITS,
   HTML_REPLY_THEME_KEYS,
   type HtmlReplyPage,
   type HtmlReplyTheme,
@@ -100,10 +101,14 @@ export function HtmlReply({
   page,
   frameOrigin,
   theme,
+  choiceHints = false,
+  onHighlightChoice,
 }: {
   page: HtmlReplyPage;
   frameOrigin: string;
   theme: 'light' | 'dark';
+  choiceHints?: boolean;
+  onHighlightChoice?: (choiceId: string) => void;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState<string | null>(null);
@@ -152,6 +157,13 @@ export function HtmlReply({
       // Only the distinct-origin proxy loads the page by message.
       if (distinct && event.data?.type === 'html-reply-ready') setReady(origin);
       if (
+        choiceHints &&
+        event.data?.type === 'html-reply-highlight-choice' &&
+        typeof event.data.choiceId === 'string' &&
+        event.data.choiceId.length <= HTML_REPLY_LIMITS.choiceIdBytes
+      )
+        onHighlightChoice?.(event.data.choiceId);
+      if (
         event.data?.type === 'html-reply-link' &&
         navigator.userActivation?.isActive &&
         !linksMuted.current &&
@@ -167,14 +179,18 @@ export function HtmlReply({
     };
     window.addEventListener('message', receive);
     return () => window.removeEventListener('message', receive);
-  }, [distinct, origin]);
+  }, [choiceHints, distinct, onHighlightChoice, origin]);
   useEffect(() => {
     if (ready === origin)
       frame.current?.contentWindow?.postMessage(
-        { type: 'html-reply-load', html: page.html },
+        {
+          type: 'html-reply-load',
+          html: page.html,
+          ...(choiceHints ? { choiceHints: true } : {}),
+        },
         origin,
       );
-  }, [ready, page.html, origin]);
+  }, [ready, page.html, origin, choiceHints]);
   useEffect(() => {
     if (ready !== origin && !stagedReady) return;
     const update = () => {

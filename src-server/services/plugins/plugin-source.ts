@@ -435,6 +435,8 @@ function unsupportedDependencyFeatures(
   if (manifest.chatChannels?.length) unsupported.push('chatChannels');
   if (manifest.automationTriggers?.length)
     unsupported.push('automationTriggers');
+  if (manifest.standingAgentTemplates?.length)
+    unsupported.push('standingAgentTemplates');
   if (manifest.providers?.length && !lifecycle) unsupported.push('providers');
   if (manifest.integrations?.required?.length) unsupported.push('integrations');
   if (manifest.tools?.required?.length) unsupported.push('tools');

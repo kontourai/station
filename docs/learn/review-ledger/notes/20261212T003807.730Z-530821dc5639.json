@@ -1,0 +1,163 @@
+{
+  "revision": "3e79c23b1105dbcb1c453588dcd188a0b03f993a",
+
+  "notes": [
+    {"path":"docs/design/remote-execution-preparation.md","note":"Checked the coordinator attempt-ID reservation, receiver claim and scoped lookup, the real Git check before start, and the path-free accepted revision. A matched check preserves its time and does not fence checkout writers. Receiver-local preparation and sender restart fixtures exercise separate parts of that route.","inputs":["docs/design/remote-execution-preparation.md","packages/contracts/src/execution-preparation.ts","src-server/services/execution-target/execution-preparation.ts","src-server/services/orchestration/delegation-attempt-claim-store.ts","src-server/tools/__tests__/station-control-delegation-preparation.test.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed preview-managed prepared forwarding, legacy schemas, refused and unconfirmed outcomes, exact-turn delivery, receiver lookup under the original grant, and Task history. The integration fixtures cover first reply, lost reply, matching, mismatched and missing revision evidence. No live prepared sender-restart or continuation qualification is claimed.","inputs":["docs/guides/delegation-attempt-claims.md","packages/sdk/src/client/delegations.ts","src-server/routes/orchestration/__tests__/delegation-result-delivery.integration.test.ts","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/delegation-attempt-claim-store.ts","src-server/services/orchestration/peer-delegation-recovery.ts","src-server/tools/station-control-delegation.ts","src-ui/src/views/task-workspace/TaskRemoteDelegationSection.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the remote delegations GET against the accepted-attempt projection. Its optional resource, commit and check time come from an authenticated receiver and a matched sender binding.","inputs":["docs/reference/api.md","packages/contracts/src/task-graph.ts","src-server/routes/orchestration/orchestration.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the execution-preparation subpath and evidence parser, accepted-attempt contract, and the call sites that retain and display the path-free result.","inputs":["docs/reference/contracts.md","packages/contracts/src/task-graph.ts","src-server/routes/orchestration/orchestration.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked lookupDelegationAttempt and the Task history SDK hook against the accepted receiver view and Task graph contracts. Workspace evidence is optional for older receivers and unprepared attempts.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/delegations.ts","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Reviewed the prepared create reservation on a verified, caller-derived peer path. The explicit receiver attempt requirement, scoped room and chat dispatch, public read authority, event replay, and ordinary local starts retain their existing owners and boundaries.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the prepared create reservation on a verified, caller-derived peer path. The explicit receiver attempt requirement, scoped room and chat dispatch, public read authority, event replay, and ordinary local starts retain their existing owners and boundaries.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the prepared create reservation on a verified, caller-derived peer path. The explicit receiver attempt requirement, scoped room and chat dispatch, public read authority, event replay, and ordinary local starts retain their existing owners and boundaries.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the prepared create reservation on a verified, caller-derived peer path. The explicit receiver attempt requirement, scoped room and chat dispatch, public read authority, event replay, and ordinary local starts retain their existing owners and boundaries.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the prepared create reservation on a verified, caller-derived peer path. The explicit receiver attempt requirement, scoped room and chat dispatch, public read authority, event replay, and ordinary local starts retain their existing owners and boundaries.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the prepared create reservation on a verified, caller-derived peer path. The explicit receiver attempt requirement, scoped room and chat dispatch, public read authority, event replay, and ordinary local starts retain their existing owners and boundaries.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the prepared create reservation on a verified, caller-derived peer path. The explicit receiver attempt requirement, scoped room and chat dispatch, public read authority, event replay, and ordinary local starts retain their existing owners and boundaries.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Reviewed the prepared create reservation on a verified, caller-derived peer path. The explicit receiver attempt requirement, scoped room and chat dispatch, public read authority, event replay, and ordinary local starts retain their existing owners and boundaries.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the prepared create reservation on a verified, caller-derived peer path. The explicit receiver attempt requirement, scoped room and chat dispatch, public read authority, event replay, and ordinary local starts retain their existing owners and boundaries.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the prepared create reservation on a verified, caller-derived peer path. The explicit receiver attempt requirement, scoped room and chat dispatch, public read authority, event replay, and ordinary local starts retain their existing owners and boundaries.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the prepared create reservation on a verified, caller-derived peer path. The explicit receiver attempt requirement, scoped room and chat dispatch, public read authority, event replay, and ordinary local starts retain their existing owners and boundaries.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the prepared create reservation on a verified, caller-derived peer path. The explicit receiver attempt requirement, scoped room and chat dispatch, public read authority, event replay, and ordinary local starts retain their existing owners and boundaries.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the prepared create reservation on a verified, caller-derived peer path. The explicit receiver attempt requirement, scoped room and chat dispatch, public read authority, event replay, and ordinary local starts retain their existing owners and boundaries.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the prepared create reservation on a verified, caller-derived peer path. The explicit receiver attempt requirement, scoped room and chat dispatch, public read authority, event replay, and ordinary local starts retain their existing owners and boundaries.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the prepared create reservation on a verified, caller-derived peer path. The explicit receiver attempt requirement, scoped room and chat dispatch, public read authority, event replay, and ordinary local starts retain their existing owners and boundaries.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the prepared create reservation on a verified, caller-derived peer path. The explicit receiver attempt requirement, scoped room and chat dispatch, public read authority, event replay, and ordinary local starts retain their existing owners and boundaries.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the prepared create reservation on a verified, caller-derived peer path. The explicit receiver attempt requirement, scoped room and chat dispatch, public read authority, event replay, and ordinary local starts retain their existing owners and boundaries.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the prepared create reservation on a verified, caller-derived peer path. The explicit receiver attempt requirement, scoped room and chat dispatch, public read authority, event replay, and ordinary local starts retain their existing owners and boundaries.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Reviewed the prepared create reservation on a verified, caller-derived peer path. The explicit receiver attempt requirement, scoped room and chat dispatch, public read authority, event replay, and ordinary local starts retain their existing owners and boundaries.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed the prepared create reservation on a verified, caller-derived peer path. The explicit receiver attempt requirement, scoped room and chat dispatch, public read authority, event replay, and ordinary local starts retain their existing owners and boundaries.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the prepared create reservation on a verified, caller-derived peer path. The explicit receiver attempt requirement, scoped room and chat dispatch, public read authority, event replay, and ordinary local starts retain their existing owners and boundaries.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed the prepared create reservation on a verified, caller-derived peer path. The explicit receiver attempt requirement, scoped room and chat dispatch, public read authority, event replay, and ordinary local starts retain their existing owners and boundaries.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Reviewed the prepared create reservation on a verified, caller-derived peer path. The explicit receiver attempt requirement, scoped room and chat dispatch, public read authority, event replay, and ordinary local starts retain their existing owners and boundaries.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Reviewed the prepared create reservation on a verified, caller-derived peer path. The explicit receiver attempt requirement, scoped room and chat dispatch, public read authority, event replay, and ordinary local starts retain their existing owners and boundaries.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the prepared bind through handshake, sender reserve, single POST, verified-grant lookup and matching original-turn evidence. The scoped peer, continuation, delegated room and local provider paths keep their existing authorization and admission checks.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"Traced the prepared bind through handshake, sender reserve, single POST, verified-grant lookup and matching original-turn evidence. The scoped peer, continuation, delegated room and local provider paths keep their existing authorization and admission checks.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/station-peer-pairing.md","note":"Traced the prepared bind through handshake, sender reserve, single POST, verified-grant lookup and matching original-turn evidence. The scoped peer, continuation, delegated room and local provider paths keep their existing authorization and admission checks.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Traced the prepared bind through handshake, sender reserve, single POST, verified-grant lookup and matching original-turn evidence. The scoped peer, continuation, delegated room and local provider paths keep their existing authorization and admission checks.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Traced the prepared bind through handshake, sender reserve, single POST, verified-grant lookup and matching original-turn evidence. The scoped peer, continuation, delegated room and local provider paths keep their existing authorization and admission checks.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Traced the prepared bind through handshake, sender reserve, single POST, verified-grant lookup and matching original-turn evidence. The scoped peer, continuation, delegated room and local provider paths keep their existing authorization and admission checks.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Traced the prepared bind through handshake, sender reserve, single POST, verified-grant lookup and matching original-turn evidence. The scoped peer, continuation, delegated room and local provider paths keep their existing authorization and admission checks.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Traced the prepared bind through handshake, sender reserve, single POST, verified-grant lookup and matching original-turn evidence. The scoped peer, continuation, delegated room and local provider paths keep their existing authorization and admission checks.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Traced the prepared bind through handshake, sender reserve, single POST, verified-grant lookup and matching original-turn evidence. The scoped peer, continuation, delegated room and local provider paths keep their existing authorization and admission checks.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Traced the prepared bind through handshake, sender reserve, single POST, verified-grant lookup and matching original-turn evidence. The scoped peer, continuation, delegated room and local provider paths keep their existing authorization and admission checks.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Traced the prepared bind through handshake, sender reserve, single POST, verified-grant lookup and matching original-turn evidence. The scoped peer, continuation, delegated room and local provider paths keep their existing authorization and admission checks.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Traced the prepared bind through handshake, sender reserve, single POST, verified-grant lookup and matching original-turn evidence. The scoped peer, continuation, delegated room and local provider paths keep their existing authorization and admission checks.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Traced the prepared bind through handshake, sender reserve, single POST, verified-grant lookup and matching original-turn evidence. The scoped peer, continuation, delegated room and local provider paths keep their existing authorization and admission checks.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Traced the prepared bind through handshake, sender reserve, single POST, verified-grant lookup and matching original-turn evidence. The scoped peer, continuation, delegated room and local provider paths keep their existing authorization and admission checks.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Traced the prepared bind through handshake, sender reserve, single POST, verified-grant lookup and matching original-turn evidence. The scoped peer, continuation, delegated room and local provider paths keep their existing authorization and admission checks.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Traced the prepared bind through handshake, sender reserve, single POST, verified-grant lookup and matching original-turn evidence. The scoped peer, continuation, delegated room and local provider paths keep their existing authorization and admission checks.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the prepared bind through handshake, sender reserve, single POST, verified-grant lookup and matching original-turn evidence. The scoped peer, continuation, delegated room and local provider paths keep their existing authorization and admission checks.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Traced the prepared bind through handshake, sender reserve, single POST, verified-grant lookup and matching original-turn evidence. The scoped peer, continuation, delegated room and local provider paths keep their existing authorization and admission checks.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Traced the prepared bind through handshake, sender reserve, single POST, verified-grant lookup and matching original-turn evidence. The scoped peer, continuation, delegated room and local provider paths keep their existing authorization and admission checks.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The accepted remote delegation projection adds optional workspace revision evidence. Task placement, worktree and Session lineage contracts have the same fields and meanings.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The accepted remote delegation projection adds optional workspace revision evidence. Task placement, worktree and Session lineage contracts have the same fields and meanings.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The accepted remote delegation projection adds optional workspace revision evidence. Task placement, worktree and Session lineage contracts have the same fields and meanings.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The accepted remote delegation projection adds optional workspace revision evidence. Task placement, worktree and Session lineage contracts have the same fields and meanings.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The accepted remote delegation projection adds optional workspace revision evidence. Task placement, worktree and Session lineage contracts have the same fields and meanings.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The accepted remote delegation projection adds optional workspace revision evidence. Task placement, worktree and Session lineage contracts have the same fields and meanings.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/guides/agent-development.md","note":"The SDK receiver lookup retains its request, scope and error contract. It can now expose path-free revision evidence on an accepted prepared claim. Ordinary creates, CLI calls and approval/continuation SDK methods keep their documented behavior.","inputs":["packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"The SDK receiver lookup retains its request, scope and error contract. It can now expose path-free revision evidence on an accepted prepared claim. Ordinary creates, CLI calls and approval/continuation SDK methods keep their documented behavior.","inputs":["packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The SDK receiver lookup retains its request, scope and error contract. It can now expose path-free revision evidence on an accepted prepared claim. Ordinary creates, CLI calls and approval/continuation SDK methods keep their documented behavior.","inputs":["packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"The SDK receiver lookup retains its request, scope and error contract. It can now expose path-free revision evidence on an accepted prepared claim. Ordinary creates, CLI calls and approval/continuation SDK methods keep their documented behavior.","inputs":["packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"The SDK receiver lookup retains its request, scope and error contract. It can now expose path-free revision evidence on an accepted prepared claim. Ordinary creates, CLI calls and approval/continuation SDK methods keep their documented behavior.","inputs":["packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"The SDK receiver lookup retains its request, scope and error contract. It can now expose path-free revision evidence on an accepted prepared claim. Ordinary creates, CLI calls and approval/continuation SDK methods keep their documented behavior.","inputs":["packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"The SDK receiver lookup retains its request, scope and error contract. It can now expose path-free revision evidence on an accepted prepared claim. Ordinary creates, CLI calls and approval/continuation SDK methods keep their documented behavior.","inputs":["packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"The SDK receiver lookup retains its request, scope and error contract. It can now expose path-free revision evidence on an accepted prepared claim. Ordinary creates, CLI calls and approval/continuation SDK methods keep their documented behavior.","inputs":["packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"The SDK receiver lookup retains its request, scope and error contract. It can now expose path-free revision evidence on an accepted prepared claim. Ordinary creates, CLI calls and approval/continuation SDK methods keep their documented behavior.","inputs":["packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The SDK receiver lookup retains its request, scope and error contract. It can now expose path-free revision evidence on an accepted prepared claim. Ordinary creates, CLI calls and approval/continuation SDK methods keep their documented behavior.","inputs":["packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"Reviewed accepted prepared receipt projection against the persisted admission and grant-bound route. Claims, capacity, dedupe, refusal tombstones and peer partition remain intact. The optional projection carries resource ID, commit and check time.","inputs":["src-server/services/orchestration/delegation-attempt-claim-store.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed accepted prepared receipt projection against the persisted admission and grant-bound route. Claims, capacity, dedupe, refusal tombstones and peer partition remain intact. The optional projection carries resource ID, commit and check time.","inputs":["src-server/services/orchestration/delegation-attempt-claim-store.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed accepted prepared receipt projection against the persisted admission and grant-bound route. Claims, capacity, dedupe, refusal tombstones and peer partition remain intact. The optional projection carries resource ID, commit and check time.","inputs":["src-server/services/orchestration/delegation-attempt-claim-store.ts"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Reviewed accepted prepared receipt projection against the persisted admission and grant-bound route. Claims, capacity, dedupe, refusal tombstones and peer partition remain intact. The optional projection carries resource ID, commit and check time.","inputs":["src-server/services/orchestration/delegation-attempt-claim-store.ts"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Reviewed accepted prepared receipt projection against the persisted admission and grant-bound route. Claims, capacity, dedupe, refusal tombstones and peer partition remain intact. The optional projection carries resource ID, commit and check time.","inputs":["src-server/services/orchestration/delegation-attempt-claim-store.ts"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Reviewed accepted prepared receipt projection against the persisted admission and grant-bound route. Claims, capacity, dedupe, refusal tombstones and peer partition remain intact. The optional projection carries resource ID, commit and check time.","inputs":["src-server/services/orchestration/delegation-attempt-claim-store.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed accepted prepared receipt projection against the persisted admission and grant-bound route. Claims, capacity, dedupe, refusal tombstones and peer partition remain intact. The optional projection carries resource ID, commit and check time.","inputs":["src-server/services/orchestration/delegation-attempt-claim-store.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Reviewed accepted prepared receipt projection against the persisted admission and grant-bound route. Claims, capacity, dedupe, refusal tombstones and peer partition remain intact. The optional projection carries resource ID, commit and check time.","inputs":["src-server/services/orchestration/delegation-attempt-claim-store.ts"]},
+
+    {"path":"docs/glossary.md","note":"The execution-preparation subpath adds verified revision evidence for accepted prepared delegation. Existing contract taxonomy, ownership and build/module guidance still apply.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The execution-preparation subpath adds verified revision evidence for accepted prepared delegation. Existing contract taxonomy, ownership and build/module guidance still apply.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"The execution-preparation subpath adds verified revision evidence for accepted prepared delegation. Existing contract taxonomy, ownership and build/module guidance still apply.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The SDK reference describes the optional receiver and Task query evidence. Existing query scope, Task incarnation, polling, preview-off and error behavior still apply.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The SDK reference describes the optional receiver and Task query evidence. Existing query scope, Task incarnation, polling, preview-off and error behavior still apply.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/design/terminal.md","note":"The Task history endpoint describes the optional path-free workspace evidence. Its response ownership, preview, authority and list bounds are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The Task history endpoint describes the optional path-free workspace evidence. Its response ownership, preview, authority and list bounds are unchanged.","inputs":["docs/reference/api.md"]}
+  ]
+}

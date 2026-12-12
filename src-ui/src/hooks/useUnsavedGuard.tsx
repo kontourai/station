@@ -9,6 +9,7 @@ import {
 import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { navigationStore } from '../contexts/navigation-store';
 import { UnsavedGuardOwnerContext } from '../contexts/UnsavedGuardOwnerContext';
+import type { NavigationView } from '../types';
 
 /**
  * Reusable unsaved-changes guard.
@@ -19,7 +20,13 @@ import { UnsavedGuardOwnerContext } from '../contexts/UnsavedGuardOwnerContext';
  *   function handleSelect(id) { guard( => doSelect(id)); }
  *   return <>{view}<DiscardModal /></>;
  */
-export function useUnsavedGuard(dirty: boolean, onDiscard?: () => boolean) {
+export function useUnsavedGuard(
+  dirty: boolean,
+  onDiscard?: () => boolean,
+  keeps?: (destination: NavigationView) => boolean,
+) {
+  const keepsRef = useRef(keeps);
+  keepsRef.current = keeps;
   const discard = useRef(onDiscard);
   discard.current = onDiscard;
   const [showDiscard, setShowDiscard] = useState(false);
@@ -72,6 +79,7 @@ export function useUnsavedGuard(dirty: boolean, onDiscard?: () => boolean) {
       navigationGuardId.current,
       guard,
       owner,
+      (destination) => keepsRef.current?.(destination) === true,
     );
   }, [dirty, guard, owner]);
 

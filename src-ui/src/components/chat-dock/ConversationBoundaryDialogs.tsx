@@ -168,6 +168,7 @@ export function ConversationBoundaryDialogs({
           currentAgentId={handoffSession.agentSlug}
           onStage={handoffIsActive ? onStageAgentChange : undefined}
           executionPreset={handoffSource.executionPreset}
+          agentPreset={handoffSource.agentPreset}
           prepareDraft={
             handoffIsActive ? chatInput.prepareOutgoingText : undefined
           }
@@ -214,7 +215,7 @@ export function ConversationBoundaryDialogs({
             }
             // The engine picker has no trigger to return to: the composer.
             requestAnimationFrame(() => {
-              // The trigger can be gone (Run setup closed on a phone, or the
+              // The trigger can be gone (the composer settings closed on a phone, or the
               // engine picker has none): fall back to the composer.
               const trigger = handoffReturnFocusRef.current;
               (trigger?.isConnected
@@ -280,7 +281,7 @@ export function ConversationBoundaryDialogs({
             invalidate(conversationQueries.inventory().queryKey);
             setHandoffSource(null);
             requestAnimationFrame(() => {
-              // The trigger can be gone (Run setup closed on a phone, or the
+              // The trigger can be gone (the composer settings closed on a phone, or the
               // engine picker has none): fall back to the composer.
               const trigger = handoffReturnFocusRef.current;
               (trigger?.isConnected

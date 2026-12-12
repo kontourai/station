@@ -14,7 +14,7 @@ import {
   DASHBOARD_JS,
 } from '../../../packages/telemetry-broker/src/public-dashboard.ts';
 import { type AccessConfiguration, insightsAccess } from './access-session.ts';
-import { INSIGHTS_HTML, INSIGHTS_JS } from './insights-page.ts';
+import { INSIGHTS_JS, insightsHtml } from './insights-page.ts';
 import { callReceiver, type ReceiverNamespace } from './receiver.ts';
 
 // The Durable Object class must be exported from the Worker's main module;
@@ -47,6 +47,8 @@ export interface Env extends AccessConfiguration {
   LITE_MAX_ROWS?: string;
   LITE_MAX_BYTES?: string;
   LITE_RETENTION_DAYS?: string;
+  /** Off-by-default read-only hosted Insights Feature Preview. */
+  INSIGHTS_EXPLORER_ENABLED?: string;
 }
 
 const OPERATOR_BODY_LIMIT_BYTES = 131_072;
@@ -261,7 +263,10 @@ export async function handleRequest(
     if (pathname === '/public/dashboard.js')
       return page(DASHBOARD_JS, 'text/javascript');
     if (pathname === '/insights' || pathname === '/insights/')
-      return page(INSIGHTS_HTML, 'text/html');
+      return page(
+        insightsHtml(env.INSIGHTS_EXPLORER_ENABLED === 'true'),
+        'text/html',
+      );
     if (pathname === '/insights/insights.js')
       return page(INSIGHTS_JS, 'text/javascript');
   }

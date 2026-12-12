@@ -218,19 +218,22 @@ export function sessionProjectLabel(
   return null;
 }
 
-/** A compact directory display; it does not establish Project membership. */
+/**
+ * The folder a session runs in, by name: the folder's own name, or "Chat
+ * workspace" for one Station made for the chat (the server says which, so no
+ * hash path is ever shown). It does not establish Project membership.
+ */
 export function sessionCwdLabel(
-  session: Pick<OrchestrationSessionSummary, 'cwd'>,
+  session: Pick<OrchestrationSessionSummary, 'cwd' | 'cwdManagedWorkspace'>,
 ): string | undefined {
   const cwd = session.cwd?.trim();
   if (!cwd) return undefined;
+  if (session.cwdManagedWorkspace) return 'Chat workspace';
   if (/^(?:[/\\]+|[a-z]:[/\\]+)$/i.test(cwd)) return cwd;
-  const suffix = cwd
+  return cwd
     .split(/[/\\]+/)
     .filter(Boolean)
-    .slice(-2)
-    .join('/');
-  return suffix ? `…/${suffix}` : undefined;
+    .pop();
 }
 
 /*

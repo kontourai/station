@@ -49,7 +49,7 @@ test('the CLI accepts canonical untracked source and refuses new recipe debt and
 
   writeFileSync(
     source,
-    '<><button className="item__action">Save</button><dialog open /><aside role={"alertdialog"} /></>',
+    '<><button className="item__action">Save</button><dialog open /><aside role={"alertdialog"} /><p role="alert">Read failed.</p></>',
   );
   writeFileSync(css, '.action { padding: var(--space-4); }');
   const refused = run();
@@ -60,9 +60,78 @@ test('the CLI accepts canonical untracked source and refuses new recipe debt and
     'bespoke-dialog:dialog',
     'bespoke-dialog:aside',
     'legacy-token:--space-4',
+    'literal-alert:p',
   ]) {
     expect(refused.stderr).toContain(finding);
   }
+  expect(refused.stdout).toContain(
+    'Literal alerts outside state owners: 1 (baseline 0)',
+  );
+  const connect = join(cwd, 'packages/connect/src/react/Pairing.tsx');
+  mkdirSync(resolve(connect, '..'), { recursive: true });
+  writeFileSync(connect, '<section role="alert">Pairing failed.</section>');
+  writeFileSync(
+    source,
+    `<>
+      <aside role={failed ? 'alert' : 'status'} />
+      <output {...(failed ? { role: 'alert' } : {})} />
+      <p role={mode === 'alert' ? 'status' : 'log'} />
+      <p {...{ title: 'alert', role: 'status' }} />
+    </>`,
+  );
+  writeFileSync(
+    join(cwd, 'src-ui/src/boot.ts'),
+    `screen.setAttribute('role', 'alert');
+     screen.setAttribute('title', 'alert');
+     screen.setAttribute('role', 'status');`,
+  );
+  writeFileSync(css, '.action { padding: var(--k-space-2); }');
+  const roles = run();
+  expect(roles.error).toBeUndefined();
+  expect(roles.status, roles.stderr).toBe(1);
+  for (const finding of [
+    'packages/connect/src/react/Pairing.tsx: literal-alert:section (+1)',
+    'src-ui/src/Action.tsx: literal-alert:aside (+1)',
+    'src-ui/src/Action.tsx: literal-alert:output (+1)',
+    'src-ui/src/boot.ts: literal-alert:setAttribute (+1)',
+  ]) {
+    expect(roles.stderr).toContain(finding);
+  }
+  expect(roles.stdout).toContain(
+    'Literal alerts outside state owners: 4 (baseline 0)',
+  );
+
+  writeFileSync(connect, '<section role="status" />');
+  writeFileSync(
+    join(cwd, 'src-ui/src/boot.ts'),
+    "screen.setAttribute('role', 'status');",
+  );
+  for (const [jsx, site] of [
+    ["const p = { role: 'alert' }; <p {...p} />;", 'p'],
+    ["const ROLE = 'alert'; <aside role={ROLE} />;", 'aside'],
+    ["React.createElement('p', { role: 'alert' }, 'Error');", 'createElement'],
+    ["screen.role = 'alert';", 'role-assignment'],
+  ]) {
+    writeFileSync(source, jsx);
+    const seeded = run();
+    expect(seeded.error).toBeUndefined();
+    expect(seeded.status, seeded.stderr).toBe(1);
+    expect(seeded.stderr).toContain(
+      `src-ui/src/Action.tsx: literal-alert:${site} (+1)`,
+    );
+  }
+  writeFileSync(
+    source,
+    `
+    const ROLE = 'alert';
+    const render = (ROLE) => <p role={ROLE} />;
+    const p = { role: 'status' };
+    <aside {...p} />;
+    React.createElement('p', { title: 'alert' });
+    screen.title = 'alert';
+  `,
+  );
+  expect(run().status).toBe(0);
   writeFileSync(baseline, JSON.stringify({ version: 1, files: null }));
   const malformed = run();
   expect(malformed.error).toBeUndefined();
@@ -72,7 +141,7 @@ test('the CLI accepts canonical untracked source and refuses new recipe debt and
   );
 }, 60_000);
 
-test('the CLI advises on new literal styles across the UI while preserving the ratchet exit code', () => {
+test('the CLI advises on new literal font sizes and leaves spacing to the CSS ratchet', () => {
   const cwd = makeTempDir('station-literal-style-cli-');
   const env = {
     ...sanitizedGitEnvironment(),
@@ -178,35 +247,16 @@ test('the CLI advises on new literal styles across the UI while preserving the r
   expect(result.error).toBeUndefined();
   expect(result.status, result.stderr).toBe(0);
   const findings = result.stderr.trim().split('\n');
-  expect(findings).toHaveLength(8);
+  expect(findings).toHaveLength(2);
   expect(findings).toEqual(
     expect.arrayContaining([
       expect.stringContaining(
         `${row}:5: literal style advisory: font-size uses 12.5px.`,
       ),
       expect.stringContaining(
-        `${row}: literal style advisory: 1 new padding declaration using 4px among changed lines 1, 2.`,
-      ),
-      expect.stringContaining(
-        `${row}:2: literal style advisory: 2 new gap declarations using 6px.`,
-      ),
-      expect.stringContaining(
-        `${sdk}:1: literal style advisory: padding-inline uses 8px.`,
-      ),
-      expect.stringContaining(
-        `${pane}:1: literal style advisory: column-gap uses 0.5rem.`,
-      ),
-      expect.stringContaining(
         `${board}:2: literal style advisory: font-size uses 13px.`,
-      ),
-      expect.stringContaining(
-        `${discovery}: literal style advisory: 1 new padding declaration using 8px 14px among changed lines 2, 3.`,
-      ),
-      expect.stringContaining(
-        `${theme}:1: literal style advisory: row-gap uses 10px.`,
       ),
     ]),
   );
   expect(result.stderr).toContain('--k-text-*');
-  expect(result.stderr).toContain('--k-space-*');
 }, 60_000);

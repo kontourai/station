@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { consumePendingConnectionsModal } from '../../../lib/connectionModalEvents';
 
 const state = vi.hoisted(() => ({
   requests: [] as unknown[],
+  apiBase: 'https://studio.example.test:3141',
   confirm: vi.fn(),
   confirmReset: vi.fn(),
   deny: vi.fn(),
@@ -36,6 +37,7 @@ vi.mock('@kontourai/station-sdk', () => {
     }
   }
   return {
+    useAttentionQuery: () => ({ isSuccess: true }),
     useConfirmDevicePairingRequestMutation: () => ({
       mutate: state.confirm,
       reset: state.confirmReset,
@@ -61,7 +63,7 @@ vi.mock('../useStationData', () => ({
   usePendingDeviceRequests: () => state.requests,
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
-  useApiBase: () => ({ apiBase: 'https://studio.example.test:3141' }),
+  useApiBase: () => ({ apiBase: state.apiBase }),
 }));
 vi.mock('../../../hooks/useActiveStationName', () => ({
   useThisStationName: () => 'Studio Mac',
@@ -95,6 +97,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   consumePendingConnectionsModal();
   state.requests = [request()];
+  state.apiBase = 'https://studio.example.test:3141';
   state.confirmState = { ...idle };
   state.denyState = { ...idle };
 });
@@ -113,15 +116,148 @@ describe('a device asking for access, at the top of the page', () => {
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
   });
 
-  it('says what the device asks for before Approve, and sends Approve and Deny to the existing routes by request id', () => {
+  it('has no Approve in the row; Review opens the shared dialog', () => {
     render(<PendingAccessRequests />);
     expect(screen.getByText('Phone · Safari asks for access')).toBeTruthy();
-    expect(screen.getByText(/Asks for Standard\./)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-    expect(state.confirm).toHaveBeenCalledWith('req-1');
-    fireEvent.click(screen.getByRole('button', { name: 'Deny' }));
-    expect(state.deny).toHaveBeenCalledWith('req-1');
+    expect(screen.getByText(/Asks for Standard/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    const dialog = screen.getByRole('dialog');
+    const field = within(dialog).getByRole('textbox', {
+      name: 'Number shown on the device',
+    });
+    const approve = within(dialog).getByRole('button', { name: 'Approve' });
+    expect(document.activeElement).toBe(field);
+    fireEvent.click(approve);
+    fireEvent.change(field, { target: { value: '4829' } });
+    fireEvent.click(approve);
+    expect(state.confirm).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toBe('Type all six digits.');
+    fireEvent.change(field, { target: { value: '482913' } });
+    fireEvent.paste(field, { clipboardData: { getData: () => '4829137' } });
+    fireEvent.click(approve);
+    expect(state.confirm).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toBe(
+      'That’s more than six digits.',
+    );
+    fireEvent.change(field, { target: { value: '482913' } });
+    fireEvent.click(approve);
+    expect(state.confirm).toHaveBeenCalledWith(
+      { requestId: 'req-1', scope: undefined, matchNumber: '482913' },
+      expect.objectContaining({ onError: expect.any(Function) }),
+    );
   });
+
+  it('opens the linked request once and leaves the field blank after closing it', () => {
+    render(<PendingAccessRequests focusRequest="req-1" />);
+    const field = screen.getByRole<HTMLInputElement>('textbox');
+    fireEvent.change(field, { target: { value: '123456' } });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Close access request' }),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('');
+  });
+
+  it('clears the typed entry when the request disappears or the Station changes', () => {
+    const { rerender } = render(<PendingAccessRequests />);
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: '482913' },
+    });
+
+    state.requests = [];
+    rerender(<PendingAccessRequests />);
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(screen.getByRole('heading', { name: /already been decided/ })).toBe(
+      document.activeElement,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    state.requests = [request({ source: { requestId: 'req-2' } })];
+    rerender(<PendingAccessRequests />);
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('');
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: '123456' },
+    });
+
+    state.apiBase = 'https://another.example.test:3141';
+    rerender(<PendingAccessRequests />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('');
+    expect(state.confirm).not.toHaveBeenCalled();
+  });
+
+  it('restages the exact request without the typed number when consent entry is required', () => {
+    render(<PendingAccessRequests />);
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: '482913' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    act(() =>
+      state.confirm.mock.lastCall?.[1].onError(
+        new DevicePairingRequestActionError(
+          400,
+          'match_number_on_passkey_page',
+        ),
+      ),
+    );
+
+    expect(state.confirm).toHaveBeenCalledTimes(2);
+    expect(state.confirm).toHaveBeenLastCalledWith(
+      { requestId: 'req-1', scope: undefined, stage: true },
+      expect.anything(),
+    );
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
+  });
+
+  it('says a stale link was already decided', () => {
+    render(<PendingAccessRequests focusRequest="req-gone" />);
+    expect(screen.getByRole('status').textContent).toMatch(
+      /already been decided/,
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it.each([
+    [409, 'match_number_mismatch', 'Number didn’t match'],
+    [
+      410,
+      'offer_unavailable',
+      'That request has already been decided or has expired. Nothing was changed.',
+    ],
+  ] as const)(
+    'focuses the result of an approval refused with %s %s',
+    (status, code, message) => {
+      render(<PendingAccessRequests />);
+      fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: '482913' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+      act(() =>
+        state.confirm.mock.lastCall?.[1].onError(
+          new DevicePairingRequestActionError(status, code),
+        ),
+      );
+      const result = screen.getByRole('heading', { name: message });
+      if (code === 'match_number_mismatch') {
+        expect(document.activeElement).toBe(screen.getByRole('dialog'));
+        expect(screen.getByRole('alert').textContent).toContain(
+          'The request from Phone · Safari was turned down. If it’s your device, ask for access again on it. It will show a new number.',
+        );
+      } else {
+        expect(document.activeElement).toBe(result);
+      }
+      expect(screen.queryByRole('textbox')).toBeNull();
+    },
+  );
 
   it('names what a request asks for before Approve, even when it is not a preset: read-only plus running commands, never “Custom access”', () => {
     state.requests = [
@@ -174,9 +310,8 @@ describe('a device asking for access, at the top of the page', () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByText(/Asks for Delegation/)).toBeNull();
-    // Approve is still the same call: nothing about the scope is sent back.
-    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-    expect(state.confirm).toHaveBeenCalledWith('req-1');
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    expect(screen.queryByText('Limit access')).toBeNull();
   });
 
   it('offers only Deny where the viewer may refuse a request but not grant what it asks for', () => {
@@ -194,12 +329,43 @@ describe('a device asking for access, at the top of the page', () => {
     expect(screen.getByText(/can’t grant that access/)).toBeTruthy();
   });
 
-  it('hands a request that must be linked to an account to the full review, and approves nothing itself', () => {
-    state.requests = [request({ requiresAccountBinding: true })];
-    render(<PendingAccessRequests />);
-    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+  it('hands only the account request named in a tray link to Connections', () => {
+    state.requests = [
+      request({ requiresAccountBinding: true }),
+      request({
+        deviceName: 'Another browser',
+        source: { requestId: 'req-2' },
+        requiresAccountBinding: true,
+      }),
+    ];
+    render(<PendingAccessRequests focusRequest="req-2" />);
     expect(state.confirm).not.toHaveBeenCalled();
-    expect(consumePendingConnectionsModal()).toEqual({ mode: 'pair-host' });
+    expect(consumePendingConnectionsModal()).toEqual({
+      mode: 'pair-host',
+      focusRequestId: 'req-2',
+    });
+  });
+
+  it('opens the exact account request selected from the Devices rows', () => {
+    state.requests = [
+      request({ requiresAccountBinding: true }),
+      request({
+        deviceName: 'Another browser',
+        source: { requestId: 'req-2' },
+        requiresAccountBinding: true,
+      }),
+    ];
+    render(<PendingAccessRequests />);
+    const row = screen
+      .getAllByRole('listitem')
+      .find((item) => within(item).queryByText(/Another browser/));
+    expect(row).toBeDefined();
+    fireEvent.click(within(row!).getByRole('button', { name: 'Review' }));
+    expect(consumePendingConnectionsModal()).toEqual({
+      mode: 'pair-host',
+      focusRequestId: 'req-2',
+    });
+    expect(state.confirm).not.toHaveBeenCalled();
   });
 
   it('lists every device that is asking, each with its own decision', () => {
@@ -211,31 +377,14 @@ describe('a device asking for access, at the top of the page', () => {
       }),
     ];
     render(<PendingAccessRequests />);
-    expect(screen.getAllByRole('button', { name: 'Approve' })).toHaveLength(2);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Approve' })[1]!);
-    expect(state.confirm).toHaveBeenCalledWith('req-2');
-  });
-
-  it('puts a refusal on the request it concerns, not on every row', () => {
-    state.requests = [
-      request(),
-      request({
-        deviceName: 'Chrome on a laptop',
-        source: { requestId: 'req-2' },
-      }),
-    ];
-    state.confirmState = {
-      isPending: false,
-      isError: true,
-      error: new DevicePairingRequestActionError(403),
-      variables: 'req-2',
-    };
-    render(<PendingAccessRequests />);
     const rows = screen.getAllByRole('listitem');
-    expect(within(rows[0]!).queryByRole('alert')).toBeNull();
-    expect(within(rows[1]!).getByRole('alert').textContent).toContain(
-      'can’t approve access requests',
-    );
+    fireEvent.click(within(rows[1]!).getByRole('button', { name: 'Review' }));
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Number shown on the device',
+        description: /Chrome on a laptop/,
+      }),
+    ).toBeTruthy();
   });
 
   it('puts a failed Deny on its own request too', () => {
@@ -257,75 +406,60 @@ describe('a device asking for access, at the top of the page', () => {
     expect(within(rows[1]!).queryByRole('alert')).toBeNull();
   });
 
-  describe('when the Station wants a passkey first (its answer is 202)', () => {
-    const review = (reviewUrl: string) =>
-      new StationStepUpRequiredError({
-        id: 'tx-1',
-        reviewUrl,
-        expiresAt: Date.now() + 60_000,
-      });
+  describe('when the Station wants a passkey first', () => {
+    beforeEach(() => {
+      state.requests = [request({ numberEntry: 'passkey-page' })];
+    });
 
-    it('offers “Confirm with passkey” for the Station’s own confirmation page, in the shared sheet', () => {
+    it('shows no field, says Continue, and stages with no number', () => {
+      render(<PendingAccessRequests />);
+      fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+      expect(screen.queryByRole('textbox')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+      expect(state.confirm).toHaveBeenCalledWith(
+        { requestId: 'req-1', scope: undefined, stage: true },
+        expect.anything(),
+      );
+    });
+
+    it('opens the Station’s confirmation page and says where to type the number', () => {
+      const reviewUrl = 'https://studio.example.test/review/tx-1';
       state.confirmState = {
-        isPending: false,
-        isError: true,
-        error: review('https://studio.example.test/review/tx-1'),
-        variables: 'req-1',
+        ...idle,
+        error: new StationStepUpRequiredError({
+          id: 'tx-1',
+          reviewUrl,
+          expiresAt: Date.now() + 60_000,
+        }),
       };
       const open = vi.spyOn(window, 'open').mockReturnValue(null);
       render(<PendingAccessRequests />);
+      fireEvent.click(screen.getByRole('button', { name: 'Review' }));
       const dialog = screen.getByRole('dialog', { name: 'Confirm it’s you' });
       expect(
-        within(dialog).getByText(/Studio Mac opens a page where you confirm/),
+        within(dialog).getByText(/type the number Phone · Safari shows/),
       ).toBeTruthy();
       fireEvent.click(
         within(dialog).getByRole('button', { name: 'Confirm with passkey' }),
       );
-      expect(open).toHaveBeenCalledWith(
-        'https://studio.example.test/review/tx-1',
-        '_blank',
-        'noopener',
+      expect(open).toHaveBeenCalledWith(reviewUrl, '_blank', 'noopener');
+      open.mockRestore();
+    });
+
+    it('switches to here mode when the Station asks for the number', () => {
+      render(<PendingAccessRequests />);
+      fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+      act(() =>
+        state.confirm.mock.lastCall?.[1].onError(
+          new DevicePairingRequestActionError(400, 'match_number_required'),
+        ),
       );
-      // Not an error, and not a dead end: the row says nothing about it.
-      expect(within(screen.getByRole('list')).queryByRole('alert')).toBeNull();
-    });
-
-    it('cancelling the sheet clears the pending confirmation and applies nothing', () => {
-      state.confirmState = {
-        isPending: false,
-        isError: true,
-        error: review('https://studio.example.test/review/tx-1'),
-        variables: 'req-1',
-      };
-      render(<PendingAccessRequests />);
-      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-      expect(state.confirmReset).toHaveBeenCalled();
-      expect(state.confirm).not.toHaveBeenCalled();
-    });
-
-    it('refuses a confirmation address that is not on the Station’s own host and offers no link', () => {
-      state.confirmState = {
-        isPending: false,
-        isError: true,
-        error: review('https://evil.example.net/review/tx-1'),
-        variables: 'req-1',
-      };
-      render(<PendingAccessRequests />);
-      expect(screen.queryByRole('dialog')).toBeNull();
-      expect(screen.getByRole('alert').textContent).toContain(
-        'invalid confirmation address',
+      expect(document.activeElement).toBe(screen.getByRole('textbox'));
+      expect(screen.getByRole('alert').textContent).toBe(
+        'Type all six digits.',
       );
-    });
-
-    it('closes the sheet once the request is no longer waiting', () => {
-      state.confirmState = {
-        isPending: false,
-        isError: true,
-        error: review('https://studio.example.test/review/tx-1'),
-        variables: 'req-gone',
-      };
-      render(<PendingAccessRequests />);
-      expect(screen.queryByRole('dialog')).toBeNull();
     });
   });
 });

@@ -188,6 +188,12 @@
 
     "scripts/__tests__/merge-queue-dequeue.test.ts",
 
+    "scripts/lib/ui-first-paint-measurement.mts",
+
+    "scripts/ui-first-paint.mts",
+
+    "scripts/__tests__/ui-first-paint.test.ts",
+
     "src-desktop/src/custom_frontend.rs"
   ],
 

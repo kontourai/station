@@ -58,6 +58,7 @@ export interface ConnectionManagerModalProps {
     credential?: string,
   ) => Promise<StationCompatibilityResult>;
   initialPanel?: ConnectionManagerPanel;
+  focusRequestId?: string;
   /** Optional host-owned connection route content in the Stations list footer. */
   listFooterContent?: ReactNode;
   /** Host-owned controls for the expanded saved Station row. */
@@ -91,11 +92,6 @@ export interface ConnectionManagerModalProps {
   allowManualCredentials?: boolean;
   /** Host-owned request transport for native management routes. */
   authenticatedRequest?: typeof fetch;
-  renderPairingEndpointSuggestions?: (input: {
-    apiBase: string;
-    request: typeof fetch;
-    onSuggest: (endpoint: string) => void;
-  }) => ReactNode;
   /**
    * Restart the supervising desktop's bundled server. Passed only by a
    * supervising desktop host; when omitted the not-running local-server row
@@ -124,6 +120,7 @@ export interface ConnectionManagerModalProps {
   onApprovalPending?: (pending: PendingPairingExchange) => void;
   /** The person stopped waiting on a request handed to `onApprovalPending`. */
   onApprovalCancelled?: (pending: PendingPairingExchange) => void;
+  mismatchedRequestId?: string;
   /**
    * #4519: set when this Station cannot pair other devices (its managed
    * policy allows no remote clients): the explanation to show, rendered by
@@ -141,6 +138,7 @@ export function ConnectionManagerModal({
   guardConnectionChange,
   checkCompatibility,
   initialPanel,
+  focusRequestId,
   listFooterContent,
   renderConnectionDetails,
   onConnectStation,
@@ -153,7 +151,6 @@ export function ConnectionManagerModal({
   pairingClientChannel,
   allowManualCredentials,
   authenticatedRequest,
-  renderPairingEndpointSuggestions,
   onRestartInjectedConnection,
   localStationOwnerId,
   onReconnectLocalService,
@@ -161,6 +158,7 @@ export function ConnectionManagerModal({
   onPairingSucceeded,
   onApprovalPending,
   onApprovalCancelled,
+  mismatchedRequestId,
   pairingRefusal,
   connectionLabel,
 }: ConnectionManagerModalProps) {
@@ -174,6 +172,7 @@ export function ConnectionManagerModal({
         guardConnectionChange={guardConnectionChange}
         checkCompatibility={checkCompatibility}
         initialPanel={initialPanel}
+        focusRequestId={focusRequestId}
         listFooterContent={listFooterContent}
         renderConnectionDetails={renderConnectionDetails}
         onConnectStation={onConnectStation}
@@ -186,7 +185,6 @@ export function ConnectionManagerModal({
         pairingClientChannel={pairingClientChannel}
         allowManualCredentials={allowManualCredentials}
         authenticatedRequest={authenticatedRequest}
-        renderPairingEndpointSuggestions={renderPairingEndpointSuggestions}
         onRestartInjectedConnection={onRestartInjectedConnection}
         localStationOwnerId={localStationOwnerId}
         onReconnectLocalService={onReconnectLocalService}
@@ -194,6 +192,7 @@ export function ConnectionManagerModal({
         onPairingSucceeded={onPairingSucceeded}
         onApprovalPending={onApprovalPending}
         onApprovalCancelled={onApprovalCancelled}
+        mismatchedRequestId={mismatchedRequestId}
         pairingRefusal={pairingRefusal}
         connectionLabel={connectionLabel}
       />

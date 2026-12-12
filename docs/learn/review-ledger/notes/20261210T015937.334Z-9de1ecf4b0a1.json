@@ -1,0 +1,11 @@
+{
+  "revision": "11c2da4cff66b3ba94cc582f2776644563afdb67",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked after the poll spacing helper became private to the poller: no page names it, and the spacing (the source interval, at least 15 minutes for a credential-free item stream) and the read-time next due time are unchanged.","inputs":["src-server/services/automation/github-poll.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Checked after the poll spacing helper became private to the poller: no page names it, and the spacing (the source interval, at least 15 minutes for a credential-free item stream) and the read-time next due time are unchanged.","inputs":["src-server/services/automation/github-poll.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked after the poll spacing helper became private to the poller: no page names it, and the spacing (the source interval, at least 15 minutes for a credential-free item stream) and the read-time next due time are unchanged.","inputs":["src-server/services/automation/github-poll.ts"]}
+  ]
+}

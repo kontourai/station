@@ -55,6 +55,7 @@ import {
 import { useElapsedClock } from '../hooks/useElapsedClock';
 import { CHILD_WORK_GROUP_CUT_OFF_LABEL } from '../utils/child-work-display';
 import { sessionIconAgent } from '../utils/sessionDisplay';
+import { WORK_STATUS_WORDS } from '../utils/work-status-words';
 import { ChildWorkRow } from './agents/ChildWorkRow';
 import {
   type AllChatsGroup,
@@ -502,6 +503,7 @@ export function AgentsWorkspacePane({
       <TaskRow
         key={entry.id}
         entry={entry}
+        chatPanelChild={runningFor ? child : undefined}
         onOpen={child ? () => openChildWork(child, entry.title) : undefined}
         agent={delegateIcon(entry.delegateThreadId)}
         provider={
@@ -531,6 +533,7 @@ export function AgentsWorkspacePane({
           : undefined
       }
       showProvenance={showProvenance}
+      inChatPanel={Boolean(runningFor)}
       onOpenSession={openSession}
       onOpenChild={openChildWork}
     />
@@ -580,7 +583,9 @@ export function AgentsWorkspacePane({
       <span>{label}</span>{' '}
       <span className="agents-pane__section-qualifier">
         · {workCountLabel(countWork(rows))}
-        {scope === 'chat' && toolHistoryLimited && label === 'Running'
+        {scope === 'chat' &&
+        toolHistoryLimited &&
+        label === WORK_STATUS_WORDS.working
           ? ' shown'
           : ''}
       </span>
@@ -595,7 +600,7 @@ export function AgentsWorkspacePane({
         variant="compact"
         title={
           readModelFailed
-            ? 'Could not load agent work'
+            ? "Couldn't load agent work"
             : 'Could not refresh agent work'
         }
         description="Delegated tasks come from this Station's session list, which did not answer."
@@ -632,7 +637,7 @@ export function AgentsWorkspacePane({
         )}
         {readModelFailed && (
           <p className="agents-pane__note" role="status">
-            Delegated tasks could not be loaded.{' '}
+            Couldn't load delegated tasks.{' '}
             <Button size="sm" variant="ghost" tone="link" onClick={retry}>
               Retry
             </Button>
@@ -658,7 +663,10 @@ export function AgentsWorkspacePane({
           <>
             <p className="agents-pane__summary">
               {runningCount > 0 && (
-                <span>Running: {workCountLabel(countWork(runningRows))}</span>
+                <span>
+                  {WORK_STATUS_WORDS.working}:{' '}
+                  {workCountLabel(countWork(runningRows))}
+                </span>
               )}
               {finishedCount > 0 && (
                 <span>Finished: {workCountLabel(countWork(finishedRows))}</span>
@@ -693,7 +701,7 @@ export function AgentsWorkspacePane({
           <>
             {runningCount > 0 && (
               <section className="background-tasks-sheet__section">
-                {sectionLabel('Running', runningRows)}
+                {sectionLabel(WORK_STATUS_WORDS.working, runningRows)}
                 <ul className="background-tasks-sheet__list">
                   {runningRows.map((row) => workRow(row, false))}
                 </ul>

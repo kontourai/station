@@ -1,0 +1,65 @@
+{
+  "revision": "9ae42827cdd33041f7de5b3ebbf66ab20b7ab6f3",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked that the command bar, keyboard registry and New chat still use the existing owners. Chat-scoped permission actions and the model picker preview use those owners.","inputs":["docs/architecture/module-map.md","src-ui/src/components/CommandPalette.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/contexts/KeyboardShortcutsContext.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the command palette regression on the Chats reader route and the settings synonym. Route selection uses the existing navigation store.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/__tests__/CommandPalette.test.tsx"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked that bulk decisions preserve the exact request event and Station authority, exclude questions and loaded-content requests, and omit a request with a pending decision.","inputs":["docs/conformance/tool-policy-delivery.md","packages/shared/src/runtime-event-projection.ts","src-ui/src/__tests__/ChatMessageList.mobileTurnFold.test.tsx","src-ui/src/components/chat/ApprovalSheetContext.ts","src-ui/src/components/chat/ApprovalSheetProvider.tsx","src-ui/src/components/chat/ToolCallDisplay.tsx","src-ui/src/hooks/orchestration/answerRequest.ts"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Checked that MessageContent still renders UI-block milestones through the shared dispatcher while a nearby tool group toggles.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/components/chat/message-bubble/MessageContent.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the documented preview, reply metrics, model options, narrow composer and approval behavior against the corresponding controls and focused regressions.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/SessionModelPicker.test.tsx","src-ui/src/__tests__/ToolCallBatch.test.tsx","src-ui/src/components/ModelRuntimeOptionFields.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-start/StartMenus.tsx","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/chat/MessageBubble.tsx","src-ui/src/components/chat/ToolCallBatch.tsx","src-ui/src/components/chat/message-bubble/MessageContent.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/components/session/SessionModelPicker.tsx","src-ui/src/utils/modelCapabilities.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked that this picker preview chooses presentation for the existing model catalog. Connection setup and readiness still use their existing flows.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Checked that only the two Chats navigation chords yield to text editing. Existing developer shortcuts and modal ownership are preserved.","inputs":["docs/design/developer-surface.md","src-ui/src/contexts/KeyboardShortcutsContext.tsx"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked that tool call rendering still dispatches MCP UI links and that person-only and spilled requests retain their individual decision controls.","inputs":["docs/design/mcp-ui-host.md","src-ui/src/components/chat/ToolCallDisplay.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked that Details still reads from the same chat and Station and retains its existing pane relationships.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked that Details and the Delegated tab retain their shared chat owners. The session context uses the delegated card with Chat workspace enabled.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/backgroundTaskRows.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked that the reply signature reads provenance and the shared cost formatter. Appearance and device setting ownership are unaffected.","inputs":["docs/design/settings-architecture.md","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked that the picker exposes declared effort and Fast mode, including the selected concrete model when its engine reports controls on a catalog alias.","inputs":["docs/guides/agent-configuration.md","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked that model options still come from the existing connection catalog, with provider browsing when the Chat workspace preview is off.","inputs":["docs/guides/connections.md","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked that the command palette keeps the existing destination and action navigation. The new foreground selector applies to the Chats reader.","inputs":["docs/guides/desktop-tray.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked that Option arrows still move through Chats from the reader and yield in text fields. The global command palette keeps its existing opening chord and arrow navigation.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/CommandPalette.tsx","src-ui/src/contexts/KeyboardShortcutsContext.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the restored tool call sheet registration and the Chromium geometry for grouped approvals and the narrow composer.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-surfaces.json","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/control-surfaces.css"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked that the existing model catalog and its reported controls remain the inputs to the shared picker.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the responsive tool sheet registration and verified the affected chat controls in both themes.","inputs":["docs/guides/theming.md","docs/ui/responsive-surfaces.json"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked that the tool batch sheet remains an existing front-end consumer of the shared responsive dialog contract.","inputs":["docs/patterns/backend.md","docs/ui/responsive-surfaces.json"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked that the preview-off tool call sheet uses ResponsiveDialogSurface and that the inline alternative keeps the shared tool renderer.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-surfaces.json"]},
+
+    {"path":"docs/reference/api.md","note":"Checked that the chat dock still uses the existing orchestrated chat APIs. Details and signature use the same reported cost semantics.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked that the chat dock still uses the existing connection config and model options. Details now derives its display labels from the selected connection and model.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked that the command palette retains its existing action and Settings contracts. Ask Station retains its existing preview-off behavior.","inputs":["docs/reference/sdk.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked that Chats still reuses its existing conversation reader, and that Details identifies the model and Station from the active conversation.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked that New chat and reply compose still use existing start and send paths. The model and Chat settings controls fit the phone toolbar.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the chat inspector and permission palette changes against the existing pane and navigation ownership. Personal board navigation is unaffected.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked that the reply signature uses turn provenance while checkpoint recovery and changed-file actions keep their existing owners.","inputs":["docs/user/workspace-checkpoints.md","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked that the model picker still reflects engine-reported runtime options and respects the executing Agent.","inputs":["examples/self-configuring-agent/README.md","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Checked the historical New chat baseline against the current picker call sites. This capture shows the compact resting Start form away from the opened model picker.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Checked the historical New chat redesign capture. Preview gating changes the opened picker while the recorded resting Start form and model control retain their contract.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/modals/NewChatModal.tsx"]}
+  ]
+}

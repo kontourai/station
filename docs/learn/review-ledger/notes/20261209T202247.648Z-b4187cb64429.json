@@ -1,0 +1,7 @@
+{
+  "revision": "9d269492fcd5119d950b24dde1d195068f95f918",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the shared composer stylesheet and the real Stop component fixture. The control keeps its size and shared stylesheet owner. The obsolete white hover override is gone and the glyph uses the Station danger ink and soft tint.","inputs":["docs/guides/responsive-ui.md","src-ui/src/__tests__/composer-sizing.browser.test.tsx","src-ui/src/components/control-surfaces.css"]}
+  ]
+}

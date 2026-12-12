@@ -16,6 +16,8 @@ export interface PaletteCommand {
   label: string;
   group: string;
   keywords?: string[];
+  /** Prefer contiguous Settings terms to scattered letters across long keyword descriptions. */
+  matchContiguous?: boolean;
   run: () => void;
   /** Optional decorative icon (rendered by the component, ignored by scoring). */
   icon?: unknown;
@@ -133,11 +135,15 @@ const LABEL_PREFIX_FLOOR = 500;
  * weaker label matches, is unchanged.
  */
 export function scoreCommand(query: string, command: PaletteCommand): number {
-  const labelScore = fuzzyScore(query, command.label);
+  const matches = (text: string) =>
+    !command.matchContiguous || text.toLowerCase().includes(query.toLowerCase())
+      ? fuzzyScore(query, text)
+      : -1;
+  const labelScore = matches(command.label);
   if (labelScore >= LABEL_PREFIX_FLOOR) return labelScore;
   let best = labelScore;
   for (const kw of command.keywords ?? []) {
-    const s = Math.min(fuzzyScore(query, kw), LABEL_PREFIX_FLOOR - 1);
+    const s = Math.min(matches(kw), LABEL_PREFIX_FLOOR - 1);
     if (s > best) best = s;
   }
   return best;
@@ -219,6 +225,7 @@ export const ASK_GROUP = 'Ask';
 
 /** The one "Ask Station about …" row, which is never ranked or remembered. */
 export const ASK_COMMAND_ID = 'ask:station';
+export const COPY_LINK_COMMAND_ID = 'action:copy-link';
 
 /**
  * The Actions an empty palette leads with, in display order (`navigation-22`

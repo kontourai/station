@@ -12,6 +12,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  hostLaunchChat: vi.fn(),
   activeLayoutQuery: vi.fn(),
   layoutsQuery: vi.fn(),
   setApiBase: vi.fn(),
@@ -85,11 +86,12 @@ vi.mock('../../hooks/useActiveChatSessions', () => ({
   useSendMessage: () => vi.fn(),
   useCreateChatSession: () => vi.fn(),
   useOpenConversation: () => vi.fn(),
-  useLaunchChat: () => vi.fn(),
+  useLaunchChat: () => mocks.hostLaunchChat,
 }));
 
 import {
   useDockState,
+  useLaunchChat,
   useLayout,
   useNavigation,
   useSDK,
@@ -509,4 +511,52 @@ test('two mounted Panes of one plugin obtain separate capabilities and count usi
       new Headers(call[1]?.headers).get('x-station-plugin-capability'),
     ),
   ).toEqual([first, second]);
+});
+
+/** #5463: a chat an app starts is labelled with the app's name. */
+function LaunchProbe() {
+  const launchChat = useLaunchChat();
+  return (
+    <button
+      type="button"
+      onClick={() => launchChat('assistant', 'Assistant', 'Hi', 'proj', 'Proj')}
+    >
+      Ask
+    </button>
+  );
+}
+
+test("an app's chat carries the app's name; any other keeps the host's arguments", () => {
+  mocks.hostLaunchChat.mockClear();
+  const { unmount } = render(
+    <SDKAdapter layout={paneLayout} appName="Enterprise">
+      <LaunchProbe />
+    </SDKAdapter>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+  expect(mocks.hostLaunchChat).toHaveBeenLastCalledWith(
+    'assistant',
+    'Assistant',
+    'Hi',
+    'proj',
+    'Proj',
+    undefined,
+    undefined,
+    'Enterprise',
+  );
+  unmount();
+
+  render(
+    <SDKAdapter layout={paneLayout}>
+      <LaunchProbe />
+    </SDKAdapter>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+  expect(mocks.hostLaunchChat).toHaveBeenLastCalledWith(
+    'assistant',
+    'Assistant',
+    'Hi',
+    'proj',
+    'Proj',
+  );
 });

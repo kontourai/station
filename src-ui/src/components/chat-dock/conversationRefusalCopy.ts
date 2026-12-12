@@ -35,7 +35,7 @@ const REFUSAL_COPY: Readonly<Record<string, string>> = {
   [CONVERSATION_FORK_REFUSAL_CODES.sideChatOtherProject]:
     'A side chat stays in its chat’s Project. Fork the chat to take it elsewhere.',
   [CONVERSATION_HANDOFF_PREDECESSOR_BUSY_CODE]:
-    'The current agent is still working. Wait for it to finish, then try again.',
+    'This agent is still working. Wait for it to finish, then try again.',
   [CONVERSATION_HANDOFF_REFUSAL_CODES.idempotencyConflict]:
     'This switch request is out of date. Close this and switch again.',
   [CONVERSATION_HANDOFF_REFUSAL_CODES.awaitingTarget]:

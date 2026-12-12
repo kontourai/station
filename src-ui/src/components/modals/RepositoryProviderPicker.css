@@ -25,7 +25,7 @@
 }
 
 .repository-provider-picker .button[aria-pressed="true"] {
-  border-color: var(--k-action);
+  border-color: var(--st-accent);
   background: var(--k-panel-raised);
 }
 

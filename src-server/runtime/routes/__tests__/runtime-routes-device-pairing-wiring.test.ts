@@ -49,7 +49,10 @@ vi.mock(
       // Tailscale daemon which origin serves this Station.
       publicIngressOriginResolver: (port: number) => {
         ingress.ports.push(port);
-        return { resolve: async () => ingress.origins };
+        return {
+          resolve: async () => ingress.origins,
+          resolveOwned: async () => ingress.origins,
+        };
       },
     };
   },
@@ -370,7 +373,7 @@ describe('runtime routes: device pairing security wiring', () => {
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Origin: ORIGIN },
-          body: JSON.stringify({ deviceName: 'Phone' }),
+          body: JSON.stringify({ deviceName: 'Phone', showsMatchNumber: true }),
         },
         DEVICE_PEER,
       );

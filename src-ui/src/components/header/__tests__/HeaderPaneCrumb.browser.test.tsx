@@ -6,17 +6,19 @@
  * by the real view model's `getHeaderBreadcrumb`), and Chromium lays that
  * markup out with `index.css` and the header sheets.
  *
- * Checked: a pane route names its project and pane ("Demo Project / Browser")
+ * Checked: a pane route names its project and pane ("Demo Project › Browser")
  * at desktop and phone width, the pane name is shown whole on a phone, and a
  * project route keeps its crumb a desktop affordance (its own identity header
  * names it on a phone).
  */
 
 import { resolve } from 'node:path';
+import AxeBuilder from '@axe-core/playwright';
 import { chromium } from '@playwright/test';
 import { cleanup, render } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest';
+import { getBlockingAccessibilityViolations } from '../../../../../tests/helpers/accessibility';
 import { resolveCssImports } from '../../../../../tests/helpers/css-cascade-fixture';
 import { WindowsCaption } from '../../../platform/native/WindowsCaption';
 import type { NavigationView } from '../../../types';
@@ -32,6 +34,16 @@ const css = [
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
   .join('\n');
 
+const shortcut = vi.hoisted(() => ({ display: '' }));
+vi.mock('../../../contexts/KeyboardShortcutsContext', async (original) => ({
+  ...(await original<
+    typeof import('../../../contexts/KeyboardShortcutsContext')
+  >()),
+  useOptionalShortcutRegistry: () => ({
+    getDisplay: (id: string) =>
+      id === 'command-palette' ? shortcut.display : '',
+  }),
+}));
 vi.mock('../../../contexts/AgentsContext', () => ({ useAgents: () => [] }));
 vi.mock('../HeaderActions', () => ({ HeaderActions: () => null }));
 vi.mock('../RegionToolbarControls', () => ({
@@ -69,8 +81,6 @@ vi.mock('../useHeaderViewModel', () => ({
     closeNotifications: vi.fn(),
     closeOverflow: vi.fn(),
     goHome: vi.fn(),
-    handleHelpPrompt: vi.fn(),
-    helpPrompts: [],
     openConnectionModal: vi.fn(),
     openProfile: vi.fn(),
     showHelp: false,
@@ -95,6 +105,9 @@ const PANE: NavigationView = {
 let browser: Awaited<ReturnType<typeof chromium.launch>>;
 
 beforeAll(async () => {
+  // Measure the loaded header. Keep the first transform of its lazy pane
+  // breadcrumb out of the DOM wait, just like the static header imports.
+  await import('../HeaderBreadcrumb');
   browser = await chromium.launch();
 });
 
@@ -104,10 +117,12 @@ afterAll(async () => {
 
 afterEach(cleanup);
 
-function headerMarkup(view: NavigationView): string {
-  const { container } = render(
+async function headerMarkup(view: NavigationView): Promise<string> {
+  const { container, findByRole, findByText } = render(
     <Header currentView={view} onNavigate={() => undefined} />,
   );
+  await findByRole('link', { name: 'Demo Project' });
+  if (view.type === 'workspace-pane') await findByText('Browser');
   return container.innerHTML;
 }
 
@@ -159,9 +174,14 @@ async function crumb(
 for (const theme of ['dark', 'light'] as const) {
   for (const width of [1440, 390]) {
     test(`a pane route's top bar names its project and pane (${width}px, ${theme})`, async () => {
-      const facts = await crumb(headerMarkup(PANE), width, theme, 'pane-crumb');
+      const facts = await crumb(
+        await headerMarkup(PANE),
+        width,
+        theme,
+        'pane-crumb',
+      );
       expect(facts.crumbShown).toBe(true);
-      expect(facts.text).toBe('Demo Project / Browser');
+      expect(facts.text).toBe('Demo Project › Browser');
       expect(facts.currentName).toBe('page');
       expect(facts.currentWhole).toBe(true);
     });
@@ -169,7 +189,7 @@ for (const theme of ['dark', 'light'] as const) {
 }
 
 test("a project route's crumb stays a desktop affordance", async () => {
-  const markup = headerMarkup({ type: 'project', slug: 'demo' });
+  const markup = await headerMarkup({ type: 'project', slug: 'demo' });
   expect((await crumb(markup, 1440, 'dark', 'project-crumb')).text).toBe(
     'Demo Project',
   );
@@ -179,7 +199,7 @@ test("a project route's crumb stays a desktop affordance", async () => {
 });
 
 test('reserves the Windows caption area in the header that sits at the top right', async () => {
-  const { container } = render(
+  const { container, findByText } = render(
     <div className="app">
       <div className="app__main">
         <Header currentView={PANE} onNavigate={() => undefined} />
@@ -194,6 +214,7 @@ test('reserves the Windows caption area in the header that sits at the top right
       </div>
     </div>,
   );
+  await findByText('Browser');
   const caption = renderToStaticMarkup(<WindowsCaption />);
   for (const [width, ratio, theme] of [
     [1440, 1, 'light'],
@@ -224,7 +245,7 @@ test('reserves the Windows caption area in the header that sits at the top right
           element.style.marginInlineStart = '216px';
         });
         const search = toolbar.getByRole('button', {
-          name: 'Search or jump to…',
+          name: 'Search or run a command',
         });
         expect(await search.isVisible()).toBe(true);
         expect(
@@ -322,3 +343,65 @@ test('Windows startup owns a drag region until the toolbar mounts', async () => 
     await page.close();
   }
 });
+
+test('clearing the shortcut leaves the search button named without a keycap', () => {
+  shortcut.display = 'Not set';
+  try {
+    const header = render(
+      <Header currentView={PANE} onNavigate={() => undefined} />,
+    );
+    const label = 'Search or run a command';
+    const entry = header.getByRole('button', { name: label });
+    expect(entry.title).toBe(label);
+    expect(entry.querySelector('kbd')).toBeNull();
+  } finally {
+    shortcut.display = '';
+  }
+});
+
+test.each(['light', 'dark'])(
+  'the visible search label and its shortcut match the accessible name in %s mode',
+  async (theme) => {
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 120 },
+    });
+    try {
+      const page = await context.newPage();
+      shortcut.display = 'Ctrl+K';
+      await page.setContent(
+        `<!doctype html><html data-theme="${theme}"><head><style>${css}</style></head><body>${await headerMarkup(PANE)}</body></html>`,
+      );
+      const entry = page.getByRole('button', {
+        name: 'Search or run a command Ctrl+K',
+        exact: true,
+      });
+      expect(await entry.locator('kbd').isVisible()).toBe(true);
+      expect(await entry.locator('kbd').textContent()).toBe('Ctrl+K');
+      expect(
+        await entry.locator('.app-toolbar__palette-entry-label').isVisible(),
+      ).toBe(true);
+      const evidence = process.env.STATION_UI_EVIDENCE_DIR;
+      if (evidence)
+        await page.screenshot({
+          path: `${evidence}/palette-shortcut-${theme}.png`,
+        });
+      expect(
+        await getBlockingAccessibilityViolations(
+          page,
+          'header-search',
+          '.app-toolbar__palette-entry',
+        ),
+      ).toEqual([]);
+      const rule = 'label-content-name-mismatch';
+      const audit = await new AxeBuilder({ page })
+        .include('.app-toolbar__palette-entry')
+        .withRules([rule])
+        .analyze();
+      expect(audit.violations).toEqual([]);
+      expect(audit.passes.map((pass) => pass.id)).toEqual([rule]);
+    } finally {
+      shortcut.display = '';
+      await context.close();
+    }
+  },
+);

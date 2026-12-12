@@ -108,7 +108,12 @@ export class TerminalGateway<Principal> {
     this.limits = { ...DEFAULT_LIMITS, ...options.limits };
   }
 
-  mount(server: Server, link: Pick<ListenerLink, 'upgraded'>): void {
+  /**
+   * Serves terminal upgrades on one listener. The returned function stops
+   * serving them there: a listener that closes before the gateway stops (a
+   * Wi-Fi listener turned off) calls it, so the gateway keeps nothing for it.
+   */
+  mount(server: Server, link: Pick<ListenerLink, 'upgraded'>): () => void {
     const wss = (this.wss ??= new WebSocketServer({
       noServer: true,
       maxPayload: 64 * 1024 + 13,
@@ -160,7 +165,13 @@ export class TerminalGateway<Principal> {
       this.heartbeat = setInterval(() => this.ping(), this.limits.heartbeatMs);
       this.heartbeat.unref?.();
     }
-    this.unmounts.push(() => server.off('upgrade', upgrade));
+    const unmount = () => {
+      server.off('upgrade', upgrade);
+      const index = this.unmounts.indexOf(unmount);
+      if (index >= 0) this.unmounts.splice(index, 1);
+    };
+    this.unmounts.push(unmount);
+    return unmount;
   }
 
   stop(): void {

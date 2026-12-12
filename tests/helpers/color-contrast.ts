@@ -83,7 +83,10 @@ export interface BackgroundPaint {
  */
 function measureInPage(
   element: Element,
-  options: { pseudo?: string | null; mode: 'contrast' | 'background' },
+  options: {
+    pseudo?: string | null;
+    mode: 'contrast' | 'background' | 'luminance';
+  },
 ): number | BackgroundPaint {
   interface Rgba {
     r: number;
@@ -246,6 +249,12 @@ function measureInPage(
     return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
   };
 
+  // The WCAG relative luminance of the surface actually painted at the element
+  // (its own background composited over its ancestors'), read through the same
+  // parser as the contrast ratio, so `oklab()` and `color(srgb …)` fills are
+  // converted and not mistaken for 0-255 channels.
+  if (options.mode === 'luminance') return relativeLuminance(backdrop());
+
   const foregroundColor = getComputedStyle(
     element,
     options.pseudo ?? null,
@@ -294,5 +303,19 @@ export async function backgroundPaint(
   return locator.evaluate(
     measureInPage as (element: Element, options: unknown) => BackgroundPaint,
     { pseudo: null, mode: 'background' },
+  );
+}
+
+/**
+ * The WCAG relative luminance (0-1) of the surface painted at the locator: its
+ * own background composited over its ancestors' until opaque. Use it to say one
+ * fill is lighter than another (a segmented thumb against its track) without
+ * reading a computed colour string by hand, which is how an `oklab()` fill gets
+ * parsed as 8-bit sRGB.
+ */
+export async function paintLuminance(locator: Locator): Promise<number> {
+  return locator.evaluate(
+    measureInPage as (element: Element, options: unknown) => number,
+    { pseudo: null, mode: 'luminance' },
   );
 }

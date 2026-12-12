@@ -75,7 +75,7 @@ import {
   QUERY_PERSISTENCE_STORAGE_KEY,
   queryPersistenceBuster,
 } from '../lib/queryPersistence';
-import { recordStationUse } from '../lib/stationSwitcher';
+import { recordStationUse } from '../lib/recentStations';
 
 vi.mock('../lib/local-ui-bootstrap', () => ({
   resolveLocalUiSession: vi.fn(async () => ({ kind: 'host-unavailable' })),
@@ -611,7 +611,18 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
       expect(probe().getAttribute('data-namespace')).toBe(NS_B),
     );
     expect(readTranscriptWindow(windowKey)).toBeUndefined();
+    // #6116: A's chat is put away, not listed on B.
+    expect(activeChatsStore.getSnapshot()[conversationId]).toBeUndefined();
+    // A chat for the same conversation id on B starts from none of A's
+    // records: a known record would otherwise be adopted as it opens.
+    activeChatsStore.initChat(conversationId, {
+      agentSlug: 'dev-agent',
+      agentName: 'Dev Agent',
+      title: 'Authority',
+      conversationId,
+    });
     const afterSwitch = activeChatsStore.getSnapshot()[conversationId];
+    expect(afterSwitch).toBeDefined();
     expect(afterSwitch?.conversationActivity).toBeUndefined();
     // Nothing of A's is left for the fallback clock or liveness to read.
     expect(afterSwitch?.openTurnStartedAt).toBeUndefined();
@@ -1868,7 +1879,7 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
     expect(listFetchesAfterReload).toBe(listFetchesAfterSave);
   });
 
-  it('a slow switch names the Station it is reaching, then offers retry, going back, and Manage Stations', async () => {
+  it('a slow switch names the Station it is reaching, then offers retry, going back, and Manage stations', async () => {
     const harness = createHarness();
     harness.observationPlan.set('default', async () => OBS_DEFAULT);
     const { unmount } = renderTree(harness);
@@ -1909,8 +1920,9 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
       const callsBefore = harness.observationCalls.filter(
         (call) => call.apiBase === urlB,
       ).length;
+      const retry = await screen.findByRole('button', { name: 'Try again' });
       await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+        fireEvent.click(retry);
       });
       // Retrying restarts the read and the wait.
       expect(
@@ -1921,13 +1933,13 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
         vi.advanceTimersByTime(7_000);
       });
 
-      // With Try again and Back to both offered, Manage Stations is the
+      // With Try again and Back to both offered, Manage stations is the
       // row's third action and waits in its menu (#3045).
       fireEvent.click(
-        screen.getByRole('button', { name: 'More Station actions' }),
+        await screen.findByRole('button', { name: 'More Station actions' }),
       );
       fireEvent.click(
-        await screen.findByRole('menuitem', { name: 'Manage Stations' }),
+        await screen.findByRole('menuitem', { name: 'Manage stations' }),
       );
       expect(opened).toEqual([{ mode: 'list' }]);
 

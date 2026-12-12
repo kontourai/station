@@ -1,0 +1,61 @@
+.conversation-usage {
+  display: grid;
+  gap: var(--k-space-2);
+}
+
+.conversation-usage h4,
+.conversation-usage p {
+  margin: 0;
+}
+
+.conversation-usage__display {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: var(--k-space-1);
+}
+
+.conversation-usage__table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--k-text-sm);
+  text-align: start;
+}
+
+.conversation-usage__table th,
+.conversation-usage__table td {
+  padding: var(--k-space-1);
+  border-bottom: 1px solid var(--k-line);
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.conversation-usage__missing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-1);
+  padding: 0;
+  list-style: none;
+}
+
+.conversation-usage__missing li {
+  border: 1px dashed var(--k-line);
+  padding: var(--k-space-1) var(--k-space-2);
+}
+
+.chat-usage-context__parts {
+  display: grid;
+  gap: var(--k-space-1);
+  margin: 0;
+}
+
+.chat-usage-context__parts dd {
+  display: grid;
+  gap: var(--k-space-1);
+  margin: 0;
+}
+
+.chat-usage-context__parts meter {
+  inline-size: 100%;
+}

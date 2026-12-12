@@ -15,6 +15,11 @@ export interface SkeletonListProps {
    * one wait is not two nested regions.
    */
   announce?: boolean;
+  /**
+   * Only the leading mark of each row, centred: the placeholder for a
+   * collapsed icon rail, where the text half of a row has no room.
+   */
+  iconOnly?: boolean;
 }
 
 export interface SkeletonBlockProps {
@@ -69,10 +74,12 @@ export function SkeletonList({
   withIcon = true,
   label = 'Loading',
   announce = true,
+  iconOnly = false,
 }: SkeletonListProps) {
   return (
     <div
       className="skeleton-list"
+      data-icon-only={iconOnly || undefined}
       {...(announce
         ? { role: 'status', 'aria-busy': 'true' as const, 'aria-label': label }
         : {})}
@@ -86,10 +93,12 @@ export function SkeletonList({
           {withIcon && (
             <Skeleton variant="circle" className="skeleton-list__icon" />
           )}
-          <div className="skeleton-list__text">
-            <Skeleton variant="line" className="skeleton-list__name" />
-            <Skeleton variant="line" className="skeleton-list__sub" />
-          </div>
+          {!iconOnly && (
+            <div className="skeleton-list__text">
+              <Skeleton variant="line" className="skeleton-list__name" />
+              <Skeleton variant="line" className="skeleton-list__sub" />
+            </div>
+          )}
         </div>
       ))}
     </div>

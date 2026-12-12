@@ -82,6 +82,7 @@ const css = [
   '../../index.css',
   '../../components/IconButton.css',
   '../../components/ActionOverflowMenu.css',
+  '../../components/Segmented.css',
   '../FilePreviewPane.css',
 ]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))

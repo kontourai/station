@@ -20,6 +20,7 @@ import {
 import { REVIEW_EVIDENCE_OPERATOR_OPERATIONS } from '@kontourai/station-contracts/review-evidence';
 import { SCHEDULER_OPERATOR_OPERATIONS } from '@kontourai/station-contracts/scheduler';
 import { resolveStationRuntimeContext } from '@kontourai/station-shared/runtime-path-resolver';
+import { terminalApprovalDecisions } from './commands/operate/keys.js';
 import {
   bundledAvailabilityNote,
   isBundledDistribution,
@@ -90,6 +91,7 @@ const VERBS: Record<string, VerbSpec> = {
       '  --allow-default-home-clean',
       '                        Explicitly allow deleting the selected channel default home',
       '  --build               Force rebuild before starting',
+      '  --safe-mode           Start the shell with plugin browser code disabled',
       '  --watch               Development mode: server restarts on source edits, UI is the Vite',
       '                        dev server (hot reload) proxying to it. Loopback only; use a',
       '                        distinct home and ports (see docs/guides/development.md)',
@@ -323,6 +325,8 @@ const VERBS: Record<string, VerbSpec> = {
     summary: 'Install and manage Station as a user service',
     actions: ['install', 'start', 'status', 'stop', 'uninstall', 'run'],
     detail: [
+      'In a terminal, run station service with no action to manage the local server, connect devices or check for updates.',
+      '',
       'run is the foreground supervisor: it runs the server and UI in the',
       'current process and never returns. It is what the installed systemd',
       'unit, launchd plist, and container image invoke, and it is the way to',
@@ -376,10 +380,11 @@ const VERBS: Record<string, VerbSpec> = {
     group: 'Stations',
     summary: 'Open an authorized browser session for a running local Station',
     usage: [
-      'station open [--home=<directory>] [--instance=<name>] [--dev-ui-port=<port>] [--print]',
+      'station open [--home=<directory>] [--instance=<name>] [--dev-ui-port=<port>] [--manage] [--print]',
     ],
     detail: [
       'Uses the selected local Station home and one-time browser authorization. Never starts or stops a backend.',
+      '--manage opens the Station page for pairing, access and server updates.',
       '--dev-ui-port signs in through an already running IPv4 loopback dev UI after validating its proxy target and exact allowed origin.',
       '--print prints the one-time sign-in link instead of launching a browser, for a browser this command cannot open (a simulator, another profile).',
       'Each link is single use, and a new one replaces any earlier unspent link, including the one `station start` printed.',
@@ -485,6 +490,9 @@ const VERBS: Record<string, VerbSpec> = {
       // `station environment --help` denied the verb the Computers page tells
       // users to run. `offer` above had the same usage-but-not-actions gap.
       'peers',
+    ],
+    detail: [
+      'Approving asks for the six-digit number the device shows. Scripts pass --number with --force.',
     ],
   },
   'media-tools': {
@@ -1041,7 +1049,9 @@ const VERBS: Record<string, VerbSpec> = {
       'observation-lost (not a task failure), unknown, and interrupted,',
       'alongside the observed conversationId/currentSessionId.',
       '',
-      'decision (respond) is one of: accept, acceptForSession, decline, cancel.',
+      `decision (respond) is one of: ${terminalApprovalDecisions()
+        .map(({ decision }) => decision)
+        .join(', ')}.`,
       '',
       "An option key the target engine doesn't support (including a Station agent",
       'target) is rejected with an explicit error naming the option and target,',

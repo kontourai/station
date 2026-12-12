@@ -152,7 +152,9 @@
 
     "deploy/telemetry-worker/src/worker.ts",
 
-    "packages/telemetry-broker/passive-signals.mjs"
+    "packages/telemetry-broker/passive-signals.mjs",
+
+    "deploy/telemetry-worker/src/insights-explorer.ts"
   ],
 
   "checks": [

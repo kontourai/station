@@ -244,8 +244,14 @@ describe('GuidedConnect', () => {
       'On the computer running Station, open the Station menu at the top right and choose Connect a device.',
     );
     expect(card.textContent).toContain(
-      'Scan the square code with this device’s camera. It opens Station here, already connected.',
+      'Type the pairing code it shows, and the Station’s address, here.',
     );
+    // A phone's camera opens the Station app from the QR code, never this
+    // page, so the screen no longer promises that (#6048).
+    expect(card.textContent).toContain(
+      'It opens the Station app, not this page.',
+    );
+    expect(card.textContent).not.toContain('already connected');
     const form = within(card).getByTestId('inline-code-form');
     expect(form.getAttribute('data-layout')).toBe('card');
     expect(form.getAttribute('data-mode')).toBe('manual');

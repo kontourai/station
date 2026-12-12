@@ -1,0 +1,9 @@
+{
+  "revision": "25169464f8d1314f8107ea9bae342a21f75ff0b4",
+
+  "notes": [
+    {"path":"deploy/telemetry-worker/README.md","note":"Reviewed hosted explorer preview gate, date/group/value controls, marginal denominator limits, CSV and browser-only saved filters against Worker routes and served-script integration tests. The real receiver fixture proves selection, zero days, weekly/partial-month grouping, shared-link recovery and storage refusal. Date-filter fault injection failed and exact restoration passed. No live owner-browser, largest-window performance or installation identity claim.","inputs":["deploy/telemetry-worker/README.md","deploy/telemetry-worker/src/insights-page.ts","deploy/telemetry-worker/src/worker.ts","deploy/telemetry-worker/src/insights-explorer.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the new explorer paragraph against the served UI and receiver daily marginals: one dimension only, arrival dates, local saved filters and CSV, no new collection or cross-day identity. Unique-installation analytics remains an unimplemented separate proposal.","inputs":["docs/reference/usage-telemetry.md","deploy/telemetry-worker/src/insights-page.ts","deploy/telemetry-worker/src/worker.ts","deploy/telemetry-worker/src/insights-explorer.ts"]}
+  ]
+}

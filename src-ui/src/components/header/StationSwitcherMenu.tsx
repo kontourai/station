@@ -4,6 +4,7 @@ import {
   ConnectionStatusDot,
   type SavedConnection,
 } from '@kontourai/station-connect';
+import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
 import {
   type KeyboardEvent,
   useEffect,
@@ -22,6 +23,7 @@ import { useMenuFocus } from '../../hooks/useMenuFocus';
 import { useStationProbes } from '../../hooks/useStationProbes';
 import { useThisDeviceAccess } from '../../hooks/useThisDeviceAccess';
 import { copyToClipboard } from '../../lib/clipboard';
+import { readRecentStations } from '../../lib/recentStations';
 import { reachPhrase } from '../../lib/stationReach';
 import {
   ago,
@@ -30,7 +32,6 @@ import {
   matchesStationFilter,
   needsAccess,
   orderStations,
-  readRecentStations,
   type StationProbe,
   switchRowWord,
 } from '../../lib/stationSwitcher';
@@ -40,6 +41,7 @@ import { InlineLink } from '../InlineLink';
 import { ManagedRemoteClientsNote } from '../managed/ManagedRemoteClientsNote';
 import { useStationConditions } from '../notifications/StationConditions';
 import { openStationDetails } from '../notifications/stationDetailsEvents';
+import { HeaderUsageStatus } from './HeaderUsageStatus';
 import './HeaderMenu.css';
 
 /** Below this many Stations a filter field is more clutter than help. */
@@ -189,16 +191,11 @@ function StationMenuSurface({
       top: rect.bottom + 8,
     });
   }, [anchor]);
+  // Escape is `useMenuFocus`'s: it closes the menu once, and only while this
+  // is the newest open surface.
   useEffect(() => {
-    const dismissEscape = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', dismissEscape);
     window.addEventListener('resize', onClose);
-    return () => {
-      document.removeEventListener('keydown', dismissEscape);
-      window.removeEventListener('resize', onClose);
-    };
+    return () => window.removeEventListener('resize', onClose);
   }, [onClose]);
   // Declared after `useMenuFocus`, so this wins its first-item focus: Retry
   // while the Station in use has failed, since it leads the menu; else the
@@ -351,6 +348,7 @@ function StationMenuSurface({
           </span>
           <span className="station-switcher__state">{stateLine}</span>
         </div>
+        <HeaderUsageStatus onNavigate={onClose} />
         {activeStatus === 'error' && onRetry && (
           <>
             <button
@@ -388,8 +386,7 @@ function StationMenuSurface({
         )}
         {others.length > 0 && (
           <div className="station-switcher__scope">
-            <span>Switch to</span>
-            <span>on this device · {others.length}</span>
+            <span>Switch to</span> <span>on this device · {others.length}</span>
           </div>
         )}
         {showFilter && (
@@ -453,7 +450,7 @@ function StationMenuSurface({
                     </span>
                     <span className="station-switcher__name" title={name}>
                       {name}
-                    </span>
+                    </span>{' '}
                     <span
                       className={`station-switcher__word${pending ? ' station-switcher__word--muted' : ''}`}
                     >
@@ -487,7 +484,7 @@ function StationMenuSurface({
                   onConnectDevice();
                 }}
               >
-                Connect a device
+                {PAIRING_LABELS.connectDevice}
               </button>
             )}
             <button

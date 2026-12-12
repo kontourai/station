@@ -287,6 +287,7 @@ function deriveSession(
     skillExperienceActive: chatState.skillExperienceActive,
     skillExperienceMode: chatState.skillExperienceMode,
     taskShaping: chatState.taskShaping,
+    sentFromApp: chatState.sentFromApp,
     conversationOpenState: chatState.conversationOpenState,
     conversationOpenPending: chatState.conversationOpenPending,
     conversationOpenFailed: chatState.conversationOpenFailed,
@@ -389,7 +390,7 @@ type SessionCacheEntry = {
 };
 
 /** Session metadata subscription; composer drafts and live text have their own readers. */
-export function useSessionChats() {
+function useSessionChats() {
   const selection = useRef<{
     raw: ReturnType<typeof activeChatsStore.getSnapshot>;
     value: ReturnType<typeof activeChatsStore.getSnapshot>;

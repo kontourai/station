@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Count } from '../../components/Count';
 import type { DocMeta } from './types';
 
 interface ProjectKnowledgeDocGroupProps {
@@ -120,7 +121,9 @@ function ProjectDocRow({
           className="project-page__doc-check"
         />
         <span className="project-page__doc-name">{doc.filename}</span>
-        <span className="project-page__doc-badge">{doc.chunkCount} chunks</span>
+        <span className="project-page__doc-count">
+          <Count value={doc.chunkCount} /> chunks
+        </span>
         <button
           type="button"
           className="project-page__doc-remove"

@@ -12,7 +12,6 @@ import { Button } from '../../components/Button';
 import { InlineLink } from '../../components/InlineLink';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageSection } from '../../components/PageSection';
-import { StatusChip } from '../../components/StatusChip';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import {
   deriveConnectionHealth,
@@ -20,6 +19,7 @@ import {
 } from '../connections-hub/connection-health';
 import type { ProviderConnection } from '../provider-settings/types';
 import { subscriptionName } from '../providers/provider-rows';
+import { EngineEnvironment } from './EngineEnvironment';
 import {
   FORMAT_CHECK_FAILURE_WORDS,
   isProxyEngine,
@@ -42,6 +42,8 @@ export function EngineRunsThrough({
   engineName,
   engine,
   onChange,
+  onConfigChange,
+  showEnvironment = false,
   saving,
   feedback,
   managedLocked = false,
@@ -53,7 +55,15 @@ export function EngineRunsThrough({
   engine: AccountEngine | undefined;
   /** #4520: the managed policy owns the launch environment; not applied. */
   managedLocked?: boolean;
+  /** Route the engine through a provider, or back to its own sign-in (''). */
   onChange: (proxyId: string) => void;
+  /** Save a config change, such as the environment editor's; true when it saved. */
+  onConfigChange: (config: Record<string, unknown>) => Promise<boolean>;
+  /**
+   * Offer the write-only environment editor (the `engine-launch-settings`
+   * Feature Preview). Off, the card is what it was before the editor.
+   */
+  showEnvironment?: boolean;
   saving: boolean;
   feedback: ReactNode;
 }) {
@@ -271,19 +281,18 @@ export function EngineRunsThrough({
             : 'Custom CLI settings are active. Choosing your account or a saved proxy replaces those connection settings.'}
         </p>
       )}
-      {envNames.length > 0 && (
-        <ul
-          aria-label="Engine environment variables"
-          className="engine-runs-through__note"
-        >
-          {envNames.map((name) => (
-            <li key={name}>
-              <code>{name}</code> <StatusChip>Set</StatusChip>
-            </li>
-          ))}
-        </ul>
-      )}
-      {hasSavedEnv && selected && (
+      {showEnvironment &&
+        !selected &&
+        (engine === 'claude' || engine === 'codex') && (
+          <EngineEnvironment
+            key={connection.id}
+            names={envNames}
+            disabled={saving || apply.isPending}
+            managed={managedLocked}
+            onSave={onConfigChange}
+          />
+        )}
+      {hasSavedEnv && (
         <p className="engine-runs-through__note">
           Changing providers clears this engine's saved environment variables.
         </p>

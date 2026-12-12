@@ -96,6 +96,32 @@ describe('architecture ratchet', () => {
     expect(f.readBaseline()).toBe(f.original);
   });
 
+  it('counts no URL inside an inline data URI, and still counts a real one beside it', () => {
+    const f = fixture();
+    f.write(
+      f.css,
+      [
+        'body { background: url(//cdn.example/image.png); }',
+        'select { background-image: url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\'%3E%3C/svg%3E"); }',
+        'a { background: url( data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg"/> ); }',
+      ].join(String.fromCharCode(10)),
+    );
+    const inline = f.run();
+    expect(inline.status, inline.stderr).toBe(0);
+    f.write(
+      f.css,
+      [
+        'body { background: url(//cdn.example/image.png); }',
+        'select { background-image: url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\'%3E%3C/svg%3E"); }',
+        'b { background: url("https://cdn.example/new.png"); }',
+      ].join(String.fromCharCode(10)),
+    );
+    const external = f.run();
+    expect(external.status).toBe(1);
+    expect(external.stderr).toContain('https://cdn.example/new.png');
+    expect(external.stderr).not.toContain('www.w3.org');
+  });
+
   it('records reductions and rejects a subsequent reintroduction', () => {
     const f = fixture();
     f.write(f.code, '// dangerouslySetInnerHTML\nnode.textContent = text;');

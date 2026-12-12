@@ -13,6 +13,7 @@ import {
   runtimeRequestPrincipalMayAccessHttpRoute,
 } from '../../security/runtime-request-security.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
+import { isAgentOriginatedRequest } from '../mcp/station-control-caller.js';
 import type { StationControlDispatchScope } from '../mcp/station-control-dispatch-scope.js';
 import { pairingDecisionAuthority } from './pairing-decision-authority.js';
 
@@ -99,43 +100,23 @@ export function runtimeAttentionRouteOptions(
     // host-issued browser passes the gate above yet is refused a delegation in
     // both directions, and a device that may only approve cannot keep full
     // access or running commands.
-    viewerPairingDecisionFor: (request, pending) => {
-      const principal = getRuntimeAuthenticatedRequestPrincipal(request);
-      if (!principal) return { approve: false, deny: false };
-      const { security } = deps;
-      const credential = principal.credential;
-      const device = principal.authority === 'device-credential';
-      const hostBrowser =
-        device && security.credentialMayManagePairing?.(credential) === true;
-      return pairingDecisionAuthority(
-        {
-          internal: principal.kind === 'internal',
-          // The same test the whole-list answer applies.
-          operatorSession:
-            principal.kind !== 'internal' &&
-            deps.operatorSessionCurrent?.(request, credential) === true,
-          operatorCredential:
-            principal.authority === 'operator-credential' &&
-            security.verifyOperatorCredential?.(credential) === true,
-          hostBrowser,
-          localGrant:
-            device &&
-            principal.locality === 'home-possession' &&
-            security.credentialLocality?.(credential) === 'home-possession' &&
-            (security.credentialMintKind?.(credential) === 'local-grant' ||
-              hostBrowser),
-          ownerDevice:
-            device &&
-            principal.standing === 'owner-device' &&
-            security.credentialHasOwnerStanding?.(credential) === true,
-        },
+    viewerPairingDecisionFor: (request, pending) =>
+      runtimePairingDecisionFor(
+        request,
         pending,
-      );
-    },
+        deps.security,
+        deps.operatorSessionCurrent,
+      ),
     viewerMayDecidePairingRequests: (request) => {
       const principal = getRuntimeAuthenticatedRequestPrincipal(request);
       if (!principal) return false;
-      if (principal.kind === 'internal') return true;
+      if (
+        isAgentOriginatedRequest(request) ||
+        principal.deviceKind === 'delegation'
+      )
+        return false;
+      if (principal.kind === 'internal')
+        return principal.credential === 'internal-token';
       if (deps.operatorSessionCurrent?.(request, principal.credential))
         return true;
       if (
@@ -161,6 +142,61 @@ export function runtimeAttentionRouteOptions(
       );
     },
   };
+}
+
+export function runtimePairingDecisionFor(
+  request: Request,
+  pending: Parameters<typeof pairingDecisionAuthority>[1],
+  security: RuntimeAttentionRouteDependencies['security'],
+  operatorSessionCurrent?: RuntimeAttentionRouteDependencies['operatorSessionCurrent'],
+): ReturnType<typeof pairingDecisionAuthority> {
+  const principal = getRuntimeAuthenticatedRequestPrincipal(request);
+  if (
+    !principal ||
+    isAgentOriginatedRequest(request) ||
+    principal.deviceKind === 'delegation'
+  )
+    return { approve: false, deny: false };
+  if (
+    principal.kind === 'internal' &&
+    principal.credential !== 'internal-token'
+  )
+    return { approve: false, deny: false };
+  const credential = principal.credential;
+  const device = principal.authority === 'device-credential';
+  const hostBrowser =
+    device && security.credentialMayManagePairing?.(credential) === true;
+  const operatorSession =
+    principal.authority === 'operator-session'
+      ? principal.operatorSession?.isCurrent() === true
+      : operatorSessionCurrent?.(request, credential) === true;
+  if (
+    principal.kind !== 'internal' &&
+    !operatorSession &&
+    !security.credentialMayDecidePairingRequests(credential)
+  )
+    return { approve: false, deny: false };
+  return pairingDecisionAuthority(
+    {
+      internal: principal.kind === 'internal',
+      operatorSession,
+      operatorCredential:
+        principal.authority === 'operator-credential' &&
+        security.verifyOperatorCredential?.(credential) === true,
+      hostBrowser,
+      localGrant:
+        device &&
+        principal.locality === 'home-possession' &&
+        security.credentialLocality?.(credential) === 'home-possession' &&
+        (security.credentialMintKind?.(credential) === 'local-grant' ||
+          hostBrowser),
+      ownerDevice:
+        device &&
+        principal.standing === 'owner-device' &&
+        security.credentialHasOwnerStanding?.(credential) === true,
+    },
+    pending,
+  );
 }
 
 /**

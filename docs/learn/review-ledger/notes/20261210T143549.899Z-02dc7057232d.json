@@ -1,0 +1,9 @@
+{
+  "revision": "35d72cb4f24ecbad83fbf434dff6c1ac4719dee1",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the error boundary fixture against RequiredSlotHost, WorkspacePaneFrame and the recovery signal. The fixture explicitly configures Retry alongside Close and still exercises passive effect, layout effect and first-update crashes. The host still publishes a single diagnostic after the repeated failures.","inputs":["src-ui/src/workspace-panes/__tests__/RequiredSlotHost.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the error boundary fixture against RequiredSlotHost, WorkspacePaneFrame and the recovery signal. The fixture explicitly configures Retry alongside Close and still exercises passive effect, layout effect and first-update crashes. The host still publishes a single diagnostic after the repeated failures.","inputs":["src-ui/src/workspace-panes/__tests__/RequiredSlotHost.test.tsx"]}
+  ]
+}

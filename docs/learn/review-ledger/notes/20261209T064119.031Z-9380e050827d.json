@@ -1,0 +1,7 @@
+{
+  "revision": "84f6d5917bf23f80e6bea788eee3ec17e8b78fa5",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Reviewed the API record after merging main. The Project worktree read and the Setup Bundle endpoints keep their separate authorities and response fields. The review record cites both implementations and the Setup Bundle route tests.","inputs":["docs/reference/api.md"]}
+  ]
+}

@@ -1,6 +1,7 @@
 import {
   createHash,
   randomBytes,
+  randomInt,
   randomUUID,
   timingSafeEqual,
 } from 'node:crypto';
@@ -45,7 +46,9 @@ import {
 } from '@kontourai/station-contracts';
 import {
   DEVICE_PAIRING_OFFER_TTL_MS,
+  type DevicePairingCodeRequestResponse,
   deviceRequestedExtraScopes,
+  MATCH_NUMBER_PATTERN,
   PAIRING_SCOPE_ORCHESTRATION_OPERATE,
   PAIRING_SCOPE_ORCHESTRATION_READ,
   PAIRING_SCOPE_TERMINAL_OPERATE,
@@ -287,7 +290,9 @@ interface DeviceRegistry {
 
 interface PairingOfferState extends DevicePairingOffer {
   /** Private authorization recorded when the operator creates an invitation. */
-  preapproved?: true;
+  readonly approvalMode: 'preapproved' | 'human-match' | 'relay';
+  matchNumber?: string;
+  denyReason?: 'match_mismatch';
   principalBinding?: DevicePrincipalBinding;
   status: 'open' | 'requested' | 'confirmed' | 'used' | 'cancelled';
   request?: DevicePairingRequest;
@@ -321,6 +326,24 @@ type PairingProvenance =
       source?: 'same-origin' | 'pairing-code';
       requester?: never;
     };
+
+type PairingRequestInput = {
+  offerId: string;
+  proof: string;
+  deviceName: string;
+  clientInstanceId?: string;
+  requesterPosition: PairingRequesterPosition;
+  accountCandidate?: DeviceAccountBindingCandidate;
+  accountCandidateSessionId?: string;
+  requireAccountBinding?: true;
+} & PairingProvenance;
+
+interface PairingApprovalGrant {
+  readonly scope?: string;
+  readonly matchNumber?: unknown;
+  readonly mayDeny?: boolean;
+  readonly onMismatch?: (source: DevicePairingRequest['source']) => void;
+}
 
 interface DevicePairingExchangeInput {
   offerId: string;
@@ -422,7 +445,8 @@ export type PairingApproval =
   | { readonly kind: 'local-grant' }
   /** Single-use launcher capability exchanged by the Station UI. */
   | { readonly kind: 'ui-bootstrap' }
-  | { readonly kind: 'unauthenticated' }
+  | { readonly kind: 'unauthenticated'; readonly stationAttested?: true }
+  | { readonly kind: 'agent' }
   | RelayManagementApproval;
 
 export type DeviceAccessApproval =
@@ -487,6 +511,7 @@ interface DevicePairingServiceOptions {
   now?: () => number;
   offerTtlMs?: number;
   maxActiveOffers?: number;
+  randomInt?: (min: number, max: number) => number;
   /**
    * Limits concurrently active credentials issued for one server-verified
    * ingress identity. The only identity source today is Tailscale Serve, so
@@ -548,6 +573,12 @@ export class DevicePairingError extends Error {
       | 'request_not_found'
       | 'request_not_confirmed'
       | 'request_denied'
+      | 'request_decided'
+      | 'update_required'
+      | 'match_number_unavailable'
+      | 'match_number_required'
+      | 'match_number_invalid'
+      | 'match_number_mismatch'
       | 'approval_requires_operator'
       | 'device_revoked'
       | 'device_active'
@@ -568,6 +599,7 @@ export class DevicePairingError extends Error {
       | 'device_name_taken'
       // #4519: the managed policy allows no remote clients.
       | typeof MANAGED_POLICY_REMOTE_CLIENTS_CODE,
+    readonly reason?: 'match_mismatch',
   ) {
     super(
       code === 'identity_credential_quota_reached' ||
@@ -1327,6 +1359,8 @@ export class DevicePairingService {
    */
   #accountDirectory: AccountDirectory | undefined;
   readonly #offers = new Map<string, PairingOfferState>();
+  readonly #reservedNumbers = new Map<string, number>();
+  readonly #randomInt: (min: number, max: number) => number;
   #registry: DeviceRegistry;
   #pendingRegistryMigrationPersist = false;
   /** Native push registrations: sidecars, never a registry field. */
@@ -1355,6 +1389,7 @@ export class DevicePairingService {
     );
     this.#environmentId = options.environmentId;
     this.#now = options.now ?? Date.now;
+    this.#randomInt = options.randomInt ?? randomInt;
     this.#offerTtlMs = options.offerTtlMs ?? DEVICE_PAIRING_OFFER_TTL_MS;
     this.#maxActiveOffers =
       options.maxActiveOffers ?? DEFAULT_MAX_ACTIVE_OFFERS;
@@ -1420,6 +1455,16 @@ export class DevicePairingService {
      */
     homePossession?: true;
   }): DevicePairingOffer {
+    return this.#createOffer(
+      input,
+      input.approval === 'on-create' ? 'preapproved' : 'human-match',
+    );
+  }
+
+  #createOffer(
+    input: Parameters<DevicePairingService['createOffer']>[0],
+    approvalMode: PairingOfferState['approvalMode'],
+  ): DevicePairingOffer {
     if (this.#localClientsOnly && input.homePossession !== true)
       throw new DevicePairingError(MANAGED_POLICY_REMOTE_CLIENTS_CODE);
     let endpoint: URL;
@@ -1475,7 +1520,7 @@ export class DevicePairingService {
       scope,
       expiresAt: this.#now() + this.#offerTtlMs,
       status: 'open',
-      ...(input.approval === 'on-create' ? { preapproved: true as const } : {}),
+      approvalMode,
       kind: input.kind ?? 'device',
     };
     this.#offers.set(offer.offerId, offer);
@@ -1492,19 +1537,24 @@ export class DevicePairingService {
    *   anybody can.
    */
   requestPairing(
-    input: {
-      offerId: string;
-      proof: string;
-      deviceName: string;
-      clientInstanceId?: string;
-      requesterPosition: PairingRequesterPosition;
-      accountCandidate?: DeviceAccountBindingCandidate;
-      accountCandidateSessionId?: string;
-      requireAccountBinding?: true;
-      /** Server-only; HTTP pairing routes never accept this field. */
-      relayEnrollmentId?: string;
-    } & PairingProvenance,
-  ): DevicePairingRequest {
+    input: PairingRequestInput,
+    showsMatchNumber = true,
+  ): DevicePairingCodeRequestResponse {
+    const claim = this.#claimOffer(input, showsMatchNumber);
+    if (claim.matchNumber !== undefined) {
+      return {
+        ...claim.request,
+        status: 'pending',
+        matchNumber: claim.matchNumber,
+      };
+    }
+    return { ...claim.request, status: 'confirmed' };
+  }
+
+  #claimOffer(
+    input: PairingRequestInput & { relayEnrollmentId?: string },
+    showsMatchNumber: boolean,
+  ): { request: DevicePairingRequest; matchNumber?: string } {
     const offer = input.offerId
       ? this.#activeOffer(input.offerId)
       : this.#activeOfferForManualCode(input.proof);
@@ -1522,7 +1572,10 @@ export class DevicePairingService {
         !equalSecret(input.proof.toUpperCase(), offer.manualCode)) ||
       (input.accountCandidate === undefined) !==
         (input.accountCandidateSessionId === undefined) ||
-      (offer.preapproved === true && input.requireAccountBinding === true) ||
+      (offer.approvalMode === 'preapproved' &&
+        input.requireAccountBinding === true) ||
+      (offer.approvalMode === 'relay') !==
+        (input.relayEnrollmentId !== undefined) ||
       (input.requireAccountBinding === true &&
         input.accountCandidate === undefined) ||
       (input.accountCandidate !== undefined &&
@@ -1537,9 +1590,8 @@ export class DevicePairingService {
     ) {
       throw new DevicePairingError('invalid_request');
     }
-    offer.clientInstanceId = input.clientInstanceId;
-    offer.accountCandidateSessionId = input.accountCandidateSessionId;
-    offer.relayEnrollmentId = input.relayEnrollmentId;
+    if (offer.approvalMode === 'human-match' && !showsMatchNumber)
+      throw new DevicePairingError('update_required');
     const provenance = pairingProvenance(input);
     const request: DevicePairingRequest = {
       requestId: randomUUID(),
@@ -1563,13 +1615,78 @@ export class DevicePairingService {
       ...(input.requireAccountBinding === true
         ? { requireAccountBinding: true as const }
         : {}),
-      status: 'pending',
+      status: offer.approvalMode === 'preapproved' ? 'confirmed' : 'pending',
     };
+    const matchNumber =
+      offer.approvalMode === 'human-match'
+        ? this.#reserveMatchNumber(offer.expiresAt)
+        : undefined;
+    offer.clientInstanceId = input.clientInstanceId;
+    offer.accountCandidateSessionId = input.accountCandidateSessionId;
+    offer.relayEnrollmentId = input.relayEnrollmentId;
     offer.request = request;
     offer.requesterPosition = input.requesterPosition;
-    offer.status = offer.preapproved ? 'confirmed' : 'requested';
-    if (offer.preapproved) request.status = 'confirmed';
-    return cloneRequest(request);
+    offer.matchNumber = matchNumber;
+    offer.status = request.status === 'confirmed' ? 'confirmed' : 'requested';
+    return { request: cloneRequest(request), matchNumber };
+  }
+
+  #reserveMatchNumber(expiresAt: number): string {
+    const now = this.#now();
+    for (const [number, reservedUntil] of this.#reservedNumbers) {
+      if (reservedUntil <= now) this.#reservedNumbers.delete(number);
+    }
+    if (this.#reservedNumbers.size < this.#maxActiveOffers) {
+      for (let draw = 0; draw < 32; draw += 1) {
+        const number = String(this.#randomInt(0, 1_000_000)).padStart(6, '0');
+        if (this.#reservedNumbers.has(number)) continue;
+        this.#reservedNumbers.set(number, expiresAt);
+        return number;
+      }
+    }
+    throw new DevicePairingError('match_number_unavailable');
+  }
+
+  /** The owner-secret and launcher routes redeem only an offer created here. */
+  mintDeviceSession(input: {
+    endpoint: string;
+    deviceName: string;
+    clientInstanceId?: string;
+    locality?: 'home-possession';
+    mintKind?: 'local-grant' | 'ui-bootstrap';
+  }): DevicePairingExchangeResult {
+    const offer = this.#createOffer(
+      {
+        endpoint: input.endpoint,
+        ...(input.locality === 'home-possession'
+          ? { homePossession: true }
+          : {}),
+      },
+      'preapproved',
+    );
+    try {
+      const claim = this.#claimOffer(
+        {
+          offerId: offer.offerId,
+          proof: offer.challenge,
+          deviceName: input.deviceName,
+          clientInstanceId: input.clientInstanceId,
+          requesterPosition: 'unproven',
+          source: 'same-origin',
+        },
+        false,
+      );
+      return this.exchange({
+        offerId: offer.offerId,
+        proof: offer.challenge,
+        requestId: claim.request.requestId,
+        clientInstanceId: input.clientInstanceId,
+        locality: input.locality,
+        mintKind: input.mintKind,
+      });
+    } finally {
+      this.discardOffer(offer.offerId);
+    }
   }
 
   requestAccess(
@@ -1610,8 +1727,11 @@ export class DevicePairingService {
         requireAccountBinding: input.requireAccountBinding,
         ...provenance,
       });
+      if (request.status !== 'pending')
+        throw new DevicePairingError('invalid_request');
       return {
         environmentId: offer.environmentId,
+        matchNumber: request.matchNumber,
         kind: input.kind ?? 'device',
         offerId: offer.offerId,
         proof: offer.challenge,
@@ -1648,24 +1768,29 @@ export class DevicePairingService {
       !safeRequesterText(input.sessionId, 512)
     )
       throw new DevicePairingError('invalid_request');
-    const offer = this.createOffer({
-      endpoint: input.endpoint,
-      // This is the only scope a fresh relay enrollment may receive. The
-      // exchange still runs the issued-session subset invariant.
-      scope: PAIRING_SCOPE_ORCHESTRATION_READ,
-    });
+    const offer = this.#createOffer(
+      {
+        endpoint: input.endpoint,
+        // The exchange still runs the issued-session subset invariant.
+        scope: PAIRING_SCOPE_ORCHESTRATION_READ,
+      },
+      'relay',
+    );
     try {
-      const request = this.requestPairing({
-        offerId: offer.offerId,
-        proof: offer.challenge,
-        deviceName: 'Encrypted relay browser',
-        requesterPosition: 'unproven',
-        source: 'same-origin',
-        accountCandidate: structuredClone(input.candidate),
-        accountCandidateSessionId: input.sessionId,
-        requireAccountBinding: true,
-        relayEnrollmentId: input.enrollmentId,
-      });
+      const { request } = this.#claimOffer(
+        {
+          offerId: offer.offerId,
+          proof: offer.challenge,
+          deviceName: 'Encrypted relay browser',
+          requesterPosition: 'unproven',
+          source: 'same-origin',
+          accountCandidate: structuredClone(input.candidate),
+          accountCandidateSessionId: input.sessionId,
+          requireAccountBinding: true,
+          relayEnrollmentId: input.enrollmentId,
+        },
+        false,
+      );
       return {
         offerId: offer.offerId,
         proof: offer.challenge,
@@ -1715,11 +1840,14 @@ export class DevicePairingService {
     );
   }
 
-  listRequests(): DevicePairingRequest[] {
+  listRequests({ includeDenied = false } = {}): DevicePairingRequest[] {
     this.#pruneOffers();
     return [...this.#offers.values()]
       .filter(
-        (offer) => offer.status === 'requested' || offer.status === 'confirmed',
+        (offer) =>
+          offer.status === 'requested' ||
+          offer.status === 'confirmed' ||
+          (includeDenied && offer.request?.status === 'denied'),
       )
       .flatMap((offer) => (offer.request ? [cloneRequest(offer.request)] : []));
   }
@@ -1777,14 +1905,14 @@ export class DevicePairingService {
       readonly principalId: string;
       readonly kind?: 'verified-ingress' | 'account';
     },
-    grant?: { readonly scope?: string },
+    grant?: PairingApprovalGrant,
   ): DevicePairingConfirmation {
-    return this.#confirmRequest(
+    return this.#decide(
       requestId,
       approval,
       personBindingApproval,
       undefined,
-      grant?.scope,
+      grant,
     );
   }
 
@@ -1795,7 +1923,7 @@ export class DevicePairingService {
     principalId: string,
     verified: VerifiedRelayEnrollmentCandidate,
   ): DevicePairingConfirmation {
-    return this.#confirmRequest(
+    return this.#decide(
       requestId,
       approval,
       { principalId, kind: 'account' },
@@ -1803,7 +1931,7 @@ export class DevicePairingService {
     );
   }
 
-  #confirmRequest(
+  #decide(
     requestId: string,
     approval: PairingApproval,
     personBindingApproval?: {
@@ -1811,15 +1939,21 @@ export class DevicePairingService {
       readonly kind?: 'verified-ingress' | 'account';
     },
     relayVerification?: VerifiedRelayEnrollmentCandidate,
-    grantedScope?: string,
+    grant?: PairingApprovalGrant,
   ): DevicePairingConfirmation {
+    if (approval.kind === 'agent')
+      throw new DevicePairingError('approval_requires_operator');
+    const grantedScope = grant?.scope;
     const offer = [...this.#offers.values()].find(
       (candidate) => candidate.request?.requestId === requestId,
     );
     if (!offer) throw new DevicePairingError('request_not_found');
-    this.#ensureNotExpired(offer);
-    if (offer.status !== 'requested' || !offer.request) {
-      throw new DevicePairingError('offer_unavailable');
+    if (
+      offer.expiresAt <= this.#now() ||
+      offer.status !== 'requested' ||
+      !offer.request
+    ) {
+      throw new DevicePairingError('request_decided');
     }
     // The approver may keep less than was requested, never more, and only
     // of an ordinary device request (a delegation or relay grant is fixed).
@@ -1845,12 +1979,11 @@ export class DevicePairingService {
     if (
       deviceRequestedExtraScopes(finalScope).length > 0 &&
       approval.kind !== 'presented-credential' &&
-      approval.kind !== 'local-grant' &&
-      approval.kind !== 'ui-bootstrap'
+      approval.kind !== 'operator-passkey'
     ) {
       throw new DevicePairingError('approval_requires_operator');
     }
-    if (offer.relayEnrollmentId) {
+    if (offer.approvalMode === 'relay') {
       const candidate = offer.request.accountCandidate;
       if (
         !relayVerification ||
@@ -1875,10 +2008,13 @@ export class DevicePairingService {
     // floor's permission by omission.
     if (
       approval.kind !== 'presented-credential' &&
-      approval.kind !== 'local-grant' &&
-      approval.kind !== 'ui-bootstrap' &&
+      approval.kind !== 'operator-passkey' &&
       !managedRelayApproval &&
-      !unauthenticatedApprovalAllowed(offer)
+      !(
+        approval.kind === 'unauthenticated' &&
+        approval.stationAttested === true &&
+        unauthenticatedApprovalAllowed(offer)
+      )
     ) {
       throw new DevicePairingError('approval_requires_operator');
     }
@@ -1889,9 +2025,12 @@ export class DevicePairingService {
       throw new DevicePairingError('invalid_request');
     if (offer.relayEnrollmentId && personBindingApproval?.kind !== 'account')
       throw new DevicePairingError('invalid_request');
+    let principalBinding: DevicePrincipalBinding | undefined;
     if (personBindingApproval) {
       if (
-        (approval.kind !== 'presented-credential' && !managedRelayApproval) ||
+        (approval.kind !== 'presented-credential' &&
+          approval.kind !== 'operator-passkey' &&
+          !managedRelayApproval) ||
         offer.kind !== 'device' ||
         !isPrincipalRef({
           id: personBindingApproval.principalId,
@@ -1909,7 +2048,7 @@ export class DevicePairingService {
       if (personBindingApproval.kind === 'account') {
         if (!isValidAccountCandidate(offer.request.accountCandidate))
           throw new DevicePairingError('invalid_request');
-        offer.principalBinding = {
+        principalBinding = {
           kind: 'account',
           ...offer.request.accountCandidate!,
           ...common,
@@ -1920,13 +2059,42 @@ export class DevicePairingService {
           !isValidStoredRequester(offer.request.requester)
         )
           throw new DevicePairingError('invalid_request');
-        offer.principalBinding = {
+        principalBinding = {
           provider: 'tailscale-serve',
           subject: offer.request.requester.login,
           ...common,
         };
       }
     }
+    if (offer.approvalMode === 'human-match') {
+      if (grant?.mayDeny !== true)
+        throw new DevicePairingError('approval_requires_operator');
+      if (grant.matchNumber === undefined)
+        throw new DevicePairingError('match_number_required');
+      if (
+        typeof grant.matchNumber !== 'string' ||
+        !MATCH_NUMBER_PATTERN.test(grant.matchNumber)
+      )
+        throw new DevicePairingError('match_number_invalid');
+      const expected = offer.matchNumber;
+      if (!expected || !MATCH_NUMBER_PATTERN.test(expected))
+        throw new DevicePairingError('match_number_unavailable');
+      if (
+        !timingSafeEqual(
+          Buffer.from(grant.matchNumber, 'ascii'),
+          Buffer.from(expected, 'ascii'),
+        )
+      ) {
+        offer.matchNumber = undefined;
+        offer.status = 'cancelled';
+        offer.request.status = 'denied';
+        offer.denyReason = 'match_mismatch';
+        grant.onMismatch?.(offer.request.source);
+        throw new DevicePairingError('match_number_mismatch');
+      }
+    }
+    offer.matchNumber = undefined;
+    offer.principalBinding = principalBinding;
     offer.scope = finalScope;
     offer.request.scope = finalScope;
     offer.status = 'confirmed';
@@ -1957,6 +2125,7 @@ export class DevicePairingService {
       throw new DevicePairingError('offer_unavailable');
     }
     offer.status = 'cancelled';
+    offer.matchNumber = undefined;
     offer.request.status = 'denied';
     return cloneRequest(offer.request);
   }
@@ -2014,11 +2183,21 @@ export class DevicePairingService {
     )
       throw new DevicePairingError('invalid_request');
     if (
+      (offer.request?.requestId === input.requestId ||
+        offer.status === 'confirmed') &&
+      !equalSecret(input.proof, offer.challenge) &&
+      !equalSecret(input.proof.toUpperCase(), offer.manualCode)
+    ) {
+      throw new DevicePairingError('invalid_request');
+    }
+    if (
       offer.status === 'cancelled' &&
       offer.request?.requestId === input.requestId &&
       offer.request.status === 'denied'
     ) {
-      throw new DevicePairingError('request_denied');
+      if (input.clientInstanceId !== offer.clientInstanceId)
+        throw new DevicePairingError('invalid_request');
+      throw new DevicePairingError('request_denied', offer.denyReason);
     }
     if (offer.status === 'used' || offer.status === 'cancelled') {
       // Definitive: another exchange already consumed this offer, or the host
@@ -2069,12 +2248,6 @@ export class DevicePairingService {
     )
       throw new DevicePairingError('invalid_request');
     const requestProvenance = pairingProvenance(request);
-    if (
-      !equalSecret(input.proof, offer.challenge) &&
-      !equalSecret(input.proof.toUpperCase(), offer.manualCode)
-    ) {
-      throw new DevicePairingError('invalid_request');
-    }
     // The issued Device scope can be narrower than the approved grant, but
     // must never carry authority the offer did not grant. Ordinary exchanges
     // retain the offer scope; server-owned callers may explicitly narrow it.
@@ -2353,6 +2526,7 @@ export class DevicePairingService {
     if (expectedKind !== undefined && offer.kind !== expectedKind)
       throw new DevicePairingError('approval_requires_operator');
     offer.status = 'cancelled';
+    offer.matchNumber = undefined;
   }
 
   /** Remove a server-owned offer that must never be resumed by a caller. */
@@ -4202,14 +4376,17 @@ export class DevicePairingService {
   }
 
   #publicOffer(offer: PairingOfferState): DevicePairingOffer {
-    const {
-      status: _status,
-      request: _request,
-      clientInstanceId: _clientInstanceId,
-      preapproved: _preapproved,
-      ...safe
-    } = offer;
-    return safe;
+    return {
+      protocolVersion: offer.protocolVersion,
+      environmentId: offer.environmentId,
+      offerId: offer.offerId,
+      challenge: offer.challenge,
+      manualCode: offer.manualCode,
+      endpoint: offer.endpoint,
+      scope: offer.scope,
+      expiresAt: offer.expiresAt,
+      kind: offer.kind,
+    };
   }
 
   #loadRegistry(): DeviceRegistry {

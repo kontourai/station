@@ -1,3 +1,4 @@
+import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
 import type { StationSection } from '../../types';
 
 /**
@@ -9,6 +10,9 @@ import type { StationSection } from '../../types';
  * together.
  */
 export const STATION_PATH = '/station';
+export const STATION_FLEET_PATH = `${STATION_PATH}/fleet`;
+export const STATION_FLEET_PREVIEW = 'station-fleet-dashboard';
+export const STATION_FLEET_LABEL = 'Stations (Execution hosts)';
 
 export type StationScope = 'station' | 'device';
 
@@ -22,9 +26,15 @@ interface StationSectionDefinition {
 export const STATION_SECTIONS: readonly StationSectionDefinition[] = [
   { id: 'overview', path: STATION_PATH, label: 'Overview', scope: null },
   {
+    id: 'fleet',
+    path: STATION_FLEET_PATH,
+    label: STATION_FLEET_LABEL,
+    scope: null,
+  },
+  {
     id: 'devices',
     path: `${STATION_PATH}/devices`,
-    label: 'Devices with access',
+    label: PAIRING_LABELS.devicesWithAccess,
     scope: 'station',
   },
   {

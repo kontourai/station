@@ -221,7 +221,7 @@ function NearbyScreen({
       {content.error ? (
         <ErrorState
           variant="compact"
-          title={`Couldn’t load ${label}.`}
+          title={`Couldn't load ${label}.`}
           action={
             <Button size="sm" onClick={() => void content.refetch()}>
               Retry Screen

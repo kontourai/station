@@ -1,0 +1,15 @@
+{
+  "revision": "731cf47ad15ff7e92a549fbea181771de5cf1810",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Reviewed the merged App composition against the workspace and destination registry claims. The Chats preview still resolves through the registered route and preview settings. Main's lazy Help ownership and home-paint scheduling remain in the header path.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Checked the gallery capture orchestration after isolating requester scenes. The motion screens keep their own desktop and mobile assertions, and a requester resets the browser document before its visual and controls audit begins.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the shared-page gallery fixture against the documented named screen filter and fixture cleanup rules. Requester scenes clear the journal on an inert document, assert the exact request credentials, and wait on the named dialog or mismatch status.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the gallery's sample workspace and Share Answer transcripts after the pairing reset was shared. The reset clears synthetic pairing data. Sample workspace selection and its repeatable input date still come from the existing seed.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the gallery's telemetry screen definitions and the pairing reset boundary. The reset is used only by requester and Share Answer cases. The telemetry frames still model the documented desktop and 390 px choices using controlled inputs.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]}
+  ]
+}

@@ -1,0 +1,169 @@
+{
+  "revision": "20cbdad0e8a321e3323c3ddefb709003f0a1e192",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the shared dialog behavior for the palette and phone project sheet. The surface owns Escape and Tab containment and honors initial focus already set by a search field. The palette's caller restores its opener across search mode changes. Focused DOM tests cover the keyboard contract. Visual qualification belongs to the bundle captures.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the shared dialog behavior for the palette and phone project sheet. The surface owns Escape and Tab containment and honors initial focus already set by a search field. The palette's caller restores its opener across search mode changes. Focused DOM tests cover the keyboard contract. Visual qualification belongs to the bundle captures.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the shared dialog behavior for the palette and phone project sheet. The surface owns Escape and Tab containment and honors initial focus already set by a search field. The palette's caller restores its opener across search mode changes. Focused DOM tests cover the keyboard contract. Visual qualification belongs to the bundle captures.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the shared dialog behavior for the palette and phone project sheet. The surface owns Escape and Tab containment and honors initial focus already set by a search field. The palette's caller restores its opener across search mode changes. Focused DOM tests cover the keyboard contract. Visual qualification belongs to the bundle captures.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the shared dialog behavior for the palette and phone project sheet. The surface owns Escape and Tab containment and honors initial focus already set by a search field. The palette's caller restores its opener across search mode changes. Focused DOM tests cover the keyboard contract. Visual qualification belongs to the bundle captures.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the existing shortcut and tray events through the palette's shared dialog wrapper. Destinations, SDK shortcut dispatch, workspace search and the phone sheet retain their documented entry points. The palette's Tab and Escape path restores the opener in the focused caller test.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Traced the existing shortcut and tray events through the palette's shared dialog wrapper. Destinations, SDK shortcut dispatch, workspace search and the phone sheet retain their documented entry points. The palette's Tab and Escape path restores the opener in the focused caller test.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Traced the existing shortcut and tray events through the palette's shared dialog wrapper. Destinations, SDK shortcut dispatch, workspace search and the phone sheet retain their documented entry points. The palette's Tab and Escape path restores the opener in the focused caller test.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced the existing shortcut and tray events through the palette's shared dialog wrapper. Destinations, SDK shortcut dispatch, workspace search and the phone sheet retain their documented entry points. The palette's Tab and Escape path restores the opener in the focused caller test.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The Open chat picker uses the shared dialog wrapper with its existing placement and search actions. Chat selection and scope still flow through the same dock owners. The documented Chat and composer routes remain accurate.","inputs":["src-ui/src/components/chat-dock/ChatPalette.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The Open chat picker uses the shared dialog wrapper with its existing placement and search actions. Chat selection and scope still flow through the same dock owners. The documented Chat and composer routes remain accurate.","inputs":["src-ui/src/components/chat-dock/ChatPalette.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the legacy phone Project chooser against the draft component and caller test. The project list retains its selection behavior and opens in a bottom sheet. Escape closes that sheet and restores the project button. The documented start composer and setup handoff use the same caller paths. The existing New Chat design captures record their original journeys.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the legacy phone Project chooser against the draft component and caller test. The project list retains its selection behavior and opens in a bottom sheet. Escape closes that sheet and restores the project button. The documented start composer and setup handoff use the same caller paths. The existing New Chat design captures record their original journeys.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed the legacy phone Project chooser against the draft component and caller test. The project list retains its selection behavior and opens in a bottom sheet. Escape closes that sheet and restores the project button. The documented start composer and setup handoff use the same caller paths. The existing New Chat design captures record their original journeys.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Reviewed the legacy phone Project chooser against the draft component and caller test. The project list retains its selection behavior and opens in a bottom sheet. Escape closes that sheet and restores the project button. The documented start composer and setup handoff use the same caller paths. The existing New Chat design captures record their original journeys.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Reviewed the legacy phone Project chooser against the draft component and caller test. The project list retains its selection behavior and opens in a bottom sheet. Escape closes that sheet and restores the project button. The documented start composer and setup handoff use the same caller paths. The existing New Chat design captures record their original journeys.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the legacy phone Project chooser against the draft component and caller test. The project list retains its selection behavior and opens in a bottom sheet. Escape closes that sheet and restores the project button. The documented start composer and setup handoff use the same caller paths. The existing New Chat design captures record their original journeys.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The added caller test selects the phone layout and exercises Tab containment, Escape and opener restoration for the Project sheet. The existing Home, Start composer and New Chat evidence continues to cover its named paths.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The added caller test selects the phone layout and exercises Tab containment, Escape and opener restoration for the Project sheet. The existing Home, Start composer and New Chat evidence continues to cover its named paths.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Reviewed the retained palette keyboard and navigation tests. The focus fixture runs every queued animation-frame callback so the opener and detached-trigger fallback assertions cover the shared dialog lifecycle.","inputs":["src-ui/src/__tests__/CommandPalette.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/motion.md","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-compaction.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-picker-comparison.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-dark.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-light.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-dark.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-light.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-light.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Reviewed the changed selectors against the citing guides and capture inventories. The CSS delta applies to the legacy phone Project chooser in New Chat. The sheet retains one scrolling list and caps its height against the shared visual viewport. Recorded capture claims retain their historical scope.","inputs":["src-ui/src/index.css"]}
+  ]
+}

@@ -44,6 +44,55 @@ accepts `{ requestScope }` as its fourth argument. Pass a captured
 authority checks apply through credential resolution, dispatch and reading the
 receipt. This does not make a server command reversible.
 
+## Work lanes and Standing Agents
+
+`useWorkLanes(projectSlug?)` reads threads from the mounted plugin host. The
+host shares one reader across subscribed panes and stops its reads and polling
+when the last subscriber unmounts. Pass a Project slug to narrow the selected
+Station's inventory. The host uses the
+same `workStatus` and lane partition as Home, including device-local snoozes
+and the caller's settlement records when **Open and Settled inbox** is on.
+The inventory includes local sessions, durable Tasks, and sessions reached
+through the selected Station's remote execution environments.
+`WORK_LANE_LABELS` provides the ordered Needs you, Running, Idle, Snoozed and
+Settled headings. Idle contains unfinished work. Settled includes finished
+work even when personal settlement is off. `settlementAvailable` describes
+whether the caller's personal settlement records were available for this
+Station. Drafts and third-party sessions have their own Home and Chats shelves.
+Chats open against another Station belong to that Station's inventory.
+
+The result is `loading`, `unavailable`, `current` or `last-known`. Loss of
+Station authority or a refusal of the core inventory makes the projection
+unavailable. The Task and remote inventories can fail independently. A refused
+source contributes no rows, while a transient failure can retain its previous
+rows. A failed or paused read can leave a partial result marked `last-known`,
+with the oldest contributing successful read as its timestamp. Keep that
+label visible.
+Thread metadata is optional. `repository` comes from the authorized Project's
+observed remote, `station` and `engine` from their host projections, and
+`diffStat` includes its own `observedAt` stamp.
+`projectWorkLanes(observation)` groups host-classified threads and preserves
+the observation state.
+
+`useStationReadScope()` supplies the mounted host's captured request scope.
+Treat an absent capture as unavailable and request a new one after a Station
+switch. `useStandingAgentInventory()` uses that scope for the read-only
+`GET /api/orchestration/standing-agents` route. A successful read supplies
+ids, names, host references, and whether each home chat has started. The home
+chat flag records setup progress. The inventory also reports `loading`,
+`preview-off`, `unauthorized`, `unavailable` or `last-known`. After a
+failed refresh, `last-known` includes the previous authorized inventory and
+its timestamp. A warm inventory stays visible during a refresh. The
+**Standing Agents** preview pauses the inventory while off and enables it
+when switched on. A server preview refusal or `unauthorized` also pauses
+inventory polling. For an explicit scoped read, use
+`fetchStandingAgentInventory(scope, signal)` and handle transport errors.
+
+The [Ops Cockpit reference](../../examples/ops-cockpit/README.md) shows these
+general read-only hooks in a granted Chat layout. Its **Ops Cockpit** preview
+controls the reference pane's content. The Standing Agents route uses its
+own **Standing Agents** preview and Station access checks.
+
 ## Terminal sessions
 
 `TerminalSessionStore` (from `@kontourai/station-sdk` and
@@ -498,6 +547,20 @@ be replayed to observe its own receipt without another send.
 Use `parseCliSessionGroupSyncInput` to validate a local sync plan before
 sending it.
 
+## Task remote delegations
+
+`useTaskRemoteDelegationsQuery(taskId, taskCreatedAt, scope)` reads the
+coordinator's retained attempts for the Task's lead. Pass the captured
+Station request scope. The query refreshes every 15 seconds while mounted
+and keys data by Station, authority and Task incarnation. A 404 returns
+`null`. An available Task with no records returns an empty attempts list.
+An accepted attempt can include `evidence.workspaceRevision` when the runner
+verified the requested Git commit. The field identifies the resource, commit
+and check time. `lookupDelegationAttempt` on the executing receiver can also
+return `workspaceRevision` directly on an accepted prepared claim.
+See [the recovery preview](../guides/delegation-attempt-claims.md#see-remote-work-on-the-task)
+for the fields and limits.
+
 ## Integration capability status and Task write-back
 
 The SDK root exports `fetchIntegrationStatus(apiBase, options?)` and
@@ -583,6 +646,9 @@ This source addition requires a published version that exports `/agent`.
 | Session observation | `getOrchestrationSession`, `getOrchestrationSessionDetailWindow`, `getOrchestrationSessionEventPage`, `getOrchestrationSessionEventWindow`, `getOrchestrationConversationEventWindow`, `getConversationUsageTree` |
 | Outputs | `listSessionOutputs`, `inspectSessionOutput` and their contract types |
 | Failure handling | Canonical HTTP/authority errors, `ChatHttpError`, `ForegroundMessageIndeterminateError`, `DelegationApiError`, `SessionOutputsRequestError` |
+
+When `observeDelegatedTask` reports `pendingRequest.singleCallApproval: true`,
+offer approval for the current call only.
 
 These are explicit re-exports of the existing clients, with unchanged arguments,
 return values, and errors. Every operation receives an explicit `apiBase` and
@@ -1097,6 +1163,19 @@ legacy unscoped callers keep their existing behavior. See the
 [review HTTP contract](api.md#review-an-immutable-task-output) for authority,
 idempotency, compatibility and the meaning of reviewer acceptance.
 
+On a Station offering **Visual reply actions**, the React-free client accepts
+`createTaskOutputClient(apiBase, taskId, {htmlReply}, options?)` to keep the
+published page as a Task output with an `html-reply` source. `pinBoardWidget(apiBase, {reference, htmlReply},
+options?)` pins a reference to the same page. Both calls use the captured
+request scope and the Station checks current access to the page and destination.
+
+The Board client also accepts `pinBoardWidget(apiBase, {reference, mcpAppPreview},
+options?)` for a recorded MCP App. `getRecordedMcpAppPreview(apiBase, mcpAppPreview,
+options?)` reads the bounded result under the source Session's authority. Both
+use the `{version: 1, sessionId, eventId}` reference from transcript history.
+Older Stations may respond with 404 on the read. The server also uses 404 when
+the caller lacks access or the recorded App is unavailable.
+
 ### Task room attachments
 
 Account-bound Devices admitted to a shared Task room can use the existing room
@@ -1482,7 +1561,9 @@ that Agent; a reference naming another plugin is refused. Use `agentId()`
 from `@kontourai/station-sdk/agent` for a clean Agent ID. This entry also
 exports `STATION_AGENT_ID`, the reserved ID for Station's Agent. A plugin
 using this export should account for older hosts whose shared SDK lacks it.
-When no Agent matches, the function warns and sends nothing.
+When no Agent matches, the function warns and sends nothing. On an installed
+app's own screen in the sidebar, the chat it opens is labelled "Sent from" the
+app in its header.
 
 ```tsx
 const sendToChat = useSendToChat('my-plugin:assistant');
@@ -1612,6 +1693,9 @@ Use this when you need provider readiness, editable provider config, or provider
 #### `useEngineConnectionsQuery()`
 
 The returned `config.envConfigured` lists saved environment variable names.
+The optional `config.binaryPath` reports the engine's selected program on the
+Station host. See [Connections](api.md#connections) for whole-config writes,
+credential retention and the command permission.
 Send the desired list on an update to keep those saved values and use `config.env`
 for replacements.
 
@@ -2144,7 +2228,7 @@ Project Search use the same palette. Shell matches appear immediately.
 Task and message matches use the scoped query below. Selecting a message
 revalidates its locator and opens the exact inspector. **Messages → Search
 connected Stations** switches to the existing connected message search.
-With the preview off, **Search Tasks and messages** opens the local work search
+With the preview off, **Search tasks and messages** opens the local work search
 from the command palette.
 
 `useUnifiedSearchQuery(request, { requestScope, enabled? })` is the protected
@@ -2170,6 +2254,12 @@ Many legacy readers resolve an ambient API base; protected readers require an
 explicit captured scope. The generic wrapper does not add authority, validate a
 response, or partition an arbitrary caller-supplied key. Follow each operation's
 scope contract rather than assuming every SDK query is interchangeable.
+
+The outbound peer inventory (`usePeerCredentialsQuery`) uses the configured
+Station by default. Pass `{ requestScope }` to bind the read and its cache to
+the selected Station and current authority. `fetchPeerCredentials` accepts
+the same scope and an optional abort signal. A refused HTTP response carries its status in `StationHttpError`.
+For remote callers, this inventory requires the `access:manage` grant.
 
 ### Remote session history
 
@@ -2285,6 +2375,16 @@ removes the Board's own key, AND invalidates
 `['projects', projectSlug, 'layouts']` — the record crosses a scope boundary,
 so a cache that refreshed only one side would tell two stories about it.
 
+### `usePersonalAppOrderCapability()` and `useReorderPersonalLayoutsMutation(options?)`
+
+`usePersonalAppOrderCapability()` reads whether the host advertises
+`personalAppOrder`; `null` means its handshake could not be read, and an older
+host answers the route 404. `useReorderPersonalLayoutsMutation()` posts every
+slug in its new order to `/api/me/layouts/reorder` (client:
+`reorderPersonalLayouts(apiBase, slugs)`). It reorders the `['me', 'layouts']`
+cache at once, puts it back when the host refuses, and re-reads the list when
+it settles.
+
 ### `usePluginPaneAppsCapability()` and `useAddPluginPaneAppMutation(options?)`
 
 `usePluginPaneAppsCapability()` reads whether the host advertises
@@ -2296,6 +2396,28 @@ was added before. It invalidates `['me', 'layouts']`. The server refuses a pane
 that needs a project, a plugin the caller cannot see, and every call while the
 `pane-apps` Feature Preview is off. `isWorkspacePaneAppScreen` from the Pane
 subpath says which panes qualify.
+
+### `usePluginPaneAppRemovalCapability()`, `usePluginPaneAppBoardsQuery(plugin, config?)` and `useRemovePluginPaneAppsMutation(options?)`
+
+`usePluginPaneAppRemovalCapability()` reads whether the host advertises
+`pluginPaneAppRemoval`; `null` means its handshake could not be read.
+`usePluginPaneAppBoardsQuery(plugin)` reads
+`/api/me/layouts/from-plugin-pane/boards`: the caller's apps made from that
+plugin's panes, as `remove` (unchanged) and `keep` (changed).
+`useRemovePluginPaneAppsMutation()` posts `{ plugin, slugs }` to
+`/api/me/layouts/from-plugin-pane/remove`, which deletes the named apps that
+are still unchanged, and invalidates `['me', 'layouts']`.
+
+### `usePluginLayoutAppsCapability(enabled?)` and `useAddPluginLayoutAppMutation(options?)`
+
+`usePluginLayoutAppsCapability()` reads whether the host advertises
+`pluginLayoutApps`, with the same `null` meaning as above.
+`useAddPluginLayoutAppMutation()` posts `{ plugin, layoutSlug? }` to
+`/api/me/layouts/from-plugin-layout` (client: `addPluginLayoutApp`) and
+answers the caller's Board made from that plugin layout, the one it already
+made when the layout was added before. It invalidates `['me', 'layouts']`. The
+server refuses a layout that needs a repository, a plugin the caller cannot
+see, and every call while the `pane-apps` Feature Preview is off.
 
 ### `useConversationsQuery(agentSlug: string | undefined, config?)`
 
@@ -2321,6 +2443,16 @@ Fetches app configuration.
 [`POST /config/new-chat-default`](api.md#default-for-new-chats) and refreshes
 the config read. It resolves `{ recorded, newChatDefault }`: `recorded: false`
 is the host keeping the default that already stood (its 409), not a failure.
+
+### `useConfirmLanListenerNetworkMutation()`
+
+Posts [`POST /config/lan-listener/network`](api.md#use-this-network-for-the-wi-fi-listener)
+("Use this network" for the Wi-Fi listener) and refreshes the config read. It
+resolves the listener's `LanListenerStatus`. A refusal rejects with an `Error`
+whose message is the route's sentence and whose `status` is `403` (not the
+local operator, or a managed policy, with its `code`), `404` (the preview is
+off) or `409` (the setting is off, or no usable network).
+`confirmLanListenerNetwork()` is the same call without React Query.
 
 ### `useStatsQuery(agentSlug, conversationId, config?)`
 
@@ -2753,6 +2885,12 @@ plain job, so offer Project schedules only on `true`.
 `displayName`, renames it on update, and derives the slug when a create names
 none. An older host drops the field and still answers success, so offer
 renaming only on `true`; `null` means the handshake could not be read.
+
+### Paused scheduler creation
+
+`createJob` with `enabled: false` checks the selected provider's
+`create-paused` capability before sending a create. On an older host or a
+provider without support, it refuses before making a write.
 
 ### `useCreateLayoutMutation(projectSlug: string)`
 
@@ -3942,6 +4080,12 @@ Fetches provider override state for a plugin. Disabled when `pluginName` is unde
 
 Installs a plugin from a source URL. Invalidates plugins, layouts, and agents caches on success.
 
+Optional `agentEngines` names the engine connection each contributed Agent
+runs on (`null`: Station's own engine), for Agents whose preview component
+carries `engine`. Send it only when `usePluginAgentEnginesCapability()`
+returns `true`: `false` is a host without the field, `null` an unreadable
+handshake. See [install](api.md#install-plugin).
+
 For verified registry acquisitions, carry the preview's optional
 `registryTrustRevision` in root and dependency consent. The normal SDK/CLI/UI
 paths forward it as an opaque precondition. A preview dependency's
@@ -4151,6 +4295,11 @@ const { mutate } = usePluginRegistryInstallMutation();
 mutate({ id: 'my-plugin', action: 'install', consent: reviewedConsent, skip: reviewedSkips });
 ```
 
+Optional `agentEngines` works as on `usePluginInstallMutation()`. Send it only
+when `usePluginRegistryAgentEnginesCapability()` returns `true` (`false`: a
+host whose registry install drops it; `null`: an unreadable handshake). See
+[registry install](api.md#install-plugin-from-registry).
+
 ### `useReloadPluginsMutation()`
 
 Triggers `/api/plugins/reload` and invalidates plugin, layout, agent, and project caches.
@@ -4214,6 +4363,10 @@ token stylesheet; the imported control CSS handles its own reduced-motion state.
 The `@kontourai/station-sdk/action-control.css` entry exposes the same stylesheet
 for shells that must style legacy class-based actions before any lazy component loads.
 
+Import `@kontourai/station-sdk/choice-tile.css` for full-row radio targets.
+Apply `choice-tile` to the label with its native radio as a direct child. The
+host supplies the row layout and the `--touch-target-min` token.
+
 ### `Pill`
 
 Inline label/tag component.
@@ -4270,6 +4423,37 @@ Additional props include `tipMessages`, `label`, `action` and optional
 indeterminate. `action` is host-supplied UI, such as a recovery button; the
 component does not perform recovery itself.
 
+### `ErrorState`
+
+The one failed-read state: a warning mark, a title, an optional description and
+one Retry. It wraps the kit's `Empty` in a `role="alert"` element.
+
+```tsx
+interface ErrorStateProps {
+  /** "Couldn't load {thing}": one phrase for every failed read. */
+  title: string;
+  description?: ReactNode;
+  action?: ReactNode;
+  onRetry?: () => void;
+  retrying?: boolean;
+  retryingLabel?: string;
+  variant?: 'default' | 'prominent' | 'compact'; // the kit Empty's variants
+  mark?: 'badge' | 'glyph';
+  className?: string;
+}
+```
+
+`onRetry` renders the Retry: a ghost link-tone button labelled **Retry**. Pass it
+only when trying again can help (not for a refusal such as a denied or missing
+authority). While `retrying` is true the button is disabled and shows a spinner;
+it keeps the word **Retry** unless `retryingLabel` gives other words. A caller
+whose recovery is not a retry passes `action` instead, and `action` wins if both
+are given; pass at most one. `variant` defaults to `prominent` (a centred pane
+state); use `compact` for a row inside a list. `mark="glyph"` draws the mark
+bare, with no badge box, and the title in body type, for a narrow list such as a
+sidebar; the host's stylesheet owns that rule. Neither variant draws a dashed
+frame.
+
 ### `AutoSelectModal`
 
 Keyboard-navigable search/select modal.
@@ -4311,6 +4495,10 @@ interface AutoSelectModalProps<T = any> {
 />
 ```
 
+`emptyMessage` is shown only when the source has no items. When `items` is not
+empty and the search matches none of them, the modal says **Nothing matches this
+search** with a **Clear search** action instead.
+
 Keyboard: `↑`/`↓` to navigate, `Enter` to select, `Escape` to close.
 
 ### `ActionButton`
@@ -4342,7 +4530,9 @@ the relevant tab/action callbacks and the SDK navigation/auth contexts. Set
 actions while retaining internal/external links. Omitting that flag preserves
 the older behavior and can leave prompt controls without a useful callback.
 The retained `layoutPrompts` prop is a header input, not the current layout
-manifest's field name (`skills`).
+manifest's field name (`skills`). An optional `identity: { name, icon? }` leads
+the bar with an app's name and icon; Station passes it on an installed app's
+own screen and hides it below 640px, where the tabs need the width.
 
 ---
 
@@ -4610,6 +4800,8 @@ import them.
 Injects an explicitly supplied SDK context into a plugin tree. Station supplies
 it through its plugin boundary; custom hosts and isolated tests can mount it
 themselves. It forwards the value without populating missing optional slots.
+Hosts can pass a `WorkLanesStore` as `workLanesStore` to bind `useWorkLanes()`.
+The hook reports `unavailable` when it has no binding.
 
 ```tsx
 <SDKProvider value={sdkContextValue}>
@@ -5652,7 +5844,10 @@ accept optional `resources` on `ResourcePostureVM`. The resource snapshot uses
 the `HostResourceSnapshot` contract from
 `@kontourai/station-contracts/system-status`. Consumers of older servers must
 keep omitted memory/process values unknown. CPU and resource sample timestamps
-are independent.
+are independent. `useResourcePostureForApiBaseQuery` accepts `requestScope`
+in its options to isolate readings by authority on the same Station.
+The Fleet preview shows drive space only when the host includes `storage`
+for that caller. A missing reading conveys no capacity or placement decision.
 
 ### Plugin publisher counts
 
@@ -5722,10 +5917,19 @@ class StationHttpError extends Error {
   readonly status: number;        // the observed HTTP status
   readonly code?: string;         // the envelope's machine code
   readonly details?: unknown;     // the envelope's `details`, as sent
+  readonly data?: unknown;        // the envelope's `data`, as sent
   readonly retryAfterMs?: number; // `Retry-After`, delta-seconds only
   readonly persisted?: false;     // a write route's own "stored nothing"
 }
 ```
+
+`StationHttpError` also keeps the envelope's `data`, exactly as sent, when a
+refusal carries structured facts beside its sentence (a taken project name's
+`{ takenSlug, suggestedSlug }`): branch on `error.data`, never on the words of
+`message`. `persisted` is `false` only when the route said it refused before
+storing; `code` is the envelope's machine code. `updateFeaturePreview` (and
+`useUpdateFeaturePreviewMutation`) rejects with a `StationHttpError`, so a
+preview refused before it stored anything carries `persisted: false`.
 
 The integration, review and workspace pane host-action catalog/preparation
 fetchers (built on `readEnvelopeOrThrow`), plus the scheduler, skills, knowledge,
@@ -5795,6 +5999,23 @@ job does not transfer its earlier conversation's history to the new target.
 Older runs without a recorded target require the creator and current-target
 read access, except creatorless, untargeted jobs remain readable by the local
 operator. An agent can read only its own conversation's runs.
+`runJob(apiBase, target, opts?, requestKey?, jobId?)`: the request key is the
+**fourth** argument, after the `ClientRequestOptions`, and the job's id is the
+fifth; both go in the run's body. `useRunJob()` takes either the job name or
+`{ target, requestKey, jobId?, requestScope? }`. A conversation's automation row
+can carry a job ID from the scheduler. Pass it after the request options on
+`enableJob`, `disableJob` or `updateJob` to keep a stale action from reaching
+a replacement with the same name. The edit and toggle hooks take the job ID
+and the captured Station request scope as `jobId` and `requestScope`.
+`useSchedulerProviders()` rows list
+`capabilities`; send a create or run again only when the provider lists
+`request-key-replay`, and a run only while the first press is younger than the
+row's `requestKeyReplayMs` less one hour (never when the row has no
+`requestKeyReplayMs`). `SchedulerProviderInfo.requestKeyReplayMs?: number` is
+the row's type; a provider implementing `ISchedulerProvider` states it with
+`readonly requestKeyReplayMs?: number`, and one that does not is read as stating
+no window. A run that ended in failure rejects with `SchedulerRunFailedError`
+(its `receipt.runId` is the run to open), never `SchedulerRunIndeterminateError`.
 `readFollowUpAttachmentsCapability(apiBase)` (from `@kontourai/station-sdk/client`)
 reads `followUpAttachments`: `true` when the host holds a busy follow-up with
 its files, `false` otherwise, including an unreadable handshake.
@@ -6125,6 +6346,15 @@ const noopSubscribe: (fn: () => void) => () => void
 
 Core types re-exported from `@kontourai/station-contracts/*` plus SDK-specific types.
 
+### Tool-server launch settings
+
+Integration views carry saved arguments and, for older definitions with literal
+credentials, `hiddenArgumentIndexes`. `useSaveToolServerEnvironmentMutation`
+accepts `moveArguments` entries containing a zero-based index and the name of a
+new secure field. Supply the current execution receipt. The mutation accepts
+secure values in `values` when updating the server's environment and clears
+settled variables from the mutation cache.
+
 ### Core contract types
 
 Representative SDK re-exports include `AgentSpec`, `AgentMetadata`,
@@ -6348,6 +6578,10 @@ and [runtime bridge](../../src-server/runtime/routes/workspace-pane-host-actions
 own these stages.
 
 ## Package lifecycle results
+
+`listPlugins` reports `browserDisabled: true` for an installed plugin whose
+browser code was disabled in [Safe mode](../guides/plugins.md#safe-mode).
+`hasBundle` describes the installed artifact.
 
 `listPlugins` also reports optional `installationReadiness`: `ready`,
 `pending` (with `recovery: "review"`: the plugin is not active), or `unavailable`.
@@ -6810,6 +7044,39 @@ The [client](../../packages/sdk/src/client/conversation-pull-request-links.ts)
 and [route/store boundary](../../src-server/routes/pull-requests/conversation-pull-request-links.ts)
 own explicit links separately from provider-derived or Task-kept references.
 
+## Worktree settlement
+
+`@kontourai/station-sdk/project-worktrees` exports
+`getProjectWorktrees(apiBase, slug, options?)`. It reads a Project's kept chat
+worktrees, which ones the caller may discard, the other linked checkouts the
+caller may see, and whether the repository checks were complete.
+`getProjectWorktreeSizes(apiBase, slug, options?)` reads sizes separately
+when the Station offers and enables **Kept worktree sizes**. Check
+`complete` to see whether a later request can measure more folders.
+See the [client](../../packages/sdk/src/client/project-worktrees.ts).
+
+`@kontourai/station-sdk/worktree-settlement` reads the worktree a chat holds
+and discards it. `getSessionWorktreeSettlement(apiBase, sessionId, options)`
+returns `{settlement, worktree}`; with `inspect: true` it also returns
+`inspection`, what a discard would lose now, which makes Station run Git.
+`containsSubmodules` means the host blocks the discard and returns
+`blockedDetail` for display. When a folder is already missing, use the
+inspection's `head` if present and show that its uncommitted state is unknown.
+`discardSessionWorktree(apiBase, sessionId, {requestKey, expectedHead,
+acceptUncommittedLoss})` removes the folder and the branch. Only a signed-in
+person may discard. Reuse the same `requestKey` and input for a retry.
+A host with submodule data refuses with `worktree-has-submodules`.
+With `folder-not-worktree`, send `leaveFolder: true` and the branch head
+shown, if one exists. Station keeps the path and discards only the branch.
+With `canClearRecord: true`, send `expectedAbsent: true` without an
+`expectedHead` or `leaveFolder` to settle a fully absent worktree.
+Use `discardRefusalMessage(error)`
+to show the sentence only when a verified Station reply marked it for display.
+Any Session of the chat names
+the worktree. Pass the captured `requestScope` in the request options. See
+[Session worktree settlement](api.md#session-worktree-settlement) and the
+[client](../../packages/sdk/src/client/worktree-settlement.ts).
+
 ## Pull request agent feedback
 
 `@kontourai/station-sdk/pull-request-feedback` reads a chat's pull request
@@ -7099,7 +7366,8 @@ selected quota and live login queries, explicit login/account-create mutations,
 and engine activity queries. Every caller supplies a captured `ApiRequestScope`;
 keys partition API base, authority, engine connection and profile.
 `engineAccountsQueryOptions` returns the accounts read's options (it takes the same
-`{ own }`), so a caller can run several reads together, and a read the server
+`{ own }`). `engineAccountUsageQueryOptions` returns the selected quota read's
+options. Both let a caller run several reads together. A read the server
 refused or failed rejects with `EngineAccountRequestError`, which keeps the HTTP
 `status` so a caller can tell a refusal (401, 403) from a failure. Login retries
 are disabled and live status polls only while a login is pending. The login
@@ -7284,19 +7552,27 @@ UUID plus `apiBase`, expected `environmentId`, and optional `label`. Reuse the
 same UUID and exact intent after a lost acknowledgement; do not create another
 request automatically. GET reads local status. Completion explicitly checks
 approval and may install the separately granted peer credential on the server.
+Enrollment only adds destinations. A self-connection or a previously saved
+destination returns a `failed` receipt. The sender checks for an existing
+entry again when it saves. An explicit operator upsert remains separate.
 Cancellation affects local pending enrollment, not receiver revocation.
 
 The [query owner](../../packages/sdk/src/query-domains/peerEnrollments.ts) exports
 `usePeerEnrollmentQuery(apiBase, id, requestScope?, config?)` and
 `useStartPeerEnrollmentMutation`, `useCompletePeerEnrollmentMutation`, and
 `useCancelPeerEnrollmentMutation`, each taking `(apiBase, requestScope?)`.
+The detail query's `config.refetchInterval` accepts milliseconds, `false`, or a
+React Query callback that reads the current `PeerEnrollment` and chooses when
+to poll again.
 Query/cache identity includes the controlling base, authority key and enrollment
 ID. Mutations do not retry automatically; callers choose how to observe or
 reconcile their retained request. A connected result invalidates peer inventory.
 All endpoints retain operator authorization, and HTTP refusals preserve their
 status for the host's remedy. These hooks confer no operator or Project grant.
 
-Server proofs and bearers never appear in `PeerEnrollment`. Status distinguishes
+Server proofs and bearers never appear in `PeerEnrollment`. A pending enrollment
+can carry the six-digit `matchNumber` for the requester to display. The receiving
+Station’s approver must enter it to approve the exact request. Status distinguishes
 pending, connected, denied, expired, unavailable, identity-changed, failed,
 outcome-unknown, persistence-failed and cancelled. Connected means the peer
 credential was saved, not that a Project checkout, Agent or execution offer is
@@ -7816,6 +8092,10 @@ preview. The shared data shape lives in
 
 ## Engine account allowance
 
+Engine account usage windows may report `scope: 'account'` when the provider
+identifies a whole-account allowance. An omitted scope makes no account-wide
+claim. The SDK requests this field with `fields=window-scope` so older clients
+can keep reading the unextended account usage response.
 The engine accounts query exposes the provider allowance notice and receipt
 state on eligible account rows. `useProviderAllowanceMutation(scope)` submits a
 single account's accepted notice revision or withdraws it with `null`. It uses

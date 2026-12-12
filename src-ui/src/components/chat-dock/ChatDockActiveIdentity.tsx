@@ -60,6 +60,8 @@ interface ChatDockActiveIdentityProps {
   routeLabel?: string;
   stationName?: string;
   inputOrigin?: OrchestrationInputOrigin;
+  /** #5463: the app that sent this chat (`apps-06` change 4). */
+  sentFromApp?: string;
   reportedStartThreadId?: string;
   /**
    * Side chats preview: the chat this side chat was asked from, as the way
@@ -98,6 +100,7 @@ export function ChatDockActiveIdentity({
   originLabel,
   originProvider,
   inputOrigin,
+  sentFromApp,
   reportedStartThreadId,
   acpConnections,
   executionAgent,
@@ -253,6 +256,11 @@ export function ChatDockActiveIdentity({
             </span>
           )}
         </span>
+        {sentFromApp && (
+          <span className="chat-dock__active-identity-engine">
+            Sent from {sentFromApp}
+          </span>
+        )}
         {inputOrigin && (
           <span
             className="chat-dock__active-identity-engine"

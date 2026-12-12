@@ -1,0 +1,23 @@
+{
+  "revision": "d29420ceb2253af8fdb1564e1870b5d6eef0038b",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the existing History caller in ChatDockContentArea and retained its callback on current main. Inbox and the side-chat parent still use the saved-chat controller. Project placement, scoped authority, and mobile selection guards are the same as in the reviewed opener change.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the existing History caller in ChatDockContentArea and retained its callback on current main. Inbox and the side-chat parent still use the saved-chat controller. Project placement, scoped authority, and mobile selection guards are the same as in the reviewed opener change.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the existing History caller in ChatDockContentArea and retained its callback on current main. Inbox and the side-chat parent still use the saved-chat controller. Project placement, scoped authority, and mobile selection guards are the same as in the reviewed opener change.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the existing History caller in ChatDockContentArea and retained its callback on current main. Inbox and the side-chat parent still use the saved-chat controller. Project placement, scoped authority, and mobile selection guards are the same as in the reviewed opener change.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the existing History caller in ChatDockContentArea and retained its callback on current main. Inbox and the side-chat parent still use the saved-chat controller. Project placement, scoped authority, and mobile selection guards are the same as in the reviewed opener change.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the existing History caller in ChatDockContentArea and retained its callback on current main. Inbox and the side-chat parent still use the saved-chat controller. Project placement, scoped authority, and mobile selection guards are the same as in the reviewed opener change.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the existing History caller in ChatDockContentArea and retained its callback on current main. Inbox and the side-chat parent still use the saved-chat controller. Project placement, scoped authority, and mobile selection guards are the same as in the reviewed opener change.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the existing History caller in ChatDockContentArea and retained its callback on current main. Inbox and the side-chat parent still use the saved-chat controller. Project placement, scoped authority, and mobile selection guards are the same as in the reviewed opener change.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the existing History caller in ChatDockContentArea and retained its callback on current main. Inbox and the side-chat parent still use the saved-chat controller. Project placement, scoped authority, and mobile selection guards are the same as in the reviewed opener change.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

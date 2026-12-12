@@ -137,7 +137,8 @@ operator-chosen residual, and cookies are not port-isolated.
 The [Serve check](../../src-server/services/tailscale/public-ingress-origin.ts)
 inspects every HTTP subpath, TCP forward and foreground configuration at startup
 and every 30 seconds. A mapping or installed-but-unverifiable status suspends
-HTTP routes and wakes outstanding waits into refusal. An absent `tailscale`
+HTTP routes and wakes outstanding waits into refusal; that includes a mapping
+made by **Make reachable on my tailnet** in Connect a device. An absent `tailscale`
 executable means no Serve mapping and allows loopback HTTP. On macOS, an
 installed but stopped Tailscale app makes status unverifiable and refuses
 loopback HTTP startup. A sweep failure also suspends routes; recovery needs both

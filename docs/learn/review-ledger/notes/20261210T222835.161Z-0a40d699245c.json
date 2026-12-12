@@ -1,0 +1,11 @@
+{
+  "revision": "51848817ebc970ddd965a09aaad640ccf307d011",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed both search entry points after the Chat workspace copy fix. The workspace search placeholder and palette entry retain the existing wording by default and use sentence case with the preview enabled. Query scope, keyboard behavior and SDK actions keep their existing contracts.","inputs":["src-ui/src/components/search/WorkspaceSearchPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reviewed both search entry points after the Chat workspace copy fix. The workspace search placeholder and palette entry retain the existing wording by default and use sentence case with the preview enabled. Query scope, keyboard behavior and SDK actions keep their existing contracts.","inputs":["src-ui/src/components/search/WorkspaceSearchPalette.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed both search entry points after the Chat workspace copy fix. The workspace search placeholder and palette entry retain the existing wording by default and use sentence case with the preview enabled. Query scope, keyboard behavior and SDK actions keep their existing contracts.","inputs":["src-ui/src/components/search/WorkspaceSearchPalette.tsx"]}
+  ]
+}

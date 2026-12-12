@@ -44,6 +44,7 @@ import {
   readJsonFile,
   readTextFileBounded,
 } from '@kontourai/station-shared/json-file-storage';
+import { withinDeadline } from '../../utils/bounded-async.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { createLogger } from '../../utils/logger.js';
 import { expandTilde } from '../../utils/paths.js';
@@ -131,22 +132,17 @@ export async function readProjectChatWorktreeBase(
   const folder = expandTilde(project.workingDirectory?.trim() ?? '');
   if (!folder) return 'unchecked';
   const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<WorktreeBase>((done) => {
-    timer = setTimeout(() => {
-      controller.abort();
-      done('unchecked');
-    }, WORKTREE_BASE_TIMEOUT_MS);
-  });
   try {
-    return await Promise.race([
+    return await withinDeadline(
       checkWorktreeBase(resolve(folder), controller.signal),
-      deadline,
-    ]);
+      WORKTREE_BASE_TIMEOUT_MS,
+      () => {
+        controller.abort();
+        return 'unchecked' as const;
+      },
+    );
   } catch {
     return 'unchecked';
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -291,9 +287,7 @@ export function fitDocument(document: LastUsedDocument): LastUsedDocument {
 }
 
 /**
- * Whether a session start is a person's own interactive chat in a Project:
- * the only kind that records a last-used value and the only kind that
- * inherits one.
+ * Whether a session start is a person's own interactive chat.
  *
  * - `personChatStart` is set only by the `/chat` route, from the request
  *   ({@link isPersonChatRequest}), and carried by the foreground seam
@@ -304,7 +298,7 @@ export function fitDocument(document: LastUsedDocument): LastUsedDocument {
  * - Not a resume: a continuation's child session re-runs what its
  *   conversation already chose.
  */
-export function isPersonChatStart(
+export function isInteractivePersonStart(
   input: { metadata?: Record<string, unknown>; resumeCursor?: unknown },
   context: {
     userId?: string;
@@ -320,8 +314,19 @@ export function isPersonChatStart(
     context.ownerAttribution === undefined &&
     input.resumeCursor === undefined &&
     input.metadata?.delegation === undefined &&
-    nonEmpty(input.metadata?.projectSlug) &&
     nonEmpty(context.userId)
+  );
+}
+
+/** Only interactive starts in a Project can record or inherit last-used values. */
+export function isPersonChatStart(
+  input: Parameters<typeof isInteractivePersonStart>[0],
+  context: Parameters<typeof isInteractivePersonStart>[1],
+  internal: Parameters<typeof isInteractivePersonStart>[2],
+): boolean {
+  return (
+    nonEmpty(input.metadata?.projectSlug) &&
+    isInteractivePersonStart(input, context, internal)
   );
 }
 

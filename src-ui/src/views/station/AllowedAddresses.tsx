@@ -141,7 +141,7 @@ export function AllowedAddresses({
     body = (
       <ErrorState
         variant="compact"
-        title="Allowed addresses could not be loaded"
+        title="Couldn't load allowed addresses"
         description={describeStationFailure(query.error).body}
         action={
           <Button size="sm" onClick={() => void query.refetch()}>

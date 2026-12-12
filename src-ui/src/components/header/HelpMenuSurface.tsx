@@ -6,11 +6,16 @@ import './HeaderMenu.css';
 export function HelpMenuSurface({
   children,
   onClose,
+  returnFocusTarget,
 }: {
   children: ReactNode;
   onClose: () => void;
+  /** Where focus goes on close, when the control that opened Help is gone. */
+  returnFocusTarget?: HTMLElement | null;
 }) {
-  const menuRef = useMenuFocus<HTMLDivElement>(true, onClose);
+  const menuRef = useMenuFocus<HTMLDivElement>(true, onClose, undefined, {
+    returnFocusTarget,
+  });
   return createPortal(
     <>
       <button

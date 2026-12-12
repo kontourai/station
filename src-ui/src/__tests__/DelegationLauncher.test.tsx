@@ -669,7 +669,7 @@ describe('DelegationLauncher', () => {
     expect(mutateAsync).not.toHaveBeenCalled();
     expect(discoveryInputs).not.toHaveBeenCalled();
     expect(screen.getByRole('alert').textContent).toContain(
-      'Project execution defaults could not be loaded',
+      "Couldn't load the Project's execution defaults",
     );
     fireEvent.click(screen.getByRole('button', { name: 'Retry Project' }));
     expect(retryProject).toHaveBeenCalledOnce();
@@ -803,10 +803,8 @@ describe('DelegationLauncher', () => {
 
     // #1180: portalled to `document.body` (out of any inert route frame), so
     // it is no longer a descendant of RTL's own render container.
-    const overlay = document.body.querySelector(
-      '.delegation-launcher__overlay',
-    );
     const dialog = screen.getByRole('dialog');
+    const overlay = dialog.closest('.responsive-surface-overlay');
     expect(overlay?.getAttribute('role')).toBe('presentation');
 
     fireEvent.pointerDown(dialog);
@@ -1335,7 +1333,9 @@ describe('DelegationLauncher', () => {
     fireEvent.change(screen.getByLabelText('Station'), {
       target: { value: 'env-peer-b' },
     });
-    expect(screen.getByText(/couldn\u2019t be loaded/)).toBeTruthy();
+    expect(
+      screen.getByText(/Couldn't load this Project's placement details/),
+    ).toBeTruthy();
     // No absence claim...
     expect(screen.queryByText(/has no portable identity/)).toBeNull();
     // ...and no speculative setup help: an unverified 404 has no
@@ -1389,7 +1389,9 @@ describe('DelegationLauncher', () => {
     fireEvent.change(screen.getByLabelText('Station'), {
       target: { value: 'env-peer-b' },
     });
-    expect(screen.getByText(/couldn\u2019t be loaded/)).toBeTruthy();
+    expect(
+      screen.getByText(/Couldn't load this Project's placement details/),
+    ).toBeTruthy();
     expect(screen.queryByText(/has no portable identity/)).toBeNull();
     expect(screen.queryByText(/prepare-identity/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Delegate' })).toHaveProperty(
@@ -1483,7 +1485,9 @@ describe('DelegationLauncher', () => {
     fireEvent.change(screen.getByLabelText('Station'), {
       target: { value: 'env-peer-b' },
     });
-    expect(screen.getByText(/couldn\u2019t be loaded/)).toBeTruthy();
+    expect(
+      screen.getByText(/Couldn't load this Project's placement details/),
+    ).toBeTruthy();
     // A transport failure is not absence: no prepare guidance, not even the
     // conditional hint (nothing about a 404 was observed).
     expect(screen.queryByText(/prepare-identity/)).toBeNull();
@@ -1658,7 +1662,7 @@ describe('DelegationLauncher', () => {
     ).toBeNull();
     const delegate = screen.getByRole('button', { name: 'Delegate' });
     expect(delegate).toHaveProperty('disabled', false);
-    fireEvent.submit(delegate.closest('form')!);
+    fireEvent.submit((delegate as HTMLButtonElement).form!);
     expect(mutateAsync).toHaveBeenCalledOnce();
     const envelope = mutateAsync.mock.calls[0]![0] as Record<string, any>;
     expect(envelope.input.target.workspace).toMatchObject({

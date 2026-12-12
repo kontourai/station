@@ -23,10 +23,11 @@
   max-height: min(640px, calc(100dvh - 32px));
   overflow: auto;
   padding: var(--k-space-4);
-  border: var(--k-border-thin, 1px) solid var(--k-line);
-  border-radius: var(--k-radius-md);
-  background: var(--k-panel);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
+  background: var(--st-overlay);
   color: var(--k-text);
+  box-shadow: var(--st-elev-2);
 }
 .conversation-handoff-dialog__header,
 .conversation-handoff-dialog__actions,
@@ -70,7 +71,7 @@
   margin: 0;
 }
 .conversation-handoff-dialog__agent:has(input:checked) {
-  border-color: var(--k-action);
+  border-color: var(--st-accent);
   background: var(--k-panel-raised);
 }
 .conversation-handoff-dialog__agent:has(input:focus-visible) {

@@ -1,0 +1,27 @@
+{
+  "revision": "b20547eaf96df2d6ae8225741562b987c469985a",
+
+  "notes": [
+    {"path":"docs/design/plugin-authority-model.md","note":"Reviewed installed browser stylesheet prefetch through application and registration. The stylesheet deadline starts when its plugin is loaded. Installed asset admission, discovery retries, script deadlines, and the Desktop protocol remain as documented.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed installed browser stylesheet prefetch through application and registration. The stylesheet deadline starts when its plugin is loaded. Installed asset admission, discovery retries, script deadlines, and the Desktop protocol remain as documented.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/android-build.md","note":"Reviewed installed browser stylesheet prefetch through application and registration. The stylesheet deadline starts when its plugin is loaded. Installed asset admission, discovery retries, script deadlines, and the Desktop protocol remain as documented.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed installed browser stylesheet prefetch through application and registration. The stylesheet deadline starts when its plugin is loaded. Installed asset admission, discovery retries, script deadlines, and the Desktop protocol remain as documented.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed installed browser stylesheet prefetch through application and registration. The stylesheet deadline starts when its plugin is loaded. Installed asset admission, discovery retries, script deadlines, and the Desktop protocol remain as documented.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed installed browser stylesheet prefetch through application and registration. The stylesheet deadline starts when its plugin is loaded. Installed asset admission, discovery retries, script deadlines, and the Desktop protocol remain as documented.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Reviewed installed browser stylesheet prefetch through application and registration. The stylesheet deadline starts when its plugin is loaded. Installed asset admission, discovery retries, script deadlines, and the Desktop protocol remain as documented.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed installed browser stylesheet prefetch through application and registration. The stylesheet deadline starts when its plugin is loaded. Installed asset admission, discovery retries, script deadlines, and the Desktop protocol remain as documented.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Reviewed installed browser stylesheet prefetch through application and registration. The stylesheet deadline starts when its plugin is loaded. Installed asset admission, discovery retries, script deadlines, and the Desktop protocol remain as documented.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"examples/elevenlabs-voice/README.md","note":"Reviewed installed browser stylesheet prefetch through application and registration. The stylesheet deadline starts when its plugin is loaded. Installed asset admission, discovery retries, script deadlines, and the Desktop protocol remain as documented.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"examples/shared-providers/README.md","note":"Reviewed installed browser stylesheet prefetch through application and registration. The stylesheet deadline starts when its plugin is loaded. Installed asset admission, discovery retries, script deadlines, and the Desktop protocol remain as documented.","inputs":["src-ui/src/core/PluginRegistry.ts"]}
+  ]
+}

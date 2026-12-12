@@ -35,6 +35,7 @@ import {
   INTERNAL_NATIVE_WORKSPACE_HEADER,
   type NativeExecutionWorkspace,
   NativeExecutionWorkspaceUnavailableError,
+  runWithNativeExecutionWorkspace,
 } from '../../runtime/conversation/native-execution-workspace.js';
 import { INTERNAL_NATIVE_FOREGROUND_HEADER } from '../../runtime/conversation/native-foreground-invocation.js';
 import {
@@ -439,7 +440,11 @@ export function createChatRoutes(ctx: ChatRuntimeContext) {
         modelOverride = modelOverrideResult.resolvedModelId ?? modelOverride;
       }
 
-      agent = await projectToolContext(ctx, slug, projectSlug, agent);
+      const loadProjectToolView = () =>
+        projectToolContext(ctx, slug, projectSlug, agent);
+      const agentWithProjectTools = await (nativeWorkspace
+        ? runWithNativeExecutionWorkspace(nativeWorkspace, loadProjectToolView)
+        : loadProjectToolView());
 
       const streamed = streamPrimaryAgentChat({
         c,
@@ -457,7 +462,7 @@ export function createChatRoutes(ctx: ChatRuntimeContext) {
         ragContext,
         contextInjection,
         modelOverride,
-        agent,
+        agent: agentWithProjectTools,
         configurationLease,
         ...(memoryBriefDelivery ? { memoryBrief: memoryBriefDelivery } : {}),
         projectSlug,

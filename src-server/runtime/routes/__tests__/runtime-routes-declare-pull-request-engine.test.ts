@@ -397,7 +397,12 @@ describe('an external engine declares a pull request: the Task shows it, a merge
       proof: offer.challenge,
       deviceName: 'Read-only device',
     });
-    pairing.confirmRequest(pairRequest.requestId, { kind: 'local-grant' });
+    pairing.confirmRequest(
+      pairRequest.requestId,
+      { kind: 'presented-credential' },
+      undefined,
+      { matchNumber: pairRequest.matchNumber, mayDeny: true },
+    );
     const readerCredential = pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -533,9 +538,14 @@ describe('an external engine declares a pull request: the Task shows it, a merge
       source: 'tailnet',
       requester: { provider: 'tailscale-serve', login: 'visitor@github' },
     });
-    pairing.confirmRequest(visitorRequest.requestId, {
-      kind: 'presented-credential',
-    });
+    pairing.confirmRequest(
+      visitorRequest.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: visitorRequest.matchNumber, mayDeny: true },
+    );
     const visitorCredential = pairing.exchange({
       offerId: visitorOffer.offerId,
       proof: visitorOffer.challenge,

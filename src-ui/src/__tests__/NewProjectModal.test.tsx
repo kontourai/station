@@ -149,11 +149,17 @@ const StationHttpError = vi.hoisted(
   () =>
     class StationHttpError extends Error {
       readonly status: number;
+      readonly data?: unknown;
 
-      constructor(status: number) {
-        super(`HTTP ${status}`);
+      constructor(
+        status: number,
+        message?: string,
+        options?: { data?: unknown },
+      ) {
+        super(message ?? `HTTP ${status}`);
         this.name = 'StationHttpError';
         this.status = status;
+        this.data = options?.data;
       }
     },
 );
@@ -1312,6 +1318,10 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     // the free name to take instead — no slug, and no POST.
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe('Name taken');
+    // A fixable blocking error is the danger tone, the same as the field's
+    // border (editor-controls.css): not an amber chip beside a red border.
+    expect(alert.querySelector('.status-pill--negative')).not.toBeNull();
+    expect(alert.querySelector('.status-pill--caution')).toBeNull();
     const useName = screen.getByRole('button', { name: 'Use Audit Alpha 3' });
     expect(document.body.textContent).not.toMatch(/slug|audit-alpha-3/i);
     expect(
@@ -1426,7 +1436,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
 
     await waitFor(() => expect(createProjectMock).toHaveBeenCalled());
-    await screen.findByText('Not created. Try again in a moment.');
+    await screen.findByText('Not created.');
     expect(screen.queryByText('Name taken')).toBeNull();
   });
 
@@ -1436,11 +1446,15 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
       'http://localhost:3000',
       'creating-account',
     ]);
-    const takenName = () => {
-      const refusal = new StationHttpError(409);
-      refusal.message = "A project called 'Audit Alpha' already exists.";
-      return refusal;
-    };
+    // The refusal carries the taken slug as data; its words are never read.
+    const takenName = () =>
+      new StationHttpError(
+        409,
+        "A project called 'Audit Alpha' already exists.",
+        {
+          data: { takenSlug: 'audit-alpha', suggestedSlug: 'audit-alpha-3' },
+        },
+      );
     const create = async () => {
       render(<NewProjectModal isOpen onClose={onCloseMock} />);
       fireEvent.change(screen.getByLabelText('Name'), {
@@ -1516,6 +1530,22 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
       // `:disabled` through it.
       expect(screen.getByLabelText('Name').matches(':disabled')).toBe(true);
       expect(screen.queryByText('Name taken')).toBeNull();
+    });
+
+    test('the taken-name sentence without its data is not believed to have stored nothing', async () => {
+      projectsRefetchMock
+        .mockResolvedValueOnce({ data: [] })
+        .mockResolvedValue({ data: auditAlphaProjects });
+      createProjectMock.mockRejectedValueOnce(
+        new StationHttpError(
+          409,
+          "A project called 'Audit Alpha' already exists.",
+        ),
+      );
+      await create();
+
+      await screen.findByRole('alert');
+      expect(localStorage.getItem(savedSetupKey)).not.toBeNull();
     });
 
     test('a 409 that is not the taken-name refusal keeps the saved setup even when the list shows the name', async () => {
@@ -1910,7 +1940,7 @@ describe('NewProjectModal: one question, three sources', () => {
     expect(screen.getByLabelText('Name')).toBeTruthy();
     expect(
       screen.getByText(
-        'Click the badge to pick an icon. You can rename the project any time.',
+        'Pick an icon from the badge. You can rename the project any time.',
       ),
     ).toBeTruthy();
     // No layout is chosen at creation, so there is nothing to browse.

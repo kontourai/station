@@ -15,8 +15,8 @@
   padding: 0;
   cursor: pointer;
   /* Off: outlined track. See "Track and thumb" below. */
-  box-shadow: inset 0 0 0 2px var(--text-tertiary);
-  border-radius: 999px;
+  box-shadow: inset 0 0 0 2px var(--st-text-faint);
+  border-radius: var(--st-radius-pill);
   transition:
     background var(--motion-base),
     box-shadow var(--motion-base);
@@ -51,20 +51,21 @@
 }
 .station-toggle--on,
 .station-toggle--on:hover {
-  background: var(--accent-primary);
+  background: var(--st-accent);
   box-shadow: none;
 }
 
 .station-toggle__thumb {
   display: block;
-  background: var(--text-tertiary);
+  background: var(--st-text-faint);
   border-radius: 50%;
   transition:
     transform var(--motion-base),
     background var(--motion-base);
 }
 .station-toggle--on .station-toggle__thumb {
-  background: var(--bg-secondary);
+  background: var(--st-on-accent);
+  box-shadow: var(--st-elev-1);
 }
 
 /* Optional state word (`<Toggle showStateLabel>`). aria-hidden: the switch's
@@ -73,10 +74,10 @@
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
-  gap: var(--space-2, 8px);
+  gap: var(--k-space-2);
 }
 .station-toggle__state {
-  color: var(--text-secondary);
+  color: var(--st-text-muted);
   font-size: var(--st-body);
   min-width: 2ch;
 }

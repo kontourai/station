@@ -1,6 +1,6 @@
 import { type SemanticTone, toneForValue } from '@kontourai/ui/react';
 import type { ReactNode } from 'react';
-import './StatusChip.css';
+import { StatusChipFrame } from './StatusChipFrame';
 
 /** The tones are the kit's, which the app's status data already speaks. */
 type StatusChipTone = SemanticTone;
@@ -17,34 +17,35 @@ type StatusChipTone = SemanticTone;
  * (`caution`), red has stopped working (`negative`), blue is under way
  * (`active`), grey is neither (`neutral`). `running` swaps the dot for an open
  * ring, for work that is in progress.
+ *
+ * Drawn by `StatusChipFrame`; an eager-entry surface that names its tone
+ * imports that instead, to keep the tone table out of the entry bundle.
  */
 export function StatusChip({
   tone,
   running = false,
+  role,
   className,
   children,
 }: {
   /** Left out, the tone is read from the words, as the kit's `Badge` did. */
   tone?: StatusChipTone;
   running?: boolean;
+  /** `status` for a chip that appears after an action, so it is announced. */
+  role?: 'status';
   className?: string;
   children: ReactNode;
 }) {
   const resolved =
     tone ?? (typeof children === 'string' ? toneForValue(children) : 'neutral');
   return (
-    <span
-      className={[
-        'status-pill',
-        `status-pill--${resolved}`,
-        running && 'status-pill--running',
-        className,
-      ]
-        .filter(Boolean)
-        .join(' ')}
+    <StatusChipFrame
+      tone={resolved}
+      running={running}
+      role={role}
+      className={className}
     >
-      <span className="status-pill__dot" aria-hidden="true" />
       {children}
-    </span>
+    </StatusChipFrame>
   );
 }

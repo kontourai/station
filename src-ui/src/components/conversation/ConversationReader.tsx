@@ -38,7 +38,10 @@ export interface ConversationReaderProps {
   apiBase?: string;
   session: Pick<OrchestrationSessionSummary, 'threadId' | 'conversationId'> &
     Partial<
-      Pick<OrchestrationSessionSummary, 'lifecycleState' | 'assignedAgentSlug'>
+      Pick<
+        OrchestrationSessionSummary,
+        'lifecycleState' | 'assignedAgentSlug' | 'conversationActivity'
+      >
     >;
   agentLabel: string;
   agents?: ReturnType<typeof useAgents>;
@@ -379,7 +382,7 @@ export const ConversationReader = memo(function ConversationReader({
                 title={
                   upgradeRequired
                     ? 'Update Station to read this conversation'
-                    : 'Conversation could not be loaded'
+                    : "Couldn't load this conversation"
                 }
                 description={failure?.body}
                 action={

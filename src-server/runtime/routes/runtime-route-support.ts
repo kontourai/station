@@ -77,6 +77,7 @@ import {
 } from '../../services/orchestration/turn-completion-notifications.js';
 import { PluginLifecycleProposalService } from '../../services/plugins/plugin-lifecycle-proposals.js';
 import { ToolLibraryService } from '../../services/plugins/tool-library-service.js';
+import { sharedUntrustedContentLedger } from '../../services/plugins/untrusted-content-policy.js';
 import {
   AttentionProjectionService,
   type PausedGateReviewAggregate,
@@ -367,7 +368,7 @@ function createRuntimeSystemRouteDepsWithoutDiscovery(
             servedOrigins: () =>
               context.consentChannel.publication
                 ? Promise.resolve(context.consentChannel.publication.appOrigins)
-                : publicIngressOriginResolver(context.port).resolve(),
+                : publicIngressOriginResolver(context.port).resolveOwned(),
             magicDnsHost: () =>
               publicIngressOriginResolver(context.port).magicDnsHost(),
             environmentId: async () =>
@@ -687,11 +688,13 @@ export function configureRuntimeSupportServices(
      * per-Project notification settings. Absent: off.
      */
     projectOverviewPreview?: FeaturePreviewSelector;
+    automationNewItemsPreview?: FeaturePreviewSelector | undefined;
     /**
      * Runs automations that target a conversation, through its inbox.
      * Absent (hosted, or no inbox): such a job fails without invoking.
      */
     conversationRuns?: ScheduledConversationRunner;
+    jobRefusal?: import('../../services/scheduling/builtin-scheduler.js').BuiltinSchedulerOptions['jobRefusal'];
     /** #5070: runs a Project job as a Task. Absent: no Project jobs. */
     projectRuns?: ScheduledProjectRunner;
     /** #5069: which Projects hold their schedules. */
@@ -897,6 +900,7 @@ export function configureRuntimeSupportServices(
     isHostedTenantExecutionRequired(),
     {
       store: automationStore,
+      newItemsPreview: options.automationNewItemsPreview,
       ledger: automationLedger,
       integrationSecretResolver,
       logger: context.logger,
@@ -907,6 +911,8 @@ export function configureRuntimeSupportServices(
       ? createAutomationActionsRuntime({
           hosted: false,
           featurePreviews: context.featurePreviews,
+          newItemsPreview: options.automationNewItemsPreview,
+          untrustedMarks: () => sharedUntrustedContentLedger.durableMarks,
           store: automationStore,
           projects: context.projectService,
           // The dispatch's own start resolution, for a rule's preflight.
@@ -973,6 +979,7 @@ export function configureRuntimeSupportServices(
     logger: context.logger,
     builtin: {
       notificationService,
+      jobRefusal: options.jobRefusal,
       turnAdapter: createScheduledTurnAdapter(context.activeAgents),
       // #2377 slice D: only a personal Station's older ownerless jobs are
       // the operator's; a shared or hosted Station never guesses an owner.
