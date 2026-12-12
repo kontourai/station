@@ -35,7 +35,7 @@
 
 .knowledge-store-section__details {
   overflow-wrap: anywhere;
-  color: var(--text-muted);
+  color: var(--k-text-muted);
 }
 .knowledge-store-section__details summary {
   min-height: 44px;

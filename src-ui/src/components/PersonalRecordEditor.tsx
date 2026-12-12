@@ -99,7 +99,13 @@ export function PersonalRecordEditor({
           />
         </label>
       )}
-      {fileError && <p role="alert">{fileError}</p>}
+      {fileError && (
+        <ErrorState
+          variant="compact"
+          title="Couldn’t read the file"
+          description={fileError}
+        />
+      )}
       <label htmlFor={titleId}>Title</label>
       <input
         id={titleId}
