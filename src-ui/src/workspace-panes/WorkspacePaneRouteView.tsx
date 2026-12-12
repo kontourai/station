@@ -13,6 +13,7 @@ import { ErrorState, SkeletonList } from '../components/state';
 import { useConfig } from '../contexts/ConfigContext';
 import { useNavigation } from '../contexts/NavigationContext';
 import { LayoutRenderer } from '../layouts';
+import { describeStationFailure } from '../utils/stationFailure';
 import { getBuiltinWorkspacePaneRenderer } from './builtinWorkspacePaneRegistry';
 import { trackMcpAppDisplayModeDecision } from './mcpAppDisplayModeTelemetry';
 import { PluginWorkspacePaneSDKBoundary } from './PluginWorkspacePaneSDKBoundary';
@@ -89,11 +90,13 @@ function declaredStandardDataAlternative(
 
 export function WorkspacePaneRouteView({
   projectSlug,
+  projectName,
   layoutSlug,
   descriptorId,
   instanceId,
 }: {
   projectSlug: string;
+  projectName?: string;
   layoutSlug?: string;
   descriptorId: string;
   instanceId: string;
@@ -213,12 +216,22 @@ export function WorkspacePaneRouteView({
 
   // #2345: the pane below comes from a catalog whose refresh just failed.
   // It still works, so it stays mounted, marked as possibly out of date.
-  const refreshNotice = catalog.isRefetchError ? (
-    <WorkspacePaneCatalogRefreshNotice
-      onRetry={() => void catalog.refetch()}
-      retrying={catalog.isFetching}
-    />
-  ) : null;
+  const refreshNotice =
+    catalog.data === undefined ? null : (
+      <WorkspacePaneCatalogRefreshNotice
+        projectSlug={projectSlug}
+        projectName={projectName}
+        retainedAt={catalog.dataUpdatedAt}
+        failed={catalog.isRefetchError}
+        failure={
+          catalog.error
+            ? describeStationFailure(catalog.error).title
+            : undefined
+        }
+        onRetry={() => void catalog.refetch()}
+        retrying={catalog.isFetching}
+      />
+    );
 
   // The states below are facts about the catalog too ("unavailable",
   // "cannot mount"), so a failed refresh qualifies them the same way.

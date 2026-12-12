@@ -23,6 +23,7 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { DashboardGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
+import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
 import {
   HeldReadNote,
   ReadFailure,
@@ -542,7 +543,9 @@ export function ProjectSidebarBoards({
           Browse apps
         </Button>
       )}
-      {offlineNothingHeld && !collapsed && <HeldReadNote since={0} />}
+      {offlineNothingHeld && boards === undefined && !collapsed && (
+        <HeldReadNote since={0} />
+      )}
       {online && isPending && !failure && (
         <SkeletonList count={2} iconOnly={collapsed} label="Loading apps" />
       )}
@@ -1017,12 +1020,17 @@ export function ProjectSidebarBoards({
           </div>
         );
       })}
-      {failure?.held && visibleRows.length > 0 && !collapsed && (
-        <HeldReadNote
+      {boards !== undefined && !collapsed && (
+        <HideableHeldReadNote
           since={dataUpdatedAt}
-          failed
-          retrying={failure.retrying}
-          onRefresh={failure.retryable ? () => void refetch() : undefined}
+          failed={Boolean(failure?.held && visibleRows.length)}
+          warning={{
+            id: 'sidebar-apps',
+            label: 'Apps could not be refreshed',
+            facts: [failure?.detail],
+          }}
+          retrying={failure?.retrying}
+          onRefresh={failure?.retryable ? () => void refetch() : undefined}
         />
       )}
       <button

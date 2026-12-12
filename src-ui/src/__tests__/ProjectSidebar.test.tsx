@@ -287,7 +287,9 @@ vi.mock('@kontourai/station-sdk', () => ({
 import { APPEARANCE_HOOKS } from '@kontourai/station-contracts/custom-appearance';
 import { ChatDockInboxPanel } from '../components/chat-dock/ChatDockInboxPanel';
 import { HomeRecentWorkSection } from '../components/home/HomeRecentWorkSection';
+import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import { ProjectSidebar } from '../components/project-sidebar/ProjectSidebar';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { chatDraftsStore } from '../contexts/chat-drafts-store';
 import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
 import {
@@ -300,6 +302,7 @@ import { useProjectAccents } from '../hooks/useProjectAccents';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import type { HomeWorkItem } from '../views/home/home-view-model';
 import { useHomeWorkLanes } from '../views/home/useHomeWorkLanes';
+import { HiddenWarnings } from '../views/settings/HiddenWarnings';
 
 /** A custom-appearance hook selector, from the contract (APPEARANCE_HOOKS). */
 const appearanceHook = (id: string) =>
@@ -319,7 +322,7 @@ function renderSidebar(ui: ReactElement, preview = false) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return render(
+  const tree = (content: ReactElement) => (
     <QueryClientProvider client={queryClient}>
       <KeyboardShortcutsProvider>
         {preview ? (
@@ -330,14 +333,19 @@ function renderSidebar(ui: ReactElement, preview = false) {
               { projectSidebarWidth: null, projectSidebarCollapsed: false },
             )}
           >
-            {ui}
+            {content}
           </ChatWorkspacePreviewContext.Provider>
         ) : (
-          ui
+          content
         )}
       </KeyboardShortcutsProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const view = render(tree(ui));
+  return {
+    ...view,
+    rerender: (content: ReactElement) => view.rerender(tree(content)),
+  };
 }
 
 function resetState() {
@@ -542,6 +550,41 @@ describe('ProjectSidebar Projects read failure (SH-09)', () => {
     expect(projectsRead.refetch).toHaveBeenCalledOnce();
   });
 
+  test('clears a hidden Projects warning when the retained list recovers', () => {
+    resetState();
+    projects.push({ id: 'p1', slug: 'acme', name: 'Acme web' });
+    projectsRead.held = true;
+    projectsRead.error = outage;
+    projectsRead.errorUpdatedAt = 2;
+    projectsRead.dataUpdatedAt = new Date(2026, 11, 5, 16, 52).getTime();
+    const ui = () => (
+      <HiddenWarningsPreviewContext.Provider value>
+        <AuthorityPersistenceContext.Provider
+          value={{
+            status: 'verified',
+            namespace: 'sidebar-warning-test',
+            observation: null,
+          }}
+        >
+          <ProjectSidebar />
+          <HiddenWarnings />
+        </AuthorityPersistenceContext.Provider>
+      </HiddenWarningsPreviewContext.Provider>
+    );
+    const { rerender } = renderSidebar(ui());
+    const hide = { name: 'Hide until it changes' };
+    const listed = { name: 'Show again: Projects could not be refreshed' };
+    fireEvent.click(screen.getByRole('button', hide));
+    expect(screen.queryByRole('button', hide)).toBeNull();
+    expect(screen.getByRole('button', listed)).toBeTruthy();
+    expect(screen.getByText('Acme web')).toBeTruthy();
+
+    projectsRead.error = null;
+    projectsRead.dataUpdatedAt += 1;
+    rerender(ui());
+    expect(screen.queryByRole('button', listed)).toBeNull();
+  });
+
   test('held rows from an earlier day name the day: "From Dec 5, 4:52 PM"', () => {
     resetState();
     vi.setSystemTime(new Date(2026, 11, 6, 9, 0));
@@ -610,7 +653,7 @@ describe('ProjectSidebar Projects read failure (SH-09)', () => {
     renderSidebar(<ProjectSidebar />);
     expect(
       document.querySelector('.sidebar__body .empty')?.textContent,
-    ).toContain('Nothing here yet');
+    ).toContain('No projects yet');
   });
 
   test('the sidebar rows ask the family for the glyph mark, not a local override', () => {

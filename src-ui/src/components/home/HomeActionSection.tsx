@@ -14,12 +14,12 @@ import type {
   useHomeViewModel,
 } from '../../views/home/useHomeViewModel';
 import type { HomeWorkLanes } from '../../views/home/useHomeWorkLanes';
+import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
 import {
   ListRefreshActions,
   ListRefreshPull,
   ListRefreshStatus,
 } from '../refresh/ListRefresh';
-import { HeldReadNote } from '../state';
 import { renderHomeWorkRow } from './HomeWorkRow';
 
 type HomeViewModel = ReturnType<typeof useHomeViewModel>;
@@ -232,9 +232,14 @@ export function HomeContinueCard({
           {/* Recent work is not drawn, so Continue carries the held note: the
               header's status says no failure of its own. */}
           {refresh && model.workHeld && (
-            <HeldReadNote
+            <HideableHeldReadNote
               since={model.workHeld.since}
               failed={model.workHeld.failed}
+              warning={{
+                id: 'home-work',
+                label: 'Recent work could not be refreshed',
+                facts: model.workHeld.failedReads ?? [],
+              }}
               retrying={model.workUpdating}
               onRefresh={model.retryWork}
             />

@@ -1,0 +1,7 @@
+{
+  "revision": "c92beef03b2e45d2c2d91681f7e967e7194336b2",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the phone-modal browser fixture against the app and Vitest package resolution. The fixture bundles the same Station connection source and preserves the existing layer, focus and dismissal assertions.","inputs":["src-ui/src/__tests__/menu-dismiss-backdrop.hit-test.test.tsx"]}
+  ]
+}

@@ -11,6 +11,7 @@ export interface UpdateNotice {
   href?: string;
   actionLabel?: string;
   onAction?: () => void;
+  onHide?: () => void;
   /**
    * Counts toward the Updates control status only: the Updates section for
    * this target renders the same fact itself, so the panel does not repeat it.

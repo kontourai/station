@@ -166,7 +166,10 @@ test('runtime status reads restored-home provenance and never exposes backup pat
     });
     expect(JSON.stringify(deps.getHomeRecovery())).not.toContain(root);
     writeFileSync(join(restored.homeDir, STATION_HOME_RECOVERY_RECORD), '{}');
-    expect(deps.getHomeRecovery()).toEqual({ kind: 'unavailable' });
+    expect(deps.getHomeRecovery()).toEqual({
+      kind: 'unavailable',
+      reason: 'invalid-record',
+    });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

@@ -1,0 +1,7 @@
+{
+  "revision": "e17dceb07ee29c5a31380dae7433d8bb70dd9429",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Rechecked the live Workspace warning after moving Copy command beside the checkout command. The warning still hides and appears in Settings, and the updated screenshots show the control placement.","inputs":["src-ui/src/views/project-settings/ProjectCheckoutFreshnessNotice.tsx"]}
+  ]
+}

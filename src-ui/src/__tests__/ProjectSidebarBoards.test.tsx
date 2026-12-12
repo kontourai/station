@@ -363,13 +363,16 @@ vi.mock('@kontourai/station-sdk', () => {
 });
 
 import * as React from 'react';
+import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import { ProjectSidebar } from '../components/project-sidebar/ProjectSidebar';
 import { UndoableActionShortcut } from '../components/undo/UndoableActionShortcut';
 import { resetUndoableActionsForTest } from '../components/undo/undoable-actions';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
 import { toastStore } from '../contexts/ToastContext';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import { DEFAULT_DEVICE_REGION_ARRANGEMENT } from '../regions/region-model';
+import { HiddenWarnings } from '../views/settings/HiddenWarnings';
 
 reactApi.current = React;
 regionModel.value = {
@@ -409,18 +412,22 @@ async function renderSidebar(ui: ReactElement) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  const result = render(
+  const tree = (content: ReactElement) => (
     <QueryClientProvider client={queryClient}>
       <KeyboardShortcutsProvider>
-        <UndoableActionShortcut>{ui}</UndoableActionShortcut>
+        <UndoableActionShortcut>{content}</UndoableActionShortcut>
       </KeyboardShortcutsProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const result = render(tree(ui));
   // The panel's own rows are synchronous; this is the lazy boundary settling.
   await act(async () => {
     await vi.dynamicImportSettled();
   });
-  return result;
+  return {
+    ...result,
+    rerender: (content: ReactElement) => result.rerender(tree(content)),
+  };
 }
 
 beforeEach(() => {
@@ -641,6 +648,36 @@ describe('Apps offline with nothing held', () => {
     await renderSidebar(<ProjectSidebar />);
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(readState.refetch).toHaveBeenCalledOnce();
+  });
+
+  test('clears a hidden Apps warning when the retained list recovers', async () => {
+    boards.push({ id: boardId('daily'), slug: 'daily', name: 'Daily brief' });
+    readState.heldFailure = true;
+    const ui = () => (
+      <HiddenWarningsPreviewContext.Provider value>
+        <AuthorityPersistenceContext.Provider
+          value={{
+            status: 'verified',
+            namespace: 'sidebar-apps-warning-test',
+            observation: null,
+          }}
+        >
+          <ProjectSidebar />
+          <HiddenWarnings />
+        </AuthorityPersistenceContext.Provider>
+      </HiddenWarningsPreviewContext.Provider>
+    );
+    const { rerender } = await renderSidebar(ui());
+    const hide = { name: 'Hide until it changes' };
+    const listed = { name: 'Show again: Apps could not be refreshed' };
+    fireEvent.click(screen.getByRole('button', hide));
+    expect(screen.queryByRole('button', hide)).toBeNull();
+    expect(screen.getByRole('button', listed)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Daily brief' })).toBeTruthy();
+
+    readState.heldFailure = false;
+    rerender(ui());
+    expect(screen.queryByRole('button', listed)).toBeNull();
   });
 
   test('a refusal that Retry cannot fix shows the failure row with no Retry', async () => {

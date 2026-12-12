@@ -29,6 +29,7 @@ import { useGitLog, useGitStatus } from '../hooks/useGitStatus';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { requestTaskShaping } from '../lib/task-shaping';
 import { errorText } from '../utils/errorText';
+import { describeStationFailure } from '../utils/stationFailure';
 import { ProjectWorkspacePaneModal } from '../workspace-panes/ProjectWorkspacePaneCatalog';
 import { useResolvedWorkspacePaneCatalog } from '../workspace-panes/resolvedWorkspacePaneCatalog';
 import type { WorkspacePaneAvailabilityCatalogEntry } from '../workspace-panes/workspacePaneAvailabilityPresentation';
@@ -633,6 +634,7 @@ function ProjectOperatorPage({
                 slug={slug}
                 active={destination === 'tasks'}
                 projectId={project.id}
+                projectName={project.name}
                 projectWorkingDirectory={project.workingDirectory}
                 gitStatus={gitStatus}
                 agents={project.agents}
@@ -713,6 +715,14 @@ function ProjectOperatorPage({
           entries={paneCatalog.entries}
           loading={paneCatalog.isLoading}
           error={paneCatalog.isError}
+          projectSlug={slug}
+          projectName={project.name}
+          retainedAt={paneCatalog.dataUpdatedAt}
+          failure={
+            paneCatalog.error
+              ? describeStationFailure(paneCatalog.error).title
+              : undefined
+          }
           hasData={paneCatalog.data !== undefined}
           retrying={paneCatalog.isFetching}
           onRetry={() => void paneCatalog.refetch()}

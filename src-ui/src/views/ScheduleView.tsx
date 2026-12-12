@@ -2,6 +2,7 @@ import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../components/Button';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
+import { HideableHeldReadNote } from '../components/notifications/HideableHeldReadNote';
 import { PageSection } from '../components/PageSection';
 import { PageFrameActions } from '../components/page-frame';
 import { JobDetail, relTime } from '../components/scheduler';
@@ -11,7 +12,6 @@ import { runMatchesLink } from '../components/scheduler/runLink';
 import {
   ErrorState,
   FilteredEmpty,
-  HeldReadNote,
   ReadFailure,
   readFailureRetryable,
   SkeletonBlock,
@@ -33,6 +33,7 @@ import {
   useToggleJob,
 } from '../hooks/useScheduler';
 import { errorText } from '../utils/errorText';
+import { describeStationFailure } from '../utils/stationFailure';
 import { TableFilter } from './SortableTable';
 import {
   duplicateAutomationPrefill,
@@ -305,9 +306,26 @@ export function ScheduleView() {
       : []),
   ].filter((time) => time > 0);
   const heldNote = (
-    <HeldReadNote
+    <HideableHeldReadNote
       since={heldTimes.length ? Math.min(...heldTimes) : 0}
       failed={Boolean(refreshFailed) || runsHeldFailed}
+      warning={{
+        id: 'automations',
+        label: 'Automations could not be refreshed',
+        facts: [
+          refreshFailed
+            ? [
+                jobsUpdatedAt,
+                jobsFailure
+                  ? describeStationFailure(jobsFailure).title
+                  : undefined,
+              ]
+            : null,
+          runsHeldFailed
+            ? [runsQuery.dataUpdatedAt, runsFailure?.detail]
+            : null,
+        ],
+      }}
       retrying={
         fetchingJobs ||
         fetchingStatus ||

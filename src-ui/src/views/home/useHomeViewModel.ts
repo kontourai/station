@@ -48,6 +48,7 @@ import {
   stationViewReadQueryOptions,
 } from '../../lib/queryDefaults';
 import type { NavigationView } from '../../types';
+import { describeStationFailure } from '../../utils/stationFailure';
 import { withConversationInventory } from './conversation-inventory-facts';
 import {
   buildHomeWorkItems,
@@ -90,7 +91,11 @@ interface HomeWorkData {
   workDegraded: boolean;
   workError: boolean;
   /** Rows are on screen from an earlier answer: when it came, and whether a refresh failed over it. */
-  workHeld?: { since: number; failed: boolean };
+  workHeld?: {
+    since: number;
+    failed: boolean;
+    failedReads?: readonly unknown[];
+  };
   retryWork: () => void;
   refreshWork: ListRefresh;
   workUpdating: boolean;
@@ -219,6 +224,25 @@ function useHomeWorkData(): HomeWorkData {
             ),
           ),
           failed: failedOverHeld.length > 0,
+          failedReads: (
+            [
+              ['chats', sessions],
+              ['tasks', tasks],
+              ['inventory', inventory],
+            ] as const
+          ).flatMap(([id, query]) =>
+            query.isError && query.dataUpdatedAt > 0
+              ? [
+                  [
+                    id,
+                    query.dataUpdatedAt,
+                    query.error
+                      ? describeStationFailure(query.error).title
+                      : undefined,
+                  ],
+                ]
+              : [],
+          ),
         }
       : undefined;
   const [workRetrySeq, bumpWorkRetry] = useReducer((n: number) => n + 1, 0);

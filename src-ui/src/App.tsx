@@ -40,7 +40,7 @@ import { Header } from './components/header/Header';
 import { LazyBoundary } from './components/LazyBoundary';
 import { NativeContextMenuGuard } from './components/NativeContextMenuGuard';
 import { ConnectionBannerSource } from './components/notifications/ConnectionBannerSource';
-import { HomeRecoveryBannerSource } from './components/notifications/HomeRecoveryBannerSource';
+import { HiddenWarningsPreviewContext } from './components/notifications/hidden-warnings';
 import {
   SetupReturnNotice,
   StationDetailsHost,
@@ -110,6 +110,11 @@ const loadDeferredAppOverlays = () =>
 
 const loadChatWorkspaceGeometry = () =>
   import('./app-shell/ChatWorkspaceGeometrySource');
+
+const loadHomeRecoveryBannerSource = () =>
+  import('./components/notifications/HomeRecoveryBannerSource').then(
+    ({ HomeRecoveryBannerSource }) => ({ default: HomeRecoveryBannerSource }),
+  );
 
 const loadStationLaunchChecks = () =>
   import('./components/StationLaunchChecks');
@@ -707,6 +712,13 @@ function App({
         onReturnToOutlet={returnToOutlet}
         onSettingsSaved={handleSettingsSaved}
         projectsLoading={projectsLoading}
+        routeProjectName={
+          'projectSlug' in displayCurrentView
+            ? projects.find(
+                (project) => project.slug === displayCurrentView.projectSlug,
+              )?.name
+            : undefined
+        }
         homeContinuation={
           homeSurface.status === 'resolved' ? homeSurface.target : null
         }
@@ -732,7 +744,7 @@ function App({
       routedView
     );
 
-  return (
+  const shell = (
     <PushNotificationsProvider value={pushNotifications}>
       <ProjectsProvider>
         <TaskShapingHost />
@@ -807,7 +819,11 @@ function App({
                     />
                   )}
                   <ConnectionBannerSource />
-                  <HomeRecoveryBannerSource />
+                  <LazyBoundary
+                    load={loadHomeRecoveryBannerSource}
+                    componentProps={{}}
+                    pending={null}
+                  />
                   <StationDetailsHost />
 
                   {showShortcutsCheatsheet && (
@@ -917,6 +933,13 @@ function App({
         </LayoutChatPlacementContext.Provider>
       </ProjectsProvider>
     </PushNotificationsProvider>
+  );
+  return (
+    <HiddenWarningsPreviewContext.Provider
+      value={visibility.flags.has('hidden-warnings')}
+    >
+      {shell}
+    </HiddenWarningsPreviewContext.Provider>
   );
 }
 

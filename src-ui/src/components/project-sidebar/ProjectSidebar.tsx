@@ -56,6 +56,7 @@ import { Button } from '../Button';
 import { DisclosureToggle } from '../DisclosureToggle';
 import { HomeGlyph, WarningGlyph } from '../icons/Glyph';
 import { LazyBoundary, LazyBoundaryPlacementProvider } from '../LazyBoundary';
+import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
 import { ResizeEdge } from '../ResizeEdge';
 import {
   Empty,
@@ -549,7 +550,9 @@ function ProjectSidebarImpl() {
                 </button>
               </div>
               {showProjectChats && <ChatSidebarSlot name="tools" />}
-              {offlineNothingHeld && !effectiveCollapsed ? (
+              {offlineNothingHeld &&
+              projectsRead.data === undefined &&
+              !effectiveCollapsed ? (
                 <HeldReadNote since={0} />
               ) : null}
               {online &&
@@ -565,11 +568,7 @@ function ProjectSidebarImpl() {
                 />
               ) : null}
               {projectsConfirmedEmpty && !effectiveCollapsed ? (
-                <Empty
-                  variant="compact"
-                  mark="glyph"
-                  label="Nothing here yet"
-                />
+                <Empty variant="compact" mark="glyph" label="No projects yet" />
               ) : null}
               {online && projectsFailure && projects.length === 0 ? (
                 // One compact row, never a card: a 216px sidebar has no room
@@ -644,20 +643,23 @@ function ProjectSidebarImpl() {
                   />
                 );
               })}
-              {projectsFailure?.held &&
-                projects.length > 0 &&
-                !effectiveCollapsed && (
-                  <HeldReadNote
-                    since={projectsRead.dataUpdatedAt}
-                    failed
-                    retrying={projectsFailure.retrying}
-                    onRefresh={
-                      projectsFailure.retryable
-                        ? () => void projectsRead.refetch()
-                        : undefined
-                    }
-                  />
-                )}
+              {projectsRead.data !== undefined && !effectiveCollapsed && (
+                <HideableHeldReadNote
+                  since={projectsRead.dataUpdatedAt}
+                  failed={Boolean(projectsFailure?.held && projects.length)}
+                  warning={{
+                    id: 'sidebar-projects',
+                    label: 'Projects could not be refreshed',
+                    facts: [projectsFailure?.detail],
+                  }}
+                  retrying={projectsFailure?.retrying}
+                  onRefresh={
+                    projectsFailure?.retryable
+                      ? () => void projectsRead.refetch()
+                      : undefined
+                  }
+                />
+              )}
               {showProjectChats && <ChatSidebarSlot name="ungrouped" />}
               {archivedCount > 0 && !effectiveCollapsed && (
                 <DisclosureToggle

@@ -37,8 +37,11 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { stationQueryDefaults } from '../lib/queryDefaults';
 import { projectWorktreesQueryKey } from '../utils/projectWorktreesQueryKey';
+import { HiddenWarnings } from '../views/settings/HiddenWarnings';
 
 const sdkMocks = vi.hoisted(() => ({
   project: undefined as ProjectConfig | undefined,
@@ -1616,6 +1619,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
       thresholds: { commits: 50, days: 3 },
       branch: 'main',
       upstream: 'origin/main',
+      upstreamCommit: 'a'.repeat(40),
       behind: 183,
       ahead: 0,
       updateCommand: 'git -C /Users/me/dev/demo pull --ff-only',
@@ -1649,6 +1653,86 @@ describe('ProjectSettingsView (#250 shell port)', () => {
       );
       expect(notice.textContent).not.toContain('will refuse');
     });
+
+    test.each([
+      {
+        name: 'stale checkout',
+        initial: stale,
+        repeat: { ...stale, upstreamFetchedAt: '2026-10-28T13:00:00.000Z' },
+        changed: { ...stale, upstreamCommit: 'b'.repeat(40) },
+        testId: 'project-checkout-stale',
+        label: 'Stale checkout for Demo Project',
+      },
+      {
+        name: 'unchecked checkout',
+        initial: {
+          version: stale.version,
+          checkedAt: stale.checkedAt,
+          status: 'unknown',
+          reason: 'config-refused',
+        },
+        repeat: {
+          version: stale.version,
+          checkedAt: '2026-10-28T13:00:00.000Z',
+          status: 'unknown',
+          reason: 'config-refused',
+        },
+        changed: {
+          version: stale.version,
+          checkedAt: stale.checkedAt,
+          status: 'unknown',
+          reason: 'unreadable',
+        },
+        testId: 'project-checkout-unchecked',
+        label: 'Checkout freshness unavailable for Demo Project',
+      },
+    ] satisfies Array<{
+      name: string;
+      initial: ProjectCheckoutFreshness;
+      repeat: ProjectCheckoutFreshness;
+      changed: ProjectCheckoutFreshness;
+      testId: string;
+      label: string;
+    }>)(
+      'hides the $name until its facts change',
+      ({ initial, repeat, changed, testId, label }) => {
+        enablePreview();
+        sdkMocks.previews.push({ id: 'hidden-warnings', enabled: true });
+        sdkMocks.checkoutFreshness = initial;
+        const client = new QueryClient();
+        const ui = () => (
+          <QueryClientProvider client={client}>
+            <HiddenWarningsPreviewContext.Provider value={true}>
+              <AuthorityPersistenceContext.Provider
+                value={{
+                  status: 'verified',
+                  namespace: 'checkout-warning-test',
+                  observation: null,
+                }}
+              >
+                <ProjectSettingsView slug="demo" />
+                <HiddenWarnings />
+              </AuthorityPersistenceContext.Provider>
+            </HiddenWarningsPreviewContext.Provider>
+          </QueryClientProvider>
+        );
+        const { rerender } = render(ui());
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Hide until it changes' }),
+        );
+        const showAgain = { name: `Show again: ${label}` };
+        expect(screen.queryByTestId(testId)).toBeNull();
+        expect(screen.getByRole('button', showAgain)).toBeTruthy();
+        sdkMocks.checkoutFreshness = repeat;
+        rerender(ui());
+        expect(screen.queryByTestId(testId)).toBeNull();
+        sdkMocks.checkoutFreshness = changed;
+        rerender(ui());
+        expect(screen.getByTestId(testId)).toBeTruthy();
+        expect(screen.queryByRole('button', showAgain)).toBeNull();
+        client.clear();
+      },
+    );
 
     test('warns that the pull will refuse when the checkout has its own commits', () => {
       enablePreview();
@@ -2731,6 +2815,75 @@ describe('Kept worktrees in Chat workspace', () => {
       ).toBeNull();
     },
   );
+
+  test('lists a hidden worktree refresh warning and restores it for a different failure', async () => {
+    sdkMocks.previews.push({ id: 'hidden-warnings', enabled: true });
+    window.history.replaceState(
+      {},
+      '',
+      '/projects/demo/settings?section=thread-execution',
+    );
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    let failureStatus = 503;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const request = new URL(input);
+        if (request.pathname !== '/api/projects/demo/worktrees')
+          throw new Error(`Unexpected read ${request.pathname}`);
+        return Response.json(
+          { success: false, error: 'Unavailable' },
+          { status: failureStatus },
+        );
+      }),
+    );
+    const key = projectWorktreesQueryKey(
+      'http://localhost:3141',
+      'project-settings-test-authority',
+      'demo',
+    );
+    client.setQueryData(key, {
+      kept: [],
+      unrecorded: [],
+      repositories: [],
+      inventoryLimited: false,
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <HiddenWarningsPreviewContext.Provider value={true}>
+          <AuthorityPersistenceContext.Provider
+            value={{
+              status: 'verified',
+              namespace: 'worktree-warning-test',
+              observation: null,
+            }}
+          >
+            <ProjectSettingsView slug="demo" />
+            <HiddenWarnings />
+          </AuthorityPersistenceContext.Provider>
+        </HiddenWarningsPreviewContext.Provider>
+      </QueryClientProvider>,
+    );
+    const refetch = () =>
+      act(async () => {
+        await client.refetchQueries({ queryKey: key, exact: true });
+      });
+    await refetch();
+    const hide = { name: 'Hide until it changes' };
+    fireEvent.click(await screen.findByRole('button', hide));
+    expect(screen.queryByText('Worktree list may be out of date')).toBeNull();
+    const listed = {
+      name: 'Show again: Worktree list for Demo Project could not be refreshed',
+    };
+    expect(screen.getByRole('button', listed)).toBeTruthy();
+    failureStatus = 500;
+    await refetch();
+    expect(await screen.findByRole('button', hide)).toBeTruthy();
+    expect(screen.queryByRole('button', listed)).toBeNull();
+    client.clear();
+  });
 
   test('names each action and keeps discard decisions and request keys with their chat', async () => {
     const heads = { alpha: 'a'.repeat(40), beta: 'b'.repeat(40) };

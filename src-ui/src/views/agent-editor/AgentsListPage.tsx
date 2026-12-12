@@ -21,11 +21,13 @@ import { Button } from '../../components/Button';
 import { InlineLink } from '../../components/InlineLink';
 import { AgentIcon } from '../../components/icons/AgentIcon';
 import { BrandIcon } from '../../components/icons/BrandIcon';
+import { useWarningVisibility } from '../../components/notifications/hidden-warnings';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
 import { PageFrameActions, usePageHeader } from '../../components/page-frame';
 import { StatusChip } from '../../components/StatusChip';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
+import { WarningNote } from '../../components/state/WarningNote';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useConfig } from '../../contexts/ConfigContext';
@@ -35,6 +37,7 @@ import { useIsMobile } from '../../hooks/useIsMobile';
 import { useManagedEngineStateFor } from '../../hooks/useManagedEngines';
 import { agentRunsOn } from '../../lib/agentRunsOn';
 import { connectionEngineId } from '../../utils/execution';
+import { describeStationFailure } from '../../utils/stationFailure';
 import { engineRoute } from '../engines/engine-rows';
 import {
   AGENT_DEFINITION,
@@ -160,6 +163,22 @@ export function AgentsListPage({
   });
   const hasRows = authored.length > 0 || !!station || readyMade.length > 0;
 
+  const staleAgents = query.isError && hasRows;
+  const { hidden, onHide } = useWarningVisibility(
+    'agents',
+    staleAgents
+      ? {
+          label: 'Agents could not be refreshed',
+          fingerprint: JSON.stringify([
+            query.dataUpdatedAt,
+            describeStationFailure(query.error).body,
+          ]),
+        }
+      : query.dataUpdatedAt && !query.isError
+        ? null
+        : undefined,
+  );
+
   usePageHeader({ subtitle: AGENT_DEFINITION });
 
   function copyAction(agent: AgentData) {
@@ -193,11 +212,15 @@ export function AgentsListPage({
           {mobile ? 'New' : 'New agent'}
         </Button>
       </PageFrameActions>
-      {query.isError && (
+      {staleAgents && !hidden && (
+        <WarningNote onHide={onHide} onRetry={() => void query.refetch()}>
+          <strong>Couldn't refresh agents</strong>{' '}
+          <span>This list may be out of date.</span>
+        </WarningNote>
+      )}
+      {query.isError && !hasRows && (
         <ErrorState
-          variant={hasRows ? 'compact' : 'default'}
-          title={hasRows ? "Couldn't refresh agents" : "Couldn't load agents"}
-          description={hasRows ? 'This list may be out of date.' : undefined}
+          title="Couldn't load agents"
           action={
             <Button size="sm" onClick={() => void query.refetch()}>
               Retry
