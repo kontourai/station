@@ -1632,12 +1632,13 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
         await expect(refreshing).toBeVisible();
         await expect(refreshing).toBeDisabled();
         await expect.poll(() => inventoryReads).toBe(1);
-        // Each attempt reaches the real disabled Retry and must fail
-        // actionability for that reason, without issuing another read.
+        // A locator click waits for enablement. Send pointer presses to the
+        // disabled control while the response is held, then count real reads.
         for (let i = 0; i < 5; i++) {
-          await expect(refreshing.click({ timeout: 200 })).rejects.toThrow(
-            /not enabled/,
-          );
+          await expect(refreshing).toBeDisabled();
+          await refreshing.hover();
+          await page.mouse.down();
+          await page.mouse.up();
         }
         expect(inventoryReads).toBe(1);
         releaseInventory();
@@ -5603,6 +5604,21 @@ function channelNavigationScreens(): Screen[] {
             });
             if (scene === 'conversation' || scene === 'thread') {
               await expect(room).toBeVisible();
+              if (phone) {
+                const field = room.getByRole('textbox', {
+                  name:
+                    scene === 'thread'
+                      ? 'Reply in thread'
+                      : 'Message the project',
+                  exact: true,
+                });
+                await expect(field).toBeVisible();
+                expect(
+                  await field.evaluate((el) =>
+                    parseFloat(getComputedStyle(el).fontSize),
+                  ),
+                ).toBeGreaterThanOrEqual(16);
+              }
               if (scene === 'conversation') {
                 await expect(
                   room.getByText('New checkout screens are up for review.'),

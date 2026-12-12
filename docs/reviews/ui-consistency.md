@@ -50,6 +50,10 @@ That pass found more issues inside the destinations. The four Text size labels r
 - Tasks uses the touch minimum in both dimensions. The selected Skills filter uses the normal text color against its tinted background.
 - The 15-screen Gallery comparison against the stored references reported pixel changes on all 15. The more recent hosted sample already showed differences in the connection sheet, sidebar and Settings layout. The product checks reported 31 previously listed findings absent and eight remaining, all Skills label warnings. Those counts apply only to this sample before the last fixes. The review leaves the references and allowlist intact.
 
+The next 49-screen capture at `1a4d6cd0d0` exposed two more issues. The Project message field and thread reply measured 14px in both phone themes. The compact composer now uses the 16px field minimum for its font and line calculations. Both scenes check the rendered value. Desktop recovery reached the disabled inbox Retry control, but a 200ms timeout expired before Playwright produced the expected error wording. The test now checks disabled state, sends five pointer presses over the control with its response held, and checks the request count before and after recovery.
+
+The combined-preview pass also verified 44px or larger targets for all four text sizes, the active Monitoring filter, Skills' **All** filter and the Tasks switch at 390px and 1024px with a touch pointer. The selected Skills filter cleared the light-mode contrast finding. The remaining Skills row label warnings require separate voice testing.
+
 ## Further product checks
 
 The following table separates the original survey from scenarios that need seeded work, a running provider or a particular device. Opening a route alone does not qualify its workflow.
