@@ -5568,7 +5568,10 @@ Exported from the SDK root and query barrel; see
   `taskLearningQueryKey(taskId)`). `promoteTaskLearning` and
   `usePromoteTaskLearningMutation` promote one candidate version, as edited,
   into a Project store and resolve `status: "promoted"` or
-  `"already-promoted"`; `dismissTaskLearning` and
+  `"already-promoted"`. Pass the selected store’s `registrationId` as
+  `expectedRegistrationId` when present. On `task_learning_store_changed`,
+  refresh the destinations and ask the person to choose again.
+  `dismissTaskLearning` and
   `useDismissTaskLearningMutation` dismiss one. Types: `TaskLearningView`,
   `TaskLearningCandidate`, `TaskLearningReview`, `TaskLearningStore`,
   `TaskLearningPromotion`, `TaskLearningDismissal`,

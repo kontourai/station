@@ -424,6 +424,11 @@ same token but cannot. A conversation is briefed once, when its first message
 reaches the model; a refused or replayed message does not use it up. A restart
 can brief a long-running conversation once more.
 
+An immutable Task room execution binding limits registered Knowledge
+tools to the recorded Project even when Scoped recall is off. The chat
+policy checks the binding for the session and its conversation. Private
+briefs, pitfall warnings and proposals attributed to that room are refused.
+
 A [chat preference](../../src-server/knowledge-store/chat-memory-policy.ts)
 is keyed by owner and durable conversation. The restricted first-send route
 requires a local, person-authored message. Older hosts cannot silently discard

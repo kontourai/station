@@ -95,6 +95,7 @@ partial results in both themes at 390px and 1440px, plus narrow desktop panes.
 | [Chat controls](../../src-ui/src/components/chat-dock/__tests__/ChatMemoryDialog.browser.test.tsx) | Keyboard selection, touch targets, saved setting and focus return in both themes. |
 | [Brief delivery](../../src-server/routes/chat/__tests__/chat-primary-stream.memory-brief.test.ts) | Changes to access, review and chat preferences between retrieval and the Station engine invocation. |
 | [Project dispatch](../../src-server/services/projects/__tests__/project-session-context-seam.test.ts) | Text delivered to adapter boundaries. |
+| [Task destination](../../src-ui/src/__tests__/task-learning.browser.test.tsx) | Keyboard selection, full store names, narrow and wide layouts, and preserving the draft when a store is replaced. |
 | [Task learning](../../src-server/services/projects/__tests__/task-learning-promotion.test.ts) | Candidate selection, store identity and reviewed publication. [Mounted Task routes](../../src-server/runtime/routes/__tests__/runtime-routes-task-learning.test.ts) exercise completion and indexed search. |
 | [Standing Agent routes](../../src-server/routes/orchestration/__tests__/standing-agents.routes.test.ts) | Home chat ownership, Project identity and permissions at delivery, edited notes, independent checkpoints, duplicate triggers and interrupted delivery across a scheduler restart. |
 

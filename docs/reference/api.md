@@ -1497,8 +1497,13 @@ routes, so an agent's request is refused (`403`,
   `provenance.agent` of `station-task-learning`, which is reserved.
 
 A destination must match both the Project slug and its durable ID. Reattach
-an unbound legacy store before promoting into it. Station checks the selected
-registration again before writing on file-backed hosts.
+an unbound legacy store before promoting into it. If the selected store
+includes `registrationId`, send it as `expectedRegistrationId` with the
+promotion. A disconnected or replaced registration or a pending write to a
+different store returns `409 task_learning_store_changed`. Refresh the list
+and confirm the destination again. Older clients can omit this field and
+retain the original pending write behavior. File-backed hosts hold the
+registration through the write.
 
 Promotion does not rebuild the embedding index. Run
 `POST /api/knowledge/index/rebuild` to include the record in semantic search.

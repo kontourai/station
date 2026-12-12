@@ -108,7 +108,8 @@ acceptance, then checks the pending proposal before returning a receipt.
 [`ChatMemoryPolicy`](../../../src-server/knowledge-store/chat-memory-policy.ts)
 binds settings to owner and conversation across engine changes. A restricted
 first send saves its choice before dispatch. Attributed proposals require
-Normal mode for every source session.
+Normal mode for every source session. A Task room binding overrides the
+private choice and restricts registered sources to the recorded Project.
 
 The registry and adapter reject paths
 that alias another author-private root, with authorization and path identity

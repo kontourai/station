@@ -40,7 +40,8 @@ Older Station versions cannot read a registry containing this new policy.
 
 Claude receives an in-process server. Codex and ACP receive separate,
 short-lived Knowledge credentials for the local HTTP endpoint; ACP requires
-observed HTTP MCP support. Native agents use a local HTTP connection only
+observed HTTP MCP support. Codex receives the selected built-in tools and
+their transport together at thread setup. Native agents use a local HTTP connection only
 inside an active, authorized turn. Credentials are scoped to the session and
 server, and session stop revokes them. HTTP custody does not claim bound
 session attribution; capture records its assurance and omits a session ID
@@ -102,10 +103,16 @@ sources it checks the local connection, without contacting AWS again. It
 cannot recall text already delivered or control shell access, remote agents
 or other tools.
 
-Task lesson review offers only stores matching both the Project ID and slug.
-A person can edit a completed Task’s decision or dead end and promote it once
-into a matching store. Agents can find the published text through direct search.
-A draft stays in Task memory until someone promotes it.
+**Task rooms.** A room agent works with its recorded Project. It cannot
+read your personal sources, receive a private brief or contribute room
+messages to private memory, even with Scoped recall off.
+
+When a Task is done, choose **Promote…** on a decision or dead end. Edit
+the lesson, check the Project and destination, then choose **Promote**.
+If a store disconnects or changes, the editor keeps your words and asks
+you to choose again. A read-only folder cannot receive lessons. Create a
+writable store in the Project first. Agents can find the published text
+through direct search.
 
 Without embeddings, the CLI and agent search use text matching on current
 default-file records, Obsidian Kit records and connected notes folders. An exact ID or alias ranks ahead of
