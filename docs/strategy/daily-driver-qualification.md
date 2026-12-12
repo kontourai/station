@@ -13,6 +13,14 @@ day with each supported engine profile. It answers as a matrix of
 profile × scenario × surface rows. Each row is `PASS`, `FAIL`, `NOT_VERIFIED`
 with a reason code, or `unavailable`.
 
+For a serving-worker comparison on a populated home, use the
+[busy server scenario](../guides/testing.md) (#6305). Compare the per-purpose
+read counters around idle, overlapping HTTP reads and the same reads during
+controlled text writes. Check the public handshake p99 and the observed stall
+count with the duration of each phase. Keep failed setup receipts alongside
+successful runs. This sample cannot qualify a live engine, an installed client
+or a browser journey.
+
 ## What it measures
 
 - **Profiles** (`scripts/daily-driver-profiles.mjs`): `codex-default` and
