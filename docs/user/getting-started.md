@@ -882,7 +882,7 @@ positions. If the last visit falls outside the loaded history, choose
 **Load earlier** when available. A question or request opens its review sheet.
 
 **Replies** pairs answers with their prompts. Choose either to jump there.
-**Files** groups [observed changes](workspace-checkpoints.md) by path, including
+**Files** groups [observed changes](https://github.com/kontourai/station/blob/main/docs/user/workspace-checkpoints.md) by path, including
 renames. Each view uses the loaded turns. You can keep reading while new
 messages arrive.
 

@@ -6,7 +6,7 @@ import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceCont
 import { Button } from '../Button';
 import { ObservedDiffPanel } from '../coding-layout/DiffPanel';
 import { CheckGlyph } from '../icons/Glyph';
-import { ErrorState, SkeletonList } from '../state';
+import { Empty, ErrorState, SkeletonList } from '../state';
 import type { ChatTurnPatchTarget } from './ChatTurnPatchContext';
 
 function ReviewMark({
@@ -136,7 +136,7 @@ export default function TurnWorkPatch({
           observationKey={JSON.stringify([...key, revision])}
         />
       ) : (
-        <span>No changes in this patch</span>
+        <Empty variant="compact" label="This patch is empty" />
       )}
     </>
   );

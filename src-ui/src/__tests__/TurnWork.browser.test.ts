@@ -82,7 +82,7 @@ test.each([
           .evaluate((node) => node.scrollWidth <= node.clientWidth),
       ).toBe(true);
       await button('View patch').first().click();
-      await page.getByText('No changes in this patch').waitFor();
+      await page.getByText('This patch is empty').waitFor();
       await button('Mark reviewed').click();
       await button('Undo review').waitFor();
       expect(errors).toEqual([]);

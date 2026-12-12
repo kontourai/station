@@ -154,7 +154,7 @@ export function TurnWork({
             <TurnReply key={item.mark.rowId} item={item} jump={jump} />
           ))
       ) : (
-        <Empty label="No replies in loaded turns" variant="compact" />
+        <Empty label="Replies will appear here" variant="compact" />
       )}
     </div>
   );
