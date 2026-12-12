@@ -1311,7 +1311,7 @@ export function registerOperationsTools(
 
   server.tool(
     'search_knowledge',
-    'Search re-resolved Knowledge records and report index health. Stale roots or excerpts need reindexing; index:null means unreported health. Fails when no embedding connection is configured.',
+    'Search re-resolved Knowledge records and report index health. Stale roots or excerpts need reindexing; index:null means unreported health. Without embeddings, Scoped recall searches file stores by text. Report skippedRoots and scanLimitReached as incomplete coverage.',
     {
       query: z.string().min(1).describe('Natural-language search query'),
       rootIds: z

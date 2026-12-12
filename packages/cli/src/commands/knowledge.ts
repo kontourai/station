@@ -144,6 +144,12 @@ export async function runKnowledgeSearch(
     },
   );
   // On stderr, so `--json` output keeps its shape.
+  if (report?.mode === 'local')
+    console.error('Searched local records by text.');
+  if (report?.skippedRoots?.length)
+    console.error(`Skipped sources: ${report.skippedRoots.join(', ')}.`);
+  if (report?.scanLimitReached)
+    console.error('Search reached its scan limit. Results may be incomplete.');
   for (const stale of report?.staleRoots ?? []) {
     console.error(
       stale.reason === 'embedding-changed'

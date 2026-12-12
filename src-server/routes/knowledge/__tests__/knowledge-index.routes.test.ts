@@ -162,6 +162,63 @@ describe('knowledge-index routes', () => {
     },
   );
 
+  test('direct search pins the registration, ranks current records and bypasses the embedding connection', async () => {
+    const actual = new KnowledgeStoreProvider(new FileStorageAdapter(dataDir));
+    const root = await actual.createRoot({
+      scope: { kind: 'personal' },
+      storeRoot: storeDir,
+      displayName: 'Notes',
+      adapterId: 'kit-default-store',
+    });
+    const adapter = await actual.adapterFor(root.id);
+    const note = {
+      type: 'raw' as const,
+      category: 'notes',
+      provenance: { agent: 'writer' },
+      title: 'Other',
+      body: 'Release-check',
+    };
+    await adapter.create({
+      ...note,
+      id: 'prior',
+      expires_at: '2020-01-01T00:00:00Z',
+    });
+    await adapter.create({ ...note, id: 'related' });
+    await adapter.create({
+      ...note,
+      id: 'release-check',
+      body: 'A different string',
+    });
+    let enabled = false;
+    const getEmbedder = vi.fn(() => embedder);
+    const app = createKnowledgeIndexRoutes({
+      store: actual,
+      indexProvider,
+      dataDir,
+      getEmbedder,
+      scopedRecallEnabled: () => enabled,
+    });
+    const search = (registrationId = root.registrationId) =>
+      app.request('/index/search', {
+        method: 'POST',
+        body: JSON.stringify({
+          rootIds: [root.id],
+          query: 'RELEASE-CHECK',
+          localRegistrationId: registrationId,
+        }),
+      });
+    expect((await search()).status).toBe(404);
+    enabled = true;
+    expect((await search('changed')).status).toBe(409);
+    const result = await search();
+    expect(result.status).toBe(200);
+    expect(await result.json()).toMatchObject({
+      index: { mode: 'local' },
+      data: [{ recordId: 'release-check' }, { recordId: 'related' }],
+    });
+    expect(getEmbedder).not.toHaveBeenCalled();
+  });
+
   describe('POST /index/rebuild', () => {
     const makeAdditionalStoreDir = trackTempDirs();
     test('private rebuild refuses when the registry cannot pin a revision', async () => {

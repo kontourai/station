@@ -33,6 +33,15 @@
   line-height: 1.5;
 }
 
+.knowledge-store-section__details {
+  overflow-wrap: anywhere;
+  color: var(--text-muted);
+}
+.knowledge-store-section__details summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+}
 .knowledge-store-section__path {
   display: inline-block;
   padding: 0.15rem 0.4rem;

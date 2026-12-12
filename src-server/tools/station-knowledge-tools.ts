@@ -42,7 +42,7 @@ export async function knowledgeSearchToolResult(
 function registerKnowledgeSearchTool(server: StationControlToolRegistry) {
   server.tool(
     'search_knowledge',
-    'Search accessible Knowledge records with index health. Stale roots or excerpts need reindexing; index:null means the host did not report health. Requires an embedding connection.',
+    'Search accessible Knowledge records with index health. Stale roots or excerpts need reindexing; index:null means the host did not report health. Without embeddings, Scoped recall searches file stores by text. Report skippedRoots and scanLimitReached as incomplete coverage.',
     {
       query: z.string().min(1),
       rootIds: z.array(rootId).optional(),

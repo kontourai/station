@@ -120,6 +120,10 @@ export function StandingAgentInspector({
         </section>
         <section className="content-stack">
           <h2>Memory</h2>
+          <p>
+            Each routine sends these notes to the home chat as background. Put
+            rules in Instructions.
+          </p>
           {fields.memory.map((note, index) => (
             <div className="content-stack" key={note.id}>
               <Field

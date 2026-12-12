@@ -11,8 +11,9 @@ import {
   useKnowledgeRootsQuery,
   useValidateKnowledgeRootMutation,
 } from '@kontourai/station-sdk';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { ArchiveGlyph, BrainGlyph } from '../../components/icons/Glyph';
+import { KnowledgeSourceSearch } from '../../components/KnowledgeSourceSearch';
 import { PathAutocomplete } from '../../components/PathAutocomplete';
 import { Empty, ErrorState, Skeleton } from '../../components/state';
 import { useNavigation } from '../../contexts/NavigationContext';
@@ -32,6 +33,8 @@ const CONVERSATION_ADAPTER_ID = 'conversation-store';
 function ConnectObsidianVault() {
   const createRoot = useCreateKnowledgeRootMutation();
   const validateRoot = useValidateKnowledgeRootMutation();
+  const pathId = useId();
+  const hintId = useId();
   const [open, setOpen] = useState(false);
   const [vaultPath, setVaultPath] = useState('');
   const [validated, setValidated] = useState<{
@@ -59,8 +62,13 @@ function ConnectObsidianVault() {
 
   return (
     <div className="knowledge-store-section__obsidian">
-      <span className="settings__field-label">Obsidian vault path</span>
+      <label htmlFor={pathId} className="settings__field-label">
+        Obsidian vault path
+      </label>
       <PathAutocomplete
+        id={pathId}
+        aria-describedby={hintId}
+        disabled={createRoot.isPending}
         value={vaultPath}
         onChange={(value) => {
           setVaultPath(value);
@@ -70,9 +78,9 @@ function ConnectObsidianVault() {
         placeholder="/path/to/vault"
         className="editor-input knowledge-store-section__obsidian-input"
       />
-      <span className="settings__field-hint">
-        Validate the vault path before connecting — the vault must already
-        contain an Obsidian <code>.obsidian/</code> folder.
+      <span id={hintId} className="settings__field-hint">
+        Choose a nonempty vault on this Station. Only compatible records appear
+        in search.
       </span>
       <div className="knowledge-store-section__obsidian-actions">
         <button
@@ -168,13 +176,12 @@ export function KnowledgeStoreSection({
       <MemoryErasurePreview />
       <div {...settingsRow('personal-knowledge-store')} tabIndex={-1}>
         <p className="knowledge-store-section__intro">
-          Optional. Add a personal knowledge store when you want agents to keep
-          durable context across chats—for example, project decisions, working
-          preferences, or notes you ask Station to remember.
+          Optional. Give agents a personal collection of notes to look up when
+          you ask.
         </p>
         <p className="knowledge-store-section__cross-link">
-          Looking for a project's own knowledge instead? Open that project's
-          Settings. Managing the vector database or embedding model?{' '}
+          For Project documents, open Project settings → Sources. For search
+          settings,{' '}
           <button
             type="button"
             className="button button--link"
@@ -260,23 +267,19 @@ export function KnowledgeStoreSection({
             return (
               <div className="knowledge-store-section__card">
                 <div className="knowledge-store-section__status">
-                  Personal knowledge is on. Station uses this registered store
-                  for durable context; its files remain yours.
+                  Personal knowledge is on. Agents with access can look up saved
+                  records.
                 </div>
-                <div className="settings__field">
-                  <span className="settings__field-label">Location</span>
+                <KnowledgeSourceSearch root={personalRoot} />
+                <details className="knowledge-store-section__details">
+                  <summary>
+                    <span>{personalRoot.displayName}</span> ·{' '}
+                    <span>{adapterDisplayName(personalRoot.adapterId)}</span>
+                  </summary>
                   <code className="knowledge-store-section__path">
                     {personalRoot.storeRoot}
                   </code>
-                </div>
-                <div className="settings__field">
-                  <span className="settings__field-label">Name</span>
-                  <span>{personalRoot.displayName}</span>
-                </div>
-                <div className="settings__field">
-                  <span className="settings__field-label">Adapter</span>
-                  <span>{adapterDisplayName(personalRoot.adapterId)}</span>
-                </div>
+                </details>
               </div>
             );
           })()

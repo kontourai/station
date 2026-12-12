@@ -1,0 +1,32 @@
+.knowledge-source-search {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.knowledge-source-search__controls {
+  display: flex;
+  gap: var(--k-space-2);
+  flex-wrap: wrap;
+}
+.knowledge-source-search :is(input, textarea) {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.knowledge-source-search__controls > *,
+.knowledge-source-search summary {
+  min-height: 44px;
+}
+.knowledge-source-search summary {
+  cursor: pointer;
+  align-content: center;
+  color: var(--k-text);
+  border-top: var(--k-border-thin) solid var(--k-line);
+}
+.knowledge-source-search summary:focus-visible {
+  outline: var(--k-border-thin) solid var(--k-focus);
+}
+.knowledge-source-search p {
+  white-space: pre-wrap;
+  margin: 0;
+  color: var(--k-text-muted);
+}

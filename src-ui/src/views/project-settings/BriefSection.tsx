@@ -98,7 +98,7 @@ export function BriefSection({
         </div>
         <div>
           <dt>Memory</dt>
-          <dd>Notes agents save as they work, read as background.</dd>
+          <dd>Agents see note titles at the start and open notes as needed.</dd>
         </div>
         <div>
           <dt>Repository instructions</dt>

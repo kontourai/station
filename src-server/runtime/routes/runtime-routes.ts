@@ -13877,6 +13877,15 @@ export function configureRuntimeRoutes(
     if (authority) knowledgeReadAuthorities.set(c.req.raw, authority);
     await next();
   });
+  const scopedRecall = context.featurePreviews.bind({
+    id: 'scoped-recall',
+    label: 'Scoped recall',
+    description:
+      'Limit agent Knowledge tools to the current Project or personal stores. Search local records without embeddings.',
+  });
+  const scopedRecallEnabled = () =>
+    scopedRecall.select({ enabled: () => true, disabled: () => false }) ===
+    true;
   const privateMemoryPreview = isPersonalHost
     ? context.featurePreviews.bind({
         id: 'private-memory',
@@ -13988,13 +13997,47 @@ export function configureRuntimeRoutes(
     }
     return roots;
   };
+  // A verified Project takes precedence over the owner's broader access.
+  // A reused slug must never carry an old Session into another Project.
+  const inRecallScope = (request: Request, projectId?: string) => {
+    const authority = stationControlRequestAuthority(request);
+    if (!authority || authority.kind === 'server' || !scopedRecallEnabled())
+      return true;
+    if (authority.kind !== 'caller') return false;
+    const caller = resolveStationControlCallerForRequest(
+      request,
+      resolveStationControlCallerRecord,
+    );
+    if (
+      !caller?.principal ||
+      caller.sessionId !== authority.caller.sessionId ||
+      caller.principal.id !== authority.caller.principal?.id ||
+      caller.localProjectId !== authority.caller.localProjectId ||
+      caller.projectIdSource !== authority.caller.projectIdSource
+    )
+      return false;
+    if (projectId !== undefined)
+      return (
+        !!projectId &&
+        caller.projectIdSource === 'session-record' &&
+        caller.localProjectId === projectId
+      );
+    return !caller.localProjectId && !caller.projectSlug;
+  };
   const mayUseKnowledgeRoot = async (
     request: Request,
     root: Awaited<ReturnType<KnowledgeStoreProvider['getRoot']>>,
     action: 'view' | 'edit',
     snapshot?: Awaited<ReturnType<KnowledgeStoreProvider['listRoots']>>,
   ): Promise<boolean> => {
-    if (!root) return false;
+    if (
+      !root ||
+      !inRecallScope(
+        request,
+        root.scope.kind === 'project' ? (root.projectId ?? '') : undefined,
+      )
+    )
+      return false;
     if (
       root.adapterId === MEMORY_ADAPTER_ID &&
       (!memoryEnabled() || !memoryRootManager.isMemoryRoot(root))
@@ -14159,6 +14202,7 @@ export function configureRuntimeRoutes(
       mayReadHitRoot: (request, root) =>
         mayUseKnowledgeRoot(request, root, 'view'),
       guardReadResponse: guardKnowledgeReadResponse,
+      scopedRecallEnabled,
       indexProvider: knowledgeIndexProvider,
       dataDir: context.configLoader.getProjectHomeDir(),
       getEmbedder: () => context.resolveEmbeddingProvider(),
@@ -14293,6 +14337,7 @@ export function configureRuntimeRoutes(
           !current?.principal ||
           current.sessionId !== caller.sessionId ||
           current.principal.id !== caller.principal.id ||
+          !inRecallScope(request, project.id) ||
           !agentOwnerMayUseProject(request, project.id, 'view')
         )
           throw new ProjectS3SourceError('Agent source authority ended.', 403);

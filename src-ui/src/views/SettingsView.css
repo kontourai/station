@@ -384,18 +384,6 @@
   padding: 0 0 var(--k-space-2);
   border-bottom: 0;
 }
-/* #3557: a section's one header action stays on the title line, compact,
-   at every width (the shared page-section stacks actions full-width on
-   phones; a single compact action should not become a full-row button). */
-.settings__section--with-action > .page-section__header {
-  flex-direction: row;
-  align-items: center;
-}
-.settings__section--with-action
-  > .page-section__header
-  > .page-section__actions {
-  width: auto;
-}
 .settings__section-note {
   margin: 0;
   padding: var(--k-space-3) 0;

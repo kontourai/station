@@ -228,20 +228,7 @@
   font-size: var(--k-text-md);
   border-radius: var(--k-radius-control);
 }
-/* #2799: PageSection's actions slot never shrinks (it holds buttons), so an
-   unbreakable working directory in the identity preview took the whole row
-   and squeezed the heading to one word per line. Here the slot holds text:
-   let it shrink, and reserve half the row for the heading so the description
-   keeps its measure. No breakpoint: when the shared header stacks (column
-   direction) the percentage basis has no height to resolve against and falls
-   back to content size. */
-.project-settings__section--hero .page-section__heading {
-  flex: 1 0 50%;
-}
-.project-settings__section--hero .page-section__actions {
-  flex: 0 1 auto;
-  min-width: 0;
-}
+/* Let long working directories wrap below the Workspace heading. */
 .project-settings__identity-preview {
   display: flex;
   gap: var(--k-space-3);
@@ -614,39 +601,17 @@
 }
 
 /* #5065 Project memory. */
+.project-settings__memory-filter {
+  margin-bottom: var(--k-space-3);
+}
 .project-settings__memory-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.project-settings__memory-item {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--k-space-3);
-  padding: var(--k-space-3);
-  border: var(--k-border-thin) solid var(--k-line);
-  border-radius: var(--k-radius-md);
-}
-
-.project-settings__memory-text {
-  display: flex;
-  min-width: 0;
-  flex: 1 1 16rem;
-  flex-direction: column;
-  gap: var(--k-space-1);
-}
-
-.project-settings__memory-title {
-  overflow-wrap: anywhere;
-}
-
 .project-settings__memory-meta {
+  overflow-wrap: anywhere;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }

@@ -32,6 +32,7 @@ import {
   SESSION_BACKED_BUILD_FORBIDDEN_ERROR,
 } from '../../knowledge-store/session-backed-roots.js';
 import { chunkKnowledgeText } from '../../services/knowledge/knowledge-storage.js';
+import { localRecall } from '../../services/knowledge/local-recall.js';
 import { errorMessage } from '../schemas/schemas.js';
 import { projectKnowledgePersistenceError } from './knowledge-persistence-errors.js';
 import { MEMORY_PREVIEW_DISABLED } from './memory-routes.js';
@@ -40,6 +41,7 @@ interface KnowledgeIndexRouteDeps {
   store: KnowledgeStoreProvider;
   previewDisabledForRoot?: (rootId: string) => boolean;
   indexProvider: KnowledgeIndexProvider;
+  scopedRecallEnabled?: () => boolean;
   /** Station home dir — the root both pre-index trees and K2 store roots hang off
    * (`migratePreIndexKnowledge`'s `dataDir`). */
   dataDir: string;
@@ -108,6 +110,7 @@ function isPlausibleRootId(value: unknown): value is string {
 }
 
 interface SearchIndexBody {
+  localRegistrationId?: unknown;
   query?: unknown;
   topK?: unknown;
   rootIds?: unknown;
@@ -408,9 +411,32 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
 
       if (rootIds?.some((id) => deps.previewDisabledForRoot?.(id)))
         return c.json(MEMORY_PREVIEW_DISABLED, 404);
-      const embedder = deps.getEmbedder();
-      if (!embedder)
-        return c.json({ success: false, error: NO_EMBEDDER_ERROR }, 400);
+      const scoped = deps.scopedRecallEnabled?.() === true;
+      const local = body.localRegistrationId !== undefined;
+      if (local && !scoped)
+        return c.json(
+          {
+            success: false,
+            code: 'feature_preview_disabled',
+            previewId: 'scoped-recall',
+            settingsPath:
+              '/settings?view=feature-previews&highlight=feature-previews',
+            error:
+              'Enable Scoped recall in Settings → Advanced → Feature previews.',
+          },
+          404,
+        );
+      if (
+        local &&
+        (rootIds?.length !== 1 ||
+          typeof body.localRegistrationId !== 'string' ||
+          !body.localRegistrationId)
+      )
+        return c.json(
+          { success: false, error: 'Choose one registered source.' },
+          400,
+        );
+      const embedder = local ? null : deps.getEmbedder();
 
       let filter: Record<string, unknown> | undefined;
       if (body.filter !== undefined) {
@@ -420,12 +446,10 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
         filter = body.filter;
       }
 
-      const [vector] = await embedder.embed([body.query]);
-      const embeddingIdentity = knowledgeEmbeddingIdentity(embedder);
-
       const rootReadable = new Map<string, boolean>();
       const visibleRoots = new Map<string, KnowledgeStoreRoot>();
       const mayReadRoot = async (rootId: string): Promise<boolean> => {
+        if (scoped) return visibleRoots.has(rootId);
         if (!deps.mayReadHitRoot) return true;
         let readable = rootReadable.get(rootId);
         if (readable === undefined) {
@@ -438,6 +462,85 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
         return readable;
       };
 
+      if (scoped) {
+        const requested = rootIds ? new Set(rootIds) : undefined;
+        for (const root of await deps.store.listRoots()) {
+          if (requested && !requested.has(root.id)) continue;
+          if (deps.previewDisabledForRoot?.(root.id)) continue;
+          if (
+            !deps.mayReadHitRoot ||
+            (await deps.mayReadHitRoot(c.req.raw, root))
+          )
+            visibleRoots.set(root.id, root);
+        }
+        rootIds = [...visibleRoots.keys()];
+        if (!embedder) {
+          if (filter && Object.keys(filter).length > 0)
+            return c.json(
+              {
+                success: false,
+                error: 'Local search does not support filters.',
+              },
+              400,
+            );
+          if (body.query.length > 1024)
+            return c.json(
+              {
+                success: false,
+                error: 'Use at most 1,024 characters for local search.',
+              },
+              400,
+            );
+          const roots = [...visibleRoots.values()];
+          if (
+            local &&
+            (roots.length !== 1 ||
+              roots[0].registrationId !== body.localRegistrationId)
+          )
+            return c.json(
+              {
+                success: false,
+                error: 'Source changed or unavailable. Refresh your sources.',
+              },
+              409,
+            );
+          const result = await localRecall(
+            deps.store,
+            roots,
+            body.query,
+            topK,
+            c.req.raw.signal,
+          ).catch(() => null);
+          if (!result || !deps.scopedRecallEnabled?.())
+            return c.json(
+              {
+                success: false,
+                error:
+                  'Local search is unavailable. Check the selected sources.',
+              },
+              503,
+            );
+          const response = c.json({ success: true, ...result });
+          return deps.guardReadResponse
+            ? deps.guardReadResponse(c.req.raw, roots, response)
+            : response;
+        }
+        // sqlite-vec interprets an empty root list as an unfiltered search.
+        if (!rootIds.length)
+          return c.json({
+            success: true,
+            data: [],
+            index: {
+              staleRoots: [],
+              staleRecords: 0,
+              scanLimitReached: false,
+            },
+          });
+      }
+      if (!embedder)
+        return c.json({ success: false, error: NO_EMBEDDER_ERROR }, 400);
+      const [vector] = await embedder.embed([body.query]);
+      const embeddingIdentity = knowledgeEmbeddingIdentity(embedder);
       const staleRoots: KnowledgeSearchIndexReport['staleRoots'] = [];
       for (const generation of (await deps.indexProvider.generations?.(
         rootIds,

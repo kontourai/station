@@ -296,6 +296,33 @@ describe('CLI knowledge reindex/migrate over HTTP', () => {
     );
   });
 
+  test('local search names missing coverage separately from JSON hits', async () => {
+    state.searchIndex = {
+      mode: 'local',
+      skippedRoots: ['root:conversations'],
+      staleRoots: [],
+      staleRecords: 0,
+      scanLimitReached: true,
+    };
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { runCli } = await import('../cli.js');
+    await runCli([
+      'knowledge',
+      'search',
+      'policy',
+      '--json',
+      `--api-base=${apiBase}`,
+    ]);
+    expect(consoleLog).toHaveBeenCalledWith(
+      JSON.stringify(state.searchResult, null, 2),
+    );
+    expect(errors.mock.calls.map(([message]) => message)).toEqual([
+      'Searched local records by text.',
+      'Skipped sources: root:conversations.',
+      'Search reached its scan limit. Results may be incomplete.',
+    ]);
+  });
+
   test('knowledge search warns on stderr about stale roots and withheld excerpts, keeping --json stdout unchanged', async () => {
     state.searchIndex = {
       staleRoots: [

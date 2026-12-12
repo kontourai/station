@@ -58,6 +58,9 @@ const navigateMock = vi.fn(
   (...args: Parameters<typeof navigationStore.navigate>) =>
     navigationStore.navigate(...args),
 );
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => null,
+}));
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: navigateMock }),
 }));
@@ -70,6 +73,8 @@ vi.mock('../views/settings/MemoryReview', () => ({
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
+  useFeaturePreviewsQuery: () => ({ data: [] }),
+  useFileSystemBrowseQuery: () => ({ data: undefined }),
   useKnowledgeRootsQuery: () => rootsQueryResult,
   useKnowledgeAdaptersQuery: () => ({
     data: [
@@ -85,25 +90,6 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   useValidateKnowledgeRootMutation: () =>
     useMutation({ mutationFn: validateRootMutateAsync }),
-}));
-
-vi.mock('../components/PathAutocomplete', () => ({
-  PathAutocomplete: ({
-    value,
-    onChange,
-    placeholder,
-  }: {
-    value: string;
-    onChange: (v: string) => void;
-    placeholder?: string;
-  }) => (
-    <input
-      aria-label="Obsidian vault path"
-      value={value}
-      placeholder={placeholder}
-      onChange={(e) => onChange(e.target.value)}
-    />
-  ),
 }));
 
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';

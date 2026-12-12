@@ -1,0 +1,148 @@
+import {
+  type ApiRequestScope,
+  createKnowledgeRecord,
+} from '@kontourai/station-sdk/client';
+import { useMutation } from '@tanstack/react-query';
+import { useEffect, useId, useRef, useState } from 'react';
+import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
+import { userFacingErrorMessage } from '../utils/errorText';
+import { Button } from './Button';
+import { ErrorState } from './state';
+
+const MAX_FILE_BYTES = 64 * 1024;
+
+export function PersonalRecordEditor({
+  rootId,
+  registrationId,
+  authority,
+  onClose,
+}: {
+  rootId: string;
+  registrationId: string;
+  authority: ApiRequestScope;
+  onClose: (saved?: { id: string; title: string }) => void;
+}) {
+  const titleId = useId();
+  const bodyId = useId();
+  const titleInput = useRef<HTMLInputElement>(null);
+  const [title, setTitle] = useState('');
+  const [body, setBody] = useState('');
+  const [reading, setReading] = useState(false);
+  const [fileError, setFileError] = useState('');
+  const { guard, DiscardModal } = useUnsavedGuard(!!(title || body));
+  useEffect(() => {
+    titleInput.current?.focus();
+  }, []);
+  const save = useMutation({
+    gcTime: 0,
+    retry: false,
+    mutationFn: () =>
+      createKnowledgeRecord(
+        authority.apiBase,
+        rootId,
+        {
+          expectedRegistrationId: registrationId,
+          title: title.trim(),
+          body,
+          category: 'notes',
+          type: 'raw',
+          provenance: { agent: 'station.personal-notes' },
+        },
+        { requestScope: authority },
+      ),
+    onSuccess: (record) => onClose({ id: record.id, title: record.title }),
+  });
+  async function importFile(file: File) {
+    setFileError('');
+    if (
+      !/\.(md|markdown|txt)$/i.test(file.name) ||
+      file.size > MAX_FILE_BYTES
+    ) {
+      setFileError('Choose a .md, .markdown or .txt file up to 64 KB.');
+      return;
+    }
+    setReading(true);
+    try {
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(
+        await file.arrayBuffer(),
+      );
+      if (!text.trim() || text.includes('\0')) throw new Error();
+      setTitle(file.name.replace(/\.[^.]+$/, ''));
+      setBody(text);
+    } catch {
+      setFileError('Choose a nonempty UTF-8 text file.');
+    } finally {
+      setReading(false);
+    }
+  }
+  const pending = save.isPending || reading;
+  const ready = !pending && !!title.trim() && !!body.trim();
+  return (
+    <div className="content-stack">
+      <DiscardModal />
+      <p>
+        Save a copy in your personal store. Agents with access can look it up.
+        Changes to the original won’t sync.
+      </p>
+      {!title && !body && (
+        <label className="content-stack">
+          Start from a file (.md, .markdown or .txt)
+          <input
+            type="file"
+            accept=".md,.markdown,.txt"
+            disabled={pending}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (file) void importFile(file);
+            }}
+          />
+        </label>
+      )}
+      {fileError && <p role="alert">{fileError}</p>}
+      <label htmlFor={titleId}>Title</label>
+      <input
+        id={titleId}
+        ref={titleInput}
+        className="editor-input"
+        value={title}
+        disabled={pending}
+        onChange={(event) => {
+          setFileError('');
+          setTitle(event.target.value);
+        }}
+      />
+      <label htmlFor={bodyId}>Note</label>
+      <textarea
+        id={bodyId}
+        className="editor-input"
+        rows={5}
+        value={body}
+        disabled={pending}
+        onChange={(event) => {
+          setFileError('');
+          setBody(event.target.value);
+        }}
+      />
+      {save.isError && (
+        <ErrorState
+          variant="compact"
+          title="Couldn’t save the note"
+          description={userFacingErrorMessage(save.error)}
+        />
+      )}
+      <div className="knowledge-source-search__controls">
+        <Button
+          variant="primary"
+          disabled={!ready}
+          onClick={() => save.mutate()}
+        >
+          {save.isPending ? 'Saving…' : 'Save note'}
+        </Button>
+        <Button disabled={pending} onClick={() => guard(() => onClose())}>
+          Cancel
+        </Button>
+      </div>
+    </div>
+  );
+}

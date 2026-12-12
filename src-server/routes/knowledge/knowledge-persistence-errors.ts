@@ -1,3 +1,4 @@
+import { FileStorageConflictError } from '../../domain/project-file-transactions.js';
 import {
   KnowledgeStoreConflictError,
   KnowledgeStoreCorruptionError,
@@ -13,7 +14,10 @@ type KnowledgePersistenceErrorProjection = {
 export function projectKnowledgePersistenceError(
   error: unknown,
 ): KnowledgePersistenceErrorProjection | null {
-  if (error instanceof KnowledgeStoreConflictError) {
+  if (
+    error instanceof KnowledgeStoreConflictError ||
+    error instanceof FileStorageConflictError
+  ) {
     return {
       status: 409,
       error: 'Knowledge store changed; retry the operation.',
