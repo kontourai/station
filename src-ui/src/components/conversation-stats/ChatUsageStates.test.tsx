@@ -368,7 +368,7 @@ test('sparse usage keeps measured counts and derives lower-bound tool outcomes f
 
 test.each([false, true])(
   'relay usage links only to a saved host (saved = %s)',
-  (saved) => {
+  async (saved) => {
     fixture.savedHost = saved;
     const receive = vi.fn();
     const dispose = installNotificationOpener(receive);
@@ -405,9 +405,7 @@ test.each([false, true])(
     };
     try {
       mount({}, relay);
-      expect(
-        screen.getByRole('heading', { name: 'Usage on Build Box' }),
-      ).toBeTruthy();
+      expect(await screen.findByText('No usage for this chat.')).toBeTruthy();
       expect(
         screen.getByText('It runs on Build Box. Usage stays there.'),
       ).toBeTruthy();

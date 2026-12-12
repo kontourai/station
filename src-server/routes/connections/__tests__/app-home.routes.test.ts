@@ -1622,6 +1622,7 @@ test('account reads follow the connection home without creating it or changing e
               {
                 id: 'primary',
                 usedPercent: 21,
+                scope: 'account' as const,
                 observedAt: '2026-10-01T00:00:00Z',
               },
             ],
@@ -1667,8 +1668,15 @@ test('account reads follow the connection home without creating it or changing e
     const response = await app.request('/agent/codex/account-usage');
     expect(response.status).toBe(200);
     expect(quota).toHaveBeenCalledWith('codex', null);
-    expect(await readJson(response)).toMatchObject({
-      data: { status: 'ok', windows: [{ usedPercent: 21 }] },
+    const legacy = await readJson<{ data: { windows: object[] } }>(response);
+    expect(legacy.data.windows[0]).toMatchObject({ usedPercent: 21 });
+    expect(legacy.data.windows[0]).not.toHaveProperty('scope');
+    const scoped = await app.request(
+      '/agent/codex/account-usage?fields=window-scope',
+    );
+    expect(scoped.status).toBe(200);
+    expect(await readJson(scoped)).toMatchObject({
+      data: { status: 'ok', windows: [{ scope: 'account', usedPercent: 21 }] },
     });
     const selected = await app.request(
       '/agent/codex/account-usage?profileRef=profile-a',

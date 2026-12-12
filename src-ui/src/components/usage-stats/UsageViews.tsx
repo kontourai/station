@@ -8,12 +8,17 @@ import {
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { isDeclaredUsageProvider } from '@kontourai/station-shared/usage-fold';
 import { Field, Input, Select } from '@kontourai/ui/react';
-import { useId, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useProjects } from '../../contexts/ProjectsContext';
-import { useShowEstimatedCosts } from '../../lib/cost-formatting';
+import { useActiveStationName } from '../../hooks/useActiveStationName';
+import {
+  formatCostBuckets,
+  useShowEstimatedCosts,
+} from '../../lib/cost-formatting';
 import { Button } from '../Button';
+import { InlineLink } from '../InlineLink';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import { Tabs, tabElementId, tabPanelElementId } from '../Tabs';
 import { EstimatedCostsSetting } from './EstimatedCostsSetting';
@@ -71,6 +76,7 @@ function StationUsageViews({
   personOnStation?: string;
 }) {
   const tabId = useId();
+  const stationName = useActiveStationName();
   const { projects } = useProjects();
   const showEstimates = useShowEstimatedCosts();
   const [saved, setSaved] = useState(() =>
@@ -157,6 +163,10 @@ function StationUsageViews({
   return (
     <section className="usage-views" aria-label="Usage views">
       <div className="usage-views__header">
+        <div className="usage-views__title">
+          <h2>Usage</h2>
+          <p>Recorded on {stationName || 'this Station'}.</p>
+        </div>
         <EstimatedCostsSetting />
         <fieldset className="usage-views__period" aria-label="Period">
           {usagePeriods.map((days) => (
@@ -237,7 +247,7 @@ function StationUsageViews({
               }
             >
               <option value="">None</option>
-              <option value="provider">Provider</option>
+              <option value="provider">Engine</option>
             </Select>
           </Field>
           <Field label="Filter" htmlFor={`${tabId}-filter`}>
@@ -272,7 +282,11 @@ function StationUsageViews({
                 })
               }
             >
-              <option value="bars">Bars</option>
+              <option value="bars">
+                {config.splitBy && config.groupBy !== 'provider'
+                  ? 'Stacked bars'
+                  : 'Bars'}
+              </option>
               <option value="table">Table</option>
             </Select>
           </Field>
@@ -308,6 +322,13 @@ function StationUsageViews({
           showEstimates={showEstimates}
         />
       </div>
+      <footer>
+        What goes to Kontour is set in{' '}
+        <InlineLink to="/settings?view=telemetry&highlight=usage-telemetry">
+          Privacy &amp; sharing › Usage sharing
+        </InlineLink>
+        .
+      </footer>
     </section>
   );
 }
@@ -328,6 +349,10 @@ function UsageViewResults({
     localOnly: true,
     pageSize: 1,
   } as const;
+  const projectsRollup = useUsageRollupQuery(
+    { ...query, groupBy: 'project' },
+    { requestScope: scope, requireRequestScope: true },
+  );
   const rollup = useUsageRollupQuery(query, {
     requestScope: scope,
     requireRequestScope: true,
@@ -393,7 +418,7 @@ function UsageViewResults({
     return (
       <ErrorState
         variant="compact"
-        title="Couldn't load the provider split"
+        title="Couldn't load the engine split"
         action={
           <Button size="sm" onClick={() => void providerSplit.refetch()}>
             Retry
@@ -437,17 +462,38 @@ function UsageViewResults({
   return (
     <>
       {isPartial && <p>Usage coverage is incomplete.</p>}
-      {partialSplit && <p>Some usage could not be split by provider.</p>}
-      {config.measure === 'tokens' && <p>Input and output tokens</p>}
+      {partialSplit && <p>Some usage could not be split by engine.</p>}
+      <UsageSummary
+        rows={data.rows}
+        projectRows={projectsRollup.data?.rows}
+        projectStatus={
+          projectsRollup.error ? (
+            <ErrorState
+              variant="compact"
+              title="Project usage is unavailable"
+              action={
+                <Button size="sm" onClick={() => void projectsRollup.refetch()}>
+                  Retry
+                </Button>
+              }
+            />
+          ) : projectsRollup.isLoading ? (
+            <SkeletonBlock count={1} label="Loading project usage" />
+          ) : undefined
+        }
+        days={config.days}
+        showEstimates={showEstimates}
+      />
       {config.chart === 'table' ? (
         <div className="usage-rollup__table-wrap">
           <table aria-label={title}>
             <thead>
               <tr>
                 <th scope="col">{grouping}</th>
-                {isSplit && <th scope="col">Provider</th>}
+                {isSplit && <th scope="col">Engine</th>}
                 <th scope="col">{usageMeasures[config.measure]}</th>
                 <th scope="col">Cost</th>
+                <th scope="col">Cost source</th>
               </tr>
             </thead>
             <tbody>
@@ -465,6 +511,14 @@ function UsageViewResults({
                       )}
                       <td>{text(part.row)}</td>
                       <td>{usageRowCost(part.row, showEstimates)}</td>
+                      <td>
+                        {usageCostSource(
+                          part.row,
+                          showEstimates,
+                          part.provider !== 'All' ||
+                            config.groupBy === 'provider',
+                        )}
+                      </td>
                     </tr>
                   ),
                 ),
@@ -474,8 +528,15 @@ function UsageViewResults({
         </div>
       ) : (
         <>
+          <h3>
+            {isSplit
+              ? config.groupBy === 'day'
+                ? `${usageMeasures[config.measure]} per day, by engine`
+                : `${title}, by engine`
+              : title}
+          </h3>
           {split.length > 0 && (
-            <ul className="usage-views__legend" aria-label="Providers">
+            <ul className="usage-views__legend" aria-label="Engines">
               {split.map(({ provider }, color) => (
                 <li key={provider}>
                   <span
@@ -523,5 +584,100 @@ function UsageViewResults({
         </>
       )}
     </>
+  );
+}
+
+function usageCostSource(
+  row: UsageRollupRow,
+  showEstimates: boolean,
+  singleEngine: boolean,
+): string {
+  const sources: string[] = [];
+  if (row.reportedCostBuckets?.length || row.reportedCost) {
+    const engine = singleEngine
+      ? (engineDisplayLabel(row.provider) ?? row.provider)
+      : undefined;
+    sources.push(engine ? `Reported by ${engine}` : 'Reported by engines');
+  }
+  if (
+    showEstimates &&
+    (row.estimatedCostBuckets?.length || row.estimatedCost)
+  ) {
+    sources.push('Station estimate · API prices');
+  }
+  return sources.join(' · ') || '—';
+}
+
+function UsageSummary({
+  rows,
+  projectRows,
+  projectStatus,
+  days,
+  showEstimates,
+}: {
+  rows: UsageRollupRow[];
+  projectRows?: UsageRollupRow[];
+  projectStatus?: ReactNode;
+  days: UsageViewDefinition['days'];
+  showEstimates: boolean;
+}) {
+  const { projects } = useProjects();
+  const reported = new Map<string, number>();
+  const estimated = new Map<string, number>();
+  let tokens: number | undefined;
+  for (const row of rows) {
+    const value = usageRowValue(row, 'tokens');
+    if (value !== undefined) tokens = (tokens ?? 0) + value;
+    for (const [totals, buckets] of [
+      [
+        reported,
+        row.reportedCostBuckets ?? (row.reportedCost ? [row.reportedCost] : []),
+      ],
+      [
+        estimated,
+        row.estimatedCostBuckets ??
+          (row.estimatedCost ? [row.estimatedCost] : []),
+      ],
+    ] as const) {
+      for (const { currency, amount } of buckets)
+        totals.set(currency, (totals.get(currency) ?? 0) + amount);
+    }
+  }
+  const busiest = projectRows?.reduce<
+    { slug: string; tokens: number } | undefined
+  >((top, row) => {
+    const value = usageRowValue(row, 'tokens');
+    return row.projectSlug &&
+      value !== undefined &&
+      (!top || value > top.tokens)
+      ? { slug: row.projectSlug, tokens: value }
+      : top;
+  }, undefined);
+  const cost = formatCostBuckets(
+    Array.from(reported, ([currency, amount]) => ({ currency, amount })),
+    Array.from(estimated, ([currency, amount]) => ({ currency, amount })),
+    showEstimates,
+  );
+  return (
+    <dl className="usage-views__summary">
+      <div>
+        <dt>Tokens, {days} days</dt>
+        <dd>{tokens?.toLocaleString() ?? 'Not reported'}</dd>
+      </div>
+      <div>
+        <dt>Cost, {days} days</dt>
+        <dd>{cost ?? 'Not reported'}</dd>
+      </div>
+      <div>
+        <dt>Busiest project</dt>
+        <dd>
+          {projectStatus ??
+            (busiest
+              ? (projects.find((project) => project.slug === busiest.slug)
+                  ?.name ?? busiest.slug)
+              : 'Not reported')}
+        </dd>
+      </div>
+    </dl>
   );
 }
