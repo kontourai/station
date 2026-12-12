@@ -476,7 +476,9 @@
 
     "src-ui/src/views/station/__tests__/StationSaved.test.tsx",
 
-    "src-ui/src/hooks/useTaskConnectionAccess.ts"
+    "src-ui/src/hooks/useTaskConnectionAccess.ts",
+
+    "src-ui/src/views/connections-hub/StationAccessChoices.tsx"
   ],
 
   "checks": [
