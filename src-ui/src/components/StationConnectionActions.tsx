@@ -9,6 +9,7 @@ import { readRecentStations } from '../lib/stationSwitcher';
 import { describeStationFailure } from '../utils/stationFailure';
 import { ActionRow } from './ActionRow';
 import { Button } from './Button';
+import { ErrorState } from './state';
 
 function canSwitchTo(connection: SavedConnection): boolean {
   return !(
@@ -99,9 +100,11 @@ export function StationConnectionActions({
         }
       />
       {backError && (
-        <p className="station-connecting__error" role="alert">
-          {backError}
-        </p>
+        <ErrorState
+          className="station-connecting__error"
+          title={backError}
+          variant="compact"
+        />
       )}
     </>
   );
