@@ -128,7 +128,9 @@
 
     "src-server/services/projects/shared-answer-review-selection.ts",
 
-    "src-ui/src/views/account/GuestReviewSelection.tsx"
+    "src-ui/src/views/account/GuestReviewSelection.tsx",
+
+    "src-server/services/identity/__tests__/local-account-provider.test.ts"
   ],
 
   "checks": [
