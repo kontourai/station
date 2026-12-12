@@ -44,7 +44,11 @@ test('a rejected pane prompt can be replaced, dismissed with Escape, and retried
     fireEvent.click(opener);
     const first = await screen.findByRole('dialog', { name: 'Name' });
     expect(first.contains(document.activeElement)).toBe(true);
-    expect(within(first).getByText('From Files')).toBeTruthy();
+    expect(
+      within(first).getByText('From Files', {
+        selector: '.station-dialog__subtitle',
+      }),
+    ).toBeTruthy();
 
     opener.focus();
     act(() => {
