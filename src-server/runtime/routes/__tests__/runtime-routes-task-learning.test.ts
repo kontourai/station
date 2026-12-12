@@ -556,6 +556,7 @@ describe("a done Task's lessons are promoted by a person, never by an agent", ()
     const shared = await e.createProjectStore();
     const privateRoot = await e.knowledge.createRoot({
       scope: { kind: 'project', projectSlug: PROJECT },
+      projectId: shared.projectId,
       readPolicy: { kind: 'author-private', ownerId: 'human:another-owner' },
       adapterId: 'kit-default-store',
       storeRoot: `${shared.storeRoot}-private`,
