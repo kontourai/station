@@ -234,14 +234,16 @@ test.describe
           page.getByText('Notes for the next meeting'),
         ).toBeVisible();
         await guestGuards();
-        const denied = await asGuest(library);
-        expect(denied.status, denied.text).toBe(404);
-        expect(denied.text).not.toContain('notes.txt');
-        const content = await asGuest(
+        for (const path of [
+          library,
           `${library}/uploads/content?path=notes.txt`,
-        );
-        expect(content.status, content.text).toBe(404);
-        expect(content.text).not.toContain('Notes for the next meeting');
+        ]) {
+          const denied = await asGuest(path);
+          expect(denied.status, denied.text).toBe(403);
+          expect(JSON.parse(denied.text)).toEqual({
+            error: { code: 'account_bound_device_route_forbidden' },
+          });
+        }
       } finally {
         const restored = await operatorJson(preview, {
           method: 'PUT',
