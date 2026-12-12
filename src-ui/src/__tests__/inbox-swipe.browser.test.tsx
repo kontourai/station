@@ -4,6 +4,7 @@ import { dirname, resolve } from 'node:path';
 import {
   type CDPSession,
   expect as expectBrowser,
+  type Locator,
   type Page,
 } from '@playwright/test';
 import type { Plugin } from 'esbuild';
@@ -116,13 +117,22 @@ const scopeStub: Plugin = {
   },
 };
 
+function chatRow(
+  scope: Page | Locator,
+  name: string | RegExp = /\bReview the inbox\b/,
+) {
+  return scope
+    .locator('.inbox-row__open')
+    .and(scope.getByRole('button', { name }));
+}
+
 async function swipe(
   cdp: CDPSession,
   page: Page,
   dx: number,
   dy = 0,
   {
-    name = /^(?!Snooze |Mark |Actions for )[^]*\bReview the inbox\b/,
+    name = /\bReview the inbox\b/,
     during,
     cancel = false,
   }: {
@@ -131,9 +141,7 @@ async function swipe(
     cancel?: boolean;
   } = {},
 ) {
-  const row = page
-    .locator('.inbox-row__open')
-    .and(page.getByRole('button', { name, exact: true }));
+  const row = chatRow(page, name);
   const box = await row.boundingBox();
   if (!box) throw new Error('Inbox row did not render');
   const x = Math.max(box.x + 30, Math.min(box.x + box.width - 30, 230));
@@ -166,11 +174,7 @@ async function mount(page: Page, preview: boolean, mobile = true) {
     },
     { preview, mobile },
   );
-  await page
-    .getByRole('button', {
-      name: /^(?!Snooze |Mark |Actions for )[^]*\bReview the inbox\b/,
-    })
-    .waitFor();
+  await chatRow(page).waitFor();
 }
 
 test('Inbox pulls and its menu join one refresh while keeping rows usable', async () => {
@@ -196,9 +200,7 @@ test('Inbox pulls and its menu join one refresh while keeping rows usable', asyn
     await mount(page, true);
     const cdp = await page.context().newCDPSession(page);
     const inbox = page.getByRole('region', { name: 'Chats', exact: true });
-    const row = inbox.getByRole('button', {
-      name: /^(?!Snooze |Mark |Actions for )[^]*\bReview the inbox\b/,
-    });
+    const row = chatRow(inbox);
     const cue = inbox.locator('.list-refresh__pull');
     const rowTravel = async () =>
       ((await row.boundingBox())?.y ?? rowTop) - rowTop;
@@ -349,13 +351,7 @@ test('cold Inbox swipes and popovers retain actions without opening or stopping 
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
     await mount(page, true);
-    const row = page
-      .locator('.inbox-row__open')
-      .and(
-        page.getByRole('button', {
-          name: /^(?!Snooze |Mark |Actions for )[^]*\bReview the inbox\b/,
-        }),
-      );
+    const row = chatRow(page);
     const resting = await row.boundingBox();
     if (!resting) throw new Error('Inbox row did not render');
     await swipe(cdp, page, -90, 0, {
@@ -406,22 +402,14 @@ test('cold Inbox swipes and popovers retain actions without opening or stopping 
     await rail
       .getByRole('button', { name: 'Mark Review the inbox done' })
       .click();
-    await page
-      .getByRole('button', {
-        name: /^(?!Snooze |Mark |Actions for )[^]*\bReview the inbox\b/,
-      })
-      .waitFor({ state: 'hidden' });
+    await chatRow(page).waitFor({ state: 'hidden' });
     expect(
       await page.evaluate(
         () => (window as unknown as { closes: number }).closes,
       ),
     ).toBe(0);
     await page.getByRole('button', { name: 'Undo', exact: true }).click();
-    await page
-      .getByRole('button', {
-        name: /^(?!Snooze |Mark |Actions for )[^]*\bReview the inbox\b/,
-      })
-      .waitFor();
+    await chatRow(page).waitFor();
 
     await swipe(cdp, page, -90);
     await rail
@@ -450,31 +438,24 @@ test('cold Inbox swipes and popovers retain actions without opening or stopping 
       .click();
     await page.getByRole('menuitem', { name: /^In 1 hour/ }).click();
     await expectBrowser(
-      page.getByRole('button', {
-        name: /^(?!Snooze |Mark |Actions for )[^]*\bPlan the next release\b/,
-      }),
+      chatRow(page, /\bPlan the next release\b/),
     ).toBeFocused();
     await page.getByRole('button', { name: 'Snoozed · 1' }).click();
     expect(
-      await page
-        .getByRole('region', { name: /Snoozed/ })
-        .getByRole('button', {
-          name: /^(?!Snooze |Mark |Actions for )[^]*\bReview the inbox\b/,
-        })
-        .count(),
+      await chatRow(page.getByRole('region', { name: /Snoozed/ })).count(),
     ).toBe(1);
 
     await mount(page, true);
     await swipe(cdp, page, -90);
     await swipe(cdp, page, -90, 0, {
-      name: /^(?!Snooze |Mark |Actions for )[^]*\bPlan the next release\b/,
+      name: /\bPlan the next release\b/,
     });
     expect(await page.locator('.inbox-row--swiped').count()).toBe(1);
     expect(
       await page
         .locator('.inbox-row--swiped')
         .getByRole('button', {
-          name: /^(?!Snooze |Mark |Actions for )[^]*\bPlan the next release\b/,
+          name: /\bPlan the next release\b/,
         })
         .count(),
     ).toBe(1);
@@ -515,11 +496,7 @@ test('cold Inbox swipes and popovers retain actions without opening or stopping 
     await mount(page, false);
     await swipe(cdp, page, -90);
     expect(await page.locator('.inbox-row__swipe-actions').count()).toBe(0);
-    await page
-      .getByRole('button', {
-        name: /^(?!Snooze |Mark |Actions for )[^]*\bReview the inbox/,
-      })
-      .click({ button: 'right' });
+    await chatRow(page).click({ button: 'right' });
     await page.getByRole('button', { name: 'Details', exact: true }).click();
     const detailsPanel = page.getByRole('dialog', {
       name: 'Details for Review the inbox',
@@ -544,18 +521,10 @@ test('cold Inbox swipes and popovers retain actions without opening or stopping 
     await page.getByRole('button', { name: 'Search chats' }).click();
     await page.getByRole('searchbox').fill('Review the inbox');
     await page.getByRole('region', { name: /Marked done/ }).waitFor();
-    await page
-      .getByRole('button', {
-        name: /^(?!Snooze |Mark |Actions for )[^]*\bReview the inbox/,
-      })
-      .click({ button: 'right' });
+    await chatRow(page).click({ button: 'right' });
     await page.getByRole('button', { name: 'Details', exact: true }).click();
     await page.getByRole('button', { name: 'Reopen', exact: true }).click();
-    await page
-      .getByRole('button', {
-        name: /^(?!Snooze |Mark |Actions for )[^]*\bReview the inbox\b/,
-      })
-      .waitFor();
+    await chatRow(page).waitFor();
 
     const artifacts = resolve('.surface/inbox-dismiss-swipe');
     await mkdir(artifacts, { recursive: true });
@@ -598,11 +567,7 @@ test('cold Inbox swipes and popovers retain actions without opening or stopping 
                 getComputedStyle(el.closest('.inbox-row__actions')!).opacity,
             ),
           ).toBe('0');
-          await page
-            .getByRole('button', {
-              name: /^(?!Snooze |Mark |Actions for )[^]*\bReview the inbox\b/,
-            })
-            .hover();
+          await chatRow(page).hover();
           await dismiss.waitFor({ state: 'visible' });
           expect(
             await dismiss.evaluate(
