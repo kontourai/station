@@ -61,14 +61,19 @@ requires direct sign-in and a matching approved browser. The account provider
 must support current session checks and session references. A personal token
 or an application continuation cannot substitute for that sign-in.
 
-- A guest with Project **View** and a read-only browser can open **Here now**
-  when another guest is visible.
-- With **Participate in shared Projects**, the guest can open **Show me here**
-  or **Here now**, review the label next to **You**, then choose **Show me here**
-  inside the dialog. A Viewer still cannot reply.
-- **Hide me** ends that visit. Hiding the tab or going offline stops renewals.
-  A disconnected visit can remain visible for up to 30 seconds. Reopening
-  starts hidden. Turning the preview off clears visits and leaves the Task shared.
+| To | What you need | What to do |
+| --- | --- | --- |
+| See other guests | Project **View** and an approved browser, even read-only | Open **Here now** when someone is visible. You can stay hidden. |
+| Show your label | Also **Participate in shared Projects** on this browser | Open **Show me here** or **Here now**. Check the label next to **You** and confirm **Show me here**. |
+| Show when you type | Also permission to reply (Commenter or higher) | Check **Show when I’m typing** before confirming, or open **Visible here** or **Here now** to change it later. |
+
+Typing starts off each visit. Others can see **Participant 123 is typing…**
+while you edit a reply. They never see the draft. Uncheck the box to keep
+your label visible without sharing typing.
+
+**Hide me** ends this visit. Hiding the tab or going offline stops renewals.
+A disconnected visit can remain visible for up to 30 seconds. Reopening
+starts hidden. Turning the preview off clears visits and leaves the Task shared.
 
 This preview is separate from the Task workspace's **Task collaboration**
 display setting. Neither choice changes Project roles or Device grants.
@@ -840,6 +845,7 @@ Choose **Chat** to read the discussion. Your own replies are marked **You**.
 When replies are enabled, you can send one from either tab.
 If the [presence preview](#let-a-guest-show-who-is-here) is available, open
 **Here now** to see other guests who chose to appear. You start hidden.
+Sharing your label and showing when you type are separate choices each visit.
 
 Choose **Shared Tasks** to go back to this Project, then **All shared
 Projects** to switch Projects. Select a name to open it. The Task always

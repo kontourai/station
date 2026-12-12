@@ -157,17 +157,28 @@ workspace's automatic room announcement.
 
 1. A participating Commenter types a draft and opens **Show me here** with
    Enter. The dialog must show **Hidden** and a three-digit participant label.
-   The read-only Viewer must see neither the participant nor a publish action.
+   **Show when I’m typing** must start unchecked. The read-only Viewer must
+   see neither the participant nor a publish action.
 2. The Commenter confirms. The Viewer must see **Here now · 1** within
    15 seconds and find the same label in the list. No draft text may appear.
 3. **Hide me** must close the Viewer's open list and remove the count.
    Escape must restore focus to the Commenter's trigger and preserve the draft.
-4. The Commenter shows the label again. Disabling the preview must clear both
-   controls within 15 seconds and leave the reply box editable.
+4. Clear the draft and reopen the dialog. Check the initially unchecked
+   **Show when I’m typing**, confirm **Show me here** and press Escape.
+   The Viewer’s **Typing activity** status must still be empty.
+5. Type an unsent reply. Verify that the accepted [typing request](api.md#shared-task-presence)
+   has exactly six fields and no draft text. The Viewer must see the same
+   label followed by **is typing…** and no draft. The writer keeps focus.
+6. Tab out of the reply. The indicator must clear and the draft must remain.
+   Open **Visible here** and verify the choice is still checked. Disabling
+   the preview must clear both guests’ presence controls within 15 seconds
+   and leave the unsent reply editable.
 
-See the [three-computer result](../plans/multiplayer-validation.md#guest-presence-on-december-12-2026)
-for the tested revision and limits. The [presence route tests](../../src-server/routes/projects/__tests__/shared-task-presence.test.ts)
-exercise expiry with a controlled clock. The live case ends presence explicitly.
+The [three-computer presence result](../plans/multiplayer-validation.md#guest-presence-on-december-12-2026)
+covers the revision and steps recorded there. A typing run needs separate
+evidence. The [route tests](../../src-server/routes/projects/__tests__/shared-task-presence.test.ts)
+use a controlled clock for expiry. The [guest tests](../../src-ui/src/views/account/__tests__/GuestTaskPresence.test.tsx)
+cover activity and consent separately from the browser journey.
 
 ## Shared agent extension
 

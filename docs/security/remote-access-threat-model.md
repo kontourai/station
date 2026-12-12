@@ -497,8 +497,14 @@ guest to change their own visibility. No publication or membership write is
 implied. The service checks the person and Device behind each live visit and
 the reader's authority at delivery. The guest receives a publication-specific
 label and opaque key for each visible peer. Ordinary room joins, Device
-identifiers, draft text and typing activity stay out of this roster.
-A disconnected guest can remain visible until their 30-second lease expires.
+identifiers and draft text stay out of this roster.
+
+Sharing typing discloses **when** someone edits a reply, even to a hidden
+read-only guest. Empty stream hints can also reveal timing. The browser asks
+separately each visit. The server requires a live visible visit, participation
+and Project `discuss`. The typing header negotiates compatibility and grants
+no authority. Activity is a boolean held in memory for up to five seconds
+after the last positive signal. It cannot extend the 30-second visit.
 
 An approved account-bound Device exchange can supersede a Device with the same
 client-instance correlation only when both approved account issuer and subject
