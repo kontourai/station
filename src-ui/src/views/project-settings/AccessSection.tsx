@@ -68,7 +68,7 @@ export function AccessSection({
   );
 }
 
-export function SharingAddressAction() {
+function useSharingSetup() {
   const { navigate } = useNavigationActions();
   const authority = useHostRequestAuthorityScope();
   const previews = useFeaturePreviewsQuery(
@@ -76,68 +76,67 @@ export function SharingAddressAction() {
     undefined,
     authority,
   );
-  const available =
+  const needsPreview =
     Array.isArray(previews.data) &&
     previews.data.some(
-      (item) => item.id === 'project-sharing-setting' && item.enabled,
+      (item) => item.id === 'project-sharing-setting' && !item.enabled,
     );
+  return {
+    pending: previews.isPending,
+    needsPreview,
+    open: () =>
+      navigate(
+        '/settings',
+        needsPreview
+          ? { view: 'feature-previews', highlight: 'feature-previews' }
+          : { view: 'system' },
+      ),
+  };
+}
+
+export function SharingAddressAction() {
+  const setup = useSharingSetup();
   return (
     <div className="project-access__local">
       <div>
         <strong>This computer only</strong>
         <p>
-          {available
-            ? 'Change the sign-in address for remote guests.'
-            : 'Enable Project sharing setting to change the sign-in address.'}
+          {setup.needsPreview
+            ? 'Enable Project sharing setting to change the sign-in address.'
+            : 'Change the sign-in address for remote guests.'}
         </p>
       </div>
       <Button
         variant="ghost"
         tone="link"
-        onClick={() =>
-          navigate(
-            '/settings',
-            available
-              ? { view: 'system' }
-              : { view: 'feature-previews', highlight: 'feature-previews' },
-          )
-        }
+        disabled={setup.pending}
+        onClick={setup.open}
       >
-        {available ? 'Sign-in address' : 'Feature previews'}
+        {setup.needsPreview ? 'Feature previews' : 'Sign-in address'}
       </Button>
     </div>
   );
 }
 
-function StationSharingActions() {
+function StationSharingActions({ refresh }: { refresh?: ReactNode }) {
   const { navigate } = useNavigationActions();
+  const setup = useSharingSetup();
   return (
-    <div className="project-access__setup">
-      <ResponsiveSurfaceActions className="project-access__setup-actions">
-        <Button
-          variant="ghost"
-          tone="link"
-          onClick={() =>
-            navigate('/settings', {
-              view: 'feature-previews',
-              highlight: 'feature-previews',
-            })
-          }
-        >
-          Feature previews
-        </Button>
-        <Button onClick={() => navigate('/settings', { view: 'system' })}>
-          Sharing setup
-        </Button>
+    <ResponsiveSurfaceActions className="project-access__setup-actions">
+      <Button
+        variant="ghost"
+        tone="link"
+        disabled={setup.pending}
+        onClick={setup.open}
+      >
+        {setup.needsPreview ? 'Feature previews' : 'Sharing setup'}
+      </Button>
+      {refresh ?? (
         <Button onClick={() => navigate('/notifications')}>
           Browser requests
         </Button>
-      </ResponsiveSurfaceActions>
-      <p className="project-access__hint">
-        Find Project sharing setting in Feature previews and account recovery in
-        Settings › System.
-      </p>
-    </div>
+      )}
+    </ResponsiveSurfaceActions>
   );
 }
 
@@ -293,12 +292,15 @@ function AccessPanel({
         <AccessFrame>
           <Empty
             label="Set up this Station for invitations"
-            description="Choose the sign-in address and turn on local accounts in Sharing setup."
+            description="Turn on Project sharing setting, then choose a sign-in address in System."
           />
-          <StationSharingActions />
-          <Button disabled={busy} onClick={() => void query.refetch()}>
-            Refresh access
-          </Button>
+          <StationSharingActions
+            refresh={
+              <Button disabled={busy} onClick={() => void query.refetch()}>
+                Refresh access
+              </Button>
+            }
+          />
         </AccessFrame>
       );
     if (refusal?.sharing === 'off') {
