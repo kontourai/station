@@ -64,13 +64,19 @@ async function command(root, args, env, signal, timeoutMs = 180_000) {
     void owned.forceTerminate();
   };
   signal?.addEventListener('abort', onAbort, { once: true });
+  let timedOut = false;
   const timer = setTimeout(() => {
+    timedOut = true;
     void owned.forceTerminate();
   }, timeoutMs);
   try {
     const result = await owned.completion;
     signal?.throwIfAborted();
     const captured = output.finish();
+    assert(
+      !timedOut,
+      `scenario setup exceeded ${timeoutMs}ms during ${args[1] === 'run' ? 'build' : 'seed'}`,
+    );
     assert.equal(result.status, 0, `setup failed: ${captured.stderr.text}`);
     assert(
       !captured.truncated && !captured.invalidUtf8,

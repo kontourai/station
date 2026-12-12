@@ -58,11 +58,11 @@ test('busy scenario serves populated histories and concurrent public handshakes'
     sessions: 5,
     turns: 2,
     images: 1,
-    busy: { histories: 3, turns: 23, rounds: 11 },
+    busy: { histories: 3, turns: 53, rounds: 11 },
     idleMs: 100,
     allowDirty: true,
   });
-  expect(receipt.fixture.totalEvents).toBe(5 + 4 * (2 + 3 * 23));
+  expect(receipt.fixture.totalEvents).toBe(5 + 4 * (2 + 3 * 53));
   const phase = receipt.phases.concurrentReads;
   expect(phase).toMatchObject({
     requests: 24,

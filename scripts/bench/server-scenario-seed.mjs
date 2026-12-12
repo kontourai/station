@@ -42,7 +42,7 @@ function png(index) {
     chunk('IEND', Buffer.alloc(0)),
   ]);
 }
-function seedHistory(threadId, prefix, turns, images) {
+function* historyEvents(threadId, prefix, turns, images) {
   // A deterministic engine event tape, using the same canonical ingress and
   // attachment projection as live writers. No adapter or model is invoked.
   for (let i = 0; i < turns; i += 1) {
@@ -55,7 +55,7 @@ function seedHistory(threadId, prefix, turns, images) {
     };
     const image = i >= turns - images;
     const bytes = image ? png(i) : undefined;
-    store.appendEvent({
+    yield {
       ...event,
       eventId: `${turnId}-start`,
       method: 'turn.started',
@@ -74,24 +74,44 @@ function seedHistory(threadId, prefix, turns, images) {
             ],
           }
         : {}),
-    });
+    };
     for (let j = 0; j < 2; j += 1)
-      store.appendEvent({
+      yield {
         ...event,
         eventId: `${turnId}-text-${j}`,
         method: 'content.text-delta',
         itemId: `${turnId}-answer`,
         delta: `Deterministic answer ${i}/${j}. `,
-      });
-    store.appendEvent({
+      };
+    yield {
       ...event,
       eventId: `${turnId}-end`,
       method: 'turn.completed',
       finishReason: 'stop',
       outputText: `Deterministic answer ${i}.`,
-    });
+    };
   }
 }
+// coCommit runs before its enclosing event is inserted. Reserve the final
+// event for that call so the nested writes retain the original tape order.
+// Only the additional text histories are batched, never attachment I/O.
+function seedTextHistory(id, turns) {
+  const batch = [];
+  function flush() {
+    const last = batch.pop();
+    if (!last) return;
+    store.appendEvent(last, [], () => {
+      for (const prior of batch) store.appendEvent(prior);
+    });
+    batch.length = 0;
+  }
+  for (const event of historyEvents(id, id, turns, 0)) {
+    batch.push(event);
+    if (batch.length === 200) flush();
+  }
+  flush();
+}
+
 try {
   for (let i = 0; i < options.sessions; i += 1) {
     const id = i === 0 ? threadId : `perf-session-${i}`;
@@ -110,11 +130,17 @@ try {
       metadata: { userId: principal.id, agentSlug: 'perf-deterministic' },
     });
   }
-  seedHistory(threadId, 'perf', options.turns, options.images);
+  for (const event of historyEvents(
+    threadId,
+    'perf',
+    options.turns,
+    options.images,
+  ))
+    store.appendEvent(event);
   const { histories, turns } = options.busy ?? { histories: 0, turns: 0 };
   for (let i = 1; i <= histories; i += 1) {
     const id = `perf-session-${i}`;
-    seedHistory(id, id, turns, 0);
+    seedTextHistory(id, turns);
   }
   const events = store.listEventPage(threadId, {
     afterSequence: 0,
@@ -135,7 +161,18 @@ try {
     .readSessions()
     .map((s) => s.threadId)
     .filter((id) => id.startsWith('perf-'));
-  const { events: totalEvents } = store.readSessionsHistoryFootprint(ids);
+  const counts = store.countEventsByThreads(ids);
+  for (let i = 1; i <= histories; i += 1) {
+    assert.equal(
+      counts.get(`perf-session-${i}`),
+      1 + turns * 4,
+      `history ${i} event count`,
+    );
+  }
+  const totalEvents = [...counts.values()].reduce(
+    (sum, count) => sum + count,
+    0,
+  );
   assert.equal(
     totalEvents,
     options.sessions + 4 * (options.turns + histories * turns),
