@@ -219,7 +219,7 @@ export function createMarkdownFolderDescriptor(
         reject: refuse('reject'),
         supersede: refuse('supersede'),
         retire: refuse('retire'),
-        readRecordBatch: read,
+        readRecordBatch: (limit, signal) => read(limit, signal),
         async get(id) {
           const result = await read(fileLimit, undefined, { wanted: id });
           return result.records[0] ?? null;

@@ -1024,9 +1024,18 @@ export class KitDefaultStoreAdapter implements KnowledgeStoreAdapter {
     });
   }
 
-  async readRecordBatch(limit: number) {
+  async readRecordBatch(
+    limit: number,
+    _signal?: AbortSignal,
+    preferredId?: string,
+  ) {
     return this.files.read(() =>
-      readRecordBatch(this.listIds(), limit, (id) => this.readRecord(id)),
+      readRecordBatch(
+        this.listIds(),
+        limit,
+        (id) => this.readRecord(id),
+        preferredId,
+      ),
     );
   }
 

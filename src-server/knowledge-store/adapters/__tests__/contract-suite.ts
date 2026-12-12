@@ -102,6 +102,20 @@ export function runAdapterContractSuite(options: ContractSuiteOptions): void {
         hasMore: true,
         records: [{ id: ids[0] }],
       });
+      expect(
+        await adapter.readRecordBatch!(1, undefined, ids[1]),
+      ).toMatchObject({
+        examined: 1,
+        hasMore: true,
+        records: [{ id: ids[1] }],
+      });
+      expect(
+        await adapter.readRecordBatch!(1, undefined, '../missing'),
+      ).toMatchObject({
+        examined: 1,
+        hasMore: true,
+        records: [{ id: ids[0] }],
+      });
       expect(await adapter.readRecordBatch!(2)).toMatchObject({
         examined: 2,
         hasMore: false,

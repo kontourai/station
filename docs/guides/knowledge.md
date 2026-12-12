@@ -118,8 +118,9 @@ Without embeddings, the CLI and agent search use text matching on current
 default-file records, Obsidian Kit records and connected notes folders. An exact ID or alias ranks ahead of
 title and body matches. Direct searches exclude retired and expired records.
 They examine up to 1,000 records using up to 16 distinct query terms, with
-a 1,024-character query limit and no metadata filters. Station lists record IDs and
-reads each candidate file at most once per search. Skipped sources and a
+a 1,024-character query limit and no metadata filters. When you search one
+default or Obsidian Kit store by record ID, Station reserves a place for
+that ID even in a larger library. It reads each candidate file at most once. Skipped sources and a
 reached limit mean results are partial. Conversation history and author-private
 records have separate access paths. Plain Markdown in an Obsidian vault
 does not automatically become a Kit record.

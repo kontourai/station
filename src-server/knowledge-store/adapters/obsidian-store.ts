@@ -1783,13 +1783,22 @@ export class KitObsidianStoreAdapter implements KnowledgeStoreAdapter {
     });
   }
 
-  async readRecordBatch(limit: number) {
+  async readRecordBatch(
+    limit: number,
+    _signal?: AbortSignal,
+    preferredId?: string,
+  ) {
     return this.files.read(() => {
       const index = this.loadPathIndex();
       const ids = Object.keys(index.by_id).filter(
         (id) => !index.by_id[id].archived,
       );
-      return readRecordBatch(ids, limit, (id) => this.readRecord(id, index));
+      return readRecordBatch(
+        ids,
+        limit,
+        (id) => this.readRecord(id, index),
+        preferredId,
+      );
     });
   }
 
