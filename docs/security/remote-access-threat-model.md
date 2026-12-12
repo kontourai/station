@@ -424,6 +424,12 @@ same token but cannot. A conversation is briefed once, when its first message
 reaches the model; a refused or replayed message does not use it up. A restart
 can brief a long-running conversation once more.
 
+For a Project-qualified or file-anchored memory, automatic delivery and
+pitfall warnings also require the Project ID recorded at confirmation,
+the same ID on the Session and current permission to view that Project.
+A slug alone cannot establish the match. The owner can still inspect those
+memories in their private brief.
+
 An immutable Task room execution binding limits registered Knowledge
 tools to the recorded Project even when Scoped recall is off. The chat
 policy checks the binding for the session and its conversation. Private

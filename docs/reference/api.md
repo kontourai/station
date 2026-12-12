@@ -974,7 +974,7 @@ delivery-time recheck, advertised by the `privateMemoryReview` handshake flag
 - `POST /api/knowledge/memory/queue/:itemId/open` marks that the reviewer opened
   the item; its review time starts here.
 - `POST /api/knowledge/memory/queue/:itemId/decision` takes
-  `{ outcome: accept|correct|reject|hold, correctedValue?, rationale?, requestKey? }`
+  `{ outcome: accept|correct|reject|hold, correctedValue?, rationale?, requestKey?, fileAnchors? }`
   (16 KiB). The body is strict: a reviewer or `reviewerKind` field is a 400. The
   host records a Survey `ReviewDecision` with the reviewer it attested from the
   request, and returns `{ itemId, outcome, reviewerKind, promoted, reviewSeconds }`.
@@ -982,13 +982,18 @@ delivery-time recheck, advertised by the `privateMemoryReview` handshake flag
   show; a decision by anyone else is kept as a note. Every field comes from the
   record that was kept, so a retry with the same `requestKey` returns the first
   decision whatever the retry asked for. `hold` leaves the item in the queue.
+  On confirmation or correction the owner can supply `fileAnchors` with a
+  `projectSlug` and one to four workspace-relative `paths`. Station records
+  the Project ID it can verify for that decision.
 - `GET /api/knowledge/memory/recall?q=&limit=` returns `{ entries, withheld, notes }`.
   Entries carry the Kit's display `text`, `review.label`
   (`confirmed`, `corrected`, `in-review`, `unreviewed`), `review.routing` (`not-evaluated`, `uncontested` or `routed`), the source
   excerpt, and `replaces`, `replacedBy` and `conflictsWith`. A current reviewed
   claim eligible for an owner correction has `canCorrect: true`.
 - `GET /api/knowledge/memory/brief[?includeUnreviewed=1]` returns the
-  brief new chats get (`text` is `null` when nothing qualifies; at most 6,144 bytes).
+  owner's brief for inspection (`text` is `null` when nothing qualifies,
+  at most 6,144 bytes). An automatic first turn uses confirmed entries only.
+  It also filters Project memories to the Session’s verified Project ID.
 - `GET /api/knowledge/memory/measurement` returns `station.memory-measurement/1`:
   figures for the whole root, `runs` with one entry per distillation run,
   and `lineages` with one row per change, each naming its run.

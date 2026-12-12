@@ -132,6 +132,9 @@ For a new chat,
 [`createMemoryBriefProvider`](../../../src-server/knowledge-store/memory-brief-provider.ts)
 reserves the owner's confirmed brief. Before dispatch it reopens the private root,
 checks access again and compares the reviewed text with the reservation.
+For Project-qualified claims and file anchors, the runtime matches the
+Project ID saved at confirmation to the Session record and current Project.
+The owner’s explicit brief can include entries from multiple Projects.
 [Station chat](../../../src-server/routes/chat/chat-primary-stream.ts) and
 [external engine dispatch](../../../src-server/services/orchestration/orchestration-service.ts)
 check the current owner, preview and chat policy at invocation. For Claude Code,
