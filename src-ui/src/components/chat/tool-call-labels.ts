@@ -30,6 +30,7 @@ import {
   formatToolName,
   isProgrammaticToolName,
 } from '../../utils/chat-progress';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { toolDisplayView } from './tool-display-view';
 
 export type ToolCallKind =
@@ -211,7 +212,7 @@ export function deriveToolProgressSummary(
       ? latest.progressMessage.trim()
       : '';
   return {
-    label: progressMessage || `Running ${toolName}`,
+    label: progressMessage || `${WORK_STATUS_WORDS.working} · ${toolName}`,
     toolName,
   };
 }
@@ -255,7 +256,7 @@ export function toolCallPhase(part: ToolCallPhaseInput): ToolCallPhase {
  */
 export const TOOL_CALL_OUTCOME_WORDS = {
   failed: 'Failed',
-  cancelled: 'Cancelled',
+  cancelled: 'Canceled',
   noResult: 'No result recorded',
   userDenied: 'User denied',
   blocked: 'Blocked by Station',

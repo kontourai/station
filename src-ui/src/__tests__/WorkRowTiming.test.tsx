@@ -152,14 +152,14 @@ describe('work row timing', () => {
     renderChatsRow(workItem({ updatedAt: NOW - 500 }));
 
     const row = screen.getByRole('button', {
-      name: /Shared row title.*Running/,
+      name: /Shared row title.*Working/,
       description: '',
     });
     expect(within(row).queryByText(/^(?:just )?now$/)).toBeNull();
   });
 
   it.each<[string, WorkFacts, boolean]>([
-    ['Running', {}, false],
+    ['Working', {}, false],
     ['2 sub-agents', { activity: { childWorkCount: 2 } }, false],
     ['Stopping', { ownedWorkState: 'stopping' }, true],
   ])(
@@ -187,7 +187,7 @@ describe('work row timing', () => {
       renderSheetHost(item, new Map([[item.id, { activity }]]));
 
       const row = screen.getByRole('button', {
-        name: /Shared row title.*Running/,
+        name: /Shared row title.*Working/,
         description: `Running for ${spoken}`,
       });
       expect(within(row).getByText(visible)).toBeTruthy();
@@ -215,7 +215,7 @@ describe('work row timing', () => {
   it('drops the running announcement when the host reports Stopping after Stop', async () => {
     render(<StopJourney item={workItem()} turnStartedAt={isoMinutesAgo(12)} />);
     const row = screen.getByRole('button', {
-      name: /Shared row title.*Running/,
+      name: /Shared row title.*Working/,
       description: 'Running for 12 minutes',
     });
 

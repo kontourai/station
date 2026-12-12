@@ -1,0 +1,13 @@
+{
+  "revision": "dfb07b574bbf108623fa727b53e9068886dcf7a9",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the shared-failure manifest against the Inbox and formatter. The deleted read adapter was folded into the existing formatter, and the manifest now checks the desktop and mobile Inbox controller that displays work-item open failures. The shared owner and structural checks remain the ones described by the guides.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the shared-failure manifest against the Inbox and formatter. The deleted read adapter was folded into the existing formatter, and the manifest now checks the desktop and mobile Inbox controller that displays work-item open failures. The shared owner and structural checks remain the ones described by the guides.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the shared-failure manifest against the Inbox and formatter. The deleted read adapter was folded into the existing formatter, and the manifest now checks the desktop and mobile Inbox controller that displays work-item open failures. The shared owner and structural checks remain the ones described by the guides.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the shared-failure manifest against the Inbox and formatter. The deleted read adapter was folded into the existing formatter, and the manifest now checks the desktop and mobile Inbox controller that displays work-item open failures. The shared owner and structural checks remain the ones described by the guides.","inputs":["scripts/conversation-surfaces.json"]}
+  ]
+}

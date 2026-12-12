@@ -68,7 +68,7 @@ describe('chat progress utils', () => {
         },
       ]),
     ).toEqual({
-      label: 'Running search files',
+      label: 'Working · search files',
       toolName: 'search files',
     });
   });

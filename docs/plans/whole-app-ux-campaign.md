@@ -107,7 +107,8 @@ and retained cancellation/audit where applicable. Catalog membership is not acce
 | Workspace/Preferences | Global find across the header, command shortcut and Project Search; Device developer tools plus independent flow, readiness, trust, sheet gesture and Station route switches |
 
 Knowledge coordinates source/asset trust consumers; Extensions owns
-`integration-content-trust` and `visual-skills`. Experimental read-only S3
+`integration-content-trust` and visual skills, which graduated from preview
+in #6294. Experimental read-only S3
 sources require their explicit environment opt-in and separate AWS acceptance;
 no provisioning is authorized by this campaign. Library and Meeting Notes are
 installable examples, not unconditional built-in pages. Meeting Notes compile

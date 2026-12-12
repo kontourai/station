@@ -203,7 +203,7 @@ describe('#2312 discarding Drafts from the inbox', () => {
     const rows = items([FRESH, WORKED]);
     const { onCloseChat } = renderPanel(rows);
 
-    const drafts = screen.getByRole('region', { name: 'Open' });
+    const drafts = screen.getByRole('region', { name: 'Idle' });
     const discard = within(drafts).getByRole('button', {
       name: `Discard draft ${titleOf(rows, FRESH.threadId)}`,
     });
@@ -347,7 +347,7 @@ describe('#2312 discarding Drafts from the inbox', () => {
   it('keeps older drafts directly available in Open and discardable', () => {
     const rows = items([FRESH, STALE]);
     renderPanel(rows);
-    const open = screen.getByRole('region', { name: 'Open' });
+    const open = screen.getByRole('region', { name: 'Idle' });
     expect(within(open).getByText(titleOf(rows, FRESH.threadId))).toBeTruthy();
     const staleTitle = titleOf(rows, STALE.threadId);
     expect(within(open).getByText(staleTitle)).toBeTruthy();
@@ -365,7 +365,7 @@ describe('#2312 discarding Drafts from the inbox', () => {
     };
     const rows = items([restarted]);
     renderPanel(rows);
-    const open = screen.getByRole('region', { name: 'Open' });
+    const open = screen.getByRole('region', { name: 'Idle' });
     expect(
       within(open).getByText(titleOf(rows, restarted.threadId)),
     ).toBeTruthy();
@@ -503,6 +503,6 @@ describe('#2312 discarding Drafts from the inbox', () => {
       />,
       { wrapper: withQueryClient },
     );
-    expect(screen.getAllByText('Running').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Working').length).toBeGreaterThan(0);
   });
 });

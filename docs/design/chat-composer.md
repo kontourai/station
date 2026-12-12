@@ -189,10 +189,9 @@ These frozen comparisons record #3490's redesign at the revisions in the media
 manifest. Later Project identity marks, server run-location updates, Agent
 grouping and Agent & model overrides are not pictured; the images are not captures or visual qualification of the current
 composer.
-The **⋯** they show held only **Use a visual skill**; that action now appears
-only while the `visual-skills` Feature Preview is on, and **Copy link to this
-draft** only while `prompt-links` is on, so by default the current composer
-has no **⋯**.
+The **⋯** they show held only **Use a visual skill**. Home still offers it;
+New Chat offers it once a visual skill is installed. **Copy link to this draft** appears there only while
+`prompt-links` is on.
 
 The Project comparison captures also precede the shared Project Room and
 Overview-first navigation. They retain their original revisions. Direct Agent
@@ -350,8 +349,8 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
 
 The Project page opens on Overview and keeps its shared Project Room separate
 from direct Agent conversations. The shared Agent & model control sits
-inside the composer beside Start and, while the `visual-skills` Feature Preview
-is on, the overflow for visual skills. The Agent list retains each Agent's repair action: a row that cannot start is
+inside the composer beside Start, with the overflow for visual skills once
+one is installed. The Agent list retains each Agent's repair action: a row that cannot start is
 dimmed and disabled with its one fixing button, and shows a state badge only
 when it has no fix of its own; a ready row shows none. Custom Agents keep a
 short purpose. The engine that runs an Agent
@@ -1069,7 +1068,7 @@ starting state before that) and eases in, and a settled row whose only content
 is reasoning keeps a collapsed **Reasoning · N words** disclosure. On a
 phone, live reasoning disclosures also start collapsed. A turn that
 ended with nothing to draw (no text, tool or file rows, or only reasoning the
-reader hides) keeps its row as one line, **No reply**, or **Stopped** when it
+reader hides) keeps its row as one line, **No reply**, or **Canceled** when it
 was stopped, with the turn's actions at the end of that line, so both are the
 same height. The engine's stop reason is not drawn in its place. When the
 person did not stop it, a second short line says why: "No progress for too
@@ -1079,7 +1078,7 @@ other cut to one line with the full text as its tooltip). Who stopped it comes
 from Station's `session.stop-settled` record and the recovery abort's marker,
 not from the reason text. Recovery's restart notice is dropped under a row that
 already says "Station restarted mid-turn"; a partial answer keeps it as its own
-line. Behind the `continue-interrupted-turn` Feature Preview, that notice (or
+line. That notice (or
 the row that took its place) offers **Continue** while the latest row carries
 the same interruption, the transcript has caught up, the conversation can take
 a send, and nothing is running or waiting to send. Continue sends a fixed
@@ -2048,12 +2047,12 @@ toggle instead, it is available with either preview setting.
 ## Inbox shelves and conversation resolution
 
 The `conversation-resolution` Feature Preview groups actionable work under
-Needs attention, Working, Open, Snoozed, Third-party and Settled. An owed
+Needs you, Working, Idle, Snoozed, Third-party and Settled. An owed
 decision takes precedence over Working; running turns and monitoring work stay
-in Working. Unknown cleanup alone leaves a conversation in Open or Settled,
+in Working. Unknown cleanup alone leaves a conversation in Idle or Settled,
 with the cleanup reason visible. An unsent draft is an indicator on its chat row and does not change
-its status. A chat that has never started stays in Open. A completed or failed
-agent turn leaves a standalone conversation Open. Settle and Reopen record the person's explicit decision on
+its status. A chat that has never started stays in Idle. A completed or failed
+agent turn leaves a standalone conversation Idle. Settle and Reopen record the person's explicit decision on
 the host, shared across their owner devices, separately from last-viewed state,
 snoozing, dismissal and deletion. A closed Task is Settled; automatic Task closure
 continues to follow its existing close-on-merge setting. Linked pull requests

@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import { nextTabIndex } from '../../utils/tab-navigation';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { usePaneHeadSlots } from '../../workspace-panes/PaneHeadSlots';
 import { ACPChatPanel } from '../acp-connections/ACPChatPanel';
 import { AgentGlyph, MessageGlyph, PlayGlyph } from '../icons/Glyph';
@@ -21,7 +22,7 @@ function scriptStatus(tab: TerminalTab): { text: string; tone: SemanticTone } {
         }
       : { text: 'Ended', tone: 'neutral' };
   }
-  return { text: 'Running', tone: 'active' };
+  return { text: WORK_STATUS_WORDS.working, tone: 'active' };
 }
 
 /** Said in the terminal once its script has ended. */

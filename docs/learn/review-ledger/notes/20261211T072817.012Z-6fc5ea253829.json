@@ -1,0 +1,7 @@
+{
+  "revision": "78407a7357625b14a457a639ddea3491be81184c",
+
+  "notes": [
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the UI copy routing and ratchet commands against the sentence-case gate change. The guide and commands still apply, and the case changes add no UI scope or test-policy changes.","inputs":["src-ui/AGENTS.md","docs/guides/ui-copy.md","scripts/ui-copy-style.mjs","scripts/ui-css-slop.mjs"]}
+  ]
+}

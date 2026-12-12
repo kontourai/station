@@ -129,7 +129,7 @@ test('the pane lists the ACTIVE chat’s running and finished work', () => {
     'http://station.test',
   );
   expect(
-    screen.getByRole('heading', { name: 'Running · 1 agent' }),
+    screen.getByRole('heading', { name: 'Working · 1 agent' }),
   ).toBeTruthy();
   expect(
     screen.getByRole('heading', { name: 'Finished · 1 agent' }),

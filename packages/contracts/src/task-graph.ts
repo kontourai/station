@@ -1,5 +1,6 @@
 import type { AutomationTaskProjection } from './automation';
 import type { ClientOrigin } from './client-origin.js';
+import type { VerifiedWorkspaceRevision } from './execution-preparation.js';
 import type { HtmlReplyReference } from './html-reply.js';
 import type { EngineId, ProviderSession } from './provider.js';
 import type { TaskPullRequestWatchMode } from './pull-request-watch.js';
@@ -941,6 +942,30 @@ export interface RelationGraphLinkInput {
 export interface TaskGraph {
   task: TaskRecord;
   links: RelationGraphLink[];
+}
+
+export interface TaskRemoteDelegation {
+  attemptId: string;
+  environmentId: string;
+  runnerName?: string;
+  evidence:
+    | { state: 'unknown' }
+    | { state: 'refused' }
+    | {
+        state: 'accepted';
+        taskId: string;
+        turnId: string;
+        workspaceRevision?: VerifiedWorkspaceRevision;
+        result?: {
+          outcome: 'completed' | 'aborted' | 'error' | 'exited' | 'interrupted';
+          text: string;
+        };
+      };
+}
+
+export interface TaskRemoteDelegations {
+  attempts: TaskRemoteDelegation[];
+  more: boolean;
 }
 
 export interface SessionRelations {

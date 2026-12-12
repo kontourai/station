@@ -163,7 +163,7 @@ describe('background task settlement in the shared disclosure', () => {
     });
     const [notice] = storedNotices();
     const card = await renderNotice(notice!);
-    expect(within(card).getByText('Stopped')).toBeTruthy();
+    expect(within(card).getByText('Canceled')).toBeTruthy();
     expect(card.textContent).not.toMatch(/\p{Extended_Pictographic}/u);
     expect(card.textContent?.split('List open issues')).toHaveLength(2);
   });

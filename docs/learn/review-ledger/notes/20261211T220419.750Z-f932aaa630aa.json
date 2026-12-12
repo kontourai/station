@@ -1,0 +1,7 @@
+{
+  "revision": "648cebb65ff684843c136b469ffa497a4b66db5b",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Added one intro sentence linking to the preview lifecycle. The offered-preview table and its four-column contract are unchanged; the docs check still enforces rows for all 106 bound previews and now also lifecycle records.","inputs":["docs/user/settings.md","scripts/__tests__/feature-preview-docs-check.test.ts","scripts/feature-preview-docs-check.mjs"]}
+  ]
+}

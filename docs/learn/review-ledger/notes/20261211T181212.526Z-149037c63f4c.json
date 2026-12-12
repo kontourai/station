@@ -1,0 +1,89 @@
+{
+  "revision": "e2157766d618e323f6aec0c7d95f80fb5b16ad4a",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"The glossary now distinguishes Working, Needs you, Canceled and Cut off. Task board columns, automation states and engine health still use their documented terms.","inputs":["CONTEXT-MAP.md","docs/glossary.md"]},
+
+    {"path":"CONTEXT.md","note":"The glossary now distinguishes Working, Needs you, Canceled and Cut off. Task board columns, automation states and engine health still use their documented terms.","inputs":["CONTEXT.md","docs/glossary.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The Header search name and breadcrumb separator changed. The search binding, breadcrumb destinations and navigation callbacks are unchanged.","inputs":["docs/architecture/abstraction-review.md","docs/guides/keyboard-shortcuts.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The work ladder translates status copy at display time. Filter keys, classification, attention precedence and settlement behavior are unchanged.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx","src-ui/src/components/chat-dock/useInboxPanelController.ts","src-ui/src/components/inbox-row/InboxRowStatus.tsx","src-ui/src/views/home/work-status.ts","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx","src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The affected tests match current copy at their existing journey entry points. Suite membership and fixture behavior are unchanged. The work ladder translates status copy at display time. Filter keys, classification, attention precedence and settlement behavior are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/useInboxPanelController.ts","src-ui/src/components/chat/__tests__/BackgroundTaskNoticeCard.test.tsx","src-ui/src/components/chat/message-bubble/visibleContent.ts","src-ui/src/components/chat/tool-call-labels.ts","src-ui/src/components/inbox-row/InboxRowStatus.tsx","src-ui/src/views/home/work-status.ts","tests/chat-settings-and-task-notices.spec.ts"]},
+
+    {"path":"docs/design/motion.md","note":"The affected tests match current copy at their existing journey entry points. Suite membership and fixture behavior are unchanged.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/design/placement.md","note":"The work ladder translates status copy at display time. Filter keys, classification, attention precedence and settlement behavior are unchanged.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/MobileInboxPanel.tsx","src-ui/src/components/chat-dock/backgroundTaskRows.tsx","src-ui/src/utils/child-work-display.ts","src-ui/src/workspace-panes/AgentsWorkspacePane.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"The Header search name and breadcrumb separator changed. The search binding, breadcrumb destinations and navigation callbacks are unchanged.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/__tests__/ProjectSidebar.test.tsx","src-ui/src/components/header/Header.tsx","src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the changed input: the display label or assertion changed and the documented behavior and ownership are unchanged.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"The work ladder translates status copy at display time. Filter keys, classification, attention precedence and settlement behavior are unchanged.","inputs":["docs/design/station-connection.md","src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"docs/glossary.md","note":"The glossary now distinguishes Working, Needs you, Canceled and Cut off. Task board columns, automation states and engine health still use their documented terms. The work ladder translates status copy at display time. Filter keys, classification, attention precedence and settlement behavior are unchanged.","inputs":["docs/glossary.md","src-ui/src/__tests__/session-state-word-consistency.test.ts","src-ui/src/views/home/work-status.ts","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"The Header search name and breadcrumb separator changed. The search binding, breadcrumb destinations and navigation callbacks are unchanged.","inputs":["docs/guides/connections.md","src-ui/src/components/acp-connections/ACPConnectionSetupStages.tsx","src-ui/src/components/header/Header.tsx","src-ui/src/views/project-settings/ProjectRepositoryAccess.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The affected tests match current copy at their existing journey entry points. Suite membership and fixture behavior are unchanged.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/agents-pane.spec.ts","tests/coding-layout-plan-panel.spec.ts","tests/settings.spec.ts"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"The Header search name and breadcrumb separator changed. The search binding, breadcrumb destinations and navigation callbacks are unchanged.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/search/GlobalFind.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The Header search name and breadcrumb separator changed. The search binding, breadcrumb destinations and navigation callbacks are unchanged.","inputs":["docs/guides/knowledge.md","src-ui/src/__tests__/ProjectSettingsView.test.tsx","src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the changed input: the display label or assertion changed and the documented behavior and ownership are unchanged.","inputs":["docs/guides/plugins.md","src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The work ladder translates status copy at display time. Filter keys, classification, attention precedence and settlement behavior are unchanged.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/MobileInboxPanel.tsx","src-ui/src/components/inbox-row/InboxRowStatus.tsx","src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The work ladder translates status copy at display time. Filter keys, classification, attention precedence and settlement behavior are unchanged.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/components/acp-connections/ACPConnectionSetupStages.tsx","src-ui/src/components/inbox-row/InboxRowStatus.tsx","src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The Header search name and breadcrumb separator changed. The search binding, breadcrumb destinations and navigation callbacks are unchanged.","inputs":["docs/guides/starter-work.md","src-ui/src/__tests__/ProjectTasksSection.test.tsx","src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"The affected tests match current copy at their existing journey entry points. Suite membership and fixture behavior are unchanged.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"The copy gate checks retired captions at work-status owners. Non-work labels keep their own vocabulary.","inputs":["docs/guides/ui-copy.md","scripts/ui-copy-style.mjs"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The Header search name and breadcrumb separator changed. The search binding, breadcrumb destinations and navigation callbacks are unchanged.","inputs":["docs/learn/walkthroughs.md","src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The Header search name and breadcrumb separator changed. The search binding, breadcrumb destinations and navigation callbacks are unchanged.","inputs":["docs/reference/agent-smoke-confidence.md","src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"The status changes are in rendered chips. Scheduler and Task API values and outcomes are unchanged.","inputs":["docs/reference/api.md","src-ui/src/components/scheduler/JobDetail.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"The work ladder translates status copy at display time. Filter keys, classification, attention precedence and settlement behavior are unchanged.","inputs":["docs/reference/contracts.md","src-ui/src/components/inbox-row/InboxRowStatus.tsx","src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The Header search name and breadcrumb separator changed. The search binding, breadcrumb destinations and navigation callbacks are unchanged.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/reference/shared.md","note":"The affected tests match current copy at their existing journey entry points. Suite membership and fixture behavior are unchanged.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The affected tests match current copy at their existing journey entry points. Suite membership and fixture behavior are unchanged.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"The Header search name and breadcrumb separator changed. The search binding, breadcrumb destinations and navigation callbacks are unchanged.","inputs":["docs/reviews/workspace-map-20261015/README.md","src-ui/src/components/header/Header.tsx","src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"The work ladder translates status copy at display time. Filter keys, classification, attention precedence and settlement behavior are unchanged. The status changes are in rendered chips. Scheduler and Task API values and outcomes are unchanged.","inputs":["docs/user/concepts.md","src-ui/src/__tests__/InboxOpenChatStatusConsistency.test.tsx","src-ui/src/views/home/work-status.ts","src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The Header search name and breadcrumb separator changed. The search binding, breadcrumb destinations and navigation callbacks are unchanged. The work ladder translates status copy at display time. Filter keys, classification, attention precedence and settlement behavior are unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/components/TaskPlanProgress.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx","src-ui/src/components/chat-dock/useInboxPanelController.ts","src-ui/src/components/header/Header.tsx","src-ui/src/components/inbox-row/InboxRowStatus.tsx","src-ui/src/utils/child-work-display.ts","src-ui/src/views/home/work-status.ts","src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"The status changes are in rendered chips. Scheduler and Task API values and outcomes are unchanged.","inputs":["docs/user/settings.md","src-ui/src/views/project-page/ProjectRoomCoordinator.tsx","src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"The Header search name and breadcrumb separator changed. The search binding, breadcrumb destinations and navigation callbacks are unchanged.","inputs":["examples/knowledge-library/README.md","src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The work ladder translates status copy at display time. Filter keys, classification, attention precedence and settlement behavior are unchanged. The copy gate checks retired captions at work-status owners. Non-work labels keep their own vocabulary.","inputs":["src-ui/AGENTS.md","docs/guides/ui-copy.md","scripts/ui-copy-style.mjs","src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Checked the Header source change against the capture scenario and its evidence description. The command entry copy and decorative breadcrumb separator changed. The existing capture remains evidence of its stated journey at its recorded revision. The PR links separate captures of the current Header.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Checked the Header source change against the capture scenario and its evidence description. The command entry copy and decorative breadcrumb separator changed. The existing capture remains evidence of its stated journey at its recorded revision. The PR links separate captures of the current Header.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Checked the Header source change against the capture scenario and its evidence description. The command entry copy and decorative breadcrumb separator changed. The existing capture remains evidence of its stated journey at its recorded revision. The PR links separate captures of the current Header.","inputs":["docs/learn/media/connections-models.png","src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Checked the Header source change against the capture scenario and its evidence description. The command entry copy and decorative breadcrumb separator changed. The existing capture remains evidence of its stated journey at its recorded revision. The PR links separate captures of the current Header.","inputs":["docs/learn/media/inspect-request.png","src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Checked the Header source change against the capture scenario and its evidence description. The command entry copy and decorative breadcrumb separator changed. The existing capture remains evidence of its stated journey at its recorded revision. The PR links separate captures of the current Header.","inputs":["docs/learn/media/inspect-request.webm","src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Checked the Header source change against the capture scenario and its evidence description. The command entry copy and decorative breadcrumb separator changed. The existing capture remains evidence of its stated journey at its recorded revision. The PR links separate captures of the current Header.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Checked the Header source change against the capture scenario and its evidence description. The command entry copy and decorative breadcrumb separator changed. The existing capture remains evidence of its stated journey at its recorded revision. The PR links separate captures of the current Header.","inputs":["docs/learn/media/repository-knowledge.png","src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Checked the Header source change against the capture scenario and its evidence description. The command entry copy and decorative breadcrumb separator changed. The existing capture remains evidence of its stated journey at its recorded revision. The PR links separate captures of the current Header.","inputs":["docs/learn/media/repository-knowledge-narrow.png","src-ui/src/components/header/Header.tsx"]}
+  ]
+}

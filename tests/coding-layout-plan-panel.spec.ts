@@ -242,7 +242,7 @@ test.describe('Coding Layout Inspector — a tool configured', () => {
       },
     });
 
-    await expect(planPanel.getByText('Needs approval (1)')).toBeVisible();
+    await expect(planPanel.getByText('Needs you (1)')).toBeVisible();
   });
 });
 

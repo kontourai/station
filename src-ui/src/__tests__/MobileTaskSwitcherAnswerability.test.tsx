@@ -80,8 +80,8 @@ describe('MobileInboxPanel answerability basis', () => {
   // The ladder's own words, unshortened: the picker row says what the dock
   // row says for the same chat (one vocabulary, design round 2026-10).
   test.each([
-    { attention: 'answer' as const, label: 'Needs input' },
-    { attention: 'approval' as const, label: 'Needs approval' },
+    { attention: 'answer' as const, label: 'Needs you' },
+    { attention: 'approval' as const, label: 'Needs you' },
   ])(
     'shows $label only for its recorded attention kind',
     ({ attention, label }) => {
@@ -166,9 +166,9 @@ describe('MobileInboxPanel answerability basis', () => {
     // word, "Running" (never "Active"), and it appears once.
     const row = screen.getByTestId('inbox-row');
     expect(
-      within(row).getByText('Running', { selector: '.inbox-row__word' }),
+      within(row).getByText('Working', { selector: '.inbox-row__word' }),
     ).toBeTruthy();
-    expect(within(row).getAllByText('Running')).toHaveLength(1);
+    expect(within(row).getAllByText('Working')).toHaveLength(1);
     expect(within(row).queryByText('Active')).toBeNull();
     expect(screen.getByRole('button', { name: /^Working/ })).toBeTruthy();
   });

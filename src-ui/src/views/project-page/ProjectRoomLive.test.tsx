@@ -414,7 +414,7 @@ test('the person who asked can Stop a working request, and Retry asks again with
       { ...request, state: 'cancelled', updatedAt: '2026-11-15T12:06:00.000Z' },
     ],
   });
-  expect(await within(list).findByText('Stopped')).toBeTruthy();
+  expect(await within(list).findByText('Canceled')).toBeTruthy();
   fireEvent.click(within(list).getByRole('button', { name: 'Retry Writer' }));
   await waitFor(() => expect(requestIds).toHaveLength(2));
   const asks = agentCalls.filter((call) => call.path.endsWith('/room/agents'));

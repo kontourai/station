@@ -1,0 +1,7 @@
+{
+  "owner": "@briananderson1222",
+  "introducedAt": "2026-10-21",
+  "reviewBy": "2027-01-08",
+  "promotionCriteria": "Record on/off comparisons including turn navigation, partial history, handoffs and explicit patch review. Test the disabled path and require 30 days without a fix before promotion. Remove if unused.",
+  "extensions": []
+}

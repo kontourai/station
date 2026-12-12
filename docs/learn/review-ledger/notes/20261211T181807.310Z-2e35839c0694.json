@@ -1,0 +1,7 @@
+{
+  "revision": "afdd09f0f86cb206546c3317ece6e4721cba47bb",
+
+  "notes": [
+    {"path":"docs/guides/ui-copy.md","note":"Checked the explicitly listed proper terms against the glossary casing row and Project roles, and checked the string-only initials exemption against both CLI fixtures.","inputs":["docs/guides/ui-copy.md","scripts/ui-copy-style.mjs","scripts/ui-css-slop.mjs"]}
+  ]
+}

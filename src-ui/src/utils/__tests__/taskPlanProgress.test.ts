@@ -136,13 +136,13 @@ describe('projectTaskPlanProgress', () => {
     );
     expect(viaAbort).toMatchObject({ done: 1, total: 3, halted: 'stopped' });
     expect(taskPlanProgressLabel(viaAbort!)).toBe(
-      'Agent-reported plan: 1 of 3 steps done, stopped',
+      'Agent-reported plan: 1 of 3 steps done, Canceled',
     );
     for (const state of ['failed', 'canceled'] as const)
       expect(
         projectTaskPlanProgress(sequenced([turnStarted('turn-1'), open]), state)
           ?.halted,
-      ).toBe('stopped');
+      ).toBe(state === 'failed' ? 'failed' : 'stopped');
   });
 
   test('marks open steps waiting while the Session is blocked or waits on input or approval', () => {

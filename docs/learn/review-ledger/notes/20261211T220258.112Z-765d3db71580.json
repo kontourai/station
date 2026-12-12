@@ -1,0 +1,7 @@
+{
+  "revision": "648cebb65ff684843c136b469ffa497a4b66db5b",
+
+  "notes": [
+    {"path":"docs/guides/feature-previews.md","note":"Added the lifecycle section and checked it against scripts/feature-preview-docs-check.mjs: per-id records in config/feature-previews, required fields, 60-day first window from introducedAt or the 2026-12-11 adoption date, at most two reasoned extensions, failure after reviewBy, 14-day and 50-offered warnings, and the read-only --inventory mode. Persisted choices for retired ids are ignored by the registry and not pruned. Checks run: docs:feature-previews:check (pass on the real repo, fail with --today past a reviewBy) and the focused CLI test file (24 passed).","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","scripts/__tests__/feature-preview-docs-check.test.ts","scripts/feature-preview-docs-check.mjs"]}
+  ]
+}

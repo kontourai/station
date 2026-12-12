@@ -486,7 +486,7 @@ test.describe('Agents pane child work (#2459)', () => {
         }
       }, px);
     await expect(
-      page.getByRole('heading', { name: 'Running · 3 agents · 2 tools' }),
+      page.getByRole('heading', { name: 'Working · 3 agents · 2 tools' }),
     ).toBeVisible();
 
     for (const width of [380, 600]) {

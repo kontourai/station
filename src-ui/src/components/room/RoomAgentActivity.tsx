@@ -1,3 +1,4 @@
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { Button } from '../Button';
 import { roomShortTime } from './groupRows';
 import { RoomAvatar } from './RoomAvatar';
@@ -42,7 +43,7 @@ export function RoomAgentActivity({
         ? 'Working on it…'
         : phase === 'failed'
           ? 'Couldn’t finish'
-          : 'Stopped';
+          : WORK_STATUS_WORDS.canceled;
   const when = at && Number.isFinite(Date.parse(at)) ? roomShortTime(at) : '';
   return (
     <div

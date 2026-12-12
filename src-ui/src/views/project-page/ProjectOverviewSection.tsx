@@ -22,6 +22,7 @@ import { toastStore } from '../../contexts/ToastContext';
 import { useOpenPullRequestInRegion } from '../../contexts/useOpenInRegion';
 import { errorText } from '../../utils/errorText';
 import { relativeTimeAgoFromIso } from '../../utils/relativeTime';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { projectOverviewGroups } from './project-overview-model';
 import { useProjectOverviewPreview } from './projectOverviewPreview';
 import { ProjectPullRequestRollup } from './TaskPullRequestRollup';
@@ -230,7 +231,9 @@ function ProjectOverviewGroups({
         className={`project-overview__group project-overview__group--${group.id}`}
       >
         <h3 id={headingId} className="project-overview__heading">
-          {group.label}
+          {group.id === 'waiting_on_you'
+            ? WORK_STATUS_WORDS.needsYou
+            : group.label}
           <Count value={group.total} className="project-overview__count" />
         </h3>
         <ul className="project-overview__rows" aria-labelledby={headingId}>

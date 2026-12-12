@@ -158,7 +158,7 @@ test('global search opens a historical message from the header and restores its 
     await page.goto('/');
     await page
       .getByRole('banner')
-      .getByRole('button', { name: /Search or jump to/ })
+      .getByRole('button', { name: /Search or run a command/ })
       .click();
     const search = page.getByRole('dialog', {
       name: 'Search this Station',

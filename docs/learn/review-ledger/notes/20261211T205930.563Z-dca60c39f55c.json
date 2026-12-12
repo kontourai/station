@@ -1,0 +1,7 @@
+{
+  "revision": "863814b95e674829c1157b1a2c46ee7bbdc16a7b",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"Edited for #5960 gap 4: the parallel-writer policy now also applies to a new conversation an agent Session starts with send_message (executeExecutionTargetMessage supplies placeNewWriter only when the request carries a delegation context and names no conversationId); a Station-derived or attested caller is excluded from the active writers, matching createRequestCallerSessionId for delegated starts; person-started Sessions keep their folder. Added the foreground start source link. Verified with real-orchestration tests (isolate with base-commit worktree and recorded reasons on both sides, person start unchanged, caller excluded, refuse policy), fault-injected at the supplier and the executor and restored.","inputs":["docs/design/isolated-agent-runs.md","src-server/services/execution-target/execution-target-execution.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "d4613ef42f18d3122c22559f5be76bb3a8c626b4",
+
+  "notes": [
+    {"path":"docs/patterns/frontend.md","note":"Reviewed chip and badge label guidance against the glossary and the UI copy casing rule for shell and pane packages.","inputs":["docs/patterns/frontend.md"]}
+  ]
+}

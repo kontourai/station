@@ -146,7 +146,12 @@ describe('feature preview routes', () => {
       catalog.data
         .filter((p: { transitional?: boolean }) => p.transitional)
         .map((p: { id: string }) => p.id),
-    ).toEqual(['guided-engine-setup']);
+    ).toEqual([
+      'guided-engine-setup',
+      'continue-interrupted-turn',
+      'visual-skills',
+      'inbox-task-questions',
+    ]);
     expect(catalog).toMatchObject({
       success: true,
       data: expect.arrayContaining([

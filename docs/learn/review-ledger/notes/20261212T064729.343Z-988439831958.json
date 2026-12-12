@@ -1,0 +1,19 @@
+{
+  "revision": "d09efccfe2f8c110669304d3993172ca795df02c",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Reviewed the busy profile, seed builder and actual worker diagnostics with the focused server tests. Checkpointing the read model counters outside idle and concurrent reads keeps the timed sample free of diagnostics traffic. The seed batches text only. Test assertions check actual session list reads and projection and count reuse. No client or live engine result is implied.","inputs":["docs/guides/testing.md","scripts/__tests__/server-scenario.test.ts","scripts/bench/server-scenario-seed.mjs","scripts/bench/server-scenario.mjs"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the linked guide, operations and contributor routes. The additional server metrics are opt-in, use the same isolated home and budgets, and do not change CI policy, product permissions, or release qualification.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed the linked guide, operations and contributor routes. The additional server metrics are opt-in, use the same isolated home and budgets, and do not change CI policy, product permissions, or release qualification.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed the linked guide, operations and contributor routes. The additional server metrics are opt-in, use the same isolated home and budgets, and do not change CI policy, product permissions, or release qualification.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed the linked guide, operations and contributor routes. The additional server metrics are opt-in, use the same isolated home and budgets, and do not change CI policy, product permissions, or release qualification.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the linked guide, operations and contributor routes. The additional server metrics are opt-in, use the same isolated home and budgets, and do not change CI policy, product permissions, or release qualification.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed the linked guide, operations and contributor routes. The additional server metrics are opt-in, use the same isolated home and budgets, and do not change CI policy, product permissions, or release qualification.","inputs":["docs/guides/testing.md"]}
+  ]
+}

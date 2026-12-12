@@ -11,7 +11,7 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import type { DockMode } from '../types';
 import { isShallowEqual } from '../utils/isShallowEqual';
 import type { OpenFilePreviewIntent } from '../workspace-panes/openFilePreviewIntent';
-import type { NavigationState } from './navigation-store';
+import type { ActiveChatHistory, NavigationState } from './navigation-store';
 import { navigationStore, parseNavigationTarget } from './navigation-store';
 
 export { navigationStore } from './navigation-store';
@@ -42,7 +42,7 @@ export type NavigationActions = {
     },
   ) => void;
   setConversation: (id: string | null) => void;
-  setActiveChat: (id: string | null) => void;
+  setActiveChat: (id: string | null, intent?: ActiveChatHistory) => void;
   setDockState: (open: boolean, maximized?: boolean) => void;
   collapseMaximizedDock: () => void;
   setDockMode: (mode: DockMode) => void;
@@ -117,9 +117,12 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
     navigationStore.setConversation(id);
   }, []);
 
-  const setActiveChat = useCallback((id: string | null) => {
-    navigationStore.setActiveChat(id);
-  }, []);
+  const setActiveChat = useCallback(
+    (id: string | null, intent?: ActiveChatHistory) => {
+      navigationStore.setActiveChat(id, intent);
+    },
+    [],
+  );
 
   const setDockState = useCallback((open: boolean, maximized?: boolean) => {
     navigationStore.setDockState(open, maximized);

@@ -276,7 +276,7 @@ describe('StreamingMessage', () => {
     );
 
     expect(screen.getByRole('status').textContent).toContain(
-      'Running run tests',
+      'Working · run tests',
     );
   });
 
@@ -308,7 +308,7 @@ describe('StreamingMessage', () => {
       />,
     );
 
-    expect(document.body.textContent).not.toContain('Running run tests');
+    expect(document.body.textContent).not.toContain('Working · run tests');
   });
 
   test('renders ui blocks emitted from tool output parts', () => {

@@ -96,7 +96,7 @@ describe('ChatDockInboxPanel', () => {
     vi.restoreAllMocks();
   });
 
-  it('opens a Task’s Plan from its question count only with the preview enabled', () => {
+  it('opens a Task’s Plan from its question count', () => {
     const navigate = vi
       .spyOn(navigationStore, 'navigate')
       .mockImplementation(() => {});
@@ -105,14 +105,10 @@ describe('ChatDockInboxPanel', () => {
       kind: 'task',
       kindLabel: 'Task · Needs input',
     };
-    const { props, rerender } = renderPanel({
+    renderPanel({
       items: [task],
       workFacts: new Map([[task.id, { taskOpenQuestionCount: 2 }]]),
     });
-    expect(
-      screen.queryByRole('button', { name: '2 open questions' }),
-    ).toBeNull();
-    rerender(<ChatDockInboxPanel {...props} taskQuestionsEnabled />);
     fireEvent.click(screen.getByRole('button', { name: '2 open questions' }));
     expect(navigate).toHaveBeenCalledWith(
       '/tasks/question-task',
@@ -140,7 +136,7 @@ describe('ChatDockInboxPanel', () => {
     // Empty live groups (Idle here) are omitted; the historic groups keep
     // their always-present headers.
     expect(labels).toEqual([
-      'Needs attention',
+      'Needs you',
       'Working',
       'Just finished',
       'Earlier · 1',
@@ -148,13 +144,17 @@ describe('ChatDockInboxPanel', () => {
     // The Running row's chip says the lane's word, never "Active".
     expect(
       within(screen.getByRole('region', { name: 'Working' })).getByText(
-        'Running',
+        'Working',
         { selector: '.inbox-row__word' },
       ),
     ).not.toBeNull();
     expect(screen.queryByText('Active')).toBeNull();
-    expect(screen.getByText('Waiting on you')).not.toBeNull();
-    expect(screen.getByText('Done')).not.toBeNull();
+    expect(
+      screen.getByText('Needs you', { selector: '.inbox-row__word' }),
+    ).not.toBeNull();
+    expect(
+      screen.getByText('Idle', { selector: '.inbox-row__word' }),
+    ).not.toBeNull();
   });
 
   it('files an idle Ready session under Idle — not Running, and never an "Active now" group', () => {
@@ -168,7 +168,7 @@ describe('ChatDockInboxPanel', () => {
     });
 
     const rowName = /^ready title.*ready project/;
-    const idle = screen.getByRole('region', { name: 'Open' });
+    const idle = screen.getByRole('region', { name: 'Idle' });
     const row = within(idle).getByRole('button', { name: rowName });
     expect(within(row).getAllByText('30m ago', { exact: true })).toHaveLength(
       1,
@@ -182,7 +182,7 @@ describe('ChatDockInboxPanel', () => {
       }),
     ).not.toBeNull();
     expect(
-      within(screen.getByRole('region', { name: 'Needs attention' })).getByRole(
+      within(screen.getByRole('region', { name: 'Needs you' })).getByRole(
         'button',
         { name: /^attention title.*attention project/ },
       ),
@@ -195,9 +195,9 @@ describe('ChatDockInboxPanel', () => {
       ),
     ).map((node) => node.textContent?.replace(/^[+−]/, ''));
     expect(labels).toEqual([
-      'Needs attention',
+      'Needs you',
       'Working',
-      'Open',
+      'Idle',
       'Just finished',
       'Earlier · 1',
     ]);
@@ -249,7 +249,7 @@ describe('ChatDockInboxPanel', () => {
       ).toBe(document.activeElement);
       settleHold();
       expect(screen.queryByRole('region', { name: 'Working' })).toBeNull();
-      const idle = screen.getByRole('region', { name: 'Open' });
+      const idle = screen.getByRole('region', { name: 'Idle' });
       expect(document.activeElement).toBe(
         within(idle).getByRole('button', { name: rowName }),
       );
@@ -280,7 +280,7 @@ describe('ChatDockInboxPanel', () => {
         />,
       );
       settleHold();
-      expect(screen.getByRole('region', { name: 'Open' })).toBeTruthy();
+      expect(screen.getByRole('region', { name: 'Idle' })).toBeTruthy();
       expect(document.activeElement).toBe(document.body);
     });
 
@@ -312,7 +312,7 @@ describe('ChatDockInboxPanel', () => {
       );
       settleHold();
       expect(document.activeElement).toBe(
-        within(screen.getByRole('region', { name: 'Open' })).getByRole(
+        within(screen.getByRole('region', { name: 'Idle' })).getByRole(
           'button',
           { name: rowName },
         ),
@@ -414,15 +414,15 @@ describe('ChatDockInboxPanel', () => {
       ),
     ).map((node) => node.textContent?.replace(/^[+−]/, ''));
     expect(labels).toEqual([
-      'Needs attention',
+      'Needs you',
       'Working',
-      'Open',
+      'Idle',
       'Just finished',
       'Earlier · 1',
     ]);
 
     const rowName = /^never-prompted title.*never-prompted project/;
-    for (const live of ['Needs attention', 'Working']) {
+    for (const live of ['Needs you', 'Working']) {
       expect(
         within(screen.getByRole('region', { name: live })).queryByRole(
           'button',
@@ -430,7 +430,7 @@ describe('ChatDockInboxPanel', () => {
         ),
       ).toBeNull();
     }
-    const drafts = screen.getByRole('region', { name: 'Open' });
+    const drafts = screen.getByRole('region', { name: 'Idle' });
     expect(within(drafts).getByText('Draft')).not.toBeNull();
 
     fireEvent.click(within(drafts).getByRole('button', { name: rowName }));
@@ -956,7 +956,7 @@ describe('ChatDockInboxPanel', () => {
     fireEvent.click(up);
     const expectWorkingFirst = () => {
       const working = screen.getByRole('region', { name: 'Working' });
-      const attention = screen.getByRole('region', { name: 'Needs attention' });
+      const attention = screen.getByRole('region', { name: 'Needs you' });
       expect(
         working.compareDocumentPosition(attention) &
           Node.DOCUMENT_POSITION_FOLLOWING,
@@ -974,7 +974,7 @@ describe('ChatDockInboxPanel', () => {
     expectWorkingFirst();
     fireEvent.click(screen.getByRole('button', { name: 'Working' }));
     const collapsed = screen.getByRole('region', { name: /^Working/ });
-    const attention = screen.getByRole('region', { name: 'Needs attention' });
+    const attention = screen.getByRole('region', { name: 'Needs you' });
     expect(
       attention.compareDocumentPosition(collapsed) &
         Node.DOCUMENT_POSITION_FOLLOWING,

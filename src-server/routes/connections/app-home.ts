@@ -975,6 +975,12 @@ export function createAppHomeRoutes(deps?: {
         observations: [],
       }));
       if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
+      if (data.status === 'ok' && c.req.query('fields') !== 'window-scope') {
+        const windows = data.windows.map(
+          ({ scope: _scope, ...window }) => window,
+        );
+        return c.json({ success: true, data: { ...data, windows, history } });
+      }
       return c.json({ success: true, data: { ...data, history } });
     } catch {
       return c.json(

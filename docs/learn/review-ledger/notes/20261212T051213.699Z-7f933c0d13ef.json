@@ -1,0 +1,27 @@
+{
+  "revision": "99e0f32a1db53313b7676088039c012659c60906",
+
+  "notes": [
+    {"path":"docs/design/answer-share-permalinks.md","note":"Confirmed the entry point has returned to the exact upstream composition. The shell boot module stays lazy and the existing loading fallback, provider order, auth routes, offline routing and platform composition match main.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Confirmed the entry point has returned to the exact upstream composition. The shell boot module stays lazy and the existing loading fallback, provider order, auth routes, offline routing and platform composition match main.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Confirmed the entry point has returned to the exact upstream composition. The shell boot module stays lazy and the existing loading fallback, provider order, auth routes, offline routing and platform composition match main.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Confirmed the entry point has returned to the exact upstream composition. The shell boot module stays lazy and the existing loading fallback, provider order, auth routes, offline routing and platform composition match main.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Confirmed the entry point has returned to the exact upstream composition. The shell boot module stays lazy and the existing loading fallback, provider order, auth routes, offline routing and platform composition match main.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Confirmed the entry point has returned to the exact upstream composition. The shell boot module stays lazy and the existing loading fallback, provider order, auth routes, offline routing and platform composition match main.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Confirmed the entry point has returned to the exact upstream composition. The shell boot module stays lazy and the existing loading fallback, provider order, auth routes, offline routing and platform composition match main.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Confirmed the entry point has returned to the exact upstream composition. The shell boot module stays lazy and the existing loading fallback, provider order, auth routes, offline routing and platform composition match main.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Confirmed the entry point has returned to the exact upstream composition. The shell boot module stays lazy and the existing loading fallback, provider order, auth routes, offline routing and platform composition match main.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Confirmed the authority provider matches main. Access and native data loading still use their existing switch screen calls and the same observation, authority isolation and cache behavior.","inputs":["src-ui/src/contexts/AuthorityQueryContext.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Confirmed the authority provider matches main. Access and native data loading still use their existing switch screen calls and the same observation, authority isolation and cache behavior.","inputs":["src-ui/src/contexts/AuthorityQueryContext.tsx"]}
+  ]
+}

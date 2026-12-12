@@ -505,10 +505,9 @@
    swept with it. Leaving it would repeat station#1246 exactly — that defect
    shipped because station#1168's search was scoped to the `--error-` prefix
    and stopped one rule short of its own mirror. */
-.workflow-plan-panel__runtime-state--complete
-  .workflow-plan-panel__runtime-dot {
-  background: var(--success-text);
-  color: var(--success-text);
+.workflow-plan-panel__runtime-state--idle .workflow-plan-panel__runtime-dot {
+  background: var(--k-text-muted);
+  color: var(--k-text-muted);
 }
 
 .workflow-plan-panel__header {

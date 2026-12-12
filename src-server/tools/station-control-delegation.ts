@@ -25,11 +25,18 @@ import {
   type ExecutionConfinementRecord,
   STATION_CONFINEMENT_RECORD_METADATA_KEY,
 } from '@kontourai/station-contracts/execution-confinement';
+import {
+  EXECUTION_PREPARATION_PROTOCOL,
+  isFullGitCommit,
+  parseVerifiedWorkspaceRevision,
+  verifiedWorkspaceRevisionFromReceipt,
+} from '@kontourai/station-contracts/execution-preparation';
 import type {
   EnvironmentRef,
   ExecutionModelRequest,
   ExecutionResolutionReceipt,
   ExecutionTarget,
+  ResolvedWorkspaceTarget,
   WorkspaceTarget,
 } from '@kontourai/station-contracts/execution-target';
 import { environmentId } from '@kontourai/station-contracts/execution-target';
@@ -223,6 +230,7 @@ import {
   fetchRemoteStation,
   isRemoteStationTarget,
   type RemoteStationForwarder,
+  RemoteStationPeerRequiredError,
   RemoteStationTimeoutError,
 } from '../services/remote-stations/remote-station-forwarder.js';
 import {
@@ -1214,6 +1222,81 @@ const DELEGATED_SUPERVISION_LIMIT_MAX_MS = 24 * 60 * 60_000;
  */
 const PARALLEL_WRITER_ISOLATED_REASON =
   'Own worktree: another agent is writing in this folder. Its uncommitted changes there are not in this worktree.';
+
+/** A new Session that may edit its folder; plan-mode starts only read. */
+function startsAsWorkspaceWriter(
+  provider: EngineId,
+  modelOptions: Record<string, unknown> | undefined,
+): boolean {
+  return !(
+    (provider === 'opencode' && modelOptions?.mode === 'plan') ||
+    (provider === 'claude' && modelOptions?.permissionMode === 'plan')
+  );
+}
+
+/**
+ * The Project's parallel-writer policy for one new writer in a shared folder
+ * (`docs/design/isolated-agent-runs.md#parallel-station-writers`). Returns
+ * the decision, if another writer is active there, and who those writers
+ * are; a `refuse` policy records why on them and throws. `excluded` names
+ * the starting Session and the Session that asked for it, which never count
+ * as the other writer. `reserved` is a retried create's earlier decision.
+ */
+async function decideParallelWriterPlacement(
+  orchestrationService: OrchestrationService,
+  sharedProject: { projectSlug: string; cwd: string },
+  excluded: ReadonlySet<string>,
+  reserved: ParallelWriterDecision | undefined,
+): Promise<{
+  decision: ParallelWriterDecision | undefined;
+  activeWriters: string[];
+}> {
+  if (!orchestrationService.findActiveWorkspaceWriters)
+    return { decision: reserved, activeWriters: [] };
+  const policy = await orchestrationService.projectParallelWriterPolicy(
+    sharedProject.projectSlug,
+  );
+  const activeWriters = orchestrationService.findActiveWorkspaceWriters(
+    sharedProject.cwd,
+    excluded,
+  );
+  if (activeWriters.length === 0) return { decision: reserved, activeWriters };
+  if (policy === 'refuse') {
+    const reason =
+      'Project folder busy: another agent is writing in this folder and the Project policy refuses another writer.';
+    for (const id of activeWriters)
+      orchestrationService.recordParallelWriterDecision(id, {
+        policy,
+        reason,
+      });
+    throw Object.assign(new Error(reason), {
+      code: PARALLEL_WRITER_REFUSED_CODE,
+    });
+  }
+  return {
+    decision: reserved ?? {
+      policy,
+      reason:
+        policy === 'isolate'
+          ? PARALLEL_WRITER_ISOLATED_REASON
+          : 'Shared folder warning: another agent is writing in this folder',
+    },
+    activeWriters,
+  };
+}
+
+/** What each writer already in a busy folder records about a new one. */
+function existingWriterDecision(
+  decision: ParallelWriterDecision,
+): ParallelWriterDecision {
+  return {
+    ...decision,
+    reason:
+      decision.policy === 'isolate'
+        ? 'This folder was busy, so the new Session started in its own worktree.'
+        : decision.reason,
+  };
+}
 
 function optionalPositiveBoundedMs(value: unknown): number | undefined {
   return typeof value === 'number' &&
@@ -2740,7 +2823,12 @@ async function currentHandshake(): Promise<StationHandshake> {
  *   credentials for another Station.
  */
 async function resolveTarget(
-  input: Pick<DelegationEnvironmentSelection, 'environmentId' | 'projectPath'>,
+  input: Pick<
+    DelegationEnvironmentSelection,
+    'environmentId' | 'projectPath'
+  > & {
+    peerOnly?: boolean;
+  },
   remote?: RemoteStationForwarder,
   orchestrationService?: OrchestrationService,
 ): Promise<DelegationTarget> {
@@ -2766,7 +2854,11 @@ async function resolveTarget(
     }
     return { ...here, relayEnvironmentId: input.environmentId };
   }
-  const target = await remote.resolve(input.environmentId, input.projectPath);
+  const target = input.peerOnly
+    ? await remote.resolve(input.environmentId, input.projectPath, {
+        peerOnly: true,
+      })
+    : await remote.resolve(input.environmentId, input.projectPath);
   if (!isRemoteStationTarget(target))
     throw new Error('A remote Station target must come from its forwarder');
   return {
@@ -5162,7 +5254,15 @@ export async function inspectRemoteDelegationAttempt(
       reply.turnId.trim().length > 0 &&
       reply.turnId.length <= 512
     ) {
-      return { kind: 'accepted', taskId: reply.taskId, turnId: reply.turnId };
+      const workspaceRevision = parseVerifiedWorkspaceRevision(
+        reply.workspaceRevision,
+      );
+      return {
+        kind: 'accepted',
+        taskId: reply.taskId,
+        turnId: reply.turnId,
+        ...(workspaceRevision ? { workspaceRevision } : {}),
+      };
     }
   } catch {
     // An unavailable read supplies no evidence of whether the POST took effect.
@@ -6137,6 +6237,7 @@ export async function delegateTask(
   // facts only (never body/userId/metadata) — see isInboundDelegationPeer.
   const inboundPeer =
     portableIntent === true && isInboundDelegationPeer(input.inboundDeviceKind);
+  const managedPreparation = input.peerAttemptRecovery && preparedWorkspace;
   // The ONE environment resolution for this dispatch: the route never
   // resolves, so there is no second resolution to race these endpoints.
   const selectedTarget = await resolveTarget(
@@ -6145,10 +6246,18 @@ export async function delegateTask(
         input.target.environment.kind === 'saved'
           ? input.target.environment.id
           : undefined,
+      ...(managedPreparation ? { peerOnly: true } : {}),
     },
     remote,
     orchestrationService,
-  );
+  ).catch((error: unknown) => {
+    if (managedPreparation && error instanceof RemoteStationPeerRequiredError)
+      throw new ReceiverExecutionRefusal(
+        'execution_preparation_attempt_required',
+        RECEIVER_EXECUTION_REFUSAL_COPY.execution_preparation_attempt_required,
+      );
+    throw error;
+  });
   if (
     group &&
     (portableIntent ||
@@ -6191,8 +6300,14 @@ export async function delegateTask(
       );
     }
   }
-  if (input.peerAttemptRecovery && selectedTarget.kind !== 'peer')
+  if (input.peerAttemptRecovery && selectedTarget.kind !== 'peer') {
+    if (managedPreparation)
+      throw new ReceiverExecutionRefusal(
+        'execution_preparation_attempt_required',
+        RECEIVER_EXECUTION_REFUSAL_COPY.execution_preparation_attempt_required,
+      );
     throw new CreateRequestConflictError();
+  }
   // #484 phase A: a portable intent aimed at a PEER is gated on the peer's
   // own advertised capability (its public handshake). An older receiver
   // would refuse the unknown workspace variant at its schema anyway; the
@@ -6276,7 +6391,15 @@ export async function delegateTask(
       ? peerGrantBinding(selectedTarget)
       : undefined;
     if (input.peerAttemptRecovery) {
-      const current = await remote?.resolve(selectedTarget.environmentId);
+      const current = await (managedPreparation
+        ? remote?.resolve(selectedTarget.environmentId, undefined, {
+            peerOnly: true,
+          })
+        : remote?.resolve(selectedTarget.environmentId)
+      )?.catch((error: unknown) => {
+        if (error instanceof RemoteStationPeerRequiredError) return;
+        throw error;
+      });
       if (
         !grantBinding ||
         !current ||
@@ -6312,6 +6435,7 @@ export async function delegateTask(
     // path.
     let attemptId = input.delegationAttemptId;
     if (input.peerAttemptRecovery && grantBinding) {
+      const preparation = preparedWorkspace?.preparation;
       attemptId = input.peerAttemptRecovery.reserve({
         environmentId: selectedTarget.environmentId,
         grantBinding,
@@ -6323,6 +6447,22 @@ export async function delegateTask(
           },
           input.delegation,
         ),
+        ...(preparedWorkspace &&
+        preparation?.protocol === EXECUTION_PREPARATION_PROTOCOL &&
+        preparation.mode === 'existing-realization' &&
+        preparation.guarantees.length > 0 &&
+        preparation.guarantees.every(
+          (value) => value === 'version-matched-when-checked',
+        ) &&
+        preparation.version.scheme === 'git-commit' &&
+        isFullGitCommit(preparation.version.value)
+          ? {
+              preparation: {
+                resourceId: preparedWorkspace.resourceId,
+                version: preparation.version,
+              },
+            }
+          : {}),
       });
     }
     const remoteHandle = portableIntent
@@ -6372,7 +6512,11 @@ export async function delegateTask(
       TASK_SESSION_ID_PATTERN.test(handle.taskId) &&
       handle.turnId
     )
-      input.peerAttemptRecovery.confirm(handle.taskId, handle.turnId);
+      input.peerAttemptRecovery.confirm(
+        handle.taskId,
+        handle.turnId,
+        verifiedWorkspaceRevisionFromReceipt(handle.resolution?.preparation),
+      );
     if (selectedTarget.kind === 'peer' && orchestrationService) {
       orchestrationService.recordPeerDelegationActivityDispatch({
         taskId: handle.taskId,
@@ -6702,11 +6846,9 @@ export async function delegateTask(
       : undefined;
     let discardUnstartedWorktree: (() => Promise<void>) | undefined;
     let releaseWorktreeStart: (() => void) | undefined;
-    const startsAsWriter = !(
-      (resolved.provider === 'opencode' &&
-        resolved.modelOptions?.mode === 'plan') ||
-      (resolved.provider === 'claude' &&
-        resolved.modelOptions?.permissionMode === 'plan')
+    const startsAsWriter = startsAsWorkspaceWriter(
+      resolved.provider,
+      resolved.modelOptions,
     );
     const sharedProject =
       resolved.workspace?.kind === 'project' &&
@@ -6862,40 +7004,15 @@ export async function delegateTask(
           ? reservedParallelWriterIsolation()
           : undefined;
       let activeWriters: string[] = [];
-      if (
-        !session &&
-        startsAsWriter &&
-        sharedProject &&
-        orchestrationService.findActiveWorkspaceWriters
-      ) {
-        const policy = await orchestrationService.projectParallelWriterPolicy(
-          sharedProject.projectSlug,
-        );
-        activeWriters = orchestrationService.findActiveWorkspaceWriters(
-          sharedProject.cwd,
+      if (!session && startsAsWriter && sharedProject) {
+        const placement = await decideParallelWriterPlacement(
+          orchestrationService,
+          sharedProject,
           new Set([sessionId, input.createRequestCallerSessionId ?? '']),
+          parallelWriterDecision,
         );
-        if (activeWriters.length > 0) {
-          if (policy === 'refuse') {
-            const reason =
-              'Project folder busy: another agent is writing in this folder and the Project policy refuses another writer.';
-            for (const id of activeWriters)
-              orchestrationService.recordParallelWriterDecision(id, {
-                policy,
-                reason,
-              });
-            throw Object.assign(new Error(reason), {
-              code: PARALLEL_WRITER_REFUSED_CODE,
-            });
-          }
-          parallelWriterDecision ??= {
-            policy,
-            reason:
-              policy === 'isolate'
-                ? PARALLEL_WRITER_ISOLATED_REASON
-                : 'Shared folder warning: another agent is writing in this folder',
-          };
-        }
+        parallelWriterDecision = placement.decision;
+        activeWriters = placement.activeWriters;
         if (parallelWriterDecision?.policy === 'isolate') {
           if (attachments)
             throw Object.assign(
@@ -7354,17 +7471,10 @@ export async function delegateTask(
             sessionId,
             parallelWriterDecision,
           );
-          const existingWriterDecision = {
-            ...parallelWriterDecision,
-            reason:
-              parallelWriterDecision.policy === 'isolate'
-                ? 'This folder was busy, so the new Session started in its own worktree.'
-                : parallelWriterDecision.reason,
-          };
           for (const id of activeWriters)
             orchestrationService.recordParallelWriterDecision(
               id,
-              existingWriterDecision,
+              existingWriterDecision(parallelWriterDecision),
             );
         }
         // #485: the reserved session start is durably accepted (the existing
@@ -7844,7 +7954,56 @@ export async function executeExecutionTargetMessage(
       'The selected Station could not execute the Agent message',
     );
   }
+  // #5960: an agent Session starting a new conversation is a new writer in
+  // the Project folder, as its delegated child would be. A person's own new
+  // chat keeps the folder they chose. Any delegation context marks an agent
+  // start (a claimed one only ever adds isolation); only a context Station
+  // derived or attested may name the caller, whose own writing never counts.
+  const agentStartedNewConversation =
+    input.delegation !== undefined && !input.conversationId;
+  const verifiedCallerSessionId =
+    input.delegationProvenance === 'caller-derived' ||
+    input.delegationProvenance === 'runtime-attested'
+      ? input.delegation?.parentSessionId
+      : undefined;
+  let busyFolderWriters: string[] = [];
   const resolverDependencies = {
+    ...(agentStartedNewConversation
+      ? {
+          placeNewWriter: async (
+            workspace: Extract<ResolvedWorkspaceTarget, { kind: 'project' }>,
+            sessionId: string,
+            writer: {
+              provider: EngineId;
+              modelOptions: Record<string, unknown> | undefined;
+            },
+          ) => {
+            if (!startsAsWorkspaceWriter(writer.provider, writer.modelOptions))
+              return { workspace };
+            const placement = await decideParallelWriterPlacement(
+              orchestrationService,
+              workspace,
+              new Set([sessionId, verifiedCallerSessionId ?? '']),
+              reservedParallelWriterIsolation(),
+            );
+            busyFolderWriters = placement.activeWriters;
+            const decision = placement.decision;
+            if (!decision) return { workspace };
+            if (decision.policy !== 'isolate') return { workspace, decision };
+            await reserveParallelWriterIsolation(decision);
+            return {
+              workspace: {
+                ...workspace,
+                workspaceIsolation: {
+                  ...workspace.workspaceIsolation,
+                  mode: 'worktree' as const,
+                },
+              },
+              decision,
+            };
+          },
+        }
+      : {}),
     readInitialConversationContext: async (
       access: EnvironmentAccess,
       initial: {
@@ -8417,6 +8576,9 @@ export async function executeExecutionTargetMessage(
             ? { personChatStart: true as const }
             : {}),
           pendingStartClientTurnId: startContext?.pendingStartClientTurnId,
+          ...(startContext?.parallelWriterDecision
+            ? { parallelWriterDecision: startContext.parallelWriterDecision }
+            : {}),
           ...(startInput.expectedCredential
             ? { expectedCredential: startInput.expectedCredential }
             : {}),
@@ -8444,6 +8606,20 @@ export async function executeExecutionTargetMessage(
         },
       );
       await recordCreateRequestStartResult(startInput.threadId, started.status);
+      if (
+        started.status === 'accepted' &&
+        startContext?.parallelWriterDecision
+      ) {
+        orchestrationService.recordParallelWriterDecision(
+          started.session.threadId,
+          startContext.parallelWriterDecision,
+        );
+        for (const id of busyFolderWriters)
+          orchestrationService.recordParallelWriterDecision(
+            id,
+            existingWriterDecision(startContext.parallelWriterDecision),
+          );
+      }
       if (started.status === 'indeterminate') {
         if (!started.session)
           throw new SessionStartIndeterminateError(started, started.message);

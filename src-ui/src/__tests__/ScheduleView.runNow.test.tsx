@@ -165,10 +165,10 @@ const timedOut = () => new StationHttpError(504, 'Gateway Timeout') as Error;
 
 const row = () => screen.getByTestId('job-row-digest');
 
-test('the list describes a running automation as Working', () => {
+test('the list describes a running automation as Running', () => {
   store.running = true;
   render(<ScheduleView />);
-  expect(within(row()).getByText('Working')).toBeTruthy();
+  expect(within(row()).getByText('Running')).toBeTruthy();
 });
 function menuRunNow(): HTMLButtonElement {
   fireEvent.click(screen.getByRole('button', { name: /^Actions for / }));

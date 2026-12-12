@@ -133,7 +133,7 @@ describe('ActionOperationsSection', () => {
       {
         ...base,
         id: 'd',
-        title: 'Cancelled action',
+        title: 'Canceled action',
         status: 'cancelled',
         completedAt: base.updatedAt,
       },
@@ -176,8 +176,8 @@ describe('ActionOperationsSection', () => {
       within(attention).getByText('Failed action').closest('li')?.textContent,
     ).not.toContain('1/2 steps');
     expect(
-      within(recent).getByText('Cancelled action').closest('li')?.textContent,
-    ).toContain('Cancelled ·');
+      within(recent).getByText('Canceled action').closest('li')?.textContent,
+    ).toContain('Canceled ·');
     expect(screen.getAllByText('Settled action')).toHaveLength(1);
   });
 

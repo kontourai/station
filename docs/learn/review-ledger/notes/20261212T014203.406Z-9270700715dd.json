@@ -1,0 +1,7 @@
+{
+  "revision": "6abeec190f843931b034f6a49b65dc1b8a63b815",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the updated Connections guide against the local-device and saved-Station distinctions here. The recovery controls act on the existing device-local saved Stations, and the links still lead to the connection procedures.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

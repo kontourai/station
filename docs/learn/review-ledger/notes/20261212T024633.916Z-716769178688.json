@@ -1,0 +1,15 @@
+{
+  "revision": "0976193adc587f7d8a79e4c0f29fe873320ffce5",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the final shared dialog panel. The closed panel remains mounted and inert, while the open panel receives its existing role, accessibility attributes, and focus handling. The UI typecheck and 150 focused dialog tests passed.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the final shared dialog panel. The closed panel remains mounted and inert, while the open panel receives its existing role, accessibility attributes, and focus handling. The UI typecheck and 150 focused dialog tests passed.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the final shared dialog panel. The closed panel remains mounted and inert, while the open panel receives its existing role, accessibility attributes, and focus handling. The UI typecheck and 150 focused dialog tests passed.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the final shared dialog panel. The closed panel remains mounted and inert, while the open panel receives its existing role, accessibility attributes, and focus handling. The UI typecheck and 150 focused dialog tests passed.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the final shared dialog panel. The closed panel remains mounted and inert, while the open panel receives its existing role, accessibility attributes, and focus handling. The UI typecheck and 150 focused dialog tests passed.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]}
+  ]
+}

@@ -454,7 +454,7 @@ describe('station#3300 — settled turn stays settled on resume', () => {
 
     expect(
       screen.getByTestId('streaming-message').getAttribute('data-status-label'),
-    ).toBe('Waiting for approval');
+    ).toBe('Needs you');
   });
 
   test('station#2235: awaiting-approval with NO pending grant waits on the user, not on an approval', () => {
@@ -471,7 +471,7 @@ describe('station#3300 — settled turn stays settled on resume', () => {
     const label = screen
       .getByTestId('streaming-message')
       .getAttribute('data-status-label');
-    expect(label).toBe('Waiting on you');
+    expect(label).toBe('Needs you');
     expect(label).not.toContain('approval');
   });
 

@@ -1,0 +1,11 @@
+{
+  "revision": "1756103ae55170be8a2075f59b6d40b04c8ba138",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The new Details cases exercise the real ChatDock entry point and its account allowance read. The existing cold hydration, route ownership, and shell composition cases are preserved. The tests supply scoped HTTP quota fixtures and do not establish provider coverage.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The new Details cases exercise the real ChatDock entry point and its account allowance read. The existing cold hydration, route ownership, and shell composition cases are preserved. The tests supply scoped HTTP quota fixtures and do not establish provider coverage.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"The new Details cases exercise the real ChatDock entry point and its account allowance read. The existing cold hydration, route ownership, and shell composition cases are preserved. The tests supply scoped HTTP quota fixtures and do not establish provider coverage.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]}
+  ]
+}

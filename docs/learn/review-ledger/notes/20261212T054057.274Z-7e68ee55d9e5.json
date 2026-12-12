@@ -1,0 +1,9 @@
+{
+  "revision": "0dc58af24884e19a15c8c52ab04b39d0b45272b7",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the search and Enabled only guide against the Settings overview gate, visible product name, description, combined filters and reset action. The list and write contract still come from Station. The default view and builds without this preview retain the ordinary catalog.","inputs":["docs/user/settings.md","src-ui/src/views/settings/FeaturePreviewsSection.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the offered list, filtered rows, local controls, retained refresh and save feedback against the Settings guide, preview lifecycle, efficiency instructions and UX campaign. Existing activation paths, switches and authority are unchanged.","inputs":["src-ui/src/views/settings/FeaturePreviewsSection.tsx"]}
+  ]
+}

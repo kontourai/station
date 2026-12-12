@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 
 import { ENGINE_CAPABILITY_MATRICES } from '@kontourai/station-contracts/engine-capability-matrix';
-import { fireEvent, render, screen } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { ApprovalModeChip } from '../components/badges/ApprovalModeChip';
 import { ComposerRunSetupClose } from '../components/ComposerChoiceSummary';
@@ -443,7 +449,7 @@ describe('ApprovalModeChip', () => {
     expect(option(/^Ask first/).getAttribute('aria-checked')).toBe('true');
   });
 
-  test('dismissing the sheet mid-escalation leaves the mode untouched', async () => {
+  test('Escape cancels the full-access dialog and returns focus to the mode chip', async () => {
     const onChange = vi.fn();
     render(
       <ApprovalModeChip
@@ -453,14 +459,21 @@ describe('ApprovalModeChip', () => {
       />,
     );
 
+    const opener = trigger();
+    opener.focus();
     await openSheet();
     fireEvent.click(option(/^Full access/));
-    fireEvent.keyDown(document, { key: 'Escape' });
+    const confirmation = screen.getByRole('alertdialog', {
+      name: 'Turn on full access?',
+      description: /Skips routine approval prompts/,
+    });
+    const cancel = within(confirmation).getByRole('button', { name: 'Cancel' });
+    cancel.focus();
+    fireEvent.keyDown(cancel, { key: 'Escape' });
 
     expect(onChange).not.toHaveBeenCalled();
-    expect(
-      screen.getByRole('button', { name: /^Approval mode: Ask first/ }),
-    ).toBeTruthy();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(opener));
   });
 
   test('downgrading FROM never applies immediately with no confirm step', async () => {

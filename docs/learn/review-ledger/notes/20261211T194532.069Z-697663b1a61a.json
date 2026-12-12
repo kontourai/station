@@ -1,0 +1,13 @@
+{
+  "revision": "1dc32d0b12970d5ba11e604adcb761ef6a8353c5",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Reviewed the formatter-only follow-up to the Gallery attention assertions. It preserves the tested selectors and the seven focused capture results.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the formatter-only follow-up to the Gallery attention assertions. It preserves the tested selectors and the seven focused capture results.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Reviewed the formatter-only follow-up to the Gallery attention assertions. It preserves the tested selectors and the seven focused capture results.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the formatter-only follow-up to the Gallery attention assertions. It preserves the tested selectors and the seven focused capture results.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

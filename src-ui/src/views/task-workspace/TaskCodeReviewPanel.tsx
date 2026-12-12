@@ -22,10 +22,11 @@ import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
 import { errorText } from '../../utils/errorText';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import './TaskCodeReviewPanel.css';
 
 const stateLabels = {
-  running: 'Running',
+  running: WORK_STATUS_WORDS.working,
   completed: 'Review details unavailable',
   rejected: 'Request rejected',
   indeterminate: 'Outcome unknown',

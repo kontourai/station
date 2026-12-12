@@ -55,6 +55,7 @@ export function connectionAddressReason(
  */
 export function DefaultModelField({
   id,
+  disabled,
   label = 'Default model',
   value,
   options,
@@ -70,6 +71,7 @@ export function DefaultModelField({
    * "Default model" there is a different claim. Same control, host's noun.
    */
   label?: string;
+  disabled?: boolean;
   value: string;
   options: Array<{ id: string; name: string }>;
   placeholder: string;
@@ -94,11 +96,17 @@ export function DefaultModelField({
       {options.length > 0 ? (
         <select
           id={id}
+          disabled={disabled}
           className="editor-select"
           value={value}
           onChange={(event) => onChange(event.target.value)}
         >
           <option value="">Choose a model…</option>
+          {value && !options.some((model) => model.id === value) && (
+            <option value={value} disabled>
+              {value} — unavailable
+            </option>
+          )}
           {options.map((model) => (
             <option key={model.id} value={model.id}>
               {modelOptionLabel(model, true)}
@@ -108,6 +116,7 @@ export function DefaultModelField({
       ) : (
         <input
           id={id}
+          disabled={disabled}
           className="editor-input"
           type="text"
           value={value}

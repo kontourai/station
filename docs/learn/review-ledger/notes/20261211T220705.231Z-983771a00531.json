@@ -1,0 +1,7 @@
+{
+  "revision": "648cebb65ff684843c136b469ffa497a4b66db5b",
+
+  "notes": [
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Its preview statements defer to the preview guide and runtime bindings. The new lifecycle section adds review metadata and changes no preview distinction, owner, or evidence boundary the plan states.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/feature-previews.md"]}
+  ]
+}

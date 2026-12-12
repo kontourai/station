@@ -81,12 +81,13 @@
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import ts from 'typescript-api';
 import { LEGACY_TOKEN } from './component-style-hygiene.mjs';
 import { execFileSyncBounded } from './lib/bounded-capture.mjs';
 import { cssDeclarations } from './lib/css-declarations.mjs';
 import { literalSpacingFindings } from './lib/literal-style-advisory.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
-import { compareUiCopy } from './ui-copy-length.mjs';
+import { compareUiCopy, parseUiSource } from './ui-copy-length.mjs';
 
 export { cssDeclarations };
 
@@ -103,9 +104,15 @@ const TYPE_KINDS = new Set([
 const BASELINE_PATH = 'scripts/ui-css-slop-baseline.json';
 const DETAIL_BASELINE_PATH = 'scripts/ui-css-detail-baseline.json';
 const CHIP_ROOTS_BASELINE_PATH = 'scripts/ui-chip-roots-baseline.json';
+const CASING_KINDS = new Set([
+  'uppercase',
+  'capitalize',
+  'small-caps',
+  'rendered-uppercase',
+]);
 const DETAIL_KINDS = new Set([
   'literal-spacing',
-  'uppercase',
+  ...CASING_KINDS,
   'letter-spacing',
   'font-size-small-em',
   'font-size-scaled-down',
@@ -484,7 +491,10 @@ const REMEDIES = Object.freeze({
   'font-size-scaled-down':
     'use a Station type role or a text calculation with a proven 11px floor.',
   'letter-spacing': 'inherit tracking from the shared typography role.',
-  uppercase: 'keep the casing of the source label.',
+  uppercase: 'keep sentence case outside the live-list label rule.',
+  capitalize: 'write the label in sentence case.',
+  'small-caps': 'display the label in sentence case.',
+  'rendered-uppercase': 'render the label in sentence case.',
   'literal-spacing': 'use the owning layout recipe or a --k-space-* token.',
   'font-family-literal':
     'use var(--k-font-ui) or var(--k-font-mono), with no fallback of its own; a literal family ignores the Interface and Code font settings.',
@@ -527,15 +537,20 @@ export function declarationKinds(
   // A legacy-token call carries its fallback with it: component-style-hygiene
   // already counts that reference, so one edit fails one gate.
   const candidates = literalCandidates(withoutLegacyVarCalls(literal));
+  if (property === 'text-transform') {
+    const words = literalCandidates(literal).flatMap((part) =>
+      part.toLowerCase().split(/\s+/),
+    );
+    if (words.includes('uppercase')) kinds.push('uppercase');
+    if (words.includes('capitalize')) kinds.push('capitalize');
+  }
   if (
-    property === 'text-transform' &&
-    literalCandidates(literal).some((part) =>
-      part
-        .split(/\s+/)
-        .some((keyword) => keyword.toLowerCase() === 'uppercase'),
-    )
+    (/^font(?:-variant(?:-caps)?)?$/.test(property) &&
+      /\b(?:all-)?(?:small|petite)-caps\b/i.test(literal)) ||
+    (property === 'font-feature-settings' &&
+      /(["'])(?:smcp|c2sc)\1(?!\s+(?:off|0)\b)/.test(literal))
   )
-    kinds.push('uppercase');
+    kinds.push('small-caps');
   if (property === 'letter-spacing') kinds.push('letter-spacing');
   if (
     (property === 'font-size' &&
@@ -604,14 +619,30 @@ export function declarationKinds(
 /** Every slop finding in one stylesheet: `{ kind, declaration }`. */
 export function inspectCssSlop(source, file, tokens = new Map()) {
   const findings = [];
-  const declarations = cssDeclarations(source);
+  const declarations = cssDeclarations(source, { rules: true });
   const belowFloor = fontFloorChecker(cssVariables(declarations), tokens);
-  for (const declaration of declarations)
-    for (const kind of declarationKinds(declaration, file, belowFloor))
+  let usedListLabelException = false;
+  for (const declaration of declarations) {
+    for (const kind of declarationKinds(declaration, file, belowFloor)) {
+      if (
+        kind === 'uppercase' &&
+        !usedListLabelException &&
+        file === 'src-ui/src/index.css' &&
+        declaration.rule?.selector === '.st-list-label' &&
+        declaration.rule.declarations.some(
+          ({ property, value }) =>
+            property === 'font-size' && value === 'var(--st-label)',
+        )
+      ) {
+        usedListLabelException = true;
+        continue;
+      }
       findings.push({
         kind,
         declaration: `${declaration.property}: ${declaration.value}`,
       });
+    }
+  }
   return findings;
 }
 
@@ -665,6 +696,10 @@ const INLINE_PROPERTY = {
   fontSize: 'font-size',
   fontFamily: 'font-family',
   font: 'font',
+  textTransform: 'text-transform',
+  fontVariant: 'font-variant',
+  fontVariantCaps: 'font-variant-caps',
+  fontFeatureSettings: 'font-feature-settings',
 };
 // A quoted value (group 2 is its text) or a bare number (group 3).
 // The quote is a named group so the closing quote does not depend on where the
@@ -674,18 +709,21 @@ const QUOTED_OR_NUMBER =
   '`' +
   String.raw`])((?:(?!\k<quote>).)*)\k<quote>|(-?\d*\.?\d+)(?![\w.]))`;
 const REACT_STYLE = new RegExp(
-  String.raw`\b(fontSize|fontFamily|font)\s*:\s*` + QUOTED_OR_NUMBER,
+  String.raw`\b(fontSize|fontFamily|font|textTransform|fontVariant|fontVariantCaps|fontFeatureSettings)\s*:\s*` +
+    QUOTED_OR_NUMBER,
   'g',
 );
 const STYLE_ASSIGN = new RegExp(
-  String.raw`\.(fontSize|fontFamily|font)\s*=\s*` + QUOTED_OR_NUMBER,
+  String.raw`\.(fontSize|fontFamily|font|textTransform|fontVariant|fontVariantCaps|fontFeatureSettings)\s*=\s*` +
+    QUOTED_OR_NUMBER,
   'g',
 );
 const SET_PROPERTY =
-  /setProperty\(\s*(['"])(font-size|font-family|font)\1\s*,\s*(['"`])((?:(?!\3).)*)\3/g;
+  /setProperty\(\s*(['"])(font-size|font-family|font|text-transform|font-variant(?:-caps)?|font-feature-settings)\1\s*,\s*(['"`])((?:(?!\3).)*)\3/g;
 const CSS_STRING_DECLARATION =
-  /(?<![\w-])(font-size|font-family|font)\s*:\s*([^;"'`}\n]+)/g;
-const INLINE_TYPE_KINDS = new Set([
+  /(?<![\w-])(font-size|font-family|font|text-transform|font-variant(?:-caps)?|font-feature-settings)\s*:\s*((?:[^;"'`}\n]|"(?:smcp|c2sc)"|'(?:smcp|c2sc)')+)/gi;
+const INLINE_KINDS = new Set([
+  ...CASING_KINDS,
   'font-size-literal',
   'font-size-relative',
   'font-family-literal',
@@ -697,11 +735,13 @@ const INLINE_TYPE_KINDS = new Set([
 function inlineKinds(property, value) {
   const text = value
     .replace(/\s*!important\s*$/i, '')
-    .replace(/"[^"]*"|'[^']*'/g, '""')
+    .replace(/"[^"]*"|'[^']*'/g, (quoted) =>
+      property === 'font-feature-settings' ? quoted : '""',
+    )
     .trim();
   if (!text || text.includes('${')) return [];
   return declarationKinds({ property, value: text }).filter((kind) =>
-    INLINE_TYPE_KINDS.has(kind),
+    INLINE_KINDS.has(kind),
   );
 }
 
@@ -731,6 +771,167 @@ export function inspectInlineFontSizes(source) {
     for (const match of line.matchAll(CSS_STRING_DECLARATION))
       add(match, match[1], match[2]);
   }
+  return findings;
+}
+
+const COPY_PROPS =
+  /^(?:aria-label|ariaLabel|aria-description|alt|caption|description|heading|label|placeholder|subtitle|text|title|tooltip)$/;
+const NON_COPY_ELEMENTS = /^(?:code|pre|kbd|samp|script|style)$/;
+
+function firstCharacterSource(node) {
+  if (ts.isNonNullExpression(node) || ts.isParenthesizedExpression(node))
+    return firstCharacterSource(node.expression);
+  if (
+    ts.isElementAccessExpression(node) &&
+    node.argumentExpression.getText() === '0'
+  )
+    return node.expression;
+  if (
+    ts.isCallExpression(node) &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    node.expression.name.text === 'charAt' &&
+    node.arguments[0]?.getText() === '0'
+  )
+    return node.expression.expression;
+}
+
+function isSentenceStart(call, receiver) {
+  const source = firstCharacterSource(receiver);
+  if (!source) return false;
+  const parent = call.parent;
+  const next =
+    ts.isTemplateSpan(parent) && parent.literal.text === ''
+      ? parent.parent.templateSpans[
+          parent.parent.templateSpans.indexOf(parent) + 1
+        ]?.expression
+      : ts.isBinaryExpression(parent) &&
+          call === parent.left &&
+          parent.operatorToken.kind === ts.SyntaxKind.PlusToken
+        ? parent.right
+        : undefined;
+  return (
+    next &&
+    ts.isCallExpression(next) &&
+    ts.isPropertyAccessExpression(next.expression) &&
+    next.expression.name.text === 'slice' &&
+    next.arguments.length === 1 &&
+    next.arguments[0].getText() === '1' &&
+    source.getText() === next.expression.expression.getText()
+  );
+}
+
+function isInitials(receiver, slot, file, isString) {
+  const element = slot.parent;
+  if (!ts.isJsxElement(element)) return false;
+  const className = element.openingElement.attributes.properties.find(
+    (attr) => ts.isJsxAttribute(attr) && attr.name.getText() === 'className',
+  )?.initializer;
+  if (!className || !ts.isStringLiteral(className)) return false;
+  if (
+    file === 'src-ui/src/components/modals/UserDetailModal.tsx' &&
+    className.text === 'user-detail-avatar-initial'
+  )
+    return (
+      ts.isElementAccessExpression(receiver) &&
+      receiver.argumentExpression.getText() === '0' &&
+      isString(receiver.expression)
+    );
+  return (
+    file === 'src-ui/src/components/coding-layout/CodingWorkbench.tsx' &&
+    className.text === 'coding-workbench__rail-initials' &&
+    ts.isCallExpression(receiver) &&
+    ts.isPropertyAccessExpression(receiver.expression) &&
+    receiver.expression.name.text === 'slice' &&
+    receiver.arguments.map((arg) => arg.getText()).join(',') === '0,2'
+  );
+}
+
+function renderedUppercase(file, source) {
+  const ast = parseUiSource(file, source);
+  const findings = [];
+  let checker;
+  function isString(node) {
+    checker ??= ts
+      .createProgram(
+        [file],
+        { noLib: true, noResolve: true },
+        {
+          ...ts.createCompilerHost({}),
+          getSourceFile: (path) => (path === file ? ast : undefined),
+        },
+      )
+      .getTypeChecker();
+    return Boolean(
+      checker.getTypeAtLocation(node).flags & ts.TypeFlags.StringLike,
+    );
+  }
+  function inspectValue(node, slot) {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression)
+    ) {
+      if (
+        /^to(?:Locale)?UpperCase$/.test(node.expression.name.text) &&
+        !isSentenceStart(node, node.expression.expression) &&
+        !isInitials(node.expression.expression, slot, file, isString)
+      )
+        findings.push({
+          kind: 'rendered-uppercase',
+          declaration: node.getText(ast),
+        });
+    } else if (ts.isTemplateExpression(node)) {
+      for (const span of node.templateSpans)
+        inspectValue(span.expression, slot);
+    } else if (ts.isConditionalExpression(node)) {
+      inspectValue(node.whenTrue, slot);
+      inspectValue(node.whenFalse, slot);
+    } else if (
+      ts.isParenthesizedExpression(node) ||
+      ts.isNonNullExpression(node)
+    ) {
+      inspectValue(node.expression, slot);
+    } else if (ts.isBinaryExpression(node)) {
+      const operator = node.operatorToken.kind;
+      if (
+        [
+          ts.SyntaxKind.PlusToken,
+          ts.SyntaxKind.QuestionQuestionToken,
+          ts.SyntaxKind.BarBarToken,
+        ].includes(operator)
+      )
+        inspectValue(node.left, slot);
+      if (
+        [
+          ts.SyntaxKind.PlusToken,
+          ts.SyntaxKind.QuestionQuestionToken,
+          ts.SyntaxKind.BarBarToken,
+          ts.SyntaxKind.AmpersandAmpersandToken,
+        ].includes(operator)
+      )
+        inspectValue(node.right, slot);
+    }
+  }
+  function visit(node) {
+    if (
+      (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) &&
+      NON_COPY_ELEMENTS.test(
+        (ts.isJsxElement(node) ? node.openingElement : node).tagName.getText(
+          ast,
+        ),
+      )
+    )
+      return;
+    if (
+      ts.isJsxExpression(node) &&
+      node.expression &&
+      (!ts.isJsxAttribute(node.parent) ||
+        COPY_PROPS.test(node.parent.name.getText(ast))) &&
+      !ts.isJsxSpreadAttribute(node.parent)
+    )
+      inspectValue(node.expression, node);
+    ts.forEachChild(node, visit);
+  }
+  visit(ast);
   return findings;
 }
 
@@ -769,7 +970,13 @@ export function cssSlopFiles(root) {
     ].sort(),
     script: [
       ...new Set(
-        listed([...ROOTS, ...TYPE_ONLY_ROOTS.map((r) => `${r}/src`)], script),
+        listed(
+          [
+            ...ROOTS,
+            ...[...TYPE_ONLY_ROOTS, ...CHIP_ONLY_ROOTS].map((r) => `${r}/src`),
+          ],
+          script,
+        ),
       ),
     ].sort(),
   };
@@ -805,17 +1012,32 @@ export function cssSlopInventory(root = process.cwd()) {
   );
   for (const file of css) {
     const source = readFileSync(resolve(root, file), 'utf8');
-    if (!CHIP_ONLY_ROOTS.some((prefix) => file.startsWith(`${prefix}/`)))
-      record(file, inspectCssSlop(source, file, tokens));
+    const findings = inspectCssSlop(source, file, tokens);
+    record(
+      file,
+      CHIP_ONLY_ROOTS.some((prefix) => file.startsWith(`${prefix}/`))
+        ? findings.filter(({ kind }) => CASING_KINDS.has(kind))
+        : findings,
+    );
     const roots = inspectChipRoots(source, file);
     if (Object.keys(roots).length) chipRoots[file] = roots;
   }
-  for (const file of script)
-    if (!INLINE_FONT_SIZE_ALLOWED.has(file))
-      record(
-        file,
-        inspectInlineFontSizes(readFileSync(resolve(root, file), 'utf8')),
-      );
+  for (const file of script) {
+    const source = readFileSync(resolve(root, file), 'utf8');
+    const findings = [
+      ...inspectInlineFontSizes(source),
+      ...(file.endsWith('.tsx') && /to(?:Locale)?UpperCase/.test(source)
+        ? renderedUppercase(file, source)
+        : []),
+    ];
+    record(
+      file,
+      INLINE_FONT_SIZE_ALLOWED.has(file) ||
+        CHIP_ONLY_ROOTS.some((prefix) => file.startsWith(`${prefix}/`))
+        ? findings.filter(({ kind }) => CASING_KINDS.has(kind))
+        : findings,
+    );
+  }
   for (const [file, findings] of literalSpacingFindings(root))
     record(file, findings);
   return { counts, detailCounts, declarations, chipRoots };

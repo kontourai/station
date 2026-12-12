@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript-api';
+import { spawnSyncBounded } from './lib/bounded-capture.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import { toPosixPath } from './lib/posix-path.mjs';
 
@@ -213,31 +214,296 @@ function documentedIds(root) {
   return ids;
 }
 
+// Lifecycle records: one file per offered preview, so parallel promotion PRs
+// delete distinct files instead of conflicting on one shared manifest.
+const lifecyclePath = 'config/feature-previews';
+// Previews offered before the lifecycle existed start their first window here.
+const lifecycleAdoptedAt = '2026-12-11';
+const maxWindowDays = 60;
+const maxExtensions = 2;
+const offeredWarningThreshold = 50;
+const upcomingWarningDays = 14;
+const isoDate = /^\d{4}-\d{2}-\d{2}$/;
+const ownerPattern = /^@[A-Za-z0-9-]+(?:\/[A-Za-z0-9._-]+)?$/;
+const outcomes =
+  'promote it (remove the flag), remove it, or extend reviewBy with a written reason in its extensions';
+
+function dayNumber(value) {
+  if (typeof value !== 'string' || !isoDate.test(value)) return undefined;
+  const time = Date.parse(`${value}T00:00:00Z`);
+  if (Number.isNaN(time) || new Date(time).toISOString().slice(0, 10) !== value)
+    return undefined;
+  return time / 86_400_000;
+}
+
+function lifecycleRecords(root) {
+  const directory = join(root, lifecyclePath);
+  let names;
+  try {
+    names = readdirSync(directory);
+  } catch (error) {
+    if (error?.code === 'ENOENT') return new Map();
+    throw error;
+  }
+  const records = new Map();
+  for (const name of names.sort()) {
+    const path = `${lifecyclePath}/${name}`;
+    const id = name.replace(/\.json$/, '');
+    if (!name.endsWith('.json') || !previewId.test(id))
+      throw new Error(`${path}: lifecycle files must be <preview-id>.json`);
+    let record;
+    try {
+      record = JSON.parse(readFileSync(join(directory, name), 'utf8'));
+    } catch (error) {
+      throw new Error(`${path}: invalid JSON: ${error.message}`);
+    }
+    records.set(id, { path, record });
+  }
+  return records;
+}
+
+function lifecycleProblems(id, path, record, today) {
+  const problems = [];
+  const fail = (message) => problems.push(`${path}: ${message}`);
+  if (!record || typeof record !== 'object' || Array.isArray(record))
+    return [`${path}: must be a JSON object`];
+  const allowed = [
+    'owner',
+    'introducedAt',
+    'reviewBy',
+    'promotionCriteria',
+    'extensions',
+  ];
+  for (const key of Object.keys(record))
+    if (!allowed.includes(key)) fail(`unknown field '${key}'`);
+  if (typeof record.owner !== 'string' || !ownerPattern.test(record.owner))
+    fail("owner must be a GitHub handle or team such as '@octocat'");
+  const introduced = dayNumber(record.introducedAt);
+  const reviewBy = dayNumber(record.reviewBy);
+  if (introduced === undefined) fail('introducedAt must be a YYYY-MM-DD date');
+  if (reviewBy === undefined) fail('reviewBy must be a YYYY-MM-DD date');
+  if (
+    typeof record.promotionCriteria !== 'string' ||
+    !record.promotionCriteria.trim() ||
+    /[\r\n]/.test(record.promotionCriteria) ||
+    record.promotionCriteria.length > 300
+  )
+    fail(
+      'promotionCriteria must be one non-empty line of at most 300 characters',
+    );
+  if (!Array.isArray(record.extensions)) {
+    fail('extensions must be an array (empty until the first extension)');
+    return problems;
+  }
+  if (record.extensions.length > maxExtensions)
+    fail(
+      `has ${record.extensions.length} extensions; at most ${maxExtensions} are allowed, so promote or remove it`,
+    );
+  if (introduced === undefined || reviewBy === undefined) return problems;
+  const windowStart = Math.max(introduced, dayNumber(lifecycleAdoptedAt));
+  const windowEnd =
+    record.extensions.length > 0
+      ? dayNumber(record.extensions[0]?.from)
+      : reviewBy;
+  if (windowEnd !== undefined && windowEnd - windowStart > maxWindowDays)
+    fail(
+      `first review window ends more than ${maxWindowDays} days after ${record.introducedAt > lifecycleAdoptedAt ? 'introducedAt' : `the lifecycle adoption date ${lifecycleAdoptedAt}`}`,
+    );
+  if (windowEnd !== undefined && windowEnd < introduced)
+    fail('reviewBy cannot precede introducedAt');
+  record.extensions.forEach((extension, index) => {
+    const label = `extensions[${index}]`;
+    if (!extension || typeof extension !== 'object') {
+      fail(`${label} must be an object`);
+      return;
+    }
+    for (const key of Object.keys(extension))
+      if (!['grantedAt', 'from', 'to', 'reason'].includes(key))
+        fail(`${label} has unknown field '${key}'`);
+    const granted = dayNumber(extension.grantedAt);
+    const from = dayNumber(extension.from);
+    const to = dayNumber(extension.to);
+    if (granted === undefined || from === undefined || to === undefined) {
+      fail(`${label} needs grantedAt, from and to as YYYY-MM-DD dates`);
+      return;
+    }
+    if (
+      typeof extension.reason !== 'string' ||
+      extension.reason.trim().length < 20
+    )
+      fail(`${label} needs a written reason of at least 20 characters`);
+    if (to <= from) fail(`${label} must move reviewBy later`);
+    if (to - granted > maxWindowDays)
+      fail(`${label} extends more than ${maxWindowDays} days past grantedAt`);
+    const next = record.extensions[index + 1];
+    const expectedTo = next ? dayNumber(next.from) : reviewBy;
+    if (expectedTo !== undefined && to !== expectedTo)
+      fail(
+        `${label}.to must equal ${next ? `extensions[${index + 1}].from` : 'reviewBy'}`,
+      );
+  });
+  if (problems.length === 0 && reviewBy < today)
+    problems.push(
+      `Feature preview '${id}' passed its reviewBy date ${record.reviewBy} (${path}); ${outcomes}.`,
+    );
+  return problems;
+}
+
+function lifecycleCheck(root, bound, today) {
+  const records = lifecycleRecords(root);
+  const problems = [];
+  for (const id of bound)
+    if (!records.has(id))
+      problems.push(
+        `Missing lifecycle record ${lifecyclePath}/${id}.json for bound preview '${id}' (owner, introducedAt, reviewBy, promotionCriteria, extensions)`,
+      );
+  for (const [id, { path, record }] of records) {
+    if (!bound.has(id)) {
+      problems.push(
+        `Stale lifecycle record ${path}: no registry bind in src-server`,
+      );
+      continue;
+    }
+    problems.push(...lifecycleProblems(id, path, record, today));
+  }
+  return problems;
+}
+
+const inventoryKinds = [
+  ['lifecycle record', /^config\/feature-previews\//],
+  ['user docs row', /^docs\/user\/settings\.md$/],
+  ['other docs', /^docs\/|\.md$/],
+  [
+    'test',
+    /(?:^|\/)(?:__tests__|__test-utils__)\/|\.(?:test|spec)\.[cm]?[jt]sx?$|^tests\//,
+  ],
+  ['registry', /^src-server\/services\/feature-previews\//],
+  ['Station Control tool', /^src-server\/tools\//],
+  ['server route', /^src-server\/routes\//],
+  ['server runtime and services', /^src-server\//],
+  ['UI', /^src-ui\//],
+  ['CLI', /^packages\/cli\//],
+  ['other packages', /^packages\//],
+  ['other', /./],
+];
+
+function inventory(root, id) {
+  if (!previewId.test(id))
+    throw new Error(`'${id}' is not a kebab-case preview id`);
+  const result = spawnSyncBounded(
+    'git',
+    [
+      'grep',
+      '-n',
+      '-I',
+      '-F',
+      '-e',
+      `'${id}'`,
+      '-e',
+      `"${id}"`,
+      '-e',
+      `\`${id}\``,
+      '--',
+      '.',
+      ':!pnpm-lock.yaml',
+      ':!docs/learn/review-ledger/**',
+    ],
+    { cwd: root, encoding: 'utf8', windowsHide: true },
+  );
+  if (result.error) throw result.error;
+  if (result.status !== 0 && result.status !== 1)
+    throw new Error(`git grep failed: ${result.stderr}`);
+  const groups = new Map(inventoryKinds.map(([kind]) => [kind, []]));
+  for (const line of result.stdout.split('\n').filter(Boolean)) {
+    const path = line.slice(0, line.indexOf(':'));
+    const kind = inventoryKinds.find(([, pattern]) => pattern.test(path))[0];
+    groups
+      .get(kind)
+      .push(line.length > 220 ? `${line.slice(0, 217)}...` : line);
+  }
+  const lifecycle = lifecycleRecords(root).get(id);
+  const out = [`Feature preview inventory for '${id}' (read-only)`];
+  out.push(
+    lifecycle
+      ? `Lifecycle: ${JSON.stringify(lifecycle.record)}`
+      : `Lifecycle: no ${lifecyclePath}/${id}.json`,
+  );
+  let total = 0;
+  for (const [kind, lines] of groups) {
+    if (!lines.length) continue;
+    total += lines.length;
+    out.push('', `${kind} (${lines.length})`, ...lines.map((l) => `  ${l}`));
+  }
+  if (total === 0) out.push('', 'No quoted references found.');
+  out.push(
+    '',
+    'Unquoted or computed references are not found; promotion still reviews each consumer.',
+  );
+  return out.join('\n');
+}
+
+function parseArgs(argv) {
+  const usage =
+    'Usage: feature-preview-docs-check.mjs [--today=YYYY-MM-DD] [--inventory=<preview-id>] [repository-root]';
+  const options = {};
+  const positional = [];
+  for (const arg of argv) {
+    const match = arg.match(/^--(today|inventory)=(.+)$/);
+    if (match) options[match[1]] = match[2];
+    else if (arg.startsWith('--')) throw new Error(usage);
+    else positional.push(arg);
+  }
+  if (positional.length > 1) throw new Error(usage);
+  if (options.today !== undefined && dayNumber(options.today) === undefined)
+    throw new Error(`--today must be a YYYY-MM-DD date. ${usage}`);
+  return { ...options, root: positional[0] };
+}
+
 if (invokedDirectly(import.meta.url)) {
   try {
-    const args = process.argv.slice(2);
-    if (args.length > 1)
-      throw new Error(
-        'Usage: feature-preview-docs-check.mjs [repository-root]',
-      );
+    const args = parseArgs(process.argv.slice(2));
     const root = resolve(
-      args[0] ?? fileURLToPath(new URL('../', import.meta.url)),
+      args.root ?? fileURLToPath(new URL('../', import.meta.url)),
     );
-    const bound = boundIds(root);
-    const documented = documentedIds(root);
-    const problems = [
-      ...[...bound]
-        .filter((id) => !documented.has(id))
-        .map((id) => `Missing preview row '${id}' in ${settingsPath}`),
-      ...[...documented]
-        .filter((id) => !bound.has(id))
-        .map(
-          (id) =>
-            `Stale preview row '${id}' in ${settingsPath}: no registry bind in src-server`,
-        ),
-    ];
-    if (problems.length) throw new Error(problems.join('\n'));
-    console.log(`Feature preview docs match ${bound.size} bound preview(s).`);
+    if (args.inventory) {
+      console.log(inventory(root, args.inventory));
+    } else {
+      const today = dayNumber(
+        args.today ?? new Date().toISOString().slice(0, 10),
+      );
+      const bound = boundIds(root);
+      const documented = documentedIds(root);
+      const problems = [
+        ...[...bound]
+          .filter((id) => !documented.has(id))
+          .map((id) => `Missing preview row '${id}' in ${settingsPath}`),
+        ...[...documented]
+          .filter((id) => !bound.has(id))
+          .map(
+            (id) =>
+              `Stale preview row '${id}' in ${settingsPath}: no registry bind in src-server`,
+          ),
+        ...lifecycleCheck(root, bound, today),
+      ];
+      if (problems.length) throw new Error(problems.join('\n'));
+      console.log(
+        `Feature preview docs and lifecycle records match ${bound.size} bound preview(s).`,
+      );
+      const upcoming = [...lifecycleRecords(root)]
+        .filter(([, { record }]) => {
+          const reviewBy = dayNumber(record.reviewBy);
+          return reviewBy - today <= upcomingWarningDays;
+        })
+        .map(([id, { record }]) => `${id} (${record.reviewBy})`);
+      if (upcoming.length)
+        console.warn(
+          `Warning: ${upcoming.length} preview(s) reach reviewBy within ${upcomingWarningDays} days: ${upcoming.join(', ')}`,
+        );
+      if (bound.size > offeredWarningThreshold)
+        console.warn(
+          `Warning: ${bound.size} previews are offered (guide target: at most ${offeredWarningThreshold}). Promote or remove previews before adding more.`,
+        );
+    }
   } catch (error) {
     console.error(`Feature preview docs check FAILED: ${error.message}`);
     process.exitCode = 1;

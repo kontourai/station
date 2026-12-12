@@ -42,6 +42,7 @@ import {
 import type { TurnDispatchOrigin } from '@kontourai/station-contracts/runtime-events';
 import type { SkillExperienceStartInputV1 } from '@kontourai/station-contracts/skill-experience';
 import type {
+  ParallelWriterDecision,
   WorkspaceIsolationConfig,
   WorktreeSessionMetadata,
 } from '@kontourai/station-contracts/workspace-isolation';
@@ -118,6 +119,7 @@ export async function provisionProjectWorktree(
     'provisionWorktree' | 'admitWorktreeProvisioning'
   >,
   signal?: AbortSignal,
+  options?: { excludeUncommittedSource?: true },
 ): Promise<WorktreeSessionMetadata | null> {
   await assertProjectWorktreeDirectory(workspace.projectSlug, workspace.cwd);
   const provision = () =>
@@ -127,6 +129,9 @@ export async function provisionProjectWorktree(
       providerKind,
       isolation: workspace.workspaceIsolation,
       signal,
+      ...(options?.excludeUncommittedSource
+        ? { excludeUncommittedSource: true as const }
+        : {}),
     });
   return await (deps.admitWorktreeProvisioning
     ? deps.admitWorktreeProvisioning(threadId, provision)
@@ -522,8 +527,29 @@ export interface ExecutionTargetExecutionDependencies
     context?: {
       resourceAdmissionIntent?: 'queued_background';
       pendingStartClientTurnId?: string;
+      /** #5960: recorded on the new Session's start (`placeNewWriter`). */
+      parallelWriterDecision?: ParallelWriterDecision;
     },
   ) => Promise<{ commandId: string; sessionId: string } | undefined>;
+  /**
+   * #5960: where a new conversation an agent Session started writes, when
+   * its Project resolves to a shared folder. Applies the Project's
+   * parallel-writer policy the way a delegated start does: another writer
+   * active there isolates it into its own worktree, warns, or refuses (by
+   * throwing). Supplied only for an agent-started new conversation, so a
+   * person's own start keeps the folder they chose.
+   */
+  placeNewWriter?: (
+    workspace: Extract<ResolvedWorkspaceTarget, { kind: 'project' }>,
+    sessionId: string,
+    writer: {
+      provider: EngineId;
+      modelOptions: Record<string, unknown> | undefined;
+    },
+  ) => Promise<{
+    workspace: Extract<ResolvedWorkspaceTarget, { kind: 'project' }>;
+    decision?: ParallelWriterDecision;
+  }>;
   sendTurn: (
     access: EnvironmentAccess,
     input: ProviderSendTurnInput,
@@ -1464,6 +1490,20 @@ export async function executeForegroundMessage(
       throw new FullAccessNotGrantedError();
     if (personal.outcome === 'recorded') approvalMode = personal.result;
   }
+  let parallelWriterDecision: ParallelWriterDecision | undefined;
+  if (
+    !binding &&
+    deps.placeNewWriter &&
+    resolved.workspace?.kind === 'project' &&
+    resolved.workspace.workspaceIsolation.mode === 'shared'
+  ) {
+    const placed = await deps.placeNewWriter(resolved.workspace, sessionId, {
+      provider: resolved.provider,
+      modelOptions: resolved.modelOptions,
+    });
+    resolved = { ...resolved, workspace: placed.workspace };
+    parallelWriterDecision = placed.decision;
+  }
   const conversationWorkspaceIsolation =
     binding?.workspaceIsolation ??
     (resolved.workspace?.kind === 'project'
@@ -1533,6 +1573,10 @@ export async function executeForegroundMessage(
             resolved.provider,
             deps,
             cancel?.signal,
+            // #5960: isolated from another writer, as a delegated writer is.
+            parallelWriterDecision?.policy === 'isolate'
+              ? { excludeUncommittedSource: true }
+              : undefined,
           );
         } catch (cause) {
           if (cancel?.signal.aborted && cause === cancel.signal.reason)
@@ -1678,6 +1722,7 @@ export async function executeForegroundMessage(
         ...(input.automaticBackground
           ? { resourceAdmissionIntent: 'queued_background' as const }
           : {}),
+        ...(parallelWriterDecision ? { parallelWriterDecision } : {}),
       };
       await markCreateRequestStarting(sessionId);
       const startReceipt = await (Object.keys(startContext).length > 0

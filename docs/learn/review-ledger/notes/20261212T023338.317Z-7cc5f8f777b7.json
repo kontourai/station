@@ -1,0 +1,13 @@
+{
+  "revision": "6c37d97ccda86520db4af63c9ad5a892c7918c16",
+
+  "notes": [
+    {"path":"docs/guides/ui-copy.md","note":"Reviewed the combined copy ratchet. The guide now lists the sentence-case check alongside the retired work-status check, and the merged command enforces both. The existing uppercase treatment and baseline rules still apply.","inputs":["docs/guides/ui-copy.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the UI copy and theming references. The merged guide preserves the chip and badge guidance, the live-list casing rule, and the same commands for verifying copy. It now lists both independent copy checks.","inputs":["docs/guides/ui-copy.md"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Checked the copy checker entry point and its references. Both existing process-test suites run through the same command. The title-case findings and scoped retired work-status findings are evaluated separately, and the baseline still rejects growth.","inputs":["scripts/ui-copy-style.mjs"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the copy checker entry point and its references. Both existing process-test suites run through the same command. The title-case findings and scoped retired work-status findings are evaluated separately, and the baseline still rejects growth.","inputs":["scripts/ui-copy-style.mjs"]}
+  ]
+}

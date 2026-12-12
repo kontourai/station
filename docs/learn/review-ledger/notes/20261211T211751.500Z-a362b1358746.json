@@ -1,0 +1,7 @@
+{
+  "revision": "863814b95e674829c1157b1a2c46ee7bbdc16a7b",
+
+  "notes": [
+    {"path":"docs/reference/session-api.md","note":"Its only dependency change is the self-configuring-agent edit adding that a busy shared folder applies the parallel-writer policy to an agent-started Session. session-api's own claims about delegation lineage, delegated_tool_blocked for children calling send_message, and the default Project are unchanged and consistent with it.","inputs":["docs/reference/session-api.md","docs/guides/self-configuring-agent.md"]}
+  ]
+}

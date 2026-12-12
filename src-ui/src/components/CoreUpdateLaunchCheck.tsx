@@ -3,7 +3,8 @@ import {
   useCoreUpdateStatusQuery,
 } from '@kontourai/station-sdk';
 import { useCallback, useEffect, useState } from 'react';
-import { compare, valid } from 'semver';
+import compare from 'semver/functions/compare';
+import valid from 'semver/functions/valid';
 import {
   coreUpdateScopeFromContext,
   useConnectedServerUpdateContext,

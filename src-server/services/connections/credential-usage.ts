@@ -333,6 +333,7 @@ function normalizeClaude(deps: UsageFetchDeps, raw: unknown): CredentialUsage {
   if (fiveHour !== undefined) {
     windows.push({
       id: 'five-hour',
+      scope: 'account',
       label: '5-hour limit',
       usedPercent: fiveHour,
       ...(isoFromIsoString(body.five_hour?.resets_at)
@@ -344,6 +345,7 @@ function normalizeClaude(deps: UsageFetchDeps, raw: unknown): CredentialUsage {
   if (sevenDay !== undefined) {
     windows.push({
       id: 'seven-day',
+      scope: 'account',
       label: '7-day limit',
       usedPercent: sevenDay,
       ...(isoFromIsoString(body.seven_day?.resets_at)
@@ -508,6 +510,7 @@ function normalizeCodex(deps: UsageFetchDeps, raw: unknown): CredentialUsage {
     window: CodexWindow | undefined,
     verdict?: CodexRateLimit,
     context?: { metered_feature?: unknown; normal_model_slug?: unknown },
+    scope?: CredentialUsageWindow['scope'],
   ) => {
     const value = percent(window?.used_percent);
     if (value === undefined) return;
@@ -515,6 +518,7 @@ function normalizeCodex(deps: UsageFetchDeps, raw: unknown): CredentialUsage {
     windows.push({
       id,
       label: durationLabel(window?.limit_window_seconds, label),
+      ...(scope ? { scope } : {}),
       usedPercent: value,
       ...(typeof window?.limit_window_seconds === 'number' &&
       Number.isFinite(window.limit_window_seconds) &&
@@ -549,12 +553,16 @@ function normalizeCodex(deps: UsageFetchDeps, raw: unknown): CredentialUsage {
     'Primary limit',
     body.rate_limit?.primary_window,
     body.rate_limit,
+    undefined,
+    'account',
   );
   pushWindow(
     'secondary',
     'Secondary limit',
     body.rate_limit?.secondary_window,
     body.rate_limit,
+    undefined,
+    'account',
   );
   for (const [index, extra] of (Array.isArray(body.additional_rate_limits)
     ? body.additional_rate_limits

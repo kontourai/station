@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { expect } from '@playwright/test';
 import {
@@ -157,6 +157,129 @@ test.describe('Agent editor', () => {
     expect(persisted.execution.agentConnectionId).toBe(
       old.execution.agentConnectionId,
     );
+  });
+});
+
+test.describe('Existing shared model policy', () => {
+  test.use({ hasTouch: true });
+  test('an approval edit preserves a policy on an unsupported engine after reopening', async ({
+    page,
+    authenticatedRequest,
+    cliAgent,
+  }, testInfo) => {
+    const sharedTurns = {
+      version: 'station.agent-shared-turns/v1',
+      mode: 'model-only',
+      allowedModelIds: ['writer:latest', 'editor:7b', 'review:14b'],
+    };
+    const execution = { agentConnectionId: ENGINE_ID, sharedTurns };
+    const seeded = await authenticatedRequest.put(`/agents/${cliAgent}`, {
+      data: { execution },
+    });
+    expect(seeded.ok()).toBe(true);
+    expect(
+      (await readAgent(authenticatedRequest, cliAgent)).execution,
+    ).toMatchObject(execution);
+    await page.goto(`/agents/${cliAgent}/permissions`);
+    const mode = page.getByRole('combobox', {
+      name: 'Approval mode',
+      exact: true,
+    });
+    await expect(mode).toBeVisible({ timeout: 20_000 });
+    await mode.selectOption('ask');
+    const save = page.getByRole('button', { name: /^Save(?: changes)?$/ });
+    const saved = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PUT' &&
+        new URL(response.url()).pathname === `/agents/${cliAgent}`,
+    );
+    await save.click();
+    expect((await saved).ok()).toBe(true);
+    await page.reload();
+    await expect(mode).toHaveValue('ask');
+    expect(
+      (await readAgent(authenticatedRequest, cliAgent)).execution,
+    ).toMatchObject({ ...execution, approvalMode: 'ask' });
+    const preferences = '/api/me/preferences';
+    const original = await authenticatedRequest.get(preferences);
+    expect(original.ok()).toBe(true);
+    const priorTheme = (await original.json()).data.values.theme;
+    try {
+      for (const theme of ['light', 'dark']) {
+        const savedTheme = await authenticatedRequest.patch(preferences, {
+          data: { theme },
+        });
+        expect(savedTheme.ok()).toBe(true);
+        for (const width of [1440, 390]) {
+          await page.setViewportSize({ width, height: 844 });
+          await page.goto(`/agents/${cliAgent}/runs-on`);
+          await expect(page.locator('html')).toHaveAttribute(
+            'data-theme',
+            theme,
+          );
+          const summary = page.getByRole('button', { name: 'View 3 models' });
+          await expect(summary).toBeVisible({ timeout: 20_000 });
+          if (width === 390) {
+            expect(
+              (await summary.boundingBox())?.height,
+            ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+            await summary.tap();
+          } else {
+            await summary.focus();
+            await expect(summary).toBeFocused();
+            await page.keyboard.press('Enter');
+          }
+          await expect(
+            page.getByRole('button', { name: 'Hide 3 models' }),
+          ).toHaveAttribute('aria-expanded', 'true');
+          for (const model of sharedTurns.allowedModelIds)
+            await expect(page.getByText(model, { exact: true })).toBeVisible();
+          await expect(
+            page.getByText(/Shared requests are unavailable/),
+          ).toBeVisible();
+          await expect(
+            page.getByLabel('Engine', { exact: true }),
+          ).toBeDisabled();
+          await expect(
+            page.getByLabel('Model', { exact: true }),
+          ).toBeDisabled();
+          expect(
+            await page.evaluate(() => document.documentElement.scrollWidth),
+          ).toBeLessThanOrEqual(width);
+          const name = `agent-shared-models-${width}-${theme}.png`;
+          const evidence = process.env.STATION_AGENT_EDITOR_EVIDENCE_DIR;
+          if (evidence && !isAbsolute(evidence))
+            throw new Error('Use an absolute Agent editor evidence directory.');
+          await page.screenshot({ path: testInfo.outputPath(name) });
+          if (evidence) {
+            mkdirSync(evidence, { recursive: true });
+            cpSync(testInfo.outputPath(name), join(evidence, name));
+          }
+        }
+      }
+      const longest = 'a'.repeat(512);
+      const changed = await authenticatedRequest.put(`/agents/${cliAgent}`, {
+        data: {
+          execution: {
+            ...execution,
+            sharedTurns: { ...sharedTurns, allowedModelIds: [longest] },
+          },
+        },
+      });
+      expect(changed.ok()).toBe(true);
+      await page.reload();
+      await page.getByRole('button', { name: 'View 1 model' }).tap();
+      const list = page.getByRole('list').filter({ hasText: longest });
+      await expect(list).toBeVisible();
+      expect(
+        await list.evaluate((node) => node.scrollWidth <= node.clientWidth),
+      ).toBe(true);
+    } finally {
+      const restore = await authenticatedRequest.patch(preferences, {
+        data: { theme: priorTheme ?? null },
+      });
+      expect(restore.ok()).toBe(true);
+    }
   });
 });
 

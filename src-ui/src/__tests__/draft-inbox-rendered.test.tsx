@@ -120,7 +120,7 @@ describe('#2310 Drafts through the rendered dock inbox', () => {
 
   it('keeps never-prompted and idle conversations together in Open with distinct status', () => {
     renderInbox(panelItems([SERVER_DRAFT, HISTORY]));
-    const open = screen.getByRole('region', { name: 'Open' });
+    const open = screen.getByRole('region', { name: 'Idle' });
     expect(within(open).getByText('Draft')).toBeTruthy();
     expect(open.textContent).toContain('grok-build');
     // An engine-marked row names its agent in the marks' tooltip.
@@ -151,7 +151,7 @@ describe('#2310 Drafts through the rendered dock inbox', () => {
     expect(
       screen.queryByText('Draft', { selector: '.inbox-row__word' }),
     ).toBeNull();
-    expect(screen.getByRole('region', { name: 'Open' }).textContent).toContain(
+    expect(screen.getByRole('region', { name: 'Idle' }).textContent).toContain(
       'grok-build',
     );
   });
@@ -181,7 +181,7 @@ describe('#2310 Drafts through the rendered dock inbox', () => {
     expect(
       screen.queryByText('Draft', { selector: '.inbox-row__word' }),
     ).toBeNull();
-    expect(screen.getByRole('region', { name: 'Open' }).textContent).toContain(
+    expect(screen.getByRole('region', { name: 'Idle' }).textContent).toContain(
       'grok-build',
     );
   });

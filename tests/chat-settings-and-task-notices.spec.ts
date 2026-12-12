@@ -373,7 +373,7 @@ for (const [label, viewport] of [
       const stopped = cards.filter({ hasText: 'List open issues' });
       await expect(finished).toContainText('Run finished');
       await expect(failed).toContainText('Failed');
-      await expect(stopped).toContainText('Stopped');
+      await expect(stopped).toContainText('Canceled');
 
       const colour = (card: Locator) =>
         card

@@ -203,7 +203,7 @@ describe('TaskRow', () => {
     // finished, which is not a claim that the work succeeded.
     const chip = container.querySelector('.work-status');
     expect(chip?.textContent).toBe('Run finished');
-    expect(chip?.classList.contains('status-pill--positive')).toBe(true);
+    expect(chip?.classList.contains('status-pill--neutral')).toBe(true);
     expect(screen.queryByText('Completed')).toBeNull();
   });
 
@@ -229,13 +229,13 @@ describe('TaskRow', () => {
     );
   });
 
-  test('a settled tool card reads "Completed"; a running card carries no chip', () => {
+  test('a settled tool card reads "Idle"; a running card carries no chip', () => {
     const { container } = renderRows({
       running: [runningEntry()],
       finished: [finishedEntry({ id: 'call-9', kind: 'tool' })],
     });
     const chips = [...container.querySelectorAll('.work-status')];
-    expect(chips.map((chip) => chip.textContent)).toEqual(['Completed']);
+    expect(chips.map((chip) => chip.textContent)).toEqual(['Idle']);
   });
 
   // station#1558: an entry whose session ended before its tool reported must

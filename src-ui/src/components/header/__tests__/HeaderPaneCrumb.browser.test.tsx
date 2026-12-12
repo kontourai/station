@@ -6,7 +6,7 @@
  * by the real view model's `getHeaderBreadcrumb`), and Chromium lays that
  * markup out with `index.css` and the header sheets.
  *
- * Checked: a pane route names its project and pane ("Demo Project / Browser")
+ * Checked: a pane route names its project and pane ("Demo Project › Browser")
  * at desktop and phone width, the pane name is shown whole on a phone, and a
  * project route keeps its crumb a desktop affordance (its own identity header
  * names it on a phone).
@@ -17,6 +17,7 @@ import { chromium } from '@playwright/test';
 import { cleanup, render } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest';
+import { getBlockingAccessibilityViolations } from '../../../../../tests/helpers/accessibility';
 import { resolveCssImports } from '../../../../../tests/helpers/css-cascade-fixture';
 import { WindowsCaption } from '../../../platform/native/WindowsCaption';
 import type { NavigationView } from '../../../types';
@@ -44,6 +45,11 @@ vi.mock('../../../contexts/DeviceSettingsContext', () => ({
   useDeviceSettings: () => ({ projectSidebarCollapsed: false }),
 }));
 vi.mock('../../../hooks/useIsMobile', () => ({ useIsMobile: () => false }));
+vi.mock('../../../contexts/KeyboardShortcutsContext', () => ({
+  useOptionalShortcutRegistry: () => ({
+    getDisplay: (id: string) => (id === 'command-palette' ? 'Ctrl+K' : ''),
+  }),
+}));
 vi.mock('../../../platform/PlatformProfileContext', () => ({
   usePlatformProfile: () => ({ productName: 'Station' }),
 }));
@@ -102,10 +108,12 @@ afterAll(async () => {
 
 afterEach(cleanup);
 
-function headerMarkup(view: NavigationView): string {
-  const { container } = render(
+async function headerMarkup(view: NavigationView): Promise<string> {
+  const { container, findByRole, findByText } = render(
     <Header currentView={view} onNavigate={() => undefined} />,
   );
+  await findByRole('link', { name: 'Demo Project' });
+  if (view.type === 'workspace-pane') await findByText('Browser');
   return container.innerHTML;
 }
 
@@ -157,17 +165,50 @@ async function crumb(
 for (const theme of ['dark', 'light'] as const) {
   for (const width of [1440, 390]) {
     test(`a pane route's top bar names its project and pane (${width}px, ${theme})`, async () => {
-      const facts = await crumb(headerMarkup(PANE), width, theme, 'pane-crumb');
+      const facts = await crumb(
+        await headerMarkup(PANE),
+        width,
+        theme,
+        'pane-crumb',
+      );
       expect(facts.crumbShown).toBe(true);
-      expect(facts.text).toBe('Demo Project / Browser');
+      expect(facts.text).toBe('Demo Project › Browser');
       expect(facts.currentName).toBe('page');
       expect(facts.currentWhole).toBe(true);
     });
   }
 }
 
+test('the toolbar search label and Ctrl shortcut match the accessible name', async () => {
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+  });
+  try {
+    const page = await context.newPage();
+    await page.setContent(
+      `<!doctype html><html data-theme="dark"><head><style>${css}</style></head><body>${await headerMarkup(PANE)}</body></html>`,
+    );
+    const search = page.getByRole('button', {
+      name: 'Search or run a command Ctrl+K',
+      exact: true,
+    });
+    expect(await search.getByText('Ctrl+K', { exact: true }).isVisible()).toBe(
+      true,
+    );
+    expect(
+      await getBlockingAccessibilityViolations(
+        page,
+        'header-search',
+        '.app-toolbar__palette-entry',
+      ),
+    ).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
 test("a project route's crumb stays a desktop affordance", async () => {
-  const markup = headerMarkup({ type: 'project', slug: 'demo' });
+  const markup = await headerMarkup({ type: 'project', slug: 'demo' });
   expect((await crumb(markup, 1440, 'dark', 'project-crumb')).text).toBe(
     'Demo Project',
   );
@@ -177,7 +218,7 @@ test("a project route's crumb stays a desktop affordance", async () => {
 });
 
 test('reserves the Windows caption area in the header that sits at the top right', async () => {
-  const { container } = render(
+  const { container, findByText } = render(
     <div className="app">
       <div className="app__main">
         <Header currentView={PANE} onNavigate={() => undefined} />
@@ -192,6 +233,7 @@ test('reserves the Windows caption area in the header that sits at the top right
       </div>
     </div>,
   );
+  await findByText('Browser');
   const caption = renderToStaticMarkup(<WindowsCaption />);
   for (const [width, ratio, theme] of [
     [1440, 1, 'light'],
@@ -222,7 +264,7 @@ test('reserves the Windows caption area in the header that sits at the top right
           element.style.marginInlineStart = '216px';
         });
         const search = toolbar.getByRole('button', {
-          name: 'Search or jump to…',
+          name: 'Search or run a command',
         });
         expect(await search.isVisible()).toBe(true);
         expect(

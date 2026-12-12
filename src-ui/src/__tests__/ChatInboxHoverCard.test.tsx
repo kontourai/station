@@ -240,7 +240,7 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('turn durations in the row and its hover card', () => {
   it.each([
-    ['Running', '22m', false],
+    ['Working', '22m', false],
     ['No progress', '22m · quiet 5m', true],
   ] as const)(
     'shows matching compact time for %s',

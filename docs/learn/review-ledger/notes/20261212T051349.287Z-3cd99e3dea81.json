@@ -1,0 +1,17 @@
+{
+  "revision": "1bb49db4b7bd5b6678de363dc348c0ab4e701d18",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"New Chat now shows the visual-skill header picker and its ⋯ entry only when a visual skill is installed, chosen, or handed off from Home; with none, the composer has no ⋯ (restores the main layout the Gallery new-chat screens assert). Home keeps its ⋯ entry as the discovery hand-off. No module-map claim depends on it.","inputs":["docs/architecture/module-map.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"New Chat now shows the visual-skill header picker and its ⋯ entry only when a visual skill is installed, chosen, or handed off from Home; with none, the composer has no ⋯ (restores the main layout the Gallery new-chat screens assert). Home keeps its ⋯ entry as the discovery hand-off. Onboarding claims unchanged.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"New Chat now shows the visual-skill header picker and its ⋯ entry only when a visual skill is installed, chosen, or handed off from Home; with none, the composer has no ⋯ (restores the main layout the Gallery new-chat screens assert). Home keeps its ⋯ entry as the discovery hand-off. Updated the two overflow passages.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/StartComposerParity.test.tsx","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"New Chat now shows the visual-skill header picker and its ⋯ entry only when a visual skill is installed, chosen, or handed off from Home; with none, the composer has no ⋯ (restores the main layout the Gallery new-chat screens assert). Home keeps its ⋯ entry as the discovery hand-off. Updated the ⋯ bullet.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/StartComposerParity.test.tsx","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"New Chat now shows the visual-skill header picker and its ⋯ entry only when a visual skill is installed, chosen, or handed off from Home; with none, the composer has no ⋯ (restores the main layout the Gallery new-chat screens assert). Home keeps its ⋯ entry as the discovery hand-off. Historical image; unchanged.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"New Chat now shows the visual-skill header picker and its ⋯ entry only when a visual skill is installed, chosen, or handed off from Home; with none, the composer has no ⋯ (restores the main layout the Gallery new-chat screens assert). Home keeps its ⋯ entry as the discovery hand-off. Historical image; unchanged.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/modals/NewChatModal.tsx"]}
+  ]
+}

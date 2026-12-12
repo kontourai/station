@@ -176,17 +176,17 @@ describe('ProjectLiveWorkSection', () => {
     render(<ProjectLiveWorkSection slug="station" />);
 
     expect(screen.getByText('Needs you · 1')).toBeTruthy();
-    expect(screen.getByText('Running · 1')).toBeTruthy();
+    expect(screen.getByText('Working · 1')).toBeTruthy();
     // Identity a reader can act on: the session's own title (never a thread
     // id), whose it is, and what state it is in.
     expect(
       screen.getByRole('button', {
-        name: /Reply needed on the migration.*Station.*Waiting on you/i,
+        name: /Reply needed on the migration.*Station.*Needs you/i,
       }),
     ).toBeTruthy();
     expect(
       screen.getByRole('button', {
-        name: /Overnight regression run.*Codex.*Running/i,
+        name: /Overnight regression run.*Codex.*Working/i,
       }),
     ).toBeTruthy();
     expect(screen.queryByText('waiting')).toBeNull();
@@ -322,14 +322,8 @@ describe('ProjectLiveWorkSection', () => {
    */
   test('no rendered row contradicts the lane heading above it', () => {
     const LANE_VOCABULARY: Record<string, string[]> = {
-      needsYou: [
-        'Needs approval',
-        'Needs input',
-        'Waiting on you',
-        'Interrupted',
-        'Blocked',
-      ],
-      running: ['Running'],
+      needsYou: ['Needs you', 'Interrupted', 'Blocked'],
+      running: ['Working'],
       idle: ['Idle', 'Read only'],
     };
 
@@ -419,7 +413,7 @@ describe('ProjectLiveWorkSection', () => {
     ).toBeTruthy();
     expect(
       screen.getByRole('button', {
-        name: /Review pending mid-turn.*Needs approval/i,
+        name: /Review pending mid-turn.*Needs you/i,
       }),
     ).toBeTruthy();
     expect(

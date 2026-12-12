@@ -22,7 +22,7 @@ export function agentApprovalModeLabel(
   );
   return value
     ? option?.label
-    : `Same as Settings (${option?.label ?? 'Ask first'})`;
+    : `Settings default (${option?.label ?? 'Ask first'})`;
 }
 
 /**

@@ -9,8 +9,8 @@ import type { StationConnection } from '../../connections/station-connection';
 import type { ChatLiveUsage } from '../../contexts/active-chats-state';
 import { useStats } from '../../contexts/StatsContext';
 import { Button } from '../Button';
+import { LazyBoundary } from '../LazyBoundary';
 import { Empty, ErrorState, SkeletonList } from '../state';
-import { ChatRelayUsage } from './ChatRelayUsage';
 import {
   ChatUsageAccount,
   type ChatUsageAccountBinding,
@@ -21,6 +21,11 @@ import { ContextCacheInspector } from './ContextCacheInspector';
 import { ConversationUsage } from './ConversationUsage';
 import { formatReportedCost, getContextWindowColor } from './utils';
 import './ContextPercentage.css';
+
+const loadRelayUsage = () =>
+  import('./ChatRelayUsage').then((module) => ({
+    default: module.ChatRelayUsage,
+  }));
 
 /** What the context share of one conversation is derived from. */
 export interface ContextPercentageSource {
@@ -178,9 +183,13 @@ export function ChatDetailsUsage() {
   );
   if (relay && usage)
     return (
-      <ChatRelayUsage
-        station={relay}
-        conversationId={usage.source.conversationId}
+      <LazyBoundary
+        load={loadRelayUsage}
+        pending={<SkeletonList count={1} label="Loading chat usage" />}
+        componentProps={{
+          station: relay,
+          conversationId: usage.source.conversationId,
+        }}
       />
     );
   if (!usage) return <>Usage unavailable</>;

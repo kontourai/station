@@ -139,10 +139,7 @@ import { hasActiveToolCall } from '../chat/tool-call-labels';
 import { markTranscriptPhase } from '../chat/transcriptLayoutTrace';
 import type { ComposerActionsMenuProps } from '../chat-dock/ComposerActionsMenu';
 import { CoordinatorToolsNotice } from '../chat-dock/CoordinatorToolsNotice';
-import {
-  CONTINUE_INTERRUPTED_TURN_PREVIEW_ID,
-  continuableInterruptedBoundary,
-} from '../chat-dock/interruptedTurnContinue';
+import { continuableInterruptedBoundary } from '../chat-dock/interruptedTurnContinue';
 import {
   type RetryAttachment,
   resolveRetryAttachments,
@@ -1583,9 +1580,6 @@ function LiveConversationBody({
   // device) names the same turn and the server admits it once. It leaves the
   // composer alone. The local set only covers the tap before the send's own
   // row renders.
-  const continueInterruptedEnabled = visibilityFlags.has(
-    CONTINUE_INTERRUPTED_TURN_PREVIEW_ID,
-  );
   const sendComposedRef = useRef(chatInput.sendComposedMessage);
   sendComposedRef.current = chatInput.sendComposedMessage;
   const continuingInterruptedRef = useRef(new Set<string>());
@@ -1611,7 +1605,6 @@ function LiveConversationBody({
   // keeps showing the last one it read, whose latest row may be stale.
   const continueInterruptedAction = useCallback(
     (msg: ChatMessage) => {
-      if (!continueInterruptedEnabled) return undefined;
       const boundaryId = continuableInterruptedBoundary(
         renderedSession.messages,
         msg,
@@ -1643,7 +1636,6 @@ function LiveConversationBody({
         : undefined;
     },
     [
-      continueInterruptedEnabled,
       turnInFlight,
       renderedSession.messages,
       activeSession,

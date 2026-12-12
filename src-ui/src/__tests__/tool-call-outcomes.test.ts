@@ -42,9 +42,9 @@ describe('toolCallOutcomes', () => {
     ).toEqual([{ word: 'Blocked by Station', tone: 'caution' }]);
   });
 
-  test('a cancelled call is Cancelled and neutral unless it also failed', () => {
+  test('a cancelled call is Canceled and neutral unless it also failed', () => {
     expect(toolCallOutcomes({ cancelled: true })).toEqual([
-      { word: 'Cancelled', tone: 'neutral' },
+      { word: 'Canceled', tone: 'neutral' },
     ]);
     expect(words({ cancelled: true, error: 'x' })).toEqual(['Failed']);
   });

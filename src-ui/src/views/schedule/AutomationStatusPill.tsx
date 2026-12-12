@@ -1,5 +1,5 @@
 import { StatusChip } from '../../components/StatusChip';
-import { type AutomationStatus, automationStatusLabel } from './automationRow';
+import type { AutomationStatus } from './automationRow';
 
 const tone = {
   Active: 'positive',
@@ -16,7 +16,7 @@ export function AutomationStatusPill({ status }: { status: AutomationStatus }) {
       running={status === 'Running'}
       className={`automation-page__state automation-page__state--${status.toLowerCase()}`}
     >
-      {automationStatusLabel(status)}
+      {status}
     </StatusChip>
   );
 }

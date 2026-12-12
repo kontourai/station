@@ -4,6 +4,7 @@ import type {
 } from '@kontourai/station-contracts/task-lane';
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
 import type { AgentSummary } from '../../types';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { sessionWorkStatus } from '../sessions/sessions-lane-model';
 
 /** Rungs whose words come from the run itself, refined by the ladder. */
@@ -17,6 +18,14 @@ const SESSION_RUNGS: ReadonlySet<TaskLaneDerivation['rung']> = new Set([
   'running',
   'elsewhere',
 ]);
+
+const TASK_RUN_WORDS: Partial<Record<TaskLaneDerivation['rung'], string>> = {
+  running: WORK_STATUS_WORDS.working,
+  approval: WORK_STATUS_WORDS.needsYou,
+  answer: WORK_STATUS_WORDS.needsYou,
+  waiting: WORK_STATUS_WORDS.needsYou,
+  taskQuestion: WORK_STATUS_WORDS.needsYou,
+};
 
 /** A Task's one status, as every view of the Tasks section prints it. */
 export interface TaskStatusPresentation {
@@ -43,11 +52,12 @@ export function taskStatusPresentation(
     session && SESSION_RUNGS.has(derivation.rung)
       ? sessionWorkStatus(session, agents, now)
       : undefined;
+  const runWord = TASK_RUN_WORDS[derivation.rung];
   const running = derivation.rung === 'running';
   const reason = ladder?.reason ?? derivation.reason;
   const detail = ladder ? ladder.detail : derivation.detail;
   return {
-    word: ladder?.word ?? derivation.word,
+    word: ladder?.word ?? runWord ?? derivation.word,
     ...(detail ? { detail } : {}),
     // A quiet run is the ladder's caution; the lane's own tone otherwise.
     tone: ladder && running ? ladder.tone : derivation.tone,

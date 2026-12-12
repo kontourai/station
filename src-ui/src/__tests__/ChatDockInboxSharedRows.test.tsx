@@ -621,7 +621,7 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
           now={NOW}
         />,
       );
-      const lane = screen.getByRole('region', { name: /^Needs attention/ });
+      const lane = screen.getByRole('region', { name: /^Needs you/ });
       expect(within(lane).getByText('Ship release')).toBeTruthy();
       fireEvent.click(
         within(lane).getByRole('button', {
@@ -746,7 +746,7 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
           />,
         );
       }
-      const needsYou = screen.getByRole('region', { name: /^Needs attention/ });
+      const needsYou = screen.getByRole('region', { name: /^Needs you/ });
       if (association === 'none') {
         expect(within(needsYou).getByText('Release review')).toBeTruthy();
         expect(
@@ -1716,7 +1716,7 @@ it.each([0, 1, 2])(
       screen.getByRole('status', { name: 'Working chats' }).textContent,
     ).toBe(String(count));
     const lane = screen.getByRole('region', {
-      name: count ? /^Working/ : /^Open/,
+      name: count ? /^Working/ : /^Idle/,
     });
     expect(
       within(lane).getAllByRole('button', { name: 'Open task One outcome' }),

@@ -1,0 +1,7 @@
+{
+  "revision": "6f55f646b5ecf30c137c635ac428207b6ada42d2",
+
+  "notes": [
+    {"path":"docs/guides/ui-copy.md","note":"Reviewed the proper-noun glossary scope, single live-list rule, font shorthand casing and rendered first-character and initials exceptions against the gate and fixtures.","inputs":["docs/guides/ui-copy.md","scripts/ui-copy-style.mjs","scripts/ui-css-slop.mjs"]}
+  ]
+}

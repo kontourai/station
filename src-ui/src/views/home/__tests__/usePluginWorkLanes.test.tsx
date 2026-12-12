@@ -213,7 +213,7 @@ test('projects five lanes from sessions, durable Tasks and SSH environments', as
       needsYou: [
         {
           id: 'approval',
-          status: 'Needs approval',
+          status: 'Needs you',
           repository: 'kontourai/alpha',
         },
       ],
@@ -234,9 +234,9 @@ test('projects five lanes from sessions, durable Tasks and SSH environments', as
       ],
       snoozed: [{ id: 'snoozed' }],
       settled: expect.arrayContaining([
-        expect.objectContaining({ id: 'done', status: 'Done' }),
+        expect.objectContaining({ id: 'done', status: 'Idle' }),
         expect.objectContaining({ id: 'failed', status: 'Failed' }),
-        expect.objectContaining({ id: 'stopped', status: 'Stopped' }),
+        expect.objectContaining({ id: 'stopped', status: 'Canceled' }),
       ]),
     },
   });
@@ -366,7 +366,7 @@ test.each([routes.tasks, routes.remote])(
             { id: 'task', status: 'Last known: Task · In progress' },
           ],
           running: [
-            { id: 'remote:build:thread-remote', status: 'Last known: Running' },
+            { id: 'remote:build:thread-remote', status: 'Last known: Working' },
           ],
         },
       }),
