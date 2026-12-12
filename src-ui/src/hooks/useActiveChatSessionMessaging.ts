@@ -1515,6 +1515,7 @@ export function useSendMessage(
               requestScope.authorityKey,
             ],
             predicate: ({ queryKey }) =>
+              queryKey[5] === true &&
               typeof queryKey[3] === 'string' &&
               reviewedSessions.has(queryKey[3]),
           });
