@@ -45,7 +45,10 @@ with `discuss`, messages. `edit` admits planning, but the account-bound gate
 does not admit document batch settlement or personal agent requests.
 The [Shared Task agents preview](../reference/api.md#shared-task-agent-requests)
 separately requires a direct local sign-in, permission to participate on that
-browser and current execute access on the published Task. A membership
+browser and current execute access on the published Task. With **Task review**
+enabled too, eligible Contributors can [review an answer and send selected
+comments](agent-configuration.md#comment-on-a-shared-answer) to its original
+Agent. Posting a note alone keeps it in the discussion. A membership
 change invalidates the captured room admission and wakes the stream to recheck;
 the idle recheck remains as a fallback. See the
 [Task room API](../reference/api.md#account-bound-task-room-access) for the
@@ -715,8 +718,8 @@ projections rather than pretending they contain full configuration. Unknown
 versions, extra fields and malformed member views fail validation.
 
 Shared Task list/history/document/publication reads are implemented separately from that
-restricted base Project projection. Shared editing and execution, compute-offer
-access, and the fully qualified two-person browser/native journey remain
+restricted base Project projection. Collaborative Brief editing, general
+host tool and compute-offer access, and two-person browser/native qualification remain
 separate work discussed in [#483](https://github.com/kontourai/station/issues/483),
 [#488](https://github.com/kontourai/station/issues/488) and
 [#497](https://github.com/kontourai/station/issues/497). Tailnet member integration is discussed in
@@ -892,8 +895,9 @@ or treats a personal Device receipt as guest access. Selecting a Project also
 opens a bounded list of published Tasks, their Brief and Chat, and the
 separately authorized Project access view. Shared content requires current
 publication and membership, revalidated through guarded response delivery;
-base Project metadata alone grants neither. Shared Task editing and execution
-remain outside this entry. Optional native opening, compatible
+base Project metadata alone grants neither. Guest entry does not grant editing
+rights to the published Brief or general access to host tools, files or
+terminals. Optional native opening, compatible
 platform downloads and installation continuation are required follow-up
 acceptance discussed in [#488](https://github.com/kontourai/station/issues/488) and
 [#497](https://github.com/kontourai/station/issues/497). Their completion requires real browser/native
