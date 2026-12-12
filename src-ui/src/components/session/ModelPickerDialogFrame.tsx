@@ -1,6 +1,6 @@
 import { type ReactNode, useId } from 'react';
 import { AGENT_MODEL_LABEL } from '../../hooks/useAgentModelLabel';
-import { MOBILE_MEDIA_QUERY } from '../../hooks/useIsMobile';
+import { MOBILE_MEDIA_QUERY, useIsMobile } from '../../hooks/useIsMobile';
 import { ResponsiveDialogInline } from '../ResponsiveDialogInline';
 import { ResponsiveDialogHeader } from '../ResponsiveDialogSurface';
 
@@ -45,6 +45,7 @@ export function ModelPickerDialogFrame({
   hostTitleId?: string;
 }) {
   const ownTitleId = useId();
+  const mobile = useIsMobile();
   const titleId = hostTitleId ?? ownTitleId;
   return (
     <ResponsiveDialogInline
@@ -59,6 +60,7 @@ export function ModelPickerDialogFrame({
         title={AGENT_MODEL_LABEL}
         subtitle="For this conversation"
         closeLabel="Close model picker"
+        closeText={mobile ? 'Done' : undefined}
         onClose={onClose}
       />
       {children}

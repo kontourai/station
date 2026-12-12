@@ -21,6 +21,7 @@ import {
 import type { PendingApprovalRequest } from '../../hooks/orchestration/pendingRequestRows';
 import { pendingRequestKind } from '../../hooks/orchestration/pendingRequestRows';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { relativeTimeFromIso } from '../../utils/relativeTime';
 import { attentionWord } from '../../views/home/work-status';
 import { ActionOverflowMenu } from '../ActionOverflowMenu';
 import { ActionRow } from '../ActionRow';
@@ -74,6 +75,8 @@ export function ApprovalSheetProvider({
   requests: openRequests,
   apiBase,
   reviewInPlace = false,
+  conversationLabel,
+  describeRequest,
   catchingUp: requestedHold = false,
   onApprove,
   onCheck,
@@ -83,6 +86,10 @@ export function ApprovalSheetProvider({
   requests: readonly PendingApprovalRequest[];
   apiBase?: string;
   reviewInPlace?: boolean;
+  conversationLabel?: string;
+  describeRequest?: (
+    request: PendingApprovalRequest,
+  ) => { agent?: string; createdAt: string } | undefined;
   /**
    * The event stream is replaying what this view missed. Requests opened and
    * resolved inside the replay would otherwise flash through the sheet and
@@ -481,8 +488,15 @@ export function ApprovalSheetProvider({
     <div className="approval-sheet__requests">
       {requests.map((request) => {
         const key = identity(request);
-        if (reviewInPlace && !isToolApproval(request))
-          return (
+        const description =
+          mobile && reviewInPlace ? describeRequest?.(request) : undefined;
+        const metadata =
+          description &&
+          [description.agent, relativeTimeFromIso(description.createdAt)]
+            .filter(Boolean)
+            .join(' · ');
+        if (reviewInPlace && !isToolApproval(request)) {
+          const form = (
             <LazyBoundary
               key={key}
               load={loadInputRequest}
@@ -490,6 +504,15 @@ export function ApprovalSheetProvider({
               componentProps={{ request }}
             />
           );
+          return mobile ? (
+            <details key={key} className="approval-review-question">
+              <summary>Answer a separate request</summary>
+              {form}
+            </details>
+          ) : (
+            form
+          );
+        }
         return (
           <div
             key={key}
@@ -523,6 +546,7 @@ export function ApprovalSheetProvider({
               </label>
             )}
             <div inert={bulk !== null}>
+              {metadata && <small>{metadata}</small>}
               <ToolCallDisplay
                 toolCall={request}
                 onApprove={(action) => answer(request, action)}
@@ -555,11 +579,19 @@ export function ApprovalSheetProvider({
             <RequestSheet
               open={open}
               title={title}
+              subtitle={reviewInPlace ? conversationLabel : undefined}
               returnFocusTarget={returnFocusTarget.current}
               onDismiss={dismiss}
               actions={bulkActions}
             >
               {rows}
+              {reviewInPlace && bulkActions && (
+                <p className="approval-review-note">
+                  {sessionActions.length > 0 &&
+                    'Session grants end with this session. '}
+                  Answer questions individually.
+                </p>
+              )}
             </RequestSheet>
           ) : (
             <Dialog

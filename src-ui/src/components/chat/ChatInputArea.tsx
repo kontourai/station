@@ -391,6 +391,7 @@ interface ChatInputAreaProps {
   onRemoveAttachment: (id: string) => void;
   onClearAttachments: () => void;
   modelAgentControl?: React.ReactNode;
+  modelAgentCount?: number;
   modelFavoriteCatalog?: readonly SelectableModel[];
   newChatDefaultModel?: string;
   onModelOpenEngines?: () => void;
@@ -771,6 +772,7 @@ export function ChatInputArea({
   onRemoveAttachment,
   onClearAttachments,
   modelAgentControl,
+  modelAgentCount,
   modelFavoriteCatalog,
   newChatDefaultModel,
   onModelOpenEngines,
@@ -1571,6 +1573,7 @@ export function ChatInputArea({
         <SessionModelPicker
           hostTitleId={modelPickerTitleId}
           agentControl={modelAgentControl}
+          agentCount={modelAgentCount}
           favoriteCatalog={modelFavoriteCatalog}
           agentEngineScoped={chatWorkspace && Boolean(agentLabel)}
           models={pickerModels ?? availableModels}
@@ -1609,9 +1612,11 @@ export function ChatInputArea({
             chatWorkspace && (
               <footer className="chat-model-popover__footer">
                 <span>
-                  {newChatDefaultModel
-                    ? `Default for new chats · ${newChatDefaultModel}`
-                    : 'New chats use the Agent default'}
+                  {isMobile
+                    ? 'Applies from your next message. New chats start from your defaults in Settings.'
+                    : newChatDefaultModel
+                      ? `Default for new chats · ${newChatDefaultModel}`
+                      : 'New chats use the Agent default'}
                 </span>
                 <a
                   href="/customize/engines"

@@ -17,6 +17,7 @@ const fixture = `
   import {createRoot} from 'react-dom/client';
   import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
   import {ChatDockInboxPanel} from './src-ui/src/components/chat-dock/ChatDockInboxPanel';
+  import {ChatWorkspacePreviewContext, DEFAULT_CHAT_WORKSPACE_PREVIEW} from './src-ui/src/app-shell/chat-workspace-preview';
   import {MobileInboxPanel} from './src-ui/src/components/chat-dock/MobileInboxPanel';
   import {useListRefresh} from './src-ui/src/components/refresh/ListRefresh';
   import {deviceSettingsStore} from './src-ui/src/lib/device-settings-store';
@@ -49,8 +50,8 @@ const fixture = `
     root?.unmount();
     localStorage.clear();
     deviceSettingsStore.reloadFromStorage();
-    deviceSettingsStore.set('developerToolsEnabled', preview);
-    deviceSettingsStore.set('experimentalSheetGesturesEnabled', preview);
+    deviceSettingsStore.set('developerToolsEnabled', !preview || !mobile);
+    deviceSettingsStore.set('experimentalSheetGesturesEnabled', true);
     document.body.dataset.theme = document.documentElement.dataset.theme;
     window.opens = 0; window.closes = 0; window.inboxRefreshes = 0;
     const props = { agents:[{slug:'codex',name:'Codex',engineId:'codex'},{slug:'claude',name:'Claude',engineId:'claude'}], projectIconBySlug:new Map([['station',${JSON.stringify(projectArtwork)}]]), activeChatSessionId:null, openChatSessionIds:[], onFocusChat:()=>window.opens++, onOpenConversation:()=>{window.opens++;return true}, onOpenSession:()=>window.opens++, onCloseChat:()=>window.closes++ };
@@ -58,7 +59,7 @@ const fixture = `
     // Dismissal Undo is a toast action (#4377), so the host renders toasts.
     root.render(<QueryClientProvider client={new QueryClient()}><NavigationProvider><ToastProvider>
       <NotificationContainer/>
-      {mobile ? <RefreshableInbox {...props} open tasks={items} triggerRef={React.createRef()}  onClose={()=>{}} /> : <div style={{width:340}}><ChatDockInboxPanel {...props} items={items} onOpenHistory={()=>{}} /></div>}
+      {mobile ? <ChatWorkspacePreviewContext.Provider value={{...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled:preview}}><RefreshableInbox {...props} open tasks={items} triggerRef={React.createRef()} onClose={()=>{}} /></ChatWorkspacePreviewContext.Provider> : <div style={{width:340}}><ChatDockInboxPanel {...props} items={items} onOpenHistory={()=>{}} /></div>}
     </ToastProvider></NavigationProvider></QueryClientProvider>);
   };
 `;

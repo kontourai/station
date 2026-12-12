@@ -1835,7 +1835,8 @@ function PaletteKeyLegend() {
         </li>
       )}
       <li className="command-palette__legend-end">
-        Type <kbd className="command-palette__key">&gt;</kbd> for actions only
+        Searches settings, chats, apps and actions. Type{' '}
+        <kbd className="command-palette__key">&gt;</kbd> for actions only
       </li>
     </ul>
   );

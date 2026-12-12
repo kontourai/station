@@ -491,6 +491,8 @@ describe('SessionModelPicker', () => {
       ).value,
     ).toBe('5.5');
     expect(modelChoices()).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(props.onClose).toHaveBeenCalledOnce();
   });
 
   test('renders one provider-reported Auto mode control', () => {

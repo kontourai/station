@@ -3502,6 +3502,7 @@ function LiveConversationBody({
               stagedAgentChange?.models ?? scopedPickerModels ?? pickerModels
             }
             modelFavoriteCatalog={stagedAgentChange?.models ?? executionModels}
+            modelAgentCount={modelAgentChoices?.agents.length}
             modelAgentControl={
               chatWorkspace && (
                 <fieldset className="chat-model-popover__agents">

@@ -45,6 +45,7 @@ const FavoriteGlyph = glyph(
 
 interface SessionModelPickerProps {
   footer?: ReactNode;
+  agentCount?: number;
   models: SelectableModel[];
   /** Keep dialog keyboard/focus behavior while its resolved catalog is pending. */
   loading?: boolean;
@@ -86,6 +87,7 @@ export function formatContextWindow(tokens: number): string {
 
 export function SessionModelPicker({
   footer,
+  agentCount,
   models,
   loading = false,
   stale = false,
@@ -509,7 +511,16 @@ export function SessionModelPicker({
       {stationControl}
       {connectionLabel && (
         <p className="session-model-picker__binding">
-          Connection: {connectionLabel}
+          {isMobile && agentEngineScoped ? (
+            <>
+              Runs on {connectionLabel}
+              {agentCount
+                ? ` · ${agentCount} ${agentCount === 1 ? 'agent' : 'agents'}`
+                : ''}
+            </>
+          ) : (
+            <>Connection: {connectionLabel}</>
+          )}
         </p>
       )}
       {selectedModel &&
@@ -698,6 +709,7 @@ export function SessionModelPicker({
                           {otherFavoriteCount === 1
                             ? '1 favorite is on another engine'
                             : `${otherFavoriteCount} favorites are on other engines`}
+                          {isMobile && '. Pick an agent that uses them.'}
                         </p>
                       )}
                     </div>
@@ -725,6 +737,11 @@ export function SessionModelPicker({
                           className="session-model-picker__effort"
                           effortPresentation="choices"
                           agentEngineScoped={agentEngineScoped}
+                          effortSource={
+                            isMobile && agentEngineScoped
+                              ? selectedModel.name
+                              : undefined
+                          }
                           capabilities={capabilities}
                           runtimeOptions={runtimeOptions}
                           disabled={selectedModel.available === false}
