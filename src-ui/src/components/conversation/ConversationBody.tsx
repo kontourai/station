@@ -117,7 +117,6 @@ import { steerRefusalMessage } from '../../utils/steerTurn';
 import { turnToolsRunning } from '../../utils/turn-tools-running';
 import { requestsWaitingOnUser } from '../../utils/waiting-approvals';
 import { AutopilotPostureControl } from '../../views/settings/AutopilotGrantSettings';
-import { DelegationGrantPostureBadge } from '../../views/settings/DelegationGrantSettings';
 import { Button } from '../Button';
 import { ChatEmptyState } from '../chat/ChatEmptyState';
 import { durableMentionAuthority } from '../chat/composer-mentions';
@@ -173,6 +172,7 @@ import {
   conversationLoadingStepText,
 } from './ConversationLoadingStage';
 import { ConversationStopControl } from './ConversationStopControl';
+import { DelegationGrantPostureBadge } from './DelegationGrantPostureBadge';
 import {
   RecordConversationBody,
   type RecordConversationBodyProps,
