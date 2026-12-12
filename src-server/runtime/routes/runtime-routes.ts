@@ -890,7 +890,10 @@ import {
 import { TrustBundleService } from '../../services/evidence/trust-bundle-service.js';
 import { VeritasReadinessService } from '../../services/evidence/veritas-readiness-service.js';
 import { WorkflowSidecarService } from '../../services/evidence/workflow-sidecar-service.js';
-import { requireFeaturePreview } from '../../services/feature-previews/feature-preview-refusal.js';
+import {
+  FeaturePreviewDisabledError,
+  requireFeaturePreview,
+} from '../../services/feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewRegistry } from '../../services/feature-previews/feature-preview-registry.js';
 import type { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { createFeedbackRatingTarget } from '../../services/feedback/feedback-target.js';
@@ -8537,6 +8540,74 @@ export function configureRuntimeRoutes(
       context.logger.warn('peer delegation recovery storage is unavailable');
     }
   })();
+
+  const peerDelegationEvents = context.orchestrationEventStore;
+  if (
+    peerDelegationRecoveryPreview &&
+    peerDelegationRecovery &&
+    peerDelegationEvents
+  ) {
+    context.app.get('/api/tasks/:taskId/remote-delegations', (c) => {
+      c.header('Cache-Control', 'private, no-store');
+      const enabled = peerDelegationRecoveryPreview.select({
+        enabled: () => true,
+        disabled: () => false,
+      });
+      if (!enabled)
+        return c.json(
+          new FeaturePreviewDisabledError(
+            'peer-delegation-recovery',
+            'Remote delegation recovery',
+          ).refusal,
+          404,
+        );
+      const request = c.req.raw;
+      const taskId = c.req.param('taskId');
+      const notFound = () =>
+        c.json({ success: false, error: 'Task not found' }, 404);
+      try {
+        if (
+          !isOperatorInPersonNotAgent(request) ||
+          !canonicalTaskSourceMayRead(request, taskId)
+        )
+          return notFound();
+        const task = context.taskGraphService.readTaskView(taskId);
+        if (!task) return notFound();
+        if (!task.sessionId)
+          return c.json({ success: true, data: { attempts: [], more: false } });
+        const authority = conversationReadAuthorityForRequest(request);
+        const conversationId =
+          peerDelegationEvents.conversationForSession(task.sessionId)
+            ?.conversationId ?? task.sessionId;
+        if (
+          !context.orchestrationService.canUserReadConversation(
+            conversationId,
+            authority,
+          )
+        )
+          return notFound();
+        const data = peerDelegationRecovery.store.list(
+          authority.userId,
+          conversationId,
+        );
+        const runnerNames = new Map(
+          peerCredentialStore
+            .list()
+            .map(({ environmentId, label }) => [environmentId, label]),
+        );
+        for (const attempt of data.attempts) {
+          const name = runnerNames.get(attempt.environmentId);
+          if (name) attempt.runnerName = name;
+        }
+        return c.json({ success: true, data });
+      } catch {
+        return c.json(
+          { success: false, error: 'Remote delegations could not be read.' },
+          503,
+        );
+      }
+    });
+  }
 
   // #3568: the same constraint, for the same reason: placement runs outside
   // any request. Optional: without it `/chat` refuses a busy send as before

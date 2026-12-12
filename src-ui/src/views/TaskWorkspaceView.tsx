@@ -93,6 +93,7 @@ import {
 } from './task-workspace/TaskOutputsSection';
 import { TaskPullRequestWatchPanel } from './task-workspace/TaskPullRequestWatchPanel';
 import { TaskRelationships } from './task-workspace/TaskRelationships';
+import { TaskRemoteDelegationSection } from './task-workspace/TaskRemoteDelegationSection';
 import { TaskResumeSection } from './task-workspace/TaskResumeSection';
 import {
   TaskRoomHeader,
@@ -889,6 +890,9 @@ function TaskWorkspaceContent({
               }
             />
           </Suspense>
+        )}
+        {tab === 'Overview' && (
+          <TaskRemoteDelegationSection task={graph.task} />
         )}
         <TaskResumeSection task={graph.task} />
         <AutomationRunHistory links={graph.links} />

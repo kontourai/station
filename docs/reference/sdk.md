@@ -547,6 +547,16 @@ be replayed to observe its own receipt without another send.
 Use `parseCliSessionGroupSyncInput` to validate a local sync plan before
 sending it.
 
+## Task remote delegations
+
+`useTaskRemoteDelegationsQuery(taskId, taskCreatedAt, scope)` reads the
+coordinator's retained attempts for the Task's lead. Pass the captured
+Station request scope. The query refreshes every 15 seconds while mounted
+and keys data by Station, authority and Task incarnation. A 404 returns
+`null`. An available Task with no records returns an empty attempts list.
+See [the recovery preview](../guides/delegation-attempt-claims.md#see-remote-work-on-the-task)
+for the fields and limits.
+
 ## Integration capability status and Task write-back
 
 The SDK root exports `fetchIntegrationStatus(apiBase, options?)` and
