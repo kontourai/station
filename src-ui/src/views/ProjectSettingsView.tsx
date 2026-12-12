@@ -69,12 +69,14 @@ import { ProjectSourcesSection } from './project-settings/ProjectSourcesSection'
 import { ProjectUsageSection } from './project-settings/ProjectUsageSection';
 import { useProjectCoordinationPreview } from './project-settings/projectCoordinationPreview';
 import { RoomCoordinatorSection } from './project-settings/RoomCoordinatorSection';
+import { TaskConnectionsSection } from './project-settings/TaskConnectionsSection';
 import { ToolsSection } from './project-settings/ToolsSection';
 import type { ProjectForm } from './project-settings/types';
 import {
   buildProjectForm,
   buildProjectSavePayload,
 } from './project-settings/utils';
+import { STATION_FLEET_PREVIEW } from './station/station-sections';
 import './page-layout.css';
 import './editor-layout.css';
 import './ProjectSettingsView.css';
@@ -96,6 +98,7 @@ const PROJECT_SETTINGS_SECTIONS = [
   ['pull-requests', 'Pull requests'],
   ['coordinator', 'Coordinator'],
   ['resources', 'Sources'],
+  ['task-connections', 'Task connections'],
   ['access', 'People and access'],
   ['knowledge', 'Project knowledge'],
   ['schedules', 'Schedules'],
@@ -221,6 +224,7 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
   const settingsSections = PROJECT_SETTINGS_SECTIONS.filter(
     ([id]) =>
       (projectCoordination || !PROJECT_COORDINATION_SECTIONS.has(id)) &&
+      (previewFlags.has(STATION_FLEET_PREVIEW) || id !== 'task-connections') &&
       (schedulesOn || id !== 'schedules'),
   );
   const agentFeedback = previewFlags.has(PULL_REQUEST_FEEDBACK_PREVIEW_ID);
@@ -970,6 +974,29 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
               hrefForSection={hrefForSection}
             />
           </div>
+          {activeSection === 'task-connections' && (
+            <div className="project-settings__panel">
+              {previewFlags.has(STATION_FLEET_PREVIEW) &&
+              project &&
+              authority ? (
+                <TaskConnectionsSection
+                  key={authority.authorityKey + project.id}
+                  slug={slug}
+                  scope={authority}
+                  projectId={project.id}
+                  stationName={stationName}
+                  sources={() => navigateToSection('resources')}
+                />
+              ) : (
+                <PageSection title="Task connections">
+                  <p>
+                    Open this Project on a Station with the fleet preview
+                    enabled.
+                  </p>
+                </PageSection>
+              )}
+            </div>
+          )}
           <div
             className="project-settings__panel"
             hidden={activeSection !== 'access'}

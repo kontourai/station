@@ -103,6 +103,11 @@ const navigationMocks = vi.hoisted(() => ({
   showSurface: vi.fn(),
 }));
 
+vi.mock('@kontourai/station-sdk/project-task-connections', () => ({
+  useTaskConnectionOwner: () => ({ isError: true, error: { status: 403 } }),
+  usePrepareTaskProject: () => ({}),
+}));
+
 vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useApiBase: () => ({ apiBase: 'http://localhost:3141' }),
@@ -288,6 +293,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     isSuccess: !sdkMocks.peersError && !sdkMocks.peersLoading,
     isError: sdkMocks.peersError,
   }),
+  useProjectIdentityQuery: () => ({}),
   useProjectQuery: vi.fn(() => ({
     data: sdkMocks.project,
     isLoading: sdkMocks.isLoading,
@@ -1068,6 +1074,25 @@ describe('ProjectSettingsView (#250 shell port)', () => {
     expect(
       screen.getByText('Changes in this section save automatically.'),
     ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
+  test('the task connection deep link follows the Fleet preview and keeps owner decisions out of the project form', () => {
+    const off = renderProjectSettings('task-connections');
+    expect(screen.queryByRole('link', { name: 'Task connections' })).toBeNull();
+    expect(
+      screen.getByText(/Open this Project on a Station with the fleet preview/),
+    ).toBeTruthy();
+    expect(screen.queryByText('Owner access required')).toBeNull();
+    off.unmount();
+    sdkMocks.previews = [{ id: 'station-fleet-dashboard', enabled: true }];
+    renderProjectSettings('task-connections');
+    expect(
+      screen
+        .getByRole('link', { name: 'Task connections' })
+        .getAttribute('aria-current'),
+    ).toBe('location');
+    expect(screen.getByText('Owner access required')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
   });
 

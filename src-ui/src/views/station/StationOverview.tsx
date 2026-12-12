@@ -4,6 +4,7 @@ import {
 } from '@kontourai/station-connect';
 import type { PairedDevice } from '@kontourai/station-contracts';
 import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
+import { LinkedConversationHistory } from '../../components/chat/LinkedConversationHistory';
 import { PageCreateAction } from '../../components/PageCreateAction';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
@@ -11,6 +12,7 @@ import { Tag } from '../../components/Tag';
 import { useThisStationName } from '../../hooks/useActiveStationName';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
+import { AttachTaskProject } from '../project-settings/AttachTaskProject';
 import { StationNameControl } from '../settings/StationNameControl';
 import { PendingAccessRequests } from './PendingAccessRequests';
 import { StationDetails } from './StationDetails';
@@ -104,6 +106,9 @@ export function StationOverview({
         onClick={() => openConnectionsModal({ mode: 'pair-host' })}
       />
       <PendingAccessRequests />
+      {flags.has('linked-conversation-history') ? (
+        <LinkedConversationHistory />
+      ) : null}
       {flags.has(STATION_FLEET_PREVIEW) ? (
         <PageGroupList>
           <PageRow
@@ -111,6 +116,7 @@ export function StationOverview({
             description="Check connections, task access and activity."
             to={STATION_FLEET_PATH}
           />
+          <AttachTaskProject stationName={name} />
         </PageGroupList>
       ) : null}
       {phone ? (

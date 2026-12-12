@@ -215,6 +215,27 @@ function parseLockRecord(value: unknown): EnvironmentSecurityLockRecord {
   return lock as unknown as EnvironmentSecurityLockRecord;
 }
 
+function isPeerEnrollmentMutation({
+  method,
+  path,
+}: {
+  method: string;
+  path: string;
+}): boolean {
+  if (method.toUpperCase() === 'POST') {
+    return (
+      path === '/api/environments/peers/enrollments' ||
+      /^\/api\/environments\/peers\/enrollments\/[a-f0-9-]{36}\/complete$/.test(
+        path,
+      )
+    );
+  }
+  return (
+    method.toUpperCase() === 'DELETE' &&
+    /^\/api\/environments\/peers\/enrollments\/[a-f0-9-]{36}$/.test(path)
+  );
+}
+
 /**
  * Owns Station's stable environment identity and remote bearer credential.
  * The private record never belongs in an HTTP response; use getPublicHandshake
@@ -688,9 +709,13 @@ export class EnvironmentSecurityService {
       ) &&
       (request.path === '/api/environments/peers' ||
         request.path.startsWith('/api/environments/peers/')) &&
-      // The owner's own devices may send foreground chat through the bridge
-      // (D14), and continue a conversation there; peer-credential
-      // administration stays operator-only.
+      // Only locally minted sign-ins can reach the enrollment review gate.
+      // Raw credential writes and deletes still require the operator.
+      !(
+        !this.#hosted &&
+        isPeerEnrollmentMutation(request) &&
+        this.credentialMintKind(candidate) !== undefined
+      ) &&
       !(
         (isPeerChatMutation(request.method, request.path) ||
           isPeerConversationHandoff(request.method, request.path)) &&

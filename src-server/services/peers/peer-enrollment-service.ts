@@ -61,6 +61,8 @@ const STATUSES: ReadonlySet<string> = new Set([
 
 type EnrollmentState = {
   view: PeerEnrollment;
+  /** Present only for a locally reviewed request. Never part of its public view. */
+  ownerKey?: string;
   offerId?: string;
   proof?: string;
   requestId?: string;
@@ -128,6 +130,35 @@ function enrollmentOrigin(value: unknown): string {
   if (url.protocol === 'http:' && !privateIp && !localHost)
     throw new Error('Public Station addresses require HTTPS');
   return url.origin;
+}
+
+export function normalizePeerEnrollmentInput(
+  input: PeerEnrollmentInput,
+): PeerEnrollmentInput {
+  const apiBase = enrollmentOrigin(input.apiBase);
+  if (!UUID.test(input.id)) throw new Error('Invalid enrollment id');
+  if (
+    typeof input.environmentId !== 'string' ||
+    !input.environmentId.trim() ||
+    input.environmentId.length > 200 ||
+    hasControls(input.environmentId) ||
+    (input.label !== undefined &&
+      (typeof input.label !== 'string' ||
+        input.label.length > 64 ||
+        hasControls(input.label)))
+  )
+    throw new Error('Invalid Station identity or label');
+  return {
+    id: input.id,
+    apiBase,
+    environmentId: input.environmentId,
+    label: input.label?.trim() || undefined,
+  };
+}
+
+function requireEnrollmentOwner(state: EnrollmentState, ownerKey?: string) {
+  if (ownerKey !== undefined && state.ownerKey !== ownerKey)
+    throw new PeerCredentialMutationAuthorizationError();
 }
 
 /** Durable mutation ownership serializes each exchange; proofs and bearers stay server-side. */
@@ -212,6 +243,7 @@ export class PeerEnrollmentService {
         (key) =>
           ![
             'view',
+            'ownerKey',
             'offerId',
             'proof',
             'requestId',
@@ -219,7 +251,7 @@ export class PeerEnrollmentService {
             'phase',
           ].includes(key),
       ) ||
-      ['offerId', 'proof', 'requestId', 'credential'].some(
+      ['offerId', 'proof', 'requestId', 'credential', 'ownerKey'].some(
         (key) => parsed[key] !== undefined && typeof parsed[key] !== 'string',
       ) ||
       (parsed.phase !== undefined &&
@@ -315,7 +347,11 @@ export class PeerEnrollmentService {
     );
   }
 
-  async get(id: string, authorize: () => boolean): Promise<PeerEnrollment> {
+  async get(
+    id: string,
+    authorize: () => boolean,
+    ownerKey?: string,
+  ): Promise<PeerEnrollment> {
     if (!authorize()) throw new PeerCredentialMutationAuthorizationError();
     if (!UUID.test(id)) throw new Error('Invalid enrollment id');
     const release = await acquireFileMutationLockAsync(
@@ -326,6 +362,7 @@ export class PeerEnrollmentService {
       const path = join(this.#directory, `${id}.json`);
       if (!existsSync(path)) throw new Error('Enrollment unavailable');
       const state = this.#readState(id);
+      requireEnrollmentOwner(state, ownerKey);
       if (this.#isSaved(state)) return this.#finish(state, 'connected');
       if (state.phase)
         return this.#finish(
@@ -398,24 +435,23 @@ export class PeerEnrollmentService {
   async start(
     input: PeerEnrollmentInput,
     authorize: () => boolean,
+    ownerKey?: string,
   ): Promise<PeerEnrollment> {
-    return this.#exclusive(authorize, () => this.#start(input, authorize));
+    return this.#exclusive(authorize, () =>
+      this.#start(input, authorize, ownerKey),
+    );
   }
 
   async #start(
     input: PeerEnrollmentInput,
     authorize: () => boolean,
+    ownerKey?: string,
   ): Promise<PeerEnrollment> {
     if (!authorize()) throw new PeerCredentialMutationAuthorizationError();
-    const origin = enrollmentOrigin(input.apiBase);
-    if (
-      !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(
-        input.id,
-      )
-    )
-      throw new Error('Invalid enrollment id');
+    const { apiBase: origin } = normalizePeerEnrollmentInput(input);
     const existing = this.#states.get(input.id);
     if (existing) {
+      requireEnrollmentOwner(existing, ownerKey);
       if (
         existing.view.apiBase !== origin ||
         existing.view.environmentId !== input.environmentId ||
@@ -435,21 +471,11 @@ export class PeerEnrollmentService {
         return this.#finish(existing, 'expired');
       return { ...existing.view };
     }
-    if (
-      typeof input.environmentId !== 'string' ||
-      !input.environmentId.trim() ||
-      input.environmentId.length > 200 ||
-      hasControls(input.environmentId) ||
-      (input.label !== undefined &&
-        (typeof input.label !== 'string' ||
-          input.label.length > 64 ||
-          hasControls(input.label)))
-    )
-      throw new Error('Invalid Station identity or label');
     this.#prune();
     if (this.#states.size >= MAX_ENROLLMENTS)
       throw new Error('Too many retained enrollments');
     const state: EnrollmentState = {
+      ownerKey,
       view: {
         id: input.id,
         apiBase: origin,
@@ -573,17 +599,28 @@ export class PeerEnrollmentService {
     return { ...state.view };
   }
 
-  async cancel(id: string, authorize: () => boolean): Promise<PeerEnrollment> {
-    return this.#exclusive(authorize, () => this.#cancel(id, authorize));
+  async cancel(
+    id: string,
+    authorize: () => boolean,
+    ownerKey?: string,
+  ): Promise<PeerEnrollment> {
+    return this.#exclusive(authorize, () =>
+      this.#cancel(id, authorize, ownerKey),
+    );
   }
 
-  #cancel(id: string, authorize: () => boolean): PeerEnrollment {
+  #cancel(
+    id: string,
+    authorize: () => boolean,
+    ownerKey?: string,
+  ): PeerEnrollment {
     if (!authorize()) throw new PeerCredentialMutationAuthorizationError();
     const state = this.#states.get(id);
     if (!state)
       throw new Error(
         'Enrollment unavailable; this Station may have restarted',
       );
+    requireEnrollmentOwner(state, ownerKey);
     if (this.#isSaved(state)) this.#finish(state, 'connected');
     if (state.view.status === 'connected')
       throw new Error('Remove the saved peer connection to disconnect it');
@@ -597,6 +634,7 @@ export class PeerEnrollmentService {
   async complete(
     id: string,
     authorize: () => boolean,
+    ownerKey?: string,
   ): Promise<PeerEnrollment> {
     return this.#exclusive(authorize, async () => {
       const state = this.#states.get(id);
@@ -604,6 +642,7 @@ export class PeerEnrollmentService {
         throw new Error(
           'Enrollment unavailable; this Station may have restarted',
         );
+      requireEnrollmentOwner(state, ownerKey);
       if (this.#isSaved(state)) return this.#finish(state, 'connected');
       if (state.phase)
         return this.#finish(

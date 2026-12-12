@@ -4707,6 +4707,9 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // admits only GET/HEAD on this path, so no other verb rides this
     // audit.)
     { method: 'GET', path: '/api/auth/authority' },
+    { method: 'GET', path: '/api/auth/history-link' },
+    { method: 'POST', path: '/api/auth/history-link' },
+    { method: 'GET', path: '/api/auth/history-link/conversations' },
     { method: 'POST', path: '/api/auth/terminal' },
     { method: 'GET', path: '/api/branding' },
     // #2412 (owner decision 2026-09-23): the coding family stays at its
@@ -5346,7 +5349,11 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
       path: '/api/projects/:slug/identity/execution-root',
     },
     { method: 'POST', path: '/api/projects/attach' },
+    { method: 'GET', path: '/api/project-contributions/offer' },
     { method: 'PUT', path: '/api/project-contributions/offer' },
+    { method: 'GET', path: '/api/project-contributions/capacity' },
+    { method: 'PUT', path: '/api/project-contributions/capacity' },
+    { method: 'POST', path: '/api/project-contributions/placement' },
     { method: 'POST', path: '/api/project-contributions/query' },
     // Reorders this Station's own project list and returns it. A mutation
     // within its family and no more sensitive than the rest of it: it reads
@@ -5739,6 +5746,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/projects/:slug/trust-bundles/:id' },
     { method: 'GET', path: '/api/projects/:slug/work-items' },
     { method: 'GET', path: '/api/projects/:slug/work-items/claim' },
+    { method: 'GET', path: '/api/projects/:slug/work-items/assignments' },
+    { method: 'POST', path: '/api/projects/:slug/work-items/assignments' },
     { method: 'GET', path: '/api/projects/:slug/workflow/tasks' },
     { method: 'GET', path: '/api/projects/:slug/workflow/tasks/:taskSlug' },
     // Creation receipts and host Git acquisition remain operator-only at their

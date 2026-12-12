@@ -437,6 +437,7 @@ type RemoteRequestOptions = {
 };
 
 interface DelegationTarget {
+  peerUpdatedAt?: number;
   apiBase: string;
   environmentId: string;
   environmentName: string;
@@ -466,6 +467,7 @@ interface DelegationEnvironmentSelection {
 }
 
 export interface DelegateTaskInput {
+  expectedPeerUpdatedAt?: number;
   /** Reserved by the server's group owner for exactly one initial dispatch. */
   sessionGroupAdmission?: import('../services/orchestration/cli-session-group.js').CliSessionGroupDispatchAdmission;
   appearanceProposal?: boolean;
@@ -2852,10 +2854,8 @@ async function resolveTarget(
     kind: target.kind,
     ...(target.projectPath ? { projectPath: target.projectPath } : {}),
     ...(target.remoteHome ? { remoteHome: target.remoteHome } : {}),
-    requestOptions: {
-      headers: { ...target.requestOptions.headers },
-      timeoutMs: target.requestOptions.timeoutMs,
-    },
+    peerUpdatedAt: target.peerUpdatedAt,
+    requestOptions: target.requestOptions,
   };
 }
 
@@ -5203,7 +5203,10 @@ function peerGrantBinding(
 }
 
 export async function inspectRemoteDelegationAttempt(
-  attempt: PeerDispatchAttempt,
+  attempt: Pick<
+    PeerDispatchAttempt,
+    'environmentId' | 'grantBinding' | 'attemptId'
+  >,
   remote: RemoteStationForwarder,
 ): Promise<PeerAttemptObservation | undefined> {
   try {
@@ -6226,6 +6229,16 @@ export async function delegateTask(
     orchestrationService,
   );
   if (
+    input.expectedPeerUpdatedAt !== undefined &&
+    (selectedTarget.kind !== 'peer' ||
+      selectedTarget.peerUpdatedAt !== input.expectedPeerUpdatedAt)
+  ) {
+    throw new ReceiverExecutionRefusal(
+      'receiver_execution_authority_changed',
+      'The task connection changed. Review the destination and try again.',
+    );
+  }
+  if (
     group &&
     (portableIntent ||
       input.taskRoomInvocationAdmission ||
@@ -7038,6 +7051,9 @@ export async function delegateTask(
         // invocation (a door check alone cannot cover what races the awaits
         // inside the service).
         await receiverAdmission?.recheck();
+        // Keep a capacity refusal on the clean side of the durable attempt
+        // claim. The actual provider turn takes its slot under the writer lock.
+        receiverAdmission?.assertStartCapacity?.();
         // #2875: check the version again immediately before the start, after
         // every preceding await. The receipt then says what was true at this
         // check — and only "when checked": nothing fences later writers.

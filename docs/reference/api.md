@@ -4484,6 +4484,60 @@ other thrown check failures return 400.
 
 ---
 
+## Station Fleet placement
+
+The personal **Station Fleet** preview exposes owner controls for placement, offers and capacity. The
+[comparison route](../../src-server/routes/projects/fleet-placement-routes.ts)
+accepts `POST /api/project-contributions/placement` with `projectSlug`,
+`localProjectId`, `portableProjectId`, `resourceId`, `agentId`, optional
+`model`, `executionAgentId` and `expectedDefinitionFingerprint`, and one
+to four distinct `destinations` with `environmentId` and saved `updatedAt`.
+A replaced local Project returns 409. The response gives `checkedAt`,
+ordered `candidates` with outcomes and optional capacity, and a nullable
+`recommendedId`. It starts no execution and grants no reservation.
+
+When creating a delegation, `expectedPeerUpdatedAt` optionally binds the
+[send](../../src-server/routes/orchestration/orchestration.ts) to the reviewed
+saved peer. The [dispatcher](../../src-server/tools/station-control-delegation.ts)
+rejects a changed version or a switch to SSH or local execution before
+forwarding. This precondition stays on the sending Station.
+
+The owner can read up to 64 [Flow assignments](../../src-server/routes/orchestration/work-items.ts)
+with `GET /api/projects/:slug/work-items/assignments?localProjectId=…`.
+Open items come first. POST to the same path with `{action:"send",input}`
+using [FlowFleetRequest](../../packages/contracts/src/work-item-provider.ts).
+Supply a fresh UUID for each new request. For a queued item use
+`{action:"retry",requestId,localProjectId}` or the same shape with `cancel`.
+Use `check` for reconciliation. Only the exact recorded grant and attempt
+can confirm a send. A concurrent or stale decision returns 409, and a 503
+requires refreshing the record before acting. The route is unavailable in
+hosted mode or when the preview is disabled.
+
+The [receiver](../../src-server/routes/projects/project-contribution-routes.ts)
+serves `GET /api/project-contributions/capacity`. PUT takes `expectedRevision`,
+`draining` and `maxConcurrent` (1–256 or null). Concurrent edits return 409.
+These controls return 403 on insufficient authority and are unavailable when
+disabled. Existing policy remains enforceable. A delegation peer may request
+`POST /api/project-contributions/query?includeRunnerCapacity=1` with only
+`portableProjectId` and `resourceId`. The receiver includes the snapshot only
+for a currently usable offer with the preview enabled. Without that parameter
+the original projection is unchanged.
+
+`GET /api/project-contributions/offer` checks owner access without writing.
+With no parameters it returns `{canManage:true}` in the data envelope. With
+both `portableProjectId` and `localProjectId` it returns those IDs and the
+current Project contribution as `expected`, or `null` for a verified absence.
+The owner view excludes checkout paths. A different local Project returns
+404. The review is unavailable with the preview disabled. To confirm one
+resource, send that exact review with `resourceId` and `enabled` to
+`PUT /api/project-contributions/offer?reviewed=1`. Include `expectedFolder`
+only when enabling, using the exact bound path shown to the owner by the local
+resolution view. The Station checks the folder again, without storing the path
+in the offer or sharing it with peers. Withdrawal also works for missing folders.
+The Station rechecks owner access and the preview during the write. Stale
+consent returns 409.
+The existing PUT without the preview parameter retains its original behavior.
+
 ## Fleet Inference
 
 The [serving routes](../../src-server/routes/inference/fleet-inference.ts) let an
@@ -9851,11 +9905,29 @@ and kept scope are rechecked at commit; delegation, relay, and identity-binding
 requests cannot use this path. A refusal may include `signInUrl` when remote
 operator sign-in is configured.
 
-Sender-side Station peer enrollment is a separate operator-only workflow under
-`/api/environments/peers/enrollments`. Its safe status response never returns the
+At `/api/environments/peers/enrollments`, GET checks this sign-in's ability to
+start a task connection (`data.canEnroll`). An operator can start one directly.
+On a personal Station with **Local task connections** enabled, a sign-in minted
+by the desktop app or local launcher can POST a destination for review. Until
+the operator approves it, status is `awaiting-owner`. A disabled preview
+answers Device requests with 404 and `feature_preview_disabled`. An ineligible
+Device cannot use an enrollment ID as a grant. The response never returns the
 exchange proof or outbound bearer. See [the SDK route and lifecycle contract](sdk.md#station-peer-enrollment)
 and [the trust boundary](../security/remote-access-threat-model.md#server-owned-station-peer-enrollment).
 Receiver approval above does not establish Project membership or execution consent.
+
+With this preview enabled, `GET /api/environments/peers` includes an opaque
+`removalRevision` only for a current operator credential. Confirm removal
+with `DELETE /api/environments/peers/:environmentId/revisions/:revision`.
+A changed entry returns 409. A missing entry or disabled preview returns
+404. Read the inventory again before a new decision. Do not fall back to
+the unconditional operator DELETE. Removing the sender's entry leaves the
+receiver's grant in place.
+
+For incoming delegation grants, `GET /api/pairing/devices` includes
+`viewerCanRevoke`. This describes the current viewer's access. The receiver
+rechecks the caller on `DELETE /api/pairing/devices/:deviceId` and requires
+a fresh passkey assertion for operator sessions.
 
 ## Operator session reads
 

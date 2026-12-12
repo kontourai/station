@@ -101,8 +101,8 @@ export function StationAccessChoices({
             />
           )}
           <p>
-            An operator on {sender} requests access. The other Station approves
-            it and chooses which Projects can run.
+            Review the destination on {sender}. The other Station approves
+            access and chooses which Projects can run.
           </p>
         </>
       )}

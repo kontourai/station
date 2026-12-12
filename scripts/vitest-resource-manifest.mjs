@@ -1775,6 +1775,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Mounted Coding tool navigation and sticky controls own a Chromium instance.
   'src-ui/src/__tests__/coding-mobile-tools.browser.test.tsx',
   'src-ui/src/__tests__/conversation-history-controls.browser.test.tsx',
+  'src-ui/src/__tests__/FleetPlacement.browser.test.tsx',
+  'src-ui/src/__tests__/project-task-connections.browser.test.tsx',
+  'src-ui/src/__tests__/linked-history.browser.test.tsx',
   'src-ui/src/__tests__/chat-message-appearance.browser.test.tsx',
   // Mounted local restart notice recovery owns a Chromium instance.
   'src-ui/src/__tests__/local-restart-notice.browser.test.tsx',

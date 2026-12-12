@@ -1,4 +1,8 @@
 export {
+  checkFleetPlacement,
+  useRunnerCapacity,
+} from './query-domains/fleetPlacement';
+export {
   fetchIntegrationStatus,
   type IntegrationStatus,
   IntegrationStatusUnsupportedError,
@@ -493,6 +497,7 @@ export {
   type PeerCredentialSummary,
   peerCredentialQueries,
   usePeerCredentialsQuery,
+  useRemovePeerCredentialMutation,
 } from './query-domains/peerCredentials';
 export {
   useBoardAttentionQuery,
@@ -1032,6 +1037,7 @@ export {
   type StartTaskFromWorkItemResult,
   startTaskFromWorkItem,
   type TaskWorkItemObservationResponse,
+  useFlowFleetAssignments,
   useStartTaskFromWorkItemMutation,
   useTaskWorkItemQuery,
   useWorkItemClaimQuery,

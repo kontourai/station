@@ -602,9 +602,13 @@ Device access.
 The server-held peer ceremony is composed by
 [PeerEnrollmentService](../../src-server/services/peers/peer-enrollment-service.ts)
 and the [peer routes](../../src-server/routes/environments/peer-credential-routes.ts).
-The controlling operator submits a stable UUID, exact origin and expected
-environment identity. Proofs and exchanged bearers stay in private server
-records; only enrollment metadata crosses the API. A reported environment ID is
+The sender submits a stable UUID, exact origin and expected environment
+identity. The operator can start directly. The **Local task connections**
+preview lets a local launcher or desktop sign-in request a separate
+[review](../../src-server/routes/environments/peer-enrollment-review.ts)
+before the sender contacts the receiver. Only that sign-in or the operator
+can continue the resulting exchange. Proofs and exchanged bearers stay in
+private server records. Only enrollment metadata crosses the API. A reported environment ID is
 not signing-key verification. Redirects are refused, and public addresses require
 HTTPS; private/loopback HTTP remains supported for personal setup.
 

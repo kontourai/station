@@ -17,6 +17,8 @@ import { SessionConversationItem } from '../session/SessionConversationItem';
 import { Empty, SkeletonList } from '../state';
 import { ExternalSessionHistory } from './ExternalSessionHistory';
 
+import { LinkedConversationHistory } from './LinkedConversationHistory';
+
 interface Session {
   id: string;
   conversationId: string;
@@ -196,6 +198,11 @@ export function ConversationHistory({
           </button>
         </div>
       </div>
+
+      {!projectScope &&
+        previews.data?.some(
+          ({ id, enabled }) => id === 'linked-conversation-history' && enabled,
+        ) && <LinkedConversationHistory />}
 
       {showArchive && openedAuthority === archiveScope?.authorityKey && (
         <ExternalSessionHistory

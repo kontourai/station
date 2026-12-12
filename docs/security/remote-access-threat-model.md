@@ -2809,13 +2809,42 @@ normal browser onboarding.
 A Station peer grant is separate from the browser or native Device grant. The
 [enrollment routes](../../src-server/routes/environments/peer-credential-routes.ts)
 start, observe, complete and locally cancel a retained enrollment under
-`/api/environments/peers/enrollments`. Mutations retain the existing operator-only
-peer-store boundary and recheck current request authority after lock acquisition
-and when publishing the outbound credential. New enrollment refuses the
+`/api/environments/peers/enrollments`. Direct credential writes, replacement
+and removal require the operator. The **Local task connections** preview on
+personal Stations lets a home-possession Device with a current `local-grant`
+or `ui-bootstrap` mint request an add-only [sender review](../../src-server/routes/environments/peer-enrollment-review.ts).
+An ordinary paired Device, an agent or a Device with inventory access alone
+cannot use that path. The native dialog requires the native host. The browser
+requires its own HttpOnly transaction cookie and the separate consent origin.
+The review binds the sender, initiating credential, enrollment ID, destination
+origin and identity, label and delegation purpose. A denial or cancellation
+before approval sends no request. The sender stores only an opaque owner hash
+in the private enrollment journal, restricting continuation to the original
+sign-in or operator. Turning off the preview blocks further Device operations.
+It leaves already saved connections in place.
+
+Mutations recheck current request authority after lock acquisition and when
+publishing the outbound credential. New enrollment refuses the
 sender's own environment and an existing destination. The store checks for
 a competing save under its cross-process lock. A conflict keeps the earlier
 connection and directs the operator to revoke an unused grant at the receiver.
 An explicit operator credential upsert can still replace an entry.
+
+A removal confirmation binds to the operator's sending Station and a
+process-keyed digest of the entire private record. The server checks the
+current operator, preview and revision under the mutation lock. A stale
+confirmation cannot delete a replacement. The conditional route has a
+separate path so older servers cannot treat the request as unconditional.
+The remote forwarder compares the original credential and endpoint after
+a readiness probe or SSH connection and when preparing request headers.
+The private store keeps the highest issued update timestamp across removals,
+so replacing a destination within the same clock tick or after a clock
+correction invalidates a previous selection. It retains no deleted peer
+identifier or credential for this check.
+Removing the sender's credential cannot recall requests already sent.
+Only the receiver can revoke the underlying grant. Its device list reports
+the caller's eligibility for this operation without authorizing the write.
+
 A Device's `access:approve`
 promotion permits deciding a receiver's pending request; it does not permit
 configuring the sender's outbound peer credentials.
@@ -2867,6 +2896,42 @@ The [route keeper](../../src-server/services/peers/__tests__/peer-enrollment-rou
 exercises the HTTP/approval/publication seams and transport faults; it does not
 establish a packaged-client, physical-device or complete Project execution
 journey.
+
+### Fleet comparison and admission
+
+The [sender](../../src-server/services/projects/fleet-placement.ts) accepts
+only selected saved task connections. It checks Project incarnation, owner
+standing, destination revision, operate scope, direct transport and the
+matching public handshake before sharing Project identifiers. An identifier
+may itself disclose a repository name. No prompt, local checkout path or
+caller-supplied origin crosses this boundary. Responses are size and time
+bounded. A stale capacity reading, mismatched Project or Agent, or a change
+to the grant cannot produce a new recommendation. The comparison can race
+other submissions, so the [receiver](../../src-server/services/orchestration/runner-capacity.ts)
+admits portable turns under the durable turn writer transaction. Unknown
+turn outcomes remain occupied. Restoring a home must preserve the policy
+and turn records together. Restoring a backup cannot prove that remote work
+has stopped. Reconcile affected attempts before resuming.
+
+[Flow dispatch](../../src-server/services/projects/flow-fleet-dispatch.ts)
+checks the local owner, current Project, canonical ready issue and destination.
+Only the issue reference and fixed work instructions enter the prompt. Treat
+remote issue content as untrusted. The sending
+[assignment store](../../src-server/services/orchestration/flow-assignment-store.ts)
+stores a request and attempt ID, a workspace digest, the grant binding and
+receipt references. It excludes the bearer, issue body and worker output.
+The local Flow claim excludes competing work in the same claim store.
+Independent checkouts with independent claim stores have no common lock.
+A lost reply or a changed grant must never cause a second dispatch.
+
+The [capacity migration](../../src-server/domain/migrations/033-runner-capacity.ts)
+marks existing active portable turns in one transaction. A fresh policy is
+unlimited. The [SQLite backup test](../../src-server/services/orchestration/__tests__/runner-capacity.test.ts)
+checks a restored pause and an uncertain slot. This does not establish that
+an older sender backup includes later remote work. Preserve the Station
+database and the Project’s Flow claim files together and check the receiver
+before reactivating a restored sender. Avoid running two restored copies of
+the same Station identity.
 
 ## Attached terminal transcripts
 

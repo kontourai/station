@@ -5,9 +5,9 @@ import {
   type DelegatedTaskHandle,
   type DelegationTargetOption,
   isApiRequestScope,
-  projectIdentityReadFailure,
   useDelegateOrchestrationTaskMutation,
   useDelegationOptionsQuery,
+  useFeaturePreviewsQuery,
   usePeerCredentialsQuery,
   useSshEnvironmentsQuery,
 } from '@kontourai/station-sdk';
@@ -18,6 +18,7 @@ import {
   useScopedProjectIdentityQuery,
   useScopedProjectQuery,
 } from '../../contexts/ProjectsContext';
+import { useTaskConnectionAccess } from '../../hooks/useTaskConnectionAccess';
 import {
   CONNECTION_SETUP_RETURN_EVENT,
   openConnectionsModal,
@@ -31,6 +32,7 @@ import {
   selectablePeerStations,
 } from '../../utils/peerEnvironmentOptions';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { STATION_FLEET_PREVIEW } from '../../views/station/station-sections';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import {
@@ -38,6 +40,9 @@ import {
   MISSING_ENVIRONMENT_NOTICE,
 } from '../EnvironmentPicker';
 import { ErrorState } from '../state';
+import { FleetPlacement } from './FleetPlacement';
+import { PortableProjectNotices } from './PortableProjectNotices';
+import { useFleetPlacement } from './useFleetPlacement';
 
 interface DelegationLauncherProps {
   isOpen: boolean;
@@ -80,17 +85,8 @@ type TargetOption = {
  * Named placement states for personal-peer portable execution (#480/#1964).
  * Every state names what is known; none guesses a target and none falls back
  * to receiver-local slug/path or local execution when portable intent cannot
- * be formed. Eligibility stays "unverified" until an authorized
- * controller-side offer query exists — the Station confirms on submit.
+ * be formed. A comparison is advisory. The receiver admits each turn.
  */
-const PORTABLE_IDENTITY_NOTICE =
-  'Checking this Project\u2019s portable identity\u2026';
-const PORTABLE_IDENTITY_MISSING_NOTICE =
-  'This Project has no portable identity, so it can\u2019t be placed on a paired Station.';
-const PORTABLE_IDENTITY_SETUP_GUIDANCE =
-  'Prepare one explicitly with `station projects prepare-identity <slug>` and choose its execution resource with `station projects execution-root <slug> --repo-id=<resource-id> --path=<relative-path>`, then retry. Attaching a copy elsewhere is a separate explicit step (`station projects attach`).';
-const PORTABLE_RESOURCE_MISSING_NOTICE =
-  'This Project\u2019s portable identity declares no executable resource to place.';
 const PORTABLE_RESOURCE_CHOICE_NOTICE =
   'Choose which Project resource to place on the selected Station.';
 const PORTABLE_SSH_UNSUPPORTED_NOTICE =
@@ -99,50 +95,10 @@ const PEER_CANNOT_OPERATE_NOTICE =
   'This paired Station\u2019s credential can\u2019t start work there. Pair it again with permission to run work, or choose another Station.';
 const PORTABLE_SSH_UNSUPPORTED_GUIDANCE =
   'Choose a paired Station, or This Station to run it here.';
-const PORTABLE_IDENTITY_DENIED_NOTICE =
-  'This Station refused to share this Project\u2019s placement details.';
-const PORTABLE_IDENTITY_DENIED_GUIDANCE =
-  'Nothing was sent. Check access and retry.';
-const PORTABLE_IDENTITY_UNAVAILABLE_NOTICE =
-  "Couldn't load this Project's placement details.";
-const PORTABLE_IDENTITY_UNAVAILABLE_GUIDANCE =
-  'Nothing was sent. Retry when ready.';
 const PORTABLE_OFFER_UNVERIFIED_NOTICE =
   'Offer not verified from here; the selected Station confirms it on submit.';
-const PORTABLE_IDENTITY_STALE_INCARNATION_NOTICE =
-  'This Project changed since its placement details loaded. Nothing was sent; retry.';
 const PORTABLE_AUTHORITY_STALE_NOTICE =
   'Station access changed before the task could start. The draft is kept; choose the Station again and retry.';
-
-/**
- * Placement-surface view of the SDK's discriminated identity-read outcome
- * (#480 review). Only the SDK's `not-prepared` — a 404 carrying the
- * `project_identity_not_prepared` wire code, i.e. the server found the
- * Project and holds no identity record — is a VERIFIED missing identity
- * with prepare guidance. An unverified 404 (old server, proxy, removed
- * Project), a denial, and every other failure refuse visibly with retry
- * and never invent absence or readiness. Branches on transport status +
- * machine code, never on message text.
- */
-type ProjectIdentityFailureKind = 'missing' | 'denied' | 'unavailable';
-
-function projectIdentityFailureKind(
-  error: unknown,
-): ProjectIdentityFailureKind {
-  const failure = projectIdentityReadFailure(error);
-  if (failure === 'not-prepared') return 'missing';
-  if (failure === 'denied') return 'denied';
-  return 'unavailable';
-}
-
-/**
- * A 404 that verifies nothing — an old Station without the identity
- * endpoint, a proxy 404, a non-JSON 404 body, or a removed Project. Treated
- * exactly like any other unavailable read: retry/access guidance only,
- * never an absence claim and never speculative setup help (#480 final
- * review — the unverified 404 has no established diagnosis, so naming the
- * prepare command would expose implementation detail as if it were one).
- */
 
 type PlacementResource = {
   id: string;
@@ -205,12 +161,21 @@ export function DelegationLauncher({
   // missing wiring. `GET /api/environments/peers` is `access:manage`-gated
   // for a remote caller — a non-operator browser session 403s, so peers are
   // rendered only on success, exactly like the Computers page.
-  const peerCredentialsQuery = usePeerCredentialsQuery({ enabled: isOpen });
+  const requestScope = useHostRequestAuthorityScope();
+  const { canEnroll } = useTaskConnectionAccess(requestScope, isOpen);
+  const peerCredentialsQuery = usePeerCredentialsQuery({
+    enabled: isOpen && !!requestScope,
+    requestScope,
+  });
+  const fleet = useFeaturePreviewsQuery(
+    apiBase,
+    { enabled: isOpen && !!requestScope && !!projectSlug },
+    requestScope,
+  ).data?.some((item) => item.id === STATION_FLEET_PREVIEW && item.enabled);
   const peerStations = useMemo(
     () => selectablePeerStations(peerCredentialsQuery.data, environments),
     [environments, peerCredentialsQuery.data],
   );
-  const requestScope = useHostRequestAuthorityScope();
   // Portable identity loads under the CAPTURED current Home/authority +
   // Project scope, keyed by all three — a late response for a previous
   // Home/authority/Project can never satisfy the current selection. The
@@ -275,7 +240,7 @@ export function DelegationLauncher({
       ? { ...(projectSlug ? { projectSlug } : {}) }
       : { environmentId },
     apiBase,
-    { enabled: isOpen && !projectDefaultsUnavailable },
+    { enabled: isOpen && !projectDefaultsUnavailable, requestScope },
   );
 
   const discoveryMatchesEnvironment =
@@ -406,8 +371,6 @@ export function DelegationLauncher({
     target,
   ]);
 
-  if (!isOpen || setupRequestId) return null;
-
   const selectedTarget = targets.find((option) => option.value === target);
   const unavailableTargets = targets.filter((option) => !option.ready);
   const selectedEnvironment = environments?.find(
@@ -451,12 +414,6 @@ export function DelegationLauncher({
   const portableIdentityPending =
     portablePlacement && !identityLoaded && !identityFailed;
   const portableIdentityFailure = portablePlacement && identityFailed;
-  const identityFailureKind = portableIdentityFailure
-    ? projectIdentityFailureKind(identityError)
-    : null;
-  const portableIdentityMissing = identityFailureKind === 'missing';
-  const portableIdentityDenied = identityFailureKind === 'denied';
-  const portableIdentityUnavailable = identityFailureKind === 'unavailable';
   const portableResourceMissing =
     portablePlacement && identityLoaded && identityResources.length === 0;
   const portableResourceChoiceRequired =
@@ -523,14 +480,56 @@ export function DelegationLauncher({
     : null;
   const environmentUnavailable = Boolean(
     projectDefaultsUnavailable ||
+      (Boolean(projectSlug) &&
+        environmentId !== 'current' &&
+        (!environmentsLoaded ||
+          !selectedPeer ||
+          !peerCredentialsQuery.isSuccess)) ||
       sshRefusals.includes('ssh-unverified') ||
       peerCannotOperate,
   );
+
+  const comparisonIntent =
+    fleet &&
+    projectSlug &&
+    project?.id &&
+    projectLoaded &&
+    identityLoaded &&
+    projectIdentity?.association.localProjectId === project.id &&
+    resourceAvailable &&
+    resourceId &&
+    selectedTarget
+      ? {
+          projectSlug,
+          localProjectId: project.id,
+          portableProjectId: projectIdentity.identity.id,
+          resourceId,
+          agentId: selectedTarget.id,
+          ...(model.trim() ? { model: model.trim() } : {}),
+          ...(overrideSelected && executionAgentId
+            ? { executionAgentId, expectedDefinitionFingerprint }
+            : {}),
+        }
+      : undefined;
+  const {
+    pin,
+    checking,
+    pinInvalid,
+    comparisonFailed,
+    authority,
+    choose: choosePlacement,
+    reviewConnection,
+    recheckDestination,
+  } = useFleetPlacement(isOpen, requestScope, comparisonIntent, selectedPeer);
+  if (!isOpen || setupRequestId) return null;
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (
       !selectedTarget?.ready ||
+      pinInvalid ||
+      checking ||
+      mutation.isPending ||
       overrideUnavailable ||
       !prompt.trim() ||
       environmentUnavailable ||
@@ -578,9 +577,20 @@ export function DelegationLauncher({
       return;
     }
     try {
+      if (pin) {
+        const confirmed = await recheckDestination();
+        if (!capturedScope?.isCurrent()) {
+          setAuthorityStale(true);
+          return;
+        }
+        if (!confirmed) return;
+      }
       const task = await mutation.mutateAsync({
         input: {
           prompt: capturedPrompt,
+          ...(selectedPeer
+            ? { expectedPeerUpdatedAt: selectedPeer.updatedAt }
+            : {}),
           target: {
             environment:
               capturedEnvironmentId === 'current'
@@ -647,6 +657,8 @@ export function DelegationLauncher({
             variant="primary"
             disabled={
               mutation.isPending ||
+              checking ||
+              pinInvalid ||
               isDiscovering ||
               Boolean(discoveryError) ||
               !prompt.trim() ||
@@ -657,7 +669,11 @@ export function DelegationLauncher({
               sshProjectBlocked
             }
           >
-            {mutation.isPending ? 'Starting…' : submitLabel}
+            {checking
+              ? 'Checking Station…'
+              : mutation.isPending
+                ? 'Starting…'
+                : submitLabel}
           </Button>
         </>
       }
@@ -683,6 +699,7 @@ export function DelegationLauncher({
             Task
             <textarea
               ref={promptRef}
+              disabled={checking}
               value={prompt}
               rows={5}
               placeholder="Implement the next bounded backlog item and verify it locally…"
@@ -723,20 +740,61 @@ export function DelegationLauncher({
             </Button>
           </div>
 
-          <Button
-            onClick={() => {
-              const id = randomCorrelationId();
-              setSetupRequestId(id);
-              openConnectionsModal({
-                mode: 'connect-station',
-                setupRequestId: id,
-                projectName: projectName ?? undefined,
-                peerOnly: true,
-              });
-            }}
-          >
-            Connect a Station for this task
-          </Button>
+          {comparisonIntent &&
+            requestScope &&
+            peerStations.length > 0 &&
+            !checking &&
+            !mutation.isPending && (
+              <FleetPlacement
+                key={JSON.stringify([
+                  authority,
+                  comparisonIntent,
+                  environmentId,
+                  peerStations.map((peer) => [
+                    peer.environmentId,
+                    peer.updatedAt,
+                  ]),
+                ])}
+                scope={requestScope}
+                peers={peerStations}
+                intent={comparisonIntent}
+                resourceName={
+                  identityResources.find((repo) => repo.id === resourceId)
+                    ?.name ?? comparisonIntent.resourceId
+                }
+                onChoose={(input) => {
+                  reviewConnection();
+                  choosePlacement(input);
+                  setEnvironmentId(input.destinations[0]!.environmentId);
+                  setChosenResourceId(input.resourceId);
+                  setAuthorityStale(false);
+                }}
+              />
+            )}
+          {(pinInvalid || comparisonFailed) && (
+            <ErrorState
+              variant="compact"
+              title="This destination could not be confirmed."
+              description="Your draft is saved here. Check availability or choose another Station."
+            />
+          )}
+          {canEnroll && (
+            <Button
+              disabled={checking}
+              onClick={() => {
+                const id = randomCorrelationId();
+                setSetupRequestId(id);
+                openConnectionsModal({
+                  mode: 'connect-station',
+                  setupRequestId: id,
+                  projectName: projectName ?? undefined,
+                  peerOnly: true,
+                });
+              }}
+            >
+              Connect a Station for this task
+            </Button>
+          )}
 
           {discoveryError && (
             <ErrorState
@@ -771,6 +829,21 @@ export function DelegationLauncher({
               )}
             </p>
           )}
+          {projectSlug &&
+            environmentId !== 'current' &&
+            !isSshEnvironment &&
+            !danglingDefaultEnvironment &&
+            !environmentsFailed &&
+            (!environmentsLoaded ||
+              !selectedPeer ||
+              !peerCredentialsQuery.isSuccess) && (
+              <p className="delegation-launcher__hint" role="status">
+                {environmentsLoaded &&
+                (peerCredentialsQuery.isSuccess || peerCredentialsQuery.isError)
+                  ? 'This task connection is unavailable. Choose a different Station or reconnect.'
+                  : 'Checking the task connection…'}
+              </p>
+            )}
           {danglingDefaultEnvironment && (
             <p className="delegation-launcher__hint" role="status">
               {MISSING_ENVIRONMENT_NOTICE}
@@ -794,60 +867,15 @@ export function DelegationLauncher({
               </span>
             </div>
           )}
-          {portableIdentityPending && (
-            <p className="delegation-launcher__hint" role="status">
-              {PORTABLE_IDENTITY_NOTICE}
-            </p>
-          )}
-          {portableIdentityMissing && (
-            <div className="delegation-launcher__discovery-error" role="alert">
-              <span>{PORTABLE_IDENTITY_MISSING_NOTICE}</span>
-              <span className="delegation-launcher__hint">
-                {PORTABLE_IDENTITY_SETUP_GUIDANCE}
-              </span>
-              <button type="button" onClick={() => void retryIdentity()}>
-                Retry Project identity
-              </button>
-            </div>
-          )}
-          {portableIdentityDenied && (
-            <div className="delegation-launcher__discovery-error" role="alert">
-              <span>{PORTABLE_IDENTITY_DENIED_NOTICE}</span>
-              <span className="delegation-launcher__hint">
-                {PORTABLE_IDENTITY_DENIED_GUIDANCE}
-              </span>
-              <button type="button" onClick={() => void retryIdentity()}>
-                Retry Project identity
-              </button>
-            </div>
-          )}
-          {portableIdentityUnavailable && (
-            <div className="delegation-launcher__discovery-error" role="alert">
-              <span>{PORTABLE_IDENTITY_UNAVAILABLE_NOTICE}</span>
-              <span className="delegation-launcher__hint">
-                {PORTABLE_IDENTITY_UNAVAILABLE_GUIDANCE}
-              </span>
-              <button type="button" onClick={() => void retryIdentity()}>
-                Retry Project identity
-              </button>
-            </div>
-          )}
-          {identityIncarnationMismatch && (
-            <div className="delegation-launcher__discovery-error" role="alert">
-              <span>{PORTABLE_IDENTITY_STALE_INCARNATION_NOTICE}</span>
-              <button type="button" onClick={() => void retryIdentity()}>
-                Retry Project identity
-              </button>
-            </div>
-          )}
-          {portableResourceMissing && (
-            <div className="delegation-launcher__discovery-error" role="alert">
-              <span>{PORTABLE_RESOURCE_MISSING_NOTICE}</span>
-              <span className="delegation-launcher__hint">
-                {PORTABLE_IDENTITY_SETUP_GUIDANCE}
-              </span>
-            </div>
-          )}
+          <PortableProjectNotices
+            pending={portableIdentityPending}
+            failed={portableIdentityFailure}
+            error={identityError}
+            mismatch={identityIncarnationMismatch}
+            missingResource={portableResourceMissing}
+            setupSlug={fleet ? projectSlug : undefined}
+            retry={() => void retryIdentity()}
+          />
           {portableResourceChoiceRequired && (
             <p className="delegation-launcher__hint" role="status">
               {PORTABLE_RESOURCE_CHOICE_NOTICE}
@@ -855,7 +883,9 @@ export function DelegationLauncher({
           )}
           {portableReady && (
             <p className="delegation-launcher__hint" role="status">
-              {PORTABLE_OFFER_UNVERIFIED_NOTICE}
+              {pin && !pinInvalid
+                ? 'Station selected. Availability is checked again when you send.'
+                : PORTABLE_OFFER_UNVERIFIED_NOTICE}
             </p>
           )}
           {portablePlacement &&
@@ -866,9 +896,11 @@ export function DelegationLauncher({
                 <select
                   aria-label="Project resource"
                   value={resourceId ?? ''}
-                  onChange={(event) =>
-                    setChosenResourceId(event.target.value || null)
-                  }
+                  disabled={checking}
+                  onChange={(event) => {
+                    choosePlacement();
+                    setChosenResourceId(event.target.value || null);
+                  }}
                 >
                   <option value="">Choose a resource…</option>
                   {resourceChoiceUnavailable && (
@@ -899,7 +931,9 @@ export function DelegationLauncher({
                   Worker
                   <select
                     value={target}
+                    disabled={checking}
                     onChange={(event) => {
+                      choosePlacement();
                       const nextTarget = event.target.value;
                       setTarget(nextTarget);
                       setModel(
@@ -932,7 +966,10 @@ export function DelegationLauncher({
                   Station
                   <select
                     value={environmentId}
+                    disabled={checking}
                     onChange={(event) => {
+                      choosePlacement();
+                      reviewConnection();
                       setEnvironmentId(event.target.value);
                       setTarget('');
                       setModel('');
@@ -989,9 +1026,13 @@ export function DelegationLauncher({
                 <input
                   aria-label="Model"
                   value={model}
+                  disabled={checking}
                   placeholder="Use worker configuration"
                   list="delegation-launcher-models"
-                  onChange={(event) => setModel(event.target.value)}
+                  onChange={(event) => {
+                    choosePlacement();
+                    setModel(event.target.value);
+                  }}
                 />
                 {targetModels.length ? (
                   <datalist id="delegation-launcher-models">

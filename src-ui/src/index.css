@@ -2734,6 +2734,55 @@ button:hover:where(:not(:disabled)) {
   gap: 12px;
 }
 
+.delegation-launcher__comparison {
+  padding: var(--k-space-3);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.delegation-launcher__comparison .disclosure-toggle {
+  justify-self: start;
+  min-block-size: var(--touch-target-min, 0px);
+}
+
+.delegation-launcher__comparison label {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  min-block-size: 44px;
+  gap: var(--k-space-1) var(--k-space-3);
+  cursor: pointer;
+}
+
+.delegation-launcher__comparison label:has(:disabled) {
+  cursor: default;
+}
+
+.delegation-launcher__comparison label > span + span {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.delegation-launcher__comparison [role="status"] {
+  border-top: var(--k-border-thin) solid var(--k-line);
+  padding-top: var(--k-space-3);
+}
+
+.delegation-launcher__comparison input[type="checkbox"] {
+  inline-size: 1.125rem;
+  min-height: 0;
+  block-size: 1.125rem;
+  margin: 0;
+  accent-color: var(--st-accent);
+}
+
+.delegation-launcher__comparison small {
+  display: block;
+  color: var(--k-text-muted);
+  font-weight: 400;
+}
+
 .delegation-launcher__routing-summary {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -6204,6 +6253,19 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 
   .delegation-launcher__grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .delegation-launcher__comparison label {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .delegation-launcher__comparison label > span + span {
+    grid-column: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--k-space-2);
+    text-align: start;
   }
 
   .command-launcher__preview dl > div {

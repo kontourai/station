@@ -36,6 +36,8 @@ import { StationPeerSetup } from '../views/station/StationPeerSetup';
 
 const wire = vi.hoisted(() => ({
   observation: vi.fn(),
+  eligible: vi.fn(),
+  broker: vi.fn(),
   start: vi.fn(),
   get: vi.fn(),
   complete: vi.fn(),
@@ -61,6 +63,9 @@ const wire = vi.hoisted(() => ({
     | null,
   qrScanner: vi.fn(),
 }));
+vi.mock('../platform/native/useNativeConsentBroker', () => ({
+  useNativeConsentBroker: () => wire.broker,
+}));
 vi.mock('@kontourai/station-sdk/authority-observation', () => ({
   getAuthorityObservation: wire.observation,
 }));
@@ -71,6 +76,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
 });
 vi.mock('../../../packages/sdk/src/client/peer-enrollments', () => ({
   startPeerEnrollment: wire.start,
+  canReviewPeerEnrollment: wire.eligible,
   getPeerEnrollment: wire.get,
   completePeerEnrollment: wire.complete,
   cancelPeerEnrollment: wire.cancel,
@@ -277,6 +283,8 @@ describe('Connect Station grant composition', () => {
       verdict: 'compatible',
       reason: 'Compatible',
     });
+    wire.eligible.mockReset().mockResolvedValue(false);
+    wire.broker.mockReset().mockResolvedValue({ status: 'ok' });
     wire.start.mockReset();
     wire.get.mockReset();
     wire.complete.mockReset();
@@ -590,7 +598,12 @@ describe('Connect Station grant composition', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Check approval' }),
     );
-    await screen.findByText(/Peer access approved/);
+    await screen.findByText(/Task connection saved/);
+    expect(
+      sessionStorage.getItem(
+        'station-peer-enrollment:https://controller.test:controller-authority:https://destination.test:remote-station',
+      ),
+    ).toBeNull();
     expect(wire.start).toHaveBeenCalledOnce();
     expect(wire.complete).toHaveBeenCalledOnce();
     expect(wire.joinPanel).not.toHaveBeenCalled();
@@ -689,7 +702,7 @@ describe('Connect Station grant composition', () => {
     );
     expect(wire.select).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Check approval' }));
-    await screen.findByText(/Peer access approved/);
+    await screen.findByText(/Task connection saved/);
     expect(wire.start).toHaveBeenCalledOnce();
     expect(wire.select).not.toHaveBeenCalled();
   });
@@ -891,6 +904,113 @@ describe('Connect Station grant composition', () => {
     expect(wire.cancel).not.toHaveBeenCalled();
   });
 
+  test.each(['browser', 'desktop'])(
+    'keeps receiver approval separate from the %s sender review',
+    async (surface) => {
+      wire.observation.mockResolvedValue({
+        grant: { kind: 'device', grantedScopes: ['access:manage'] },
+      });
+      wire.eligible.mockResolvedValue(true);
+      const reviewUrl =
+        surface === 'browser'
+          ? 'https://controller.test:48102/consent/review-id'
+          : null;
+      const review = {
+        ...pending,
+        matchNumber: undefined,
+        status: 'awaiting-owner',
+        ownerReview: { id: 'review-id', reviewUrl },
+      };
+      wire.start.mockImplementation(async (_base, { id }) => ({
+        ...review,
+        id,
+      }));
+      wire.get.mockImplementation(async (_base, id) => ({ ...review, id }));
+      const popup = vi.spyOn(window, 'open').mockReturnValue(null);
+      try {
+        const { client } = mount();
+        await identify();
+        const request = screen.getByRole('button', {
+          name: 'Request selected access',
+        });
+        await waitFor(() => expect(request).toHaveProperty('disabled', false));
+        fireEvent.click(request);
+        const open = await screen.findByRole('button', {
+          name: reviewUrl ? 'Review in a new tab' : 'Review on this computer',
+        });
+        expect(
+          screen.queryByRole('button', { name: 'Check approval' }),
+        ).toBeNull();
+        expect(wire.complete).not.toHaveBeenCalled();
+        wire.get.mockImplementation(async (_base, id) => ({ ...pending, id }));
+        fireEvent.click(open);
+        if (reviewUrl) {
+          expect(popup).toHaveBeenCalledWith(
+            reviewUrl,
+            '_blank',
+            'noopener,noreferrer',
+          );
+          expect(wire.broker).not.toHaveBeenCalled();
+          await act(async () => {
+            await client.invalidateQueries({ queryKey: ['peer-enrollments'] });
+          });
+        } else {
+          expect(wire.broker).toHaveBeenCalledWith('review-id');
+          expect(popup).not.toHaveBeenCalled();
+        }
+        expect(
+          await screen.findByRole('button', { name: 'Check approval' }),
+        ).toBeTruthy();
+        expect(wire.complete).not.toHaveBeenCalled();
+      } finally {
+        popup.mockRestore();
+      }
+    },
+  );
+
+  test.each(['untrusted address', 'native failure'])(
+    'keeps review recoverable after a %s',
+    async (reason) => {
+      const reviewUrl =
+        reason === 'untrusted address'
+          ? 'https://elsewhere.test/consent/review-id'
+          : null;
+      const review = {
+        ...pending,
+        status: 'awaiting-owner',
+        ownerReview: { id: 'review-id', reviewUrl },
+      };
+      wire.start.mockImplementation(async (_base, { id }) => ({
+        ...review,
+        id,
+      }));
+      wire.get.mockImplementation(async (_base, id) => ({ ...review, id }));
+      wire.broker.mockRejectedValue(new Error('Dialog unavailable'));
+      mount();
+      await identify();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Request selected access' }),
+      );
+      if (reviewUrl) {
+        await screen.findByText('Check the review address');
+        expect(
+          screen.queryByRole('button', { name: 'Review in a new tab' }),
+        ).toBeNull();
+      } else {
+        fireEvent.click(
+          await screen.findByRole('button', {
+            name: 'Review on this computer',
+          }),
+        );
+        await screen.findByText('Couldn’t open the review');
+      }
+      expect(
+        screen.getByRole('button', { name: 'Cancel task request' }),
+      ).toHaveProperty('disabled', false);
+      expect(wire.complete).not.toHaveBeenCalled();
+    },
+  );
+
   test('starting a peer request waits for its reservation before reading status', async () => {
     const start = deferred<PeerEnrollment>();
     wire.start.mockReturnValueOnce(start.promise);
@@ -961,7 +1081,9 @@ describe('Connect Station grant composition', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Request selected access' }),
     );
-    await screen.findByText('Peer setup needs operator access on Kontour.');
+    await screen.findByText(
+      'Task setup needs the original sign-in on Kontour.',
+    );
     const reservation = wire.start.mock.calls[0][1].id;
     expect(
       sessionStorage.getItem(
@@ -1023,9 +1145,11 @@ describe('Connect Station grant composition', () => {
     await screen.findByText('Waiting for https://destination.test to approve.');
     wire.complete.mockRejectedValueOnce(new StationHttpError(403, 'Forbidden'));
     fireEvent.click(screen.getByRole('button', { name: 'Check approval' }));
-    await screen.findByText('Peer setup needs operator access on Kontour.');
+    await screen.findByText(
+      'Task setup needs the original sign-in on Kontour.',
+    );
     fireEvent.click(
-      screen.getByRole('button', { name: 'Cancel peer request' }),
+      screen.getByRole('button', { name: 'Cancel task request' }),
     );
     await screen.findByText('Task connection request cancelled.');
     fireEvent.click(
@@ -1102,7 +1226,7 @@ describe('Connect Station grant composition', () => {
       </QueryClientProvider>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Check approval' }));
-    await screen.findByText(/Peer access approved/);
+    await screen.findByText(/Task connection saved/);
     expect(screen.queryByText(/007 120/)).toBeNull();
     wire.get.mockRejectedValue(new Error('Operator access denied'));
     await act(async () => {
@@ -1111,7 +1235,7 @@ describe('Connect Station grant composition', () => {
       });
     });
     await screen.findByText(/Couldn't read the request status/);
-    expect(screen.queryByText(/Peer access approved/)).toBeNull();
+    expect(screen.queryByText(/Task connection saved/)).toBeNull();
     expect(
       screen.queryByText('Waiting for https://destination.test to approve.'),
     ).toBeNull();

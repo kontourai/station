@@ -43,6 +43,7 @@ import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { formatDateTime } from '../../utils/relativeTime';
 import { StationUiError } from '../../utils/StationUiError';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { PeerEnrollmentReview } from './PeerEnrollmentReview';
 import { StationAccessChoices } from './StationAccessChoices';
 import './ConnectStationDialog.css';
 
@@ -53,7 +54,9 @@ interface Destination {
 }
 
 const peerOutcome = {
-  connected: 'Peer access approved.',
+  'awaiting-owner':
+    'Review this destination first. The receiving Station will then get a request.',
+  connected: 'Task connection saved.',
   cancelled: 'Task connection request cancelled.',
   denied: 'The receiving Station declined this request.',
   expired: 'This request expired. Ask again for a new number.',
@@ -199,7 +202,9 @@ export function ConnectStationDialog({
   const peerAvailable =
     access.isSuccess && access.data && !stale && !selectedControllerTarget;
 
-  const reservationKey = (target: Destination) =>
+  const reservationKey = (
+    target: Pick<Destination, 'apiBase' | 'environmentId'>,
+  ) =>
     `station-peer-enrollment:${controller.apiBase}:${scope?.authorityKey ?? 'unscoped'}:${target.apiBase}:${target.environmentId}`;
 
   const identify = useMutation({
@@ -396,7 +401,11 @@ export function ConnectStationDialog({
       enabled: Boolean(reservation) && peerAvailable && !start.isPending,
       refetchInterval: (query: Query<PeerEnrollment>) => {
         const status = query.state.data?.status ?? enrollment?.status;
-        return status === 'pending' || !status ? 3_000 : false;
+        return status === 'awaiting-owner'
+          ? 1_500
+          : status === 'pending' || !status
+            ? 3_000
+            : false;
       },
     },
   );
@@ -506,6 +515,22 @@ export function ConnectStationDialog({
   };
   const close = () => onClose();
   const status = observed?.status;
+  const completedKey =
+    status === 'connected' && observed ? reservationKey(observed) : undefined;
+  useEffect(() => {
+    if (!completedKey || !scope?.isCurrent()) return;
+    // A finished request must not take over the next visit to this address.
+    // Leave any newer reservation, including one from another tab, alone.
+    try {
+      const saved = sessionStorage.getItem(completedKey);
+      if (saved && JSON.parse(saved)?.id === observed?.id)
+        sessionStorage.removeItem(completedKey);
+    } catch {
+      setError(
+        'Task connection saved. Reopen this browser to clear the old request.',
+      );
+    }
+  }, [completedKey, observed?.id, scope]);
   const peerNumber =
     status === 'pending' && observed && observed.expiresAt > Date.now()
       ? observed.matchNumber
@@ -578,7 +603,7 @@ export function ConnectStationDialog({
   }
 
   if (!isOpen) {
-    return reservation && status !== 'cancelled' ? (
+    return reservation && status !== 'cancelled' && status !== 'connected' ? (
       <aside className="connect-station-status" aria-live="polite">
         <span>
           {destination?.label}:{' '}
@@ -825,7 +850,7 @@ export function ConnectStationDialog({
                 ) : (
                   <p role="status">
                     {peerAuthorityRefused
-                      ? `Peer setup needs operator access on ${controller.name}.`
+                      ? `Task setup needs the original sign-in on ${controller.name}.`
                       : peerMessage}
                   </p>
                 )}
@@ -845,11 +870,13 @@ export function ConnectStationDialog({
                 ) : null}
                 {peerStatus.error && !peerAuthorityRefused ? (
                   <p role="alert">
-                    Couldn't read the request status. Peer setup needs a trusted
-                    operator session on {controller.name}.
+                    Couldn't read the request status. Check your connection to{' '}
+                    {controller.name}.
                   </p>
                 ) : null}
-                {observed?.status === 'pending' && !peerAuthorityRefused ? (
+                {(observed?.status === 'pending' ||
+                  observed?.status === 'awaiting-owner') &&
+                !peerAuthorityRefused ? (
                   <p>Approval expires: {formatDateTime(observed.expiresAt)}</p>
                 ) : null}
                 {peerNeedsRetry && !peerAuthorityRefused ? (
@@ -860,7 +887,7 @@ export function ConnectStationDialog({
                 ) : null}
                 {peerAuthorityRefused ? (
                   <p>
-                    Open setup from an operator session, then retry this same
+                    Reopen setup on the sending computer, then retry this
                     request.
                   </p>
                 ) : null}
@@ -880,7 +907,15 @@ export function ConnectStationDialog({
                     label="Peer request actions"
                     overflowLabel="More peer request actions"
                     primary={
-                      outcomeUnknown ? undefined : peerNeedsRetry ? (
+                      outcomeUnknown ? undefined : status ===
+                          'awaiting-owner' && observed?.ownerReview ? (
+                        <PeerEnrollmentReview
+                          apiBase={controller.apiBase}
+                          review={observed.ownerReview}
+                          disabled={peerBusy || !peerAvailable}
+                          onReviewed={() => void peerStatus.refetch()}
+                        />
+                      ) : peerNeedsRetry ? (
                         <Button
                           disabled={peerBusy || !peerAvailable}
                           onClick={() => requestPeer()}
@@ -907,7 +942,7 @@ export function ConnectStationDialog({
                         disabled={peerBusy || !peerAvailable}
                         onClick={cancelPeer}
                       >
-                        Cancel peer request
+                        Cancel task request
                       </Button>
                     }
                   />

@@ -46,6 +46,7 @@ import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceCont
 import { useOpenDeviceInRegion } from '../../contexts/useOpenDeviceInRegion';
 import { useOpenBrowserSessionInRegion } from '../../contexts/useOpenInRegion';
 import { useThisStationName } from '../../hooks/useActiveStationName';
+import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { STATION_READINESS_WATCH_MS } from '../../hooks/useExecutionStationCatalog';
 import {
   checkServerHealth,
@@ -54,6 +55,8 @@ import {
 import { peerPlacementRefusals } from '../../utils/executionPlacement';
 import { formatBytes } from '../../utils/formatBytes';
 import { peerStationLabel } from '../../utils/peerEnvironmentOptions';
+import { FleetMap } from './FleetMap';
+import { RunnerCapacityControls } from './RunnerCapacityControls';
 import {
   type StationHealth as Health,
   peerHealth,
@@ -201,7 +204,16 @@ function AvailableStorage({ storage }: Pick<FleetCardProps, 'storage'>) {
       <dd>
         {valid ? (
           <>
-            {formatBytes(storage.availableBytes)}
+            <div className="station-fleet__load">
+              <meter
+                aria-label="Disk space available"
+                min={0}
+                max={storage.totalBytes}
+                value={storage.availableBytes}
+                aria-valuetext={formatBytes(storage.availableBytes)}
+              />
+              <span>{formatBytes(storage.availableBytes)}</span>
+            </div>
             <small>
               of {formatBytes(storage.totalBytes)} on the Station drive
             </small>
@@ -230,6 +242,8 @@ function peerGuidance(peer: PeerCredentialSummary, health: Health) {
 }
 
 interface FleetCardProps {
+  cardId?: string;
+  capacity?: ReactNode;
   name: string;
   local?: boolean;
   peer?: PeerCredentialSummary;
@@ -251,6 +265,8 @@ interface FleetCardProps {
 }
 
 function FleetCard({
+  cardId,
+  capacity,
   name,
   local,
   peer,
@@ -276,6 +292,8 @@ function FleetCard({
   const [expanded, setExpanded] = useState(false);
   return (
     <article
+      id={cardId}
+      tabIndex={cardId ? -1 : undefined}
       className="station-fleet__card content-stack"
       aria-labelledby={title}
     >
@@ -287,6 +305,16 @@ function FleetCard({
           </span>
         }
         headingId={title}
+        current={
+          local
+            ? system?.build?.shortSha
+            : health === 'reachable'
+              ? peer?.readiness?.software?.version
+              : undefined
+        }
+        checkedAt={
+          health === 'connected' ? undefined : peer?.readiness?.checkedAt
+        }
         badge={stationHealthBadges[health]}
       />
       <div className="station-fleet__identity">
@@ -385,11 +413,32 @@ function FleetCard({
           {expanded && (
             <div id={details}>
               <p>{peer.apiBase}</p>
+              {health === 'reachable' && peer.readiness?.software && (
+                <dl className="station-fleet__facts">
+                  <div>
+                    <dt>Project tasks</dt>
+                    <dd>
+                      {peer.readiness.software.portableExecutionOffers
+                        ? 'Supported'
+                        : NOT_REPORTED}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Duplicate protection</dt>
+                    <dd>
+                      {peer.readiness.software.delegationAttemptClaims
+                        ? 'Supported'
+                        : NOT_REPORTED}
+                    </dd>
+                  </div>
+                </dl>
+              )}
               <p>{peerGuidance(peer, health)}</p>
             </div>
           )}
         </div>
       )}
+      {capacity}
       {local && (
         <div className="station-fleet__engine-section">
           <h4 id={enginesHeading}>Engines</h4>
@@ -591,6 +640,14 @@ function ThisStationCard({ health }: { health: Health }) {
 
   return (
     <FleetCard
+      capacity={
+        online && scope && grant ? (
+          <RunnerCapacityControls
+            key={JSON.stringify([scope.apiBase, scope.authorityKey])}
+            scope={scope}
+          />
+        ) : null
+      }
       name={name ?? 'This Station'}
       local
       health={health}
@@ -657,6 +714,7 @@ export default function StationFleet() {
     peers,
     forbidden: peersForbidden,
     operator: isOperator,
+    canEnroll,
     canRead,
   } = useStationPeers(STATION_READINESS_WATCH_MS);
   const connection = useConnectionStatus({
@@ -699,9 +757,55 @@ export default function StationFleet() {
       .map((peer) => [peer.environmentId, peer]),
   );
   const ids = new Set([...peerById.keys(), ...sshById.keys()]);
+  const mapId = useId();
+  const now = useCoarseNow(undefined, {
+    intervalMs: STATION_READINESS_WATCH_MS,
+    enabled: health === 'connected',
+  });
+  const hosts = Array.from(ids, (id) => {
+    const peer = peerById.get(id);
+    const tunnel = sshById.get(id);
+    const scopes = peer?.scope.split(/\s+/) ?? [];
+    const directHealth =
+      now - peers.dataUpdatedAt <= 2 * STATION_READINESS_WATCH_MS
+        ? peerHealth(peer?.readiness)
+        : 'unknown';
+    const tunnelHealth = tunnel
+      ? now - ssh.dataUpdatedAt <= FRESH_FOR_MS
+        ? sshHealth(tunnel)
+        : 'unknown'
+      : undefined;
+    const useTunnel =
+      tunnelHealth === 'connected' || (tunnel && directHealth !== 'reachable');
+    const hostHealth: Health =
+      health === 'connected'
+        ? ((useTunnel ? tunnelHealth : directHealth) ?? 'unknown')
+        : 'unknown';
+    const liveSessions =
+      hostHealth === 'connected' && tunnel?.state.phase === 'connected'
+        ? remoteSessions.get(tunnel.profile.id)
+        : undefined;
+    return {
+      cardId: `${mapId}-${encodeURIComponent(id)}`,
+      name: tunnel?.profile.name ?? (peer ? peerStationLabel(peer) : id),
+      health: hostHealth,
+      peer,
+      transport: useTunnel
+        ? 'SSH'
+        : peer
+          ? CONNECTION_ROUTE_LABELS[
+              connectionRouteKind({ url: peer.apiBase, kind: 'manual' })
+            ]
+          : NOT_REPORTED,
+      trust: peer && !useTunnel ? peerTaskAccess(peer) : undefined,
+      sessions: activeSessions(liveSessions),
+      invokeGranted:
+        !useTunnel && scopes.includes(PAIRING_SCOPE_INFERENCE_INVOKE),
+    };
+  });
   return (
     <section className="station-section" aria-label="Execution hosts">
-      {canRead && isOperator && peers.isSuccess && health === 'connected' && (
+      {canRead && canEnroll && peers.isSuccess && health === 'connected' && (
         <StationPeerSetup />
       )}
       {(!canRead || peersForbidden) && (
@@ -723,56 +827,14 @@ export default function StationFleet() {
           }
         />
       )}
+      <FleetMap hosts={hosts} online={health === 'connected'} now={now} />
       <div className="station-fleet__grid">
         <ThisStationCard health={health} />
-        {ids.size > 0 && (
+        {hosts.length > 0 && (
           <div className="station-fleet__remotes">
-            {Array.from(ids, (id) => {
-              const peer = peerById.get(id);
-              const tunnel = sshById.get(id);
-              const scopes = peer?.scope.split(/\s+/) ?? [];
-              const directHealth = peerHealth(peer?.readiness);
-              const tunnelHealth = tunnel ? sshHealth(tunnel) : undefined;
-              const useTunnel =
-                tunnelHealth === 'connected' ||
-                (tunnel && directHealth !== 'reachable');
-              const hostHealth =
-                health === 'connected'
-                  ? ((useTunnel ? tunnelHealth : directHealth) ?? 'unknown')
-                  : 'unknown';
-              const liveSessions =
-                hostHealth === 'connected' &&
-                tunnel?.state.phase === 'connected'
-                  ? remoteSessions.get(tunnel.profile.id)
-                  : undefined;
-              return (
-                <FleetCard
-                  key={id}
-                  name={
-                    tunnel?.profile.name ?? (peer ? peerStationLabel(peer) : id)
-                  }
-                  health={hostHealth}
-                  peer={peer}
-                  transport={
-                    useTunnel
-                      ? 'SSH'
-                      : peer
-                        ? CONNECTION_ROUTE_LABELS[
-                            connectionRouteKind({
-                              url: peer.apiBase,
-                              kind: 'manual',
-                            })
-                          ]
-                        : NOT_REPORTED
-                  }
-                  trust={peer && peerTaskAccess(peer)}
-                  sessions={activeSessions(liveSessions)}
-                  invokeGranted={scopes.includes(
-                    PAIRING_SCOPE_INFERENCE_INVOKE,
-                  )}
-                />
-              );
-            })}
+            {hosts.map((host) => (
+              <FleetCard key={host.cardId} {...host} />
+            ))}
           </div>
         )}
       </div>

@@ -14,7 +14,7 @@ import {
   useThisStationName,
 } from '../../hooks/useActiveStationName';
 import { useManagedRemoteClientsLimit } from '../../hooks/useManagedRemoteClientsRefusal';
-import { taskConnectionAccess } from '../../hooks/useTaskConnectionAccess';
+import { useTaskConnectionAccess } from '../../hooks/useTaskConnectionAccess';
 import { checkHostCompatibility } from '../../lib/compatibilityLoader';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import {
@@ -45,14 +45,17 @@ export function StationSaved() {
   const connectionLabel = useConnectionLabel();
   // Letting this Station send work to a Station being opened is a separate
   // consent the Connect a Station dialog owns. It is offered only where this
-  // device can set it up: the sending Station recognizes an operator.
+  // sign-in can set it up on the sending Station.
   const thisStation = useThisStationName();
   const requestScope = useHostRequestAuthorityScope();
   const { observation } = useAuthorityPersistence();
+  const { canEnroll } = useTaskConnectionAccess(
+    requestScope,
+    Boolean(thisStation),
+    observation ?? null,
+  );
   const peerSetup =
-    requestScope?.isCurrent() &&
-    thisStation &&
-    taskConnectionAccess(observation).operator
+    thisStation && canEnroll
       ? {
           controllerName: thisStation,
           onSetUp: (choices: {

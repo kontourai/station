@@ -160,6 +160,7 @@ function peerForwarder(
           environmentId,
           apiBase,
           scope: 'peer',
+          updatedAt: 7,
           credential,
           label,
         } as never;
@@ -1201,6 +1202,31 @@ describe('delegateTask receiver-local portable path (#484 phase A)', () => {
         ),
       });
     }
+
+    test('a changed peer refuses before sending the prompt and a matching sender precondition stays local', async () => {
+      const app = compositionApp({});
+      const send = (expectedPeerUpdatedAt: number) =>
+        app.request('/delegations', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(
+            keyedTurnRequest({
+              prompt: 'Ship it',
+              target: PEER_PORTABLE_TARGET,
+              expectedPeerUpdatedAt,
+            }),
+          ),
+        });
+      const refused = await send(6);
+      expect(refused.status).toBe(403);
+      expect(await refused.json()).toMatchObject({
+        code: 'receiver_execution_authority_changed',
+      });
+      expect(peerPosts).toHaveLength(0);
+      expect((await send(7)).status).toBe(200);
+      expect(peerPosts).toHaveLength(1);
+      expect(peerPosts[0].body).not.toHaveProperty('expectedPeerUpdatedAt');
+    });
 
     test.each([
       {

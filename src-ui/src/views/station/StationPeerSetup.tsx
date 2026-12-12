@@ -49,7 +49,7 @@ export function StationHostIcon({ local = false }: { local?: boolean }) {
 }
 
 /** A saved permission says nothing about reachability or a particular Project. */
-export function peerTaskAccess(peer: PeerCredentialSummary) {
+export function peerTaskAccess(peer: Pick<PeerCredentialSummary, 'scope'>) {
   if (!peerPlacementRefusals(peer).length) return 'Task access granted';
   return peer.scope.trim() === PAIRING_SCOPE_ORCHESTRATION_READ
     ? 'Read-only'

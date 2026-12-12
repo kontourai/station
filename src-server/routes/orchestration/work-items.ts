@@ -1,7 +1,7 @@
 /**
  * Work Item Provider Routes — project-scoped provider seam (roadmap archive#583,
  * part of epic archive#580, S3). Mounted at /api/projects/:slug/work-items.
- * Read-only this slice; aggregates every registered backend and never
+ * Aggregates every registered backend and never
  * fails the request for a backend's own absence (see
  * `WorkItemProviderService`).
  */
@@ -11,17 +11,61 @@ import {
   type SessionReadAuthority,
   sessionReadAuthorityFromRequest,
 } from '@kontourai/station-contracts/tenancy';
-import { Hono } from 'hono';
+import type {
+  FlowFleetAction,
+  FlowFleetAssignment,
+} from '@kontourai/station-contracts/work-item-provider';
+import { type Context, Hono } from 'hono';
+import { z } from 'zod/v3';
 import {
   getTenantRequestContext,
   loadHostedTenantRegistryFromEnvironment,
 } from '../../runtime/bootstrap/runtime-tenant-context.js';
 import type { AssignmentClaimService } from '../../services/evidence/assignment-claim-service.js';
+import {
+  AssignmentConflict,
+  type FlowFleetPorts,
+  updateFlowAssignment,
+} from '../../services/projects/flow-fleet-dispatch.js';
+import { guardProjectResponse } from '../../services/projects/project-response-guard.js';
 import type { WorkItemProviderService } from '../../services/projects/work-item-provider-service.js';
-import { errorMessage } from '../schemas/schemas.js';
+import { errorMessage, getBody, validate } from '../schemas/schemas.js';
 import { getCachedUser } from '../system/auth.js';
 
+const id = z
+  .string()
+  .min(1)
+  .max(1024)
+  .refine((value) => value.trim() === value);
+const assignment = z.union([
+  z
+    .object({
+      action: z.literal('send'),
+      input: z
+        .object({
+          requestId: z.string().uuid(),
+          localProjectId: id,
+          portableProjectId: id,
+          resourceId: id,
+          workItemRef: id,
+          environmentId: id,
+          peerUpdatedAt: z.number().int().safe().nonnegative(),
+          agentId: id,
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.enum(['cancel', 'check', 'retry']),
+      requestId: z.string().uuid(),
+      localProjectId: id,
+    })
+    .strict(),
+]);
+
 export interface WorkItemRouteDeps {
+  fleet?: FlowFleetPorts;
   /** Resolve a project slug to its workspace path (workingDirectory). */
   getWorkspacePath: (slug: string) => string | undefined;
   /**
@@ -43,7 +87,8 @@ export function createWorkItemRoutes(
   workItemProviderService: Pick<WorkItemProviderService, 'listWorkItems'>,
   deps: WorkItemRouteDeps,
 ) {
-  const app = new Hono<{ Variables: { cwd: string; slug: string } }>();
+  type WorkItemEnv = { Variables: { cwd: string; slug: string } };
+  const app = new Hono<WorkItemEnv>();
   const hostedTenantRegistry = loadHostedTenantRegistryFromEnvironment();
   const readAuthorityFor =
     deps.getSessionReadAuthority ??
@@ -68,6 +113,74 @@ export function createWorkItemRoutes(
     c.set('cwd', cwd);
     c.set('slug', slug);
     await next();
+  });
+
+  function assignmentAccess(c: Context<WorkItemEnv>) {
+    const fleet = deps.fleet;
+    const request = c.req.raw;
+    if (!fleet?.enabled() || hostedRequest(request))
+      return c.json({ success: false, error: 'Assignments unavailable.' }, 404);
+    if (!fleet.owner(request))
+      return c.json({ success: false, error: 'Forbidden' }, 403);
+    const slug = c.get('slug');
+    // Guard the original Project again when the response leaves the server.
+    const respond = (
+      projectId: string,
+      data: FlowFleetAssignment | FlowFleetAssignment[],
+    ) =>
+      guardProjectResponse(
+        c.json({ success: true, data }),
+        async () =>
+          fleet.enabled() &&
+          fleet.owner(request) &&
+          fleet.projectId(slug) === projectId,
+      );
+    return { fleet, request, slug, respond };
+  }
+
+  app.get('/assignments', async (c) => {
+    const access = assignmentAccess(c);
+    if (access instanceof Response) return access;
+    const { fleet, slug, respond } = access;
+    const projectId = c.req.query('localProjectId');
+    if (!projectId || fleet.projectId(slug) !== projectId)
+      return c.json({ success: false, error: 'Project changed.' }, 409);
+    return respond(projectId, fleet.store().list(projectId));
+  });
+
+  app.post('/assignments', validate(assignment), async (c) => {
+    const access = assignmentAccess(c);
+    if (access instanceof Response) return access;
+    const { fleet, request, slug, respond } = access;
+    const action: FlowFleetAction = getBody(c);
+    try {
+      const data = await updateFlowAssignment(
+        fleet,
+        workItemProviderService,
+        request,
+        slug,
+        c.get('cwd'),
+        action,
+      );
+      return respond(data.localProjectId, data);
+    } catch (error) {
+      if (error instanceof AssignmentConflict)
+        return c.json(
+          {
+            success: false,
+            error:
+              'Check the item and its current assignment before trying again.',
+          },
+          409,
+        );
+      return c.json(
+        {
+          success: false,
+          error: 'Assignment status is unavailable. Refresh to check progress.',
+        },
+        503,
+      );
+    }
   });
 
   app.get('/', async (c) => {

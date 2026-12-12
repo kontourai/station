@@ -1,14 +1,18 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Hono } from 'hono';
 import { afterAll, describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
+import { ConsentChannelService } from '../../../services/consent/consent-channel.js';
 import { PeerCredentialStore } from '../../../services/peers/peer-credential-store.js';
 import { PeerEnrollmentService } from '../../../services/peers/peer-enrollment-service.js';
 import { PeerReadinessService } from '../../../services/peers/peer-readiness-service.js';
 import { getInternalApiToken } from '../../../utils/internal-api-token.js';
 import { createPeerCredentialRoutes } from '../peer-credential-routes.js';
+import { PeerEnrollmentReview } from '../peer-enrollment-review.js';
 
 const makeTempDir = trackTempDirs({ lifetime: 'file' });
 
@@ -42,6 +46,97 @@ afterAll(() => {
 });
 
 describe('peer credential routes (station#1123 slice 2)', () => {
+  test('an operator removes only the exact reviewed entry under the live preview and authority', async () => {
+    const directory = makeTempDir('station-peer-removal-');
+    const peers = new PeerCredentialStore(directory);
+    const writer = new PeerCredentialStore(directory);
+    const input = {
+      environmentId: 'box-b',
+      apiBase: 'https://box-b.example.test',
+      scope: 'orchestration:read orchestration:operate',
+      credential: 'original-opaque-credential',
+    };
+    const initial = await peers.upsert(input);
+    let enabled = true;
+    let operator = true;
+    let current = true;
+    const review = new PeerEnrollmentReview(
+      {
+        select: (branches) =>
+          enabled ? branches.enabled() : branches.disabled(),
+      },
+      new ConsentChannelService(),
+      {
+        credentialMintKind: () => undefined,
+        getPublicHandshake: async () => {
+          throw new Error('Unexpected handshake');
+        },
+      },
+      'Studio',
+    );
+    const app = new Hono();
+    app.use('*', async (c, next) => {
+      setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+        kind: 'credential',
+        source: 'bearer',
+        authority: operator ? 'operator-credential' : 'device-credential',
+        credential: 'viewer',
+      });
+      await next();
+    });
+    app.route(
+      '/',
+      createPeerCredentialRoutes(
+        peers,
+        undefined,
+        () => current,
+        undefined,
+        undefined,
+        review,
+      ),
+    );
+    const read = async () => {
+      const response = await app.request('/');
+      expect(response.headers.get('cache-control')).toBe('no-store');
+      const result = await json(response);
+      expect(JSON.stringify(result)).not.toContain(input.credential);
+      return result.data[0];
+    };
+    const remove = (revision: string) =>
+      app.request(`/box-b/revisions/${revision}`, { method: 'DELETE' });
+    const revision = (await read()).removalRevision;
+    expect(revision).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    operator = false;
+    expect(await read()).toEqual(initial);
+    expect((await remove(revision)).status).toBe(403);
+    operator = true;
+    enabled = false;
+    expect(await read()).toEqual(initial);
+    expect((await remove(revision)).status).toBe(404);
+    enabled = true;
+    current = false;
+    expect((await remove(revision)).status).toBe(403);
+    current = true;
+    const now = vi.spyOn(Date, 'now').mockReturnValue(initial.updatedAt);
+    try {
+      const replacement = await writer.upsert({
+        ...input,
+        credential: 'different-opaque-credential',
+      });
+      expect(replacement.updatedAt).toBeGreaterThan(initial.updatedAt);
+    } finally {
+      now.mockRestore();
+    }
+    expect((await remove(revision)).status).toBe(409);
+    expect(peers.get(input.environmentId)?.credential).toBe(
+      'different-opaque-credential',
+    );
+    const fresh = (await read()).removalRevision;
+    expect((await remove(fresh)).status).toBe(200);
+    expect(peers.list()).toEqual([]);
+    expect((await remove(fresh)).status).toBe(404);
+  });
+
   test('the list answers without waiting on probes, then carries each peer\u2019s readiness, probed without its credential', async () => {
     const homeDir = makeTempDir('station-peer-route-ready-');
     const store = new PeerCredentialStore(homeDir);

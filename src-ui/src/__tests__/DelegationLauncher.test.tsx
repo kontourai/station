@@ -5,6 +5,16 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DelegationLauncher } from '../components/chat-dock/DelegationLauncher';
 import { StartComposer } from '../components/chat-start/StartComposer';
 
+const compare = vi.hoisted(() => vi.fn());
+let canEnroll = true;
+let fleet = false;
+vi.mock('@kontourai/station-sdk/project-task-connections', () => ({
+  useTaskConnectionOwner: () => ({ isSuccess: true, data: true }),
+}));
+
+vi.mock('../hooks/useTaskConnectionAccess', () => ({
+  useTaskConnectionAccess: () => ({ canEnroll }),
+}));
 const mutateAsync = vi.fn();
 const reset = vi.fn();
 const retryDiscovery = vi.fn();
@@ -99,6 +109,9 @@ let peerCredentials:
     }>
   | undefined;
 
+vi.mock('../contexts/NavigationContext', () => ({
+  useNavigation: () => ({ navigate: vi.fn() }),
+}));
 vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useHostRequestAuthorityScope: () => ({
@@ -113,6 +126,11 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
   // are the production branching, not a re-implementation of it.
   const real = await importOriginal<typeof import('@kontourai/station-sdk')>();
   return {
+    StationHttpError: real.StationHttpError,
+    checkFleetPlacement: compare,
+    useFeaturePreviewsQuery: () => ({
+      data: [{ id: 'station-fleet-dashboard', enabled: fleet }],
+    }),
     isApiRequestScope: real.isApiRequestScope,
     projectIdentityReadFailure: real.projectIdentityReadFailure,
     useProjectQuery: () => ({
@@ -266,6 +284,9 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
 describe('DelegationLauncher', () => {
   afterEach(() => vi.unstubAllGlobals());
   beforeEach(() => {
+    fleet = false;
+    canEnroll = true;
+    compare.mockReset();
     mutateAsync.mockReset();
     reset.mockReset();
     retryDiscovery.mockReset();
@@ -575,17 +596,10 @@ describe('DelegationLauncher', () => {
       'env-media',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Delegate' }));
-    expect(mutateAsync).toHaveBeenCalledWith(
-      expect.objectContaining({
-        input: expect.objectContaining({
-          target: expect.objectContaining({
-            environment: { kind: 'saved', id: 'env-media' },
-          }),
-        }),
-        apiBase: INVOCATION_API_BASE,
-        requestScope: INVOCATION_SCOPE,
-      }),
-    );
+    // A saved ID alone cannot tell SSH from a portable peer. Neither
+    // permits a receiver-local slug fallback for the selected Project.
+    expect(mutateAsync).not.toHaveBeenCalled();
+    expect(screen.getByText('Checking the task connection…')).toBeTruthy();
     expect(discoveryInputs).toHaveBeenCalledWith({
       environmentId: 'env-media',
     });
@@ -814,6 +828,72 @@ describe('DelegationLauncher', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  test('compares only checked Stations without the prompt and rechecks the pinned worker before sending', async () => {
+    canEnroll = false;
+    fleet = true;
+    peerCredentials = ['alpha', 'bravo'].map((id) => ({
+      environmentId: id,
+      apiBase: `https://${id}.test`,
+      label: id,
+      scope: 'orchestration:operate',
+      createdAt: 1,
+      updatedAt: 2,
+    }));
+    compare
+      .mockResolvedValueOnce({
+        recommendedId: 'bravo',
+        candidates: [{ environmentId: 'bravo', outcome: 'available' }],
+      })
+      .mockResolvedValueOnce({
+        recommendedId: null,
+        candidates: [{ environmentId: 'bravo', outcome: 'full' }],
+      })
+      .mockResolvedValueOnce({
+        recommendedId: 'bravo',
+        candidates: [{ environmentId: 'bravo', outcome: 'available' }],
+      });
+    render(
+      <DelegationLauncher
+        isOpen
+        apiBase={INVOCATION_API_BASE}
+        projectSlug="station"
+        initialPrompt="Private request"
+        currentAgentId="reviewer"
+        onClose={vi.fn()}
+        onDelegated={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText('Connect a Station for this task')).toBeNull();
+    fireEvent.click(screen.getByText('Find an available Station'));
+    fireEvent.click(screen.getByRole('checkbox', { name: /bravo/ }));
+    fireEvent.click(screen.getByText('Check availability'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Use bravo' }));
+    expect(compare.mock.calls[0][1]).toEqual({
+      projectSlug: 'station',
+      localProjectId: 'project:station',
+      portableProjectId: 'portable:station',
+      resourceId: 'https://git.example.test/station.git',
+      agentId: 'reviewer',
+      destinations: [{ environmentId: 'bravo', updatedAt: 2 }],
+    });
+    expect(mutateAsync).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Delegate' }));
+    await screen.findByText(/destination could not be confirmed/);
+    expect(mutateAsync).not.toHaveBeenCalled();
+    expect(screen.getByDisplayValue('Private request')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Delegate' }));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
+    expect(compare.mock.calls[2][1]).toEqual(compare.mock.calls[0][1]);
+    expect(mutateAsync.mock.calls[0][0].input.target).toMatchObject({
+      agent: 'reviewer',
+      environment: { kind: 'saved', id: 'bravo' },
+      workspace: {
+        kind: 'project-portable',
+        portableProjectId: 'portable:station',
+      },
+    });
+  });
+
   test('lists a paired peer Station and delegates to it as a saved environment (#790)', async () => {
     peerCredentials = [
       {
@@ -857,6 +937,7 @@ describe('DelegationLauncher', () => {
       expect(mutateAsync).toHaveBeenCalledWith({
         input: {
           prompt: 'Run on the peer',
+          expectedPeerUpdatedAt: 1,
           target: {
             environment: { kind: 'saved', id: 'env-peer-b' },
             agent: 'codex',
@@ -881,6 +962,55 @@ describe('DelegationLauncher', () => {
     expect(sent.input).not.toHaveProperty('requestScope');
     expect(sent.input).not.toHaveProperty('apiBase');
     expect(screen.getByText(/Offer not verified from here/)).toBeTruthy();
+  });
+
+  test('an edited task cannot follow a replaced saved peer, even after changing the model', () => {
+    const peer = {
+      environmentId: 'env-peer-b',
+      apiBase: 'https://old.test',
+      scope: 'orchestration:operate',
+      label: 'Studio',
+      createdAt: 1,
+      updatedAt: 1,
+    };
+    peerCredentials = [peer];
+    const launcher = () => (
+      <DelegationLauncher
+        isOpen
+        routingExpanded
+        apiBase={INVOCATION_API_BASE}
+        initialEnvironmentId={peer.environmentId}
+        initialPrompt="Private draft"
+        onClose={vi.fn()}
+        onDelegated={vi.fn()}
+      />
+    );
+    const view = render(launcher());
+    expect(screen.getByRole('button', { name: 'Delegate' })).toHaveProperty(
+      'disabled',
+      false,
+    );
+    peerCredentials = [
+      { ...peer, apiBase: 'https://replacement.test', updatedAt: 2 },
+    ];
+    view.rerender(launcher());
+    fireEvent.change(screen.getByLabelText('Model'), {
+      target: { value: 'changed' },
+    });
+    expect(screen.getByText(/destination could not be confirmed/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Delegate' }));
+    expect(mutateAsync).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Station'), {
+      target: { value: 'current' },
+    });
+    fireEvent.change(screen.getByLabelText('Station'), {
+      target: { value: peer.environmentId },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Delegate' }));
+    expect(mutateAsync.mock.calls[0][0].input).toMatchObject({
+      prompt: 'Private draft',
+      expectedPeerUpdatedAt: 2,
+    });
   });
 
   test('an unlabeled peer falls back to its endpoint for a name', () => {
@@ -1240,6 +1370,46 @@ describe('DelegationLauncher', () => {
         }),
       ),
     );
+  });
+
+  test('offers Project setup without abandoning the task draft when the Fleet preview is on', () => {
+    fleet = true;
+    identityFailure = true;
+    projectIdentity = undefined;
+    identityError = Object.assign(new Error('Missing'), {
+      status: 404,
+      code: 'project_identity_not_prepared',
+    });
+    peerCredentials = [
+      {
+        environmentId: 'studio',
+        label: 'Studio',
+        scope: 'orchestration:operate',
+        apiBase: 'https://studio.test',
+        createdAt: 1,
+        updatedAt: 1,
+      },
+    ];
+    render(
+      <DelegationLauncher
+        isOpen
+        apiBase={INVOCATION_API_BASE}
+        projectSlug="station"
+        initialEnvironmentId="studio"
+        initialPrompt="Keep my draft"
+        onClose={vi.fn()}
+        onDelegated={vi.fn()}
+      />,
+    );
+    const link = screen.getByRole('link', {
+      name: 'Set up this Project for remote tasks',
+    });
+    expect(link.getAttribute('href')).toBe(
+      '/projects/station/settings?section=task-connections',
+    );
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(screen.getByDisplayValue('Keep my draft')).toBeTruthy();
+    expect(mutateAsync).not.toHaveBeenCalled();
   });
 
   test('a verified missing identity blocks peer placement with prepare guidance', () => {

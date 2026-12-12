@@ -173,6 +173,31 @@ New delegated-result request IDs are `dr-` followed by the first 40 hexadecimal
 characters of SHA-256 over JSON `[childSessionId, childTerminalEventId]`.
 Existing stored IDs and semantic transition keys are retained for replay.
 
+### Station Fleet placement
+
+[`@kontourai/station-contracts/contribution`](../../packages/contracts/src/contribution.ts)
+owns `FleetPlacementRequest`, `FleetPlacementResult` and
+`RunnerCapacitySnapshot`. The receiver counts simultaneous portable turns.
+`active` includes `unresolved`. A null ceiling means no configured limit and a
+null available count means unknown headroom. Draining always leaves zero
+available slots. `revision` belongs to policy edits, `observedAt` to the
+capacity reading, and `verifiedAt` to a stored binding if there is one.
+A fresh resolution can confirm a compatibility checkout with no stored
+binding observation. Each check records an outcome for every requested
+destination in input order. A recommendation is advisory.
+
+[`PeerStationReadiness`](../../packages/contracts/src/environment-security.ts)
+can include the matched public handshake’s software version and support for
+portable execution and attempt claims. These describe protocol support.
+They grant no permission and provide no evidence of an offer or free slot.
+
+[FlowFleetRequest, FlowFleetAssignment and FlowFleetAction](../../packages/contracts/src/work-item-provider.ts)
+link a canonical Flow GitHub issue to a Project incarnation, portable resource,
+worker and versioned destination. A sender request UUID identifies one intent.
+The receiver's task and turn IDs arrive with acceptance. Flow's existing
+assignment provider owns the claim. The Station record tracks queue, dispatch
+and settlement and never substitutes for that claim.
+
 ### Delegation file refusals
 
 `@kontourai/station-contracts/attachment-staging` owns
@@ -440,7 +465,7 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/agent-plugin` | Agent Plugins 1.0 schema identities, name grammar, and Station extension declarations |
 | `@kontourai/station-contracts/skill-experience` | Inert v1 Skill definitions and explicit stage/rich-pane declarations, host-observed inventory identity, canonical start inputs and retained Session invocation views; see [experience contract](skill-experiences.md) |
 | `@kontourai/station-contracts/attention` | Attention projections and exact approval/permission request references and inspection states |
-| `@kontourai/station-contracts/environment-security` | Public handshake and compatibility declarations, scoped Device/Station pairing, receiver-owned additive grant kind, secret-free `PeerEnrollmentInput`/`PeerEnrollment` metadata, and the shared `StationReadinessStatus` vocabulary (`online`/`recovering`/`unconfirmed`/`unreachable`) with `PeerStationReadiness` and its pure handshake classifier; explicit `access:devices` administration scope and `device-access` / `operator-passkey` revocation provenance. Device lists may mark an unrevoked device `suspended` by a managed policy (#4519), separately from its revocation. Companion management uses the separate operator-promoted `telemetry:manage` permission, absent from presets/defaults; it does not enable sending or personal source access. A missing legacy kind denotes Device access; these declarations grant no Project membership or execution consent. See [peer enrollment](sdk.md#station-peer-enrollment). |
+| `@kontourai/station-contracts/environment-security` | Public handshake and compatibility declarations, scoped Device/Station pairing, receiver-owned additive grant kind, secret-free `PeerEnrollmentInput`/`PeerEnrollment` metadata including the optional `awaiting-owner` review step, and the shared `StationReadinessStatus` vocabulary (`online`/`recovering`/`unconfirmed`/`unreachable`) with `PeerStationReadiness` and its pure handshake classifier; explicit `access:devices` administration scope and `device-access` / `operator-passkey` revocation provenance. Device lists may include `viewerCanRevoke` for an incoming delegation grant. They may mark an unrevoked device `suspended` by a managed policy (#4519), separately from its revocation. Companion management uses the separate operator-promoted `telemetry:manage` permission, absent from presets/defaults; it does not enable sending or personal source access. A missing legacy kind denotes Device access; these declarations grant no Project membership or execution consent. See [peer enrollment](sdk.md#station-peer-enrollment). |
 | `@kontourai/station-contracts/station-routes` | The addresses a Station reports it can be reached on (`GET /api/system/routes`): LAN, Tailscale and Tailscale HTTPS origins with the Station's `environmentId`, and a parser that drops invalid entries. A client learns them as routes to the same saved Station and still checks each against the handshake before use; see [Station routes](../design/station-routes.md). It also carries the host's reachability diagnosis (`StationReachability`, `GET /api/pairing/reachability`) and tailnet publication (`StationTailnetPublication`) with their parsers, and the typed-address check (`StationEndpointCheck`, `POST /api/pairing/endpoint-check`, `parseStationEndpointCheck`), with `isLoopbackOrUnspecifiedHost` and `isLoopbackOrUnspecifiedUrl`, the one rule the host route and Connect a device both use to refuse an address that points a device at itself. |
 | `@kontourai/station-contracts/station-groups` | Station groups for people (#3557): the Admin/Member vocabulary and default, the governed permissions and each group's ceiling, the pure `capScopeToGroup`, and the `StationPerson`/`StationGroupAssignment` shapes `GET /api/pairing/people` returns. Groups only cap a person-tied Device's governed permissions; they grant nothing, never include `access:manage`, and are not Project roles |
 | `@kontourai/station-contracts/auth` | Auth status, renew results, user identity/detail models |

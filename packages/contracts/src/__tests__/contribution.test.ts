@@ -457,7 +457,57 @@ describe('no self-asserted identity in the wire body (decision 4)', () => {
 });
 
 describe('the wire body is an EXACT key set, not a floor', () => {
-  it('is exactly §4.2’s nine fields', () => {
+  it('accepts only consistent aggregate capacity on an available execution offer', () => {
+    const runnerCapacity = {
+      maxConcurrent: 2,
+      draining: false,
+      active: 1,
+      unresolved: 1,
+      available: 1,
+      revision: 3,
+      observedAt: 123,
+    };
+    const offered = projection({ runnerCapacity });
+    expect(contributionProjectionRefusal(offered)).toBeUndefined();
+    for (const change of [
+      { maxConcurrent: null, available: null },
+      { maxConcurrent: 1, active: 2, available: 0 },
+      { draining: true, available: 0 },
+    ]) {
+      expect(
+        contributionProjectionRefusal({
+          ...offered,
+          runnerCapacity: { ...runnerCapacity, ...change },
+        }),
+      ).toBeUndefined();
+    }
+    for (const change of [
+      { threadIds: [] },
+      { revision: -1 },
+      { maxConcurrent: 0, available: 0 },
+      { maxConcurrent: 257, available: 256 },
+      { active: 1.5 },
+      { available: 2 },
+      { unresolved: 2 },
+      { observedAt: Infinity },
+      { draining: true },
+    ]) {
+      expect(
+        contributionProjectionRefusal({
+          ...offered,
+          runnerCapacity: { ...runnerCapacity, ...change },
+        }),
+      ).toContain('runner capacity');
+    }
+    expect(
+      contributionProjectionRefusal({ ...offered, execution: [] }),
+    ).toContain('runner capacity');
+    expect(
+      contributionProjectionRefusal({ ...offered, participation: 'disabled' }),
+    ).toContain('runner capacity');
+  });
+
+  it('defaults to exactly §4.2’s nine fields', () => {
     expect([...CONTRIBUTION_PROJECTION_FIELDS].sort()).toEqual(
       [
         'agents',

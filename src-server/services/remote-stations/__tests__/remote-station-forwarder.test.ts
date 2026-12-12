@@ -210,6 +210,66 @@ describe('RemoteStationForwarder (#2377 C2b)', () => {
     expect(Object.isFrozen(target)).toBe(true);
   });
 
+  test('removing a peer during the readiness probe refuses the dispatch', async () => {
+    const peers = await realPeerStore(true);
+    const forwarder = createRemoteStationForwarder({
+      ssh: { list: () => [], connect: vi.fn() },
+      peers,
+      readiness: {
+        probe: async () => {
+          await peers.remove(ENV);
+          return { status: 'online', checkedAt: Date.now() };
+        },
+      },
+    });
+    await expect(forwarder.resolve(ENV)).rejects.toThrow('connection changed');
+  });
+
+  test('removing a peer while the tunnel opens cannot downgrade to an uncredentialed request', async () => {
+    const peers = await realPeerStore(true);
+    const forwarder = createRemoteStationForwarder({
+      ssh: {
+        list: () => [sshView()],
+        connect: async () => {
+          await peers.remove(ENV);
+          return sshView();
+        },
+      },
+      peers,
+    });
+    await expect(forwarder.resolve(ENV)).rejects.toThrow('connection changed');
+  });
+
+  test.each(['ssh', 'peer'])(
+    'rechecks %s credentials when preparing each outbound request',
+    async (kind) => {
+      const peers = await realPeerStore(true);
+      const forwarder = createRemoteStationForwarder({
+        ssh: {
+          list: () => (kind === 'ssh' ? [sshView()] : []),
+          connect: async () => sshView(),
+        },
+        peers,
+      });
+      const target = await forwarder.resolve(ENV);
+      expect(target.peerUpdatedAt).toBe(
+        kind === 'peer' ? peers.get(ENV)!.updatedAt : undefined,
+      );
+      expect({ ...target.requestOptions.headers }).toEqual({
+        Authorization: `Bearer ${SECRET}`,
+      });
+      await peers.upsert({
+        environmentId: ENV,
+        apiBase: 'https://peer-b.example.test',
+        scope: 'orchestration:read orchestration:operate',
+        credential: `${SECRET}-replacement`,
+      });
+      expect(() => ({ ...target.requestOptions.headers })).toThrow(
+        'connection changed',
+      );
+    },
+  );
+
   test('an SSH profile wins over a peer credential, and carries the bearer through the tunnel', async () => {
     const forwarder = createRemoteStationForwarder({
       ssh: { list: () => [sshView()], connect: async () => sshView() },
@@ -275,9 +335,7 @@ describe('RemoteStationForwarder (#2377 C2b)', () => {
       await expect(forwarder.resolve(ENV, requestedPath)).rejects.toThrow(
         message,
       );
-      // The only allowed read on these paths is the tunnel's own bearer
-      // lookup after a successful connect; none of these get that far,
-      // except the non-loopback case, whose target is still never returned.
+      // At most the tunnel's initial credential snapshot. No peer fallback.
       expect(get.mock.calls.length).toBeLessThanOrEqual(1);
     },
   );

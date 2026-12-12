@@ -1402,6 +1402,22 @@ The offer body requires `portableProjectId`, the receiver's `localProjectId`,
 `resourceId`, `enabled`, and `expected` (the previous offer, or `null` when absent).
 A stale offer update is a conflict, never an overwrite.
 
+With the **Station Fleet** preview enabled, the sending owner can open
+**Project settings → Task connections**. Choose **Prepare project** if
+needed, then **Copy setup** or **Download**. The setup can name private
+repositories. Transfer it only to a trusted receiving owner. It carries the
+portable identity, never the source checkout path, files or a grant.
+
+On the receiver, choose **Station → Attach a project** and paste the setup
+or open its JSON file. Review the repository names, give the copy a local
+name and select its existing checkout. **Attach project** verifies the
+primary folder. Open **Review folders** and use **Manage sources** for any
+unresolved copies. **Offer folder** grants task execution for that resource
+to connected Stations with task access. **Withdraw** stops new use of the offer.
+An offered resource follows its local binding. Check offers before rebinding
+a folder. See the [owner review API](../reference/api.md#station-fleet-placement).
+
+
 The controller needs no local execution offer. The receiver resolves the exact
 portable Project/resource association, uses the checked resource directory and
 its applicable repository-relative execution root, and checks current consent

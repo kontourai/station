@@ -137,7 +137,7 @@ export class FeaturePreviewRegistry {
       id: 'station-fleet-dashboard',
       label: 'Station Fleet',
       description:
-        'See connection health and available activity for this Station and its enrolled execution hosts.',
+        'Compare connected Stations for Project tasks. Set how many incoming tasks can run at once or pause new work.',
     });
     this.rememberConsumer({
       id: 'ops-cockpit',

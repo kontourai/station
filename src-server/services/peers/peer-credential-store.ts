@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import {
   closeSync,
   constants,
@@ -86,6 +86,8 @@ interface StoredPeerCredential extends PeerCredential {
 interface PeerCredentialDocument {
   schemaVersion: typeof SCHEMA_VERSION;
   peers: StoredPeerCredential[];
+  /** Retain the last issued revision even when the final peer is removed. */
+  lastUpdatedAt: number;
 }
 
 type PeerCredentialWriteOperations = {
@@ -119,6 +121,12 @@ type PeerCredentialMutationAuthorizer = () => boolean;
 export class PeerDestinationExistsError extends Error {
   constructor() {
     super('This Station already has a saved task connection.');
+  }
+}
+
+export class PeerCredentialChangedError extends Error {
+  constructor() {
+    super('This connection changed. Review it again before removing it.');
   }
 }
 
@@ -278,10 +286,21 @@ function validateDocument(value: unknown): PeerCredentialDocument {
   if (new Set(peers.map((peer) => peer.environmentId)).size !== peers.length) {
     throw new Error('Duplicate peer-credential environmentId');
   }
-  return { schemaVersion: SCHEMA_VERSION, peers };
+  // Older documents only recorded timestamps on live peers. Preserve their
+  // maximum across deletion without retaining any removed peer's identity.
+  const lastUpdatedAt = peers.reduce(
+    (latest, peer) => Math.max(latest, peer.updatedAt),
+    record.lastUpdatedAt === undefined
+      ? 0
+      : safeStoredTimestamp(record.lastUpdatedAt, 'lastUpdatedAt'),
+  );
+  return { schemaVersion: SCHEMA_VERSION, peers, lastUpdatedAt };
 }
 
 export class PeerCredentialStore {
+  // An inventory read cannot be used to test guesses about the credential.
+  // Restarting the sender also invalidates any open removal confirmation.
+  readonly #revisionKey = randomBytes(32);
   readonly #directory: string;
   readonly #file: string;
   readonly #acquireMutationLock: FileMutationLock;
@@ -300,8 +319,18 @@ export class PeerCredentialStore {
     if (existsSync(this.#file)) this.#read();
   }
 
-  list(): PeerCredentialSummary[] {
-    return this.#read().peers.map(toSummary);
+  #revision(peer: StoredPeerCredential): string {
+    return createHmac('sha256', this.#revisionKey)
+      .update(JSON.stringify(peer))
+      .digest('base64url');
+  }
+
+  list(includeRemovalRevision = false): PeerCredentialSummary[] {
+    return this.#read().peers.map((peer) =>
+      includeRemovalRevision
+        ? { ...toSummary(peer), removalRevision: this.#revision(peer) }
+        : toSummary(peer),
+    );
   }
 
   /**
@@ -344,6 +373,11 @@ export class PeerCredentialStore {
       // have finished after the sending Station last read its inventory.
       if (existing && mode === 'add-only')
         throw new PeerDestinationExistsError();
+      // Allocate under the file lock. A clock correction or a same-tick
+      // remove and re-add must never let an earlier selection match.
+      const updatedAt = Math.max(now, document.lastUpdatedAt + 1);
+      if (!Number.isSafeInteger(updatedAt))
+        throw new Error('Peer update timestamp is invalid');
       const record: StoredPeerCredential = {
         environmentId,
         apiBase,
@@ -351,7 +385,7 @@ export class PeerCredentialStore {
         credential,
         label,
         createdAt: existing?.createdAt ?? now,
-        updatedAt: now,
+        updatedAt,
       };
       const peers = existing
         ? document.peers.map((peer) =>
@@ -360,7 +394,7 @@ export class PeerCredentialStore {
         : [...document.peers, record];
       return {
         result: toSummary(record),
-        next: { schemaVersion: SCHEMA_VERSION, peers },
+        next: { ...document, peers },
       };
     }, authorize);
   }
@@ -368,15 +402,22 @@ export class PeerCredentialStore {
   async remove(
     environmentId: string,
     authorize?: PeerCredentialMutationAuthorizer,
+    expectedRevision?: string,
   ): Promise<boolean> {
     return this.#mutate((document) => {
-      const peers = document.peers.filter(
-        (peer) => peer.environmentId !== environmentId,
+      const current = document.peers.find(
+        (peer) => peer.environmentId === environmentId,
       );
-      if (peers.length === document.peers.length) return { result: false };
+      if (!current) return { result: false };
+      if (
+        expectedRevision !== undefined &&
+        expectedRevision !== this.#revision(current)
+      )
+        throw new PeerCredentialChangedError();
+      const peers = document.peers.filter((peer) => peer !== current);
       return {
         result: true,
-        next: { schemaVersion: SCHEMA_VERSION, peers },
+        next: { ...document, peers },
       };
     }, authorize);
   }
@@ -430,7 +471,7 @@ export class PeerCredentialStore {
 
   #read(): PeerCredentialDocument {
     if (!existsSync(this.#file)) {
-      return { schemaVersion: SCHEMA_VERSION, peers: [] };
+      return { schemaVersion: SCHEMA_VERSION, peers: [], lastUpdatedAt: 0 };
     }
     const status = lstatSync(this.#file);
     if (

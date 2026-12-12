@@ -595,6 +595,33 @@ describe('crash classification — retained claims, never a second effect', () =
     expect((await faulting.read(CLAIM_KEY))?.state).toBe('accepted');
   });
 
+  test('a draining receiver records a closed refusal before invoking the session start', async () => {
+    const service = localService();
+    const { delegateTask } = await import('../station-control-delegation.js');
+    const input = claimInput({
+      receiverAdmission: {
+        ...admissionStub(resourcePath),
+        assertStartCapacity() {
+          throw new ReceiverExecutionRefusal('receiver_draining', 'Paused.');
+        },
+      },
+    });
+    await expect(delegateTask(input, service as never)).rejects.toMatchObject({
+      code: 'receiver_draining',
+    });
+    expect(service.startSessionInternal).not.toHaveBeenCalled();
+    expect(service.dispatchWithReceipt).not.toHaveBeenCalled();
+    const store = new FileDelegationAttemptClaimStore(dir);
+    expect(await store.read(CLAIM_KEY)).toMatchObject({
+      state: 'refused',
+      refusalCode: 'receiver_draining',
+    });
+    await expect(
+      delegateTask(claimInput(), service as never),
+    ).rejects.toBeInstanceOf(DelegationAttemptPendingError);
+    expect(service.startSessionInternal).not.toHaveBeenCalled();
+  });
+
   test('a clean pre-effect refusal settles refused: terminal, no effect, key never re-executes', async () => {
     const service = localService();
     const { delegateTask } = await import('../station-control-delegation.js');
