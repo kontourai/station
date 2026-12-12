@@ -405,6 +405,7 @@ describe.skipIf(!chromiumAvailable)(
       ['right dock', 1440, 392, 'Start', false, false],
       ['right dock with sign-in', 1440, 392, 'Sign in and start', false, false],
       ['bottom dock', 1024, 508, 'Start', false, false],
+      ['bottom dock with wide Workspace', 1024, 508, 'Start', false, false],
       ['Home', 390, 358, 'Start', true, false],
       ['phone New chat with More', 390, 358, 'Start', true, false],
       ['right dock with More', 1440, 392, 'Start', true, false],
@@ -466,6 +467,13 @@ describe.skipIf(!chromiumAvailable)(
           </div>
         </form></main></body></html>`);
           const workspace = page.getByRole('combobox', { name: 'Workspace' });
+          // Exercise wider fallback metrics even on hosts with a narrow system font.
+          const wideWorkspace = surface === 'bottom dock with wide Workspace';
+          if (wideWorkspace) {
+            await workspace.evaluate((select) => {
+              select.style.minInlineSize = '160px';
+            });
+          }
           for (const label of ['Current checkout', 'New worktree']) {
             await workspace.selectOption({ label });
             const measurement = await workspace.evaluate(
@@ -542,12 +550,14 @@ describe.skipIf(!chromiumAvailable)(
               measurement.textWidth,
             );
             expect(measurement.workspaceHeight).toBeGreaterThanOrEqual(28);
-            expect(measurement.workspaceWidth).toBeGreaterThanOrEqual(140);
+            expect(measurement.workspaceWidth).toBeGreaterThanOrEqual(
+              wideWorkspace ? 160 : 140,
+            );
             expect(measurement.modelWidth).toBeGreaterThanOrEqual(44);
             expect(measurement.caretInside).toBe(true);
             expect(measurement.overlaps).toBe(false);
             expect(measurement.horizontalOverflow).toBe(0);
-            if (surface === 'bottom dock')
+            if (surface.startsWith('bottom dock') && !more && !another)
               expect(measurement.toolbarHeight).toBe(44);
             else if (surface.startsWith('bottom dock'))
               // The tools can wrap internally and Start can move to its own row.
