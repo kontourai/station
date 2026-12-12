@@ -204,7 +204,7 @@ export function startStationHistory() {
 }
 
 /** Start a new trail at the current entry on each Station switch. */
-export function bindStationHistory(activeId: string) {
+function bindStationHistory(activeId: string) {
   connectionId = activeId;
   if (!trail || trail.connectionId === activeId) return;
   if (trail.connectionId === null) {
@@ -215,7 +215,7 @@ export function bindStationHistory(activeId: string) {
   }
 }
 
-export function stationHistoryActive(): boolean {
+function stationHistoryActive(): boolean {
   return trail !== undefined;
 }
 
@@ -227,7 +227,7 @@ function appendEntry(current: Trail, position: number, kind: EntryKind) {
   current.entries = entries.slice(drop);
 }
 
-export function pushStationHistoryEntry(
+function pushStationHistoryEntry(
   state: Record<string, unknown> | null,
   url: string,
   kind: EntryKind = 'page',
@@ -265,7 +265,7 @@ export function pushStationHistoryEntry(
 }
 
 /** A closed dialog can leave a distinct route in its entry. */
-export function markStationHistoryPage() {
+function markStationHistoryPage() {
   const position = readPosition();
   if (!trail || position === undefined) return;
   const slot = position - trail.start;
@@ -276,9 +276,7 @@ export function markStationHistoryPage() {
 }
 
 /** Return the actual browser distance, including any intervening dialog layers. */
-export function observeStationHistoryPop(
-  event: PopStateEvent,
-): number | undefined {
+function observeStationHistoryPop(event: PopStateEvent): number | undefined {
   if (!event.isTrusted || !trail) return undefined;
   const position = readPosition();
   const departed = lastPosition;
