@@ -1,0 +1,9 @@
+{
+  "revision": "0e74671c27b0448256cf0867356e16c40d843532",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Verified the Settings guide against the saved guardian and the Owner-only grant summaries, including the separate unavailable state. The preview catalog, scope, UX-13 Settings links, and links to Feature previews in the contributor and agent guides remain valid. The hostname fallback changes no stored connection or permission.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Verified the Settings guide against the saved guardian and the Owner-only grant summaries, including the separate unavailable state. The preview catalog, scope, UX-13 Settings links, and links to Feature previews in the contributor and agent guides remain valid. The hostname fallback changes no stored connection or permission.","inputs":["docs/user/settings.md"]}
+  ]
+}
