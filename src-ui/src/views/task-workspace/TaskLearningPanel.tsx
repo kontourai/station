@@ -8,7 +8,9 @@ import {
   usePromoteTaskLearningMutation,
   useTaskLearningQuery,
 } from '@kontourai/station-sdk';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import type { LearningReviewRequestScope } from '@kontourai/station-sdk/learning-review-query';
+import { Input } from '@kontourai/ui/react';
 import { type FormEvent, useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
@@ -61,10 +63,12 @@ export function TaskLearningPanel({
           <h3 id={titleId} className="task-workspace__section-title">
             Lessons for the Project
           </h3>
-          <p>
-            This Task is done. Promote the decisions and dead ends worth keeping
-            into the Project’s knowledge store, or dismiss them.
-          </p>
+          {view && (
+            <p>
+              Promote lessons to share them with{' '}
+              <strong>{view.projectSlug}</strong>.
+            </p>
+          )}
         </div>
       </div>
       {learning.isLoading ? (
@@ -97,6 +101,9 @@ export function TaskLearningPanel({
                   taskId={taskId}
                   candidate={candidate}
                   stores={view.stores}
+                  project={view.projectSlug}
+                  refreshing={learning.isFetching}
+                  refreshStores={() => void learning.refetch()}
                   learningContext={
                     projectId && projectSlug && taskCreatedAt && authority
                       ? { projectId, projectSlug, taskCreatedAt, authority }
@@ -163,7 +170,11 @@ export function TaskLearningPanel({
 }
 
 function storeName(stores: readonly TaskLearningStore[], rootId: string) {
-  return stores.find((s) => s.rootId === rootId)?.displayName ?? rootId;
+  const name = stores.find((s) => s.rootId === rootId)?.displayName;
+  if (!name) return rootId;
+  return stores.some((s) => s.displayName === name && s.rootId !== rootId)
+    ? `${name} · ${rootId}`
+    : name;
 }
 
 function NoStore({ view }: { view: TaskLearningView }) {
@@ -171,8 +182,8 @@ function NoStore({ view }: { view: TaskLearningView }) {
   return (
     <div className="task-learning__no-store" role="status">
       <p>
-        This Project has no knowledge store, so nothing can be promoted yet.
-        Create one under Knowledge stores on the Project page.
+        This Project has no writable knowledge store. Create one under Knowledge
+        stores.
       </p>
       <Button size="sm" onClick={() => setProject(view.projectSlug)}>
         Open the Project
@@ -185,11 +196,17 @@ function CandidateItem({
   taskId,
   candidate,
   stores,
+  project,
+  refreshing,
+  refreshStores,
   learningContext,
 }: {
   taskId: string;
   candidate: TaskLearningCandidate;
   stores: readonly TaskLearningStore[];
+  project: string;
+  refreshing: boolean;
+  refreshStores: () => void;
   learningContext?: {
     projectId: string;
     projectSlug: string;
@@ -206,9 +223,19 @@ function CandidateItem({
     : stores;
   const promote = usePromoteTaskLearningMutation(taskId);
   const dismiss = useDismissTaskLearningMutation(taskId);
-  const [draft, setDraft] = useState<
-    { title: string; text: string; rootId: string } | undefined
-  >(undefined);
+  const group = useId();
+  const [draft, setDraft] = useState<{
+    title: string;
+    text: string;
+    store?: TaskLearningStore;
+  }>();
+  // The list may refresh while the person edits. A reused root ID can
+  // point to a different library, even if the label stayed the same.
+  const target = pinnedStores.find(
+    (store) =>
+      store.rootId === draft?.store?.rootId &&
+      store.registrationId === draft.store.registrationId,
+  );
   const dirty =
     draft !== undefined &&
     (draft.text !== record.text || draft.title !== defaultTitle(candidate));
@@ -220,8 +247,36 @@ function CandidateItem({
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!draft?.text.trim() || !draft.title.trim()) return;
-    promote.mutate({ ...identity, ...draft });
+    if (
+      !draft?.text.trim() ||
+      !draft.title.trim() ||
+      !target ||
+      busy ||
+      refreshing
+    )
+      return;
+    promote.mutate(
+      {
+        ...identity,
+        title: draft.title,
+        text: draft.text,
+        rootId: target.rootId,
+        ...(target.registrationId
+          ? { expectedRegistrationId: target.registrationId }
+          : {}),
+      },
+      {
+        onError: (error) => {
+          if (
+            error instanceof StationHttpError &&
+            error.code === 'task_learning_store_changed'
+          ) {
+            setDraft({ ...draft, store: undefined });
+            refreshStores();
+          }
+        },
+      },
+    );
   };
   const busy = promote.isPending || dismiss.isPending;
   return (
@@ -257,10 +312,10 @@ function CandidateItem({
       ) : null}
       {draft ? (
         <form className="task-memory__form" onSubmit={submit}>
-          <label className="task-memory__field">
+          <label className="task-memory__field" htmlFor={`${group}-title`}>
             <span>Title</span>
-            <input
-              className="task-learning__input"
+            <Input
+              id={`${group}-title`}
               value={draft.title}
               disabled={busy}
               onChange={(event) =>
@@ -279,31 +334,40 @@ function CandidateItem({
               }
             />
           </label>
-          {pinnedStores.length > 1 ? (
-            <label className="task-memory__field">
-              <span>Knowledge store</span>
-              <select
-                className="task-learning__input"
-                value={draft.rootId}
-                disabled={busy}
-                onChange={(event) =>
-                  setDraft({ ...draft, rootId: event.target.value })
-                }
-              >
-                {pinnedStores.map((store) => (
-                  <option key={store.rootId} value={store.rootId}>
-                    {store.displayName}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : (
-            <p className="task-memory__hint">
-              Into {pinnedStores[0]?.displayName ?? 'the Project store'}, with
-              this Task and record version as its source.
-            </p>
-          )}
-          {promote.error ? (
+          {pinnedStores.length ? (
+            <div
+              className="task-memory__field"
+              role="radiogroup"
+              aria-labelledby={group}
+            >
+              <span id={group}>Knowledge store · {project}</span>
+              {!target && (
+                <span role="status">
+                  Destination changed. Choose a store to continue.
+                </span>
+              )}
+              {pinnedStores.map((store) => (
+                <label
+                  className="task-learning__store choice-tile"
+                  key={store.rootId}
+                >
+                  <input
+                    type="radio"
+                    name={group}
+                    value={store.rootId}
+                    checked={target === store}
+                    disabled={busy || refreshing}
+                    onChange={() => {
+                      promote.reset();
+                      setDraft({ ...draft, store });
+                    }}
+                  />
+                  <span>{storeName(pinnedStores, store.rootId)}</span>
+                </label>
+              ))}
+            </div>
+          ) : null}
+          {target && promote.error ? (
             <p className="task-memory__note" role="alert">
               {errorText(promote.error)}
             </p>
@@ -313,7 +377,12 @@ function CandidateItem({
               type="submit"
               size="sm"
               variant="primary"
-              disabled={!draft.text.trim() || !draft.title.trim()}
+              disabled={
+                refreshing ||
+                !target ||
+                !draft.text.trim() ||
+                !draft.title.trim()
+              }
               pending={promote.isPending}
               pendingLabel={pending ? 'Finishing…' : 'Promoting…'}
             >
@@ -344,7 +413,7 @@ function CandidateItem({
                 setDraft({
                   title: defaultTitle(candidate),
                   text: record.text,
-                  rootId: pinnedStores[0]?.rootId ?? '',
+                  store: pinnedStores[0],
                 })
               }
             >

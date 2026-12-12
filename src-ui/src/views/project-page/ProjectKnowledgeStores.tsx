@@ -151,7 +151,9 @@ function ScopedProjectKnowledgeStores({
           </>
         }
         control={
-          !stores.length &&
+          stores.every(
+            (root) => root.adapterId === MARKDOWN_FOLDER_ADAPTER_ID,
+          ) &&
           !roots.isLoading &&
           !roots.isError &&
           !capabilities.isError &&
