@@ -1,0 +1,15 @@
+{
+  "revision": "1fa3aadfee6bb8b83c3eae053fe4e5a8acf01b2d",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Inspected the four before and after invitation images and their captured revisions. They show historical synthetic Project invitation layouts. The new role summary and submit guard change current behavior, outside those geometry observations. The live guest case separately checks the Task invitation.","inputs":["src-ui/src/components/people/InviteFlow.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"Inspected the four before and after invitation images and their captured revisions. They show historical synthetic Project invitation layouts. The new role summary and submit guard change current behavior, outside those geometry observations. The live guest case separately checks the Task invitation.","inputs":["src-ui/src/components/people/InviteFlow.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"Inspected the four before and after invitation images and their captured revisions. They show historical synthetic Project invitation layouts. The new role summary and submit guard change current behavior, outside those geometry observations. The live guest case separately checks the Task invitation.","inputs":["src-ui/src/components/people/InviteFlow.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"Inspected the four before and after invitation images and their captured revisions. They show historical synthetic Project invitation layouts. The new role summary and submit guard change current behavior, outside those geometry observations. The live guest case separately checks the Task invitation.","inputs":["src-ui/src/components/people/InviteFlow.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"Inspected the four before and after invitation images and their captured revisions. They show historical synthetic Project invitation layouts. The new role summary and submit guard change current behavior, outside those geometry observations. The live guest case separately checks the Task invitation.","inputs":["src-ui/src/components/people/InviteFlow.tsx"]}
+  ]
+}

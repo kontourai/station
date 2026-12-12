@@ -151,6 +151,61 @@ test('opens only the clicked shared Task human history and document', async () =
   );
 });
 
+test('an unavailable reply check offers recovery without claiming the guest is read-only', async () => {
+  let available = false;
+  let opened = false;
+  vi.stubGlobal('fetch', async (input: string) => {
+    const path = new URL(input).pathname;
+    if (path === '/api/account-auth/session') return account();
+    if (path.endsWith('/shared-work'))
+      return success([summary('project-a', 'alpha', 'Shared planning')]);
+    if (path.endsWith('/history')) return success(history('Visible message'));
+    if (path.endsWith('/document')) return success({ kind: 'unavailable' });
+    if (path === `/api/tasks/${taskId}/room` && opened)
+      return success({
+        kind: 'existing',
+        scope: { projectId: 'project-a', taskId },
+        channelId: 'task-room',
+        assurance: 'L0',
+        capabilities: {
+          historyRead: true,
+          messageWrite: false,
+          live: true,
+          documentRead: true,
+          documentWrite: false,
+          revisionLinks: false,
+        },
+      });
+    if (path === `/api/tasks/${taskId}/room`)
+      return success({ kind: available ? 'denied' : 'unavailable' });
+    throw new Error(`Unexpected fixture request ${path}`);
+  });
+  mount();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Read shared Task' }),
+  );
+  expect(await screen.findByText('Couldn’t check reply access')).toBeTruthy();
+  expect(screen.queryByText('Read-only')).toBeNull();
+  available = true;
+  fireEvent.click(screen.getByRole('button', { name: 'Retry reply access' }));
+  expect(await screen.findByText('Read-only')).toBeTruthy();
+  expect(
+    screen.queryByRole('textbox', { name: 'Reply to this Task' }),
+  ).toBeNull();
+  opened = true;
+  fireEvent.click(screen.getByRole('button', { name: 'Check reply access' }));
+  expect(await screen.findByText('Still read-only')).toBeTruthy();
+  expect(
+    screen.getByText(
+      /Commenter or higher and “Participate in shared Projects”/,
+    ),
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole('textbox', { name: 'Reply to this Task' }),
+  ).toBeNull();
+  expect(screen.getByText('Visible message')).toBeTruthy();
+});
+
 test('the same Task id in two Projects never reuses content or cache authority', async () => {
   vi.stubGlobal(
     'fetch',
@@ -534,7 +589,7 @@ test('guest keeps admitted rows on a page failure and Retry uses the same cursor
           })),
         });
       }
-      throw Error('Unexpected fixture request ' + path);
+      throw Error(`Unexpected fixture request ${path}`);
     }),
   );
   mount();

@@ -42,7 +42,9 @@
 
     "tests/helpers/live-station-task.ts",
 
-    "tests/project-task-room-collaboration.spec.ts"
+    "tests/project-task-room-collaboration.spec.ts",
+
+    "tests/project-guest-shared-task-live.spec.ts"
   ],
 
   "checks": [

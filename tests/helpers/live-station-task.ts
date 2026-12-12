@@ -790,6 +790,36 @@ export async function createTaskFromProject(
   return taskId;
 }
 
+/** Exercise the host approval offered when this home has no consent origin. */
+export async function approveGuestBrowserOnHost(
+  live: LiveStation,
+  requestId: string,
+  shownNumber: string,
+) {
+  const { stdout } = await runCommand(
+    ...stationCommand([
+      'environment',
+      'access',
+      'approve',
+      requestId,
+      '--bind-account',
+      `--number=${shownNumber}`,
+      '--force',
+      `--api-base=${live.api}`,
+    ]),
+    {
+      env: {
+        ...process.env,
+        PATH: `${NODE_BIN}${delimiter}${process.env.PATH ?? ''}`,
+        STATION_ROOT: stationRootForLiveHome(live.home),
+        STATION_HOME: live.home,
+        STATION_INSTANCE: live.instance,
+      },
+    },
+  );
+  expect(stdout).toContain('Approved ');
+}
+
 export async function requestGuestBrowserAccess(page: Page) {
   const receipt = page.waitForResponse(
     (response) =>

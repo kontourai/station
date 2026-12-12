@@ -692,9 +692,17 @@ separate work discussed in [#483](https://github.com/kontourai/station/issues/48
 For feedback on a brief, open the Task’s **Share** control. Check the audience
 and publish the Task. Existing and future human room messages and the shared
 document become visible to authorized Project viewers. Choose **Invite a
-teammate** and create an invitation. **Commenter** lets the person read and
-discuss shared work. **Viewer** lets them read. The role applies to the
-Project, including its other published Tasks.
+teammate**. Expand the published Tasks to see which one the link opens.
+Expand current members to check who already belongs to the Project. Select
+a role to see what it permits. **Commenter** allows discussion with a
+participating browser. **Viewer** allows reading. Both roles cover all
+published Tasks, Project Room messages and files shared in those rooms.
+
+**Create invitation** checks the Task list again. If a publication changes,
+review the new list. If the destination disappears, reopen sharing from the
+Task. This check is a snapshot. The link grants Project membership even if
+someone withdraws that Task after the check. Withdrawing a Task does not
+cancel an invitation or revoke a membership.
 
 For a Project invitation, choose **Invite people** in the Project header or
 open **Project settings → People and access**. The invitation steps explain
@@ -714,7 +722,19 @@ shows its actual expiry and **Copy invitation**, with the link available behind
 a disclosure for manual selection. Send it privately. The recipient signs in
 and explicitly accepts, then requests browser access. The Station operator
 uses **Review browser requests** to open Notifications and review the request.
-Account sign-in and Project membership alone do not approve a Device.
+Check the account name and select **Use …’s Project access**. Browser
+approval requires an [owner passkey](operator-passkeys.md). Enter the number
+from the guest's screen on the consent page. If the Station has no trusted
+consent origin, use the command shown in the review dialog on the Station
+host. For a named local Station, specify the intended Station explicitly.
+
+```sh
+station environment access approve <request-id> --bind-account --station=<name>
+```
+
+Confirm the intended browser and account before entering the number. The
+browser starts read-only even for a Commenter. See [reply access](#browser-invitation-entry)
+below. Account sign-in and Project membership alone do not approve a Device.
 
 Use **Project members** to change roles or revoke membership, and **Invitations**
 to inspect acceptance or cancel a pending link. Account recovery and session
@@ -753,10 +773,17 @@ After acceptance, this entry requests an immutable account-bound Device and
 opens the accepted Project from the signed-in account’s current catalogue. A
 Task invitation carries its publication ID through local sign-in and browser
 approval. The recipient sees the brief first and can reply there or in Chat.
-A new browser starts with read access. For replies the owner must also grant
-the browser **Participate in shared Projects** under Devices with access. The recipient can
-then choose **Check reply access**. Bookmarking the open Task preserves its
-destination. Reopening checks the current Project and exact publication again.
+A new browser starts with read access. If the Task says **Read-only**, the
+Project manager checks that the role permits discussion. The Station operator
+checks the browser separately. Under **Devices with
+access**, match the approved account and browser, choose **Change access**,
+select **Participate in shared Projects** and save. This setting applies to
+every shared Project on that browser. Each Project role still limits what the
+person can do. Reopen **Change access** to confirm the saved choice.
+The recipient chooses **Check reply access**. **Still read-only** means replies remain
+unavailable. If Station couldn't check, choose **Retry reply access**.
+Bookmarking the open Task preserves its destination. Reopening checks the
+current Project and exact publication again.
 It rechecks the exact signed-in principal around each read, removes stale query
 authority when the Station or account changes, and returns to Device approval
 when that grant is revoked. It never mounts the personal Station provider tree

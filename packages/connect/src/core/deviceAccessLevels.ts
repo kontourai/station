@@ -42,7 +42,7 @@ export const DEVICE_ACCESS_LEVELS = {
   'collaborator-management': {
     label: 'Participate in shared Projects',
     detail:
-      'Lets this browser send replies and take actions its person’s Project role allows.',
+      'Applies to every shared Project in this browser. Each role controls replies and other actions.',
   },
 } as const satisfies Record<string, DeviceAccessLevel>;
 

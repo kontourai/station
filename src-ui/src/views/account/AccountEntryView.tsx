@@ -15,6 +15,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { PageFrame } from '../../components/page-frame';
+import { InvitationAccess } from '../../components/people/InvitationAccess';
+import { ROLE_NAMES } from '../../components/people/projectRoles';
 import { ErrorState, SkeletonList } from '../../components/state';
 import { clearTranscriptWindowCache } from '../../hooks/orchestration/transcriptWindowCache';
 import { clearOfflineReading } from '../../lib/offlineReading';
@@ -445,6 +447,21 @@ export function AccountEntryView({
   // sign-in, invitation-accept, and recovery flows keep the compact form.
   const guestHome =
     !!session.data && (joined || (mode !== 'reset' && !invitation));
+  const sharedTask = guestHome && destination?.shareId;
+  function pageTitle() {
+    if (sharedTask) return 'Shared Task';
+    if (joined) return 'You joined the Project';
+    if (mode === 'reset')
+      return endpoint('passkey-recover')
+        ? 'Recover your account'
+        : 'Choose a new password';
+    if (invitation)
+      return invitationView
+        ? `Join ${invitationView.projectName}`
+        : 'Join your Project';
+    return session.data ? 'Projects shared with you' : 'Sign in to Station';
+  }
+
   return (
     <main className="account-entry">
       <div
@@ -458,38 +475,22 @@ export function AccountEntryView({
           routeIdentity="account-entry"
           spec={{
             eyebrow: 'Station',
-            title:
-              guestHome && destination?.shareId
-                ? 'Shared Task'
-                : joined
-                  ? 'You joined the Project'
-                  : mode === 'reset'
-                    ? endpoint('passkey-recover')
-                      ? 'Recover your account'
-                      : 'Choose a new password'
-                    : invitation
-                      ? invitationView
-                        ? `Join ${invitationView.projectName}`
-                        : 'Join your Project'
-                      : session.data
-                        ? 'Projects shared with you'
-                        : 'Sign in to Station',
+            title: pageTitle(),
             subtitle: `${descriptor.data?.displayName ?? 'Your Station account'} · ${new URL(apiBase).host}`,
             width: 'narrow',
             body: 'flow',
+            className: sharedTask
+              ? 'page-frame--mobile-inline-actions'
+              : undefined,
           }}
         >
           {invitationView && invitation && mode !== 'reset' && (
             <div className="account-entry__invitation">
               <p>
                 {invitationView.inviterName} invited you as a{' '}
-                <strong>
-                  {invitationView.role === 'admin'
-                    ? 'Project admin'
-                    : invitationView.role}
-                </strong>
-                .
+                <strong>{ROLE_NAMES[invitationView.role]}</strong>.
               </p>
+              <InvitationAccess role={invitationView.role} />
               <p>Expires {formatDateTime(invitationView.expiresAt)}.</p>
               {invitationView.recipientEmail && (
                 <p>
@@ -580,7 +581,7 @@ export function AccountEntryView({
                 />
               )}
               {destination?.shareId && !invitation ? (
-                <details>
+                <details className="account-entry__task-account">
                   <summary>Account · {session.data.principal.display}</summary>
                   {accountControls}
                 </details>

@@ -192,7 +192,11 @@
 
     "packages/connect/src/core/pairingAddressCheck.ts",
 
-    "packages/connect/src/core/pairingFailureCopy.ts"
+    "packages/connect/src/core/pairingFailureCopy.ts",
+
+    "packages/connect/src/core/pairingClient.ts",
+
+    "packages/connect/src/core/pairingRequests.ts"
   ],
 
   "checks": [

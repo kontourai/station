@@ -7,6 +7,7 @@ import { canGrant, GRANTABLE_ROLES } from '../projectRoles';
 
 /** A member holding exactly `role`'s actions, as the server reports them. */
 const holding = (role: keyof typeof PROJECT_MEMBER_ROLES) => ({
+  status: 'active' as const,
   actions: [...PROJECT_MEMBER_ROLES[role]],
 });
 
@@ -18,54 +19,40 @@ describe('canGrant (#3586)', () => {
       expect(canGrant(undefined, role)).toBe(false);
   });
 
-  test('a member grants exactly the roles whose actions they all hold', () => {
-    // Pinned literally, not derived from PROJECT_MEMBER_ROLES: the ladder is
-    // viewer < commenter < contributor < admin < owner.
-    const grantable = (actor: keyof typeof PROJECT_MEMBER_ROLES) =>
-      (
-        ['viewer', 'commenter', 'contributor', 'admin', 'owner'] as const
-      ).filter((role) => canGrant(holding(actor), role));
-    expect(grantable('viewer')).toEqual(['viewer']);
-    expect(grantable('commenter')).toEqual(['viewer', 'commenter']);
-    expect(grantable('contributor')).toEqual([
-      'viewer',
-      'commenter',
-      'contributor',
-    ]);
-    expect(grantable('admin')).toEqual([
-      'viewer',
-      'commenter',
-      'contributor',
-      'admin',
-    ]);
-    expect(grantable('owner')).toEqual([
-      'viewer',
-      'commenter',
-      'contributor',
-      'admin',
-      'owner',
-    ]);
-  });
-
-  test('one missing action is enough to refuse', () => {
-    const almostAdmin = {
-      actions: PROJECT_MEMBER_ROLES.admin.filter(
-        (action) => action !== 'manage-members',
-      ),
-    };
-    expect(canGrant(almostAdmin, 'admin')).toBe(false);
-    expect(canGrant(almostAdmin, 'contributor')).toBe(true);
+  test('only active member managers can assign roles and ownership is separate', () => {
+    const grantable = (actor: ReturnType<typeof holding>) =>
+      [...GRANTABLE_ROLES, 'owner' as const].filter((role) =>
+        canGrant(actor, role),
+      );
+    for (const role of ['viewer', 'commenter', 'contributor'] as const)
+      expect(grantable(holding(role))).toEqual([]);
+    for (const role of ['admin', 'owner'] as const)
+      expect(grantable(holding(role))).toEqual([
+        'viewer',
+        'commenter',
+        'contributor',
+        'admin',
+      ]);
+    expect(canGrant({ ...holding('admin'), status: 'revoked' }, 'viewer')).toBe(
+      false,
+    );
   });
 });
 
 describe('ProjectRolePicker', () => {
   test('lists every grantable role and disables the ones the actor cannot grant', () => {
+    const manager = {
+      ...holding('admin'),
+      actions: PROJECT_MEMBER_ROLES.admin.filter(
+        (action) => action !== 'approve',
+      ),
+    };
     render(
       <ProjectRolePicker
         label="Role"
         value="viewer"
         onChange={() => {}}
-        canGrant={(role) => canGrant(holding('contributor'), role)}
+        canGrant={(role) => canGrant(manager, role)}
       />,
     );
     const options = Array.from(
