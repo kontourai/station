@@ -1,0 +1,9 @@
+{
+  "revision": "eba828fd42f7186959dee5cbc70971c281f4e0d2",
+
+  "notes": [
+    {"path":"docs/design/outside-agent-mcp-r4a-evidence.md","note":"Checked the optional catalog input through the isolated route and dispatch. The historical fixture supplies no public catalog so it still lists two Project reads. The compiled guard and recorded client results are unchanged.","inputs":["docs/design/outside-agent-mcp-r4a-evidence.md","src-server/routes/outside-agent/mcp-routes.ts","src-server/services/outside-agent/mcp-dispatch.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Verified the six optional catalog input contracts and the field projections against the dispatch and the isolated transport tests. The grant supplies scope, Project and global entries stay separate, and each read refuses foreign selectors. The new Windows crash fixture checks only the test process boundary. It does not change OAuth issuance or recovery.","inputs":["docs/reference/outside-agent-oauth.md","src-server/routes/outside-agent/mcp-routes.ts","src-server/services/outside-agent/mcp-dispatch.ts","src-server/services/outside-agent/catalog.ts","src-server/routes/outside-agent/__tests__/outside-catalog.test.ts"]}
+  ]
+}
