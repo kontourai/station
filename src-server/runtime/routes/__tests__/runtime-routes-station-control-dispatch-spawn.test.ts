@@ -455,6 +455,8 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
         homeDir,
         options.privateMemories,
         options.memoryOwner ?? LOCAL_OPERATOR_PRINCIPAL_ID,
+        (slug) =>
+          support.projectDirs.find((project) => project.slug === slug)?.id,
       );
     }
     if (options.hosted) {
@@ -985,8 +987,15 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
       .toMatchObject({ method: 'turn.started', authoredBy: 'person' });
   });
 
-  test('Station chat checks a matching pitfall only for an enabled owner Project session', async () => {
+  test('Station chat briefs and warns only the verified owner Session in the confirmed Project', async () => {
     const action = { toolName: 'fixture_tool' };
+    const model = new Map<string, string>();
+    for (const slug of ['fixture-project', 'another-project'])
+      support.projectDirs.push({
+        slug,
+        id: `${slug}-id`,
+        workingDirectory: makeTempDir('station-pitfall-project-'),
+      });
     const observed = new Map<string, boolean>();
     let sessionId = '';
     let observation = '';
@@ -995,7 +1004,8 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
       name: 'Pitfall agent',
       getMemory: () => null,
       generateText: async () => ({ text: '' }),
-      streamText: async () => {
+      streamText: async (input, options) => {
+        model.set(observation, options.composeModelInput(input));
         observed.set(observation, await readMemoryPitfall(sessionId, action));
         return {
           fullStream: (async function* () {
@@ -1025,6 +1035,7 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
       userId: string,
       projectSlug: string,
       delegated = false,
+      projectId: string | null = `${projectSlug}-id`,
     ) => {
       const now = new Date().toISOString();
       eventStore.upsertSession({
@@ -1043,7 +1054,10 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
         createdAt: now,
         metadata: {
           userId,
-          projectSlug,
+          ...(projectSlug ? { projectSlug } : {}),
+          ...(projectId
+            ? { [SESSION_LOCAL_PROJECT_ID_METADATA_KEY]: projectId }
+            : {}),
           ...(delegated
             ? { [DELEGATION_PROVENANCE_METADATA_KEY]: 'caller-derived' }
             : {}),
@@ -1066,6 +1080,27 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
       LOCAL_OPERATOR_PRINCIPAL_ID,
       'fixture-project',
       true,
+    );
+    seedSession(
+      'pitfall-personal',
+      LOCAL_OPERATOR_PRINCIPAL_ID,
+      '',
+      false,
+      null,
+    );
+    seedSession(
+      'pitfall-legacy',
+      LOCAL_OPERATOR_PRINCIPAL_ID,
+      'fixture-project',
+      false,
+      null,
+    );
+    seedSession(
+      'pitfall-reused',
+      LOCAL_OPERATOR_PRINCIPAL_ID,
+      'fixture-project',
+      false,
+      'replacement-id',
     );
     const chat = async (id: string, label: string) => {
       sessionId = id;
@@ -1104,6 +1139,17 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
     await chat('pitfall-stranger', 'other-owner');
     await chat('pitfall-other-project', 'other-project');
     await chat('pitfall-delegated', 'delegated');
+    await chat('pitfall-personal', 'personal');
+    await chat('pitfall-legacy', 'legacy');
+    support.projectDirs[0]!.id = 'replacement-id';
+    await chat('pitfall-reused', 'reused');
+    for (const label of observed.keys()) {
+      const input = model.get(label);
+      expect(input, label).toContain('Check the fixture work.');
+      expect(input?.includes('tool:fixture_tool'), label).toBe(
+        label === 'first-match',
+      );
+    }
     expect(Object.fromEntries(observed)).toEqual({
       'preview-off': false,
       'first-match': true,
@@ -1111,6 +1157,9 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
       'other-owner': false,
       'other-project': false,
       delegated: false,
+      personal: false,
+      legacy: false,
+      reused: false,
     });
   });
 

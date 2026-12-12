@@ -4,7 +4,7 @@ import type { KnowledgeStoreRoot } from '@kontourai/station-contracts/knowledge-
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
 import { knowledgeRootIncarnationKey } from '@kontourai/station-shared/knowledge-root-identity';
 import type { MemoryWorkspaceCoordinate } from './memory-file-anchors.js';
-import type { MemoryReviewService } from './memory-review.js';
+import type { MemoryProject, MemoryReviewService } from './memory-review.js';
 import type { MemoryRootManager } from './memory-root.js';
 
 export interface MemoryBriefProviderDeps {
@@ -14,6 +14,10 @@ export interface MemoryBriefProviderDeps {
   /** The person asking, derived from the request, or none. */
   authority: (request: Request) => SessionReadAuthority | undefined;
   isRequestCurrent: (request: Request) => boolean;
+  sessionProject?: (
+    owner: string,
+    sessionId: string,
+  ) => MemoryProject | undefined;
   sessionAllowsRead?: (owner: string, conversationId: string) => boolean;
   mayReadRoot: (request: Request, root: KnowledgeStoreRoot) => Promise<boolean>;
   guardReadResponse: (
@@ -189,13 +193,24 @@ export function createMemoryBriefProvider(
     const access = privateMemoryAccess(deps, request, session.relayOwner);
     if (!access) return null;
     const { scope } = access;
+    // A direct chat request can supply a conversation ID in its body. Only
+    // the relay can identify the actual Session receiving Project context.
+    const readProject = () =>
+      session.relayOwner === scope.userId && session.conversationId
+        ? deps.sessionProject?.(scope.userId, session.conversationId)
+        : undefined;
+    const project = readProject();
     const isCurrent = () => {
       try {
         const current = deps.authority(request);
+        const fresh = project && readProject();
         return (
           access.isCurrent() &&
           current?.mode === 'personal' &&
           current.userId === scope.userId &&
+          (!project ||
+            (fresh?.projectId === project.projectId &&
+              fresh.projectSlug === project.projectSlug)) &&
           (session.conversationId === undefined ||
             !deps.sessionAllowsRead ||
             deps.sessionAllowsRead(scope.userId, session.conversationId) ===
@@ -233,6 +248,7 @@ export function createMemoryBriefProvider(
         access.read(async (owner, root, assertCurrent) => ({
           root: knowledgeRootIncarnationKey(root),
           brief: await deps.review.brief(owner, root, assertCurrent, {
+            sessionProject: project ?? null,
             workspace: session.workspace,
           }),
         }));

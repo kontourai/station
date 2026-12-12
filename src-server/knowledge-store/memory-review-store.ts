@@ -29,6 +29,8 @@ export interface MemoryReviewState {
   decisions: ReviewDecision[];
   events: ReviewSessionEvent[];
   fileAnchors?: Record<string, MemoryFileAnchor[]>;
+  /** Project identity observed by the host when the owner confirmed an item. */
+  projectIds?: Record<string, string>;
 }
 
 const EMPTY: MemoryReviewState = { version: 1, decisions: [], events: [] };

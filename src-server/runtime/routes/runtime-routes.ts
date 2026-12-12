@@ -10058,6 +10058,20 @@ export function configureRuntimeRoutes(
     }
     await next();
   });
+  const memorySessionProject = (owner: string, sessionId: string) => {
+    const record = resolveStationControlCallerRecord(sessionId);
+    const projectId = record?.localProjectId;
+    const projectSlug = record?.projectSlug;
+    if (
+      projectId &&
+      projectSlug &&
+      record?.principal?.id === owner &&
+      record.projectIdSource === 'session-record' &&
+      currentLocalProjectId(projectSlug) === projectId &&
+      principalMayInProject(owner, projectId, 'view')
+    )
+      return { projectId, projectSlug };
+  };
   const warnedMemoryPitfalls = new Map<string, Set<string>>();
   // Assigned where the private memory objects exist, later in this function.
   let memoryBriefProvider:
@@ -10075,10 +10089,7 @@ export function configureRuntimeRoutes(
         if (!memoryEnabled()) return false;
         const owner =
           context.orchestrationService.sessionRecordedOwnerId(sessionId);
-        const project =
-          context.orchestrationEventStore?.readConversationProjectSlug(
-            sessionId,
-          );
+        const project = owner && memorySessionProject(owner, sessionId);
         if (!owner || !project || childKnowledge.isChild(sessionId))
           return false;
         const access = privateMemoryAccess(memoryAccessDeps, request, owner);
@@ -10098,9 +10109,8 @@ export function configureRuntimeRoutes(
           !access.isCurrent() ||
           context.orchestrationService.sessionRecordedOwnerId(sessionId) !==
             owner ||
-          context.orchestrationEventStore?.readConversationProjectSlug(
-            sessionId,
-          ) !== project ||
+          memorySessionProject(owner, sessionId)?.projectId !==
+            project.projectId ||
           childKnowledge.isChild(sessionId)
         )
           return false;
@@ -14094,6 +14104,7 @@ export function configureRuntimeRoutes(
   const memoryReview = new MemoryReviewService({
     manager: memoryRootManager,
     home: context.configLoader.getProjectHomeDir(),
+    projectIdForSlug: currentLocalProjectId,
     workspaceForProject: (slug) => {
       try {
         const cwd = context.storageAdapter.getProject(slug).workingDirectory;
@@ -14132,6 +14143,7 @@ export function configureRuntimeRoutes(
   memoryBriefProvider = createMemoryBriefProvider({
     ...memoryAccessDeps,
     review: memoryReview,
+    sessionProject: memorySessionProject,
     sessionAllowsRead: (owner, id) =>
       !childKnowledge.isChild(id) && chatMemory.allowsRead(owner, id),
   });

@@ -119,7 +119,13 @@ function truncateUtf8(text: string, maxBytes: number): string {
   return `${text.slice(0, end)}...`;
 }
 
+export interface MemoryProject {
+  projectSlug: string;
+  projectId: string;
+}
+
 export interface MemoryReviewDeps {
+  projectIdForSlug?: (slug: string) => string | undefined;
   workspaceForProject?: MemoryWorkspace;
   manager: MemoryRootManager;
   home: string;
@@ -469,6 +475,27 @@ export class MemoryReviewService {
           (source && sourceProject
             ? { projectSlug: sourceProject, paths: [source] }
             : undefined);
+        // A correction typed in Settings has a new source, but must not
+        // turn a file-bound memory into a global one.
+        const previous = entry.claim.supersedes?.[0];
+        if (
+          reviewerKind === 'human' &&
+          spec.status === 'verified' &&
+          !selection &&
+          previous?.kind === 'correction' &&
+          next.fileAnchors &&
+          !next.fileAnchors[itemId]
+        ) {
+          const inherited =
+            next.fileAnchors[memoryReviewItemName(previous.claimId)];
+          if (inherited) next.fileAnchors[itemId] = inherited;
+        }
+        const projectSlug =
+          sourceProject ??
+          selection?.projectSlug ??
+          next.fileAnchors?.[itemId]?.[0]?.projectSlug;
+        const projectId =
+          projectSlug && this.deps.projectIdForSlug?.(projectSlug);
         if (
           request.fileAnchors &&
           (reviewerKind !== 'human' || spec.status !== 'verified')
@@ -507,6 +534,20 @@ export class MemoryReviewService {
           }
           next.fileAnchors ??= {};
           next.fileAnchors[itemId] = anchors;
+        }
+        if (
+          projectSlug &&
+          reviewerKind === 'human' &&
+          spec.status === 'verified'
+        ) {
+          next.projectIds ??= {};
+          // A changed Project during fingerprinting cannot inherit this review.
+          if (
+            projectId &&
+            this.deps.projectIdForSlug?.(projectSlug) === projectId
+          )
+            next.projectIds[itemId] = projectId;
+          else delete next.projectIds[itemId];
         }
         next.decisions.push(decision);
         next.events.push(
@@ -562,6 +603,15 @@ export class MemoryReviewService {
   ): MemoryReviewState {
     return {
       version: 1,
+      ...(state.projectIds
+        ? {
+            projectIds: Object.fromEntries(
+              Object.entries(state.projectIds).filter(([itemId]) =>
+                live.has(itemId),
+              ),
+            ),
+          }
+        : {}),
       ...(state.fileAnchors
         ? {
             fileAnchors: Object.fromEntries(
@@ -830,11 +880,30 @@ export class MemoryReviewService {
     return eligible;
   }
 
+  private inSessionScope(
+    snapshot: Snapshot,
+    entry: LoadedClaim,
+    project: MemoryProject | null,
+  ) {
+    const { projectSlug, projectId } = entry.claim.qualifiers ?? {};
+    const anchors = snapshot.state.fileAnchors?.[entry.itemName];
+    if (projectSlug === undefined && projectId === undefined && !anchors)
+      return true;
+    return (
+      !!project &&
+      snapshot.state.projectIds?.[entry.itemName] === project.projectId &&
+      (projectId === undefined || projectId === project.projectId) &&
+      (projectSlug === undefined || projectSlug === project.projectSlug) &&
+      (!anchors ||
+        anchors.every((anchor) => anchor.projectSlug === project.projectSlug))
+    );
+  }
+
   async matchingPitfallIds(
     authority: SessionReadAuthority,
     root: KnowledgeStoreRoot,
     assertCurrent: () => void,
-    projectSlug: string,
+    project: MemoryProject,
     action: MemoryToolAction,
   ) {
     const snapshot = await this.load(authority, root, assertCurrent);
@@ -842,7 +911,8 @@ export class MemoryReviewService {
       const { claim } = entry;
       if (
         (claim.claimType !== 'pitfall' && claim.claimType !== 'rule') ||
-        claim.qualifiers?.projectSlug !== projectSlug
+        claim.qualifiers?.projectSlug !== project.projectSlug ||
+        !this.inSessionScope(snapshot, entry, project)
       )
         return [];
       const presented = snapshot.presented.get(claim.id);
@@ -863,6 +933,8 @@ export class MemoryReviewService {
     assertCurrent: () => void,
     options: {
       includeUnreviewed?: boolean;
+      /** Omitted for owner inspection. Null for a turn without a verified Project. */
+      sessionProject?: MemoryProject | null;
       workspace?: MemoryWorkspaceCoordinate;
     } = {},
   ): Promise<MemoryBrief> {
@@ -871,6 +943,11 @@ export class MemoryReviewService {
     const entries: string[] = [];
     let omitted = 0;
     for (const entry of eligible) {
+      if (
+        options.sessionProject !== undefined &&
+        !this.inSessionScope(snapshot, entry, options.sessionProject)
+      )
+        continue;
       const text = safeBriefEntry(snapshot.presented.get(entry.claim.id)?.text);
       if (!text) {
         omitted += 1;

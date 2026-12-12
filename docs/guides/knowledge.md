@@ -429,6 +429,13 @@ proposed before it. When two disagree, the earlier one stays searchable and the
 later one goes to you. An explicit chat request retains its source Session
 and turn so you can distinguish it from a note typed in Settings.
 
+**Project memories.** A memory with a `projectSlug` qualifier or a workspace
+file anchor stays in that Project. Station records the Project ID when you
+confirm it. Only chats with that recorded ID and current access receive the
+memory or its file warnings automatically. A new Project with the same slug
+doesn’t inherit it. Older confirmations without an ID remain available in
+your private search and brief. Confirm them again to use them in Project chats.
+
 **Workspace file anchors.** When confirming or correcting a memory, the owner
 can pass `fileAnchors` with a Project slug and up to four workspace-relative paths
 to the decision route. A claim can also provide a `workspace:<relative-path>`
@@ -442,7 +449,7 @@ check. After checking the files, submit a new acceptance or correction with
 updated anchors.
 
 **Pitfalls at tool use.** In a Station-engine Project session, a confirmed
-`pitfall` or `rule` claim with the same `projectSlug` qualifier can pause a
+`pitfall` or `rule` claim with a matching Project ID and `projectSlug` qualifier can pause a
 matching tool call once per session. Write an exact shell command in backticks,
 or write a tool pattern such as `tool:read_file` in backticks. The agent sees a
 short warning to check the workspace before reissuing the call. The warning uses
