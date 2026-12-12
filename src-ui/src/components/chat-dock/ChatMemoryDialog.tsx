@@ -83,11 +83,7 @@ export default function ChatMemoryDialog({
     },
   );
   const save = useApiMutation(async (mode: ChatMemoryMode) => {
-    if (draft) {
-      draft.onPick(mode);
-      return;
-    }
-    await client.setChatMode(conversationId, mode);
+    if (!draft) await client.setChatMode(conversationId, mode);
   });
   const error = save.error ?? read.error;
   const status =
@@ -110,12 +106,17 @@ export default function ChatMemoryDialog({
             pending={save.isPending}
             disabled={!enabled}
             onClick={() => {
-              if (enabled && authority.isCurrent())
-                save.mutate(choice, {
-                  onSuccess: () => {
-                    if (authority.isCurrent()) onClose();
-                  },
-                });
+              if (!enabled || !authority.isCurrent()) return;
+              if (draft) {
+                draft.onPick(choice);
+                onClose();
+                return;
+              }
+              save.mutate(choice, {
+                onSuccess: () => {
+                  if (authority.isCurrent()) onClose();
+                },
+              });
             }}
           >
             {draft ? 'Use for this chat' : 'Save'}
