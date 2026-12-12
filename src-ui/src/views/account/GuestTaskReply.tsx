@@ -2,14 +2,29 @@ import type { ProjectSharedTaskSummary } from '@kontourai/station-contracts/proj
 import {
   appendProjectTaskRoomHumanMessage,
   discoverProjectTaskRoom,
+  type ProjectTaskRoomDiscovery,
 } from '@kontourai/station-sdk/project-task-rooms';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import { PageRow } from '../../components/PageRow';
 import { RoomComposer } from '../../components/room/RoomComposer';
-import { SkeletonBlock } from '../../components/state';
+import { StatusChip } from '../../components/StatusChip';
+import { ErrorState, SkeletonBlock } from '../../components/state';
 import { requireGuestAccount } from './guest-account-authority';
+
+function replyAccess(room: ProjectTaskRoomDiscovery) {
+  switch (room.kind) {
+    case 'opened':
+    case 'existing':
+      return room.capabilities.messageWrite ? 'allowed' : 'read-only';
+    case 'denied':
+      return 'read-only';
+    default:
+      return 'unavailable';
+  }
+}
 
 export function GuestTaskReply({
   apiBase,
@@ -97,23 +112,25 @@ export function GuestTaskReply({
     }
   }
   if (room.isPending) return <SkeletonBlock label="Checking reply access" />;
-  if (room.isError)
+  const access = room.isError ? 'unavailable' : replyAccess(room.data);
+  if (access === 'unavailable')
     return (
-      <Button onClick={() => void room.refetch()}>Retry reply access</Button>
+      <ErrorState
+        variant="compact"
+        title="Couldn’t check reply access"
+        action={
+          <Button pending={room.isFetching} onClick={() => void room.refetch()}>
+            Retry reply access
+          </Button>
+        }
+      />
     );
-  if (
-    (room.data.kind !== 'opened' && room.data.kind !== 'existing') ||
-    !room.data.capabilities.messageWrite
-  )
+  if (access === 'read-only')
     return (
-      <div>
-        <p>
-          To reply, ask the owner to check your Project role and browser access.
-        </p>
-        <Button pending={room.isFetching} onClick={() => void room.refetch()}>
-          Check reply access
-        </Button>
-      </div>
+      <ReadOnlyReply
+        checking={room.isFetching}
+        recheck={async () => (await room.refetch()).isSuccess}
+      />
     );
   return (
     <RoomComposer
@@ -129,6 +146,36 @@ export function GuestTaskReply({
       sendLabel={pendingIntent.current ? 'Retry reply' : 'Send reply'}
       inputProps={{ maxLength: 16384 }}
       below={notice && <p role="status">{notice}</p>}
+    />
+  );
+}
+
+function ReadOnlyReply({
+  checking,
+  recheck,
+}: {
+  checking: boolean;
+  recheck(): Promise<boolean>;
+}) {
+  const [checked, setChecked] = useState(false);
+  return (
+    <PageRow
+      label={
+        <StatusChip role="status" tone="neutral">
+          {checking ? 'Checking…' : checked ? 'Still read-only' : 'Read-only'}
+        </StatusChip>
+      }
+      description="Replies need Commenter or higher and “Participate in shared Projects” on this browser."
+      control={
+        <Button
+          pending={checking}
+          onClick={async () => {
+            setChecked(await recheck());
+          }}
+        >
+          Check reply access
+        </Button>
+      }
     />
   );
 }

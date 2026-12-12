@@ -198,7 +198,9 @@
 
     "tests/tauri-shell/native-project-runtime-fixture.ts",
 
-    "tests/tauri-shell/native-relay-diagnostic-echo-webview.ts"
+    "tests/tauri-shell/native-relay-diagnostic-echo-webview.ts",
+
+    "scripts/lib/local-collaboration-endpoint.ts"
   ],
 
   "checks": [
