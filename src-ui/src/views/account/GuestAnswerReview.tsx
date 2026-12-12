@@ -153,7 +153,7 @@ export function GuestAnswerReview({
 }) {
   const visit = useId();
   const [adding, setAdding] = useState(false);
-  const [missingLink, setMissingLink] = useState(false);
+  const [missingLink, setMissingLink] = useState<string>();
   const add = useRef<HTMLButtonElement>(null);
   const [choosing, setChoosing] = useState(false);
   const [expanded, setExpanded] = useState(!!restoreThread);
@@ -178,15 +178,22 @@ export function GuestAnswerReview({
   async function copyTarget(threadId: string) {
     // Recheck the signed-in reader and exact publication before handing
     // anything to the clipboard, including on a long-open comments panel.
-    setMissingLink(false);
+    setMissingLink(undefined);
     const checked = await reviews.refetch();
     if (
       checked.isSuccess &&
       checked.data.some((thread) => thread.threadId === threadId)
     )
       return discussionLink(shared, reference, threadId);
-    setMissingLink(true);
+    setMissingLink(threadId);
   }
+  useEffect(() => {
+    if (
+      missingLink &&
+      threads?.some((thread) => thread.threadId === missingLink)
+    )
+      setMissingLink(undefined);
+  }, [missingLink, threads]);
   useEffect(() => {
     if (!open || !threads || !restore.current) return;
     // A late review must not pull focus out of a draft.
