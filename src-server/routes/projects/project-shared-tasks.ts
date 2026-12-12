@@ -20,7 +20,10 @@ import {
   ProjectSharedTaskRefusal,
 } from '../../services/projects/project-shared-task-store.js';
 import { getBody, param, validate } from '../schemas/schemas.js';
-import { sharedTaskChangeStream } from './shared-task-change-stream.js';
+import {
+  guardSharedTaskHint,
+  sharedTaskChangeStream,
+} from './shared-task-change-stream.js';
 import {
   presenceFor,
   registerSharedTaskPresence,
@@ -55,20 +58,25 @@ export function createProjectSharedTaskRoutes(deps: {
     response: Response,
     admission: ProjectSharedTaskAdmission,
     authority: ProjectSharedTaskAuthority,
+    presence?: ReturnType<typeof presenceFor>,
   ) =>
-    guardProjectResponse(response, async () => {
-      try {
-        await deps.service.revalidate(admission, authority);
-        return true;
-      } catch (error) {
-        if (
-          error instanceof ProjectMembershipRefusal ||
-          error instanceof ProjectSharedTaskRefusal
-        )
-          return false;
-        throw error;
-      }
-    });
+    guardProjectResponse(
+      response,
+      async () => {
+        try {
+          await deps.service.revalidate(admission, authority);
+          return true;
+        } catch (error) {
+          if (
+            error instanceof ProjectMembershipRefusal ||
+            error instanceof ProjectSharedTaskRefusal
+          )
+            return false;
+          throw error;
+        }
+      },
+      presence ? guardSharedTaskHint(presence.current) : undefined,
+    );
   const expectationSchema = z
     .object({
       project: z
@@ -265,6 +273,7 @@ export function createProjectSharedTaskRoutes(deps: {
           ),
           admission,
           authority,
+          presence,
         );
       }
       const value = await deps.room.sharedHistory({

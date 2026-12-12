@@ -97,6 +97,23 @@ function leaseWitness(
     );
 }
 
+// No record for a private reader. A second Device shares the person's
+// existing alias. There are at most 32 published people and 900 aliases.
+function participantLabel(
+  leases: Set<Lease> | undefined,
+  principalId: string,
+  seed: number,
+) {
+  const used = new Set<string>();
+  for (const lease of leases ?? []) {
+    if (lease.principalId === principalId) return lease.label;
+    used.add(lease.label);
+  }
+  let slot = seed % 900;
+  while (used.has(`Participant ${100 + slot}`)) slot = (slot + 1) % 900;
+  return `Participant ${100 + slot}`;
+}
+
 export function createSharedTaskPresence(ports: PresencePorts) {
   const lifetime = new AbortController();
   const secret = randomBytes(32);
@@ -107,7 +124,14 @@ export function createSharedTaskPresence(ports: PresencePorts) {
   let leaseCount = 0;
   let observerCount = 0;
 
-  function wake(key: string, force = false) {
+  function stopWhenIdle() {
+    if (!leaseCount && !observerCount) {
+      clearInterval(sweep);
+      sweep = undefined;
+    }
+  }
+
+  function wake(key: string, changed: boolean, pulse = false) {
     const observers = watchers.get(key);
     if (!observers) return;
     for (const observer of observers) {
@@ -116,29 +140,34 @@ export function createSharedTaskPresence(ports: PresencePorts) {
         observerCount--;
         observer.notify('presence-unavailable');
       } else if (
-        force ||
-        [...(visits.get(key) ?? [])].some(
-          (lease) => lease.principalId !== observer.principalId,
-        )
+        changed ||
+        (pulse &&
+          [...(visits.get(key) ?? [])].some(
+            (lease) => lease.principalId !== observer.principalId,
+          ))
       )
         observer.notify('presence-changed');
     }
     if (!observers.size) watchers.delete(key);
+    stopWhenIdle();
   }
 
   function prune(key: string) {
     const leases = visits.get(key);
     const now = performance.now();
     if (!leases) return false;
-    const before = leases.size;
+    const departed = new Set<string>();
     for (const lease of leases) {
       if (lease.expires <= now || !safe(lease.current)) {
+        departed.add(lease.principalId);
         leases.delete(lease);
         leaseCount--;
       }
     }
     if (!leases.size) visits.delete(key);
-    return before !== leases.size;
+    for (const lease of leases) departed.delete(lease.principalId);
+    stopWhenIdle();
+    return departed.size > 0;
   }
 
   function reset() {
@@ -162,18 +191,15 @@ export function createSharedTaskPresence(ports: PresencePorts) {
     return active;
   }
 
-  function refresh() {
+  function refresh(pulse = false) {
     if (!enabled()) return;
     for (const key of new Set([...visits.keys(), ...watchers.keys()]))
-      wake(key, prune(key));
-    if (!leaseCount && !observerCount) {
-      clearInterval(sweep);
-      sweep = undefined;
-    }
+      wake(key, prune(key), pulse);
+    stopWhenIdle();
   }
 
   function startSweep() {
-    sweep ??= setInterval(refresh, 10_000);
+    sweep ??= setInterval(() => refresh(true), 10_000);
     sweep.unref?.();
   }
 
@@ -238,11 +264,14 @@ export function createSharedTaskPresence(ports: PresencePorts) {
       createHmac('sha256', secret)
         .update(JSON.stringify([key, ...parts]))
         .digest();
-    // Opaque, publication-specific aliases and a per-session consent epoch.
-    const label = (id: string) =>
-      `Participant ${digest('alias', id).readUInt32BE()}`;
+    // Bind consent to the exact alias shown. A newly occupied alias requires
+    // a fresh read before publishing; never silently pick a different one.
+    if (prune(key)) wake(key, true);
+    const seed = digest('alias', principalId).readUInt32BE();
+    const label = participantLabel(visits.get(key), principalId, seed);
     const token = digest(
       'consent',
+      label,
       session.reference,
       device.deviceId,
       revision,
@@ -270,12 +299,17 @@ export function createSharedTaskPresence(ports: PresencePorts) {
           });
       }
       const publish = canPublish();
+      if (
+        publish &&
+        [...people.values()].some((person) => person.label === label)
+      )
+        return;
       return {
         version: PROJECT_SHARED_TASK_PRESENCE_VERSION,
         shareId,
         generation,
         canPublish: publish,
-        ...(publish ? { selfLabel: label(principalId) } : {}),
+        ...(publish ? { selfLabel: label } : {}),
         people: [...people.values()],
         ...(leaseId ? { leaseId } : {}),
       };
@@ -314,7 +348,11 @@ export function createSharedTaskPresence(ports: PresencePorts) {
         );
         if (command.command === 'show') {
           if (visit) return snapshot(visit.leaseId);
-          if (!detached?.()) return;
+          if (
+            !detached?.() ||
+            participantLabel(leases, principalId, seed) !== label
+          )
+            return;
           if (
             mine.length >= 2 ||
             leaseCount >= 1024 ||
@@ -329,7 +367,7 @@ export function createSharedTaskPresence(ports: PresencePorts) {
             generation,
             principalId,
             publicKey: mine[0]?.publicKey ?? randomUUID(),
-            label: label(principalId),
+            label,
             current: detached,
             expires: performance.now() + 30_000,
           };
@@ -346,6 +384,7 @@ export function createSharedTaskPresence(ports: PresencePorts) {
           leaseCount--;
           if (!leases.size) visits.delete(key);
           if (mine.length === 1) wake(key, true);
+          stopWhenIdle();
           return snapshot();
         }
         visit.expires = performance.now() + 30_000;
@@ -374,6 +413,7 @@ export function createSharedTaskPresence(ports: PresencePorts) {
           return;
         observerCount--;
         if (!observers.size) watchers.delete(key);
+        stopWhenIdle();
       };
     }
     return { current, snapshot, prepare, watch };
@@ -382,7 +422,7 @@ export function createSharedTaskPresence(ports: PresencePorts) {
   return {
     enabled,
     open,
-    refresh,
+    refresh: () => refresh(),
     stop() {
       lifetime.abort();
       reset();

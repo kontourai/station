@@ -145,6 +145,7 @@ function fixture() {
     owners: { accounts, pairing } as never,
     access,
   });
+  let contentChanged: ((change: 'document') => void) | undefined;
   const app = new Hono().route(
     '/api/projects',
     createProjectSharedTaskRoutes({
@@ -160,7 +161,17 @@ function fixture() {
           throw new Error('unexpected operator request');
         },
       }),
-      room: { watchSharedTask: () => () => {} } as never,
+      room: {
+        watchSharedTask: (
+          _taskId: string,
+          notify: (change: 'document') => void,
+        ) => {
+          contentChanged = notify;
+          return () => {
+            contentChanged = undefined;
+          };
+        },
+      } as never,
     }),
   );
   cleanups.push(() => {
@@ -227,7 +238,9 @@ function fixture() {
   return {
     alice,
     bob,
+    people,
     controls,
+    changeDocument: () => contentChanged?.('document'),
     original,
     service,
     store,
@@ -434,4 +447,126 @@ test('eligible history observers receive empty presence hints only while admitte
   } finally {
     abort.abort();
   }
+});
+
+test('disabled GET and POST return the preview refusal before publication or Device access', async () => {
+  const h = fixture();
+  const admit = vi.spyOn(h.service, 'admitRead');
+  h.controls.enabled = false;
+  for (const body of [undefined, { command: 'show' }]) {
+    const res = await h.request(h.alice, body);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({
+      success: false,
+      error: expect.any(String),
+      code: 'feature_preview_disabled',
+      previewId: 'shared-task-presence',
+      settingsPath:
+        '/settings?view=feature-previews&highlight=feature-previews',
+    });
+  }
+  expect(admit).not.toHaveBeenCalled();
+  expect(h.pairing.captureSharedTaskDevice).not.toHaveBeenCalled();
+});
+
+test('a hint queued before revocation is withheld at release without interrupting the Brief', async () => {
+  const h = fixture();
+  const abort = new AbortController();
+  try {
+    const res = await h.request(h.bob, undefined, { stream: abort.signal });
+    const reader = res.body!.getReader();
+    const frame = async () =>
+      new TextDecoder().decode((await reader.read()).value);
+    expect(await frame()).toContain('event: changed');
+    expect(await frame()).toContain('event: document-changed');
+    expect(await frame()).toContain('event: presence-available');
+    await h.show(h.alice);
+    const revalidate = h.service.revalidate.bind(h.service);
+    vi.spyOn(h.service, 'revalidate').mockImplementationOnce(
+      async (...args) => {
+        await revalidate(...args);
+        h.bob.read = false;
+      },
+    );
+    expect(await frame()).toBe('event: presence-unavailable\ndata: {}\n\n');
+    h.changeDocument();
+    expect(await frame()).toBe('event: document-changed\ndata: {}\n\n');
+  } finally {
+    abort.abort();
+  }
+});
+
+test.each(['legacy', 'disabled', 'refused'])(
+  '%s history watches have no presence frames or sweep',
+  async (kind) => {
+    vi.useFakeTimers();
+    const h = fixture();
+    const abort = new AbortController();
+    if (kind === 'disabled') h.controls.enabled = false;
+    if (kind === 'refused') h.bob.read = false;
+    try {
+      const res = await h.request(h.bob, undefined, {
+        stream: abort.signal,
+        header: kind === 'legacy' ? '' : undefined,
+      });
+      const reader = res.body!.getReader();
+      const frame = async () =>
+        new TextDecoder().decode((await reader.read()).value);
+      expect(await frame()).toContain('event: changed');
+      expect(await frame()).toContain('event: document-changed');
+      expect(vi.getTimerCount()).toBe(1);
+      h.changeDocument();
+      expect(await frame()).toBe('event: document-changed\ndata: {}\n\n');
+    } finally {
+      abort.abort();
+    }
+  },
+);
+
+test('renewal keeps a single lease alive and hide releases its timer immediately', async () => {
+  vi.useFakeTimers();
+  const h = fixture();
+  const baseline = vi.getTimerCount();
+  const visit = await h.show(h.alice);
+  expect(vi.getTimerCount()).toBe(baseline + 1);
+  await h.read(h.alice, { ...visit, command: 'renew' });
+  await h.read(h.alice, { ...visit, command: 'hide' });
+  expect(vi.getTimerCount()).toBe(baseline);
+});
+
+test('colliding provisional aliases require fresh consent and stay distinct while both are visible', async () => {
+  const h = fixture();
+  const labels = new Map<string, Person>();
+  // Every seed maps into 900 candidate labels, so this always reaches a
+  // collision without depending on particular server randomness.
+  for (let i = 0; i <= 900; i++) {
+    const guest = person(`guest-${i}`);
+    h.people.push(guest);
+    const before = await h.read(guest);
+    expect(before.selfLabel).toMatch(/^Participant [1-9][0-9]{2}$/);
+    const other = labels.get(before.selfLabel!);
+    if (!other) {
+      labels.set(before.selfLabel!, guest);
+      continue;
+    }
+    const visit = await h.show(other);
+    const stale = await h.request(guest, {
+      command: 'show',
+      generation: before.generation,
+      visitId: randomUUID(),
+    });
+    expect(stale.status).toBe(404);
+    const fresh = await h.read(guest);
+    expect(fresh.selfLabel).not.toBe(before.selfLabel);
+    await h.show(guest);
+    const members = (await h.read(h.bob)).people;
+    expect(members.map((item) => item.label)).toEqual([
+      before.selfLabel,
+      fresh.selfLabel,
+    ]);
+    await h.read(other, { command: 'hide', ...visit });
+    expect((await h.read(guest)).selfLabel).toBe(fresh.selfLabel);
+    return;
+  }
+  throw new Error('No collision in the three-digit alias space');
 });

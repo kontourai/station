@@ -3,6 +3,20 @@ import type { SharedTaskChange } from '../../services/orchestration/project-task
 import { sseKeepalive, streamSSE } from '../sse-response.js';
 import type { presenceFor } from './shared-task-presence.js';
 
+// Hono writes one SSE frame per chunk. The optional projection has a
+// narrower audience than history. Recheck even a frame already queued
+// behind the history guard without terminating the underlying Brief watch.
+export function guardSharedTaskHint(current: () => boolean) {
+  const decoder = new TextDecoder();
+  const unavailable = new TextEncoder().encode(
+    'event: presence-unavailable\ndata: {}\n\n',
+  );
+  return (frame: Uint8Array) =>
+    decoder.decode(frame).startsWith('event: presence-') && !current()
+      ? unavailable
+      : frame;
+}
+
 // Initial invalidations close the read/subscribe gap, including reconnects.
 // Coalesce each projection independently while the receiver is busy.
 export function sharedTaskChangeStream(
@@ -42,11 +56,7 @@ export function sharedTaskChangeStream(
         const event = pending.values().next().value;
         if (event) {
           pending.delete(event);
-          const hint =
-            event.startsWith('presence-') && !presence?.current()
-              ? 'presence-unavailable'
-              : event;
-          await stream.writeSSE({ event: hint, data: '{}' });
+          await stream.writeSSE({ event, data: '{}' });
         } else {
           await new Promise<void>((resolve) => {
             wake = resolve;
