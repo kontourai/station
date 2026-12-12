@@ -30,6 +30,29 @@ import { pairBrowser } from './live/helpers/station-instance.mjs';
 type Theme = 'light' | 'dark';
 type Capture = (name: string, page: Page) => Promise<void>;
 
+/** The last action should hug its row’s right inset without filling the row. */
+async function expectEndAction(button: Locator) {
+  await expect(button).toBeVisible();
+  await expect
+    .poll(() =>
+      button.evaluate((element) => {
+        const row = element.parentElement!;
+        const style = getComputedStyle(row);
+        const right =
+          row.getBoundingClientRect().right -
+          Number.parseFloat(style.paddingRight) -
+          Number.parseFloat(style.borderRightWidth);
+        const box = element.getBoundingClientRect();
+        return Math.abs(right - box.right);
+      }),
+    )
+    .toBeLessThanOrEqual(1);
+  const box = await button.boundingBox();
+  expect(box!.width).toBeLessThan(200);
+  if (button.page().viewportSize()!.width === 390)
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+}
+
 async function expectGuestChoice(button: Locator) {
   await expect(button).toBeVisible();
   const row = button.page().getByRole('listitem').filter({ has: button });
@@ -71,12 +94,12 @@ async function reviewInvitation(
   for (const theme of ['light', 'dark'] as const) {
     await setOperatorTheme(operator, theme);
     await operator.goto(taskUrl);
-    await operator.getByText('Shared with Project', { exact: true }).click();
+    await operator.getByRole('button', { name: 'Shared', exact: true }).click();
     const review = operator.getByRole('dialog', { name: 'Task sharing' });
     await expect(
       review.getByText(/Project membership stays the same/),
     ).toBeVisible();
-    await review.getByRole('button', { name: 'Invite a teammate' }).click();
+    await review.getByRole('button', { name: 'Invite', exact: true }).click();
     await expect(review).toHaveCount(0);
     await expect(operator.locator('html')).toHaveAttribute('data-theme', theme);
     await inviteDialog.getByText('2 published Tasks', { exact: true }).click();
@@ -137,6 +160,18 @@ async function reviewInvitation(
           (node) => node.scrollWidth - node.clientWidth,
         ),
       ).toBeLessThanOrEqual(1);
+      await expect(
+        inviteDialog.getByText('This computer only', { exact: true }),
+      ).toBeVisible();
+      await expectEndAction(
+        inviteDialog.getByRole('button', {
+          name: 'Feature previews',
+          exact: true,
+        }),
+      );
+      await expectEndAction(
+        inviteDialog.getByRole('button', { name: 'Create link', exact: true }),
+      );
       await capture(`invite-${width}-${theme}.png`, operator);
     }
   }
@@ -378,7 +413,7 @@ test.describe
       const taskUrl = operator.url();
       const setup = operator.getByRole('dialog', { name: 'Task sharing' });
       const enable = setup.getByRole('button', {
-        name: 'Enable Project sharing',
+        name: 'Enable sharing',
       });
       for (const theme of ['light', 'dark'] as const) {
         await setOperatorTheme(operator, theme);
@@ -402,10 +437,7 @@ test.describe
           expect(
             await setup.evaluate((node) => node.scrollWidth - node.clientWidth),
           ).toBeLessThanOrEqual(1);
-          if (width === 390)
-            expect((await enable.boundingBox())?.height).toBeGreaterThanOrEqual(
-              44,
-            );
+          await expectEndAction(enable);
           await capture(`first-share-${width}-${theme}.png`, operator);
         }
       }
@@ -417,7 +449,7 @@ test.describe
         setup.getByText(/all past and future messages from people/),
       ).toBeVisible();
       await expect(
-        setup.getByRole('button', { name: 'Invite a teammate' }),
+        setup.getByRole('button', { name: 'Invite', exact: true }),
       ).toHaveCount(0);
       expect(
         await listProjectSharedTasks(live.api, shared.slug, operatorOptions),
@@ -433,7 +465,7 @@ test.describe
         .getByRole('button', { name: 'Share Task', exact: true })
         .click();
       await expect(
-        setup.getByRole('button', { name: 'Invite a teammate' }),
+        setup.getByRole('button', { name: 'Invite', exact: true }),
       ).toBeVisible();
       expect(
         (
@@ -455,13 +487,13 @@ test.describe
         name: 'Review the launch checklist',
       });
       await expect(
-        operator.getByRole('button', { name: 'Invite a teammate' }),
+        operator.getByRole('button', { name: 'Invite', exact: true }),
       ).toBeVisible();
       await operator
         .getByRole('button', { name: 'Close Task sharing' })
         .click();
       await operator
-        .getByRole('button', { name: 'Shared with Project', exact: true })
+        .getByRole('button', { name: 'Shared', exact: true })
         .click();
       await operator
         .context()
@@ -470,7 +502,7 @@ test.describe
         });
       await operator
         .getByRole('button', {
-          name: 'Copy link for this computer',
+          name: 'Copy link',
           exact: true,
         })
         .click();
@@ -489,7 +521,7 @@ test.describe
         await operator.setViewportSize({ width, height: 900 });
         const buttons = sharing.getByRole('button');
         await expect(
-          sharing.getByRole('button', { name: 'Copy link for this computer' }),
+          sharing.getByRole('button', { name: 'Copy link' }),
         ).toBeInViewport();
         for (const button of await buttons.all()) {
           const box = await button.boundingBox();
@@ -497,6 +529,31 @@ test.describe
           expect(box?.x).toBeGreaterThanOrEqual(0);
           expect(box!.x + box!.width).toBeLessThanOrEqual(width);
         }
+        await expect(
+          sharing.getByText('This computer only', { exact: true }),
+        ).toBeVisible();
+        const copy = sharing.getByRole('button', {
+          name: 'Copy link',
+          exact: true,
+        });
+        const invite = sharing.getByRole('button', {
+          name: 'Invite',
+          exact: true,
+        });
+        await expectEndAction(invite);
+        await expectEndAction(
+          sharing.getByRole('button', { name: 'Revoke sharing', exact: true }),
+        );
+        await expectEndAction(
+          sharing.getByRole('button', {
+            name: 'Feature previews',
+            exact: true,
+          }),
+        );
+        const left = (await copy.boundingBox())!;
+        const right = (await invite.boundingBox())!;
+        expect(Math.abs(left.y - right.y)).toBeLessThanOrEqual(1);
+        expect(left.x + left.width).toBeLessThan(right.x);
         await capture(`operator-member-link-${width}.png`, operator);
       }
       await operator
@@ -509,9 +566,7 @@ test.describe
         setOperatorTheme,
         capture,
       );
-      await inviteDialog
-        .getByRole('button', { name: 'Create invitation' })
-        .click();
+      await inviteDialog.getByRole('button', { name: 'Create link' }).click();
       await inviteDialog
         .getByText('Invitation link', { exact: true })
         .first()
@@ -766,6 +821,8 @@ test.describe
             await participate.focus();
             await expect(participate).toBeFocused();
             await expect(participate).toBeInViewport();
+            await expectEndAction(changeAccess);
+            await expectEndAction(saveAccess);
             await capture(`operator-access-${width}-${theme}.png`, devices);
           }
         }
@@ -939,7 +996,7 @@ test.describe
         await expect(operator.getByRole('dialog')).toHaveCount(0);
         await expect(
           operator.getByRole('button', {
-            name: 'Shared with Project',
+            name: 'Shared',
             exact: true,
           }),
         ).toBeFocused();
@@ -1217,7 +1274,7 @@ test.describe
         const viewerBookmark = viewer.url();
         expect(viewerBookmark).toBe(memberLink);
         await operator
-          .getByRole('button', { name: 'Shared with Project', exact: true })
+          .getByRole('button', { name: 'Shared', exact: true })
           .click();
         await operator
           .getByRole('button', { name: 'Revoke sharing', exact: true })

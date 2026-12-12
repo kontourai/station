@@ -21,7 +21,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
-import { CopyGlyph, PeopleGlyph } from '../../components/icons/Glyph';
+import {
+  CopyGlyph,
+  LockGlyph,
+  PeopleGlyph,
+} from '../../components/icons/Glyph';
+import { ResponsiveSurfaceActions } from '../../components/ResponsiveDialogSurface';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { isLoopbackOrigin } from '../../lib/accountSharingOrigin';
@@ -154,15 +159,18 @@ function ProjectTaskSharingControlInner({
       query.error.status === 404,
   );
   const setup = useProjectSharingEnablement(slug, authority, checkSetup);
-  function surface(trigger: string, body: ReactNode) {
+  function surface(trigger: string, body: ReactNode, description?: string) {
     if (!compact) return body;
     return (
       <>
         <Button
           ref={sharingTrigger}
           aria-haspopup="dialog"
+          aria-description={description}
           onClick={() => setReviewing(true)}
         >
+          {publication?.kind === 'unshared' && <LockGlyph />}
+          {publication?.kind === 'shared' && <PeopleGlyph />}
           {trigger}
         </Button>
         {reviewing && (
@@ -273,6 +281,17 @@ function ProjectTaskSharingControlInner({
     }
   }
 
+  const invite = publication.kind === 'shared' && (
+    <Button
+      variant="primary"
+      onClick={() => {
+        setReviewing(false);
+        setInvitingShare(publication.publication.shareId);
+      }}
+    >
+      <PeopleGlyph /> Invite
+    </Button>
+  );
   const content = (
     <div className="task-sharing" aria-live="polite">
       <div className="task-sharing__scope">
@@ -293,32 +312,23 @@ function ProjectTaskSharingControlInner({
           </p>
         </details>
       </div>
-      {publication.kind === 'shared' && (
-        <>
-          {compact && (
-            <MemberLink
-              key={publication.publication.shareId}
-              publication={publication.publication}
-            />
-          )}
-          <Button
-            variant="primary"
-            onClick={() => {
-              setReviewing(false);
-              setInvitingShare(publication.publication.shareId);
-            }}
-          >
-            <PeopleGlyph /> Invite a teammate
-          </Button>
-        </>
-      )}
+      {publication.kind === 'shared' &&
+        (compact ? (
+          <MemberLink
+            key={publication.publication.shareId}
+            publication={publication.publication}
+            invite={invite}
+          />
+        ) : (
+          invite
+        ))}
       {shared && (
         <p className="task-sharing__removal">
-          Revoking stops access to this Task. Project membership stays the same.
+          Revoking hides this Task. Project membership stays the same.
         </p>
       )}
       <Button
-        variant={shared ? 'secondary' : 'primary'}
+        variant={shared ? 'danger' : 'primary'}
         pending={mutation.isPending}
         onClick={() => void change()}
       >
@@ -329,7 +339,11 @@ function ProjectTaskSharingControlInner({
   );
   return (
     <>
-      {surface(shared ? 'Shared with Project' : 'Share · Private', content)}
+      {surface(
+        shared ? 'Shared' : 'Share',
+        content,
+        shared ? 'Shared with Project viewers' : 'Private Task',
+      )}
       {publication.kind === 'shared' &&
         invitingShare === publication.publication.shareId && (
           <Dialog
@@ -355,14 +369,16 @@ function ProjectTaskSharingControlInner({
 // never request an administration view just to construct a link.
 function MemberLink({
   publication,
+  invite,
 }: {
   publication: ProjectSharedTaskSummary;
+  invite: ReactNode;
 }) {
   const authority = useHostRequestAuthorityScope();
   const { project, shareId } = publication;
   const { query } = useProjectAccess(project.localProjectSlug, authority);
   const [copied, setCopied] = useState<{ href: string; ok: boolean }>();
-  if (!authority?.isCurrent() || !query.isSuccess) return null;
+  if (!authority?.isCurrent() || !query.isSuccess) return invite;
   const { scope, invitationOrigin } = query.data;
   if (
     !invitationOrigin ||
@@ -372,13 +388,13 @@ function MemberLink({
     scope.localProjectSlug !== project.localProjectSlug ||
     scope.portableProjectId !== project.portableProjectId
   )
-    return null;
+    return invite;
   const url = new URL('/account', invitationOrigin);
   if (
     url.origin !== invitationOrigin ||
     !['http:', 'https:'].includes(url.protocol)
   )
-    return null;
+    return invite;
   url.hash = new URLSearchParams({
     project: project.localProjectId,
     share: shareId,
@@ -387,23 +403,20 @@ function MemberLink({
   const local = isLoopbackOrigin(url.origin);
   return (
     <div className="task-sharing__member-link">
-      <Button
-        onClick={async () => {
-          if (!authority.isCurrent()) return;
-          const ok = await copyToClipboard(href);
-          if (authority.isCurrent()) setCopied({ href, ok });
-        }}
-      >
-        <CopyGlyph />{' '}
-        {local ? 'Copy link for this computer' : 'Copy member link'}
-      </Button>
-      <p>
-        For existing members only.{' '}
-        {local
-          ? 'This address works only on this computer.'
-          : 'Grants no new access.'}
-      </p>
+      <p>Copy a link for existing members or invite someone to the Project.</p>
       {local && <SharingAddressAction />}
+      <ResponsiveSurfaceActions className="task-sharing__actions">
+        <Button
+          onClick={async () => {
+            if (!authority.isCurrent()) return;
+            const ok = await copyToClipboard(href);
+            if (authority.isCurrent()) setCopied({ href, ok });
+          }}
+        >
+          <CopyGlyph /> Copy link
+        </Button>
+        {invite}
+      </ResponsiveSurfaceActions>
       {copied?.href === href &&
         (copied.ok ? (
           <p role="status">Member link copied.</p>

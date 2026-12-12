@@ -1,5 +1,7 @@
 .project-access__actions {
   display: flex;
+  justify-content: flex-end;
+  margin-inline-start: auto;
   align-items: end;
   flex-wrap: wrap;
   gap: var(--k-space-2);
@@ -41,6 +43,14 @@
   padding-block: var(--k-space-3);
   border-bottom: var(--k-border-thin) solid var(--k-line);
 }
+.project-access__member > div {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.project-access__member > .button {
+  margin-inline-start: auto;
+  min-height: 44px;
+}
 .project-access__member p {
   margin-block: var(--k-space-1);
 }
@@ -55,20 +65,24 @@
 
 .project-access__journey {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  gap: var(--k-space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--k-space-3);
   margin: 0;
-  padding: var(--k-space-4);
+  padding: 0;
   list-style: none;
-  border: var(--k-border-thin) solid var(--k-line);
-  border-radius: var(--k-radius-md);
-  background: var(--k-panel);
 }
 
 .project-access__journey li {
-  display: grid;
-  align-content: start;
-  gap: var(--k-space-1);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--k-space-2);
+}
+.project-access__journey svg {
+  flex: none;
+  color: var(--k-text-muted);
+}
+.project-access__hint {
+  margin: 0;
 }
 
 .project-access__journey span,
@@ -101,6 +115,45 @@
 
 .project-access__setup-actions {
   display: flex;
+  justify-content: flex-end;
   flex-wrap: wrap;
   gap: var(--k-space-2);
+}
+
+.project-access__enable {
+  display: grid;
+  gap: var(--k-space-3);
+}
+.project-access__enable p,
+.project-access__local p {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  line-height: var(--k-leading-normal);
+}
+.project-access .page-section__body > .button,
+.project-access__enable > .button {
+  justify-self: end;
+  min-height: 44px;
+}
+.project-access__local {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-1) var(--k-space-3);
+  padding: var(--k-space-3);
+  background: var(--st-sunken);
+  border-radius: var(--k-radius-control);
+}
+.project-access__local > div {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+}
+.project-access__local > .button {
+  margin-inline-start: auto;
+  min-height: 44px;
+}
+.invite-flow__address .project-access__local {
+  padding: 0;
+  background: transparent;
 }

@@ -607,7 +607,7 @@ test('invitation setup and its created link remain usable at both widths and the
     mkdirSync(out, { recursive: true });
     page.setDefaultTimeout(5000);
     try {
-      await page.getByRole('button', { name: 'Create invitation' }).click();
+      await page.getByRole('button', { name: 'Create link' }).click();
       await page
         .getByRole('region', { name: 'Share this invitation' })
         .waitFor();
@@ -617,7 +617,7 @@ test('invitation setup and its created link remain usable at both widths and the
         fullPage: true,
       });
       throw new Error(
-        `Invitation fixture did not reach creation: ${JSON.stringify(errors)}; ${await page.locator('body').innerText()}`,
+        `Invitation fixture did not reach creation: ${JSON.stringify(errors)}; ${await page.locator('body').textContent()}`,
         { cause },
       );
     }
@@ -637,15 +637,35 @@ test('invitation setup and its created link remain usable at both widths and the
             .getByText(/This address only works on this computer/)
             .isVisible(),
         ).toBe(true);
-        const copy = await page
-          .getByRole('button', { name: 'Copy invitation', exact: true })
-          .boundingBox();
-        expect(copy!.height).toBeGreaterThanOrEqual(44);
         for (const name of [
-          'Sharing setup',
-          'Review browser requests',
-          'Feature previews',
+          'Create link',
+          'Copy link',
+          'Browser requests',
+          'Cancel invitation',
         ]) {
+          const action = page.getByRole('button', { name, exact: true });
+          const geometry = await action.evaluate(async (button) => {
+            await Promise.all(
+              button.getAnimations().map((animation) => animation.finished),
+            );
+            const parent = button.parentElement!;
+            const box = button.getBoundingClientRect();
+            const style = getComputedStyle(parent);
+            const right =
+              parent.getBoundingClientRect().right -
+              Number.parseFloat(style.paddingRight) -
+              Number.parseFloat(style.borderRightWidth);
+            return {
+              gap: Math.abs(right - box.right),
+              height: box.height,
+              width: box.width,
+            };
+          });
+          expect(geometry.gap, name).toBeLessThanOrEqual(1);
+          expect(geometry.height, name).toBeGreaterThanOrEqual(44);
+          expect(geometry.width, name).toBeLessThan(200);
+        }
+        for (const name of ['Sharing setup', 'Feature previews']) {
           const action = await page
             .getByRole('button', { name, exact: true })
             .boundingBox();
@@ -664,7 +684,7 @@ test('invitation setup and its created link remain usable at both widths and the
       }
     }
     await page
-      .getByRole('button', { name: 'Review browser requests', exact: true })
+      .getByRole('button', { name: 'Browser requests', exact: true })
       .click();
     expect(new URL(page.url()).pathname).toBe('/notifications');
     expect(errors).toEqual([]);

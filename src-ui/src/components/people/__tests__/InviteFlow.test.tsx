@@ -127,10 +127,10 @@ function renderAccess() {
 test('creates an email-restricted invitation and reveals its link to copy', async () => {
   renderAccess();
   const create = (await screen.findByRole('button', {
-    name: 'Create invitation',
+    name: 'Create link',
   })) as HTMLButtonElement;
   await waitFor(() => expect(create.disabled).toBe(false));
-  expect(screen.queryByRole('button', { name: 'Copy invitation' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
 
   fireEvent.click(screen.getByLabelText('Require a verified email address'));
   // A required email that is still empty holds the form back.
@@ -148,9 +148,9 @@ test('creates an email-restricted invitation and reveals its link to copy', asyn
     name: 'Invitation link',
   })) as HTMLInputElement;
   expect(link.value).toBe(`${host.apiBase}/account/join#invitation=${TOKEN}`);
-  expect(
-    screen.getByText('Invitation created. Copy the link to share it.'),
-  ).toBeTruthy();
+  expect(screen.getByText(/Single-use · Expires/).textContent).toContain(
+    'Contributor',
+  );
   expect(posts).toHaveLength(1);
   expect(posts[0]?.path).toMatch(/\/invitations$/);
   expect(posts[0]?.body).toMatchObject({
@@ -163,7 +163,7 @@ test('creates an email-restricted invitation and reveals its link to copy', asyn
     (screen.getByLabelText('Email address') as HTMLInputElement).value,
   ).toBe('');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Copy invitation' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
   await screen.findByText('Invitation copied.');
   expect(writeText).toHaveBeenCalledWith(link.value);
 });
@@ -205,7 +205,7 @@ test('missing account sign-in keeps invitation creation disabled and offers Stat
   );
   renderAccess();
   const create = await screen.findByRole('button', {
-    name: 'Create invitation',
+    name: 'Create link',
   });
   expect((create as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'Sharing setup' }));
@@ -221,7 +221,7 @@ test('a selected role that becomes unavailable cannot be submitted', () => {
   const { rerender } = render(<InviteFlow {...props} canGrant={() => true} />);
   const role = screen.getByLabelText('Project role');
   fireEvent.change(role, { target: { value: 'admin' } });
-  const submit = screen.getByRole('button', { name: 'Create invitation' });
+  const submit = screen.getByRole('button', { name: 'Create link' });
   expect(submit).toHaveProperty('disabled', false);
   rerender(
     <InviteFlow {...props} canGrant={(candidate) => candidate === 'viewer'} />,

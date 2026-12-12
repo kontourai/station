@@ -72,7 +72,15 @@
 
     "src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx",
 
-    "src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"
+    "src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts",
+
+    "src-ui/src/views/project-settings/AccessPanelView.tsx",
+
+    "src-ui/src/views/project-settings/AccessSection.tsx",
+
+    "src-ui/src/views/project-page/ProjectTaskSharingControl.tsx",
+
+    "src-ui/src/__tests__/project-settings.browser.test.tsx"
   ],
 
   "checks": [

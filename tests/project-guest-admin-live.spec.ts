@@ -286,7 +286,7 @@ test.describe
           .getByRole('button', { name: 'Refresh people and access' })
           .click();
         await expect(
-          guest.getByRole('button', { name: 'Create invitation' }),
+          guest.getByRole('button', { name: 'Create link' }),
         ).toBeEnabled();
         await expect(
           guest.getByRole('heading', { name: 'Shared Tasks' }),
@@ -294,7 +294,7 @@ test.describe
         // The operator-only bootstrap must never render for a guest,
         // even on an error surface: the guest counterpart has no such action.
         await expect(
-          guest.getByRole('button', { name: 'Enable Project sharing' }),
+          guest.getByRole('button', { name: 'Enable sharing' }),
         ).toHaveCount(0);
 
         const darkLayout = await readLayout();
@@ -317,7 +317,7 @@ test.describe
 
         // The guest creates a manual single-use link (no mail service) and
         // cancels it again: the full write path through the guest UI.
-        await guest.getByRole('button', { name: 'Create invitation' }).click();
+        await guest.getByRole('button', { name: 'Create link' }).click();
         await guest
           .locator('summary')
           .filter({ hasText: 'Invitation link' })
@@ -325,7 +325,7 @@ test.describe
         const link = guest.getByRole('textbox', { name: 'Invitation link' });
         await expect(link).toHaveValue(/\/account\/join#invitation=/);
         await expect(
-          guest.getByRole('button', { name: 'Copy invitation', exact: true }),
+          guest.getByRole('button', { name: 'Copy link', exact: true }),
         ).toBeVisible();
         // Two rows list before the cancel: the accepted admin invitation
         // plus the pending one just created. Only the pending row offers a
@@ -396,7 +396,7 @@ test.describe
           }),
         ).toBeVisible({ timeout: 15_000 });
         await expect(
-          guest.getByRole('button', { name: 'Create invitation' }),
+          guest.getByRole('button', { name: 'Create link' }),
         ).toBeDisabled();
 
         // Operator restores the explicit read+operate grant: the guest
@@ -416,9 +416,9 @@ test.describe
           .getByRole('button', { name: 'Refresh people and access' })
           .click();
         await expect(
-          guest.getByRole('button', { name: 'Create invitation' }),
+          guest.getByRole('button', { name: 'Create link' }),
         ).toBeEnabled({ timeout: 15_000 });
-        await guest.getByRole('button', { name: 'Create invitation' }).click();
+        await guest.getByRole('button', { name: 'Create link' }).click();
         await guest
           .locator('summary')
           .filter({ hasText: 'Invitation link' })
