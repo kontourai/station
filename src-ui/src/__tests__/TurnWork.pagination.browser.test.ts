@@ -48,9 +48,14 @@ test.each([
       expect(await button('Load earlier').count()).toBe(0);
       expect(await earlier.count()).toBe(0);
       const retry = alert.getByRole('button', { name: 'Retry' });
-      expect(
-        await retry.evaluate((node) => node.offsetHeight),
-      ).toBeGreaterThanOrEqual(width === 390 ? 44 : 32);
+      const target = await retry.evaluate((node) => ({
+        height: node.offsetHeight,
+        compact: Number.parseFloat(
+          getComputedStyle(node).getPropertyValue('--st-control-h-sm'),
+        ),
+      }));
+      if (width === 390) expect(target.height).toBeGreaterThanOrEqual(44);
+      else expect(target.height).toBe(target.compact);
       await retry.click();
       await earlier.waitFor();
       expect(await cursors()).toEqual(['earlier', 'earlier']);
