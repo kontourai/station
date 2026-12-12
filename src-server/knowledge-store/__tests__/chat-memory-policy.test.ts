@@ -88,3 +88,19 @@ test('a missing primary cannot restore permissions from an older setting', () =>
     /Missing/,
   );
 });
+
+test('a Task room binding overrides Normal mode on read and on a held mixed-source capture', () => {
+  let bound = false;
+  const policy = new ChatMemoryPolicy(
+    makeTempDir('station-chat-mode-'),
+    (id) => id,
+    (id) => !bound || id !== 'first',
+  );
+  const capture = policy.captureGuard('owner', note);
+  capture();
+  expect(policy.allowsRead('owner', 'first')).toBe(true);
+  bound = true;
+  expect(policy.allowsRead('owner', 'first')).toBe(false);
+  expect(policy.allowsRead('owner', 'other')).toBe(true);
+  expect(capture).toThrow(ChatMemoryCaptureDenied);
+});

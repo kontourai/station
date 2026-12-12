@@ -1835,6 +1835,84 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     });
   });
 
+  test('a room-bound agent only sees its recorded Project, even before Scoped recall is enabled', async () => {
+    const { base, store, aProject, aTask, featurePreviews, home } = await setup(
+      false,
+      undefined,
+      undefined,
+      true,
+    );
+    vi.stubEnv('STATION_HOME', home);
+    closers.push(() => {
+      vi.unstubAllEnvs();
+    });
+    const sessionId = 'room-knowledge';
+    expect(
+      await store.bindProjectTaskRoomExecution({
+        sessionId,
+        projectId: aProject.id,
+        taskId: aTask.id,
+      }),
+    ).toEqual({ kind: 'bound' });
+    store.appendEvent({
+      eventId: sessionId + ':start',
+      threadId: sessionId,
+      sessionId,
+      provider: 'claude',
+      method: 'session.started',
+      createdAt: NOW,
+      metadata: {
+        userId: A,
+        projectSlug: aProject.slug,
+        localProjectId: aProject.id,
+      },
+    });
+    const room = nativeKnowledgeCaller(base, sessionId, A);
+    const direct = nativeKnowledgeCaller(base, 'a-agent', A);
+    await featurePreviews.setEnabled('private-memory', true);
+    expect((await direct('list_knowledge_roots', {})).data).toContainEqual(
+      expect.objectContaining({ displayName: 'OPERATOR-PERSONAL-NOTE' }),
+    );
+    for (const enabled of [false, true]) {
+      await featurePreviews.setEnabled('scoped-recall', enabled);
+      expect(await room('list_knowledge_roots', {})).toMatchObject({
+        success: true,
+        data: [{ displayName: 'A-PROJECT-NOTE' }],
+      });
+    }
+    const headers = {
+      authorization: 'Bearer ' + OPERATOR_CREDENTIAL,
+      'content-type': 'application/json',
+    };
+    expect(
+      (
+        await fetch(base + '/api/knowledge/memory/root', {
+          method: 'POST',
+          headers,
+        })
+      ).status,
+    ).toBe(200);
+    const response = await fetch(base + '/api/knowledge/memory/proposals', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        requestKey: 'room-capture',
+        candidate: {
+          type: 'raw',
+          title: 'Room note',
+          body: 'Room evidence',
+          category: 'memory',
+          provenance: { agent: 'fixture', session_id: sessionId },
+        },
+        evidence: { agent: 'fixture', proposal: 'Room evidence' },
+      }),
+    });
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({
+      error: 'This chat does not allow new private memories.',
+    });
+  });
+
   test('delegated Knowledge uses the child’s verified Project and withholds results after disconnect', async () => {
     const {
       base,

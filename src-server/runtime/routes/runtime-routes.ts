@@ -14040,9 +14040,21 @@ export function configureRuntimeRoutes(
       enabled: () => true,
       disabled: () => false,
     }) === true;
+  // A room execution can share a person’s principal without sharing their
+  // audience. Its durable binding also applies after an engine change.
+  const roomProject = (session: string) => {
+    const store = context.orchestrationEventStore;
+    if (!store) return;
+    const bound = store.readProjectTaskRoomExecutionBinding(session);
+    if (bound) return bound.projectId;
+    const conversation = conversationIdForResolution(session);
+    if (conversation && conversation !== session)
+      return store.readProjectTaskRoomExecutionBinding(conversation)?.projectId;
+  };
   const chatMemory = new ChatMemoryPolicy(
     context.configLoader.getProjectHomeDir(),
     (id) => conversationIdForResolution(id) ?? id,
+    (id) => !roomProject(id),
   );
   context.app.route(
     '/api/knowledge',
@@ -14062,6 +14074,7 @@ export function configureRuntimeRoutes(
         )
           return;
         if (id === undefined) return scope.userId;
+        if (roomProject(id)) return;
         return ownsConversation(
           scope.userId,
           conversationIdForResolution(id) ?? id,
@@ -14185,15 +14198,21 @@ export function configureRuntimeRoutes(
     }
     return roots;
   };
-  // The first start's provenance is immutable. Resolve it once per tool
-  // request, even for a search over many roots. Authority stays live.
-  const delegatedRequests = new WeakMap<Request, boolean>();
-  const isDelegatedRequest = (request: Request, id: string) => {
-    const known = delegatedRequests.get(request);
-    if (known !== undefined) return known;
-    const delegated = childKnowledge.isChild(id);
-    delegatedRequests.set(request, delegated);
-    return delegated;
+  // Both facts are immutable at provider admission. Resolve once per tool
+  // request, including searches over many roots. Check current access below.
+  const requestScopes = new WeakMap<
+    Request,
+    { delegated: boolean; room?: string }
+  >();
+  const toolScope = (request: Request, id: string) => {
+    const known = requestScopes.get(request);
+    if (known) return known;
+    const scope = {
+      delegated: childKnowledge.isChild(id),
+      room: roomProject(id),
+    };
+    requestScopes.set(request, scope);
+    return scope;
   };
   // A verified Project takes precedence over the owner's broader access.
   // A reused slug must never carry an old Session into another Project.
@@ -14204,12 +14223,15 @@ export function configureRuntimeRoutes(
   ) => {
     const authority = stationControlRequestAuthority(request);
     if (!authority || authority.kind === 'server') return true;
-    const delegated =
-      authority.kind === 'caller' &&
-      isDelegatedRequest(request, authority.caller.sessionId);
-    if (!scopedRecallEnabled()) return !delegated;
+    const scoped = scopedRecallEnabled();
+    if (authority.kind !== 'caller') return !scoped;
+    const { delegated, room } = toolScope(request, authority.caller.sessionId);
+    if (room && room !== projectId) return false;
+    if (!scoped) {
+      if (delegated) return false;
+      if (!room) return true;
+    }
     if (delegated && registration && !registration.registrationId) return false;
-    if (authority.kind !== 'caller') return false;
     const caller = resolveStationControlCallerForRequest(
       request,
       resolveStationControlCallerRecord,

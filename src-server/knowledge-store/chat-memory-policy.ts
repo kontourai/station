@@ -24,6 +24,8 @@ export class ChatMemoryPolicy {
   constructor(
     private readonly home: string,
     private readonly conversationOf: (sessionId: string) => string,
+    private readonly privateAudience: (sessionId: string) => boolean = () =>
+      true,
   ) {}
 
   private path(owner: string, id: string) {
@@ -74,7 +76,9 @@ export class ChatMemoryPolicy {
 
   allowsRead(owner: string, id: string) {
     try {
-      return this.read(owner, id).mode !== 'temporary';
+      return (
+        this.privateAudience(id) && this.read(owner, id).mode !== 'temporary'
+      );
     } catch {
       return false;
     }
@@ -92,7 +96,10 @@ export class ChatMemoryPolicy {
     }
     return () => {
       for (const id of sessions) {
-        if (this.read(owner, id).mode !== 'normal') {
+        if (
+          !this.privateAudience(id) ||
+          this.read(owner, id).mode !== 'normal'
+        ) {
           throw new ChatMemoryCaptureDenied();
         }
       }
