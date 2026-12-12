@@ -98,7 +98,9 @@
 
     "package.json#/dependencies/better-auth",
 
-    "package.json#/dependencies/@better-auth~1passkey"
+    "package.json#/dependencies/@better-auth~1passkey",
+
+    "src-ui/src/views/account/GuestTaskReply.tsx"
   ],
 
   "checks": [
