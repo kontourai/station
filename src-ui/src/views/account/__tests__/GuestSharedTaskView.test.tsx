@@ -87,6 +87,54 @@ function mount(
   return { client, onScopeLost, rendered };
 }
 
+test('the Brief and history share a fresh opening check and recheck before display', async () => {
+  let checks = 0;
+  let current = principalA;
+  const before = new Map<string, number>();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.stubGlobal('fetch', async (input: string) => {
+    const path = new URL(input).pathname;
+    if (path === '/api/account-auth/session') {
+      checks++;
+      return account(current);
+    }
+    if (path.endsWith('/shared-work'))
+      return success([summary('project-a', 'alpha', 'Shared planning')]);
+    if (path.endsWith('/history') || path.endsWith('/document')) {
+      const kind = path.split('/').pop()!;
+      before.set(kind, checks);
+      await gate;
+      return success(
+        kind === 'history'
+          ? history('Prior account message')
+          : {
+              kind: 'snapshot',
+              project: { id: 'project-a', slug: 'alpha' },
+              task: { id: taskId, createdAt: '2026-09-20T00:00:00.000Z' },
+              revision: 'revision-1',
+              text: 'Prior account Brief',
+            },
+      );
+    }
+    return new Response(null, { status: 500 });
+  });
+  const { onScopeLost } = mount();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Shared planning' }),
+  );
+  await waitFor(() => expect(before.size).toBe(2));
+  expect(before.get('history')).toBe(3);
+  expect(before.get('document')).toBe(3);
+  current = principalB;
+  release();
+  await waitFor(() => expect(onScopeLost).toHaveBeenCalled());
+  expect(checks).toBeGreaterThan(3);
+  expect(screen.queryByText(/Prior account/)).toBeNull();
+});
+
 test('opens only the clicked shared Task human history and document', async () => {
   vi.stubGlobal(
     'fetch',
