@@ -19,6 +19,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { dismissOnEscape } from '../hooks/useMenuFocus';
 import { useMobileVisualViewport } from '../hooks/useMobileVisualViewport';
 import { tabStops, wrapTabFocus } from '../utils/focusable';
 import { ComposerTextarea } from './ComposerChoiceSummary';
@@ -204,13 +205,6 @@ export function ResponsiveSurfaceActions({
       {children}
     </div>
   );
-}
-
-export function consumeEscape(event: KeyboardEvent<HTMLElement>): boolean {
-  if (event.key !== 'Escape' || event.defaultPrevented) return false;
-  event.preventDefault();
-  event.stopPropagation();
-  return true;
 }
 
 /**
@@ -587,7 +581,7 @@ function ResponsiveDialogFrame({
     if (event.defaultPrevented) return;
     if (event.key === 'Escape' && dismissible) {
       if (dismissLayerRef.current && !dismissLayerRef.current.isTop()) return;
-      if (consumeEscape(event)) onClose();
+      dismissOnEscape(event, onClose);
       return;
     }
     if (event.key !== 'Tab' || preservedTextarea) return;

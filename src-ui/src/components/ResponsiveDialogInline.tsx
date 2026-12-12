@@ -3,8 +3,8 @@ import {
   restoreReturnFocus,
 } from '@kontourai/station-shared/return-focus';
 import { type ReactNode, useEffect, useRef } from 'react';
+import { dismissOnEscape } from '../hooks/useMenuFocus';
 import { FOCUSABLE_SELECTOR, wrapTabFocus } from '../utils/focusable';
-import { consumeEscape } from './ResponsiveDialogSurface';
 
 /** A nested picker whose existing parent supplies its layout and backdrop. */
 export function ResponsiveDialogInline({
@@ -54,9 +54,8 @@ export function ResponsiveDialogInline({
       aria-labelledby={titleId}
       tabIndex={-1}
       onKeyDownCapture={(event) => {
-        if (consumeEscape(event)) {
-          onClose();
-        } else if (event.key === 'Tab') {
+        if (dismissOnEscape(event, onClose)) return;
+        if (event.key === 'Tab') {
           const panel = event.currentTarget;
           const controls = [
             ...panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),

@@ -1,5 +1,5 @@
 import type { ComponentPropsWithRef } from 'react';
-import { consumeEscape } from './ResponsiveDialogSurface';
+import { dismissOnEscape } from '../hooks/useMenuFocus';
 
 /** An alert dialog in a pane whose content, including the form, stays in place. */
 export function ResponsiveDialogForm({
@@ -13,7 +13,7 @@ export function ResponsiveDialogForm({
       {...props}
       role="alertdialog"
       onKeyDown={(event) => {
-        if (onCancel && consumeEscape(event)) onCancel();
+        if (onCancel) dismissOnEscape(event, onCancel);
       }}
     />
   );
