@@ -185,7 +185,11 @@ function stationEndpoint(connection: SavedConnection): string | undefined {
     case 'broker-route':
       return 'Relay';
     default:
-      return URL.parse(connection.url)?.hostname;
+      try {
+        return new URL(connection.url).hostname;
+      } catch {
+        return undefined;
+      }
   }
 }
 
