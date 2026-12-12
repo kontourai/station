@@ -32,6 +32,7 @@ import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import { slugify } from '../agent-editor/utils';
 
 import './SharedTaskAgentSetup.css';
 
@@ -181,6 +182,7 @@ function OperatorSetup({
   const [open, setOpen] = useState(false);
   const [saved, setSaved] = useState<SavedAgent>();
   const [review, setReview] = useState<Review>();
+  const [turnedOff, setTurnedOff] = useState<string>();
   if (access.isError)
     return (
       <ErrorState
@@ -252,6 +254,7 @@ function OperatorSetup({
             onClose={() => setReview(undefined)}
             onSaved={(off) => {
               setReview(undefined);
+              if (off) setTurnedOff(review.agent.slug);
               setSaved(
                 off
                   ? undefined
@@ -295,16 +298,31 @@ function OperatorSetup({
         : sharedAgents(catalog.data.agents, project).length === 0)
     );
   }
+  // A missing policy alone cannot distinguish a former helper from any
+  // other Project agent. Only label a confirmed turn-off in this session.
+  const retained = agents.data?.find(
+    (agent) => agent.slug === turnedOff && agent.project === project.slug,
+  );
   return (
     <>
       <PageRow
-        title="Shared Task agent"
-        className="page-row--control-inline"
-        description="Contributors can ask this agent and read its answers on shared Tasks."
+        title={retained?.name ?? 'Shared Task agent'}
+        to={retained && `/agents/${encodeURIComponent(retained.slug)}`}
+        statusPlacement="label"
+        status={
+          retained && <StatusChip role="status">Shared requests off</StatusChip>
+        }
+        className="page-row--control-inline shared-model-row"
+        description={
+          retained
+            ? 'Set up a new agent. Past answers stay available.'
+            : 'Contributors can ask this agent and read its answers on shared Tasks.'
+        }
         control={<Button onClick={() => setOpen(true)}>Set up</Button>}
       />
       {open && (
         <SetupDialog
+          agents={agents.data ?? []}
           project={project}
           scope={scope}
           checkProject={checkProject}
@@ -603,13 +621,27 @@ function ManageModelsDialog({
   );
 }
 
+function suggestedName(project: SetupProject, occupied: Set<string>) {
+  for (let number = 1; ; number++) {
+    const suffix = number === 1 ? '' : ` ${number}`;
+    const base = `Task helper for ${project.name}`
+      .slice(0, 100 - suffix.length)
+      .replace(/[\uD800-\uDBFF]$/, '')
+      .trimEnd();
+    const name = base + suffix;
+    if (!occupied.has(slugify(name))) return name;
+  }
+}
+
 function SetupDialog({
+  agents,
   project,
   scope,
   checkProject,
   onClose,
   onSaved,
 }: {
+  agents: EnrichedAgentProjection[];
   project: SetupProject;
   scope: Scope;
   checkProject: () => Promise<boolean>;
@@ -627,10 +659,18 @@ function SetupDialog({
   const [model, setModel] = useState('');
   const provider = providers.find((row) => row.id === connection);
   const tags = localTags(provider);
-  const initialName = `Task helper for ${project.name}`
-    .slice(0, 100)
-    .replace(/[\uD800-\uDBFF]$/, '');
+  const occupied = new Set(
+    agents.flatMap((agent) => [agent.slug, slugify(agent.name)]),
+  );
+  const [initialName] = useState(() => suggestedName(project, occupied));
   const [name, setName] = useState(initialName);
+  const slug = slugify(name);
+  const nameError =
+    !slug && name.trim()
+      ? 'Include a letter from A to Z or a number.'
+      : occupied.has(slug)
+        ? 'Choose a different agent name.'
+        : undefined;
   const [prompt, setPrompt] = useState(defaultPrompt);
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
@@ -656,6 +696,7 @@ function SetupDialog({
     !!provider &&
     tags.includes(model) &&
     !!name.trim() &&
+    !nameError &&
     !!prompt.trim() &&
     !tooLong &&
     isWellFormedUnicode(prompt) &&
@@ -850,7 +891,11 @@ function SetupDialog({
                   </Select>
                 </Field>
               )}
-              <Field label="Agent name" htmlFor={`${id}-name`}>
+              <Field
+                label="Agent name"
+                error={nameError}
+                htmlFor={`${id}-name`}
+              >
                 <Input
                   id={`${id}-name`}
                   value={name}
