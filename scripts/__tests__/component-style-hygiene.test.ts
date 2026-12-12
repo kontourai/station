@@ -44,6 +44,24 @@ describe('component and style policy', () => {
       ),
     ).toEqual([]);
   });
+  it('allows the shared dialog form only at the owner path and still checks its controls', () => {
+    const source = '<form role="alertdialog"><select /></form>';
+    expect(
+      inspectComponentStyle(
+        'src-ui/src/components/ResponsiveDialogSurface.tsx',
+        source,
+      ),
+    ).toEqual([{ kind: 'raw-select', key: 'select' }]);
+    expect(
+      inspectComponentStyle(
+        'src-ui/src/feature/ResponsiveDialogSurface.tsx',
+        source,
+      ),
+    ).toEqual([
+      { kind: 'bespoke-dialog', key: 'form' },
+      { kind: 'raw-select', key: 'select' },
+    ]);
+  });
   it('reports legacy token references, permits geometry and canonical tokens, and attributes growth per file and signature', () => {
     expect(
       inspectComponentStyle(

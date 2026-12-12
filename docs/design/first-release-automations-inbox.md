@@ -74,7 +74,7 @@ On a phone: The same page in one column. Amended while building: a run keeps its
 1. **A status pill beside the name.** Today Pause is hidden in a clickable status cell. _(layout; slice 5.14)_
 2. **Run now, Pause, Edit and ⋯ (Duplicate, Delete).** All are existing operations. Amended while building: a page header shows at most two labelled actions (#3045), so Run now and Pause or Resume are the buttons, Edit is the first item behind ⋯ above Duplicate and Delete, as the phone render draws, and a Done automation shows Run now alone. _(layout; slice 5.14)_
 3. **"Weekdays at 8:00 AM, Denver time": the rule in its own zone.** The jobs table does this today. Amended while building: the page uses the list's schedule sentence, so the same rule reads the same everywhere. _(copy; slice 5.14)_
-4. **The next five runs.** They come from the existing schedule preview. Amended while building: a phone shows the first three in one row, as the phone render draws. _(layout; slice 5.14)_
+4. **The next three runs on one line.** The page uses the same schedule read-back as the form. A paused automation says there are no runs while paused and names the next time from the schedule preview when available. _(layout; slices 5.14 and 5.15)_
 5. **"What it does" shows the prompt verbatim.** _(layout; slice 5.14)_
 6. **A run strip (16 runs) and a legend.** They come from the job's run log. _(layout; slice 5.14)_
 7. **Each run links to its chat or task.** Today no run links to the chat it ran in. "Open in chat" opens the chat the run was sent to; a dedicated target is one chat for every run, so landing on that run's own turn is follow-up chat work. Amended while building: transcript messages do not carry the run's client turn id and the chat reader anchors only agent-to-agent requests, so a run opens its chat, not its turn. _(new screen state; slice 5.14)_
@@ -90,16 +90,16 @@ On a phone: The same page in one column. This is a later version, not v1.
 
 ### `automations-inbox-04` New and edit automation
 
-On a phone: A full-screen sheet with Cancel and Create pinned at the bottom. Today the form scrolls inside a window about 340px tall.
+On a phone: A full-screen sheet with Cancel and Create pinned at the bottom. Weekday chips are at least 44 × 44 px.
 
 1. **"What should it do?" comes first.** That is the decision a person starts from. _(layout; slice 5.15)_
-2. **Presets replace the two rows of mode tabs: Every day, Weekdays, Weekly, Every few hours, Once, Custom.** Today's form has one row, "On days / Every / Once / Custom". Custom opens the existing cron editor, and presets map to the existing schedule kinds. _(layout, new screen state; slice 5.15)_
-3. **A read-back sentence plus the next three dates.** Kept from today's preview, which works well. _(layout; slice 5.15)_
+2. **Presets replace the two rows of mode tabs: Every day, Weekdays, Weekly, Every few hours, Once, Custom.** The six presets appear together under **When**, after the result destination. Every few hours offers 1, 2, 3, 4, 6, 8, or 12 hours, at a consistent wall-clock phase across midnight. Custom offers Cron and Exact interval, including minute intervals. _(layout, new screen state; slice 5.15)_
+3. **A read-back sentence plus the next three dates.** Cron shows the next three dates in its zone. Once shows its date. Exact interval gives an approximate first run because its anchor is creation time. _(layout; slice 5.15)_
 4. **An agent picker, with engine and model shown read-only.** _(layout; slice 5.15)_
-5. **"Where results go": Its own chat, or A new task in a project.** "This chat" is added when the form opens from a chat. The project option is behind a feature preview today. It ships only if a project schedule can be edited and deleted from Automations, which this slice settles first; otherwise the first release offers "Its own chat" only. _(layout, backend check first; slice 5.15)_
+5. **"Where results go": Its own chat, plus This chat when opened from a chat.** The owner kept Project schedules behind the hidden preview in the first release. Existing Project jobs can be edited and deleted from Automations. Edit shows the Project read-only. The form has no Project picker and failed runs lack a recorded Task link. _(layout, backend check first; slice 5.15)_
 6. **Name moves last and takes plain words, suggested from the instructions.** The Name field is the form's last field, and an empty one is suggested from the instructions. A job stores a display name beside its slug. Station derives the slug from the name and keeps it hidden. Edit has a Name field that renames without changing the slug or its runs. _(server work and Name on Edit: slice 0.18; order and suggestion from the instructions: layout, slice 5.15)_
-7. **Not on the form for v1: Retries and Retry delay, "Station engine, output file", the GitHub pull request monitor fields, and "Run with".** They are technical, and the first two apply only to file runs. _(layout; slice 5.15)_
-8. **"Once" defaults to tomorrow at 9:00 AM, and "Remove it after it runs" is unticked. No screen is specified for it.** Until the presets of change 2 exist, the default applies to the "Once" choice. _(copy; slice 0.18)_
+7. **Not on the form for v1: Retries and Retry delay, "Station engine, output file", the GitHub pull request monitor fields, and "Run with".** Existing jobs show those options under **Also set** and saving keeps them. The ignored `notifyStart` field leaves the API. _(layout; slice 5.15)_
+8. **"Once" defaults to tomorrow at 9:00 AM, and "Remove it after it runs" is unticked. No screen is specified for it.** _(copy; slice 0.18)_
 
 ### `automations-inbox-05` Automation that paused itself
 
@@ -115,10 +115,10 @@ On a phone: The same page in one column.
 
 On a phone: The same card in one column.
 
-1. **The same frame as the other proposal cards: title, a "Proposed" tag, and facts.** _(layout; slice 5.16)_
-2. **"When" reads as a sentence plus the first run.** Today it reads "Next at …" or a raw cron expression. _(copy; slice 5.16)_
-3. **"Runs in: This chat · Station Assistant".** It is honest. An approved proposal runs in the chat that proposed it, on that chat's engine. With a project it runs as Tasks. _(copy; slice 5.16)_
-4. **Create automation, Edit first, Not now.** "Edit first" opens the form pre-filled. _(new screen state; slice 5.16)_
+1. **The proposal frame has a readable title, a "Proposed" tag, and facts.** The Automation card uses `StatusSummary` and `ActionRow`. [#6035](https://github.com/kontourai/station/issues/6035) tracks sharing the frame across cards. _(layout; slice 5.16)_
+2. **"When" reads as a sentence plus the first run.** Cron previews the first run in the schedule’s zone. An exact interval starts counting at creation. _(copy; slice 5.16)_
+3. **"Runs in: This chat · Station Assistant".** A conversation target uses that chat’s current agent. Project proposals run as Tasks, and old proposals without a target still write a file. _(copy; slice 5.16)_
+4. **Create automation, Edit first, Not now.** "Edit first" opens the form pre-filled. Submitting unchanged approves the exact proposal. **Create edited copy** makes a separate automation under ordinary creation rules and keeps the proposal open. **Not now** declines it from the quiet note line. The action row holds the two labelled actions (#3045). After approval, **Open automation** follows the stored job identity. _(new screen state; slice 5.16)_
 5. **"Nothing runs until you create it."** _(copy; slice 5.16)_
 
 ### `automations-inbox-07` Delete an automation
@@ -194,7 +194,7 @@ On a phone: The same sheet.
 | GitHub event automations | Hide for the first release | Hidden for v1. They stay behind their feature preview. Owner decision. |
 | Per-run limits for scheduled automations | Hide for the first release | Later, not v1 (specified only on the screen recorded for a later release). New server work. Owner decision. |
 | Agent check-backs | Keep | They stay in their own chat, not on Automations. They belong to one chat. |
-| Project schedules (run as a Task) | Turn on by default | Graduate the preview with this page only if a project schedule can be edited and deleted from Automations, which slice 5.15 settles first. Otherwise the first release offers "Its own chat" only. |
+| Project schedules (run as a Task) | Hide for the first release | The preview stays hidden. Edit and Delete work from Automations. The form has no project picker, and failed runs have no Task link. |
 | notifyStart | Remove | Removed from the contract. It is ignored today, a dead field. |
 | Bell and popover | Simplify | Kept, with Needs you and updates, answerable in place. |
 | Notifications page | Keep | Kept as "Inbox". |

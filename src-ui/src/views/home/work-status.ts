@@ -4,6 +4,7 @@ import {
 } from '@kontourai/station-contracts/session-attention';
 import { parseEpochMs } from '../../utils/parseEpochMs';
 import { formatDuration } from '../../utils/relativeTime';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { type HomeWorkItem, TASK_AWAITS_ANSWER_LABEL } from './home-view-model';
 import type { WorkAttentionKind, WorkFacts } from './work-facts';
 
@@ -182,7 +183,10 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
         rung: kind,
         lane: 'needsYou',
         tone: 'attention',
-        word: SESSION_STATUS_WORDS[kind],
+        word:
+          kind === 'approval' || kind === 'answer' || kind === 'waiting'
+            ? WORK_STATUS_WORDS.needsYou
+            : SESSION_STATUS_WORDS[kind],
         ...(facts?.attentionStartedAt !== undefined
           ? { since: facts.attentionStartedAt }
           : {}),
@@ -195,7 +199,7 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
         rung: 'failed',
         lane: 'finished',
         tone: 'broken',
-        word: SESSION_STATUS_WORDS.failed,
+        word: WORK_STATUS_WORDS.failed,
         detail: item.failureNotice,
       };
     case 'Stopped':
@@ -203,7 +207,7 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
         rung: 'stopped',
         lane: 'finished',
         tone: 'neutral',
-        word: SESSION_STATUS_WORDS.stopped,
+        word: WORK_STATUS_WORDS.canceled,
         reason: item.failureNotice,
       };
     case 'Unanswerable':
@@ -274,7 +278,7 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
         rung: 'running',
         lane: 'running',
         tone: 'active',
-        word: SESSION_STATUS_WORDS.running,
+        word: WORK_STATUS_WORDS.working,
         detail: activity?.toolName,
         since: turnStartedAt,
         turnStartedAt,
@@ -297,12 +301,12 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
           ? {
               rung: 'cutOff' as const,
               tone: 'caution' as const,
-              word: SESSION_STATUS_WORDS.cutOff,
+              word: WORK_STATUS_WORDS.cutOff,
             }
           : {
               rung: 'done' as const,
               tone: 'neutral' as const,
-              word: SESSION_STATUS_WORDS.done,
+              word: WORK_STATUS_WORDS.idle,
             }),
         lane:
           facts?.resumableDelegationResult && item.unread === false
@@ -314,7 +318,7 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
         rung: 'idle',
         lane: 'idle',
         tone: 'neutral',
-        word: SESSION_STATUS_WORDS.idle,
+        word: WORK_STATUS_WORDS.idle,
       };
   }
 }

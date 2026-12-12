@@ -12,7 +12,7 @@ import {
   installJourneyProfile,
   profileJourney,
 } from './helpers/journey-profile';
-import { MODEL_PICKER_NAME } from './helpers/model-picker';
+import { modelPicker } from './helpers/model-picker';
 import {
   emitMockOrchestrationEvent,
   installMockOrchestrationSse,
@@ -325,9 +325,7 @@ async function expectStartedChatRuns(
   await expect(
     await runSetupControl(chat, (panel) =>
       panel.getByRole('button', {
-        name: new RegExp(
-          `^(?:Model:|Engine & model:).*${literal(model)}(?: \\(|$)`,
-        ),
+        name: new RegExp(`^Agent & model:.*${literal(model)}$`),
       }),
     ),
   ).toBeVisible();
@@ -1160,7 +1158,8 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(
       await runSetupControl(page.locator('.chat-dock'), (panel) =>
         panel.getByRole('button', {
-          name: /(?:Model:|Engine & model:).* Bedrock · Prod — Shared model/,
+          name: 'Agent & model: Station Agent, Bedrock · Prod, Shared model',
+          exact: true,
         }),
       ),
     ).toBeVisible();
@@ -1180,11 +1179,12 @@ test.describe('Task-first Home (#332, mocked)', () => {
       page.locator('.chat-dock'),
       (panel) =>
         panel.getByRole('button', {
-          name: /(?:Model:|Engine & model:).* Codex · Work — Shared model/,
+          name: 'Agent & model: Station Agent, Codex · Work, Shared model',
+          exact: true,
         }),
     );
     await modelButton.click();
-    const picker = page.getByRole('dialog', { name: MODEL_PICKER_NAME });
+    const picker = modelPicker(page);
     await expect(picker).toBeVisible();
     await expect(
       picker.getByRole('button', { name: 'LiteLLM · Local' }),
@@ -1194,32 +1194,35 @@ test.describe('Task-first Home (#332, mocked)', () => {
       .click();
     await picker
       .getByRole('button', {
-        name: /^Shared model Station · Bedrock · Prod\b/,
+        name: 'Shared model Bedrock · Prod',
+        exact: true,
       })
       .click();
 
     await expect(
       await runSetupControl(page.locator('.chat-dock'), (panel) =>
         panel.getByRole('button', {
-          name: /(?:Model:|Engine & model:).* Bedrock · Prod — Shared model/,
+          name: 'Agent & model: Station Agent, Bedrock · Prod, Shared model',
+          exact: true,
         }),
       ),
     ).toBeFocused();
     await (
       await runSetupControl(page.locator('.chat-dock'), (panel) =>
         panel.getByRole('button', {
-          name: /(?:Model:|Engine & model:).* Bedrock · Prod — Shared model/,
+          name: 'Agent & model: Station Agent, Bedrock · Prod, Shared model',
+          exact: true,
         }),
       )
     ).click();
-    await page
-      .getByRole('dialog', { name: MODEL_PICKER_NAME })
+    await modelPicker(page)
       .getByRole('button', { name: 'Use agent default' })
       .click();
     await expect(
       await runSetupControl(page.locator('.chat-dock'), (panel) =>
         panel.getByRole('button', {
-          name: /(?:Model:|Engine & model:).* Codex · Work — Shared model/,
+          name: 'Agent & model: Station Agent, Codex · Work, Shared model',
+          exact: true,
         }),
       ),
     ).toBeVisible();
@@ -1446,7 +1449,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     // toolbar: there is no chat behind it to return to.
     await closeRunSetup(draft);
     await expect(
-      page.getByRole('dialog', { name: 'Agent & model', exact: true }),
+      page.getByRole('dialog', { name: 'Run settings', exact: true }),
     ).toHaveCount(0);
     const draftInput = draft.getByRole('textbox', {
       name: 'What would you like done?',
@@ -2214,13 +2217,14 @@ test.describe('Task-first Home (#332, mocked)', () => {
       await completeStartedTurn(page, prompt);
       const modelButton = await runSetupControl(page, (panel) =>
         panel.getByRole('button', {
-          name: /(?:Model:|Engine & model:).* Codex · Work — Shared model/,
+          name: 'Agent & model: Station Agent, Codex · Work, Shared model',
+          exact: true,
         }),
       );
       await modelButton.focus();
       await expect(modelButton).toBeFocused();
       await modelButton.press('Enter');
-      const picker = page.getByRole('dialog', { name: MODEL_PICKER_NAME });
+      const picker = modelPicker(page);
       await expect(picker).toBeVisible();
       await expectContainedAndTouchFriendly(picker);
       await picker.getByRole('button', { name: 'Close model picker' }).click();

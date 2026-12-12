@@ -152,10 +152,10 @@ describe('HeaderActions + NotificationHistory — undo survives closing', () => 
     notifications = [
       {
         id: 'notif-1',
-        source: 'approval-inbox',
-        category: 'approval-request',
-        title: 'Approval needed',
-        body: 'Workspace Agent wants to use fs.read.',
+        source: 'scheduler',
+        category: 'job',
+        title: 'Automation finished',
+        body: 'The daily report is ready.',
         priority: 'high',
         status: 'delivered',
         actions: [],

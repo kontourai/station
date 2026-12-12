@@ -8,11 +8,11 @@ import {
 } from '../utils/modelCapabilities';
 
 export const AGENT_MODEL_LABEL = 'Agent & model';
-export const ENGINE_MODEL_LABEL = 'Engine & model';
-export const CURRENT_AGENT_LABEL = 'Current Agent';
 
 export function selectAgentModelLabel({
   agent,
+  engine,
+  provider,
   modelId,
   models = [],
   providerId,
@@ -22,6 +22,8 @@ export function selectAgentModelLabel({
   fallback = AGENT_MODEL_LABEL,
 }: {
   agent?: string;
+  engine?: string;
+  provider?: string;
   modelId?: string;
   models?: readonly SelectableModel[];
   providerId?: string;
@@ -53,9 +55,25 @@ export function selectAgentModelLabel({
   const modelIdentity = alias
     ? `${option?.name} → ${alias}`
     : (option?.name ?? knownModel);
-  const label = [agent, knownModel].filter(Boolean).join(' · ') || fallback;
+  const label =
+    [agent, engine, knownModel].filter(Boolean).join(' · ') || fallback;
+  const selection = [
+    ...new Set([agent ?? engine, provider, knownModel]),
+  ].filter(Boolean);
+  if (effort) selection.push(`${effort.toLowerCase()} effort`);
+  const accessibleName = selection.length
+    ? `${AGENT_MODEL_LABEL}: ${selection.join(', ')}`
+    : AGENT_MODEL_LABEL;
   const modelAndEffort = [model, effort].filter(Boolean).join(' · ');
-  return { label, model, effort, option, modelIdentity, modelAndEffort };
+  return {
+    label,
+    accessibleName,
+    model,
+    effort,
+    option,
+    modelIdentity,
+    modelAndEffort,
+  };
 }
 
 export const useAgentModelLabel = selectAgentModelLabel;

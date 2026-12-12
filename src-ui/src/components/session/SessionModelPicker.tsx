@@ -6,7 +6,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { ENGINE_MODEL_LABEL } from '../../hooks/useAgentModelLabel';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import {
   updateModelPickerPreferences,
@@ -112,13 +111,11 @@ export function SessionModelPicker({
   agentControl,
   pickerFooter,
   favoriteCatalog = models,
-  title,
 }: SessionModelPickerProps & {
   agentEngineScoped?: boolean;
   agentControl?: ReactNode;
   pickerFooter?: ReactNode;
   favoriteCatalog?: readonly SelectableModel[];
-  title?: string;
 }) {
   const [query, setQuery] = useState('');
   const [providerFilter, setProviderFilter] = useState('all');
@@ -506,12 +503,6 @@ export function SessionModelPicker({
       onClose={onClose}
       returnFocusTarget={returnFocusTarget}
       hostTitleId={hostTitleId}
-      title={
-        title ??
-        (stationControl || models.some((model) => model.executionAgentId)
-          ? ENGINE_MODEL_LABEL
-          : 'Model')
-      }
     >
       {agentControl}
       {pickerFooter}

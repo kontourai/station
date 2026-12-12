@@ -1,0 +1,7 @@
+{
+  "revision": "766a1c607622cdf9968f7dfac7ebd23425f868f5",
+
+  "notes": [
+    {"path":"docs/user/skills.md","note":"Reviewed the Browse guide against the Skills route and catalog review query. A successful preview still exposes the published instructions and enables Add to my skills when eligible. A failed preview uses the shared error state and leaves Add disabled. The documented selection, review, and removal steps still match.","inputs":["docs/user/skills.md","src-ui/src/views/SkillsView.tsx","src-ui/src/views/skills/BrowseSkills.tsx"]}
+  ]
+}

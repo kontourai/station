@@ -29,7 +29,10 @@ import {
   transcriptWindowCacheGeneration,
   writeTranscriptReaderPosition,
 } from '../../hooks/orchestration/transcriptWindowCache';
-import type { LoadHistoryTurnResult } from '../../hooks/orchestration/useSessionEventWindow';
+import type {
+  LoadHistoryTurnResult,
+  LoadOlderOptions,
+} from '../../hooks/orchestration/useSessionEventWindow';
 import { useSendMessage } from '../../hooks/useActiveChatSessions';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import { useCopyToClipboardToast } from '../../hooks/useCopyToClipboardToast';
@@ -45,10 +48,9 @@ import { isShallowEqual } from '../../utils/isShallowEqual';
 import type { OwnerAttribution } from '../../utils/ownerAttribution';
 import {
   chatWaitsOnUser,
-  requestAttentionKind,
   requestsWaitingOnUser,
 } from '../../utils/waiting-approvals';
-import { attentionWord } from '../../views/home/work-status';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import { AgentIcon } from '../icons/AgentIcon';
@@ -115,7 +117,6 @@ import {
   type TranscriptChild,
   TranscriptTurnContext,
 } from './transcript-child-work';
-import { BROWSE_TURNS_EVENT } from './transcript-turn-browser-events';
 import {
   lastRecordedTurn,
   modelChangeBetween,
@@ -140,6 +141,8 @@ import {
   type UIBlockFormSubmission,
 } from './UIBlockActionsContext';
 import { TranscriptToolRecordSource } from './useObservedRunningToolCalls';
+import { useTurnBrowserNavigation } from './useTurnBrowserNavigation';
+import { useTurnVisit } from './useTurnVisit';
 
 const loadTurnBrowser = () =>
   import('./TranscriptTurnBrowser').then((module) => ({
@@ -187,7 +190,7 @@ interface ChatMessageListProps {
    * the streaming row's compact progress omits it rather than saying it twice.
    */
   progressSilenceShownElsewhere?: boolean;
-  onLoadOlder?: () => Promise<void>;
+  onLoadOlder?: (options?: LoadOlderOptions) => Promise<void>;
   onLoadTurn?: (
     turnId: string,
     signal?: AbortSignal,
@@ -461,60 +464,15 @@ function ChatMessageListComponent({
   const isMobile = useIsMobile();
   const coarsePointer = useCoarsePointer();
   const touchTurnControls = isMobile || coarsePointer;
-  const [turnBrowserOpen, setTurnBrowserOpen] = useState(false);
-  const [pendingTurnJump, setPendingTurnJump] = useState<string | null>(null);
-  const turnNavigationRequest = useRef<AbortController | null>(null);
-  const cancelTurnNavigation = useCallback(() => {
-    turnNavigationRequest.current?.abort();
-    turnNavigationRequest.current = null;
-    setPendingTurnJump(null);
-  }, []);
-  useEffect(() => {
-    void activeSession.id;
-    return () => turnNavigationRequest.current?.abort();
-  }, [activeSession.id]);
-  const openTurnBrowser = useCallback(() => setTurnBrowserOpen(true), []);
-  const loadTurnAndReveal = useCallback(
-    async (turnId: string, signal: AbortSignal) => {
-      if (!onLoadTurn) return false;
-      turnNavigationRequest.current?.abort();
-      const request = new AbortController();
-      turnNavigationRequest.current = request;
-      const abort = () => request.abort(signal.reason);
-      if (signal.aborted) abort();
-      else signal.addEventListener('abort', abort, { once: true });
-      try {
-        const found = (await onLoadTurn(turnId, request.signal)) === true;
-        request.signal.throwIfAborted();
-        if (found) setPendingTurnJump(turnId);
-        return found;
-      } catch (error) {
-        request.signal.throwIfAborted();
-        throw error;
-      } finally {
-        signal.removeEventListener('abort', abort);
-        if (turnNavigationRequest.current === request)
-          turnNavigationRequest.current = null;
-      }
-    },
-    [onLoadTurn],
-  );
-  useEffect(() => {
-    const browse = (event: Event) => {
-      if (
-        (event as CustomEvent<{ chatStoreId: string }>).detail?.chatStoreId ===
-        activeSession.id
-      )
-        setTurnBrowserOpen(true);
-    };
-    window.addEventListener(BROWSE_TURNS_EVENT, browse);
-    return () => window.removeEventListener(BROWSE_TURNS_EVENT, browse);
-  }, [activeSession.id]);
-  useEffect(() => {
-    void activeSession.id;
-    setTurnBrowserOpen(false);
-    setPendingTurnJump(null);
-  }, [activeSession.id]);
+  const {
+    turnBrowserOpen,
+    setTurnBrowserOpen,
+    pendingTurnJump,
+    setPendingTurnJump,
+    openTurnBrowser,
+    cancelTurnNavigation,
+    loadTurnAndReveal,
+  } = useTurnBrowserNavigation(activeSession.id, onLoadTurn);
   const { chatAnswerWidth } = useDeviceSettings();
   const target = useOptionalConversationConnection();
   const chatWorkspace = useChatWorkspacePreview().enabled;
@@ -1011,6 +969,24 @@ function ChatMessageListComponent({
       readerCacheGeneration.current === transcriptWindowCacheGeneration() &&
       readerScopeRef.current?.isCurrent() === true,
     [],
+  );
+  const workEnabled =
+    chatWorkspace &&
+    !activeSession.replay &&
+    !!readerPositionKey &&
+    !!activeSession.conversationId;
+  const workReady =
+    readerHistory === 'ready' &&
+    !sheetCatchingUp &&
+    !approvalsHeld &&
+    approvalEventsSettled !== false;
+  const previousVisit = useTurnVisit(
+    workEnabled ? readerPositionKey : undefined,
+    approvalEvents,
+    readerLayoutVisible,
+    workReady,
+    readerPositionIsCurrent,
+    messagesContainerRef,
   );
   const currentReaderBookmark = useCallback(() => {
     if (!isUserScrolledUpRef.current && !readerHoldRef.current) return;
@@ -2060,7 +2036,7 @@ function ChatMessageListComponent({
     endOlderRestoreSuppression();
   }, [activeSession.id, endOlderRestoreSuppression]);
 
-  const loadOlder = async () => {
+  const loadOlder = async (options?: LoadOlderOptions) => {
     if (!onLoadOlder || historyLoading || loadingOlderRef.current) return;
     loadingOlderRef.current = true;
     const generation = olderGenerationRef.current;
@@ -2078,7 +2054,7 @@ function ChatMessageListComponent({
       setScrollAnchorVersion((version) => version + 1);
     }
     try {
-      await onLoadOlder();
+      await onLoadOlder(options);
     } catch (error) {
       if (generation === olderGenerationRef.current) {
         loadingOlderRef.current = false;
@@ -2648,11 +2624,12 @@ function ChatMessageListComponent({
     if (turnRevealRowId !== undefined) setTurnRevealRowId(undefined);
   }, [turnRevealRowId]);
   const jumpToTurn = useCallback(
-    (turnIndex: number) => {
+    (turnIndex: number, targetRow?: string) => {
       cancelTurnNavigation();
       const landmark = turnLandmarksRef.current[turnIndex];
       const element = messagesContainerRef.current;
       if (!landmark || !element) return;
+      const rowId = targetRow ?? landmark.rowId;
       cancelReopen(false);
       scrollAnimationRef.current?.cancel();
       // The reader chose an earlier turn: hold the transcript there. Text
@@ -2664,19 +2641,17 @@ function ChatMessageListComponent({
       setApprovalRevealRowId(undefined);
       clearMessageRevealHash();
       if (transcriptRowsRef.current.length > VIRTUALIZE_AFTER_MESSAGE_COUNT) {
-        setTurnRevealRowId(landmark.rowId);
-        markTranscriptPhase('turn-jump', { key: traceKey(landmark.rowId) });
+        setTurnRevealRowId(rowId);
+        markTranscriptPhase('turn-jump', { key: traceKey(rowId) });
         captureAfterVirtualReveal();
         return;
       }
-      // Every row of a short transcript is mounted: centre the prompt row.
+      // Every row of a short transcript is mounted: centre the chosen row.
       const node = [
         ...element.querySelectorAll<HTMLElement>(
           ':scope > .chat-message-anchor[data-chat-message-key], :scope > .chat-messages > .chat-message-anchor[data-chat-message-key], :scope > .conversation-reader > .chat-messages > .chat-message-anchor[data-chat-message-key]',
         ),
-      ].find(
-        (candidate) => candidate.dataset.chatMessageKey === landmark.rowId,
-      );
+      ].find((candidate) => candidate.dataset.chatMessageKey === rowId);
       if (!node) return;
       const bounds = element.getBoundingClientRect();
       const rect = node.getBoundingClientRect();
@@ -2710,7 +2685,7 @@ function ChatMessageListComponent({
       jumpToTurn(index);
       setPendingTurnJump(null);
     }
-  }, [pendingTurnJump, turnLandmarks, jumpToTurn]);
+  }, [pendingTurnJump, turnLandmarks, jumpToTurn, setPendingTurnJump]);
   const previousTurn = turnStepTarget(turnViewport, -1, turnLandmarks.length);
   const nextTurn = turnStepTarget(turnViewport, 1, turnLandmarks.length);
   // A step keeps focus on itself, so where it landed is said aloud: the
@@ -3409,16 +3384,12 @@ function ChatMessageListComponent({
                             suppressActivity={suppressActivity}
                             hideProgressSilence={progressSilenceShownElsewhere}
                             statusLabel={
-                              waitingApprovalCount > 0
-                                ? requestAttentionKind(activeSession) ===
-                                  'answer'
-                                  ? attentionWord('answer')
-                                  : 'Waiting for approval'
-                                : activeSession.orchestrationStatus ===
-                                      'awaiting-approval' &&
-                                    chatWaitsOnUser(activeSession)
-                                  ? attentionWord('waiting')
-                                  : undefined
+                              waitingApprovalCount > 0 ||
+                              (activeSession.orchestrationStatus ===
+                                'awaiting-approval' &&
+                                chatWaitsOnUser(activeSession))
+                                ? WORK_STATUS_WORDS.needsYou
+                                : undefined
                             }
                             attributionAgent={streamingAttributionAgent}
                             owner={owner}
@@ -3483,6 +3454,23 @@ function ChatMessageListComponent({
                     conversationId: activeSession.conversationId,
                     landmarks: turnLandmarks,
                     onJumpLoaded: jumpToTurn,
+                    work: workEnabled
+                      ? {
+                          previousVisit,
+                          rows: transcriptRows,
+                          events: approvalEvents ?? [],
+                          ready: workReady && readerPositionIsCurrent(),
+                          requests: sheetRequests,
+                          partial: !!hasOlderMessages,
+                          loading: !!historyLoading,
+                          loadEarlier:
+                            hasOlderMessages && onLoadOlder
+                              ? () => loadOlder({ throwOnError: true })
+                              : undefined,
+                          revision:
+                            activeSession.orchestrationHistoryRevision ?? 0,
+                        }
+                      : undefined,
                     onLoadTurn: onLoadTurn ? loadTurnAndReveal : undefined,
                     onClose: () => setTurnBrowserOpen(false),
                   }}

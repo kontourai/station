@@ -432,7 +432,7 @@ export function GlobalFind({
         type="text"
         role="combobox"
         aria-label="Search"
-        placeholder="Search or jump to…"
+        placeholder="Search or run a command"
         value={query}
         aria-controls={listId}
         aria-expanded="true"

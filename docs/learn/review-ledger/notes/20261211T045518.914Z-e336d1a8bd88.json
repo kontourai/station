@@ -1,0 +1,7 @@
+{
+  "revision": "9b70a0d80465c789034037715336a359acd0d585",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the destination Agent action and exact default model in the Switch agent dialog. The dialog lists what a handoff retains and what starts fresh, and lets the reader change the model before continuing.","inputs":["docs/user/getting-started.md","tests/child-transcript-chat.spec.ts"]}
+  ]
+}

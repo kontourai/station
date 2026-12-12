@@ -1,0 +1,9 @@
+{
+  "revision": "6d68fe2303d2f5aa083f870397ec70b8ca06a387",
+
+  "notes": [
+    {"path":"docs/design/extensibility-audit.md","note":"Checked the explicit store factory parameter type. The host still creates one store on the first adapter binding and mounts the reader on subscription.","inputs":["src-ui/src/core/PluginWorkLanesHost.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the explicit store factory parameter type. The host still creates one store on the first adapter binding and mounts the reader on subscription.","inputs":["src-ui/src/core/PluginWorkLanesHost.tsx"]}
+  ]
+}

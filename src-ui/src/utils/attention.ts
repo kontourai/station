@@ -374,7 +374,12 @@ export function peerRequestDecision(
       reason:
         "The paired Station doesn't allow this Station to answer its requests.",
     };
-  if (decidable) return { kind: 'decide', reference };
+  if (decidable)
+    return reference.allowedDecisions?.some(
+      (choice) => choice.decision === 'accept' || choice.decision === 'decline',
+    )
+      ? { kind: 'decide', reference }
+      : { kind: 'note' };
   return {
     kind: 'answer',
     reference: {

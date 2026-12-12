@@ -375,6 +375,41 @@ describe('station#4543: delegate create -> status/events binding survives for an
     );
   }
 
+  /** `send_message` as Station's route hands it on: a new conversation. */
+  async function messageInProject(
+    startedBy: { agentSessionId: string } | 'person',
+  ) {
+    const { executeExecutionTargetMessage } = await import(
+      '../station-control-delegation.js'
+    );
+    return executeExecutionTargetMessage(
+      {
+        message: 'Work on this Project',
+        userId: OWNER,
+        clientTurnId: randomUUID(),
+        target: {
+          environment: { kind: 'current' },
+          agent: agentId('opencode-agent'),
+          workspace: { kind: 'project', projectSlug: 'workspace' },
+        },
+        ...(startedBy === 'person'
+          ? {}
+          : {
+              delegation: {
+                mode: 'isolated-child' as const,
+                depth: 1,
+                maxDepth: 3,
+                parentAgentSlug: agentId('opencode-agent'),
+                parentSessionId: startedBy.agentSessionId,
+                rootAgentSlug: agentId('opencode-agent'),
+              },
+              delegationProvenance: 'caller-derived' as const,
+            }),
+      },
+      service,
+    );
+  }
+
   function makeProjectRepository() {
     mkdirSync(projectDirectory);
     const git = (...args: string[]) =>
@@ -499,6 +534,81 @@ describe('station#4543: delegate create -> status/events binding survives for an
         ),
       }),
     ]);
+  });
+
+  test('a new conversation another agent starts beside an active writer gets its own worktree (#5960)', async () => {
+    const baseCommit = makeProjectRepository();
+    installCurrentStationFetch(projectDirectory);
+    const caller = await delegateInProject();
+    const writer = await delegateInProject(undefined, caller.taskId);
+    writeFileSync(join(projectDirectory, 'in-progress.txt'), 'writer\n');
+
+    const started = await messageInProject({ agentSessionId: caller.taskId });
+
+    const cwd = eventStore.readSessionByThread(started.sessionId)?.cwd;
+    expect(cwd).toBeTruthy();
+    expect(cwd).not.toBe(projectDirectory);
+    expect(
+      execFileSync('git', ['-C', cwd!, 'rev-parse', 'HEAD'], {
+        windowsHide: true,
+      })
+        .toString()
+        .trim(),
+    ).toBe(baseCommit);
+    expect(existsSync(join(cwd!, 'in-progress.txt'))).toBe(false);
+    expect(decisions(started.sessionId)).toEqual([
+      expect.objectContaining({
+        message:
+          'Own worktree: another agent is writing in this folder. Its uncommitted changes there are not in this worktree.',
+      }),
+    ]);
+    expect(decisions(writer.taskId)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          message:
+            'This folder was busy, so the new Session started in its own worktree.',
+        }),
+      ]),
+    );
+  });
+
+  test('a person-started conversation keeps the folder they chose beside an active writer (#5960)', async () => {
+    makeProjectRepository();
+    installCurrentStationFetch(projectDirectory);
+    const writer = await delegateInProject();
+
+    const started = await messageInProject('person');
+
+    expect(eventStore.readSessionByThread(started.sessionId)?.cwd).toBe(
+      projectDirectory,
+    );
+    expect(decisions(started.sessionId)).toEqual([]);
+    expect(decisions(writer.taskId)).toEqual([]);
+  });
+
+  test("an agent's own writing does not make its new conversation isolate (#5960)", async () => {
+    makeProjectRepository();
+    installCurrentStationFetch(projectDirectory);
+    const caller = await delegateInProject();
+
+    const started = await messageInProject({ agentSessionId: caller.taskId });
+
+    expect(eventStore.readSessionByThread(started.sessionId)?.cwd).toBe(
+      projectDirectory,
+    );
+    expect(decisions(started.sessionId)).toEqual([]);
+  });
+
+  test('an agent-started conversation beside an active writer is refused under the refuse policy (#5960)', async () => {
+    makeProjectRepository();
+    installCurrentStationFetch(projectDirectory);
+    policy = 'refuse';
+    const caller = await delegateInProject();
+    await delegateInProject(undefined, caller.taskId);
+
+    await expect(
+      messageInProject({ agentSessionId: caller.taskId }),
+    ).rejects.toMatchObject({ code: 'parallel_writer_refused' });
   });
 
   test.each(['share-with-warning', 'refuse', 'isolate'] as const)(

@@ -1,0 +1,11 @@
+{
+  "revision": "44b3865acf60692ad8fad24eeba8252399c2a6ce",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the recovery screen after restoring the entry point to its existing lazy loading path. Once the shell boot module loads, a pending or failed Station recovery check still offers the saved-Station controls. Plugin admission and Safe mode use the same conditions.","inputs":["src-ui/src/app-shell/ShellBootBoundary.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the recovery screen after restoring the entry point to its existing lazy loading path. Once the shell boot module loads, a pending or failed Station recovery check still offers the saved-Station controls. Plugin admission and Safe mode use the same conditions.","inputs":["src-ui/src/app-shell/ShellBootBoundary.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the recovery screen after restoring the entry point to its existing lazy loading path. Once the shell boot module loads, a pending or failed Station recovery check still offers the saved-Station controls. Plugin admission and Safe mode use the same conditions.","inputs":["src-ui/src/app-shell/ShellBootBoundary.tsx"]}
+  ]
+}

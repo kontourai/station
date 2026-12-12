@@ -21,6 +21,8 @@ import { defaultUsageView } from './usage-view-model';
 const fixture = vi.hoisted(() => ({
   observation: null as AuthorityObservation | null,
   agentEnabled: true,
+  projectsStatus: 'ready' as 'ready' | 'loading' | 'error',
+  retryProjects: vi.fn(),
   queries: [] as UsageRollupQuery[],
   splitQueries: [] as UsageRollupQuery[],
 }));
@@ -45,6 +47,7 @@ function results(query: UsageRollupQuery) {
     key: `${group}:${groupKeys[group]}`,
     stationId: 'anderson',
     provider,
+    ...(group === 'project' ? { projectSlug: 'station' } : {}),
     ...(group === 'agent'
       ? { agentId: 'reviewer', agentName: 'Build reviewer' }
       : {}),
@@ -73,6 +76,14 @@ function results(query: UsageRollupQuery) {
 vi.mock('@kontourai/station-sdk/usage-rollup-query', () => ({
   useUsageRollupQuery(query: UsageRollupQuery) {
     fixture.queries.push(query);
+    if (query.groupBy === 'project' && fixture.projectsStatus !== 'ready') {
+      return fixture.projectsStatus === 'loading'
+        ? { isLoading: true }
+        : {
+            error: new Error('Project usage unavailable'),
+            refetch: fixture.retryProjects,
+          };
+    }
     return { data: results(query) };
   },
   async fetchUsageRollup(query: UsageRollupQuery) {
@@ -93,6 +104,12 @@ vi.mock('../../contexts/ApiBaseContext', () => ({
     authorityKey: 'anderson',
     isCurrent: () => true,
   }),
+}));
+vi.mock('../../hooks/useActiveStationName', () => ({
+  useActiveStationName: () => 'Anderson',
+}));
+vi.mock('../../contexts/NavigationContext', () => ({
+  useNavigation: () => ({ navigate: vi.fn() }),
 }));
 vi.mock('../../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects: [{ slug: 'station', name: 'Station' }] }),
@@ -142,6 +159,8 @@ beforeEach(() => {
   };
   setShowEstimatedCosts(true);
   fixture.agentEnabled = true;
+  fixture.projectsStatus = 'ready';
+  fixture.retryProjects.mockClear();
   fixture.queries.length = 0;
   fixture.splitQueries.length = 0;
 });
@@ -194,7 +213,9 @@ test('each preset loads its grouping and displays its recorded identity', () => 
     fireEvent.click(screen.getByRole('tab', { name }));
     expect(screen.getByRole('tab', { name, selected: true })).toBeTruthy();
     expect(screen.getByRole('button', { name: label })).toBeTruthy();
-    expect(fixture.queries.at(-1)).toMatchObject({ groupBy, localOnly: true });
+    expect(fixture.queries).toContainEqual(
+      expect.objectContaining({ groupBy, localOnly: true }),
+    );
   }
 });
 
@@ -210,7 +231,11 @@ test('turning off the server preview hides the Agent preset and grouping', () =>
     screen.getByRole('tab', { name: 'By day', selected: true }),
   ).toBeTruthy();
   expect(fixture.queries.length).toBeGreaterThan(0);
-  expect(fixture.queries.every((query) => query.groupBy === 'day')).toBe(true);
+  expect(
+    fixture.queries.every(
+      (query) => query.groupBy === 'day' || query.groupBy === 'project',
+    ),
+  ).toBe(true);
 });
 
 test('saves a configured view and reopens it as a tab after remount', async () => {
@@ -293,17 +318,76 @@ test('Usage preference updates already mounted chat Details and Usage, keeping r
     </QueryClientProvider>,
   );
   change('Chart', 'table');
+  const table = within(screen.getByRole('table'));
   const toggle = screen.getByRole('switch', {
     name: 'Show estimated costs',
     checked: true,
   });
-  expect(screen.getByText('$0.2500 · $0.4500 est.')).toBeTruthy();
+  expect(table.getByText('$0.2500 · $0.4500 est.')).toBeTruthy();
   expect(screen.getByText(/0\.075 credits.*\$0\.9500 est\./)).toBeTruthy();
   fireEvent.click(toggle);
   expect(screen.queryByText(/\$0\.(4500|9500)/)).toBeNull();
-  expect(screen.getByText('$0.2500')).toBeTruthy();
+  expect(table.getByText('$0.2500')).toBeTruthy();
   expect(screen.getByText(/0\.075 credits/)).toBeTruthy();
   fireEvent.click(toggle);
-  expect(screen.getByText('$0.2500 · $0.4500 est.')).toBeTruthy();
+  expect(table.getByText('$0.2500 · $0.4500 est.')).toBeTruthy();
   expect(screen.getByText(/\$0\.9500 est\./)).toBeTruthy();
+});
+
+test('Usage shows the local summary and cost provenance for each engine', async () => {
+  renderViews();
+  expect(screen.getByText('Recorded on Anderson.')).toBeTruthy();
+  expect(
+    screen.getByText('Busiest project').nextElementSibling?.textContent,
+  ).toBe('Station');
+  expect(
+    screen.getByText('Tokens, 14 days').nextElementSibling?.textContent,
+  ).toBe('20');
+  expect(
+    screen.getByText('Cost, 14 days').nextElementSibling?.textContent,
+  ).toBe('$0.2500 · $0.4500 est.');
+  expect(screen.getByText('Show estimates')).toBeTruthy();
+  expect(
+    screen
+      .getByRole('link', { name: 'Privacy & sharing › Usage sharing' })
+      .getAttribute('href'),
+  ).toBe('/settings?view=telemetry&highlight=usage-telemetry');
+  expect(screen.getByRole('option', { name: 'Engine' })).toBeTruthy();
+  change('Split by', 'provider');
+  expect(screen.getByRole('option', { name: 'Stacked bars' })).toBeTruthy();
+  expect(
+    await screen.findByRole('heading', { name: 'Tokens per day, by engine' }),
+  ).toBeTruthy();
+  change('Chart', 'table');
+  const table = within(
+    await screen.findByRole('table', { name: 'Tokens by day' }),
+  );
+  expect(table.getByRole('columnheader', { name: 'Cost source' })).toBeTruthy();
+  expect(
+    table.getByText('Reported by Claude Code · Station estimate · API prices'),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('switch', { name: 'Show estimated costs' }));
+  expect(table.getByText('Reported by Claude Code')).toBeTruthy();
+  expect(table.queryByText(/Station estimate/)).toBeNull();
+});
+
+test('the busiest project tile shows progress and retries a project-rollup failure', () => {
+  fixture.projectsStatus = 'loading';
+  const view = renderViews();
+  expect(
+    screen.getByRole('status', { name: 'Loading project usage' }),
+  ).toBeTruthy();
+  expect(
+    screen.getByText('Busiest project').nextElementSibling?.textContent,
+  ).not.toContain('Not reported');
+  fixture.projectsStatus = 'error';
+  view.rerender(<UsageViews />);
+  expect(screen.getByText('Project usage is unavailable')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(fixture.retryProjects).toHaveBeenCalledOnce();
+  fixture.projectsStatus = 'ready';
+  view.rerender(<UsageViews />);
+  expect(
+    screen.getByText('Busiest project').nextElementSibling?.textContent,
+  ).toBe('Station');
 });

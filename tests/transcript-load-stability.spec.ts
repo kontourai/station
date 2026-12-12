@@ -8,6 +8,7 @@ import {
   installJourneyProfile,
   profileJourney,
 } from './helpers/journey-profile';
+import { LAZY_CHUNK_ALLOWANCE_MS } from './helpers/lazy-chunk-allowance';
 import { mockLongTranscriptConversation } from './helpers/long-transcript-conversation';
 import { installMockOrchestrationSse } from './helpers/orchestration';
 import {
@@ -329,7 +330,9 @@ test('a cold open on a throttled phone settles pinned to the newest message', as
   // Then the late renderers arrive and every row grows into its final shape.
   expect(lateChunks.held, 'rows waited on a late chunk').toBeGreaterThan(0);
   lateChunks.release();
-  await expect(transcript.locator('pre').first()).toBeVisible();
+  await expect(transcript.locator('pre').first()).toBeVisible({
+    timeout: LAZY_CHUNK_ALLOWANCE_MS,
+  });
   await markTimeline(page, 'chunks-resolved');
   await waitForStableTranscript(page, 30);
   await markTimeline(page, 'settled');

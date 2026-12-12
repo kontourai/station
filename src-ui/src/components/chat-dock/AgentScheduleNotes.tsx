@@ -6,7 +6,7 @@ import {
   AUTOMATION_PROPOSAL_UNTRUSTED_SINCE_COPY,
   type AutomationProposal,
 } from '@kontourai/station-contracts/automation';
-import { usePreviewSchedule } from '@kontourai/station-sdk';
+import { stationControlToolName } from '@kontourai/station-contracts/station-control-refusal';
 import { type ReactNode, useId, useState } from 'react';
 import { useAgentSchedule } from '../../hooks/useAgentSchedule';
 import {
@@ -24,11 +24,73 @@ import { Button } from '../Button';
 import { Checkbox } from '../Checkbox';
 import { DisclosureToggle } from '../DisclosureToggle';
 import { CalendarGlyph, TimeGlyph } from '../icons/Glyph';
-import { scheduleText } from './agentScheduleText';
+import {
+  JobProposalCard,
+  type JobProposalOutcome,
+  OpenApprovedAutomation,
+} from './JobProposalCard';
 import { ScheduleCardActions } from './ScheduleCardActions';
 import './AgentScheduleNotes.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { ScheduledCheckBackContext } from '../status/ScheduledCheckBackContext';
+
+/** The station-control tools that change what a chat has scheduled. */
+const SCHEDULE_TOOLS = new Set([
+  'schedule_wake_up',
+  'cancel_wake_up',
+  'propose_job',
+]);
+
+interface SchedulePart {
+  type?: string;
+  toolName?: string;
+  state?: string;
+  args?: unknown;
+  input?: unknown;
+}
+
+/** Whether a tool call's text names a scheduling tool, by the call object. */
+const callNamesScheduleTool = new WeakMap<object, boolean>();
+
+/**
+ * Whether a call is a scheduling tool, or a script that ran one. A script
+ * tool runs Station Control tools inside a single call, so the stream never
+ * shows the scheduling tool as a call of its own; the script's arguments
+ * name it. The arguments are read once per call: a part that was not
+ * updated keeps its object across stream updates.
+ */
+function mayHaveScheduled(part: SchedulePart): boolean {
+  if (SCHEDULE_TOOLS.has(stationControlToolName(part.toolName) ?? ''))
+    return true;
+  let named = callNamesScheduleTool.get(part);
+  if (named === undefined) {
+    const call = JSON.stringify(part.args ?? part.input ?? '');
+    named = [...SCHEDULE_TOOLS].some((tool) => call.includes(tool));
+    callNamesScheduleTool.set(part, named);
+  }
+  return named;
+}
+
+/**
+ * When the chat's schedule may have changed: a turn started or ended (a
+ * check-back sent, a stop), or the running turn finished a call that
+ * scheduled something. Not every streamed event: the summary's event count
+ * moves on every delta, and each move re-read the schedule.
+ */
+export function agentScheduleRefreshKey(
+  openTurnId: string | undefined,
+  parts: readonly SchedulePart[] | undefined,
+): string {
+  const scheduled = (parts ?? []).filter(
+    (part) =>
+      part.type === 'tool-invocation' &&
+      part.state !== 'call' &&
+      part.state !== 'running' &&
+      part.state !== 'partial-call' &&
+      mayHaveScheduled(part),
+  ).length;
+  return `${openTurnId ?? 'idle'}:${scheduled}`;
+}
 
 const wakeUpKey = (wakeUp: AgentWakeUp) => wakeUp.id;
 const proposalKey = (proposal: AgentJobProposal) => proposal.id;
@@ -44,13 +106,41 @@ const NO_AUTOMATION_PROPOSALS: readonly AutomationProposal[] = [];
  * place; nothing shows when nothing is scheduled.
  */
 export function AgentScheduleNotes({
-  conversationId,
-  refreshKey,
   children,
+  conversationId,
+  chatAgent,
+  openTurnId,
+  scheduleParts,
 }: {
   children?: ReactNode;
   conversationId: string;
-  refreshKey: string;
+  chatAgent?: { name: string; engine?: string };
+  openTurnId?: string;
+  scheduleParts?: readonly SchedulePart[];
+}) {
+  const model = useAgentSchedule(
+    conversationId,
+    agentScheduleRefreshKey(openTurnId, scheduleParts),
+  );
+  return (
+    <ScopedScheduleNotes
+      key={model.scheduleScope}
+      model={model}
+      chatAgent={chatAgent}
+    >
+      {children}
+    </ScopedScheduleNotes>
+  );
+}
+
+function ScopedScheduleNotes({
+  model,
+  children,
+  chatAgent,
+}: {
+  model: ReturnType<typeof useAgentSchedule>;
+  children?: ReactNode;
+  chatAgent?: { name: string; engine?: string };
 }) {
   const {
     schedule,
@@ -60,12 +150,15 @@ export function AgentScheduleNotes({
     wakeUpApprovalOutcome,
     declineWakeUp,
     declineProposal,
-    approveProposal,
+    scope,
+    createProposalJob,
+    readProposalReceipt,
+    refreshProposals,
     confirmAutomationProposal,
     automationConfirmation: confirmation,
     automationConfirmationError,
     declineAutomationProposal,
-  } = useAgentSchedule(conversationId, refreshKey);
+  } = model;
   const wakeUps = usePresenceList(
     schedule.wakeUps,
     wakeUpKey,
@@ -73,8 +166,32 @@ export function AgentScheduleNotes({
     loaded,
     { transitionExit: true },
   );
+  const [answers, setAnswers] = useState<
+    Record<string, { proposal: AgentJobProposal; outcome: JobProposalOutcome }>
+  >({});
+  const remember = (
+    proposal: AgentJobProposal,
+    outcome: JobProposalOutcome,
+  ) => {
+    setAnswers((previous) =>
+      Object.fromEntries(
+        Object.entries({
+          ...previous,
+          [proposal.id]: { proposal, outcome },
+        }).slice(-12),
+      ),
+    );
+  };
   const proposals = usePresenceList(
-    schedule.jobProposals,
+    [
+      ...schedule.jobProposals,
+      ...Object.values(answers)
+        .filter(
+          ({ proposal }) =>
+            !schedule.jobProposals.some(({ id }) => id === proposal.id),
+        )
+        .map(({ proposal }) => proposal),
+    ],
     proposalKey,
     PRESENCE_FALLBACK_MS,
     loaded,
@@ -89,6 +206,11 @@ export function AgentScheduleNotes({
   );
   const confirmationFailure = automationConfirmationError
     ? describeStationFailure(automationConfirmationError).body
+    : undefined;
+  const approved = scope?.isCurrent()
+    ? schedule.jobs.find(
+        ({ proposalId, jobId }) => jobId && !(proposalId in answers),
+      )
     : undefined;
   const now = Date.now();
   const wakeUpBusy = approveWakeUp.isPending || declineWakeUp.isPending;
@@ -143,6 +265,7 @@ export function AgentScheduleNotes({
     <>
       {(confirmation ||
         wakeUpApprovalOutcome ||
+        approved ||
         visibleWakeUps.length > 0 ||
         proposals.list.length > 0 ||
         automationProposals.list.length > 0) && (
@@ -216,33 +339,51 @@ export function AgentScheduleNotes({
                 />
               </PresenceRow>
             ))}
+          {approved?.jobId && scope && (
+            <li>
+              <section
+                className="agent-schedule-card"
+                aria-label="Created automation"
+              >
+                <p className="agent-schedule-card__title">
+                  Automation created.
+                </p>
+                <OpenApprovedAutomation
+                  jobId={approved.jobId}
+                  scope={scope}
+                  readReceipt={() => readProposalReceipt(approved.proposalId)}
+                />
+              </section>
+            </li>
+          )}
           {proposals.list.map(({ item, key, phase }) => (
             <PresenceRow
               key={key}
               phase={phase}
               onSettled={() => proposals.settle(key)}
             >
-              <JobProposalCard
-                proposal={item}
-                now={now}
-                busy={approveProposal.isPending || declineProposal.isPending}
-                approving={
-                  approveProposal.isPending &&
-                  approveProposal.variables?.id === item.id
-                }
-                declining={
-                  declineProposal.isPending &&
-                  declineProposal.variables === item.id
-                }
-                failed={
-                  (approveProposal.isError &&
-                    approveProposal.variables?.id === item.id) ||
-                  (declineProposal.isError &&
-                    declineProposal.variables === item.id)
-                }
-                onApprove={() => approveProposal.mutate(item)}
-                onDecline={() => declineProposal.mutate(item.id)}
-              />
+              {scope?.isCurrent() && (
+                <JobProposalCard
+                  proposal={item}
+                  scope={scope}
+                  chatAgent={chatAgent}
+                  outcome={answers[item.id]?.outcome}
+                  create={createProposalJob}
+                  readReceipt={() => readProposalReceipt(item.id)}
+                  onOutcome={(outcome) => {
+                    if (!scope.isCurrent()) return;
+                    remember(item, outcome);
+                    refreshProposals();
+                  }}
+                  onDecline={async () => {
+                    if (!scope.isCurrent()) return false;
+                    const result = (await declineProposal.mutateAsync(
+                      item.id,
+                    )) as { declined?: boolean };
+                    return result.declined === true;
+                  }}
+                />
+              )}
             </PresenceRow>
           ))}
           {wakeUpApprovalOutcome ? (
@@ -383,88 +524,6 @@ function CheckBackApprovalCard({
       <ScheduleCardActions
         acceptLabel="Approve"
         acceptingLabel="Approving…"
-        busy={busy}
-        accepting={approving}
-        declining={declining}
-        onAccept={onApprove}
-        onDecline={onDecline}
-      />
-    </section>
-  );
-}
-
-function JobProposalCard({
-  proposal,
-  now,
-  busy,
-  approving,
-  declining,
-  failed,
-  onApprove,
-  onDecline,
-}: {
-  proposal: AgentJobProposal;
-  now: number;
-  busy: boolean;
-  approving: boolean;
-  declining: boolean;
-  failed: boolean;
-  onApprove: () => void;
-  onDecline: () => void;
-}) {
-  useDecisionSurface('job-proposal');
-  const { job } = proposal;
-  const cron = job.schedule.kind === 'cron' ? job.schedule : null;
-  const preview = usePreviewSchedule(cron?.expr ?? null, cron?.timezone);
-  const when = scheduleText(job.schedule, now, preview.data?.[0]);
-  return (
-    <section
-      className="agent-schedule-card"
-      aria-label={`Proposed job ${job.name}`}
-    >
-      <p className="agent-schedule-card__title">
-        <CalendarGlyph className="agent-schedule-notes__glyph" />
-        <strong>Create this scheduled job?</strong>
-      </p>
-      <dl className="agent-schedule-card__facts">
-        <dt>Name</dt>
-        <dd className="agent-schedule-card__name">{job.name}</dd>
-        <dt>When</dt>
-        <dd
-          title={
-            cron
-              ? `${cron.expr}${cron.timezone ? ` (${cron.timezone})` : ''}`
-              : undefined
-          }
-        >
-          {when}
-        </dd>
-        {job.agent ? (
-          <>
-            <dt>Agent</dt>
-            <dd>{job.agent}</dd>
-          </>
-        ) : null}
-        <dt>Instructions</dt>
-        <dd
-          className="agent-schedule-card__prompt"
-          // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be focusable to be scrolled by keyboard.
-          tabIndex={0}
-        >
-          {job.prompt}
-        </dd>
-      </dl>
-      {proposal.rationale ? (
-        <p className="agent-schedule-card__why">{proposal.rationale}</p>
-      ) : null}
-      {failed ? (
-        <p className="agent-schedule-card__error" role="alert">
-          That didn't go through. Try again.
-        </p>
-      ) : null}
-      <ScheduleCardActions
-        acceptLabel="Approve"
-        acceptingLabel="Creating…"
         busy={busy}
         accepting={approving}
         declining={declining}
@@ -678,3 +737,5 @@ function AutomationProposalCard({
     </section>
   );
 }
+
+export default AgentScheduleNotes;

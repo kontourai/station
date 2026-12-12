@@ -420,46 +420,16 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
     view: { type: 'agents' },
   },
   {
-    id: 'guidance',
-    route: '/guidance',
-    // #2144 slice 4: the surface is called Skills. The id, the route and the
-    // `guidance` view member are unchanged — this is the LABEL a reader sees,
-    // and the retired word survives as a keyword so ⌘K still answers it.
+    id: 'skills',
+    aliases: ['guidance', 'guidance-skills', 'guidance-commands'],
+    route: '/skills',
     label: () => 'Skills',
-    keywords: ['guidance', 'skills', 'commands', 'playbooks', 'prompts'],
+    keywords: ['guidance', 'commands', 'playbooks', 'prompts'],
     icon: 'guidance',
-    // Straight to the tab the page would add, so opening Skills is one
-    // history entry and Back leaves it.
-    customizeNav: {
-      group: 'your-agents',
-      order: 20,
-      route: '/guidance?tab=skills',
-    },
+    customizeNav: { group: 'your-agents', order: 20 },
     managementGroup: 'guidance',
     managementViewTypes: ['guidance'],
-  },
-  {
-    id: 'guidance-commands',
-    route: '/guidance',
-    label: () => 'Commands',
-    // The retired words stay as KEYWORDS, not as the label: someone who
-    // learned "playbooks" must still find the surface that replaced it, while
-    // reading the one noun that survives.
-    keywords: ['commands', 'slash', 'playbooks', 'prompts', 'guidance'],
-    hiddenFromNav: true,
-    palette: { order: 20, params: { tab: 'commands' } },
-  },
-  {
-    id: 'guidance-skills',
-    route: '/guidance',
-    label: () => 'Skills',
-    keywords: ['skills', 'guidance'],
-    hiddenFromNav: true,
-    palette: {
-      order: 30,
-      params: { tab: 'skills' },
-      goTo: { order: 70, kind: 'Customize' },
-    },
+    palette: { order: 30, goTo: { order: 70, kind: 'Customize' } },
   },
   {
     // Connections is no longer a destination: its parts are the items below,

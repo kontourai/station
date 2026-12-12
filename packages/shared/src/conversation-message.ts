@@ -1,7 +1,10 @@
 import type { McpAppPreviewReference } from '@kontourai/station-contracts/board';
 import type { ChatHostImageMap } from '@kontourai/station-contracts/chat-host-images';
 import type { ClientOriginSender } from '@kontourai/station-contracts/client-origin';
-import type { InputRequestRecord } from '@kontourai/station-contracts/input-request';
+import type {
+  AllowedApprovalDecision,
+  InputRequestRecord,
+} from '@kontourai/station-contracts/input-request';
 import type { RuntimeEventContentRef } from '@kontourai/station-contracts/runtime-event-content';
 import type {
   CanonicalRuntimeEvent,
@@ -163,6 +166,8 @@ export interface MessagePart {
    * session option and label. Set only next to `approvalEventId`.
    */
   approvalSessionGrant?: ToolRequestSessionGrant;
+  approvalOnceUnavailable?: true;
+  allowedDecisions?: AllowedApprovalDecision[];
   /**
    * Whether that request also offers the server-wide Station browser grant
    * (`toolRequestServerGrantFromPayload`); `'none'` or absent offers nothing.

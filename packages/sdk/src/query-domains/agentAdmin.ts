@@ -11,6 +11,7 @@ import type { SettingProvenanceEntry } from '@kontourai/station-contracts/settin
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
 import { hasCapability } from '../capability';
+import type { ApiRequestScope } from '../client/http';
 import { readPublicStationCapabilities } from '../client/publicStationCapabilities';
 import {
   captureConnectionReadTarget,
@@ -94,9 +95,10 @@ export async function materializeEngineAgent(
 export async function updateAgent(
   slug: string,
   agent: Record<string, unknown>,
+  requestScope?: ApiRequestScope,
 ): Promise<unknown> {
-  const apiBase = await _getApiBase();
-  return updateAgentRaw(apiBase, slug, agent);
+  const apiBase = requestScope?.apiBase ?? (await _getApiBase());
+  return updateAgentRaw(apiBase, slug, agent, { requestScope });
 }
 
 export async function deleteAgent(slug: string): Promise<unknown> {
@@ -276,7 +278,11 @@ export function useConnectAndMaterializeEngineMutation(
 export function useUpdateAgentMutation(
   options?: MutationOptions<
     unknown,
-    { slug: string; agent: Record<string, unknown> }
+    {
+      slug: string;
+      agent: Record<string, unknown>;
+      requestScope?: ApiRequestScope;
+    }
   >,
 ) {
   const queryClient = useQueryClient();
@@ -284,10 +290,12 @@ export function useUpdateAgentMutation(
     mutationFn: async ({
       slug,
       agent,
+      requestScope,
     }: {
       slug: string;
       agent: Record<string, unknown>;
-    }) => updateAgent(slug, agent),
+      requestScope?: ApiRequestScope;
+    }) => updateAgent(slug, agent, requestScope),
     onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['agents'] });
       queryClient.invalidateQueries({ queryKey: ['agent', variables.slug] });

@@ -1,5 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
-import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
+import {
+  enableChatWorkspacePreview,
+  mockShellRecoveryStatus,
+} from './helpers/station-shell-fixtures';
 
 function json(body: unknown, status = 200) {
   return {
@@ -158,6 +161,7 @@ test.describe('Command palette', () => {
     page,
   }) => {
     await seedDeveloperTools(page);
+    await enableChatWorkspacePreview(page);
     await page.goto('/');
 
     // Palette is not mounted until opened.
@@ -251,8 +255,16 @@ test.describe('Command palette', () => {
     page,
   }) => {
     await page.goto('/');
-    await openPalette(page);
-    const input = page.getByRole('combobox', { name: 'Search commands' });
+    const openSearch = page
+      .getByRole('banner')
+      .getByRole('button', { name: 'Search or run a command' });
+    await openSearch.click();
+    const palette = page.getByRole('dialog', { name: 'Command palette' });
+    const input = palette.getByRole('combobox', {
+      name: 'Search commands, projects and chats',
+      exact: true,
+    });
+    await expect(input).toBeFocused();
 
     // Record the longer of two literal prefix matches. A small history boost
     // may reorder this tier, but it cannot escape it into a fuzzy result.
@@ -261,12 +273,14 @@ test.describe('Command palette', () => {
     await expect(page).toHaveURL(/\/automations$/);
 
     await page.reload();
-    await openPalette(page);
-    const reloadedInput = page.getByRole('combobox', {
-      name: 'Search commands',
-    });
-    await reloadedInput.fill('a');
-    const preferredOrder = await page
+    await expect(
+      page.getByRole('heading', { name: 'Automations', exact: true }),
+    ).toBeVisible();
+    await openSearch.click();
+    await expect(input).toBeFocused();
+    await input.pressSequentially('a');
+    await expect(input).toHaveValue('a');
+    const preferredOrder = await palette
       .getByRole('option')
       .evaluateAll((options) =>
         options
@@ -286,14 +300,17 @@ test.describe('Command palette', () => {
       at(preferredOrder, 'Agents'),
     );
 
-    await reloadedInput.fill('reset command history');
+    await input.press('ControlOrMeta+a');
+    await input.pressSequentially('reset command history');
     await page.getByRole('option', { name: /Reset command history/ }).click();
     await expect(
       page.getByRole('dialog', { name: 'Command palette' }).getByRole('status'),
     ).toContainText('Command history reset on this device.');
 
-    await reloadedInput.fill('a');
-    const resetOrder = await page
+    await input.press('ControlOrMeta+a');
+    await input.pressSequentially('a');
+    await expect(input).toHaveValue('a');
+    const resetOrder = await palette
       .getByRole('option')
       .evaluateAll((options) =>
         options
@@ -340,7 +357,7 @@ test.describe('Command palette entry — touch', () => {
     await page.goto('/');
     const entry = page
       .getByRole('banner')
-      .getByRole('button', { name: 'Search or jump to…' });
+      .getByRole('button', { name: 'Search or run a command' });
     await entry.tap();
     await expectGuidedEmptyState(page);
 
@@ -363,7 +380,7 @@ test.describe('Command palette entry — desktop', () => {
     await page.goto('/');
     const entry = page
       .getByRole('banner')
-      .getByRole('button', { name: 'Search or jump to…' });
+      .getByRole('button', { name: 'Search or run a command' });
     await expect(entry).toContainText(/⌘K|Ctrl\+K/);
     await entry.click();
     await expectGuidedEmptyState(page);
@@ -400,7 +417,7 @@ test.describe('Command palette entry — desktop', () => {
     await page.goto('/');
     await page
       .getByRole('banner')
-      .getByRole('button', { name: 'Search or jump to…' })
+      .getByRole('button', { name: 'Search or run a command' })
       .click();
     await expectGuidedEmptyState(page);
 

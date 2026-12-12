@@ -16,6 +16,7 @@ import {
 
 const entry = vi.hoisted(() => ({
   tree: null as ReactNode,
+  safeModeAtRender: null as string | null,
   native: true,
   relay: true,
   operator: vi.fn(),
@@ -71,6 +72,9 @@ vi.mock('react-dom/client', async (importOriginal) => {
     if (container instanceof Element && container.id === 'root')
       return {
         render: (tree) => {
+          entry.safeModeAtRender = sessionStorage.getItem(
+            'station-custom-appearance-safe',
+          );
           entry.tree = tree;
         },
         unmount: () => {},
@@ -463,4 +467,42 @@ it('the actual main entry cuts native routes above operator providers through pe
   expect(entry.workState).toHaveBeenCalled();
   expect(entry.undo).toHaveBeenCalled();
   expect(entry.discoveryInputs).toHaveBeenCalled();
+});
+
+async function startAppearanceEntry(path: string) {
+  vi.resetModules();
+  entry.tree = null;
+  entry.native = false;
+  document.body.innerHTML = '<div id="root"></div>';
+  window.history.replaceState({}, '', path);
+  const { rendered } = await import('../../../main');
+  await rendered;
+  expect(entry.tree).not.toBeNull();
+}
+
+it('mounts the app when the cached appearance chunk is unavailable', async () => {
+  const controller = '../../../lib/custom-appearance/controller';
+  const load = vi.fn(() => {
+    throw new TypeError('Failed to fetch dynamically imported module');
+  });
+  vi.doMock(controller, load);
+  localStorage.setItem('station-custom-appearance-v1', '{"version":2}');
+  try {
+    await startAppearanceEntry('/');
+    expect(load).toHaveBeenCalledOnce();
+  } finally {
+    localStorage.removeItem('station-custom-appearance-v1');
+    vi.doUnmock(controller);
+  }
+});
+
+it('enters appearance safe mode before the first render on a cold visit', async () => {
+  const safeSessionKey = 'station-custom-appearance-safe';
+  try {
+    await startAppearanceEntry('/?appearance=safe');
+    expect(entry.safeModeAtRender).toBe('1');
+  } finally {
+    sessionStorage.removeItem(safeSessionKey);
+    window.history.replaceState({}, '', '/');
+  }
 });

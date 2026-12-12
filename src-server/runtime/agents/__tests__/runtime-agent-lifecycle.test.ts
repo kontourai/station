@@ -208,7 +208,11 @@ describe('reloadRuntimeAgents', () => {
       configLoader: {
         listAgents: vi.fn(async () => [
           { slug: 'needs-model', name: 'Needs Model' },
-          { slug: 'ready', name: 'Ready' },
+          {
+            slug: 'ready',
+            name: 'Ready',
+            execution: { agentConnectionId: 'station' },
+          },
         ]),
       } as any,
       activeAgents,

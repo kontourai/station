@@ -933,13 +933,17 @@ Developer → Monitoring → Activity provides five views over existing Station 
 Enable the **Usage views** Feature Preview in Settings to switch between
 daily, model, provider and project views for this Station. The separate
 **Usage by agent** preview adds the Agent grouping. Use **New view** to save
-your period, measure, grouping, provider split, project filter and chart or
+your period, measure, grouping, engine split, project filter and chart or
 table choice as a tab on this device. Each person has separate tabs for each
 Station, and re-pairing preserves them.
 
-Use **Show estimated costs** in Settings → Chat or Monitoring → Usage to hide
-estimated amounts on this device. Engine account activity, Profile insights,
-and Project Usage share this setting. Estimated amounts are marked **est.**
+Monitoring → Usage summarizes tokens, costs and the busiest project for the
+selected period and project filter. Choose **Engine** under **Split by** to
+stack the bars by engine. The table identifies the source of each cost.
+
+Use **Show estimates** in Monitoring → Usage or **Show estimated costs** in
+Settings → This device → Chat to hide estimated amounts on this device. Engine
+account activity, Profile insights, and Project Usage share this setting. Estimated amounts are marked **est.**
 Reported amounts keep their original currency or unit. When the header
 allowance preview is on, open the Station capsule to see the same provider
 allowance readings as Usage account meters.
@@ -963,7 +967,7 @@ caller purpose from a closed vocabulary
 which consumers drive its rate (#4992). Each read records:
 
 - `station.orchestration.session_read_model.reads`, by `purpose` and `scope`
-  (`all`, or `threads` for a `threadIds` read)
+  (`all`, or `threads` when a caller selects threads or asks for a limited list)
 - `station.orchestration.session_read_model.duration` (ms), by `purpose` and
   `phase`. `total` includes the awaited adapter session sync; `build` is the
   synchronous fold that holds the main thread.
@@ -1111,8 +1115,9 @@ persisted cursor. Older aggregation cursors recover identities from a bounded
 look-behind when their active turn boundary is still available. A late
 turn-duration record closes its known parent turn
 without clearing a newer turn's usage. Unknown or evicted ancestry does not
-close the current turn. The next person prompt or background task notice
-starts a separate turn and flushes any remaining usage for the previous turn.
+close the current turn. A person prompt or a background task notice that starts
+a new turn flushes any remaining usage for the previous turn. Consecutive notices
+reuse a provider turn that is still waiting for content.
 The bounded per-turn conversation window retains all Claude and Muse usage
 observations, including split observations already persisted before this fix.
 Codex session-cumulative observations still use the latest snapshot. This

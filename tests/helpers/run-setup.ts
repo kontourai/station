@@ -7,13 +7,7 @@ function owningPage(scope: Scope): Page {
 
 function findRunSetup(scope: Scope): Locator {
   const page = owningPage(scope);
-  return page
-    .getByRole('dialog', {
-      name: /^(Agent & model(?: options)?|Chat settings)$/,
-    })
-    .filter({
-      has: page.getByRole('button', { name: 'Close settings', exact: true }),
-    });
+  return page.getByRole('dialog', { name: 'Run settings', exact: true });
 }
 
 /** Open the real, portaled setup using its trigger; never interact with inert choices. */

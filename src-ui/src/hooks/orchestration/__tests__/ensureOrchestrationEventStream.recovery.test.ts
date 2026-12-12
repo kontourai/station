@@ -590,35 +590,40 @@ describe('ensureOrchestrationEventStream recovery (station#2301)', () => {
     expect(requestsTo(apiBase)).toHaveLength(2);
   });
 
-  test('a stream whose loop ends without an abort is replaced too', async () => {
+  test('an interrupted reader cannot stop the mounted stream retry', async () => {
+    const apiBase = 'http://recovery.test/interrupted-reader';
+    script(apiBase, ['network']);
     const consoleError = vi
       .spyOn(console, 'error')
       .mockImplementation(() => {});
-    const apiBase = 'http://recovery.test/rejected-loop';
-    script(apiBase, ['network']);
-    // The UI's onError throwing inside the SDK's catch rejects the loop
-    // without ever aborting the connection. Scoped to this apiBase, like the
-    // fetch script, so another test's stream cannot consume the throw.
-    let thrown = false;
-    settleSemanticDeliveryBuffer.mockImplementation((base: unknown) => {
-      if (base === apiBase && !thrown) {
-        thrown = true;
-        throw new Error('handler failure');
-      }
-    });
-    ensureOrchestrationEventStream(apiBase);
-    await settle();
-    expect(requestsTo(apiBase)).toHaveLength(1);
-    // ...and the dock stops claiming a live feed, loudly.
-    expect(getStreamConnectionState(apiBase).phase).toBe('interrupted');
-    expect(consoleError).toHaveBeenCalledWith(
-      expect.stringContaining('event stream ended unexpectedly'),
-      expect.any(Error),
+    settleSemanticDeliveryBuffer.mockImplementation(
+      (base: unknown, terminal?: boolean) => {
+        if (base === apiBase && terminal === false)
+          throw new Error('Could not settle the reader buffer');
+      },
     );
+    const release = ensureOrchestrationEventStream(apiBase);
+    try {
+      await settle();
+      expect(requestsTo(apiBase)).toHaveLength(1);
+      expect(getStreamConnectionState(apiBase).phase).toBe('interrupted');
+      expect(consoleError).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.any(Error),
+      );
 
-    ensureOrchestrationEventStream(apiBase);
-    await settle();
-    expect(requestsTo(apiBase)).toHaveLength(2);
+      await vi.waitFor(() => expect(requestsTo(apiBase)).toHaveLength(2), {
+        timeout: 3_500,
+      });
+      await settle();
+      expect(applyOrchestrationSnapshot).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ apiBase }),
+      );
+    } finally {
+      settleSemanticDeliveryBuffer.mockReset();
+      release();
+    }
   });
 
   test('a recovery signal inside the floor is deferred to its end, not dropped', async () => {

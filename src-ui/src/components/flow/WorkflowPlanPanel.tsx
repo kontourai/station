@@ -1,4 +1,3 @@
-import { SESSION_STATUS_WORDS } from '@kontourai/station-contracts/session-attention';
 import type { ReactNode } from 'react';
 import { Fragment, useEffect, useId, useMemo, useState } from 'react';
 import { copyToClipboard } from '../../lib/clipboard';
@@ -8,10 +7,12 @@ import {
   deriveLatestPlanArtifactFromMessages,
   type PlanArtifact,
 } from '../../utils/planArtifacts';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { LazyMarkdown } from '../chat/LazyMarkdown';
 import { LoadFullContent } from '../chat/LoadFullContent';
+import { StatusChip } from '../StatusChip';
 import { Empty } from '../state';
 import { Tabs, tabElementId, tabPanelElementId } from '../Tabs';
 
@@ -280,15 +281,11 @@ function downloadFile(filename: string, mimeType: string, contents: string) {
   URL.revokeObjectURL(anchor.href);
 }
 
-function StepStatusBadge({ status }: { status: WorkflowPlanStepStatus }) {
-  return (
-    <span
-      className={`workflow-plan-panel__step-badge workflow-plan-panel__step-badge--${status}`}
-    >
-      {stepStatusLabel(status)}
-    </span>
-  );
-}
+const STEP_TONES = {
+  completed: 'positive',
+  in_progress: 'active',
+  pending: 'neutral',
+} as const;
 
 type WorkflowPlanRuntimeState = {
   status?: string | null;
@@ -300,7 +297,7 @@ type WorkflowPlanRuntimeState = {
 
 type WorkflowPlanRuntimeStrip = {
   label: string;
-  tone: 'live' | 'attention' | 'complete';
+  tone: 'live' | 'attention' | 'idle';
   live: boolean;
 };
 
@@ -316,25 +313,29 @@ export function deriveWorkflowRuntimeStrip(
 ): WorkflowPlanRuntimeStrip | null {
   if ((runtimeState?.pendingApprovals || 0) > 0) {
     return {
-      label: `${SESSION_STATUS_WORDS.approval} (${runtimeState?.pendingApprovals})`,
+      label: `${WORK_STATUS_WORDS.needsYou} (${runtimeState?.pendingApprovals})`,
       tone: 'attention',
       live: true,
     };
   }
   if ((runtimeState?.pendingInputs ?? 0) > 0) {
     return {
-      label: `${SESSION_STATUS_WORDS.answer} (${runtimeState?.pendingInputs})`,
+      label: `${WORK_STATUS_WORDS.needsYou} (${runtimeState?.pendingInputs})`,
       tone: 'attention',
       live: true,
     };
   }
   if (runtimeState?.isProcessingStep) {
-    return { label: 'Running · tool', tone: 'live', live: true };
+    return {
+      label: `${WORK_STATUS_WORDS.working} · tool`,
+      tone: 'live',
+      live: true,
+    };
   }
   if (runtimeState?.status === 'awaiting-approval') {
     if (runtimeState.waitingOnUser === false) return null;
     return {
-      label: SESSION_STATUS_WORDS.waiting,
+      label: WORK_STATUS_WORDS.needsYou,
       tone: 'attention',
       live: true,
     };
@@ -343,13 +344,13 @@ export function deriveWorkflowRuntimeStrip(
     runtimeState?.status === 'running' ||
     runtimeState?.status === 'sending'
   ) {
-    return { label: 'Running', tone: 'live', live: true };
+    return { label: WORK_STATUS_WORDS.working, tone: 'live', live: true };
   }
   if (
     runtimeState?.status === 'completed' ||
     runtimeState?.status === 'exited'
   ) {
-    return { label: 'Done', tone: 'complete', live: false };
+    return { label: WORK_STATUS_WORDS.idle, tone: 'idle', live: false };
   }
   return null;
 }
@@ -587,7 +588,12 @@ function WorkflowPlanPanelView({
                       className={`workflow-plan-panel__step workflow-plan-panel__step--${step.status}`}
                     >
                       <div className="workflow-plan-panel__step-row">
-                        <StepStatusBadge status={step.status} />
+                        <StatusChip
+                          tone={STEP_TONES[step.status]}
+                          running={step.status === 'in_progress'}
+                        >
+                          {stepStatusLabel(step.status)}
+                        </StatusChip>
                         <span className="workflow-plan-panel__step-label">
                           {renderInlineMarkdown(step.label)}
                         </span>

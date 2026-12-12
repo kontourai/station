@@ -21,6 +21,7 @@ import type {
   ProviderSessionSourceAffinity,
 } from '@kontourai/station-contracts/provider';
 import {
+  ENGINE_APPROVAL_DECISIONS,
   ENGINE_SESSION_BINDING_DEAD_CODE,
   FIRST_TURN_INSTRUCTIONS_COMPOSED_METADATA_KEY,
   MODEL_SELECTION_RECEIPT_METADATA_KEY,
@@ -89,6 +90,7 @@ import {
 import { errorMessage } from '../../utils/error-message.js';
 import type { Logger } from '../../utils/logger.js';
 import { onNdjsonLines } from '../../utils/ndjson-lines.js';
+import type { BuiltinProviderAdapterMetadata } from '../adapter-shape.js';
 import {
   type ProviderAdapterModelCatalog,
   type ProviderAdapterShape,
@@ -858,6 +860,10 @@ function requireValidGroup(
   }
 }
 
+function isCodexAccountLimit(limitId: unknown): boolean {
+  return limitId === undefined || limitId === 'codex';
+}
+
 /** Projects only values explicitly supplied by Codex; it never fills a missing window. */
 /**
  * Projects the Codex app-server protocol only. The snake_case transcript
@@ -912,6 +918,9 @@ export function projectCodexQuotaUpdate(
     return [
       {
         id,
+        ...(isCodexAccountLimit(limits.limitId)
+          ? { scope: 'account' as const }
+          : {}),
         usedPercent: validUsedPercent,
         observedAt,
         ...(label ? { label } : {}),
@@ -1049,6 +1058,7 @@ export class CodexAdapter implements ProviderAdapterShape {
     resumeIdentity: 'require-match',
   };
   readonly metadata = {
+    approvalDecisions: ENGINE_APPROVAL_DECISIONS.codex,
     // #2880: Codex's `serverRequest/resolved` acknowledges the request closed.
     approvalAcknowledgement: CODEX_APPROVAL_ACKNOWLEDGEMENT,
     displayName: 'Codex',
@@ -1090,7 +1100,7 @@ export class CodexAdapter implements ProviderAdapterShape {
       overrideAtResume: true,
       overridePerTurn: true,
     },
-  } as const;
+  } as const satisfies BuiltinProviderAdapterMetadata;
 
   nativeSessionIdentity(
     resumeCursor: unknown,
@@ -1525,12 +1535,12 @@ export class CodexAdapter implements ProviderAdapterShape {
   }
 
   private mergeQuotaNotification(
-    record: CodexSessionRecord,
+    session: CodexSessionRecord,
     payload: unknown,
   ): void {
-    const connectionId = record.quotaConnectionId;
-    const accountScope = record.quotaAccountScope;
-    const cacheKey = record.quotaCacheKey;
+    const connectionId = session.quotaConnectionId;
+    const accountScope = session.quotaAccountScope;
+    const cacheKey = session.quotaCacheKey;
     if (!connectionId || !accountScope || !cacheKey) {
       this.options.logger?.warn?.('Codex quota notification dropped', {
         provider: 'codex',
@@ -1538,6 +1548,10 @@ export class CodexAdapter implements ProviderAdapterShape {
       });
       return;
     }
+
+    const envelope = record(payload);
+    const limits = record(envelope?.rateLimits) ?? envelope;
+    if (!isCodexAccountLimit(limits?.limitId)) return;
 
     const observedAt = this.now().toISOString();
     try {

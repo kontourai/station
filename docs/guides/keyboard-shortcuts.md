@@ -28,7 +28,7 @@ including narrow desktop windows.
 Press **⌘K** on macOS or **Ctrl+K** on Windows and Linux to open the command
 palette from anywhere in Station, including while you are typing in a field. It
 does not open while another dialog is open, and you can rebind it under
-**Settings → Keyboard shortcuts**. You can also choose **Search or jump to…**
+**Settings → Keyboard shortcuts**. You can also choose **Search or run a command**
 in the header, which shows the current shortcut. On a phone it is a search
 icon, so a touch device without a keyboard can open the palette too.
 

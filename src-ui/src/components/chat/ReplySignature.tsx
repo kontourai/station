@@ -5,52 +5,105 @@ import {
   useShowEstimatedCosts,
 } from '../../lib/cost-formatting';
 import { absoluteTime, formatDuration } from '../../utils/relativeTime';
+import {
+  CalendarGlyph,
+  ChartGlyph,
+  EngineGlyph,
+  MoneyGlyph,
+  TimeGlyph,
+} from '../icons/Glyph';
+import {
+  DEFAULT_REPLY_SIGNATURE,
+  useReplySignature,
+} from './reply-signature-fields';
 
 export function ReplySignature({
   model,
   envelope,
-  showTime,
+  customizable,
 }: {
   model: string | undefined;
   envelope: TurnProvenanceEnvelope | undefined;
-  showTime: boolean;
+  customizable: boolean;
 }) {
-  const showEstimates = useShowEstimatedCosts();
+  const replySignature = useReplySignature();
+  const showEstimatedCosts = useShowEstimatedCosts();
+  const fields = customizable
+    ? { ...DEFAULT_REPLY_SIGNATURE, ...replySignature }
+    : DEFAULT_REPLY_SIGNATURE;
   const usage =
-    envelope?.usage.state === 'observed' ? envelope.usage.value : undefined;
+    fields.tokens && envelope?.usage.state === 'observed'
+      ? envelope.usage.value
+      : undefined;
   const tokens =
     usage?.totalTokens ??
     (usage?.inputTokens !== undefined || usage?.outputTokens !== undefined
       ? (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0)
       : undefined);
   const metrics = envelope?.replyMetrics;
-  const cost = formatCostBuckets(
-    metrics?.reportedCost,
-    metrics?.estimatedCost,
-    showEstimates,
-    'signature',
-  );
+  const cost = fields.cost
+    ? formatCostBuckets(
+        metrics?.reportedCost,
+        metrics?.estimatedCost,
+        showEstimatedCosts,
+        'signature',
+      )
+    : undefined;
   const settledAt =
-    showTime && envelope ? Date.parse(envelope.observedAt) : NaN;
-  const duration = metrics?.durationMs;
+    fields.time && envelope ? Date.parse(envelope.observedAt) : NaN;
+  const duration = fields.duration ? metrics?.durationMs : undefined;
+  const time = absoluteTime(settledAt);
+  const modelName = fields.model ? model : undefined;
   if (
-    !model &&
-    tokens === undefined &&
+    !modelName &&
     !cost &&
     duration === undefined &&
-    !Number.isFinite(settledAt)
+    tokens === undefined &&
+    !time
   )
     return null;
+
   return (
     <fieldset className="message-action-bar__meta" aria-label="Reply signature">
-      {model && <span>{model}</span>}
-      {tokens !== undefined && (
-        <span>{formatMeasuredTokens(tokens)} tokens</span>
+      {modelName && (
+        <span>
+          <EngineGlyph />
+          <span className="sr-only">Model: </span>
+          <span>{modelName}</span>
+        </span>
       )}
-      {cost && <span>{cost}</span>}
-      {duration !== undefined && <span>{formatDuration(duration)}</span>}
-      {envelope && Number.isFinite(settledAt) && (
-        <time dateTime={envelope.observedAt}>{absoluteTime(settledAt)}</time>
+      {cost && (
+        <span
+          title={
+            cost.includes(' est.')
+              ? 'Estimated at API prices. Subscription billing may differ.'
+              : undefined
+          }
+        >
+          <MoneyGlyph />
+          <span className="sr-only">Cost: </span>
+          <span>{cost}</span>
+        </span>
+      )}
+      {duration !== undefined && (
+        <span>
+          <TimeGlyph />
+          <span className="sr-only">Duration: </span>
+          <span>{formatDuration(duration)}</span>
+        </span>
+      )}
+      {tokens !== undefined && (
+        <span>
+          <ChartGlyph />
+          {formatMeasuredTokens(tokens)} tokens
+        </span>
+      )}
+      {envelope && time && (
+        <time dateTime={envelope.observedAt}>
+          <CalendarGlyph />
+          <span className="sr-only">Settled at: </span>
+          <span>{time}</span>
+        </time>
       )}
     </fieldset>
   );

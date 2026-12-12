@@ -2623,7 +2623,7 @@ describe('Kept worktrees in Chat workspace', () => {
       await screen.findByRole('heading', { name: 'Kept worktrees 1' }),
     ).toBeTruthy();
     expect(screen.getByText('chat/release-plan')).toBeTruthy();
-    expect(screen.getByText('Running')).toBeTruthy();
+    expect(screen.getByText('Working')).toBeTruthy();
     expect(screen.getByText('Kept for submodules')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Plan the release' }));
     expect(navigationMocks.navigate).toHaveBeenCalledWith(expect.any(String), {

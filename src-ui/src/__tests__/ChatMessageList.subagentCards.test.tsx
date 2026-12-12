@@ -472,10 +472,7 @@ describe('subagent transcript cards', () => {
     _setApiBase('');
   });
 
-  // A settle carrying the cut-off fact, as an engine sub-agent producer would
-  // send it once one reports it (none does today; delegates reach the Agents
-  // list, not this card). The fold and the card read it at the spawning call.
-  // A child that finished whole keeps its check.
+  // The transcript renders the producer's terminal cut-off fact at the spawning call.
   test('a child whose settle says its reply was cut off reads Cut off with the warning mark, at the spawning call', async () => {
     windowEvents.current = [...spawningTurn(), settlesCutOff()];
     renderTranscript();

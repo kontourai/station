@@ -771,7 +771,7 @@ describe('approval posture probe table under server order (#2436)', () => {
       },
     );
 
-    test('an acceptForSession posted directly to the inbox card is a one-call accept', async () => {
+    test('the inbox rejects an action it did not offer', async () => {
       const h = await harness();
       await h.firstSend();
       // Inside the harness's own temporary root, which afterEach removes.
@@ -821,11 +821,8 @@ describe('approval posture probe table under server order (#2436)', () => {
           `/${card!.id}/action/acceptForSession`,
           { method: 'POST' },
         );
-        expect(response.status, await response.text()).toBe(200);
-        expect(h.adapter.answers.at(-1)).toEqual({
-          requestId: 'req-edit',
-          decision: 'accept',
-        });
+        expect(response.status, await response.text()).toBe(409);
+        expect(h.adapter.answers).toEqual([]);
         expect(h.decisions()).toEqual([]);
       } finally {
         unwire();
@@ -838,6 +835,20 @@ describe('approval posture probe table under server order (#2436)', () => {
         toolName: 'mcp__station-browser__browser_click',
         toolInput: { ref: 'e1' },
         stationBrowserServer: true,
+      };
+      const bashPrefixCall = {
+        toolName: 'Bash',
+        toolInput: { command: 'npm ls react' },
+        decisionReason: 'This command requires approval',
+        claudeAsk: { decisionReasonType: 'other' },
+        suggestions: [
+          {
+            type: 'addRules',
+            behavior: 'allow',
+            rules: [{ toolName: 'Bash', ruleContent: 'npm ls *' }],
+            destination: 'session',
+          },
+        ],
       };
       const post = (
         h: Harness,
@@ -909,10 +920,7 @@ describe('approval posture probe table under server order (#2436)', () => {
       test("the command-prefix scope 'rule' reaches the adapter", async () => {
         const h = await harness();
         await h.firstSend('ask');
-        const threadId = await h.openRequest('req-browser', {
-          toolName: 'Bash',
-          toolInput: { command: 'npm ls react' },
-        });
+        const threadId = await h.openRequest('req-browser', bashPrefixCall);
         const response = await post(h, threadId, {
           decision: 'acceptForSession',
           sessionGrantScope: 'rule',
@@ -927,10 +935,7 @@ describe('approval posture probe table under server order (#2436)', () => {
       test("a 'rule' answer to an engine that does not declare it is a one-call accept", async () => {
         const h = await harness();
         await h.firstSend('ask');
-        const threadId = await h.openRequest('req-browser', {
-          toolName: 'Bash',
-          toolInput: { command: 'npm ls react' },
-        });
+        const threadId = await h.openRequest('req-browser', bashPrefixCall);
         // Codex and ACP read any session answer as their per-tool grant,
         // which is wider than the prefix the person chose.
         Object.defineProperty(h.adapter, 'metadata', {
@@ -986,7 +991,7 @@ describe('approval posture probe table under server order (#2436)', () => {
         const refusal = await refused.text();
         expect(refused.status, refusal).toBe(409);
         expect(refusal).toContain(
-          'This request does not offer Allow everything for this session.',
+          'Open the request to review its current choices.',
         );
         expect(h.adapter.answers).toEqual([]);
 
@@ -997,7 +1002,7 @@ describe('approval posture probe table under server order (#2436)', () => {
         ]);
       });
 
-      test("an 'all' answer to an engine that does not declare it is the plain per-tool grant", async () => {
+      test("an engine without 'all' still accepts an offered per-tool grant", async () => {
         const h = await harness();
         await h.firstSend('ask');
         expect(h.adapter.metadata.sessionGrantScopes).not.toContain('all');
@@ -1009,8 +1014,12 @@ describe('approval posture probe table under server order (#2436)', () => {
           decision: 'acceptForSession',
           sessionGrantScope: 'all',
         });
-        expect(response.status, await response.text()).toBe(200);
-        // Narrower than what was asked, so still a session grant, unscoped.
+        expect(response.status, await response.text()).toBe(409);
+        expect(h.adapter.answers).toEqual([]);
+        const perTool = await post(h, threadId, {
+          decision: 'acceptForSession',
+        });
+        expect(perTool.status, await perTool.text()).toBe(200);
         expect(h.adapter.answers.at(-1)?.decision).toBe('acceptForSession');
         expect(h.adapter.answerContexts.at(-1)?.sessionGrantScope).toBe(
           undefined,
@@ -1055,7 +1064,7 @@ describe('approval posture probe table under server order (#2436)', () => {
         });
       });
 
-      test("an 'all' answer to an edit request on an engine without it is judged as the plain session answer", async () => {
+      test('an edit request requires its offered session choice to record Auto', async () => {
         const h = await harness();
         await h.firstSend('ask');
         const threadId = await h.openRequest('req-browser', {
@@ -1069,15 +1078,16 @@ describe('approval posture probe table under server order (#2436)', () => {
           decision: 'acceptForSession',
           sessionGrantScope: 'all',
         });
-        expect(response.status, await response.text()).toBe(200);
-        expect(h.adapter.answerContexts.at(-1)?.sessionGrantScope).toBe(
-          undefined,
-        );
-        // The edit-mode answer's own rule applies: it records Auto.
+        expect(response.status, await response.text()).toBe(409);
+        expect(h.adapter.answers).toEqual([]);
+        const editMode = await post(h, threadId, {
+          decision: 'acceptForSession',
+        });
+        expect(editMode.status, await editMode.text()).toBe(200);
         expect(h.decisions().at(-1)).toBe('auto');
       });
 
-      test('a scoped answer to an edit request records no Auto posture', async () => {
+      test('an unoffered rule on an edit request records no Auto posture', async () => {
         const h = await harness();
         await h.firstSend('ask');
         const threadId = await h.openRequest('req-browser', {
@@ -1091,14 +1101,12 @@ describe('approval posture probe table under server order (#2436)', () => {
           decision: 'acceptForSession',
           sessionGrantScope: 'rule',
         });
-        expect(response.status, await response.text()).toBe(200);
-        expect(h.adapter.answerContexts.at(-1)).toMatchObject({
-          sessionGrantScope: 'rule',
-        });
+        expect(response.status, await response.text()).toBe(409);
+        expect(h.adapter.answers).toEqual([]);
         expect(h.decisions()).toEqual(['ask']);
       });
 
-      test('a scope on any other decision is not forwarded', async () => {
+      test('a scope on a one-call answer is rejected', async () => {
         const h = await harness();
         await h.firstSend('ask');
         const threadId = await h.openRequest('req-browser', browserCall);
@@ -1106,10 +1114,8 @@ describe('approval posture probe table under server order (#2436)', () => {
           decision: 'accept',
           sessionGrantScope: 'server',
         });
-        expect(response.status, await response.text()).toBe(200);
-        expect(h.adapter.answerContexts.at(-1)?.sessionGrantScope).toBe(
-          undefined,
-        );
+        expect(response.status, await response.text()).toBe(409);
+        expect(h.adapter.answers).toEqual([]);
       });
     });
 

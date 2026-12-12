@@ -19,6 +19,7 @@ import type {
   SetupIncompleteAttentionItem,
 } from '@kontourai/station-sdk';
 import { evaluateFlowGate } from '@kontourai/station-sdk';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -198,6 +199,7 @@ function baseApproval(
     updatedAt: now,
     source: { notificationId: 'notif-1', notificationSource: 'approval-inbox' },
     actions: [{ id: 'accept', label: 'Allow once', variant: 'primary' }],
+    allowedDecisions: approvalDecisions(),
     ...overrides,
   };
 }

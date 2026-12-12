@@ -30,6 +30,7 @@ import {
   type MessagePart,
 } from './conversation-message.js';
 import {
+  CLAUDE_TRANSCRIPT_NAMESPACE,
   EXTENSION_TRANSCRIPT_MARKER_PART_TYPE,
   EXTENSION_TRANSCRIPT_MARKER_TEXT,
   extensionTranscriptMarker,
@@ -44,12 +45,8 @@ import {
   inputRequestUrlFromRequestEvent,
 } from './input-request.js';
 import {
-  toolRequestAllGrantFromPayload,
   toolRequestDisplayName,
   toolRequestFromPayload,
-  toolRequestRuleGrantFromPayload,
-  toolRequestServerGrantFromPayload,
-  toolRequestSessionGrantFromPayload,
 } from './tool-request-preview.js';
 
 import { assembleTurnProvenanceEnvelopes } from './turn-provenance-fold.js';
@@ -537,16 +534,8 @@ function createRuntimeMessageProjection(
     if (typeof toolName === 'string' && toolName.trim())
       target.approvalToolName = toolName;
     else delete target.approvalToolName;
-    target.approvalSessionGrant = toolRequestSessionGrantFromPayload(
-      ev.payload,
-    );
-    target.approvalServerGrant = toolRequestServerGrantFromPayload(ev.payload);
-    const ruleGrant = toolRequestRuleGrantFromPayload(ev.payload);
-    if (ruleGrant) target.approvalRuleGrant = ruleGrant;
-    else delete target.approvalRuleGrant;
-    if (toolRequestAllGrantFromPayload(ev.payload))
-      target.approvalAllGrant = true;
-    else delete target.approvalAllGrant;
+    if (ev.allowedDecisions) target.allowedDecisions = ev.allowedDecisions;
+    else delete target.allowedDecisions;
     // docs/design/event-content-spill.md: what a surface must load whole
     // before it offers Allow.
     if (!standingUnresolved) {
@@ -1052,7 +1041,18 @@ function createRuntimeMessageProjection(
   ) => {
     const marker = extensionTranscriptMarker(ev.namespace, ev.type);
     if (!marker) return;
-    holdOrPushMarker(ev, EXTENSION_TRANSCRIPT_MARKER_TEXT[marker]);
+    const label = EXTENSION_TRANSCRIPT_MARKER_TEXT[marker];
+    if (
+      ev.namespace === CLAUDE_TRANSCRIPT_NAMESPACE &&
+      ev.payload !== null &&
+      typeof ev.payload === 'object' &&
+      'beforeProviderContent' in ev.payload &&
+      ev.payload.beforeProviderContent === true
+    ) {
+      if (!standingUnresolved) pushTranscriptMarker(ev, label, false);
+    } else {
+      holdOrPushMarker(ev, label);
+    }
   };
   const holdOrPushMarker = (
     ev: { eventId?: string; createdAt?: string },
@@ -1176,12 +1176,25 @@ function createRuntimeMessageProjection(
           break;
         }
         if (turnOpen) emitAssistantTurn();
+        const noticeType = ev.metadata?.claudeTaskNotice;
+        const notice =
+          typeof noticeType === 'string' &&
+          ev.eventId?.startsWith('attached:claude:')
+            ? extensionTranscriptMarker(CLAUDE_TRANSCRIPT_NAMESPACE, noticeType)
+            : undefined;
+        if (notice && !standingUnresolved)
+          pushTranscriptMarker(
+            ev,
+            EXTENSION_TRANSCRIPT_MARKER_TEXT[notice],
+            false,
+          );
         turnOpen = true;
         turnIdentity = ev.turnId;
         turnSessionId = ev.threadId;
-        providerSender = isProviderTriggeredTurn(ev)
-          ? { kind: 'provider', sessionId: ev.threadId, engine: ev.provider }
-          : undefined;
+        providerSender =
+          notice || isProviderTriggeredTurn(ev)
+            ? { kind: 'provider', sessionId: ev.threadId, engine: ev.provider }
+            : undefined;
         turnAnchorEventId = ev.eventId;
         turnSeenInPart =
           options.partialTurnStartEventIds?.has(ev.eventId) ?? false;
@@ -1205,7 +1218,7 @@ function createRuntimeMessageProjection(
         // model without its own reportedModel invalidates any carried-over
         // sessionReportedModel — it belongs to the prior model generation.
         noteModelGeneration(turnModel, turnReportedModel);
-        if (standingUnresolved) break;
+        if (standingUnresolved || notice) break;
         const userParts: MessagePart[] = [];
         const turnInput = agentMessageInput({
           ...ev,
@@ -1620,6 +1633,7 @@ function createRuntimeMessageProjection(
             toolName: ev.toolName,
             ...(ev.toolKind !== undefined ? { toolKind: ev.toolKind } : {}),
             purpose: ev.purpose,
+            ...(ev.stationDelivery ? { args: ev.stationDelivery } : {}),
             state: derivedState,
             output: ev.output,
             ...(ev.spilledContent ? { contentThreadId: ev.threadId } : {}),

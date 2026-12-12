@@ -65,15 +65,25 @@ export function agentFixRoute(
  * `unavailableReason` verbatim — the sentence a person can act on — rather
  * than a category this file invented.
  */
-function agentReadinessState(agent: ReadinessAgent): {
+export function agentReadinessState(
+  agent: ReadinessAgent,
+  surface: 'detail' | 'list' = 'detail',
+): {
   label: string;
   tone: 'positive' | 'caution' | 'neutral';
+  reason?: string;
 } {
   const runnability = agentRunnability(agent);
   if (runnability.runnable) return { label: 'Ready', tone: 'positive' };
   // `enable` is a server-produced authorization that this engine alias has
   // no authored Agent yet and can be materialized. It is not inferred from
   // `engineDefault`, so a disconnected alias keeps the server's concrete need.
+  if (surface === 'list')
+    return {
+      label: "Can't start",
+      tone: 'caution',
+      reason: runnability.reason,
+    };
   if (agent.enable) return { label: 'Not set up', tone: 'neutral' };
   return { label: `Needs: ${runnability.reason}`, tone: 'caution' };
 }

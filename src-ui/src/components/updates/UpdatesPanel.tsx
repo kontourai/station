@@ -14,12 +14,12 @@ import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
 import { copyToClipboard } from '../../lib/clipboard';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { releaseVersionLabel } from '../../lib/releaseVersionLabel';
+import { serverIdentityMatchesView } from '../../lib/serverUpdateStatus';
 import {
   type PlatformProfile,
   usePlatformProfile,
 } from '../../platform/PlatformProfileContext';
 import { ConnectedServerUpdates } from '../../views/settings/ConnectedServerUpdates';
-import { serverIdentityMatchesView } from '../../views/settings/coreUpdatePresentation';
 import { settingsDeepLinkUrl } from '../../views/settings/settings-deep-link';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';

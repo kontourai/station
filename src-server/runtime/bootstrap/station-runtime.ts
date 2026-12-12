@@ -1,5 +1,4 @@
 import type { DeploymentAuthenticationConfiguration } from '@kontourai/station-contracts/deployment-authentication';
-import { isProjectKnowledgeRoot } from '@kontourai/station-contracts/knowledge-store';
 import { sessionLifecycleOutcome } from '@kontourai/station-contracts/session-lifecycle';
 import { analyticsHomeExportActivation } from '../../analytics/analytics-activation.js';
 import { ReviewedTariffConfigurationService } from '../../analytics/reviewed-tariff-config.js';
@@ -82,7 +81,7 @@ import { ProjectManifestStore } from '../../services/projects/project-manifest-s
 import { createProjectMembershipRuntime } from '../../services/projects/project-membership-runtime.js';
 import { createProjectNativeToolLoader } from '../../services/projects/project-native-tools.js';
 import { hasProjectS3Sources } from '../../services/projects/project-s3-sources.js';
-import { projectMcpServers } from '../../services/projects/project-tools.js';
+import { resolveProjectMcpServers } from '../../services/projects/project-tools.js';
 import { NativeRelayEnrollmentJournal } from '../../services/relay/native-relay-enrollment-journal.js';
 import { ConnectionSigningKeyStore } from '../../services/ssh/connection-signing-key-store.js';
 import {
@@ -359,6 +358,7 @@ import {
   composeProjectWorkingRuntime,
   type ProjectWorkingRuntime,
 } from '../project-working-configuration-runtime.js';
+import { externalMcpWildcardRequiresConsent } from '../tools/tool-approval.js';
 import { isAutoApprovedExternalTool } from '../tools/tool-executor.js';
 import { composeLocalMedia } from './local-media-runtime.js';
 
@@ -1416,6 +1416,7 @@ export class StationRuntime {
     {};
   private voiceService!: VoiceSessionService;
   private voiceWsAttached = false;
+  private runtimeVoiceAgentProvisioned = false;
   private acpBridge: ACPManager;
   private feedbackService: FeedbackService;
   private environmentSecurityService: EnvironmentSecurityService;
@@ -1799,8 +1800,24 @@ export class StationRuntime {
     generation: PreToolPolicyGeneration,
   ): StagedPreToolPolicyEvaluator {
     const spec = generation.spec;
+    const requiresSourceConsent = (toolName: string) =>
+      externalMcpWildcardRequiresConsent(
+        toolName,
+        input.agent,
+        toolNameProvenance,
+        spec.tools?.unattendedAutoApprove,
+      );
     return createStagedPreToolPolicyEvaluator({
-      spec,
+      spec: {
+        ...spec,
+        tools: input.agent?.askBeforeUse
+          ? {
+              mcpServers: [],
+              ...spec.tools,
+              askBeforeUse: input.agent.askBeforeUse,
+            }
+          : spec.tools,
+      },
       pullRequestWatchPolicy: this.pullRequestWatchPolicy,
       autopilotActive: (invocation: import('../types.js').InvocationContext) =>
         this.orchestrationService?.isAutopilotActiveFor(
@@ -1810,15 +1827,24 @@ export class StationRuntime {
         const policy = new ToolLibraryService(
           this.configLoader.getProjectHomeDir(),
         );
+        const projectSlug = input.metadata?.projectSlug;
+        const project =
+          typeof projectSlug === 'string'
+            ? this.projectService.getProject(projectSlug)
+            : spec.project
+              ? this.projectService.getProject(spec.project)
+              : undefined;
         policy.assertAgent(
           input.agent!.slug,
           spec,
-          typeof input.metadata?.projectSlug === 'string'
-            ? this.projectService.getProject(input.metadata.projectSlug).id
-            : spec.project
-              ? this.projectService.getProject(spec.project).id
-              : undefined,
-          input.agent?.toolServers?.map((server) => server.id) ?? [],
+          project?.id,
+          input.agent?.toolServers
+            ?.filter(
+              (server) =>
+                server.id !== 'station-control' || !server.coordinatorDerived,
+            )
+            .map((server) => server.id) ?? [],
+          project?.name,
         );
       },
       agentPolicyService: getAgentPolicyService(this.logger),
@@ -1841,7 +1867,12 @@ export class StationRuntime {
       },
       resolveUnattendedGrant: this.resolveUnattendedGrant,
       toolNameMapping: this.toolNameMapping,
+      toolApprovalRules: (tool) =>
+        requiresSourceConsent(tool.toolName)
+          ? { mcpServers: [], askBeforeUse: [tool.toolName] }
+          : undefined,
       isGranted: (tool) =>
+        !requiresSourceConsent(tool.toolName) &&
         isAutoApprovedExternalTool(
           tool.toolName,
           input.agent?.autoApprove,
@@ -4484,6 +4515,7 @@ export class StationRuntime {
           provenanceGeneration!,
           this.secretBindingAdministration,
           this.mcpCustody,
+          true,
         )),
         // The built-in default bypasses persisted-agent framework loading.
         // Add only the private native tool here, never through MCP/public
@@ -4570,8 +4602,10 @@ export class StationRuntime {
     await bootstrapRuntimeVoiceAgent({
       agentSpecs: this.agentSpecs.values(),
       configLoader: this.configLoader,
-      createVoltAgentInstance: async (slug) =>
-        this.createVoltAgentInstance(slug),
+      createVoltAgentInstance: async (slug) => {
+        this.runtimeVoiceAgentProvisioned = true;
+        return this.createVoltAgentInstance(slug);
+      },
       agentTools: this.agentTools,
       logger: this.logger,
     });
@@ -5042,15 +5076,14 @@ export class StationRuntime {
             const policy = new ToolLibraryService(
               this.configLoader.getProjectHomeDir(),
             );
-            policy.assertAgent(
-              slug,
-              spec,
-              typeof input.metadata?.projectSlug === 'string'
-                ? this.projectService.getProject(input.metadata.projectSlug).id
+            const projectSlug = input.metadata?.projectSlug;
+            const project =
+              typeof projectSlug === 'string'
+                ? this.projectService.getProject(projectSlug)
                 : spec.project
-                  ? this.projectService.getProject(spec.project).id
-                  : undefined,
-            );
+                  ? this.projectService.getProject(spec.project)
+                  : undefined;
+            policy.assertAgent(slug, spec, project?.id, [], project?.name);
           },
           // #2377 slice D: Station's own engine derives its station-control
           // caller from the same records as in-process Claude.
@@ -5073,14 +5106,10 @@ export class StationRuntime {
             const slug = input.metadata?.projectSlug;
             if (typeof slug !== 'string' || !slug) return [];
             const project = this.projectService.getProject(slug);
-            const roots = await this.knowledgeStoreProvider.listRoots();
-            return projectMcpServers(
+            return resolveProjectMcpServers(
               project,
-              roots.some((root) => isProjectKnowledgeRoot(root, project.id)) ||
-                hasProjectS3Sources(
-                  this.configLoader.getProjectHomeDir(),
-                  project.id,
-                ),
+              this.knowledgeStoreProvider,
+              this.configLoader.getProjectHomeDir(),
             );
           },
           skillService: this.skillService,
@@ -6262,7 +6291,7 @@ export class StationRuntime {
       validateProjectTools: (slug, spec, project, servers) =>
         new ToolLibraryService(
           this.configLoader.getProjectHomeDir(),
-        ).assertAgent(slug, spec, project.id, servers),
+        ).assertAgent(slug, spec, project.id, servers, project.name),
       agentSpecs: this.agentSpecs,
       getProject: (slug) => this.projectService.getProject(slug),
       listRoots: () => this.knowledgeStoreProvider.listRoots(),
@@ -6428,6 +6457,8 @@ export class StationRuntime {
           invocation.sessionId ?? invocation.conversationId ?? '',
         ) === true,
       agentSlug,
+      runtimeOwnedStation:
+        agentSlug === 'station-voice' && this.runtimeVoiceAgentProvisioned,
       validateProjectTools: (
         slug: string,
         spec: AgentSpec,
@@ -6451,7 +6482,7 @@ export class StationRuntime {
         const policy = new ToolLibraryService(
           this.configLoader.getProjectHomeDir(),
         );
-        policy.assertAgent(slug, spec, project?.id, additions);
+        policy.assertAgent(slug, spec, project?.id, additions, project?.name);
       },
       appConfig,
       configLoader: composition

@@ -10,13 +10,10 @@ import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engi
  *
  * Mirrors `resolveEngineCapabilityMatrix` (`engine-capability-matrix.ts`,
  * already the shared classifier for the editor's tab/profile derivation;
- * archive#1003 Phase B — replaces the retired
- * `resolveAgentTypeFromRuntimeConnection`) rather than re-deriving the
- * managed-runtime-id/engine rules here. Classifying from `agentConnectionId`
- * alone (no live connection lookup) is sufficient: the resolver's own
- * fallback treats ANY unbound-but-present `agentConnectionId` as a non-
- * station engine, which is exactly "external" for this purpose — callers
- * don't need to know WHICH external engine, only that it isn't Station's own.
+ * archive#1003 Phase B). The Agents editor can persist the built-in
+ * `station` connection explicitly. All other saved ids can use the
+ * matrix's conservative fallback because this check needs no external
+ * engine capabilities.
  *
  * Shared (archive#977) between cold boot (`runtime-agent-registry.ts`) and
  * the reload lifecycle (`runtime-agent-lifecycle.ts`) so both skip building
@@ -27,9 +24,10 @@ import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engi
 export function isExternalEngineBoundAgent(metadata: {
   execution?: { agentConnectionId?: string };
 }): boolean {
+  const connectionId = metadata.execution?.agentConnectionId;
   return (
-    resolveEngineCapabilityMatrix(metadata.execution?.agentConnectionId)
-      .engineId !== 'station'
+    connectionId !== 'station' &&
+    resolveEngineCapabilityMatrix(connectionId).engineId !== 'station'
   );
 }
 

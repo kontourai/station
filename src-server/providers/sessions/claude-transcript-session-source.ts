@@ -9,7 +9,10 @@ import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { ProviderSessionSourceAffinity } from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { PROVIDER_TURN_TRIGGER } from '@kontourai/station-contracts/runtime-events';
-import { CLAUDE_TRANSCRIPT_NAMESPACE } from '@kontourai/station-shared/extension-transcript-markers';
+import {
+  CLAUDE_TRANSCRIPT_NAMESPACE,
+  claudeTaskNotification,
+} from '@kontourai/station-shared/extension-transcript-markers';
 import { isRecord } from '../../utils/is-record.js';
 import { createLogger } from '../../utils/logger.js';
 import {
@@ -591,6 +594,9 @@ export class ClaudeTranscriptSessionSource implements AttachedSessionSource {
         ...(sourceState?.activeTurnTrigger === PROVIDER_TURN_TRIGGER
           ? { trigger: PROVIDER_TURN_TRIGGER }
           : {}),
+        ...(sourceState?.awaitingProviderContent === true
+          ? { awaitingProviderContent: true }
+          : {}),
       };
     }
     let usage =
@@ -860,6 +866,18 @@ export class ClaudeTranscriptSessionSource implements AttachedSessionSource {
         retainRecordTurn(recordTurns, recordId, recordTurn, mapped.nextTurn);
       }
       activeTurn = mapped.nextTurn;
+      if (
+        activeTurn?.awaitingProviderContent &&
+        (mapped.usage ||
+          mapped.events.some(
+            (event) =>
+              event.turnId === activeTurn?.turnId &&
+              event.method !== 'turn.started' &&
+              event.method !== 'extension.notification',
+          ))
+      ) {
+        delete activeTurn.awaitingProviderContent;
+      }
       usage =
         mapped.completesTurn?.turnId === nextUsage?.turnId
           ? undefined
@@ -916,7 +934,8 @@ export class ClaudeTranscriptSessionSource implements AttachedSessionSource {
       const message = isRecord(raw.message) ? raw.message : undefined;
       const recordId = text(raw.uuid) ?? `offset-${start + lineStart}`;
       const notification =
-        raw.type === 'user' && claudeTaskNotification(raw, message?.content);
+        raw.type === 'user' &&
+        claudeTaskNotification(message?.content, raw.promptSource, raw.origin);
       const startsTurn =
         raw.type === 'user' &&
         (notification || claudeUserPrompt(raw, message) !== undefined);
@@ -1107,38 +1126,6 @@ interface CachedLeadingIdentity {
   identity: LeadingIdentity;
 }
 
-function claudeTaskNotification(
-  record: Record<string, unknown>,
-  content: unknown,
-) {
-  if (record.promptSource === 'typed' || record.promptSource === 'sdk')
-    return undefined;
-  const origin = isRecord(record.origin) ? text(record.origin.kind) : undefined;
-  // Older transcripts only identify the notice by its standalone wrapper.
-  const isNotice =
-    origin === undefined
-      ? typeof content === 'string' &&
-        content.trimStart().startsWith('<task-notification>') &&
-        content.trimEnd().endsWith('</task-notification>')
-      : origin === 'task-notification';
-  if (!isNotice) return undefined;
-  const status =
-    typeof content === 'string'
-      ? /^<status>([^<\r\n]*)<\/status>\r?$/m.exec(content)?.[1]
-      : undefined;
-  switch (status) {
-    case 'completed':
-      return 'background-task-finished';
-    case 'failed':
-      return 'background-task-failed';
-    case 'killed':
-    case 'stopped':
-      return 'background-task-stopped';
-    default:
-      return 'background-task-update';
-  }
-}
-
 function claudeUserPrompt(
   record: Record<string, unknown>,
   message: Record<string, unknown> | undefined,
@@ -1179,6 +1166,7 @@ function claudeUserPrompt(
 interface ClaudeRecordTurn {
   turnId: string;
   trigger?: typeof PROVIDER_TURN_TRIGGER;
+  awaitingProviderContent?: true;
 }
 
 type StoredClaudeRecordTurn = string | [string, typeof PROVIDER_TURN_TRIGGER];
@@ -1214,37 +1202,42 @@ function mapClaudeRecord(
 
   if (type === 'user') {
     const content = message?.content;
-    const notification = claudeTaskNotification(raw, content);
+    const notification = claudeTaskNotification(
+      content,
+      raw.promptSource,
+      raw.origin,
+    );
     if (notification) {
-      const turn: ClaudeRecordTurn = {
-        turnId: recordId,
-        trigger: PROVIDER_TURN_TRIGGER,
+      const notice: CanonicalRuntimeEvent = {
+        ...base,
+        turnId: activeTurn?.turnId,
+        eventId: eventId(session.sessionId, recordId, 0, 'task-notification'),
+        method: 'extension.notification',
+        namespace: CLAUDE_TRANSCRIPT_NAMESPACE,
+        type: notification,
+        payload: activeTurn?.awaitingProviderContent
+          ? { beforeProviderContent: true }
+          : {},
       };
+      if (activeTurn?.awaitingProviderContent) {
+        return { events: [notice], nextTurn: activeTurn };
+      }
       return {
         events: [
+          notice,
           {
             ...base,
-            turnId: activeTurn?.turnId,
-            eventId: eventId(
-              session.sessionId,
-              recordId,
-              0,
-              'task-notification',
-            ),
-            method: 'extension.notification',
-            namespace: CLAUDE_TRANSCRIPT_NAMESPACE,
-            type: notification,
-            payload: {},
-          },
-          {
-            ...base,
-            turnId: turn.turnId,
+            turnId: recordId,
             eventId: eventId(session.sessionId, recordId, 0, 'provider-turn'),
             method: 'turn.started',
-            metadata: { trigger: turn.trigger },
+            metadata: { trigger: PROVIDER_TURN_TRIGGER },
           },
         ],
-        nextTurn: turn,
+        nextTurn: {
+          turnId: recordId,
+          trigger: PROVIDER_TURN_TRIGGER,
+          awaitingProviderContent: true,
+        },
         startsTurn: { createdAt, recordId, threadId: session.threadId },
       };
     }
@@ -1258,6 +1251,11 @@ function mapClaudeRecord(
         maxBytes: MAX_PROMPT_BYTES,
         source: PROMPT_SOURCE,
       });
+      // Preserve provenance for prompt text that legacy replay could mistake
+      // for a notice once the transcript fields are gone.
+      const metadata = claudeTaskNotification(prompt, undefined, undefined)
+        ? { ...bounded.metadata, claudeTranscriptPrompt: true }
+        : bounded.metadata;
       return {
         events: [
           {
@@ -1266,7 +1264,7 @@ function mapClaudeRecord(
             eventId: eventId(session.sessionId, recordId, 0, 'user'),
             method: 'turn.started',
             prompt: bounded.value,
-            ...(bounded.metadata ? { metadata: bounded.metadata } : {}),
+            ...(metadata ? { metadata } : {}),
           },
         ],
         nextTurn: { turnId },
@@ -1359,6 +1357,9 @@ function encodeRecordTurns(
     version: 1,
     recordTurns: [...recordTurns],
     ...(activeTurn?.trigger ? { activeTurnTrigger: activeTurn.trigger } : {}),
+    ...(activeTurn?.awaitingProviderContent
+      ? { awaitingProviderContent: true }
+      : {}),
   };
 }
 
@@ -1371,6 +1372,9 @@ function decodeRecordTurns(
     raw.version !== 1 ||
     (raw.activeTurnTrigger !== undefined &&
       raw.activeTurnTrigger !== PROVIDER_TURN_TRIGGER) ||
+    (raw.awaitingProviderContent !== undefined &&
+      (raw.awaitingProviderContent !== true ||
+        raw.activeTurnTrigger !== PROVIDER_TURN_TRIGGER)) ||
     (raw.skipPartialLine !== undefined &&
       typeof raw.skipPartialLine !== 'boolean') ||
     !Array.isArray(raw.recordTurns) ||

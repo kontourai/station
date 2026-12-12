@@ -2,14 +2,19 @@ import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { HIDDEN_ARGUMENT } from '@kontourai/station-contracts/tool-server-arguments';
 import { McpServer } from '@modelcontextprotocol/server';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { asStationControlCaller } from '../../__test-utils__/station-control-caller-fixture.js';
+import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
+import { ConfigLoader } from '../../domain/config-loader.js';
+import { createToolRoutes } from '../../routes/agents/tools.js';
 import {
   registerPluginValidateRoutes,
   validatePluginSource,
 } from '../../routes/plugins/plugin-validate-routes.js';
+import { MCPService } from '../../services/plugins/mcp-service.js';
 
 /**
  * archive#167 Wave 3: characterization tests for `station-control-platform-tools.ts`'s
@@ -26,6 +31,7 @@ import {
 process.env.STATION_API_BASE = 'http://control-platform-test.local';
 delete process.env.STATION_PORT;
 
+const makeTempDir = trackTempDirs();
 const API_BASE = 'http://control-platform-test.local';
 
 function jsonResponse(data: unknown, status = 200): Response {
@@ -265,6 +271,55 @@ describe('station-control platform tools (characterization)', () => {
     expect(fetchMock.mock.calls[0][0]).toBe(
       `${API_BASE}/integrations/station-control`,
     );
+  });
+
+  test('Station Control get and list project an older argument through the real route', async () => {
+    const home = makeTempDir('control-tool-args-');
+    const id = 'fixture-reports';
+    const sentinel = 'fx-0paque-Control-Value-123';
+    const dir = join(home, 'integrations', id);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, 'integration.json'),
+      JSON.stringify({
+        id,
+        kind: 'mcp',
+        command: 'fixture-program',
+        args: ['before', 'Cookie: ' + sentinel, 'after'],
+      }),
+    );
+    const loader = new ConfigLoader({ projectHomeDir: home });
+    const service = new MCPService(
+      loader,
+      new Map(),
+      new Map(),
+      new Map(),
+      new Map(),
+      new Map(),
+      { warn: vi.fn() },
+    );
+    const host = new Hono();
+    host.route('/integrations', createToolRoutes(service, vi.fn()));
+    fetchMock.mockImplementation(async (input, init) =>
+      host.request(new URL(String(input)).pathname, init),
+    );
+    const tools = await registerTools();
+    const projection = {
+      id,
+      command: 'fixture-program',
+      args: ['before', HIDDEN_ARGUMENT, 'after'],
+      hiddenArgumentIndexes: [1],
+    };
+    const detail = await tools.get_integration({ id });
+    const list = await tools.list_integrations();
+    for (const result of [detail, list]) {
+      const text = result.content[0].text;
+      expect(text).not.toContain(sentinel);
+      const { data } = JSON.parse(text);
+      expect(
+        Array.isArray(data) ? data.find((item) => item.id === id) : data,
+      ).toMatchObject(projection);
+    }
   });
 
   test('get_integration forwards the not-found envelope', async () => {

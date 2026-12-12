@@ -157,7 +157,7 @@ function mountLibrary() {
           <KeyboardShortcutsProvider>
             <ToastProvider>
               <ActiveChatsProvider>
-                <SkillsView basePath="/guidance" />
+                <SkillsView basePath="/skills" />
               </ActiveChatsProvider>
             </ToastProvider>
           </KeyboardShortcutsProvider>
@@ -176,7 +176,7 @@ beforeEach(() => {
   _setApiBase(API_BASE);
   navigationStore.setActiveChat(null);
   navigationStore.setDockState(false);
-  navigationStore.navigate('/guidance/release-check', { tab: 'skills' });
+  navigationStore.navigate('/skills/release-check', { tab: 'skills' });
 });
 
 afterEach(() => {
@@ -193,7 +193,7 @@ afterEach(() => {
 async function startSkill() {
   mountLibrary();
   const useSkill = await screen.findByRole('button', {
-    name: 'Use in a new chat',
+    name: 'Use',
   });
   await waitFor(() =>
     expect((useSkill as HTMLButtonElement).disabled).toBe(false),
@@ -258,7 +258,7 @@ test('an empty agent catalog cannot create a chat, dispatch, or record a skill u
   availableAgents = [];
   mountLibrary();
   const useSkill = await screen.findByRole('button', {
-    name: 'Use in a new chat',
+    name: 'Use',
   });
   await waitFor(() =>
     expect((useSkill as HTMLButtonElement).disabled).toBe(false),
@@ -278,8 +278,14 @@ test('an empty agent catalog cannot create a chat, dispatch, or record a skill u
 test('Skills offers Import from Codex only when the host has Codex prompts, and opens the import from it', async () => {
   codexPromptsAvailable = true;
   mountLibrary();
+  await waitFor(() =>
+    expect(queryClient.getQueryData(['setup-imports', 'sources'])).toEqual([
+      { id: 'codex-prompts', available: true },
+    ]),
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'New skill' }));
   fireEvent.click(
-    await screen.findByRole('button', { name: 'Import from Codex…' }),
+    await screen.findByRole('menuitem', { name: 'Import from Codex…' }),
   );
   expect(
     await screen.findByRole('heading', {
@@ -295,8 +301,9 @@ test('Skills hides Import from Codex when the host has no Codex prompts folder',
   await waitFor(() =>
     expect(requests('/api/setup-imports/sources')).toHaveLength(1),
   );
-  await screen.findByRole('button', { name: 'Import .md' });
+  fireEvent.click(await screen.findByRole('button', { name: 'New skill' }));
+  await screen.findByRole('menuitem', { name: 'Import a .md file' });
   expect(
-    screen.queryByRole('button', { name: 'Import from Codex…' }),
+    screen.queryByRole('menuitem', { name: 'Import from Codex…' }),
   ).toBeNull();
 });

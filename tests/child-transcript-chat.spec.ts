@@ -490,19 +490,24 @@ test('tool success has readable contrast in active, parent and child chat cards'
   );
   /**
    * The parent's one call is a card in the transcript ("Read guide.md"); the
-   * child's several calls fold into one summary line ("Read 1 file, ran 1
-   * search, …") that expands their cards inside the transcript.
+   * child's several calls fold into one summary line that discloses their
+   * details inline.
    */
   const successContrast = async ({ batched = false } = {}) => {
     const transcript = page.getByRole('log', {
       name: 'Conversation transcript',
     });
     let cards = transcript;
-    const summary = transcript.locator('.tool-call-batch__summary').first();
+    const batch = transcript.getByRole('button', {
+      name: 'Read 1 file, ran 1 search, used 1 tool',
+      exact: true,
+    });
     if (batched) {
-      await expect(summary).toBeVisible();
-      await summary.click();
-      cards = transcript.locator('.tool-call-batch__details:visible');
+      await batch.click();
+      await expect(batch).toHaveAttribute('aria-expanded', 'true');
+      const controls = await batch.getAttribute('aria-controls');
+      expect(controls).toBeTruthy();
+      cards = transcript.locator(`[id="${controls}"]`);
     }
     const call = cards.locator('.tool-call').first();
     // A cold first load mounts the transcript's chunks before the card.
@@ -514,7 +519,8 @@ test('tool success has readable contrast in active, parent and child chat cards'
     await expect(footer).toContainText('Success');
     const ratio = await contrastRatio(footer);
     if (batched) {
-      await summary.click();
+      await batch.click();
+      await expect(batch).toHaveAttribute('aria-expanded', 'false');
       await expect(cards).toBeHidden();
     }
     return ratio;

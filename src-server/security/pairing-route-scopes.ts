@@ -4311,6 +4311,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // authority. No station-control tool names either leaf.
     { method: 'GET', path: '/api/tasks/:taskId/resume' },
     { method: 'POST', path: '/api/tasks/:taskId/resume' },
+    // The operator reads retained results from the Task's own lead.
+    { method: 'GET', path: '/api/tasks/:taskId/remote-delegations' },
     // #5064 a person reopens a Task the Project Overview auto-resolved. It
     // writes one timestamp (`overviewReopenedAt`) on that Task's own record:
     // no status transition, no dispatch, no external or provider effect, and
@@ -4530,6 +4532,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/tool-library/catalog' },
     { method: 'GET', path: '/api/tool-library/requests' },
     { method: 'POST', path: '/api/tool-library/add' },
+    { method: 'POST', path: '/api/tool-library/attachments' },
     { method: 'POST', path: '/api/tool-library/sources/:id/discover' },
     { method: 'POST', path: '/api/tool-library/requests' },
     { method: 'POST', path: '/api/tool-library/requests/:id/:action' },
@@ -4842,6 +4845,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // Detail and GET-shaped MCP-UI decisions are explicit rules above.
     { method: 'GET', path: '/integrations' },
     { method: 'POST', path: '/integrations' },
+    { method: 'POST', path: '/integrations/reviewed' },
+    { method: 'POST', path: '/integrations/:id/environment' },
     { method: 'DELETE', path: '/integrations/:id' },
     { method: 'PUT', path: '/integrations/:id' },
     // These lifecycle leaves mutate only this Station's integration definition
@@ -5249,6 +5254,10 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     {
       method: 'GET',
       path: '/api/orchestration/sessions/:threadId/checkpoints',
+    },
+    {
+      method: 'POST',
+      path: '/api/orchestration/sessions/:threadId/checkpoints/:turnId/comments',
     },
     {
       method: 'POST',
@@ -5777,6 +5786,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/registry/integrations' },
     { method: 'DELETE', path: '/api/registry/integrations/:id' },
     { method: 'POST', path: '/api/registry/integrations/install' },
+    { method: 'GET', path: '/api/registry/integrations/review' },
+    { method: 'POST', path: '/api/registry/integrations/install-reviewed' },
     { method: 'GET', path: '/api/registry/integrations/installed' },
     { method: 'POST', path: '/api/registry/integrations/sync' },
     { method: 'GET', path: '/api/registry/layouts' },

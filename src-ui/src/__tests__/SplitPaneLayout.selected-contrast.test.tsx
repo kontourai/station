@@ -17,7 +17,7 @@
  * `color-contrast` rule over the selected rows only.
  *
  * Row content, and why each is here:
- * - Agents: the real `buildAgentsViewItems` rows (agent icon, engine chip +
+ * - Agents: agent rows (agent icon, engine chip +
  *   readiness pill badges, tone-coloured).
  * - Activity: a row in the shape `SessionsView` renders today — the agent
  *   icon, `.activity-row-meta` with the real `StatusGlyph`, its state word, a
@@ -95,7 +95,6 @@ import { AgentIcon } from '../components/icons/AgentIcon';
 import { SplitPaneLayout } from '../components/SplitPaneLayout';
 import { StatusGlyph } from '../components/status/StatusGlyph';
 import type { AgentData } from '../contexts/AgentsContext';
-import { buildAgentsViewItems } from '../views/agent-editor/agentsViewHelpers';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '../../../');
@@ -193,11 +192,12 @@ async function railMarkup(
 }
 
 async function fixtureRails(): Promise<string[]> {
-  const agentItems = buildAgentsViewItems(
-    AGENTS,
-    { onChat: () => {}, onFix: () => {} },
-    { readinessKnown: true },
-  );
+  const agentItems = AGENTS.map((agent) => ({
+    id: agent.slug,
+    name: agent.name,
+    subtitle: agent.engineDisplayName ?? 'Station',
+    icon: <AgentIcon agent={agent} size="small" />,
+  }));
   const sessionRow = (
     id: string,
     state: 'Running' | 'Failed' | 'Completed' | 'Needs attention',

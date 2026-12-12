@@ -1,0 +1,9 @@
+{
+  "revision": "f8c7a639e9acea29858ff05ce5b94985aa38a865",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the post-selection provider and source label in the reply fixture. The assertions still require the exact provider and focus return.","inputs":["tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the post-selection provider and source label in the reply fixture. The assertions still require the exact provider and focus return.","inputs":["tests/task-first-home.spec.ts"]}
+  ]
+}

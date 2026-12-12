@@ -83,6 +83,7 @@ export function MutableSessionDetail({
   apiBase,
   session,
   onTaskChanged,
+  onOwnedWorkRemoved,
   events,
   visualViewport,
   evidenceReveal,
@@ -99,6 +100,7 @@ export function MutableSessionDetail({
   conversationSession?: OrchestrationSessionSummary;
   conversationWritable?: boolean;
   onTaskChanged: () => void;
+  onOwnedWorkRemoved?: () => void;
   events: OrchestrationEvent[];
   connected: boolean;
   visualViewport: ReturnType<typeof useMobileVisualViewport>;
@@ -357,25 +359,29 @@ export function MutableSessionDetail({
       : []),
   ];
 
+  const headerScrollsWithCleanup = session.ownedWork?.state === 'unknown';
+  const detailHeader = (
+    <SessionDetailHeader
+      session={session}
+      agents={agents}
+      title={title}
+      meta={meta}
+      isStopped={isStopped}
+      connected={livePhase === 'caught-up'}
+      connectionLabel={connectionLabel}
+      currentActivity={currentTool ? `Using ${currentTool}` : undefined}
+      onOpenInChat={openInChat}
+      menuActions={menuActions}
+    />
+  );
+
   return (
     <section
       className={`sessions-detail${viewportIsCompact ? ' sessions-detail--viewport-compact' : ''}`}
       data-testid="session-detail"
       style={visualViewport.style}
     >
-      <SessionDetailHeader
-        session={session}
-        agents={agents}
-        title={title}
-        meta={meta}
-        isStopped={isStopped}
-        connected={livePhase === 'caught-up'}
-        connectionLabel={connectionLabel}
-        currentActivity={currentTool ? `Using ${currentTool}` : undefined}
-        onOpenInChat={openInChat}
-        menuActions={menuActions}
-      />
-
+      {!headerScrollsWithCleanup && detailHeader}
       <ConversationBody
         density="record"
         connection={connection}
@@ -411,6 +417,7 @@ export function MutableSessionDetail({
         }
         beforeTranscript={
           <>
+            {headerScrollsWithCleanup && detailHeader}
             <SessionDetailErrors
               failureText={failureText}
               failureNote={failureNote}
@@ -422,7 +429,7 @@ export function MutableSessionDetail({
             <OwnedWorkCleanup
               session={session}
               apiBase={apiBase}
-              onRemoved={onTaskChanged}
+              onRemoved={onOwnedWorkRemoved ?? onTaskChanged}
             />
 
             <SessionDetailAttention

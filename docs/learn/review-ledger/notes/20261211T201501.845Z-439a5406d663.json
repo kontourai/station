@@ -1,0 +1,19 @@
+{
+  "revision": "859436bc1e5ade4c0853c7fadf852a709ff46e10",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the start model button after simplifying its name composition and retaining the explanation in its tooltip. The visible value, accessible name, and start and Project capture states stay consistent with the reviewed composer.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the start model button after simplifying its name composition and retaining the explanation in its tooltip. The visible value, accessible name, and start and Project capture states stay consistent with the reviewed composer.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Checked the start model button after simplifying its name composition and retaining the explanation in its tooltip. The visible value, accessible name, and start and Project capture states stay consistent with the reviewed composer.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Checked the start model button after simplifying its name composition and retaining the explanation in its tooltip. The visible value, accessible name, and start and Project capture states stay consistent with the reviewed composer.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Checked the start model button after simplifying its name composition and retaining the explanation in its tooltip. The visible value, accessible name, and start and Project capture states stay consistent with the reviewed composer.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Checked the start model button after simplifying its name composition and retaining the explanation in its tooltip. The visible value, accessible name, and start and Project capture states stay consistent with the reviewed composer.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the start model button after simplifying its name composition and retaining the explanation in its tooltip. The visible value, accessible name, and start and Project capture states stay consistent with the reviewed composer.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]}
+  ]
+}

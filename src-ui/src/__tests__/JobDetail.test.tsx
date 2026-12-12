@@ -81,25 +81,28 @@ function statusCell(label: string): HTMLElement {
 }
 
 describe('JobDetail run-history status column', () => {
-  test('completed renders the ok tone', () => {
-    renderWithRuns([makeRun('completed', 'r1')]);
-    const cell = statusCell('Completed');
-    expect(cell.className).toContain('schedule__log-status--ok');
+  test.each<[RunStatus, string]>([
+    ['completed', 'Idle'],
+    ['cancelled', 'Canceled'],
+  ])('%s renders neutral status %s', (status, label) => {
+    renderWithRuns([makeRun(status, 'r1')]);
+    const cell = statusCell(label);
+    expect(cell.className).toContain('schedule__log-status--idle');
   });
 
-  test.each<[RunStatus, string]>([
-    ['failed', 'Failed'],
-    ['cancelled', 'Cancelled'],
-  ])('genuinely-failed status %s renders the fail tone', (status, label) => {
-    renderWithRuns([makeRun(status, `r-${status}`)]);
-    const cell = statusCell(label);
-    expect(cell.className).toContain('schedule__log-status--fail');
-  });
+  test.each<[RunStatus, string]>([['failed', 'Failed']])(
+    'genuinely-failed status %s renders the fail tone',
+    (status, label) => {
+      renderWithRuns([makeRun(status, `r-${status}`)]);
+      const cell = statusCell(label);
+      expect(cell.className).toContain('schedule__log-status--fail');
+    },
+  );
 
   test.each<[RunStatus, string]>([
     ['queued', 'Queued'],
     ['starting', 'Starting'],
-    ['running', 'Running'],
+    ['running', 'Working'],
   ])('in-flight status %s does NOT render the fail tone', (status, label) => {
     renderWithRuns([makeRun(status, `r-${status}`)]);
     const cell = statusCell(label);
@@ -109,7 +112,7 @@ describe('JobDetail run-history status column', () => {
 
   test('waiting_for_approval does NOT render the fail tone, and is distinguishable from plain running', () => {
     renderWithRuns([makeRun('waiting_for_approval', 'r-wait')]);
-    const cell = statusCell('Waiting for approval');
+    const cell = statusCell('Needs you');
     expect(cell.className).not.toContain('schedule__log-status--fail');
     expect(cell.className).toContain('schedule__log-status--attention');
     // Distinct from the plain in-flight tone used for queued/starting/running.
@@ -129,10 +132,10 @@ describe('JobDetail run-history status column', () => {
     renderWithRuns(runs);
 
     const failCells = document.querySelectorAll('.schedule__log-status--fail');
-    // Only the genuinely-failed statuses (failed, cancelled) get the fail tone.
-    expect(failCells.length).toBe(2);
+    // Only a failed run gets the fail tone.
+    expect(failCells.length).toBe(1);
     const failLabels = Array.from(failCells).map((el) => el.textContent);
-    expect(failLabels.sort()).toEqual(['Cancelled', 'Failed']);
+    expect(failLabels.sort()).toEqual(['Failed']);
   });
 });
 
@@ -142,8 +145,8 @@ describe('JobDetail run-history status: the shared chip and the reason row', () 
     const failed = screen.getByText('Failed');
     expect(failed.className).toContain('status-pill');
     expect(failed.className).toContain('status-pill--negative');
-    expect(screen.getByText('Completed').className).toContain(
-      'status-pill--positive',
+    expect(screen.getByText('Idle').className).toContain(
+      'status-pill--neutral',
     );
     expect(document.querySelector('.schedule__status-pill')).toBeNull();
   });

@@ -156,7 +156,7 @@ On a phone: As the previous screen.
 | Project Library | Turn on by default | Owned by Projects. Both designs agree. |
 | Pause and archive Projects | Turn on by default | Only Archive graduates. Pause stays hidden. |
 | Project brief, memory and models | Turn on by default | Only the Brief graduates, as "Instructions for agents" under Project settings › General. Memory stays hidden, and "Models and effort" is removed as a section. |
-| Project schedules (inside Automations) | Hide for the first release | Owned by Projects. Stays off and is not listed for users: rows cannot be edited or deleted after creation. |
+| Project schedules (inside Automations) | Hide for the first release | Owned by Projects. Stays off and hidden for the first release. Automations already supports editing and deleting these jobs. The form has no project picker, and failed runs have no Task link. |
 | Coordinator chat | Keep | Stays visible. Sub-options: working picture, project supervision, and Coordinator in #general (owned by Projects). |
 | Private memory | Keep | Stays visible, with its cost stated. |
 | Pull request agent feedback | Keep | Stays visible. Sub-option: Pull request head review. |

@@ -148,6 +148,7 @@ design records. The pre-public repository audit,
 (`kontourai/station-archive`, referenced as `archive#N`).
 User-facing docs not named in the audience table:
 [user/automations.md](user/automations.md),
+[user/skills.md](user/skills.md),
 [user/native-recovery.md](user/native-recovery.md),
 [user/workspace-checkpoints.md](user/workspace-checkpoints.md),
 [user/work-board.md](user/work-board.md),

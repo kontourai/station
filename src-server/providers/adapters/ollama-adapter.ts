@@ -3,6 +3,7 @@ import { engineId } from '@kontourai/station-contracts/agent-identity';
 import { STATION_ENGINE_DURABILITY } from '@kontourai/station-contracts/engine-capability-matrix';
 import {
   acceptModelLaunchPlan,
+  ENGINE_APPROVAL_DECISIONS,
   type EngineId,
   MODEL_LAUNCH_PLAN_METADATA_KEY,
   MODEL_SELECTION_RECEIPT_METADATA_KEY,
@@ -19,6 +20,7 @@ import { redactSecrets } from '@kontourai/station-shared/redaction';
 import { DEFAULT_OLLAMA_BASE_URL } from '../../constants.js';
 import { errorMessage } from '../../utils/error-message.js';
 import type {
+  BuiltinProviderAdapterMetadata,
   ProviderAdapterShape,
   ProviderSendTurnInput,
   ProviderSession,
@@ -78,7 +80,7 @@ type TurnOrigin = Readonly<Pick<ProviderSendTurnInput, 'invocationId'>>;
 
 export class OllamaAdapter implements ProviderAdapterShape {
   readonly provider: EngineId = 'ollama';
-  readonly metadata: ProviderAdapterShape['metadata'];
+  readonly metadata: BuiltinProviderAdapterMetadata;
 
   private sessions = new Map<string, OllamaSession>();
   private readonly activeTurns = new Map<
@@ -101,6 +103,7 @@ export class OllamaAdapter implements ProviderAdapterShape {
   constructor(baseUrl?: string, dependencies?: { llm?: OllamaLLMProvider }) {
     const locality = baseUrl === undefined ? 'local' : 'unknown';
     this.metadata = {
+      approvalDecisions: ENGINE_APPROVAL_DECISIONS.ollama,
       displayName: 'Ollama',
       description: 'Direct chat with locally running Ollama models.',
       capabilities: ['agent-runtime', 'session-lifecycle'],

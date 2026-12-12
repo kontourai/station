@@ -162,8 +162,116 @@ describe('FeaturePreviewsSection', () => {
     expect(
       screen.getByRole('switch', { name: 'Enable Fleet consumer probes' }),
     ).toBeTruthy();
-    expect(screen.queryByText('Could not load feature previews')).toBeNull();
+    expect(screen.queryByText("Couldn't load feature previews")).toBeNull();
+    expect(screen.getByText("Couldn't refresh")).toBeTruthy();
+    state.query.refetch.mockReset();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(state.query.refetch).toHaveBeenCalledOnce();
     state.query.error = null;
+  });
+
+  test('filters the offered list locally, combines search and status, and restores focus when cleared', async () => {
+    state.query.error = null;
+    state.query.data = [
+      {
+        id: 'settings-overview',
+        label: 'Settings overview',
+        description: 'See your account.',
+        enabled: true,
+      },
+      {
+        id: 'coordinator-session',
+        label: 'Coordinator chat',
+        description: 'Plan work.',
+        enabled: false,
+      },
+      {
+        id: 'visual-skills',
+        label: 'Visual skills',
+        description: 'Plan lessons.',
+        enabled: true,
+      },
+    ];
+    state.mutate.mockReset();
+    state.query.refetch.mockReset();
+    render(<FeaturePreviewsSection />);
+    const search = await screen.findByRole('searchbox', {
+      name: 'Search previews',
+    });
+    expect(screen.getByText('2 of 3 previews enabled')).toBeTruthy();
+    fireEvent.change(search, { target: { value: '  PLAN ' } });
+    expect(
+      screen.getAllByRole('switch').map((e) => e.getAttribute('aria-label')),
+    ).toEqual(['Enable Coordinator chat', 'Enable Visual skills']);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Preview status' }), {
+      target: { value: 'enabled' },
+    });
+    expect(screen.getAllByRole('switch')).toHaveLength(1);
+    expect(
+      screen.getByRole('switch', { name: 'Enable Visual skills' }),
+    ).toBeTruthy();
+    fireEvent.change(search, { target: { value: COORDINATOR_PRODUCT_NAME } });
+    expect(screen.getByText('No enabled previews match')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(document.activeElement).toBe(search);
+    expect(screen.getAllByRole('switch')).toHaveLength(3);
+    fireEvent.change(search, { target: { value: COORDINATOR_PRODUCT_NAME } });
+    expect(
+      screen.getByRole('switch', { name: 'Enable Coordinator chat' }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getAllByRole('switch')).toHaveLength(3);
+    expect(state.query.refetch).not.toHaveBeenCalled();
+    expect(state.mutate).not.toHaveBeenCalled();
+    state.query.data[0]!.enabled = false;
+    act(() => state.refresh?.());
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(screen.getAllByRole('switch')).toHaveLength(3);
+  });
+
+  test('retains the save outcome when the last matching preview is disabled', async () => {
+    state.query.error = null;
+    const item = {
+      id: 'visual-skills',
+      label: 'Visual skills',
+      description: 'Add a skill.',
+      enabled: true,
+    };
+    state.query.data = [
+      {
+        id: 'settings-overview',
+        label: 'Settings overview',
+        description: 'Account.',
+        enabled: true,
+      },
+      item,
+    ];
+    state.mutate
+      .mockReset()
+      .mockImplementation(
+        (_: unknown, options: { onSuccess: (result: unknown) => void }) => {
+          item.enabled = false;
+          state.refresh?.();
+          options.onSuccess({});
+        },
+      );
+    render(<FeaturePreviewsSection />);
+    fireEvent.change(await screen.findByRole('searchbox'), {
+      target: { value: 'visual' },
+    });
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: 'enabled' },
+    });
+    fireEvent.click(
+      screen.getByRole('switch', { name: 'Enable Visual skills' }),
+    );
+    expect(await screen.findByText('Saved')).toBeTruthy();
+    expect(
+      screen
+        .getByRole('switch', { name: 'Enable Visual skills' })
+        .getAttribute('aria-checked'),
+    ).toBe('false');
+    expect(state.mutate).toHaveBeenCalledOnce();
   });
 
   describe('a save whose answer never came (IS-07)', () => {

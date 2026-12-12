@@ -275,11 +275,16 @@ An agent on any engine can declare a pull request it opened with the Station Con
 
 A scheduled job can use a cron expression, a fixed interval (`every`), or a
 one-time timestamp (`at`); manual runs are also supported. The product calls
-these Automations. A job with a `target` runs each time as a turn in its
+these Automations. The form starts with instructions, then offers wall-clock
+presets and exact intervals with a schedule read-back. A job with a `target` runs each time as a turn in its
 conversation, on that conversation's engine and approval mode, and its result
 is in the chat; a job without one invokes a Station-engine Agent with
 unattended-deny approval policy and writes its output to a file. Either way
-the scheduler records its outcome. See [Automations](../user/automations.md).
+the scheduler records its outcome. `add_job` can create a paused built-in
+automation with `enabled: false`. `propose_job` accepts a readable
+`displayName` on its own and Station derives the stored slug on approval.
+Approval creates the exact proposed job. Editing makes a separate automation
+and leaves the proposal open. See [Automations](../user/automations.md).
 See the [scheduler API](api.md#scheduler) for exact inputs and outcomes.
 
 Previously written server logs may still contain automation names and errors.
@@ -305,29 +310,39 @@ When an engine has no channel for an authored skill, Station records that as und
 Explicit conversation engine overrides refuse undeliverable required skills
 rather than starting without them. Saved Agent defaults remain unchanged.
 
-Skills are installed and browsed from the registry, like agents and tool servers.
+Open **Customize › Skills** to write, import, browse or use a skill. **Browse**
+shows published skills from the same sources as **Apps › Discover**.
+Adding a published skill keeps it in Your skills. You can attach it to an agent
+or, for a command you own, edit it to offer it to every agent.
 
 A skill can also declare itself runnable as a slash command, which is how a reusable instruction sequence is invoked directly in a chat or assigned to a task. There is one authored concept here, not two.
 
 ## MCP tool servers, integrations, and tools
 
+Open **Customize › Tools** to see the tool servers Station manages. **Add tool
+server** opens a reviewed catalogue or your own configuration. A new server
+starts turned off. Checking a local server runs its program with the access
+Station has on this computer. **Turn on** lets attached agents receive its
+tools. Choose **Add to agent** to attach it with an Ask rule.
+
 Station speaks the Model Context Protocol for tools. An integration is an MCP server that exposes tools; a tool is one callable function from that server.
 
+Customize › Tools groups added and built-in servers. A server’s last check
+determines its connection status. Open it to choose tools, review its address,
+or manage sign-in and secrets. Save delivers tool selection changes through
+Station’s activation step, which can report that a restart is required.
+
+Used by shows agents that name the server and the built-in relationships
+provided by Station. A new attachment made from the server page asks for
+approval in ordinary interactive use on supported engines. A separate
+Autopilot grant can apply during an Autopilot run. New chats receive the
+configured server set, and withdrawal can retire a running session’s tools.
+
+
 The built-in Station Agent receives visual replies through its default
-station-control attachment. For an authored Claude/Codex Agent, attach
-station-control and select `html_preview` and `html_render`; ACP must attach the
-whole server without an `available` filter. Preview self-contained HTML, inspect the returned screenshot,
-height and console output, then publish the same HTML. Reach for `html_preview`
-then `html_render` by default for chart or visual replies; if an Artifact tool
-refuses with an auth-token message, publish the same page with `html_render`
-instead of leaving a local file. Pages appear at the tool
-result and survive reload. Use the host theme CSS variables. App/session access
-and ordinary network loads are blocked. In the published viewer, WebRTC isolation is incomplete: nested
-srcdoc can send ICE UDP, exposing viewer IP or data entered into the page. Do not
-ask viewers for secrets. Preview and publishing are bounded writes and respect
-engine tool approval. Chromium is needed only for
-preview. See the [visual replies guide](../user/html-replies.md) for byte,
-image, viewport, time and retention limits.
+Station Control access. Station provides it to Station Assistant and designated
+coordinator sessions on supported engines. Ordinary Agents and Project defaults
+cannot attach it. ACP delivery requires MCP passthrough.
 
 Two built-in servers serve different purposes here. `station-control` exposes
 Station operations as tools; `station-docs` serves static shipped prose without

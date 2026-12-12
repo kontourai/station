@@ -1,138 +1,115 @@
 import type { AgentEngineValidationFinding } from '@kontourai/station-contracts/agent-validation';
 import { resolveSkillCommandName } from '@kontourai/station-contracts/skill-command';
-import { Checkbox } from '../../components/Checkbox';
+import { Button } from '../../components/Button';
+import { InlineLink } from '../../components/InlineLink';
+import { PageGroupList } from '../../components/PageGroup';
+import { PageRow } from '../../components/PageRow';
 import { Empty } from '../../components/state';
+import { Tag } from '../../components/Tag';
+import { skillOriginTag } from '../skills/skill-view-utils';
 import type { AgentEditorFormProps } from './types';
-
-const READONLY_TRAILER =
-  "This content is saved with the agent and stays portable, but this engine won't deliver it.";
 
 export function AgentEditorSkillsTab({
   form,
   setForm,
   locked,
   availableSkills,
-  onNavigate,
   onOpenAddModal,
   finding,
   engineDefaultSkillsHint,
+  pinnedAdd,
 }: Pick<
   AgentEditorFormProps,
-  | 'form'
-  | 'setForm'
-  | 'locked'
-  | 'availableSkills'
-  | 'onNavigate'
-  | 'onOpenAddModal'
+  'form' | 'setForm' | 'locked' | 'availableSkills' | 'onOpenAddModal'
 > & {
   finding?: AgentEngineValidationFinding;
-  /**
-   * archive#975 D-1 §4.2 engine-default hint: the bound connection's own
-   * `config.provideSkills` count, shown only when the surface is
-   * deliverable and the agent hasn't authored its own skills (so the
-   * connection default will apply).
-   */
   engineDefaultSkillsHint?: number;
+  pinnedAdd?: boolean;
 }) {
-  const readOnly = !!finding;
-  const effectiveLocked = locked || readOnly;
+  const editable = !locked && !finding;
+  const skills = new Map(availableSkills.map((skill) => [skill.name, skill]));
+  const global = availableSkills.flatMap((skill) => {
+    const command = resolveSkillCommandName(skill);
+    return command && skill.command?.global && !form.skills.includes(skill.name)
+      ? [skill.name]
+      : [];
+  });
 
   return (
-    <>
-      {finding && (
-        <div className="agent-editor__section">
-          <div className="agent-editor__capability-banner" role="status">
-            {finding.message}. {READONLY_TRAILER}
-          </div>
+    <div className="content-stack">
+      {finding && <p role="status">{finding.message}</p>}
+      {editable && !pinnedAdd && (
+        <div>
+          <Button onClick={() => onOpenAddModal('skills')}>Add skill</Button>
         </div>
       )}
-      <div className="agent-editor__section">
-        <div className="editor-field">
-          <div className="editor-label-row">
-            <span className="editor-label">Skills</span>
-            <span className="editor-label-row__actions">
-              <span className="editor__tools-server-count">
-                {form.skills.length} enabled
-              </span>
-              <button
-                type="button"
-                className="editor-enrich-btn"
-                onClick={() => onNavigate({ type: 'guidance', tab: 'skills' })}
+      {!finding && !!engineDefaultSkillsHint && form.skills.length === 0 && (
+        <p className="editor-hint">
+          This engine connection supplies {engineDefaultSkillsHint} default
+          skills.
+        </p>
+      )}
+      {form.skills.length === 0 ? (
+        <Empty variant="compact" label="No skills attached" />
+      ) : (
+        <PageGroupList>
+          {form.skills.map((name) => {
+            const skill = skills.get(name);
+            const runs = skill?.statsUnavailable
+              ? undefined
+              : skill?.stats?.runs;
+            return (
+              <PageRow
+                key={name}
+                title={name}
+                tag={skill && <Tag>{skillOriginTag(skill)}</Tag>}
+                description={
+                  runs === undefined
+                    ? undefined
+                    : `${runs} ${runs === 1 ? 'run' : 'runs'} · all agents`
+                }
               >
-                + new
-              </button>
-              {!effectiveLocked && (
-                <button
-                  type="button"
-                  className="editor-enrich-btn"
-                  onClick={() => onOpenAddModal('skills')}
-                >
-                  + Add
-                </button>
-              )}
+                {editable && (
+                  <button
+                    type="button"
+                    className="inline-link agent-page__tool-action"
+                    aria-label={`Remove ${name}`}
+                    onClick={() =>
+                      setForm((current) => ({
+                        ...current,
+                        skills: current.skills.filter(
+                          (entry) => entry !== name,
+                        ),
+                      }))
+                    }
+                  >
+                    Remove
+                  </button>
+                )}
+              </PageRow>
+            );
+          })}
+        </PageGroupList>
+      )}
+      {global.length > 0 && (
+        <p className="editor-hint">
+          Every agent also gets{' '}
+          {global.map((name, index) => (
+            <span key={name}>
+              {index > 0 ? (index === global.length - 1 ? ' and ' : ', ') : ''}
+              <InlineLink to={`/customize/skills/${encodeURIComponent(name)}`}>
+                {name}
+              </InlineLink>
             </span>
-          </div>
-          {!readOnly &&
-            !!engineDefaultSkillsHint &&
-            form.skills.length === 0 && (
-              <span className="editor-hint">
-                {`This engine connection's default provides ${engineDefaultSkillsHint} skill(s) when the agent doesn't set its own.`}
-              </span>
-            )}
-          {form.skills.length === 0 ? (
-            // The header's Add control above is the one way to add: it is shown
-            // once, not repeated inside the empty state.
-            <Empty variant="compact" label="Nothing enabled yet" />
-          ) : (
-            <div className="editor__tools-server">
-              <div className="editor__tools-list">
-                {availableSkills
-                  .filter((skill: any) => form.skills.includes(skill.name))
-                  .map((skill: any) => (
-                    <div
-                      key={skill.name}
-                      className="editor__tool-item editor__tool-item--active"
-                    >
-                      <Checkbox
-                        checked={true}
-                        disabled={effectiveLocked}
-                        onChange={() => {
-                          if (effectiveLocked) {
-                            return;
-                          }
-                          setForm((current) => ({
-                            ...current,
-                            skills: current.skills.filter(
-                              (entry: string) => entry !== skill.name,
-                            ),
-                          }));
-                        }}
-                      />
-                      <div className="editor__tool-info">
-                        <div className="editor__tool-name">
-                          {skill.name}
-                          {/* A skill the agent can also RUN as a command. The
-                              chip is derived from the skill's own resolved
-                              command, not from the fact that it is attached. */}
-                          {resolveSkillCommandName(skill) && (
-                            <code className="editor__tool-command">
-                              /{resolveSkillCommandName(skill)}
-                            </code>
-                          )}
-                        </div>
-                        {skill.description && (
-                          <div className="editor__tool-desc">
-                            {skill.description}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    </>
+          ))}
+          .
+        </p>
+      )}
+      <p className="editor-hint">
+        <InlineLink to="/customize/skills">
+          Write new skills in Customize › Skills
+        </InlineLink>
+      </p>
+    </div>
   );
 }

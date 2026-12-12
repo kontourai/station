@@ -93,7 +93,8 @@ export const OutgoingSessionMessage = memo(function OutgoingSessionMessage({
             <AgentSessionLink
               sessionId={call.targetSessionId}
               requestKey={
-                call.outcome === 'started' || call.outcome === 'steered'
+                call.recipientAnchor &&
+                (call.outcome === 'started' || call.outcome === 'steered')
                   ? call.requestKey
                   : undefined
               }
@@ -107,7 +108,10 @@ export const OutgoingSessionMessage = memo(function OutgoingSessionMessage({
             title
           )}
         </span>
-        <span className="agent-outgoing__outcome">{outcome}</span>
+        <span className="agent-outgoing__outcome">
+          {call.automatic ? 'Auto · ' : ''}
+          {outcome}
+        </span>
       </div>
       {text ? <p className="agent-outgoing__text">{text}</p> : null}
     </div>

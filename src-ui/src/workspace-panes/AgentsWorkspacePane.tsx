@@ -55,6 +55,7 @@ import {
 import { useElapsedClock } from '../hooks/useElapsedClock';
 import { CHILD_WORK_GROUP_CUT_OFF_LABEL } from '../utils/child-work-display';
 import { sessionIconAgent } from '../utils/sessionDisplay';
+import { WORK_STATUS_WORDS } from '../utils/work-status-words';
 import { ChildWorkRow } from './agents/ChildWorkRow';
 import {
   type AllChatsGroup,
@@ -582,7 +583,9 @@ export function AgentsWorkspacePane({
       <span>{label}</span>{' '}
       <span className="agents-pane__section-qualifier">
         · {workCountLabel(countWork(rows))}
-        {scope === 'chat' && toolHistoryLimited && label === 'Running'
+        {scope === 'chat' &&
+        toolHistoryLimited &&
+        label === WORK_STATUS_WORDS.working
           ? ' shown'
           : ''}
       </span>
@@ -660,7 +663,10 @@ export function AgentsWorkspacePane({
           <>
             <p className="agents-pane__summary">
               {runningCount > 0 && (
-                <span>Running: {workCountLabel(countWork(runningRows))}</span>
+                <span>
+                  {WORK_STATUS_WORDS.working}:{' '}
+                  {workCountLabel(countWork(runningRows))}
+                </span>
               )}
               {finishedCount > 0 && (
                 <span>Finished: {workCountLabel(countWork(finishedRows))}</span>
@@ -695,7 +701,7 @@ export function AgentsWorkspacePane({
           <>
             {runningCount > 0 && (
               <section className="background-tasks-sheet__section">
-                {sectionLabel('Running', runningRows)}
+                {sectionLabel(WORK_STATUS_WORDS.working, runningRows)}
                 <ul className="background-tasks-sheet__list">
                   {runningRows.map((row) => workRow(row, false))}
                 </ul>

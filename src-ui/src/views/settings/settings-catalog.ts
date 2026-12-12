@@ -298,6 +298,12 @@ export const SETTINGS_SECTIONS = [
 
 const SETTINGS_CATALOG_SOURCE = [
   {
+    id: 'account-status',
+    title: 'Account status',
+    section: 'account-preferences',
+    keywords: ['sign in', 'account', 'sync'],
+  },
+  {
     id: 'account-preference-sync',
     title: 'Import previous preferences',
     section: 'account-preferences',
@@ -930,6 +936,14 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['chatReturnBehavior'],
   },
   {
+    id: 'reply-signature',
+    title: 'Reply signature',
+    section: 'chat',
+    conditional: 'chat-workspace',
+    keywords: ['reply fields'],
+    configKeys: ['replySignature'],
+  },
+  {
     id: 'model-picker-preferences',
     title: 'Model picker preferences',
     section: 'chat',
@@ -983,6 +997,13 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'chat',
     keywords: ['usage', 'cost estimates', 'pricing', 'est.'],
     configKeys: ['showEstimatedCosts'],
+  },
+  {
+    id: 'chat-dock-position',
+    title: 'Dock position',
+    section: 'chat',
+    keywords: ['chat layout', 'layout and panes', 'left', 'right', 'bottom'],
+    configKeys: ['dockSlotPlacement'],
   },
   {
     id: 'chat-dock-auto-hide',

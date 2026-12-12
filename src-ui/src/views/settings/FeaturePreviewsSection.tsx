@@ -2,8 +2,15 @@ import {
   useFeaturePreviewsQuery,
   useUpdateFeaturePreviewMutation,
 } from '@kontourai/station-sdk';
-import { useRef } from 'react';
-import { Empty, ErrorState, SkeletonList } from '../../components/state';
+import { useRef, useState } from 'react';
+import { LazyBoundary } from '../../components/LazyBoundary';
+import {
+  Empty,
+  ErrorState,
+  HeldReadNote,
+  SkeletonBlock,
+  SkeletonList,
+} from '../../components/state';
 import { Toggle } from '../../components/Toggle';
 import { WriteOutcome } from '../../components/WriteOutcome';
 import {
@@ -16,13 +23,6 @@ import { SettingsPageRow as PageRow } from './SettingsPageRow';
 import { SettingsSection } from './SettingsSection';
 
 /**
- * Feature previews as a Settings section (archive#3313, IA option A) — the
- * content of the retired standalone /feature-previews view. Previews are
- * server-persisted toggles: a preview appears here only while this Station
- * build offers it, and enabling one is what unlocks any surface gated on its
- * preview flag (see useSurfaceVisibilityFlags).
- */
-/**
  * One preview's row, its switch and the truth about its save. A save that
  * timed out may have landed, so the Station's own setting is read again
  * before anything says otherwise. A read that merely lacks the change
@@ -33,6 +33,7 @@ import { SettingsSection } from './SettingsSection';
 function PreviewRow({
   preview,
   title,
+  matches,
   readPreviews,
 }: {
   preview: {
@@ -42,6 +43,7 @@ function PreviewRow({
     enabled: boolean;
   };
   title: string;
+  matches: boolean;
   readPreviews: () => Promise<{
     isError: boolean;
     data?: ReadonlyArray<{ id: string; enabled: boolean }>;
@@ -79,6 +81,9 @@ function PreviewRow({
     state.kind === 'saved' && preview.enabled !== wanted.current
       ? { kind: 'checking' }
       : state;
+  // Keep an in-flight write and its outcome visible when the refreshed
+  // catalog drops this switch from the enabled list.
+  if (!matches && shown.kind === 'idle') return null;
   return (
     <PageRow
       title={title}
@@ -104,8 +109,28 @@ function PreviewRow({
   );
 }
 
+const loadPreviewFilters = () => import('./FeaturePreviewFilters');
+
 export function FeaturePreviewsSection() {
   const previews = useFeaturePreviewsQuery();
+  const [filters, setFilters] = useState({ query: '', enabledOnly: false });
+  const { query, enabledOnly } = filters;
+  const catalog = previews.data ?? [];
+  const showFilters = catalog.some(
+    ({ id, enabled }) => id === 'settings-overview' && enabled,
+  );
+  const needle = query.trim().toLowerCase();
+  const rows = catalog.map((preview) => {
+    const title =
+      preview.id === 'coordinator-session'
+        ? `${preview.label} (${COORDINATOR_PRODUCT_NAME})`
+        : preview.label;
+    const matches =
+      !showFilters ||
+      ((!enabledOnly || preview.enabled) &&
+        `${title} ${preview.description}`.toLowerCase().includes(needle));
+    return { preview, title, matches };
+  });
 
   return (
     <SettingsSection
@@ -128,16 +153,34 @@ export function FeaturePreviewsSection() {
         data-catalog-id="feature-previews"
         tabIndex={-1}
       >
-        <p className="settings__field-hint">
-          Try features that are still being evaluated.
-        </p>
+        {showFilters ? (
+          <LazyBoundary
+            load={loadPreviewFilters}
+            surface={{ id: 'preview-filters', label: 'preview filters' }}
+            shareAcrossMounts
+            pending={
+              <SkeletonBlock count={2} label="Loading preview filters" />
+            }
+            componentProps={{
+              filters,
+              onChange: setFilters,
+              count: rows.filter((row) => row.matches).length,
+              total: catalog.length,
+              enabled: catalog.filter((item) => item.enabled).length,
+            }}
+          />
+        ) : (
+          <p className="settings__field-hint">
+            Try features that are still being evaluated.
+          </p>
+        )}
         {previews.isLoading ? (
           <SkeletonList
             count={4}
             withIcon={false}
             label="Loading feature previews"
           />
-        ) : previews.error && (previews.data ?? []).length === 0 ? (
+        ) : previews.error && catalog.length === 0 ? (
           // The family's failed read: what the shared translator can safely
           // say about this failure, and its ghost Retry with a spinner.
           <ErrorState
@@ -147,7 +190,7 @@ export function FeaturePreviewsSection() {
             retrying={previews.isFetching}
             onRetry={() => void previews.refetch()}
           />
-        ) : (previews.data ?? []).length === 0 ? (
+        ) : catalog.length === 0 ? (
           <Empty
             variant="prominent"
             label="No previews are currently offered"
@@ -155,16 +198,18 @@ export function FeaturePreviewsSection() {
           />
         ) : (
           <>
-            {(previews.data ?? []).map((preview) => (
+            <HeldReadNote
+              since={previews.dataUpdatedAt}
+              failed={Boolean(previews.error)}
+              retrying={previews.isFetching}
+              onRefresh={() => void previews.refetch()}
+            />
+            {rows.map(({ preview, title, matches }) => (
               <PreviewRow
                 key={preview.id}
                 preview={preview}
-                title={
-                  // Server strings cannot carry the product name; Home uses it.
-                  preview.id === 'coordinator-session'
-                    ? `${preview.label} (${COORDINATOR_PRODUCT_NAME})`
-                    : preview.label
-                }
+                title={title}
+                matches={matches}
                 readPreviews={() => previews.refetch()}
               />
             ))}

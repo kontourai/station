@@ -19,8 +19,6 @@ import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { setShortcutContext } from '../../contexts/KeyboardShortcutsContext';
 import {
   AGENT_MODEL_LABEL,
-  CURRENT_AGENT_LABEL,
-  ENGINE_MODEL_LABEL,
   useAgentModelLabel,
 } from '../../hooks/useAgentModelLabel';
 import { hasUploadsInFlight } from '../../hooks/useComposerAttachments';
@@ -102,8 +100,6 @@ import {
 } from './UnconfirmedDiscardConfirm';
 import './chat.css';
 import '../control-surfaces.css';
-import { ModelCatalogUnavailableState } from '../session/ModelCatalogUnavailableState';
-import { ModelPickerDialogFrame } from '../session/ModelPickerDialogFrame';
 import { SkeletonBlock, SkeletonList } from '../state';
 
 import '../session/ChatModelPopover.css';
@@ -616,7 +612,7 @@ function draftIsResting(root: HTMLElement, textarea: HTMLTextAreaElement) {
   return (
     root.hasAttribute('data-rest-while-reading') &&
     document.activeElement !== textarea &&
-    root.querySelector('.chat-scroll-to-bottom[data-labelled]') !== null
+    root.querySelector('.chat-scroll-to-bottom') !== null
   );
 }
 
@@ -1065,16 +1061,22 @@ export function ChatInputArea({
       : agentLabel;
   const {
     label: agentModelLabel,
+    accessibleName: modelAccessibleLabel,
     model,
     option: effectiveModelInfo,
     effort: effortLabel,
     modelIdentity,
   } = useAgentModelLabel({
-    agent: setupAgentLabel ?? CURRENT_AGENT_LABEL,
+    agent: setupAgentLabel,
+    provider:
+      modelProviderLabel !== executionEngineLabel
+        ? modelProviderLabel
+        : undefined,
     modelId: currentModel || agentDefaultModel,
     models: availableModels,
     providerId: currentProviderId,
     runtimeOptions: modelRuntimeOptions,
+    fallback: 'Run settings',
   });
   const modelLabel = model ?? (childReply ? 'Model not reported' : 'Model');
   const modelSource =
@@ -1086,35 +1088,22 @@ export function ChatInputArea({
       ? `Next message: ${agentEngineMove.to}.`
       : `Session engine: ${executionEngineLabel ?? 'engine unknown'}. Agent default: ${agentEngineMove.to}.`
     : undefined;
-  const modelAccessibleLabel = [
-    `${chatWorkspace ? AGENT_MODEL_LABEL : ENGINE_MODEL_LABEL}:`,
-    chatWorkspace ? setupAgentLabel : undefined,
-    executionEngineLabel,
-    chatWorkspace && modelProviderLabel !== executionEngineLabel
-      ? modelProviderLabel
-      : undefined,
-    modelLabel,
-    !chatWorkspace
-      ? `${executionEngineLabel ?? ENGINE_MODEL_LABEL} ${modelLabel}`
-      : undefined,
+  const modelDescription = [
+    executionEngineLabel !== setupAgentLabel && executionEngineLabel,
     agentEngineMoveSentence,
     currentExecutionAgentId ? 'Conversation override.' : undefined,
-    chatWorkspace
-      ? modelIdentity !== modelLabel && modelIdentity
-      : modelProviderLabel
-        ? `${modelProviderLabel} — ${modelIdentity ?? modelLabel}`
-        : (modelIdentity ?? modelLabel),
+    modelIdentity !== modelLabel && modelIdentity,
     modelSource !== 'unknown'
       ? `(${modelSourceLabel(modelSource)})`
       : undefined,
-    effortLabel ? `Effort: ${effortLabel}.` : undefined,
     !canModelSelect
       ? `Unavailable: ${modelSelectionReason ?? 'You can’t change the model for this chat'}`
       : undefined,
   ]
     .filter(Boolean)
     .join(' ');
-  const agentAccessibleLabel = `Agent: ${setupAgentLabel ?? 'Agent unknown'}.${agentRoute ? ` Connection: ${agentRoute}.` : ''} ${
+  const agentName = setupAgentLabel ?? 'Not reported';
+  const agentAccessibleLabel = `Agent: ${agentName}.${agentRoute ? ` Connection: ${agentRoute}.` : ''} ${
     agentHandoffDisabled
       ? `Can’t change Agent yet.${agentHandoffDisabledReason ? ` ${agentHandoffDisabledReason}` : ''}`
       : 'Change Agent'
@@ -1560,7 +1549,7 @@ export function ChatInputArea({
   const modelPicker = !childReply && modelPickerOpen && (
     <ResponsiveDialogSurface
       layer="popover"
-      ariaLabel={chatWorkspace ? AGENT_MODEL_LABEL : 'Model'}
+      ariaLabel={AGENT_MODEL_LABEL}
       ariaLabelledBy={modelPickerTitleId}
       onClose={closeModel}
       historyMode="entry"
@@ -1569,98 +1558,84 @@ export function ChatInputArea({
       overlayClassName="composer-popover-overlay composer-popover-overlay--start"
       panelClassName={`composer-popover-panel chat-input__model-popover-panel${chatWorkspace ? ' chat-model-popover' : ''}`}
     >
-      {(pickerModels ?? availableModels).length === 0 && !chatWorkspace ? (
-        <ModelPickerDialogFrame
-          hostTitleId={modelPickerTitleId}
-          onClose={closeModel}
-        >
-          {modelsLoading ? (
+      <React.Suspense
+        fallback={
+          <div className="session-model-picker__loading">
+            <span id={modelPickerTitleId} className="sr-only">
+              {AGENT_MODEL_LABEL}
+            </span>
             <SkeletonList count={3} withIcon={false} label="Loading models" />
-          ) : (
-            <ModelCatalogUnavailableState stale={modelsStale} />
-          )}
-        </ModelPickerDialogFrame>
-      ) : (
-        <React.Suspense
-          fallback={
-            <div className="session-model-picker__loading">
-              <span id={modelPickerTitleId} className="sr-only">
-                {chatWorkspace ? AGENT_MODEL_LABEL : 'Model'}
-              </span>
-              <SkeletonList count={3} withIcon={false} label="Loading models" />
-            </div>
+          </div>
+        }
+      >
+        <SessionModelPicker
+          hostTitleId={modelPickerTitleId}
+          agentControl={modelAgentControl}
+          favoriteCatalog={modelFavoriteCatalog}
+          agentEngineScoped={chatWorkspace && Boolean(agentLabel)}
+          models={pickerModels ?? availableModels}
+          loading={modelsLoading}
+          stale={modelsStale}
+          providers={modelProviders}
+          currentProviderId={currentProviderId}
+          currentExecutionAgentId={currentExecutionAgentId}
+          connectionLabel={
+            agentEngineMove?.nextTurn
+              ? agentEngineMove.to
+              : executionEngineLabel
           }
-        >
-          <SessionModelPicker
-            title={chatWorkspace ? AGENT_MODEL_LABEL : undefined}
-            hostTitleId={modelPickerTitleId}
-            agentControl={modelAgentControl}
-            favoriteCatalog={modelFavoriteCatalog}
-            agentEngineScoped={chatWorkspace && Boolean(agentLabel)}
-            models={pickerModels ?? availableModels}
-            loading={modelsLoading}
-            stale={modelsStale}
-            providers={modelProviders}
-            currentProviderId={currentProviderId}
-            currentExecutionAgentId={currentExecutionAgentId}
-            connectionLabel={
-              agentEngineMove?.nextTurn
-                ? agentEngineMove.to
-                : executionEngineLabel
-            }
-            bindingLabel={
-              chatWorkspace
-                ? undefined
-                : currentExecutionAgentId
-                  ? 'Conversation override'
-                  : 'Agent default'
-            }
-            currentModel={currentModel}
-            defaultModel={agentDefaultModel}
-            defaultSourceLabel={modelResetSourceLabel(defaultModelSource)}
-            runtimeOptions={modelRuntimeOptions}
-            onSelect={selectModel}
-            onReset={
-              modelResetOffered &&
-              (!chatWorkspace || (isOverride && !currentExecutionAgentId))
-                ? resetModel
-                : undefined
-            }
-            resetDisabledReason={modelResetDisabledReason}
-            onRuntimeOptionChange={onModelRuntimeOptionChange}
-            onClose={closeModel}
-            pickerFooter={
-              chatWorkspace && (
-                <footer className="chat-model-popover__footer">
-                  <span>
-                    {newChatDefaultModel
-                      ? `Default for new chats · ${newChatDefaultModel}`
-                      : 'New chats use the Agent default'}
-                  </span>
-                  <a
-                    href="/customize/engines"
-                    onClick={(event) => {
-                      if (
-                        !onModelOpenEngines ||
-                        event.metaKey ||
-                        event.ctrlKey ||
-                        event.altKey ||
-                        event.shiftKey
-                      )
-                        return;
-                      event.preventDefault();
-                      closeModel();
-                      onModelOpenEngines();
-                    }}
-                  >
-                    Engines
-                  </a>
-                </footer>
-              )
-            }
-          />
-        </React.Suspense>
-      )}
+          bindingLabel={
+            chatWorkspace
+              ? undefined
+              : currentExecutionAgentId
+                ? 'Conversation override'
+                : 'Agent default'
+          }
+          currentModel={currentModel}
+          defaultModel={agentDefaultModel}
+          defaultSourceLabel={modelResetSourceLabel(defaultModelSource)}
+          runtimeOptions={modelRuntimeOptions}
+          onSelect={selectModel}
+          onReset={
+            modelResetOffered &&
+            (!chatWorkspace || (isOverride && !currentExecutionAgentId))
+              ? resetModel
+              : undefined
+          }
+          resetDisabledReason={modelResetDisabledReason}
+          onRuntimeOptionChange={onModelRuntimeOptionChange}
+          onClose={closeModel}
+          pickerFooter={
+            chatWorkspace && (
+              <footer className="chat-model-popover__footer">
+                <span>
+                  {newChatDefaultModel
+                    ? `Default for new chats · ${newChatDefaultModel}`
+                    : 'New chats use the Agent default'}
+                </span>
+                <a
+                  href="/customize/engines"
+                  onClick={(event) => {
+                    if (
+                      !onModelOpenEngines ||
+                      event.metaKey ||
+                      event.ctrlKey ||
+                      event.altKey ||
+                      event.shiftKey
+                    )
+                      return;
+                    event.preventDefault();
+                    closeModel();
+                    onModelOpenEngines();
+                  }}
+                >
+                  Engines
+                </a>
+              </footer>
+            )
+          }
+        />
+      </React.Suspense>
     </ResponsiveDialogSurface>
   );
 
@@ -2399,7 +2374,7 @@ export function ChatInputArea({
                     aria-label={
                       onOpenAgentHandoff
                         ? agentAccessibleLabel
-                        : `Agent: ${setupAgentLabel ?? 'Agent unknown'}`
+                        : `Agent: ${agentName}`
                     }
                     title={
                       onOpenAgentHandoff ? agentAccessibleLabel : undefined
@@ -2414,7 +2389,7 @@ export function ChatInputArea({
                     value={
                       <>
                         <span className="composer-run-panel__identity-name">
-                          {setupAgentLabel ?? 'Agent unknown'}
+                          {agentName}
                         </span>
                         {viewportWidth > 360 &&
                           agentEngineMove &&
@@ -2526,7 +2501,12 @@ export function ChatInputArea({
                 aria-haspopup="dialog"
                 aria-expanded={modelPickerOpen}
                 aria-label={modelAccessibleLabel}
-                title={modelAccessibleLabel}
+                aria-description={modelDescription || undefined}
+                title={
+                  modelDescription
+                    ? `${modelAccessibleLabel}. ${modelDescription}`
+                    : modelAccessibleLabel
+                }
                 caption={
                   <>
                     Model

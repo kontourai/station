@@ -19,7 +19,7 @@ import {
 import { toggleIntegrationToolAutoApprove } from '../views/agent-editor/utils';
 
 describe('agents view utils', () => {
-  test('cloneableAgentFields excludes credentials, tool env, the unattended opt-in, and ownership', () => {
+  test('a copy preserves restrictions and starts without the source grants, credentials or project', () => {
     expect(
       cloneableAgentFields({
         slug: 'source',
@@ -30,12 +30,12 @@ describe('agents view utils', () => {
         skills: ['safe-skill'],
         project: 'private-project',
         toolsConfig: {
-          mcpServers: ['safe-server'],
+          mcpServers: ['safe-server', 'station-control'],
           mcpMode: 'replace',
           mcpLoading: 'on-demand',
-          askBeforeUse: ['mcp/safe-server/*'],
+          askBeforeUse: ['mcp/safe-server/write'],
           available: ['safe-server_read'],
-          autoApprove: ['safe-server_read'],
+          autoApprove: ['safe-server_read', 'mcp/safe-server/*'],
           unattendedAutoApprove: ['safe-server_read'],
           env: { PATH: '/tmp/must-not-copy' },
         } as AgentTools,
@@ -45,6 +45,7 @@ describe('agents view utils', () => {
           runtimeOptions: { effort: 'high' },
           modelOptions: { thinking: 'medium' },
           credentialProfileRef: 'account-a',
+          approvalMode: 'never',
         },
       }),
     ).toEqual({
@@ -59,9 +60,9 @@ describe('agents view utils', () => {
         mcpServers: ['safe-server'],
         mcpMode: 'replace',
         mcpLoading: 'on-demand',
-        askBeforeUse: ['mcp/safe-server/*'],
+        askBeforeUse: ['mcp/safe-server/write', 'mcp/safe-server/*'],
         available: ['safe-server_read'],
-        autoApprove: ['safe-server_read'],
+        autoApprove: [],
         // #2613: the unattended opt-in is a standing grant the editor can't
         // show yet (#2658), so a copy starts without it.
         unattendedAutoApprove: [],
@@ -74,6 +75,7 @@ describe('agents view utils', () => {
         modelConnectionId: 'model-a',
         runtimeOptions: { effort: 'high' },
         modelOptions: { thinking: 'medium' },
+        approvalMode: 'ask',
       },
       icon: '🧠',
       skills: ['safe-skill'],
@@ -98,6 +100,7 @@ describe('agents view utils', () => {
         description: 'Desc',
         prompt: 'Prompt',
         model: { modelId: 'bedrock-model' },
+        engineId: 'station',
         region: 'us-east-1',
         guardrails: { temperature: 0.2 },
         maxSteps: 7,
@@ -105,6 +108,7 @@ describe('agents view utils', () => {
           mcpServers: ['server-1'],
           mcpMode: 'replace',
           mcpLoading: 'on-demand',
+          stationInstructions: false,
           askBeforeUse: ['mcp/server-1/*'],
           available: ['server-1_tool-a'],
           autoApprove: ['server-1_tool-a'],
@@ -131,6 +135,7 @@ describe('agents view utils', () => {
         mcpServers: ['server-1'],
         mcpMode: 'replace',
         mcpLoading: 'on-demand',
+        stationInstructions: false,
         askBeforeUse: ['mcp/server-1/*'],
         available: ['server-1_tool-a'],
         autoApprove: ['server-1_tool-a'],
@@ -144,6 +149,7 @@ describe('agents view utils', () => {
         mcpServers: ['server-1'],
         mcpMode: 'replace',
         mcpLoading: 'on-demand',
+        stationInstructions: false,
         askBeforeUse: ['mcp/server-1/*'],
         available: ['server-1_tool-a'],
         autoApprove: ['server-1_tool-a'],
@@ -183,9 +189,7 @@ describe('agents view utils', () => {
 
   test('validateAgentForm enforces required fields and slug rules for new agents', () => {
     expect(validateAgentForm(createEmptyAgentForm(), true)).toEqual({
-      name: 'Name is required',
-      prompt: 'System prompt is required',
-      slug: 'Slug is required',
+      name: 'Give the agent a name.',
     });
 
     expect(
@@ -214,44 +218,19 @@ describe('agents view utils', () => {
     ).toEqual({});
   });
 
-  test('validateAgentForm allows empty prompts for connected runtimes only', () => {
-    expect(
-      validateAgentForm(
-        {
-          ...createEmptyAgentForm(),
-          name: 'Connected Agent',
-          prompt: '',
-          execution: {
-            agentConnectionId: 'codex',
-            modelConnectionId: '',
-            runtimeOptions: {},
+  test('validateAgentForm allows empty instructions on Station and external engines', () => {
+    for (const engine of ['', 'codex']) {
+      expect(
+        validateAgentForm(
+          {
+            ...createEmptyAgentForm(engine),
+            name: 'Reviewer',
+            slug: 'reviewer',
           },
-        },
-        true,
-        { requiresPrompt: false },
-      ),
-    ).toEqual({
-      slug: 'Slug is required',
-    });
-
-    expect(
-      validateAgentForm(
-        {
-          ...createEmptyAgentForm(),
-          name: 'Managed Agent',
-          prompt: '',
-          execution: {
-            agentConnectionId: 'bedrock-runtime',
-            modelConnectionId: '',
-            runtimeOptions: {},
-          },
-        },
-        false,
-        { requiresPrompt: true },
-      ),
-    ).toEqual({
-      prompt: 'System prompt is required',
-    });
+          true,
+        ),
+      ).toEqual({});
+    }
   });
 
   test('validates whole-number step caps and clears an authored cap explicitly', () => {

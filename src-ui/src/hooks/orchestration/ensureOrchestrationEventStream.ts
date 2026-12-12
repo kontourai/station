@@ -1224,12 +1224,21 @@ function connectOrchestrationEventStream(
           return;
         clearEngineStartWaits(apiBase);
         generalEventsMissed = true;
-        sharedOrchestrationStreamFailed(apiBase, error);
-        // Do not leave the last partial answer invisible during retry/backoff.
-        settleSemanticDeliveryBuffer(apiBase, false);
         receiving = false;
         if (setStreamConnectionState(apiBase, 'interrupted'))
           recordReplayConnection(apiBase, 'interrupted');
+        try {
+          // Reveal partial text before the transport waits out its backoff.
+          settleSemanticDeliveryBuffer(apiBase, false);
+          sharedOrchestrationStreamFailed(apiBase, error);
+        } catch (notificationError) {
+          // This callback runs inside the SDK's catch. Let its retry or
+          // credential-park logic finish even if a reader fails to update.
+          console.error(
+            '[orchestration] could not notify readers about the interrupted stream',
+            notificationError,
+          );
+        }
         // #6099: the connection this transport was opened with retired (its
         // scope is refused before fetch), so no retry of it can succeed.
         // Replace it once the SDK's catch has unwound.

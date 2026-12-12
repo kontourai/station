@@ -6,8 +6,27 @@ import {
   STATION_PRE_TOOL_POLICY_SEAMS,
   UNKNOWN_EXTERNAL_ENGINE_MATRIX,
 } from '@kontourai/station-contracts/engine-capability-matrix';
+import {
+  adapterToolRuleSupport,
+  RESERVED_BUILTIN_SERVER_IDS,
+} from '@kontourai/station-contracts/tool-rule-support';
 import ts from 'typescript-api';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
+import { ConfigLoader } from '../../domain/config-loader.js';
+import { createAgentHooks } from '../../runtime/agents/agent-hooks.js';
+import {
+  builtinStationControlServerPath,
+  builtinStationKnowledgeServerPath,
+} from '../../runtime/bootstrap/station-control-runtime-env.js';
+import { createElicitationCallback } from '../../runtime/conversation/stream-orchestrator.js';
+import { InjectableStream } from '../../runtime/streaming/InjectableStream.js';
+import {
+  type MCPToolNameMappingEntry,
+  normalizeLoadedMCPTools,
+} from '../../runtime/tools/mcp-tool-names.js';
+import { isAutoApprovedExternalTool } from '../../runtime/tools/tool-approval.js';
+import { ApprovalRegistry } from '../../services/approvals/approval-registry.js';
+import { MCPToolProvenanceGeneration } from '../../services/orchestration/mcp-tool-provenance.js';
 
 const adapterSource = (module: string) =>
   readFileSync(
@@ -68,12 +87,14 @@ interface AdapterWiring {
   propertyNames: Set<string>;
   calledNames: Set<string>;
   assignmentTargets: Set<string>;
+  approvalNameClaims: Set<string>;
 }
 
 function adapterWiring(source: string): AdapterWiring {
   const propertyNames = new Set<string>();
   const calledNames = new Set<string>();
   const assignmentTargets = new Set<string>();
+  const approvalNameClaims = new Set<string>();
   const visit = (node: ts.Node): void => {
     if (
       ts.isPropertyAssignment(node) ||
@@ -93,6 +114,16 @@ function adapterWiring(source: string): AdapterWiring {
           ? target.name.text
           : undefined;
       if (called) calledNames.add(called);
+      if (called === 'isAutoApprovedExternalTool') {
+        const provenance = node.arguments[3];
+        approvalNameClaims.add(
+          !provenance
+            ? 'self-reported'
+            : ts.isStringLiteral(provenance)
+              ? provenance.text
+              : 'unresolved',
+        );
+      }
     }
     if (
       ts.isBinaryExpression(node) &&
@@ -107,7 +138,114 @@ function adapterWiring(source: string): AdapterWiring {
     ts.forEachChild(node, visit);
   };
   visit(parse(source));
-  return { propertyNames, calledNames, assignmentTargets };
+  return { propertyNames, calledNames, assignmentTargets, approvalNameClaims };
+}
+
+function runtimeApprovalNameClaims(): Map<string, string[]> {
+  const claims = new Map<string, string[]>();
+  const runtime = readFileSync(
+    resolve(process.cwd(), 'src-server/runtime/bootstrap/station-runtime.ts'),
+    'utf8',
+  );
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isPropertyAssignment(node) &&
+      ts.isIdentifier(node.name) &&
+      ts.isArrowFunction(node.initializer)
+    ) {
+      const body = node.initializer.body;
+      if (
+        ts.isCallExpression(body) &&
+        ts.isPropertyAccessExpression(body.expression) &&
+        body.expression.name.text === 'resolveExternalPreToolPolicy'
+      ) {
+        const key = node.name.text;
+        const provenance = body.arguments[1];
+        claims.set(key, [
+          ...(claims.get(key) ?? []),
+          provenance && ts.isStringLiteral(provenance)
+            ? provenance.text
+            : 'unresolved',
+        ]);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(parse(runtime));
+  return claims;
+}
+
+async function stationApproves(
+  pattern: string,
+  externalName: string,
+  mcp?: { server: string; tool: string },
+  withRule = true,
+): Promise<boolean> {
+  const mapping = new Map<string, MCPToolNameMappingEntry>();
+  let toolName = externalName;
+  if (mcp) {
+    const [loaded] = normalizeLoadedMCPTools(
+      'planner',
+      [{ name: `${mcp.server}_${mcp.tool}` }],
+      mapping,
+      new Map(),
+      new MCPToolProvenanceGeneration(),
+      mcp.server,
+      () => ({ serverId: mcp.server, originalToolName: mcp.tool }),
+      { debug: () => {} },
+      mcp.server === 'station-control',
+    );
+    if (!loaded) throw new Error('Tool did not load');
+    toolName = loaded.name;
+  }
+  const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn() };
+  const spec = {
+    name: 'Planner',
+    prompt: '',
+    tools: {
+      mcpServers: mcp ? [mcp.server] : [],
+      autoApprove: withRule ? [pattern] : [],
+    },
+  };
+  const hooks = createAgentHooks({
+    spec,
+    appConfig: { defaultModel: '', invokeModel: '', structureModel: '' },
+    configLoader: new ConfigLoader({ projectHomeDir: process.cwd() }),
+    agentFixedTokens: new Map(),
+    memoryAdapters: new Map(),
+    toolNameMapping: mapping,
+    logger,
+  });
+  if (mcp && RESERVED_BUILTIN_SERVER_IDS.includes(mcp.server)) {
+    // Chat checks the original built-in name when the pre-tool hook asks.
+    const registry = new ApprovalRegistry(logger);
+    vi.spyOn(registry, 'register').mockResolvedValue(false);
+    const elicitation = createElicitationCallback(
+      spec,
+      mapping,
+      registry,
+      new InjectableStream(),
+      logger,
+      () => 'conversation',
+    );
+    hooks.registerApprovalRequester(
+      'conversation',
+      async (tool, guardianReason) =>
+        (await elicitation(
+          { ...tool, type: 'tool-approval' },
+          guardianReason,
+        )) === true,
+    );
+  } else {
+    hooks.registerApprovalRequester('conversation', async () => false);
+  }
+  if (!hooks.beforeToolCall) throw new Error('Missing Station pre-tool hook');
+  return (
+    (await hooks.beforeToolCall(
+      { toolName, toolCallId: 'tool-1', toolArgs: {} },
+      { agentSlug: 'planner', conversationId: 'conversation' },
+    )) === true
+  );
 }
 
 /**
@@ -173,7 +311,6 @@ describe('tool-policy delivery declaration tripwire (station#2245)', () => {
       permissionHook: 'requestPermission',
       evidence: 'sharedStagedPolicy',
       toolIdentity: 'self-reported',
-      coverageLimit: expect.stringContaining('report a tool name'),
     });
     expect(ENGINE_CAPABILITY_MATRICES.codex.toolPolicy).toMatchObject({
       state: 'unsupported',
@@ -181,6 +318,102 @@ describe('tool-policy delivery declaration tripwire (station#2245)', () => {
     });
     expect(UNKNOWN_EXTERNAL_ENGINE_MATRIX.toolPolicy.state).toBe('unsupported');
   });
+
+  const reservedTools: Record<string, string> = {
+    'station-control': 'list_agents',
+    'station-knowledge': 'search_knowledge',
+    'station-browser': 'browser_click',
+  };
+  const sharedCallbacks = new Map([
+    ['claude-adapter', 'resolvePreToolPolicy'],
+    ['acp-adapter', 'resolveAcpPreToolPolicy'],
+  ]);
+  const cases: {
+    pattern: string;
+    externalName: string;
+    mcp?: { server: string; tool: string };
+  }[] = [
+    { pattern: 'Read', externalName: 'Read' },
+    { pattern: 'Read*', externalName: 'ReadFile' },
+    {
+      pattern: 'mcp/github/read',
+      externalName: 'mcp__github__read',
+      mcp: { server: 'github', tool: 'read' },
+    },
+    ...RESERVED_BUILTIN_SERVER_IDS.map((server) => {
+      const tool = reservedTools[server];
+      if (!tool) throw new Error(`Missing reserved tool fixture for ${server}`);
+      return {
+        pattern: `${server}_*`,
+        externalName: `mcp__${server}__${tool}`,
+        mcp: { server, tool },
+      };
+    }),
+  ];
+
+  test.each(cases)(
+    'matches declared adapter coverage for $pattern against the approval matcher',
+    async ({ pattern, externalName, mcp }) => {
+      const servers = [
+        {
+          id: 'station-control',
+          command: 'node',
+          args: [builtinStationControlServerPath()],
+        },
+        {
+          id: 'station-knowledge',
+          command: 'node',
+          args: [builtinStationKnowledgeServerPath()],
+        },
+      ];
+      const sharedClaims = runtimeApprovalNameClaims();
+      for (const [engine, { toolPolicy }] of Object.entries(
+        ENGINE_CAPABILITY_MATRICES,
+      )) {
+        const supported =
+          adapterToolRuleSupport(engine, pattern) !== 'unsupported';
+        if (toolPolicy.state === 'native') {
+          expect(
+            await stationApproves(pattern, externalName, mcp, false),
+            'Station without the rule',
+          ).toBe(false);
+          expect(
+            await stationApproves(pattern, externalName, mcp),
+            engine,
+          ).toBe(supported);
+        } else if (toolPolicy.state === 'partial') {
+          const { approvalNameClaims } = adapterWiring(
+            adapterSource(toolPolicy.adapterModule),
+          );
+          const sharedCallback = sharedCallbacks.get(toolPolicy.adapterModule);
+          const local = [...approvalNameClaims];
+          const shared = sharedCallback
+            ? sharedClaims.get(sharedCallback)
+            : undefined;
+          expect(local, `${engine} adapter path`).toHaveLength(1);
+          expect(shared, `${engine} shared policy path`).toHaveLength(1);
+          for (const [path, provenance] of [
+            ['adapter', local[0]],
+            ['shared policy', shared?.[0]],
+          ]) {
+            if (provenance !== 'authentic' && provenance !== 'self-reported')
+              throw new Error(`Unresolved ${engine} ${path} name provenance`);
+            expect(
+              isAutoApprovedExternalTool(
+                externalName,
+                [pattern],
+                servers,
+                provenance,
+              ),
+              `${engine} ${path}`,
+            ).toBe(supported);
+          }
+        } else {
+          expect(supported, engine).toBe(false);
+        }
+      }
+    },
+  );
 
   test.each([
     ['beforeToolCall direct', 'beforeToolCall();', 'beforeToolCall'],

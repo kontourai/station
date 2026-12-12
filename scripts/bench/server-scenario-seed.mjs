@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { parentPort } from 'node:worker_threads';
 import { crc32, deflateSync } from 'node:zlib';
 import { getOrchestrationDatabasePath } from '@scenario/database-path';
 import { EventStore } from '@scenario/event-store';
@@ -42,37 +44,20 @@ function png(index) {
     chunk('IEND', Buffer.alloc(0)),
   ]);
 }
-try {
-  for (let i = 0; i < options.sessions; i += 1) {
-    const id = i === 0 ? threadId : `perf-session-${i}`;
-    store.upsertSession({
-      ...base,
-      updatedAt: createdAt,
-      threadId: id,
-      status: 'ready',
-    });
-    store.appendEvent({
-      ...base,
-      threadId: id,
-      eventId: `${id}-start`,
-      method: 'session.started',
-      sessionId: id,
-      metadata: { userId: principal.id, agentSlug: 'perf-deterministic' },
-    });
-  }
+function* historyEvents(threadId, prefix, turns, images) {
   // A deterministic engine event tape, using the same canonical ingress and
   // attachment projection as live writers. No adapter or model is invoked.
-  for (let i = 0; i < options.turns; i += 1) {
-    const turnId = `perf-turn-${i}`;
+  for (let i = 0; i < turns; i += 1) {
+    const turnId = `${prefix}-turn-${i}`;
     const event = {
       ...base,
       createdAt: new Date(Date.parse(createdAt) + (i + 1) * 1000).toISOString(),
       threadId,
       turnId,
     };
-    const image = i >= options.turns - options.images;
+    const image = i >= turns - images;
     const bytes = image ? png(i) : undefined;
-    store.appendEvent({
+    yield {
       ...event,
       eventId: `${turnId}-start`,
       method: 'turn.started',
@@ -91,22 +76,111 @@ try {
             ],
           }
         : {}),
-    });
+    };
     for (let j = 0; j < 2; j += 1)
-      store.appendEvent({
+      yield {
         ...event,
         eventId: `${turnId}-text-${j}`,
         method: 'content.text-delta',
         itemId: `${turnId}-answer`,
         delta: `Deterministic answer ${i}/${j}. `,
-      });
-    store.appendEvent({
+      };
+    yield {
       ...event,
       eventId: `${turnId}-end`,
       method: 'turn.completed',
       finishReason: 'stop',
       outputText: `Deterministic answer ${i}.`,
+    };
+  }
+}
+// coCommit runs before its enclosing event is inserted. Reserve the final
+// event for that call so the nested writes retain the original tape order.
+// Blob writes must happen outside a transaction, even in the primary history.
+function seedHistory(id, prefix, turns, images) {
+  const batch = [];
+  function flush() {
+    const last = batch.pop();
+    if (!last) return;
+    store.appendEvent(last, [], () => {
+      for (const prior of batch) store.appendEvent(prior);
     });
+    batch.length = 0;
+  }
+  for (const event of historyEvents(id, prefix, turns, images)) {
+    if (event.attachments?.length) {
+      flush();
+      store.appendEvent(event);
+      continue;
+    }
+    batch.push(event);
+    if (batch.length === 200) flush();
+  }
+  flush();
+}
+
+// The isolated writer appends through a second EventStore connection. Each
+// acknowledgment follows commit, so the next read round sees a newer history.
+async function stream(port, rounds) {
+  const turnId = 'perf-stream';
+  const event = {
+    ...base,
+    threadId,
+    turnId,
+    createdAt: new Date().toISOString(),
+  };
+  store.appendEvent({
+    ...event,
+    eventId: `${turnId}-start`,
+    method: 'turn.started',
+    prompt: 'Stream a deterministic answer',
+    metadata: { userId: principal.id },
+  });
+  port.postMessage('ready');
+  for (let i = 0; i < rounds; i++) {
+    const [round] = await once(port, 'message');
+    assert.equal(round, i);
+    store.appendEvent({
+      ...event,
+      eventId: `${turnId}-${i}`,
+      method: 'content.text-delta',
+      itemId: `${turnId}-answer`,
+      delta: `Part ${i}. `,
+    });
+    if (i === rounds - 1)
+      store.appendEvent({
+        ...event,
+        eventId: `${turnId}-end`,
+        method: 'turn.completed',
+        finishReason: 'stop',
+      });
+    port.postMessage(i);
+  }
+}
+
+function seed() {
+  for (let i = 0; i < options.sessions; i += 1) {
+    const id = i === 0 ? threadId : `perf-session-${i}`;
+    store.upsertSession({
+      ...base,
+      updatedAt: createdAt,
+      threadId: id,
+      status: 'ready',
+    });
+    store.appendEvent({
+      ...base,
+      threadId: id,
+      eventId: `${id}-start`,
+      method: 'session.started',
+      sessionId: id,
+      metadata: { userId: principal.id, agentSlug: 'perf-deterministic' },
+    });
+  }
+  seedHistory(threadId, 'perf', options.turns, options.images);
+  const { histories, turns } = options.busy ?? { histories: 0, turns: 0 };
+  for (let i = 1; i <= histories; i += 1) {
+    const id = `perf-session-${i}`;
+    seedHistory(id, id, turns, 0);
   }
   const events = store.listEventPage(threadId, {
     afterSequence: 0,
@@ -123,16 +197,41 @@ try {
     attachments.every((image) => image.blobRef && !image.dataUrl),
     'real writer must externalize image bytes',
   );
+  const ids = store
+    .readSessions()
+    .map((s) => s.threadId)
+    .filter((id) => id.startsWith('perf-'));
+  const counts = store.countEventsByThreads(ids);
+  for (let i = 1; i <= histories; i += 1) {
+    assert.equal(
+      counts.get(`perf-session-${i}`),
+      1 + turns * 4,
+      `history ${i} event count`,
+    );
+  }
+  const totalEvents = [...counts.values()].reduce(
+    (sum, count) => sum + count,
+    0,
+  );
+  assert.equal(
+    totalEvents,
+    options.sessions + 4 * (options.turns + histories * turns),
+    'total seeded events',
+  );
   console.log(
     JSON.stringify({
-      sessions: store
-        .readSessions()
-        .filter((s) => s.threadId.startsWith('perf-')).length,
+      sessions: ids.length,
       events: events.length,
+      totalEvents,
       images: attachments.length,
       threadId,
     }),
   );
+}
+
+try {
+  if (parentPort) await stream(parentPort, options.rounds);
+  else seed();
 } finally {
   store.close();
 }

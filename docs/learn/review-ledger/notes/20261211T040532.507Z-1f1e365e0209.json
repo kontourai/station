@@ -1,0 +1,125 @@
+{
+  "revision": "4cf2185404d6632c3cb8e3800564fadbcd105fe0",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the name and regular catalog against both preview paths in ChatInputArea and SessionModelPicker. The preview still selects the Agent-scoped catalog.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ChatInputArea.test.tsx","src-ui/src/__tests__/SessionModelPicker.test.tsx","src-ui/src/__tests__/StartComposerParity.test.tsx","src-ui/src/__tests__/composer-sizing.browser.test.tsx","src-ui/src/components/ComposerChoice.css","src-ui/src/components/ComposerChoice.tsx","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/chat-start/StartMenus.tsx","src-ui/src/components/chat-start/__tests__/StartModelPicker.test.tsx","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the start-composer entry against NewChatModal and StartComposer. The project and Start controls still use the same onboarding flow.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the Station-scoped picker title and Station-to-Project sequence against StationScopedModelPicker.","inputs":["docs/guides/machine-relationships.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked local work search and connected Station search against both palette components. The local search label now uses sentence case with either preview setting.","inputs":["docs/reference/sdk.md","src-ui/src/components/CommandPalette.tsx","src-ui/src/components/search/WorkspaceSearchPalette.tsx"]},
+
+    {"path":"docs/third-party/provider-icons.md","note":"Checked the composer settings trigger and its Agent-glyph fallback against ComposerRunControl.","inputs":["docs/third-party/provider-icons.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked Station selection and the Agent & model title against StationScopedModelPicker and the start composer.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/StartComposerParity.test.tsx","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Checked the copy guide and UI scope instructions against the ratchet. The general style inventory retains its baseline and the three retired phrases are rejected throughout UI source files.","inputs":["scripts/ui-copy-style.mjs"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the copy guide and UI scope instructions against the ratchet. The general style inventory retains its baseline and the three retired phrases are rejected throughout UI source files.","inputs":["scripts/ui-copy-style.mjs"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked reply picker and composer settings coverage. When both dialogs share a title, the model picker has its own close control and the setup panel has Close settings.","inputs":["src-ui/src/__tests__/ChatInputArea.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the model picker lifecycle assertions after updating the dialog name. The tests retain the focus and dismissal checks.","inputs":["src-ui/src/__tests__/SessionModelPicker.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the start-model name assertions alongside the Project default and last-used behavior. Both start surfaces exercise the shared composer.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the start-model name assertions alongside the Project default and last-used behavior. Both start surfaces exercise the shared composer.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked that the responsive geometry cases still open the picker through the composer and distinguish the two dialogs by their close controls.","inputs":["src-ui/src/__tests__/composer-sizing.browser.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked that the responsive geometry cases still open the picker through the composer and distinguish the two dialogs by their close controls.","inputs":["src-ui/src/__tests__/composer-sizing.browser.test.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the command palette, keyboard shortcuts, desktop tray and SDK search references. Only the local search button casing changed.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the command palette, keyboard shortcuts, desktop tray and SDK search references. Only the local search button casing changed.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the command palette, keyboard shortcuts, desktop tray and SDK search references. Only the local search button casing changed.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the command palette, keyboard shortcuts, desktop tray and SDK search references. Only the local search button casing changed.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the composer and responsive rules. Comment wording changed without a CSS selector or property change.","inputs":["src-ui/src/components/ComposerChoice.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the composer and responsive rules. Comment wording changed without a CSS selector or property change.","inputs":["src-ui/src/components/ComposerChoice.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed composer and responsive behavior. Comment wording changed without a control behavior change.","inputs":["src-ui/src/components/ComposerChoice.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed composer and responsive behavior. Comment wording changed without a control behavior change.","inputs":["src-ui/src/components/ComposerChoice.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked start-composer ownership, Agent and model identity, and getting started controls. The compact composer uses the shared label selector.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked start-composer ownership, Agent and model identity, and getting started controls. The compact composer uses the shared label selector.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Checked start-composer ownership, Agent and model identity, and getting started controls. The compact composer uses the shared label selector.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Checked start-composer ownership, Agent and model identity, and getting started controls. The compact composer uses the shared label selector.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Checked start-composer ownership, Agent and model identity, and getting started controls. The compact composer uses the shared label selector.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Checked start-composer ownership, Agent and model identity, and getting started controls. The compact composer uses the shared label selector.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked start-composer ownership, Agent and model identity, and getting started controls. The compact composer uses the shared label selector.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the local and Station-scoped start picker hosts. They share the Agent & model title and the existing catalog scoping remains feature-dependent.","inputs":["src-ui/src/components/chat-start/StartMenus.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the same exact dialog name in both catalog-scoping cases and retained the external model selection assertion.","inputs":["src-ui/src/components/chat-start/__tests__/StartModelPicker.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the reply chip, setup Agent row and empty catalog path. The shared SessionModelPicker renders empty and loading states and the chip exposes one name in both previews.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the reply chip, setup Agent row and empty catalog path. The shared SessionModelPicker renders empty and loading states and the chip exposes one name in both previews.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the responsive rules. The change is a comment about the composer settings and has no selector or property effects.","inputs":["src-ui/src/components/control-surfaces.css"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked new-chat repair, start, and modal ownership against the shared picker frame. The frame supplies the same title while its catalog loads.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked new-chat repair, start, and modal ownership against the shared picker frame. The frame supplies the same title while its catalog loads.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked new-chat repair, start, and modal ownership against the shared picker frame. The frame supplies the same title while its catalog loads.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Checked new-chat repair, start, and modal ownership against the shared picker frame. The frame supplies the same title while its catalog loads.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Checked new-chat repair, start, and modal ownership against the shared picker frame. The frame supplies the same title while its catalog loads.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked new-chat repair, start, and modal ownership against the shared picker frame. The frame supplies the same title while its catalog loads.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked work search entry points and input copy against the shortcut guide, module map, and SDK reference. The local search placeholder uses sentence case.","inputs":["src-ui/src/components/search/WorkspaceSearchPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked work search entry points and input copy against the shortcut guide, module map, and SDK reference. The local search placeholder uses sentence case.","inputs":["src-ui/src/components/search/WorkspaceSearchPalette.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked work search entry points and input copy against the shortcut guide, module map, and SDK reference. The local search placeholder uses sentence case.","inputs":["src-ui/src/components/search/WorkspaceSearchPalette.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked composer, Agent configuration, connection, and self-configuring Agent references. The shared frame provides the heading. Provider catalog, effort, and selection contracts keep their existing ownership.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked composer, Agent configuration, connection, and self-configuring Agent references. The shared frame provides the heading. Provider catalog, effort, and selection contracts keep their existing ownership.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked composer, Agent configuration, connection, and self-configuring Agent references. The shared frame provides the heading. Provider catalog, effort, and selection contracts keep their existing ownership.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked composer, Agent configuration, connection, and self-configuring Agent references. The shared frame provides the heading. Provider catalog, effort, and selection contracts keep their existing ownership.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked composer, Agent configuration, connection, and self-configuring Agent references. The shared frame provides the heading. Provider catalog, effort, and selection contracts keep their existing ownership.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the coverage matrix against the default-Agent journey and its renamed composer control.","inputs":["tests/default-agent-workflow.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the documented Task-first Home journeys. The helper scopes the picker by its named close control, and opens it through the Agent row.","inputs":["tests/helpers/task-first-home.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the documented Task-first Home journeys. The helper scopes the picker by its named close control, and opens it through the Agent row.","inputs":["tests/helpers/task-first-home.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the mobile composer journey mapping. Updated copy locators still reach the same toolbar, settings and picker actions.","inputs":["tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/design/motion.md","note":"Checked screenshot, motion and telemetry evidence ownership. The changed selectors reach the same controls and preserve historical capture identities.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked screenshot, motion and telemetry evidence ownership. The changed selectors reach the same controls and preserve historical capture identities.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked screenshot, motion and telemetry evidence ownership. The changed selectors reach the same controls and preserve historical capture identities.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked screenshot, motion and telemetry evidence ownership. The changed selectors reach the same controls and preserve historical capture identities.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Home task and provider-model journeys against the testing guide and coverage matrix. The updated picker name is distinct from composer settings through the close control.","inputs":["tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the Home task and provider-model journeys against the testing guide and coverage matrix. The updated picker name is distinct from composer settings through the close control.","inputs":["tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked SDK guide and package scope citations. The changed sentence-case label concerns only local workspace search copy.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked SDK guide and package scope citations. The changed sentence-case label concerns only local workspace search copy.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

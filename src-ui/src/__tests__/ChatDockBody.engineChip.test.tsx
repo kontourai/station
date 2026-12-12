@@ -249,7 +249,7 @@ async function engineChip() {
   if (trigger.getAttribute('aria-expanded') !== 'true')
     fireEvent.click(trigger);
   const button = await screen.findByRole('button', {
-    name: /^Engine & model:/,
+    name: /^Agent & model:/,
   });
   const panel = button.closest('.composer-run-panel');
   // The caption's own text node is the engine, its span the move hint; the
@@ -318,7 +318,13 @@ describe('ChatDockBody composer engine chip', () => {
     );
     expect(document.querySelector('.chat-input__next-turn-notice')).toBeNull();
     const name = button.getAttribute('aria-label') ?? '';
-    expect(name).toContain('Session engine: Codex. Agent default: OpenCode.');
+    const disagreement = button
+      .getAttribute('aria-description')
+      ?.match(/Session engine: [^.]+\. Agent default: [^.]+\./)?.[0];
+    expect(disagreement).toBe(
+      'Session engine: Codex. Agent default: OpenCode.',
+    );
+    expect(name).not.toContain('Session engine:');
     // An open Session keeps its engine: nothing predicts the next turn moves.
     expect(name).not.toMatch(/new session|next turn/i);
   });

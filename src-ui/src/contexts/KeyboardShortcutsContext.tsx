@@ -369,7 +369,10 @@ function editingChordOwnsKey(
   ownerDocument: Document,
 ): boolean {
   if (
-    (shortcut.id === 'chats.previous' || shortcut.id === 'chats.next') &&
+    (shortcut.id === 'chats.previous' ||
+      shortcut.id === 'chats.next' ||
+      shortcut.id === 'app.historyBack' ||
+      shortcut.id === 'app.historyForward') &&
     isTextEntryTarget(targetElement)
   )
     return true;

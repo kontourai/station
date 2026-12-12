@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { stateToneColours } from './state-tone-formulas';
 
 /**
  * #2140: three components used to paint colour literals through `style={}`,
@@ -193,48 +194,38 @@ function codeBlockSurface(
   if (value === undefined) return undefined;
   return resolveHex(value, new Map([...vendorTokens, ...rungs])) ?? undefined;
 }
-const themes = [
-  {
-    name: 'dark',
-    rungs: declarations(css, ROOT_MATCHING),
-    backdrops: (() => {
-      const k = declarations(vendor, /^:root$/);
-      return {
-        '--bg-primary': k.get('--k-bg'),
-        '--bg-secondary': k.get('--k-panel'),
-        '--bg-selected': mix(
-          k.get('--k-brand') as string,
-          SELECTED_LINE_TINT,
-          k.get('--k-bg') as string,
-        ),
-        '--syntax-background': codeBlockSurface(
-          declarations(css, ROOT_MATCHING),
-          k,
-        ),
-      };
-    })(),
-  },
-  {
-    name: 'light',
-    rungs: declarations(css, BARE_LIGHT),
-    backdrops: (() => {
-      const k = declarations(vendor, BARE_LIGHT);
-      return {
-        '--bg-primary': k.get('--k-bg'),
-        '--bg-secondary': k.get('--k-panel'),
-        '--bg-selected': mix(
-          k.get('--k-brand') as string,
-          SELECTED_LINE_TINT,
-          k.get('--k-bg') as string,
-        ),
-        '--syntax-background': codeBlockSurface(
-          declarations(css, BARE_LIGHT),
-          k,
-        ),
-      };
-    })(),
-  },
-] as const;
+const themes = (['dark', 'light'] as const).map((name) => {
+  const rungs = declarations(
+    css,
+    name === 'light' ? BARE_LIGHT : ROOT_MATCHING,
+  );
+  const kit = declarations(vendor, name === 'light' ? BARE_LIGHT : /^:root$/);
+  // Follow the meter aliases through Station's state inks. Keep the
+  // declarations separate so an inherited rung still fails the coverage check.
+  const palette = {
+    ...Object.fromEntries(kit),
+    CanvasText: name === 'light' ? '#000000' : '#ffffff',
+  };
+  const scope = new Map([...kit, ...rungs]);
+  for (const tone of ['success', 'warning', 'danger'] as const) {
+    scope.set(`--st-${tone}-ink`, stateToneColours(tone, palette).ink);
+  }
+  return {
+    name,
+    rungs,
+    scope,
+    backdrops: {
+      '--bg-primary': kit.get('--k-bg'),
+      '--bg-secondary': kit.get('--k-panel'),
+      '--bg-selected': mix(
+        kit.get('--k-brand') as string,
+        SELECTED_LINE_TINT,
+        kit.get('--k-bg') as string,
+      ),
+      '--syntax-background': codeBlockSurface(rungs, kit),
+    },
+  };
+});
 
 describe('theme rungs clear their contrast floor on every backdrop (#2140)', () => {
   test('the selected-line tint modelled here is the one index.css declares', () => {
@@ -277,7 +268,7 @@ describe('theme rungs clear their contrast floor on every backdrop (#2140)', () 
       )) {
         test(`${theme.name}: ${family.token} as ${family.renders} on ${backdropName} >= ${family.floor}:1`, () => {
           const value = theme.rungs.get(family.token) as string;
-          const hex = resolveHex(value, theme.rungs);
+          const hex = resolveHex(value, theme.scope);
           expect(
             hex,
             `${family.token} in ${theme.name} resolves to "${value}", which is not a hex colour reachable within this theme`,

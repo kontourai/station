@@ -163,14 +163,14 @@ Done when: Every v1 screen is delivered and the preview list is the agreed one.
 | 5.13 | #5466 | Show automations with the next seven days and recent outcomes | `automations-inbox-01` 1, 2, 3, 4; `automations-inbox-02` 1, 2, 3, 4, 5, 6, 7, 8, 9 | M | 0.18 |
 | 5.14 | #5467 | Give each automation its own page, including when it paused itself | `automations-inbox-03` 1, 2, 3, 4, 5, 6, 7, 8, 9, 10; `automations-inbox-05` 1, 2, 3, 4, 5; `automations-inbox-07` 1, 2, 3 | M | 5.13 |
 | 5.15 | #5468 | Rebuild the automation form around what it should do | `automations-inbox-04` 1, 2, 3, 4, 5, 6, 7 | M | 5.13, 0.18 |
-| 5.16 | #5469 | Restyle the automation proposal card in chat | `automations-inbox-06` 1, 2, 3, 4, 5 | S | 5.15 |
+| 5.25 | #5496 | Create an automation turned off, and let `propose_job` carry a display name | follow-up of 0.18 | S | 0.18, 5.15 |
+| 5.16 | #5469 | Restyle the automation proposal card in chat | `automations-inbox-06` 1, 2, 3, 4, 5 | S | 5.15, 5.25 |
 | 5.17 | #5470 | Group Settings, move rows to their owners, and save as you change | `settings-06` 1, 4 | L | 2.1, 2.8, 2.11, 3.10, 4.1, 5.2, 5.15, 5.11 |
 | 5.18 | #5471 | Find any setting, including moved ones | `settings-06` 2; `settings-09` 1, 2, 3, 4 | M | 5.17 |
 | 5.19 | #5472 | Merge Appearance into Settings, summarise Permissions and safety, and simplify Notifications settings | `settings-06` 3, 5; `settings-07` 1, 2, 3, 4, 5, 6; `settings-08` 1, 2, 3, 4, 5 | M | 5.17, 4.14 |
 | 5.22 | #5473 | Split Profile into Settings › Account and a Usage page | `settings-12` 1, 2, 3, 4; `settings-13` 1, 2, 3, 4, 6, 7, 9 | M | 5.17 |
 | 5.23 | #5474 | Turn previews on and sort the rest | `settings-10` 1, 2, 3, 4 | M | 5.17 |
 | 5.24 | #5475 | Make Developer a Settings group behind Developer mode | `settings-11` 1, 2, 3, 4 | M | 5.23 |
-| 5.25 | #5496 | Create an automation turned off, and let `propose_job` carry a display name | follow-up of 0.18 | S | 0.18, 5.15 |
 
 ## Not in the first release
 

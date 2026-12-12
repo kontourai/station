@@ -6,6 +6,7 @@ import {
   stationJson,
   test,
 } from './helpers/peer-chat-stations';
+import { FIRST_RENDER_TIMEOUT_MS } from './helpers/region-placement';
 
 test.setTimeout(600_000);
 
@@ -239,6 +240,9 @@ test('owner Device chats through a real Station delegation and keeps target refu
     { enabled: true },
   );
   await page.reload();
+  await expect(
+    page.getByRole('button', { name: 'Send', exact: true }),
+  ).toBeEnabled({ timeout: FIRST_RENDER_TIMEOUT_MS });
   await expect(composer).toBeEditable();
   // Narrow the actual receiver grant, keeping its read authority for definite refusal.
   await stationJson(

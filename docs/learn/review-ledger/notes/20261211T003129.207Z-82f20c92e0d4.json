@@ -1,0 +1,17 @@
+{
+  "revision": "b2bcba2f3902ebc1110d53c1f79465a5b955b9e5",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked the Tool servers browser fixture against the Run a check confirmation and its mocked reconnect receipt. The Provider and Engines captures still follow the same paths. The coverage matrix describes a browser fixture, and the smoke reference requires its separate live engine receipts.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Tool servers browser fixture against the Run a check confirmation and its mocked reconnect receipt. The Provider and Engines captures still follow the same paths. The coverage matrix describes a browser fixture, and the smoke reference requires its separate live engine receipts.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Checked the Tool servers browser fixture against the Run a check confirmation and its mocked reconnect receipt. The Provider and Engines captures still follow the same paths. The coverage matrix describes a browser fixture, and the smoke reference requires its separate live engine receipts.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Checked the Tool servers browser fixture against the Run a check confirmation and its mocked reconnect receipt. The Provider and Engines captures still follow the same paths. The coverage matrix describes a browser fixture, and the smoke reference requires its separate live engine receipts.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the Tool servers browser fixture against the Run a check confirmation and its mocked reconnect receipt. The Provider and Engines captures still follow the same paths. The coverage matrix describes a browser fixture, and the smoke reference requires its separate live engine receipts.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the Tool servers browser fixture against the Run a check confirmation and its mocked reconnect receipt. The Provider and Engines captures still follow the same paths. The coverage matrix describes a browser fixture, and the smoke reference requires its separate live engine receipts.","inputs":["tests/connections-crud.spec.ts"]}
+  ]
+}

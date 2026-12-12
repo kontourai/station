@@ -1,0 +1,35 @@
+{
+  "revision": "c9bb9e345f42290187872882f9641e3726329321",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The Settings view and device store still own the settings shell and local persistence. Checked the new preview-only Chat entry uses those same owners.","inputs":["docs/architecture/module-map.md","src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The edited transcript cases exercise settled reply metrics and visibility. Tool policy stays on the original runtime event and approval path.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/__tests__/ChatMessageList.mobileTurnFold.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the legacy model attribution and fork actions. Signature fields follow settlement and Customize is available only with the Chat workspace preview.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"The new preference controls fields within a reply. The registry and store still load and validate placement records through the existing parser.","inputs":["docs/design/placement.md","src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked narrow subscriptions and persistence through the device settings envelope. Existing composite settings retain their explicit validation lists.","inputs":["docs/design/settings-architecture.md","src-ui/src/components/chat/MessageBubble.tsx","src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the linked Settings guide addition. Reply fields consume recorded metrics and leave execution and usage controls unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/connections.md","note":"The device store adds import validation for one presentation setting. Connection authority and appearance overlays use their existing paths.","inputs":["docs/guides/connections.md","src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The documented Customize choices use the existing Chat workspace preview selector. Default reply fields use the same registry defaults with the preview off.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the device store change against shortcut import. The added boolean fields use the generic validator while shortcut bindings retain their dedicated validator.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The device store change adds local reply field validation. Responsive layout and gesture settings retain their read and write paths.","inputs":["docs/guides/responsive-ui.md","src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Reply display fields are presentation preferences. The device store change leaves theme resolution, boot caching and account overlays unchanged.","inputs":["docs/guides/theming.md","src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"The store adds a device composite preference using its existing local envelope. This preference has no backend write path.","inputs":["docs/patterns/backend.md","src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The new preference follows the device store subscription and update paths and the same boolean composite import validation as existing row details.","inputs":["docs/patterns/frontend.md","src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Settled at label, accessible field prefixes and Settings entry against the dialog and transcript. Reply display reads only the signature and estimated-cost preferences.","inputs":["docs/user/settings.md","src-ui/src/components/chat/ReplySignature.tsx","src-ui/src/components/chat/ReplySignatureCustomization.tsx","src-ui/src/components/chat/reply-signature-fields.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked that preview-off phone replies keep only the existing inline Branch action and that the signature does not add provenance actions to the legacy menu.","inputs":["docs/user/workspace-checkpoints.md","src-ui/src/components/chat/MessageBubble.tsx"]}
+  ]
+}

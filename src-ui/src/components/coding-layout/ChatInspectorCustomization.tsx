@@ -15,7 +15,7 @@ const defaults: SectionPreference[] = [
   { id: 'running', shown: true },
   { id: 'lineage', shown: true },
   { id: 'usage', shown: true },
-  { id: 'checks', shown: true },
+  { id: 'checks', shown: false },
 ];
 
 function readSections(): SectionPreference[] {

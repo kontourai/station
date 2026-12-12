@@ -29,6 +29,10 @@ import {
 } from '@testing-library/react';
 import { type ComponentProps, Suspense } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  ChatWorkspacePreviewContext,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
+} from '../app-shell/chat-workspace-preview';
 import { installStationConnectionAuthorityCapture } from '../connections/station-connection-authority';
 import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
@@ -134,6 +138,7 @@ vi.mock('@kontourai/station-sdk', async () => {
     usePairedDevicesQuery: () => ({ data: [] }),
     fetchPairedDevices: async () => [{ kind: 'device', revokedAt: null }],
     useAgentsQuery: () => ({ data: [] }),
+    useIntegrationsQuery: () => ({ data: [] }),
     useACPConnectionsQuery: () => ({ data: [] }),
     useProjectChatDefaultsQuery: () => ({ data: undefined }),
     useAutomationSources: () => ({
@@ -630,6 +635,22 @@ let pluginVisibilityStale: { error: Error } | null = null;
 vi.mock('../platform/PlatformProfileContext', () => ({
   usePlatformProfile: () => ({ isMobile, isDesktop }),
 }));
+const moveRegionPanes = vi.hoisted(() => vi.fn());
+let dockRegionMounted = false;
+vi.mock('../contexts/RegionModelContext', async (load) => {
+  const real = await load<typeof import('../contexts/RegionModelContext')>();
+  const { DEFAULT_DEVICE_REGION_ARRANGEMENT } = await import(
+    '../regions/region-model'
+  );
+  return {
+    ...real,
+    useRegionModelOptional: () =>
+      dockRegionMounted
+        ? { regions: DEFAULT_DEVICE_REGION_ARRANGEMENT, moveRegionPanes }
+        : null,
+  };
+});
+
 const navigateMock = vi.hoisted(() => vi.fn());
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: navigateMock }),
@@ -787,7 +808,7 @@ describe('settings catalog completeness', () => {
     };
   });
 
-  async function renderSettings() {
+  async function renderSettings(chatWorkspaceEnabled = false) {
     const { SettingsView } = await import('../views/SettingsView');
     const client = new QueryClient();
     // A fresh element every time: React bails out of re-rendering when handed
@@ -805,7 +826,14 @@ describe('settings catalog completeness', () => {
           <Suspense
             fallback={<div role="status" aria-label="Loading Settings page" />}
           >
-            <SettingsView onBack={vi.fn()} />
+            <ChatWorkspacePreviewContext.Provider
+              value={{
+                ...DEFAULT_CHAT_WORKSPACE_PREVIEW,
+                enabled: chatWorkspaceEnabled,
+              }}
+            >
+              <SettingsView onBack={vi.fn()} />
+            </ChatWorkspacePreviewContext.Provider>
           </Suspense>
         </AuthorityPersistenceContext.Provider>
       </QueryClientProvider>
@@ -841,13 +869,20 @@ describe('settings catalog completeness', () => {
     };
     window.history.replaceState({}, '', '/settings');
     const overview = await renderSettings();
-    const account = within(
-      await screen.findByRole('region', { name: /^You\s*Account$/ }),
-    );
-    const device = within(screen.getByRole('region', { name: 'This device' }));
-    const station = within(
-      screen.getByRole('region', { name: /^Your Stations\s*Station$/ }),
-    );
+    const accountGroup = await screen.findByRole('region', {
+      name: /^You\s*Account$/,
+    });
+    const deviceGroup = screen.getByRole('region', { name: 'This device' });
+    const stationGroup = screen.getByRole('region', {
+      name: /^Your Stations\s*Station$/,
+    });
+    const account = within(accountGroup);
+    const device = within(deviceGroup);
+    const station = within(stationGroup);
+    const scopes = screen.getAllByRole('region', {
+      name: /^(You\s*Account|This device|Your Stations\s*Station)$/,
+    });
+    expect(scopes).toEqual([accountGroup, deviceGroup, stationGroup]);
     expect(station.getByText('Owner')).toBeTruthy();
     expect(station.getByText('Connected')).toBeTruthy();
     const activeRow = station.getByText('Connected').closest('.page-row');
@@ -858,66 +893,95 @@ describe('settings catalog completeness', () => {
       'Default modeAsk first',
     );
     expect(facts.getByText('Devices with access')).toBeTruthy();
-    expect(facts.getByText('Tokens (7 days)')).toBeTruthy();
+    expect(facts.getByText('Tokens, 7 days')).toBeTruthy();
     expect(
-      device.getByRole('link', { name: 'Estimated costs' }).closest('.page-row')
+      device.getByRole('link', { name: 'Show estimates' }).closest('.page-row')
         ?.textContent,
     ).toContain('On');
-    for (const [group, links] of [
-      [
-        account,
-        {
-          Account:
-            'account-preferences&highlight=personal-all-engines-approval',
-          Appearance: 'appearance&highlight=theme',
-          'Chat preferences': 'chat&highlight=model-picker-preferences',
-        },
-      ],
-      [
-        device,
-        {
-          'Chat layout': 'chat&highlight=chat-auto-float-browser',
-          'Estimated costs': 'chat&highlight=show-estimated-costs',
-          Notifications: 'notifications&highlight=push-notifications',
-          Voice: 'voice&highlight=speech-to-text',
-          'Keyboard shortcuts':
-            'keyboard-shortcuts&highlight=keyboard-shortcuts',
-        },
-      ],
-      [
-        station,
-        {
-          'Permissions and safety': 'permissions',
-          Workspaces: 'agent-runs&highlight=default-workspace-isolation',
-          'Privacy and data': 'telemetry&highlight=usage-telemetry',
-          Memory: 'knowledge&highlight=knowledge-conversation-history',
-          Updates: 'system&highlight=core-app-updates',
-        },
-      ],
-    ] as const) {
-      for (const [label, section] of Object.entries(links)) {
-        expect(
-          group.getByRole('link', { name: label }).getAttribute('href'),
-        ).toBe(`/settings?view=${section}`);
-      }
-    }
+    const destinations = [
+      [account, 'Account', 'account-status'],
+      [account, 'Theme', 'theme'],
+      [device, 'Notifications', 'push-notifications'],
+      [device, 'Keyboard shortcuts', 'keyboard-shortcuts'],
+      [account, 'Chat and voice', 'model-picker-preferences'],
+      [device, 'Show estimates', 'show-estimated-costs'],
+      [device, 'Chat layout', 'chat-dock-position'],
+      [device, 'Sounds', null],
+      [device, 'Voice input', 'speech-to-text'],
+      [station, 'Permissions and safety', 'default-approval-mode'],
+      [station, 'Workspaces and terminals', 'default-workspace-isolation'],
+      [station, 'Privacy & sharing', 'usage-telemetry'],
+      [station, 'Memory', 'knowledge-conversation-history'],
+      [station, 'Updates and backup', 'core-app-updates'],
+    ] as const;
+    const links = destinations.map(([group, title, setting]) => ({
+      title,
+      setting,
+      href: group.getByRole<HTMLAnchorElement>('link', { name: title }).href,
+    }));
     fireEvent.click(
       station.getByRole('link', { name: 'Permissions and safety' }),
     );
     expect(navigateMock).toHaveBeenCalledWith('/settings?view=permissions');
-
-    const costsLink = device.getByRole<HTMLAnchorElement>('link', {
-      name: 'Estimated costs',
-    });
-    window.history.replaceState({}, '', costsLink.href);
     overview.unmount();
-    await renderSettings();
-    const showCosts = await screen.findByRole('switch', {
-      name: 'Show estimated costs',
-    });
-    expect(showCosts.getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(showCosts);
-    expect(setDeviceSetting).toHaveBeenCalledWith('showEstimatedCosts', false);
+
+    for (const { href, setting, title } of links) {
+      window.history.replaceState({}, '', href);
+      const page = await renderSettings();
+      if (setting) {
+        await waitFor(() =>
+          expect(
+            page.container.querySelector(`[data-catalog-id="${setting}"]`),
+            title,
+          ).toBeTruthy(),
+        );
+        if (title !== 'Permissions and safety')
+          expect(new URL(href).searchParams.get('highlight')).toBe(setting);
+      } else {
+        const sounds = screen.getByText('Notification sounds', {
+          selector: 'summary',
+        });
+        fireEvent.click(sounds);
+        expect(
+          screen.getByRole('combobox', { name: 'Approval requests sound' }),
+        ).toBeTruthy();
+      }
+      if (title === 'Show estimates') {
+        const showCosts = screen.getByRole('switch', {
+          name: 'Show estimated costs',
+        });
+        expect(showCosts.getAttribute('aria-checked')).toBe('true');
+        fireEvent.click(showCosts);
+        expect(setDeviceSetting).toHaveBeenCalledWith(
+          'showEstimatedCosts',
+          false,
+        );
+      }
+      page.unmount();
+    }
+  });
+
+  test('Dock position moves the existing Chat region', async () => {
+    dockRegionMounted = true;
+    try {
+      window.history.replaceState(
+        {},
+        '',
+        '/settings?view=chat&highlight=chat-dock-position',
+      );
+      await renderSettings();
+      const dock = await screen.findByRole('combobox', {
+        name: 'Dock position',
+      });
+      expect(dock).toHaveProperty('value', 'bottom');
+      fireEvent.change(dock, { target: { value: 'right' } });
+      expect(moveRegionPanes).toHaveBeenCalledExactlyOnceWith(
+        'bottom',
+        'right',
+      );
+    } finally {
+      dockRegionMounted = false;
+    }
   });
 
   test.each([true, false])(
@@ -1044,7 +1108,7 @@ describe('settings catalog completeness', () => {
             success: true,
             data: {
               coverage: [],
-              rows: [{ inputTokens: 100, outputTokens: 23 }],
+              rows: [{ day: '2026-12-10', inputTokens: 100, outputTokens: 23 }],
             },
           });
         }
@@ -1070,7 +1134,7 @@ describe('settings catalog completeness', () => {
         .closest('.page-row');
       expect(facts?.textContent).toContain('Default modeAuto');
       expect(facts?.textContent).toContain('Devices with access1');
-      expect(facts?.textContent).toContain('Tokens (7 days)123');
+      expect(facts?.textContent).toContain('Tokens, 7 days123');
       fireEvent.click(
         screen.getByRole('button', { name: 'Open Shared Station' }),
       );
@@ -4611,5 +4675,32 @@ describe('settings catalog completeness', () => {
       expect(row.querySelector('button')).not.toBe(document.activeElement);
       unmount();
     }
+  });
+  test('the Chat settings page opens reply signature customization with the preview enabled', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/settings?view=chat&highlight=reply-signature',
+    );
+    const regular = await renderSettings();
+    expect(screen.queryByRole('button', { name: 'Customize' })).toBeNull();
+    regular.unmount();
+
+    await renderSettings(true);
+    fireEvent.click(await screen.findByRole('button', { name: 'Customize' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Reply signature',
+    });
+    expect(
+      within(dialog).getByRole('switch', { name: 'Duration' }),
+    ).toBeTruthy();
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Close reply signature' }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Reply signature' }),
+      ).toBeNull(),
+    );
   });
 });

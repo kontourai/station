@@ -5,7 +5,6 @@ import { Select } from '@kontourai/ui/react';
 import { useState } from 'react';
 import { InfoTip } from '../../components/InfoTip';
 import { InlineLink } from '../../components/InlineLink';
-import { PageRow } from '../../components/PageRow';
 import { PageSection } from '../../components/PageSection';
 import type { AgentData } from '../../contexts/AgentsContext';
 
@@ -40,28 +39,11 @@ export function PermissionExceptions({
         <>
           Exceptions{' '}
           <InfoTip label="Exceptions">
-            Set a mode for one engine, Project or Agent.
+            A different mode for one engine, project or agent.
           </InfoTip>
         </>
       }
     >
-      {exceptions.length ? (
-        exceptions.map(({ id, level, name, mode, editor, to }) => (
-          <PageRow
-            key={`${level}:${id}`}
-            label={name}
-            description={level}
-            status={mode}
-            control={
-              <InlineLink to={to} label={`${editor} for ${name}`}>
-                {editor}
-              </InlineLink>
-            }
-          />
-        ))
-      ) : (
-        <p>Default modes apply.</p>
-      )}
       {!readOnly && (
         <div className="permissions-settings__choices">
           <Select
@@ -106,6 +88,34 @@ export function PermissionExceptions({
           </Select>
           {target && <InlineLink to={target}>Open settings</InlineLink>}
         </div>
+      )}
+      {exceptions.length ? (
+        <table className="permissions-settings__exceptions">
+          <thead>
+            <tr>
+              <th scope="col">Level</th>
+              <th scope="col">Applies to</th>
+              <th scope="col">Mode</th>
+              <th scope="col">Edited in</th>
+            </tr>
+          </thead>
+          <tbody>
+            {exceptions.map(({ id, level, name, mode, editor, to }) => (
+              <tr key={`${level}:${id}`}>
+                <td>{level}</td>
+                <td>{name}</td>
+                <td>{mode}</td>
+                <td>
+                  <InlineLink to={to} label={`${editor} for ${name}`}>
+                    {editor}
+                  </InlineLink>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p>Default modes apply.</p>
       )}
     </PageSection>
   );

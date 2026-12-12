@@ -12,6 +12,7 @@ import {
 import { InboxPullRequestFilter, type useInboxScope } from './InboxScopeFilter';
 
 import {
+  INBOX_STATUS_LABELS,
   INBOX_STATUSES,
   type InboxStatusFilter,
 } from './useInboxPanelController';
@@ -258,7 +259,7 @@ export function MobileInboxTools({
                     aria-pressed={draftStatus === value}
                     onClick={() => setDraftStatus(value)}
                   >
-                    {value}
+                    {INBOX_STATUS_LABELS[value]}
                   </Button>
                 ))}
               </div>

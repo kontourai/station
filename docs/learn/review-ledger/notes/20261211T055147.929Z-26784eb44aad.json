@@ -1,0 +1,65 @@
+{
+  "revision": "2bdbc014940dac349ffbca8a12a8638b9e1cfa73",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Reviewed the required Source verification router and fast-checks-statics readiness invocation against ci.yml. Cold Home has its own merge-group job and adds no Veritas administration, evidence-check or promotion contract.","inputs":[".veritas/README.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the verification guide edit against the module map and its product ownership entries. The probe imports the production asset handler and shared browser fixture as a caller. Product module ownership stays accurate.","inputs":["docs/architecture/module-map.md","docs/guides/development.md"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the testing guide's lane descriptions against the merge-group browser job. The exact-SHA promotion corpus and Nightly usability policy retain their existing scope.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"Compared the manifest script change with the pinned Node and pnpm installation contract. The new command uses the installed Playwright and tsx dependencies without changing workspaces or dependency installation.","inputs":["docs/design/pnpm-workspace-installation.md","package.json#/scripts"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Checked the guide changes against this decision's supervisor, startup identity and workload-budget references. The loopback asset fixture creates no supervised Station process and changes none of those inputs.","inputs":["docs/design/process-supervisor.md","docs/guides/development.md"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Checked the added npm script against the runnable-code entrypoint guidance. The Playwright probe has the documented local caller and the same hosted caller on merge groups.","inputs":["docs/guides/code-hygiene.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Traced entry graph validation, CSS enforcement, normalized and raw JS reporting and the PR delta command through the build scripts. Replaced the retired JS ceiling guidance and linked the exact merge-group browser check.","inputs":["docs/guides/code-quality.md",".github/workflows/ci.yml","docs/guides/testing.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked CI policy and actionlint routing changes for claim or handoff effects. The new job has no delegated work, claim reads, delivery receipts or authority changes.","inputs":["docs/guides/delegation-attempt-claims.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Compared the new merge-group job and workflow guard with the dependency approval, audit and artifact workflows cited here. Builds use the reviewed setup and each revision's pinned lifecycle. Audit and release evidence contracts stay accurate.","inputs":["docs/guides/dependency-security.md",".github/workflows/ci.yml","package.json#/scripts","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Checked both exact queue revision bindings, the Chromium fixture and frame marker, the maximum request and byte comparison, and the local production-build commands. Distinguished entry JS reporting from the enforced CSS limit and browser threshold.","inputs":["docs/guides/development.md",".github/workflows/ci.yml","package.json#/scripts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the CI workflow and actionlint diff for changes to the home-transfer routing or protected runner/credential handling. The new merge-group UI fixture creates no transfer and reads no Station home.","inputs":["docs/guides/home-transfer-controller.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Reviewed the new job's hosted ubuntu-22.04 placement and actionlint's merge-group admission. It takes no self-hosted capacity or private-runner labels.","inputs":["docs/guides/private-runner-partition.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Checked the workflow diff against the product-law proof inventory. Cold Home compares a fixture browser budget and adds no generated product-law registration or evidence contract.","inputs":["docs/guides/product-law-authoring.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Checked the workflow gate diff against build identity, channels, and store leak guards cited here. The new hosted queue-only job adds no packaging or release policy.","inputs":["docs/guides/release-rings.md","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/releasing.md","note":"Checked the merge-queue verification description against the exact base/candidate first-paint job and its independent check name. Existing required context, qualification and release evidence routing remains accurate.","inputs":["docs/guides/releasing.md",".github/workflows/ci.yml","scripts/__tests__/actionlint-gate.test.ts","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/repository-knowledge-graph.md","note":"Compared the single manifest script addition with the knowledge graph commands and artifacts. The new browser command neither produces nor reads the graph.","inputs":["docs/guides/repository-knowledge-graph.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Checked project structure and verification references against the new scripts and hosted job. Tooling lives in scripts and calls the existing UI and test-fixture owners.","inputs":["docs/guides/repository-layout.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Traced fresh browser startup through the entry CSS check and verified the separate Cold Home queue job, fixture and exact revision bindings. The existing focused and full verification lanes retain their stated purpose.","inputs":["docs/guides/testing.md",".github/workflows/ci.yml","docs/guides/development.md","package.json#/scripts","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Checked the manifest script against the UI copy baseline tooling. The probe observes the existing composer accessible label and changes no displayed or accessible copy.","inputs":["docs/guides/ui-copy.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked CI and actionlint changes against Work Board's native and external delivery boundaries. The new browser starts only default fixture Home and does not open a Board or grant capabilities.","inputs":["docs/guides/work-board-security.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Checked CI and actionlint changes for archive, cloud transfer or portable packaging effects. Both UI builds use independent worktrees and neither invokes the workspace archive commands.","inputs":["docs/guides/workspace-packages.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/reference/interactive-workspace-performance.md","note":"Compared the new CI step with the interactive workspace performance smoke and its diagnostic build. The new default-web Home probe uses separate output and leaves the interactive bridge, scenario and smoke configuration accurate.","inputs":["docs/reference/interactive-workspace-performance.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"Checked the package script and browser JSON output against local verification receipts. The new JSON carries browser samples for a queue job without entering the receipt schema or qualifying a source.","inputs":["docs/reference/verification-receipts.md","package.json#/scripts"]},
+
+    {"path":"docs/strategy/multi-agent-delivery-protocol.md","note":"Reviewed the ceiling conflict guidance against the surviving entry CSS cap and the new exact-base browser comparison. Removed the old entry JS conflict rule.","inputs":["docs/strategy/multi-agent-delivery-protocol.md"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Traced the candidate startup build to build:ui and the entry check. Updated the enforced metric to entry CSS. The product smoke manifest and caller still run independently of the new Home cost probe.","inputs":["docs/testing/browser-smoke.md",".github/workflows/ci.yml"]},
+
+    {"path":"packages/shared/README.md","note":"Checked the development guide change against shared module export and bundling instructions. The probe uses existing imports and introduces no package distribution or export contract.","inputs":["packages/shared/README.md","docs/guides/development.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the verification guidance against the read-only hosted job, independent measurement tests, executed browser mutation and the standard npm entrypoint. The CLI's optional JSON is not a verification receipt.","inputs":["scripts/AGENTS.md","docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked changed guide links and Station runtime guidance. The browser fixture serves scoped routes and does not start a backend, query real state or change server evidence obligations.","inputs":["src-server/AGENTS.md","docs/guides/development.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the testing guide's existing UI contract and profiling guidance. The browser probe measures the existing mounted Home composer and retains production builds for both revisions.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked the cold Home fixture against the shared shell discovery, authority and read fixtures. Unknown API requests abort and fail the sample. The test runner, authenticated browser journeys and test ownership rules stay accurate.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

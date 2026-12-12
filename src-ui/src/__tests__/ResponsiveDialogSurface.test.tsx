@@ -1991,7 +1991,7 @@ describe('the phone sheet drag handle', () => {
     deviceSettingsStore.set('experimentalSheetGesturesEnabled', false);
   });
 
-  test('a dismissible phone dialog carries the handle with the Sheet gestures preview off', () => {
+  test('a dismissible phone dialog carries the handle with the Sheet gestures preview off', async () => {
     setMobileViewport(true);
     dockPanel();
     render(
@@ -2005,7 +2005,9 @@ describe('the phone sheet drag handle', () => {
         <p>Sheet</p>
       </ResponsiveDialogSurface>,
     );
-    expect(document.querySelector('[data-sheet-handle]')).not.toBeNull();
+    await waitFor(() =>
+      expect(document.querySelector('[data-sheet-handle]')).not.toBeNull(),
+    );
   });
 
   test('no handle on a desktop dialog, an alert dialog, or one that opts out', () => {

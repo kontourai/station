@@ -35,6 +35,7 @@ import type {
 } from '@kontourai/station-contracts/provider';
 import {
   APPROVAL_ESCALATION_REQUIRES_RESTART_CODE,
+  ENGINE_APPROVAL_DECISIONS,
   ENGINE_MEMORY_EXHAUSTED_CODE,
   MODEL_SELECTION_RECEIPT_METADATA_KEY,
   modelSelectionReceipt,
@@ -92,6 +93,7 @@ import {
   type StagedPreToolPolicyEvaluator,
 } from '../../runtime/agents/pre-tool-policy.js';
 import { builtinStationApiServerId } from '../../runtime/bootstrap/station-control-runtime-env.js';
+import { externalMcpWildcardRequiresConsent } from '../../runtime/tools/tool-approval.js';
 import {
   canonicalizeExternalToolName,
   isAuthenticStationBrowserCall,
@@ -171,6 +173,7 @@ import {
 import { errorMessage } from '../../utils/error-message.js';
 import { resolveHomeDir } from '../../utils/paths.js';
 import type {
+  BuiltinProviderAdapterMetadata,
   ProviderAdapterShape,
   ProviderAdoptionHooks,
   ProviderDiscardSessionRecovery,
@@ -1884,6 +1887,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     resumeIdentity: 'require-match',
   };
   readonly metadata = {
+    approvalDecisions: ENGINE_APPROVAL_DECISIONS.claude,
     // #2880: the protocol has no acknowledgement of a decision; delivery is
     // not reported.
     approvalAcknowledgement: 'none' as const,
@@ -1930,7 +1934,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       overrideAtResume: true,
       overridePerTurn: true,
     },
-  } as const;
+  } as const satisfies BuiltinProviderAdapterMetadata;
 
   nativeSessionIdentity(
     resumeCursor: unknown,
@@ -5590,7 +5594,23 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           'authentic',
           record.stationBrowserDelivered && record.stationBrowserVerified,
         );
+        const singleCallApproval = externalMcpWildcardRequiresConsent(
+          toolName,
+          {
+            autoApprove: input.agent?.autoApprove,
+            toolServers:
+              options.mcpServer?.source === 'dynamic'
+                ? input.agent?.toolServers?.filter(
+                    (server) =>
+                      server.id === options.mcpServer?.name &&
+                      Object.hasOwn(mcpServers ?? {}, server.id),
+                  )
+                : undefined,
+          },
+          'authentic',
+        );
         const request: ToolRequestGrantInput = {
+          singleCallApproval,
           ...(authenticStationBrowser ? { authenticStationBrowser } : {}),
           toolName,
           suggestions: options.suggestions,
@@ -5622,6 +5642,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         const explicitAsk =
           guardianAsk !== undefined ||
           authoredApproval === 'ask' ||
+          singleCallApproval ||
           (sourceApproval.ambiguous && !!input.agent?.askBeforeUse?.length);
         // Fix (external autoApprove parity): match Station's own
         // engine — which honors the session agent's
@@ -5777,6 +5798,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           payload: {
             ...(inputRequest ? { inputRequest } : {}),
             ...(allOffered ? { sessionGrantAll: true } : {}),
+            ...(request.singleCallApproval ? { singleCallApproval: true } : {}),
             toolName,
             // #2316: the SDK's id for this exact tool_use block — the same id
             // `tool.started` carries as `toolCallId` — so the transcript binds

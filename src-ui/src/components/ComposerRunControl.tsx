@@ -10,7 +10,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { AGENT_MODEL_LABEL } from '../hooks/useAgentModelLabel';
 import { ComposerChoice } from './ComposerChoice';
 import {
   ComposerChoiceSummary,
@@ -45,10 +44,8 @@ export function ComposerRunControl({
   closeHandle,
   textareaRef,
   triggerRef,
-  panelLabel = AGENT_MODEL_LABEL,
 }: {
   label: string;
-  panelLabel?: string;
   /** The requested reasoning effort, shown after the model; absent when the engine default applies. */
   effort?: string;
   icon: ReactNode;
@@ -244,7 +241,7 @@ export function ComposerRunControl({
         // A picker opened from a choice here replaces this panel rather than
         // stacking on it.
         yieldToChildPopover
-        ariaLabel={panelLabel}
+        ariaLabel="Run settings"
         onClose={() => setOpen(false)}
         anchorRef={trigger}
         returnFocusTarget={trigger.current}
@@ -252,7 +249,7 @@ export function ComposerRunControl({
         panelClassName="composer-popover-panel composer-run-panel"
       >
         <ResponsiveDialogHeader
-          title={panelLabel}
+          title="Run settings"
           closeLabel="Close settings"
           onClose={() => setOpen(false)}
         />

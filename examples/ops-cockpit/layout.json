@@ -1,0 +1,10 @@
+{
+  "name": "Ops Cockpit",
+  "slug": "ops-cockpit",
+  "primary": "chat",
+  "presentation": "stack",
+  "drillIns": ["pane:plugin%3Aops-cockpit:ops-cockpit:work"],
+  "tabs": [
+    { "id": "work", "label": "Work lanes", "component": "ops-cockpit-work" }
+  ]
+}

@@ -522,16 +522,6 @@
   flex-wrap: wrap;
 }
 
-.page__meta-pill {
-  font-family: var(--font-mono);
-  font-size: var(--k-text-sm);
-  color: var(--text-muted);
-  background: var(--bg-tertiary);
-  border: 1px solid var(--border-primary);
-  border-radius: 999px;
-  padding: 0.2rem 0.55rem;
-}
-
 /* A tab strip that stays put while its catalog scrolls. Used inside a
    `PageFrame`, where the page header itself scrolls away and the tabs are
    what a reader needs to keep. `--bg-primary` matches `.main-content`'s

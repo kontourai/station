@@ -2628,7 +2628,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   }, [chatWorkspace, refetchInventory, sideChatsEnabled]);
   const [renameTrigger, setRenameTrigger] = useState<HTMLElement | null>(null);
   const continueInProjectEnabled = previewFlags.has('continue-in-project');
-  const taskQuestionsEnabled = previewFlags.has('inbox-task-questions');
   const turnIntoTask =
     hostConversation &&
     activeSession &&
@@ -4536,6 +4535,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       onOpenBackgroundTasks: () => actions().showBackgroundTasks(),
       pendingMessages: sessionContextPendingMessages,
       conversationId: sessionContextConversationId,
+      chatAgent: activeChatAgent
+        ? {
+            name: activeChatAgent.name,
+            engine: activeExecutionAgent?.engineDisplayName,
+          }
+        : undefined,
       worktreeFacts,
       onOpenChatDetails: sessionContextDetailsId
         ? () => {
@@ -4581,6 +4586,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     backgroundTasksLimited,
     sessionContextPendingMessages,
     sessionContextConversationId,
+    activeChatAgent,
+    activeExecutionAgent,
     worktreeFacts,
     sessionContextDetailsId,
     sessionInventoryPressable,
@@ -5084,13 +5091,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         accountScope: hostConversation
           ? (requestAuthority ?? undefined)
           : undefined,
-        connectionId: ['claude', 'codex', 'muse'].includes(
-          inspectorEngine ?? '',
-        )
-          ? chatEngineConnection?.id
-          : undefined,
+        connectionId: chatEngineConnection?.id,
         agent: activeChatAgent?.name ?? activeSession?.agentName,
         engine: chatEngineConnection?.name ?? inspectorEngine,
+        provider: inspectorEngine,
         model: inspectorIdentity.model,
         effort: inspectorIdentity.effort,
         where:
@@ -5991,7 +5995,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
 
   const desktopInboxPanelProps = {
     items: taskItems,
-    taskQuestionsEnabled,
     authority: requestAuthority,
     agents,
     gitLocationByThreadId,
@@ -6064,9 +6067,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             pending: taskItemsPending,
             loadError:
               taskItemsFailed || inboxSync.refresh?.recovering === true,
-            retry: inboxSync.refresh
-              ? () => void inboxSync.refresh?.run()
-              : undefined,
+            retry:
+              inboxSync.refresh && inboxRetryableNow
+                ? () => void inboxSync.refresh?.run()
+                : undefined,
             project:
               paletteProjectSlug && projectName
                 ? { slug: paletteProjectSlug, name: projectName }
@@ -6720,7 +6724,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             backInHeader: !isMobile,
                             onNewChat: openNewChatDirect,
                             tasks: taskItems,
-                            taskQuestionsEnabled,
                             status: chatWorkspace ? workspaceStatus : undefined,
                             onOpenSearchPalette:
                               chatWorkspace && isMobile
@@ -7103,6 +7106,18 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                     chatFontSize,
                                     originLabel: importedOrigin,
                                     showOrigin: isMobile,
+                                    onRemoved: () => {
+                                      closeImportedSession();
+                                      if (isMobile) setMobileInboxOpen(true);
+                                      invalidate(
+                                        orchestrationQueries.sessions()
+                                          .queryKey,
+                                      );
+                                      invalidate(
+                                        conversationQueries.inventory()
+                                          .queryKey,
+                                      );
+                                    },
                                     onContinueInDock: (
                                       id: string,
                                       isCurrent: () => boolean,

@@ -2,9 +2,16 @@
  * @vitest-environment jsdom
  */
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { NavigationProvider } from '../contexts/NavigationContext';
+
+vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
+vi.mock('../components/LazyBoundary', () => ({ LazyBoundary: () => null }));
+
+afterEach(cleanup);
+
 import { IntegrationEditorPanel } from '../views/integrations/IntegrationEditorPanel';
 
 /** A stateful host for the variable editor: edits round-trip through `onUpdate`. */
@@ -38,6 +45,7 @@ function VariableEditorFixture({
       reconnectPending={false}
       onReconnect={vi.fn()}
       onDelete={vi.fn()}
+      dirtyCount={1}
       onSave={() => onSave(form)}
       onSwitchToForm={vi.fn()}
       onSwitchToRaw={vi.fn()}
@@ -84,6 +92,7 @@ describe('IntegrationEditorPanel', () => {
           trustControlsEnabled
           onReconnect={vi.fn()}
           onDelete={vi.fn()}
+          dirtyCount={1}
           onSave={() => save(form)}
           onSwitchToForm={vi.fn()}
           onSwitchToRaw={vi.fn()}
@@ -94,6 +103,7 @@ describe('IntegrationEditorPanel', () => {
       );
     }
     render(<Fixture />);
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
     fireEvent.change(screen.getByLabelText('Content classification'), {
       target: { value: 'trusted' },
     });
@@ -145,64 +155,17 @@ describe('IntegrationEditorPanel', () => {
     expect(screen.queryByText(/never probed/i)).toBeNull();
   });
 
-  test('renders persisted-but-not-live state as a warning and reflects persisted disabled state', () => {
-    render(
-      <IntegrationEditorPanel
-        editForm={{ id: 'demo-server', kind: 'mcp', enabled: false }}
-        isNew={false}
-        locked={false}
-        message={{
-          type: 'warning',
-          text: 'Saved. Not yet live — restart required.',
-        }}
-        viewMode="form"
-        rawJson=""
-        rawError={null}
-        savePending={false}
-        reconnectPending={false}
-        onToggleEnabled={vi.fn()}
-        onReconnect={vi.fn()}
-        onDelete={vi.fn()}
-        onSave={vi.fn()}
-        onSwitchToForm={vi.fn()}
-        onSwitchToRaw={vi.fn()}
-        onRawJsonChange={vi.fn()}
-        onUpdate={vi.fn()}
-        onUnlock={vi.fn()}
-      />,
-    );
-
-    expect(
-      screen.getByText('Saved. Not yet live — restart required.').className,
-    ).toContain('plugins__message--warning');
-    // Enable and Disable live in the header's overflow menu, not beside Save.
-    expect(screen.queryByRole('button', { name: 'Enable' })).toBeNull();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'More tool server actions' }),
-    );
-    expect(screen.getByRole('menuitem', { name: 'Enable' })).toBeTruthy();
-    expect(screen.getByText('Disabled')).toBeTruthy();
-  });
-  test('shows failed health verbatim and stages tool changes behind Apply', () => {
-    const onToggleTool = vi.fn();
-    const onApplyTools = vi.fn();
+  test('lists the tools the server provides and strikes through the ones turned off', () => {
+    const toggleTool = vi.fn();
+    const save = vi.fn();
     render(
       <IntegrationEditorPanel
         editForm={{
           id: 'demo-server',
           kind: 'mcp',
           enabled: true,
-          displayName: 'Demo Server',
-          transport: 'stdio',
-          command: 'demo',
-          probe: {
-            ok: false,
-            error: 'verbatim connection failure',
-            toolCount: 0,
-            checkedAt: '2026-08-14T18:00:00.000Z',
-          },
           tools: [{ name: 'demo_write' }],
-          disabledTools: [],
+          disabledTools: ['demo_write'],
         }}
         isNew={false}
         locked={false}
@@ -212,12 +175,11 @@ describe('IntegrationEditorPanel', () => {
         rawError={null}
         savePending={false}
         reconnectPending={false}
-        pendingDisabledTools={['demo_write']}
-        onToggleTool={onToggleTool}
-        onApplyTools={onApplyTools}
+        dirtyCount={1}
+        onToggleTool={toggleTool}
         onReconnect={vi.fn()}
         onDelete={vi.fn()}
-        onSave={vi.fn()}
+        onSave={save}
         onSwitchToForm={vi.fn()}
         onSwitchToRaw={vi.fn()}
         onRawJsonChange={vi.fn()}
@@ -225,56 +187,15 @@ describe('IntegrationEditorPanel', () => {
         onUnlock={vi.fn()}
       />,
     );
-    expect(screen.getByText('Needs attention')).toBeTruthy();
-    expect(screen.getByText('verbatim connection failure')).toBeTruthy();
-    expect(screen.getByText('Disabled · pending')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /demo_write/i }));
-    expect(onToggleTool).toHaveBeenCalledWith('demo_write');
-    fireEvent.click(screen.getByRole('button', { name: 'Apply tool changes' }));
-    expect(onApplyTools).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('demo_write').tagName).toBe('S');
+    expect(screen.getByText('Turned off')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Choose tools' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'demo_write' }));
+    expect(toggleTool).toHaveBeenCalledWith('demo_write');
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(save).toHaveBeenCalledTimes(1);
   });
-  test('uses shared section rhythm for the form editor pane', () => {
-    const { container } = render(
-      <IntegrationEditorPanel
-        editForm={{
-          id: 'demo-server',
-          displayName: 'Demo Server',
-          description: 'Test server',
-          kind: 'mcp',
-          transport: 'stdio',
-          command: 'npx',
-          args: ['-y', 'demo-server'],
-          env: { API_KEY: 'secret' },
-          connected: false,
-        }}
-        isNew={false}
-        locked={false}
-        message={{ type: 'success', text: 'Saved' }}
-        viewMode="form"
-        rawJson=""
-        rawError={null}
-        savePending={false}
-        reconnectPending={false}
-        onReconnect={vi.fn()}
-        onDelete={vi.fn()}
-        onSave={vi.fn()}
-        onSwitchToForm={vi.fn()}
-        onSwitchToRaw={vi.fn()}
-        onRawJsonChange={vi.fn()}
-        onUpdate={vi.fn()}
-        onUnlock={vi.fn()}
-      />,
-    );
-
-    expect(screen.getByText('Editor mode')).toBeTruthy();
-    expect(screen.getByText('Basics')).toBeTruthy();
-    expect(screen.getByText('Connection')).toBeTruthy();
-    expect(screen.getByText('Environment Variables')).toBeTruthy();
-    expect(container.querySelectorAll('.agent-editor__section')).toHaveLength(
-      5,
-    );
-  });
-
   test('shows the raw editor section when switched to raw mode', () => {
     const onSwitchToRaw = vi.fn();
 
@@ -310,6 +231,8 @@ describe('IntegrationEditorPanel', () => {
       />,
     );
 
+    expect(screen.queryByText('Raw configuration')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
     expect(screen.getByText('Raw configuration')).toBeTruthy();
     expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
       '{"mcpServers":{}}',
@@ -349,7 +272,7 @@ describe('IntegrationEditorPanel', () => {
       'API_TOKEN secret value',
     ) as HTMLInputElement;
     expect(input.value).toBe('');
-    expect(input.placeholder).toBe('Set — enter to replace');
+    expect(input.type).toBe('password');
     expect(input.autocomplete).toBe('new-password');
   });
 
@@ -387,9 +310,7 @@ describe('IntegrationEditorPanel', () => {
     );
 
     expect(screen.getByText('New tool server')).toBeTruthy();
-    expect(
-      screen.getByText('Disabled until you explicitly enable it'),
-    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Create' })).toBeTruthy();
   });
 
   // Audit CI-R7: `station-docs`/`station-control` persist as `kind: 'mcp'`,
@@ -424,19 +345,16 @@ describe('IntegrationEditorPanel', () => {
         onUpdate={vi.fn()}
         onUnlock={vi.fn()}
       />,
+      { wrapper: NavigationProvider },
     );
 
-    expect(screen.getByText('Built in')).toBeTruthy();
+    expect(screen.getAllByText('Built into Station')[0]).toBeTruthy();
     fireEvent.click(
       screen.getByRole('button', { name: 'More tool server actions' }),
     );
-    expect(screen.queryByRole('menuitem', { name: 'Delete' })).toBeNull();
-    expect(screen.getByRole('menuitem', { name: 'Disable' })).toBeTruthy();
-    expect(
-      screen.getByText(
-        /Built into Station and re-created every time it starts/,
-      ),
-    ).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'Remove' })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: 'Turn off' })).toBeTruthy();
+    expect(screen.getByText('Station Assistant (always)')).toBeTruthy();
   });
 
   test('a user-added tool server keeps its Delete', () => {
@@ -465,7 +383,7 @@ describe('IntegrationEditorPanel', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'More tool server actions' }),
     );
-    expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Remove' })).toBeTruthy();
     expect(screen.queryByText('Built in')).toBeNull();
   });
 
@@ -544,6 +462,7 @@ describe('IntegrationEditorPanel', () => {
         onUnlock={vi.fn()}
       />,
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
     const list = screen.getByLabelText('Other engines');
     expect(list.textContent).toContain('Claude CodeStation applies these');
     expect(list.textContent).toContain('CodexDirect connection');

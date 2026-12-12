@@ -37,7 +37,7 @@ import {
 } from './current-station-contract';
 import { foregroundMessageReceiptEnvelope } from './execution-receipt';
 import { rejectUnexpectedFixtureRequest } from './fixture-audit';
-import { MODEL_PICKER_NAME } from './model-picker';
+import { modelPicker } from './model-picker';
 import { runSetupControl } from './run-setup';
 import { fulfillStationShellRead } from './station-shell-fixtures';
 import { installVisualViewportFixture } from './visual-viewport';
@@ -1047,10 +1047,10 @@ export async function openComposerModelPicker(page: Page, composer: Locator) {
   const agents = page.getByRole('dialog', { name: 'Choose agent' });
   await expect(agents).toBeVisible();
   await agents
-    .getByRole('button', { name: /^(?:Model:|Engine & model:) / })
+    .getByRole('button', { name: /^Model: / })
     .first()
     .click();
-  const picker = page.getByRole('dialog', { name: MODEL_PICKER_NAME });
+  const picker = modelPicker(page);
   await expect(picker).toBeVisible();
   return picker;
 }

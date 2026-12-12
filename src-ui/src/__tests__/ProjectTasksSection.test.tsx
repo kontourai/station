@@ -685,7 +685,7 @@ describe('ProjectTasksSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Backlog · 1' }));
     const row = screen.getByRole('link', { name: /Existing task/ });
     // Stored "To do"; its run is moving, so it reads Running.
-    expect(row.textContent).toContain('Running');
+    expect(row.textContent).toContain('Working');
     expect(row.textContent).not.toContain('To do');
     unmount();
     render(<ProjectTasksSection slug="project-alpha" presentation="board" />);

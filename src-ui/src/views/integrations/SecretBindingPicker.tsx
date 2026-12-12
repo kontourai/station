@@ -183,7 +183,15 @@ export function SecretBindingPicker({
                 .filter((binding) => !binding.revokedAt)
                 .map((binding) => (
                   <option key={binding.id} value={binding.id}>
-                    {binding.name} ({binding.availability.backend})
+                    {binding.name} (
+                    {
+                      {
+                        env: 'Environment',
+                        keychain: 'Keychain',
+                        op: '1Password',
+                      }[binding.availability.backend]
+                    }
+                    )
                   </option>
                 ))}
             </select>
