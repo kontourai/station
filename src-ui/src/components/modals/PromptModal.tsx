@@ -5,7 +5,6 @@ import { Dialog } from '../Dialog';
 import './PromptModal.css';
 
 interface PromptModalProps {
-  isOpen: boolean;
   title: string;
   /** Label shown above the input. */
   label?: string;
@@ -28,8 +27,7 @@ interface PromptModalProps {
  * "name your new file/folder" and "rename" flows. Enter submits, Escape
  * cancels, the input is focused and (for rename) its basename is pre-selected.
  */
-export function PromptModal({
-  isOpen,
+export default function PromptModal({
   title,
   label,
   initialValue = '',
@@ -46,22 +44,14 @@ export function PromptModal({
   const inputRef = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState(initialValue);
 
-  // Reset to the provided initial value each time the modal opens.
   useEffect(() => {
-    if (isOpen) setValue(initialValue);
-  }, [isOpen, initialValue]);
-
-  useEffect(() => {
-    if (!isOpen) return;
     // ResponsiveDialogSurface owns focus. Preserve the rename-friendly range.
     const input = inputRef.current;
     if (input) {
       const dot = input.value.lastIndexOf('.');
       input.setSelectionRange(0, dot > 0 ? dot : input.value.length);
     }
-  }, [isOpen]);
-
-  if (!isOpen) return null;
+  }, []);
 
   const error = validate ? validate(value) : null;
   const submit = () => {
@@ -75,12 +65,11 @@ export function PromptModal({
     <Dialog
       title={title}
       eyebrow={paneHost?.requester ? `From ${paneHost.requester}` : undefined}
-      closeLabel={`Close ${title}`}
+      closeLabel={paneHost ? `Close ${title}` : undefined}
       onClose={onCancel}
-      hideClose={!paneHost}
       size="sm"
-      panelClassName={paneHost ? undefined : 'dialog-prompt'}
-      mobilePlacement={paneHost ? 'sheet' : 'center'}
+      panelClassName={paneHost ? undefined : 'modal-dialog dialog-prompt'}
+      overlayClassName={paneHost ? undefined : 'modal-overlay'}
       historyMode={paneHost ? 'none' : undefined}
       initialFocusRef={inputRef}
       initialFocusPolicy="always"

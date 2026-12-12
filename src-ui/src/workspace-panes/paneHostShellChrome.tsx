@@ -15,9 +15,11 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { LazyBoundary } from '../components/LazyBoundary';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
-import { PromptModal } from '../components/modals/PromptModal';
 import { useIsMobile } from '../hooks/useIsMobile';
+
+const loadPrompt = () => import('../components/modals/PromptModal');
 
 /**
  * The two contract members whose implementation is the SHELL's own chrome and
@@ -229,9 +231,9 @@ export function usePanePromptChrome(
   /** Shown as "From <requester>"; see `usePaneConfirmChrome`. */
   requester?: string,
 ): PanePromptChrome {
-  const [promptRequest, setPromptRequest] = useState<PanePromptRequest | null>(
-    null,
-  );
+  const [promptRequest, setPromptRequest] = useState<
+    (PanePromptRequest & { origin: HTMLElement | null }) | null
+  >(null);
   const resolveRef = useRef<((value: string | null) => void) | null>(null);
   const live = usePlacementLiveness(active);
 
@@ -244,7 +246,11 @@ export function usePanePromptChrome(
         }
         resolveRef.current?.(null);
         resolveRef.current = resolve;
-        setPromptRequest(request);
+        const origin =
+          document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null;
+        setPromptRequest({ ...request, origin });
       }),
     [live],
   );
@@ -273,16 +279,25 @@ export function usePanePromptChrome(
   const promptChrome = promptRequest
     ? createPortal(
         <div className="confirm-modal-portal" onPointerDown={stopAtPortal}>
-          <PromptModal
-            key={JSON.stringify(promptRequest)}
-            isOpen
-            title={promptRequest.title}
-            label={promptRequest.label}
-            initialValue={promptRequest.initial}
-            paneHost={{ requester }}
-            confirmLabel="OK"
-            onConfirm={settle}
-            onCancel={() => settle(null)}
+          <LazyBoundary
+            key={JSON.stringify([
+              promptRequest.title,
+              promptRequest.label,
+              promptRequest.initial,
+            ])}
+            load={loadPrompt}
+            pending={null}
+            shareAcrossMounts
+            componentProps={{
+              title: promptRequest.title,
+              label: promptRequest.label,
+              initialValue: promptRequest.initial,
+              returnFocusTarget: promptRequest.origin,
+              paneHost: { requester },
+              confirmLabel: 'OK',
+              onConfirm: settle,
+              onCancel: () => settle(null),
+            }}
           />
         </div>,
         document.body,

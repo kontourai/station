@@ -61,9 +61,9 @@ own overlay positioning/background and panel colors. The shared markers do not
 by themselves produce a complete visual dialog.
 
 On a phone, `Dialog` defaults to a bottom sheet that leaves a gap above the
-panel. Use `mobilePlacement="center"` to retain an inset, centered panel on
-phones, as in the file rename and independent review dialogs. Both placements
-use the shared visual-viewport containment and scrollable body.
+panel. File rename and independent review use the `modal-overlay` overlay and
+`modal-dialog` panel classes to keep their inset, centered placement. Both
+placements use the shared visual-viewport containment and scrollable body.
 
 Use `startFull` on a dismissible `Dialog` whose phone form should open at full
 height with its footer visible. Its body scrolls within the docked sheet.

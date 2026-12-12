@@ -136,11 +136,9 @@ export function IndependentReviewRunModal({
   return createPortal(
     <Dialog
       title="Run independent review"
-      closeLabel="Close independent review"
-      hideClose
       onClose={onClose}
-      mobilePlacement="center"
-      panelClassName="review-run-modal"
+      overlayClassName="modal-overlay"
+      panelClassName="modal-dialog review-run-modal"
       initialFocusRef={cancelRef}
       initialFocusPolicy="always"
       historyMode="none"

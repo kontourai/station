@@ -86,7 +86,7 @@ export function ImportSkillsModal({
       closeLabel="Close import skills"
       onClose={handleCancel}
       size="lg"
-      panelClassName="import-modal__dialog"
+      panelClassName="skill-import"
       footer={
         <>
           <Button variant="secondary" onClick={handleCancel}>
@@ -104,87 +104,83 @@ export function ImportSkillsModal({
         </>
       }
     >
-      <div className="import-modal__body">
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".md"
-          multiple
-          onChange={handleFileSelect}
-          hidden
-        />
-        {files.length === 0 && !isReading && (
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".md"
+        multiple
+        onChange={handleFileSelect}
+        hidden
+      />
+      {files.length === 0 && !isReading && (
+        <Button
+          variant="secondary"
+          className="skill-import__file-btn"
+          onClick={() => fileInputRef.current?.click()}
+        >
+          Choose .md files
+        </Button>
+      )}
+
+      {isReading && <SkeletonBlock count={2} label="Reading files" />}
+
+      {files.length > 0 && !isReading && (
+        <div className="skill-import__preview-header">
+          <strong className="skill-import__preview-title">
+            {files.length} file{files.length !== 1 ? 's' : ''} to import
+          </strong>
           <Button
             variant="secondary"
-            className="import-modal__file-btn"
+            size="sm"
             onClick={() => fileInputRef.current?.click()}
+            disabled={pending}
           >
-            Choose .md files
+            Choose different files
           </Button>
-        )}
+        </div>
+      )}
 
-        {isReading && <SkeletonBlock count={2} label="Reading files" />}
+      {files.length > 0 && !isReading && (
+        <div className="skill-import__preview-list">
+          {files.map((file) => (
+            <div key={file.filename} className="skill-import__preview-item">
+              <span className="skill-import__file-label">{file.filename}</span>
+            </div>
+          ))}
+        </div>
+      )}
 
-        {files.length > 0 && !isReading && (
-          <div className="import-modal__preview-header">
-            <strong className="import-modal__preview-title">
-              {files.length} file{files.length !== 1 ? 's' : ''} to import
-            </strong>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={pending}
-            >
-              Choose different files
-            </Button>
-          </div>
-        )}
-
-        {files.length > 0 && !isReading && (
-          <div className="import-modal__preview-list">
-            {files.map((file) => (
-              <div key={file.filename} className="import-modal__preview-item">
-                <span className="import-modal__file-label">
-                  {file.filename}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {results && (
-          <div className="import-modal__preview-list">
-            {results.map((row) => (
-              <div key={row.filename} className="import-modal__preview-item">
-                <span className="import-modal__file-label">
-                  {row.filename} —{' '}
-                  {row.success
-                    ? `imported as ${row.name}`
-                    : (row.error ?? 'failed')}
-                </span>
-                {row.success && row.name && onOpenSkill && (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => {
-                      handleCancel();
-                      if (row.name) onOpenSkill(row.name);
-                    }}
-                  >
-                    Open {row.name}
-                  </Button>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-        {error && (
-          <p className="editor-error" role="alert">
-            {error}
-          </p>
-        )}
-      </div>
+      {results && (
+        <div className="skill-import__preview-list">
+          {results.map((row) => (
+            <div key={row.filename} className="skill-import__preview-item">
+              <span className="skill-import__file-label">
+                {row.filename} —{' '}
+                {row.success
+                  ? `imported as ${row.name}`
+                  : (row.error ?? 'failed')}
+              </span>
+              {row.success && row.name && onOpenSkill && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    handleCancel();
+                    if (row.name) onOpenSkill(row.name);
+                  }}
+                >
+                  Open {row.name}
+                </Button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      {error && (
+        <p className="editor-error" role="alert">
+          {error}
+        </p>
+      )}
     </Dialog>,
     document.body,
   );

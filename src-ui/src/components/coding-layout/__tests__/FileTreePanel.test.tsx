@@ -189,11 +189,11 @@ describe('FileTreePanel', () => {
     expect(deleteMutate).toHaveBeenCalledWith({ target: 'README.md' });
   });
 
-  test('New File from a directory creates inside it', () => {
+  test('New File from a directory creates inside it', async () => {
     renderPanel();
     fireEvent.contextMenu(screen.getByText('src'));
     fireEvent.click(screen.getByRole('menuitem', { name: 'New File' }));
-    fireEvent.change(screen.getByRole('textbox'), {
+    fireEvent.change(await screen.findByRole('textbox'), {
       target: { value: 'new.ts' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
@@ -203,11 +203,11 @@ describe('FileTreePanel', () => {
     });
   });
 
-  test('Rename pre-fills the name and mutates with the new path', () => {
+  test('Rename pre-fills the name and mutates with the new path', async () => {
     renderPanel();
     fireEvent.contextMenu(screen.getByText('app.ts'));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Rename' }));
-    const input = screen.getByRole('textbox') as HTMLInputElement;
+    const input = await screen.findByRole<HTMLInputElement>('textbox');
     expect(input.value).toBe('app.ts');
     fireEvent.change(input, { target: { value: 'main.ts' } });
     fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
@@ -217,11 +217,11 @@ describe('FileTreePanel', () => {
     });
   });
 
-  test('a name with a slash is rejected before mutating', () => {
+  test('a name with a slash is rejected before mutating', async () => {
     renderPanel();
     fireEvent.contextMenu(screen.getByText('src'));
     fireEvent.click(screen.getByRole('menuitem', { name: 'New File' }));
-    fireEvent.change(screen.getByRole('textbox'), {
+    fireEvent.change(await screen.findByRole('textbox'), {
       target: { value: 'a/b.ts' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
@@ -270,7 +270,7 @@ describe('FileTreePanel', () => {
       expect(document.activeElement).toBe(newFile);
 
       fireEvent.click(newFile);
-      const name = screen.getByRole('textbox', { name: 'Name' });
+      const name = await screen.findByRole('textbox', { name: 'Name' });
       await act(async () => {
         await new Promise(requestAnimationFrame);
       });

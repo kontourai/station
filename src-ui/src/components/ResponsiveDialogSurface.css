@@ -13,6 +13,8 @@
 }
 
 /* The centered panel already sits inside the phone overlay's safe area. */
-.modal-overlay[data-sheet] .station-dialog__footer.responsive-surface-actions {
+.modal-overlay[data-sheet]
+  :is(.dialog-prompt, .review-run-modal)
+  > .station-dialog__footer.responsive-surface-actions {
   padding-bottom: max(0px, var(--safe-bottom, 0px));
 }

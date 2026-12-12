@@ -56,19 +56,27 @@ function useOverflows(ref: RefObject<HTMLElement | null>): boolean {
   return overflows;
 }
 
-interface DialogProps {
-  open?: boolean;
+interface DialogProps
+  extends Pick<
+    ResponsiveDialogSurfaceProps,
+    | 'open'
+    | 'onClose'
+    | 'role'
+    | 'ariaDescribedBy'
+    | 'dismissible'
+    | 'historyMode'
+    | 'startFull'
+    | 'initialFocusRef'
+    | 'initialFocusPolicy'
+    | 'returnFocusTarget'
+  > {
   /** Small uppercase line above the title (New Project's `PROJECT SETUP`). */
   eyebrow?: ReactNode;
   title: ReactNode;
   /** Optional second line under the title, muted. */
   subtitle?: ReactNode;
-  /**
-   * Accessible name for the close affordance ("Close new project"). Required
-   * because "Close" alone is ambiguous once two dialogs can stack.
-   */
-  closeLabel: string;
-  onClose: () => void;
+  /** Accessible name for the header close button. Omit when the footer closes the dialog. */
+  closeLabel?: string;
   /**
    * Footer controls, rendered in a `ResponsiveSurfaceActions` row. Omit for a
    * dialog whose body commits (the New Chat picker: clicking a row starts the
@@ -78,34 +86,11 @@ interface DialogProps {
    */
   footer?: ReactNode;
   children: ReactNode;
-  /**
-   * `alertdialog` for a prompt that interrupts with something the user must
-   * act on. Forwarded to `ResponsiveDialogSurface`, which is where the ARIA
-   * contract lives.
-   */
-  role?: ResponsiveDialogSurfaceProps['role'];
-  ariaDescribedBy?: string;
-  dismissible?: boolean;
-  historyMode?: ResponsiveDialogSurfaceProps['historyMode'];
-  startFull?: boolean;
-  initialFocusRef?: RefObject<HTMLElement | null>;
-  initialFocusPolicy?: ResponsiveDialogSurfaceProps['initialFocusPolicy'];
-  returnFocusTarget?: ResponsiveDialogSurfaceProps['returnFocusTarget'];
   /** Panel width. `md` (560px) is the default; `lg` for form-heavy dialogs. */
   size?: 'sm' | 'md' | 'lg';
-  /** Keep the panel centered on phones. Defaults to a bottom sheet. */
-  mobilePlacement?: 'sheet' | 'center';
   /** Extra classes on the panel, for a surface that owns unusual geometry. */
   panelClassName?: string;
   overlayClassName?: string;
-  /**
-   * Hide the header close button. Escape and the backdrop still dismiss (that
-   * is `dismissible`), so this is only for a surface whose header has no room
-   * — never as a way to make a dialog harder to leave. Delete Job shipped
-   * without an X while the Add Job dialog beside it had one; that
-   * inconsistency is the reason this defaults to `false`.
-   */
-  hideClose?: boolean;
 }
 
 /**
@@ -143,52 +128,28 @@ interface DialogProps {
  * index.css.
  */
 export function Dialog({
-  open,
   eyebrow,
   title,
   subtitle,
   closeLabel,
-  onClose,
   footer,
   children,
-  role,
-  ariaDescribedBy,
-  dismissible,
-  historyMode,
-  startFull,
-  initialFocusRef,
-  initialFocusPolicy,
-  returnFocusTarget,
   size = 'md',
-  mobilePlacement = 'sheet',
   panelClassName = '',
   overlayClassName = '',
-  hideClose = false,
+  ...surface
 }: DialogProps) {
-  const centered = mobilePlacement === 'center';
-  const overlay = centered
-    ? 'modal-overlay'
-    : 'station-dialog__overlay responsive-sheet';
   const titleId = useId();
   const bodyRef = useRef<HTMLElement>(null);
   const bodyScrolls = useOverflows(bodyRef);
 
   return (
     <ResponsiveDialogSurface
-      open={open}
+      {...surface}
       layer="dialog"
-      role={role}
-      onClose={onClose}
       ariaLabelledBy={titleId}
-      ariaDescribedBy={ariaDescribedBy}
-      dismissible={dismissible}
-      historyMode={historyMode}
-      startFull={startFull}
-      initialFocusRef={initialFocusRef}
-      initialFocusPolicy={initialFocusPolicy}
-      returnFocusTarget={returnFocusTarget}
-      overlayClassName={`${overlay} ${overlayClassName}`.trim()}
-      panelClassName={`station-dialog station-dialog--${size}${centered ? ' modal-dialog' : ''} ${panelClassName}`.trim()}
+      overlayClassName={`station-dialog__overlay responsive-sheet ${overlayClassName}`.trim()}
+      panelClassName={`station-dialog station-dialog--${size} ${panelClassName}`.trim()}
     >
       <div className="station-dialog__header">
         <div className="station-dialog__heading">
@@ -198,8 +159,11 @@ export function Dialog({
           </h2>
           {subtitle && <p className="station-dialog__subtitle">{subtitle}</p>}
         </div>
-        {!hideClose && (
-          <ResponsiveDialogCloseButton label={closeLabel} onClick={onClose} />
+        {closeLabel && (
+          <ResponsiveDialogCloseButton
+            label={closeLabel}
+            onClick={surface.onClose}
+          />
         )}
       </div>
       <section

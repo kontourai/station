@@ -4,7 +4,7 @@
 
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
-import { PromptModal } from '../components/modals/PromptModal';
+import PromptModal from '../components/modals/PromptModal';
 
 describe('PromptModal', () => {
   test('focuses the rename field, selects its basename and cancels with Escape', () => {
@@ -12,7 +12,6 @@ describe('PromptModal', () => {
     const onConfirm = vi.fn();
     render(
       <PromptModal
-        isOpen
         title="Rename file"
         label="File name"
         initialValue="report.txt"
@@ -37,7 +36,6 @@ describe('PromptModal', () => {
     const onConfirm = vi.fn();
     render(
       <PromptModal
-        isOpen={true}
         title="Rename file"
         initialValue="report.txt"
         onConfirm={onConfirm}
