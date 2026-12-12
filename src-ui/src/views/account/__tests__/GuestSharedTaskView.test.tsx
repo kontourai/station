@@ -266,7 +266,7 @@ test.each(['project-a', 'alpha'])(
       await screen.findByRole('button', { name: 'Shared planning' }),
     );
     expect(await screen.findByText('Viewer')).toBeTruthy();
-    const check = screen.getByRole('button', { name: 'Check reply access' });
+    const check = screen.getByRole('button', { name: 'Check access' });
     const hint = () =>
       document.getElementById(check.getAttribute('aria-describedby')!)
         ?.textContent;
@@ -310,7 +310,7 @@ test('a different Project’s writable room cannot authorize a guest reply', asy
     await screen.findByRole('button', { name: 'Shared planning' }),
   );
   expect(
-    await screen.findByRole('button', { name: 'Retry reply access' }),
+    await screen.findByRole('button', { name: 'Retry access' }),
   ).toBeTruthy();
   expect(
     screen.queryByRole('textbox', { name: 'Reply to this Task' }),
@@ -439,13 +439,13 @@ test('an unavailable reply check offers recovery without claiming the guest is r
   expect(await screen.findByText('Couldn’t check reply access')).toBeTruthy();
   expect(screen.queryByText('Read-only')).toBeNull();
   available = true;
-  fireEvent.click(screen.getByRole('button', { name: 'Retry reply access' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Retry access' }));
   expect(await screen.findByText('Read-only')).toBeTruthy();
   expect(
     screen.queryByRole('textbox', { name: 'Reply to this Task' }),
   ).toBeNull();
   opened = true;
-  fireEvent.click(screen.getByRole('button', { name: 'Check reply access' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Check access' }));
   expect(await screen.findByText('Still read-only')).toBeTruthy();
   expect(
     screen.getByText(

@@ -161,6 +161,10 @@
 .account-entry__guest-home--task .account-entry__shared-task-detail > .button {
   min-block-size: 44px;
 }
+.account-entry__reply-access .page-row__control {
+  display: flex;
+  justify-content: flex-end;
+}
 .account-entry__guest-access > .button {
   justify-self: end;
 }

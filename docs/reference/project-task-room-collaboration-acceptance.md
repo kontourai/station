@@ -17,7 +17,7 @@ the guest's Project access. The isolated home has no trusted consent origin.
 The test checks the command offered by the dialog and runs the host CLI with
 the displayed number, explicit local endpoint and noninteractive confirmation.
 This leaves the [owner passkey path](../guides/operator-passkeys.md) untested.
-The guest lands on the brief, checks reply access with Enter and still sees
+The guest lands on the brief, activates **Check access** with Enter and still sees
 a read-only Task. The operator finds the browser by its approved account,
 checks its current grant and chooses **Participate in shared Projects**.
 The test saves each theme through Appearance and reopens Devices at 390 and
@@ -181,8 +181,8 @@ workspace's automatic room announcement.
    and leave the unsent reply editable.
 
 The [three-computer presence result](../plans/multiplayer-validation.md#guest-presence-on-december-12-2026)
-covers the revision and steps recorded there. A typing run needs separate
-evidence. The [route tests](../../src-server/routes/projects/__tests__/shared-task-presence.test.ts)
+covers visibility. The [typing and feedback run](../plans/multiplayer-validation.md#selected-feedback-and-typing-on-december-12-2026)
+checks opt-in, the outgoing fields and clearing the indicator. The [route tests](../../src-server/routes/projects/__tests__/shared-task-presence.test.ts)
 use a controlled clock for expiry. The [guest tests](../../src-ui/src/views/account/__tests__/GuestTaskPresence.test.tsx)
 cover activity and consent separately from the browser journey.
 

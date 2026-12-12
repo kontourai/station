@@ -888,10 +888,10 @@ still cannot open a terminal. Choose **Cancel** to discard an edit or
 reopen **Change access** to confirm the saved choice.
 
 A Commenter waiting on the open Task sees **Can reply** when the room
-confirms the change. Choose **Check reply access** to check immediately.
+confirms the change. Choose **Check access** to check immediately.
 The role comes from **My access**. Only the current Task room can enable replies.
 **Still read-only** means replies remain unavailable. If Station couldn't
-check, choose **Retry reply access**.
+check, choose **Retry access**.
 
 Bookmarking the open Task preserves its destination. Reopening checks the
 current Project and exact publication again. A saved Brief edit appears

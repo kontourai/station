@@ -725,7 +725,7 @@ test.describe
           name: 'Reply to this Task',
         });
         const checkAccess = guest.getByRole('button', {
-          name: 'Check reply access',
+          name: 'Check access',
         });
         const reloadTheme = async (theme: 'light' | 'dark') => {
           await setGuestTheme(theme);
@@ -755,11 +755,13 @@ test.describe
             ),
           ).toBeVisible();
           await expect(replyBox).toHaveCount(0);
+          await expectEndAction(checkAccess);
           await checkAccess.focus();
           await expect(checkAccess).toBeFocused();
           await capture(`guest-read-only-wide-${theme}.png`, guest);
           await guest.setViewportSize({ width: 390, height: 844 });
           await expect(checkAccess).toBeInViewport();
+          await expectEndAction(checkAccess);
           const layout = await readLayout();
           expect(layout.horizontalOverflow).toBe(false);
           expect(layout.smallestTarget).toBeGreaterThanOrEqual(44);
@@ -964,9 +966,7 @@ test.describe
         expect(grant.status).toBe(200);
         await viewer.getByRole('tab', { name: 'Chat', exact: true }).click();
         await expect(viewer.getByText(messageMarker)).toBeVisible();
-        await viewer
-          .getByRole('button', { name: 'Check reply access' })
-          .click();
+        await viewer.getByRole('button', { name: 'Check access' }).click();
         await expect(viewer.getByText('Still read-only')).toBeVisible();
         await expect(
           viewer.getByRole('textbox', { name: 'Reply to this Task' }),

@@ -183,7 +183,7 @@ function ScopedReply({
         title="Couldn’t check reply access"
         action={
           <Button pending={room.isFetching} onClick={() => void room.refetch()}>
-            Retry reply access
+            Retry access
           </Button>
         }
       />
@@ -308,6 +308,7 @@ function ReadOnlyReply({
       : 'Ask the operator to check “Participate in shared Projects” for this browser.';
   return (
     <PageRow
+      className="account-entry__reply-access"
       label={role ? ROLE_NAMES[role] : 'Replies'}
       statusPlacement="label"
       status={
@@ -328,7 +329,7 @@ function ReadOnlyReply({
             setChecked(await recheck());
           }}
         >
-          Check reply access
+          Check access
         </Button>
       }
     />
