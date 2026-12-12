@@ -1,0 +1,19 @@
+{
+  "revision": "7fdd40c306bd555d93f2c439365c531db88d8d3e",
+
+  "notes": [
+    {"path":"docs/design/principals.md","note":"Verified the conversation heading, earlier and later Session controls and back navigation in Chromium. Leaving the conversation drops the visible text. Revoking the grant or switching Station removes the linked view. The read-only scope is unchanged.","inputs":["src-ui/src/components/chat/LinkedConversationHistory.tsx"]},
+
+    {"path":"docs/design/station-peer-pairing.md","note":"Checked the removal revision and replacement guard with the peer pairing design. The store and HTTP route use one fixed public conflict message. The replacement credential remains intact.","inputs":["src-server/services/peers/peer-credential-store.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the stale revision route through a real replacement. It returns the fixed 409 conflict response. The response excludes exception details and leaves the replacement untouched.","inputs":["src-server/routes/environments/peer-credential-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the stale revision route through a real replacement. It returns the fixed 409 conflict response. The response excludes exception details and leaves the replacement untouched.","inputs":["src-server/routes/environments/peer-credential-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the stale revision route through a real replacement. It returns the fixed 409 conflict response. The response excludes exception details and leaves the replacement untouched.","inputs":["src-server/routes/environments/peer-credential-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The capacity panel now uses the shared loading placeholder and labels the blank value Unlimited. The saved limit, conflict checks, pause and admission behavior remain unchanged.","inputs":["src-ui/src/views/station/RunnerCapacityControls.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked shared loading states and the empty destination link. An owner can open Other Stations directly from the Tasks page. This navigation neither selects a destination nor sends an assignment.","inputs":["src-ui/src/views/project-page/FlowFleetDispatch.tsx"]}
+  ]
+}
