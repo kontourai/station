@@ -18,8 +18,10 @@ import { InputRequestUrlCard } from './InputRequestUrlCard';
  */
 export function InputRequestRequest({
   request,
+  withinReview,
 }: {
   request: PendingApprovalRequest;
+  withinReview?: boolean;
 }) {
   const host = useHostRequestAuthorityScope();
   const target = useOptionalConversationConnection();
@@ -104,6 +106,7 @@ export function InputRequestRequest({
     <InputRequestCard
       key={requestKey}
       form={inputRequest}
+      withinReview={withinReview}
       draftKey={draftKey}
       planReview={toolRequestIsPlanReview(approvalToolName)}
       onRespond={async (action, content) => {

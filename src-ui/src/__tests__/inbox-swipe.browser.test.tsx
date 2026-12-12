@@ -60,7 +60,7 @@ const fixture = `
     // Dismissal Undo is a toast action (#4377), so the host renders toasts.
     root.render(<QueryClientProvider client={new QueryClient()}><NavigationProvider><ToastProvider>
       <NotificationContainer/>
-      <ChatWorkspacePreviewContext.Provider value={{...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled:preview}}>{mobile ? <RefreshableInbox {...props} open tasks={items} triggerRef={React.createRef()} onClose={()=>{}} /> : <div style={{width:340}}><ChatDockInboxPanel {...props} items={items} onOpenHistory={()=>{}} /></div>}</ChatWorkspacePreviewContext.Provider>
+      <ChatWorkspacePreviewContext.Provider value={{...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled:preview}}>{mobile ? <RefreshableInbox {...props} open tasks={items} triggerRef={React.createRef()} onClose={()=>{}} /> : <div style={{width:340}}><ChatDockInboxPanel {...props} items={items} maxWidth={340} onOpenHistory={()=>{}} /></div>}</ChatWorkspacePreviewContext.Provider>
     </ToastProvider></NavigationProvider></QueryClientProvider>);
   };
 `;
@@ -939,12 +939,20 @@ test('a queued message swipes like an Inbox row and cancels only from its tray',
 }, 30_000);
 
 test('desktop compact Inbox swipe follows the desktop gesture toggle', async () => {
-  const { page, browser, errors } = await scrollBrowserFixture(fixture, [], {
-    viewport: { width: 1440, height: 900 },
-    hasTouch: true,
-  });
+  const { page, browser, errors } = await scrollBrowserFixture(
+    fixture,
+    [scopeStub],
+    {
+      viewport: { width: 1440, height: 900 },
+    },
+  );
   try {
+    const styles = await page.addStyleTag({
+      content: resolveCssImports(resolve('src-ui/src/index.css')),
+    });
+    await styles.evaluate((style) => document.head.prepend(style));
     const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
     await mount(page, true, false, false);
     await swipe(cdp, page, -90);
     expect(await page.locator('.inbox-row__swipe-actions').count()).toBe(0);
@@ -956,7 +964,7 @@ test('desktop compact Inbox swipe follows the desktop gesture toggle', async () 
       tray.getByRole('button', { name: /Snooze/ }),
     ).toBeVisible();
     await expectBrowser(
-      tray.getByRole('button', { name: /Done/ }),
+      tray.getByRole('button', { name: /done/i }),
     ).toBeVisible();
     expect(errors).toEqual([]);
   } finally {

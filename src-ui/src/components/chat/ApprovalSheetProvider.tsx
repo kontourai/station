@@ -504,7 +504,7 @@ export function ApprovalSheetProvider({
               key={key}
               load={loadInputRequest}
               pending={null}
-              componentProps={{ request }}
+              componentProps={{ request, withinReview: mobile }}
             />
           );
           const question = pendingRequestKind(request) === 'input';

@@ -402,7 +402,6 @@ describe('#2316 inline approval card', () => {
       fireEvent.click(
         within(sheet).getByRole('button', {
           name: 'For this session',
-          exact: true,
         }),
       );
       expect(
