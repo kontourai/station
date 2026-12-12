@@ -700,8 +700,9 @@ test('opening the real card transcript keeps the provider prompt once and retain
       </ChildChatContext.Provider>
     </ConversationConnectionProvider>,
   );
+  expect(screen.queryByText('Check the report')).toBeNull();
   fireEvent.click(screen.getByTestId('subagent-card').querySelector('button')!);
-  expect(screen.getByText('Check the report')).toBeTruthy();
+  expect(await screen.findByText('Check the report')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Open chat' }));
   expect(open).toHaveBeenCalledWith(
     expect.objectContaining({ threadId: 'parent', childId: 'child' }),
