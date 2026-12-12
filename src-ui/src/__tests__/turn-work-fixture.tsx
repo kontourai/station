@@ -92,12 +92,13 @@ export async function workFixture(width: number, theme: 'dark' | 'light') {
   await fixture.page.addStyleTag({
     content:
       appCss() +
-      resolveCssImports(
-        resolve(
-          import.meta.dirname,
-          '../components/chat/TranscriptTurnBrowser.css',
-        ),
-      ),
+      [
+        '../components/chat/TranscriptTurnBrowser.css',
+        '../components/state/state-family.css',
+        '../../../packages/sdk/src/components/ErrorState.css',
+      ]
+        .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
+        .join('\n'),
   });
   return fixture;
 }
