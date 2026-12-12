@@ -338,7 +338,13 @@ test.describe
         await expect(
           guest.getByRole('button', { name: 'Cancel invitation' }),
         ).toHaveCount(0);
-        await expect(guest.getByText(/· revoked ·/)).toBeVisible();
+        await expect(guest.getByText('revoked', { exact: true })).toBeVisible();
+        await expect(
+          guest.getByRole('button', { name: 'Copy link' }),
+        ).toHaveCount(0);
+        await expect(
+          guest.getByRole('button', { name: 'Create link' }),
+        ).toBeEnabled();
 
         // Narrow light capture with the touch-target floor asserted.
         await guest.setViewportSize({ width: 390, height: 844 });

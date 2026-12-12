@@ -558,9 +558,9 @@ test('invitation setup and its created link remain usable at both widths and the
     import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
     import {setClientCredentialResolver} from '@kontourai/station-sdk/client';
     const owner=humanPrincipal('deployment','owner','Station owner');
-    const at='2026-11-02T12:00:00.000Z';
-    const invitation={id:'invite-one',recipientEmail:null,role:'viewer',actions:['view'],invitedBy:owner,status:'pending',expiresAt:'2026-11-09T12:00:00.000Z',createdAt:at};
-    const view={version:PROJECT_MEMBERSHIP_VERSION,actingPrincipal:owner,invitationOrigin:'http://127.0.0.1:45678',scope:{stationId:'station-one',localProjectId:'one',localProjectSlug:'example',portableProjectId:'prj_one'},members:[{principal:owner,role:'owner',actions:PROJECT_MEMBER_ROLES.owner,status:'active',revision:1,grantedBy:owner,updatedAt:at}],invitations:[invitation]};
+    const at=new Date().toISOString();
+    const invitation={id:'invite-one',recipientEmail:null,role:'viewer',actions:['view'],invitedBy:owner,status:'pending',expiresAt:new Date(Date.now()+7*86400_000).toISOString(),createdAt:at};
+    const view={version:PROJECT_MEMBERSHIP_VERSION,actingPrincipal:owner,invitationOrigin:'http://127.0.0.1:45678',scope:{stationId:'station-one',localProjectId:'one',localProjectSlug:'example',portableProjectId:'prj_one'},members:[{principal:owner,role:'owner',actions:PROJECT_MEMBER_ROLES.owner,status:'active',revision:1,grantedBy:owner,updatedAt:at}],invitations:[]};
     setClientCredentialResolver(()=>({origin:'http://station.test',requestAuthority:{apiBase:'http://station.test',authorityKey:'fixture',isCurrent:()=>true}}));
     window.fetch=async(input,init)=>{
       const path=new URL(String(input),'http://station.test').pathname;
@@ -568,12 +568,14 @@ test('invitation setup and its created link remain usable at both widths and the
       if(path==='/api/projects/example/access') return Response.json({success:true,data:view});
       if(path==='/api/projects/example/access/invitations' && init?.method==='POST') {
         const requested=JSON.parse(init.body);
-        return Response.json({success:true,data:{token:'k'.repeat(43),invitation:{...invitation,recipientEmail:requested.email,role:requested.role,actions:PROJECT_MEMBER_ROLES[requested.role],expiresAt:requested.expiresAt}}});
+        const created={...invitation,recipientEmail:requested.email,role:requested.role,actions:PROJECT_MEMBER_ROLES[requested.role],expiresAt:requested.expiresAt};
+        view.invitations.push(created);
+        return Response.json({success:true,data:{token:'k'.repeat(43),invitation:created}});
       }
       throw new Error('Unexpected invitation fixture request: '+path);
     };
     const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
-    createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}><NavigationProvider><main style={{maxWidth:'1000px',margin:'auto',padding:'16px'}}><AccessSection slug="example" projectId="one"/></main></NavigationProvider></QueryClientProvider>);
+    createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}><NavigationProvider><main style={{width:'100%',maxWidth:'1000px',boxSizing:'border-box',margin:'auto',padding:'16px'}}><AccessSection slug="example" projectId="one"/></main></NavigationProvider></QueryClientProvider>);
   `;
   const authorityFixture: Plugin = {
     name: 'invitation-authority-fixture',
@@ -607,8 +609,51 @@ test('invitation setup and its created link remain usable at both widths and the
     const out = resolve('.kontourai/invitation-journey-audit');
     mkdirSync(out, { recursive: true });
     page.setDefaultTimeout(5000);
+    const create = page.getByRole('button', { name: 'Create link' });
+    const checkSteps = async (width: number) => {
+      const steps = page
+        .getByRole('list', { name: 'Invitation steps' })
+        .getByRole('listitem');
+      const rows = await steps.evaluateAll((items) =>
+        items.map((item) => Math.round(item.getBoundingClientRect().top)),
+      );
+      expect(rows).toHaveLength(3);
+      expect(new Set(rows).size).toBe(width === 390 ? 3 : 1);
+    };
     try {
-      await page.getByRole('button', { name: 'Create link' }).click();
+      await create.waitFor();
+      expect(await page.getByText('No invitations yet.').isVisible()).toBe(
+        true,
+      );
+      for (const theme of ['dark', 'light']) {
+        await page.evaluate(
+          (value) => document.documentElement.setAttribute('data-theme', value),
+          theme,
+        );
+        for (const width of [390, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          await checkSteps(width);
+          const box = await create.boundingBox();
+          expect(box!.height).toBeGreaterThanOrEqual(44);
+          const gap = await create.evaluate(
+            (button) =>
+              button.parentElement!.getBoundingClientRect().right -
+              button.getBoundingClientRect().right,
+          );
+          expect(Math.abs(gap)).toBeLessThanOrEqual(1);
+          expect(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+          ).toBe(true);
+          await page.screenshot({
+            path: `${out}/before-${width}-${theme}.png`,
+            fullPage: true,
+            animations: 'disabled',
+          });
+        }
+      }
+      await create.press('Enter');
       await page
         .getByRole('region', { name: 'Share this invitation' })
         .waitFor();
@@ -622,10 +667,13 @@ test('invitation setup and its created link remain usable at both widths and the
         { cause },
       );
     }
-    await page
-      .locator('summary')
-      .filter({ hasText: 'Invitation link' })
-      .click();
+    await page.getByRole('button', { name: 'Cancel invitation' }).waitFor();
+    expect(await create.count()).toBe(0);
+    expect(
+      await page
+        .getByRole('button', { name: 'Copy link' })
+        .evaluate((node) => node === document.activeElement),
+    ).toBe(true);
     for (const theme of ['dark', 'light']) {
       await page.evaluate(
         (value) => document.documentElement.setAttribute('data-theme', value),
@@ -633,13 +681,16 @@ test('invitation setup and its created link remain usable at both widths and the
       );
       for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
+        await checkSteps(width);
+        expect(await page.getByText('This computer only').isVisible()).toBe(
+          true,
+        );
         expect(
-          await page
-            .getByText(/This address only works on this computer/)
-            .isVisible(),
-        ).toBe(true);
+          (await page
+            .getByRole('button', { name: 'Invite another' })
+            .boundingBox())!.height,
+        ).toBeGreaterThanOrEqual(44);
         for (const name of [
-          'Create link',
           'Copy link',
           'Browser requests',
           'Cancel invitation',
@@ -684,6 +735,23 @@ test('invitation setup and its created link remain usable at both widths and the
         });
       }
     }
+    await page
+      .locator('summary')
+      .filter({ hasText: 'Invitation link' })
+      .click();
+    expect(
+      await page.getByRole('textbox', { name: 'Invitation link' }).inputValue(),
+    ).toMatch(/account\/join#invitation=/);
+    await page.getByRole('button', { name: 'Invite another' }).press('Enter');
+    expect(
+      await page
+        .getByRole('heading', { name: 'Invite a person' })
+        .evaluate((node) => node === document.activeElement),
+    ).toBe(true);
+    expect(await create.isEnabled()).toBe(true);
+    expect(
+      await page.getByRole('textbox', { name: 'Invitation link' }).count(),
+    ).toBe(0);
     await page
       .getByRole('button', { name: 'Browser requests', exact: true })
       .click();

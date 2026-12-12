@@ -158,14 +158,30 @@ test('creates an email-restricted invitation and reveals its link to copy', asyn
     email: 'mei@example.test',
     role: 'contributor',
   });
-  // Created: the draft clears.
+  expect(screen.queryByRole('button', { name: 'Create link' })).toBeNull();
+  expect(screen.queryByLabelText('Email address')).toBeNull();
+  const copy = screen.getByRole('button', { name: 'Copy link' });
+  expect(document.activeElement).toBe(copy);
+  fireEvent.click(copy);
+  await screen.findByText('Invitation copied.');
+  expect(writeText).toHaveBeenCalledWith(link.value);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Invite another' }));
+  expect(document.activeElement).toBe(
+    screen.getByRole('heading', { name: 'Invite a person' }),
+  );
+  expect(screen.queryByText('Invitation copied.')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
+  expect(screen.queryByLabelText('Invitation link')).toBeNull();
+  expect(
+    (screen.getByLabelText('Project role') as HTMLSelectElement).value,
+  ).toBe('viewer');
+  expect(screen.queryByLabelText('Email address')).toBeNull();
+  fireEvent.click(screen.getByLabelText('Require a verified email address'));
   expect(
     (screen.getByLabelText('Email address') as HTMLInputElement).value,
   ).toBe('');
-
-  fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
-  await screen.findByText('Invitation copied.');
-  expect(writeText).toHaveBeenCalledWith(link.value);
+  expect(posts).toHaveLength(1);
 });
 
 test.each([

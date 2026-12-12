@@ -8,7 +8,7 @@ import type {
   ProjectAccessCommand,
   ProjectAccessCommandResult,
 } from '@kontourai/station-sdk/project-access';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import {
   LinkGlyph,
@@ -57,6 +57,7 @@ export function AccessPanelView({
   addressAction?: ReactNode;
   invitationShareId?: string;
 }) {
+  const returnToInvite = useRef(false);
   const [notice, setNotice] = useState<string>();
   const [link, setLink] = useState<{
     url: string;
@@ -210,8 +211,14 @@ export function AccessPanelView({
     confirm: () => Promise<boolean>;
   }) => (
     <>
-      {(!invitationShareId || !link) && (
+      {!link && (
         <InviteFlow
+          headingRef={(heading) => {
+            if (heading && returnToInvite.current) {
+              returnToInvite.current = false;
+              heading.focus();
+            }
+          }}
           fromTask={!!invitationShareId}
           addressAction={addressAction}
           {...(view.invitationOrigin
@@ -245,10 +252,13 @@ export function AccessPanelView({
           link={link.url}
           roleName={link.role}
           expiresAt={link.expiresAt}
-          onCopied={(copied) =>
-            setNotice(
-              copied ? 'Invitation copied.' : 'Couldn’t copy the invitation.',
-            )
+          onAnother={
+            invitationShareId || readOnly
+              ? undefined
+              : () => {
+                  returnToInvite.current = true;
+                  setLink(undefined);
+                }
           }
         />
       )}
@@ -282,15 +292,15 @@ export function AccessPanelView({
       <ol className="project-access__journey" aria-label="Invitation steps">
         <li>
           <LinkGlyph />
-          <span>Choose a role and send a private link.</span>
+          <span>Send a private link.</span>
         </li>
         <li>
           <PeopleGlyph />
-          <span>They sign in and accept.</span>
+          <span>Guest signs in and accepts.</span>
         </li>
         <li>
           <ShieldGlyph />
-          <span>The operator approves their browser.</span>
+          <span>Operator approves the browser.</span>
         </li>
       </ol>
       {stationActions}
@@ -303,8 +313,7 @@ export function AccessPanelView({
         busy={busy}
       />
       <p className="project-access__hint">
-        Project roles and browser approval are separate. Joining never grants
-        private work or computer access.
+        Project roles cover shared work. Each browser needs separate approval.
       </p>
       <h3>Invitations</h3>
       {view.invitations.length === 0 ? (

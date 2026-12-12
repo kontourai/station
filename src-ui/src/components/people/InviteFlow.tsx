@@ -1,6 +1,12 @@
 import type { ProjectMemberRole } from '@kontourai/station-contracts/project-membership';
 import { Popover } from '@kontourai/ui/react';
-import { type ReactNode, useState } from 'react';
+import {
+  type ReactNode,
+  type Ref,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { isLoopbackOrigin } from '../../lib/accountSharingOrigin';
 import { copyToClipboard } from '../../lib/clipboard';
@@ -75,6 +81,7 @@ function InvitationAddress({
 export function InviteFlow({
   invitationOrigin,
   fromTask = false,
+  headingRef,
   addressAction,
   busy,
   writeDisabledReason,
@@ -83,6 +90,7 @@ export function InviteFlow({
 }: {
   invitationOrigin?: string;
   fromTask?: boolean;
+  headingRef?: Ref<HTMLHeadingElement>;
   addressAction?: ReactNode;
   busy: boolean;
   /** Disables every control and is each control's title. */
@@ -147,7 +155,9 @@ export function InviteFlow({
       >
         {!fromTask && (
           <div className="invite-flow__heading">
-            <h3>Invite a person</h3>
+            <h3 ref={headingRef} tabIndex={-1}>
+              Invite a person
+            </h3>
             <Popover
               ariaLabel="About Project invitations"
               placement="bottom-end"
@@ -231,14 +241,19 @@ export function InviteFlow({
 export function InvitationLinkReveal({
   link,
   roleName,
-  onCopied,
+  onAnother,
   expiresAt,
 }: {
   link: string;
   roleName: string;
   expiresAt?: string;
-  onCopied: (copied: boolean) => void;
+  onAnother?: () => void;
 }) {
+  const [copied, setCopied] = useState<boolean>();
+  const copy = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    copy.current?.focus();
+  }, []);
   return (
     <section className="invitation-link" aria-label="Share this invitation">
       <h3>Share this invitation</h3>
@@ -248,8 +263,9 @@ export function InvitationLinkReveal({
       </p>
       {isLoopbackOrigin(link) && <strong>This computer only</strong>}
       <p>
-        Send the link privately. They sign in, accept, then request browser
-        access.
+        {onAnother
+          ? 'Copy this private link before starting another invitation.'
+          : 'Send privately. Your guest signs in, accepts and requests browser access.'}
       </p>
       <details>
         <summary>Invitation link</summary>
@@ -260,12 +276,27 @@ export function InvitationLinkReveal({
           onFocus={(event) => event.target.select()}
         />
       </details>
-      <Button
-        variant="primary"
-        onClick={() => void copyToClipboard(link).then(onCopied)}
-      >
-        <CopyGlyph /> Copy link
-      </Button>
+      <div className="invitation-link__actions">
+        {onAnother && (
+          <Button variant="ghost" onClick={onAnother}>
+            Invite another
+          </Button>
+        )}
+        <Button
+          ref={copy}
+          variant="primary"
+          onClick={() => void copyToClipboard(link).then(setCopied)}
+        >
+          <CopyGlyph /> Copy link
+        </Button>
+      </div>
+      {copied !== undefined && (
+        <p role="status">
+          {copied
+            ? 'Invitation copied.'
+            : 'Open Invitation link to copy it manually.'}
+        </p>
+      )}
     </section>
   );
 }
