@@ -18,7 +18,11 @@ import {
 import { ProtocolError, Server, type Tool } from '@modelcontextprotocol/server';
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
-import { cliRequestScope, requestJson } from './core-api.js';
+import {
+  type ConversationTarget,
+  conversationEnabled,
+} from './conversation-mcp-targets.js';
+import { cliRequestScope } from './core-api.js';
 
 const id = z
   .string()
@@ -41,15 +45,7 @@ const failure = (text: string) => ({
   content: [{ type: 'text' as const, text }],
 });
 
-function createConversationMcpServer(
-  base: string,
-  access: 'read-only' | 'control',
-  enabled: (signal: AbortSignal) => Promise<boolean>,
-) {
-  const server = new Server(
-    { name: 'station-conversations', version: '1.0.0' },
-    { capabilities: { tools: {} } },
-  );
+function catalog({ base, access }: ConversationTarget) {
   const tools = new Map<
     string,
     {
@@ -298,24 +294,168 @@ function createConversationMcpServer(
     true,
   );
 
-  server.setRequestHandler('tools/list', async (_, ctx) => ({
-    tools: (await enabled(ctx.mcpReq.signal))
-      ? Array.from(tools.values(), (t) => t.definition)
-      : [],
+  return tools;
+}
+
+function response(result: unknown) {
+  const text = JSON.stringify(result);
+  if (!text || Buffer.byteLength(text) > 512 * 1024)
+    return failure(
+      'Station returned no usable result or too much data. Check activity before retrying a write. Use a smaller page for reads.',
+    );
+  return { content: [{ type: 'text' as const, text }] };
+}
+
+export async function serveConversationMcp(targets: ConversationTarget[]) {
+  const stations = targets.map((target) => ({
+    ...target,
+    tools: catalog(target),
   }));
+  const multiple = stations.length > 1;
+  const server = new Server(
+    { name: 'station-conversations', version: '1.0.0' },
+    { capabilities: { tools: {} } },
+  );
+  async function available(signal: AbortSignal) {
+    const live = await Promise.all(
+      stations.map(async (station) => {
+        try {
+          return await conversationEnabled(station.base, signal);
+        } catch {
+          return false;
+        }
+      }),
+    );
+    return stations.filter((_, index) => live[index]);
+  }
+  if (
+    !multiple &&
+    !(await conversationEnabled(stations[0].base, AbortSignal.timeout(10000)))
+  )
+    throw new Error(disabled);
+
+  const query = z.strictObject({ query: z.string().trim().min(1).max(512) });
+  server.setRequestHandler('tools/list', async (_, ctx) => {
+    const live = await available(ctx.mcpReq.signal);
+    if (!multiple)
+      return {
+        tools: live.flatMap((s) =>
+          Array.from(s.tools.values(), (t) => t.definition),
+        ),
+      };
+    const tools: Tool[] = [
+      {
+        name: 'list_stations',
+        description:
+          'List configured Station IDs, requested access and current availability. Station device permissions still apply.',
+        inputSchema: {
+          type: 'object',
+          properties: {},
+          additionalProperties: false,
+        },
+        annotations: { readOnlyHint: true },
+      },
+      {
+        name: 'search_stations',
+        description:
+          'Send one query to every configured Station. Check each result for availability and coverage. Continue with search_conversations on that stationId.',
+        inputSchema: z.toJSONSchema(query, {
+          io: 'input',
+        }) as Tool['inputSchema'],
+        annotations: { readOnlyHint: true },
+      },
+    ];
+    const definitions = new Map(
+      live.flatMap((s) =>
+        Array.from(s.tools, ([name, tool]) => [name, tool.definition] as const),
+      ),
+    );
+    for (const definition of definitions.values()) {
+      const schema = definition.inputSchema;
+      tools.push({
+        ...definition,
+        inputSchema: {
+          ...schema,
+          properties: {
+            ...schema.properties,
+            stationId: {
+              type: 'string',
+              enum: live
+                .filter((s) => s.tools.has(definition.name))
+                .map((s) => s.stationId),
+            },
+          },
+          required: [...(schema.required ?? []), 'stationId'],
+        },
+      });
+    }
+    return { tools };
+  });
+
   server.setRequestHandler('tools/call', async (request, ctx) => {
-    const tool = tools.get(request.params.name);
-    if (!tool) throw new ProtocolError(-32602, 'Unknown tool');
+    const { name, arguments: args = {} } = request.params;
     const signal = ctx.mcpReq.signal;
+    if (multiple && name === 'list_stations') {
+      if (Object.keys(args).length)
+        throw new ProtocolError(-32602, 'Invalid tool arguments');
+      const live = await available(signal);
+      return response(
+        stations.map((s) => ({
+          stationId: s.stationId,
+          access: s.access,
+          available: live.includes(s),
+        })),
+      );
+    }
+    if (multiple && name === 'search_stations') {
+      const input = query.safeParse(args);
+      if (!input.success)
+        throw new ProtocolError(-32602, 'Invalid tool arguments');
+      return response(
+        await Promise.all(
+          stations.map(async ({ stationId, base, tools }) => {
+            try {
+              if (await conversationEnabled(base, signal)) {
+                const result = await tools
+                  .get('search_conversations')!
+                  .run(
+                    input.data,
+                    AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+                  );
+                if (Buffer.byteLength(JSON.stringify(result)) > 60 * 1024)
+                  return {
+                    stationId,
+                    error:
+                      'Result too large. Search this Station individually.',
+                  };
+                return { stationId, result };
+              }
+            } catch {
+              // Return only the configured label. Remote errors may carry private data.
+            }
+            return {
+              stationId,
+              error: 'Station unavailable or access denied.',
+            };
+          }),
+        ),
+      );
+    }
+    const { stationId, ...input } = args;
+    const target = multiple
+      ? stations.find((s) => s.stationId === stationId)
+      : stations[0];
+    if (!target)
+      throw new ProtocolError(
+        -32602,
+        'Choose a configured stationId from list_stations.',
+      );
+    const tool = target.tools.get(name);
+    if (!tool) throw new ProtocolError(-32602, 'Unknown tool');
     try {
-      if (!(await enabled(signal))) return failure(disabled);
-      const result = await tool.run(request.params.arguments ?? {}, signal);
-      const text = JSON.stringify(result);
-      if (!text || Buffer.byteLength(text) > 512 * 1024)
-        return failure(
-          'Station returned no usable result or too much data. Check activity before retrying a write. Use a smaller page for reads.',
-        );
-      return { content: [{ type: 'text' as const, text }] };
+      if (!(await conversationEnabled(target.base, signal)))
+        return failure(disabled);
+      return response(await tool.run(multiple ? input : args, signal));
     } catch (error) {
       if (error instanceof ProtocolError) throw error;
       const status =
@@ -329,26 +469,5 @@ function createConversationMcpServer(
       );
     }
   });
-  return server;
-}
-
-export async function serveConversationMcp(
-  base: string,
-  access: 'read-only' | 'control',
-) {
-  const enabled = async (signal: AbortSignal) => {
-    const previews = await requestJson<Array<{ id: string; enabled: boolean }>>(
-      base,
-      '/api/feature-previews',
-      { signal, redirect: 'error' },
-    );
-    return (
-      Array.isArray(previews) &&
-      previews.some((p) => p.id === 'conversation-mcp' && p.enabled === true)
-    );
-  };
-  if (!(await enabled(AbortSignal.timeout(10000)))) throw new Error(disabled);
-  await createConversationMcpServer(base, access, enabled).connect(
-    new StdioServerTransport(),
-  );
+  await server.connect(new StdioServerTransport());
 }

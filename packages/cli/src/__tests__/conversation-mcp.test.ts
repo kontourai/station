@@ -1,3 +1,4 @@
+import { UNIFIED_SEARCH_V1 } from '@kontourai/station-contracts/unified-search';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -6,6 +7,7 @@ import { pairSavedStation } from '../commands/environment.js';
 import { runStationsCommand } from '../commands/profile-command.js';
 
 const fixture = vi.hoisted(() => ({
+  remote: 'https://remote.example.test',
   base: 'http://127.0.0.1:48211',
   name: 'mcp-test-48211',
   transport: vi.fn(),
@@ -21,13 +23,19 @@ vi.mock('../commands/profile-store.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../commands/profile-store.js')>()),
   readProfileStore: () => ({ profiles: [] }),
   findProfile: (name: string) =>
-    name === fixture.name
+    name === 'remote'
       ? {
           name,
-          endpoint: fixture.base,
-          credentialRef: { kind: 'station-bearer', id: 'pairing:fixture' },
+          endpoint: fixture.remote,
+          credentialRef: { kind: 'station-bearer', id: 'pairing:remote' },
         }
-      : undefined,
+      : name === fixture.name
+        ? {
+            name,
+            endpoint: fixture.base,
+            credentialRef: { kind: 'station-bearer', id: 'pairing:fixture' },
+          }
+        : undefined,
 }));
 vi.mock('../commands/profile-credentials.js', async (importOriginal) => ({
   ...(await importOriginal<
@@ -47,6 +55,7 @@ const run = (...args: string[]) =>
 const call = (name: string, args: Record<string, unknown> = {}) =>
   client.callTool({ name, arguments: args });
 beforeEach(() => {
+  fixture.remote = 'https://remote.example.test';
   fixture.enabled = true;
   fixture.credential.mockReset().mockReturnValue('paired-only');
   calls.length = 0;
@@ -300,4 +309,129 @@ test('control sends only typed chat commands and targets an observed turn', asyn
     (await call('send_message', { ...input, conversationId: 'one' })).isError,
   ).toBe(true);
   expect(calls).toHaveLength(5);
+});
+
+test('rejects ambiguous, insecure and duplicate selections before keyring lookup', async () => {
+  for (const value of [
+    'remote',
+    'remote:admin',
+    'remote:control:extra',
+    fixture.name + ':control',
+    'absent:read-only',
+  ])
+    await expect(run('--include=' + value)).rejects.toThrow(
+      /Pair a separate device/,
+    );
+  for (const base of [
+    'http://remote.example.test',
+    'https://other.test/path',
+    fixture.base,
+  ]) {
+    fixture.remote = base;
+    await expect(run('--include=remote:control')).rejects.toThrow(
+      /Pair a separate device/,
+    );
+  }
+  expect(fixture.credential).not.toHaveBeenCalled();
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test('scopes searches, writes and withdrawal independently across local and HTTPS Stations', async () => {
+  fixture.credential.mockImplementation(({ id }) =>
+    id === 'pairing:remote' ? 'remote-only' : 'local-only',
+  );
+  const traffic: Array<[string, string, string | null]> = [];
+  let online = true;
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    const { origin, pathname } = new URL(url);
+    const remote = origin === fixture.remote;
+    traffic.push([
+      origin,
+      pathname,
+      new Headers(init.headers).get('authorization'),
+    ]);
+    if (remote && !online) throw new Error('sensitive network failure');
+    const ok = (data: unknown) => Response.json({ success: true, data });
+    if (pathname === '/api/feature-previews')
+      return ok([
+        { id: 'conversation-mcp', enabled: !remote || fixture.enabled },
+      ]);
+    if (pathname === '/api/search')
+      return ok({
+        version: UNIFIED_SEARCH_V1,
+        state: 'complete',
+        results: [],
+        sources: [
+          {
+            providerId: 'station.messages',
+            owner: { kind: 'station', stationId: remote ? 'win' : 'mac' },
+            state: 'available',
+          },
+        ],
+      });
+    if (pathname === '/api/orchestration/chat/one/continue')
+      return ok({
+        conversationId: 'one',
+        sessionId: 'ses',
+        providerTurnId: 'turn',
+      });
+    throw new Error('unexpected route');
+  });
+  await connect('--include=remote:control');
+  const tools = (await client.listTools()).tools;
+  const schema = tools.find((t) => t.name === 'send_message')?.inputSchema;
+  expect(schema?.required).toContain('stationId');
+  expect(schema?.properties?.stationId).toMatchObject({ enum: ['remote'] });
+  const search = () => call('search_stations', { query: 'release' });
+  const [listing, page] = await Promise.all([call('list_stations'), search()]);
+  const content = (result: typeof listing) => {
+    const first = result.content[0];
+    if (first.type !== 'text') throw new Error('Expected a text result');
+    return JSON.parse(first.text);
+  };
+  expect(content(listing)).toEqual([
+    { stationId: fixture.name, access: 'read-only', available: true },
+    { stationId: 'remote', access: 'control', available: true },
+  ]);
+  expect(content(page)).toMatchObject([
+    {
+      stationId: fixture.name,
+      result: { sources: [{ owner: { stationId: 'mac' } }] },
+    },
+    {
+      stationId: 'remote',
+      result: { sources: [{ owner: { stationId: 'win' } }] },
+    },
+  ]);
+  const send = (stationId?: string) =>
+    call('send_message', {
+      stationId,
+      conversationId: 'one',
+      message: 'hello',
+      clientTurnId: 'once',
+    });
+  for (const target of [undefined, 'unknown', fixture.name])
+    await expect(send(target)).rejects.toThrow(/stationId|Unknown tool/);
+  expect((await send('remote')).isError).not.toBe(true);
+  fixture.enabled = false;
+  expect((await send('remote')).isError).toBe(true);
+  expect(
+    (await client.listTools()).tools.some((t) => t.name === 'send_message'),
+  ).toBe(false);
+  online = false;
+  expect(content(await search())).toMatchObject([
+    { stationId: fixture.name, result: { state: 'complete' } },
+    { stationId: 'remote', error: 'Station unavailable or access denied.' },
+  ]);
+  expect(traffic.filter(([, path]) => path.includes('/continue'))).toEqual([
+    [
+      fixture.remote,
+      '/api/orchestration/chat/one/continue',
+      'Bearer remote-only',
+    ],
+  ]);
+  for (const [origin, , auth] of traffic)
+    expect(auth).toBe(
+      origin === fixture.base ? 'Bearer local-only' : 'Bearer remote-only',
+    );
 });

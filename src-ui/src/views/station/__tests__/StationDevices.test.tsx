@@ -245,7 +245,7 @@ describe('Devices with access', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Copy JSON' }));
     expect(JSON.parse(state.copy.mock.lastCall?.[0])).toEqual({
       mcpServers: {
-        station: {
+        station_editor: {
           command: 'station',
           args: [
             'mcp-clients',
@@ -263,7 +263,29 @@ describe('Devices with access', () => {
     refresh();
     expect(setup()).toBeNull();
     state.preview = true;
+    state.hostLocal = false;
     state.base = 'https://other.example.test';
+    refresh();
+    fireEvent.click(setup()!);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Copy pairing command' }),
+    );
+    expect(state.copy).toHaveBeenLastCalledWith(
+      'station stations add mcp-other-example-test "https://other.example.test" --pair --read-only --device-name=mcp-other-example-test',
+    );
+    const more = screen.getByLabelText(/Other paired Stations/);
+    fireEvent.change(more, { target: { value: 'nightly, NIGHTLY' } });
+    expect(screen.queryByRole('button', { name: 'Copy arguments' })).toBeNull();
+    fireEvent.change(more, { target: { value: 'nightly, desktop-win' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Copy arguments' }));
+    expect(state.copy).toHaveBeenLastCalledWith(
+      'mcp-clients\nserve\n--station=mcp-other-example-test\n--access=read-only\n--include=nightly:read-only\n--include=desktop-win:read-only',
+    );
+    state.base = 'http://other.example.test';
+    refresh();
+    expect(setup()).toBeNull();
+    state.base = 'https://other.example.test';
+    state.managedLimit = true;
     refresh();
     expect(setup()).toBeNull();
   });

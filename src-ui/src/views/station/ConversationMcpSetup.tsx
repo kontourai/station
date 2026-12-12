@@ -31,12 +31,32 @@ function CopyBlock({ label, text }: { label: string; text: string }) {
   );
 }
 
+const validName = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/;
+
+function connectionName(origin: string) {
+  const { hostname, port } = new URL(origin);
+  const host =
+    hostname === '127.0.0.1' ? '' : hostname.replace(/[^a-z0-9-]/gi, '-');
+  return ['mcp', host.slice(0, 50), port || (host ? '' : 'local')]
+    .filter(Boolean)
+    .join('-');
+}
+
 function Setup({ origin }: { origin: string }) {
   const [open, setOpen] = useState(false);
-  const [profile, setProfile] = useState(
-    `mcp-${new URL(origin).port || 'local'}`,
+  const [profile, setProfile] = useState(connectionName(origin));
+  const valid = validName.test(profile);
+  const [additional, setAdditional] = useState('');
+  const others = additional.trim()
+    ? additional.split(',').map((name) => name.trim())
+    : [];
+  const distinct = new Set(
+    [profile, ...others].map((name) => name.toLowerCase()),
   );
-  const valid = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(profile);
+  const canCombine =
+    others.length <= 7 &&
+    others.every((name) => validName.test(name)) &&
+    distinct.size === others.length + 1;
   const [showJson, setShowJson] = useState(false);
   const [control, setControl] = useState(false);
   const group = useId();
@@ -45,9 +65,17 @@ function Setup({ origin }: { origin: string }) {
     'serve',
     `--station=${profile}`,
     control ? '--access=control' : '--access=read-only',
+    ...others.map((name) => `--include=${name}:read-only`),
   ];
   const config = JSON.stringify(
-    { mcpServers: { station: { command: 'station', args } } },
+    {
+      mcpServers: {
+        [`station_${profile.replaceAll('_', '__').replaceAll('.', '_d')}`]: {
+          command: 'station',
+          args,
+        },
+      },
+    },
     null,
     2,
   );
@@ -80,7 +108,7 @@ function Setup({ origin }: { origin: string }) {
               className="station-access-option__detail"
             >
               {valid
-                ? 'Use a new name for each app so you can remove its access separately.'
+                ? 'Use a new name for each app and Station so you can revoke access separately.'
                 : 'Start with a letter or number. Use only letters, numbers, dots, dashes and underscores.'}
             </span>
           </div>
@@ -112,8 +140,10 @@ function Setup({ origin }: { origin: string }) {
               <div className="station-nearby">
                 <strong>1. Pair the app</strong>
                 <span>
-                  Run this with the Station CLI on this computer, then approve
-                  the matching number here.
+                  Run this on the MCP app’s computer and approve the matching
+                  number here.
+                  {new URL(origin).protocol === 'http:' &&
+                    ' For another computer, open Station at its HTTPS address first.'}
                 </span>
                 <CopyBlock
                   label="pairing command"
@@ -133,27 +163,51 @@ function Setup({ origin }: { origin: string }) {
                   In the app, choose stdio and set the command to{' '}
                   <code>station</code>.
                 </span>
-                <CopyBlock
-                  key={args.join(' ')}
-                  label="arguments"
-                  text={args.join('\n')}
+                <label htmlFor={`${group}-include`}>
+                  Other paired Stations (optional)
+                </label>
+                <Input
+                  id={`${group}-include`}
+                  value={additional}
+                  maxLength={460}
+                  aria-invalid={!canCombine}
+                  aria-describedby={`${group}-combine`}
+                  onChange={(event) => setAdditional(event.target.value)}
                 />
-                <DisclosureToggle
-                  className="station-mcp__toggle"
-                  expanded={showJson}
-                  onToggle={() => setShowJson(!showJson)}
+                <span
+                  id={`${group}-combine`}
+                  className="station-access-option__detail"
                 >
-                  JSON configuration
-                </DisclosureToggle>
-                {showJson && (
-                  <CopyBlock key={config} label="JSON" text={config} />
+                  {canCombine
+                    ? 'Separate paired connection names with commas. The app can read and search these Stations.'
+                    : 'Enter up to seven distinct connection names, excluding this one.'}
+                </span>
+                {canCombine && (
+                  <>
+                    <CopyBlock
+                      key={args.join(' ')}
+                      label="arguments"
+                      text={args.join('\n')}
+                    />
+                    <DisclosureToggle
+                      className="station-mcp__toggle"
+                      expanded={showJson}
+                      onToggle={() => setShowJson(!showJson)}
+                    >
+                      JSON configuration
+                    </DisclosureToggle>
+                    {showJson && (
+                      <CopyBlock key={config} label="JSON" text={config} />
+                    )}
+                  </>
                 )}
               </div>
               <div className="station-nearby">
                 <strong>3. Check access</strong>
                 <span>
-                  Ask the app to list recent Station chats in a new
-                  conversation.
+                  {others.length
+                    ? 'Ask the app to list Stations. Name the Station for each chat or action.'
+                    : 'Ask the app to list recent Station chats in a new conversation.'}
                 </span>
               </div>
               <span className="station-devices__footnote">
@@ -167,7 +221,7 @@ function Setup({ origin }: { origin: string }) {
   );
 }
 
-export function ConversationMcpSetup() {
+export function ConversationMcpSetup({ local }: { local: boolean }) {
   const { apiBase } = useApiBase();
   const scope = useHostRequestAuthorityScope();
   const previews = useFeaturePreviewsQuery(
@@ -189,8 +243,11 @@ export function ConversationMcpSetup() {
     return null;
   }
   if (
-    !['http:', 'https:'].includes(url.protocol) ||
-    !['127.0.0.1', '[::1]'].includes(url.hostname) ||
+    (url.protocol !== 'https:' && url.protocol !== 'http:') ||
+    ((!local || !['127.0.0.1', '[::1]'].includes(url.hostname)) &&
+      (url.protocol !== 'https:' ||
+        !/^[a-z0-9.-]+$/i.test(url.hostname) ||
+        /^(localhost|127\.)/.test(url.hostname))) ||
     url.pathname !== '/' ||
     url.username ||
     url.password ||
@@ -198,5 +255,10 @@ export function ConversationMcpSetup() {
     url.hash
   )
     return null;
-  return <Setup key={scope.authorityKey} origin={url.origin} />;
+  return (
+    <Setup
+      key={JSON.stringify([scope.authorityKey, url.origin])}
+      origin={url.origin}
+    />
+  );
 }

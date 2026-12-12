@@ -1168,8 +1168,8 @@ disabled engine, and reports a failed handshake with a sanitized diagnostic.
 #### Local conversation server
 
 Enable **Station in other apps** under **Settings → Advanced → Feature previews**.
-On the Station computer, open **Station → Devices with access → Use Station in
-another app (MCP)**. The setup panel uses the connected loopback address
+Open **Station → Devices with access → Use Station in another app (MCP)**.
+The setup panel uses the connected loopback or HTTPS address
 and generates stdio arguments or a JSON configuration. Give each app its own
 connection name. The app must be able to launch a Station CLI with this preview.
 For example, for a Station listening on port 3242, run this once and approve
@@ -1179,7 +1179,7 @@ the matching number in Station.
 station stations add mcp-3242 http://127.0.0.1:3242 --pair --read-only --device-name=mcp-3242
 ```
 
-In your MCP client, add a local stdio server named `station`, enter
+In your MCP client, add a local stdio server named `station_mcp-3242`, enter
 `station` as the command and paste the following arguments, one per line. Use the absolute CLI path if
 the app cannot find it. An environment-wide server is available to agents
 across projects in that environment.
@@ -1192,7 +1192,7 @@ serve
 ```
 
 The app launches the process. It opens no listening port. The server accepts
-an explicitly named, paired loopback profile and reads its credential from
+an explicitly named, paired loopback or HTTPS profile and reads its credential from
 the OS keyring. Installed service profiles and inline credentials are refused.
 Leave the default `read-only` access for inspecting work. In a new chat,
 ask for recent Station conversations. Use `list_conversations` for recent
@@ -1215,6 +1215,40 @@ after an uncertain send and reuse the same message key for an identical retry.
 Device permissions still apply to every request. Removing the device revokes
 its access. Disabling the preview blocks new calls through this CLI and leaves
 the paired device and work already started in place.
+
+##### Connect several Stations
+
+Enable the preview and approve a separate pairing on each Station. Run the
+pairing commands on the computer running the MCP client. For another computer,
+open the target Station at its trusted HTTPS address first. For example,
+
+```bash
+station stations add studio https://studio.example.org --pair --read-only --device-name=studio
+station stations add laptop https://laptop.example.org --pair --read-only --device-name=laptop
+```
+
+For independent connections, add each generated entry under the same
+`mcpServers` object. Each key uses the connection name. For one connection,
+enter the other paired names under **Other paired Stations**. This adds them
+as read-only. The equivalent command with `studio` and `laptop` is
+
+```bash
+station mcp-clients serve --station=studio --access=read-only --include=laptop:read-only
+```
+
+Repeat `--include` for up to seven additional profiles with distinct origins.
+To allow actions on one, grant that device **Delegation** on its Station and
+change just its argument to `--include=laptop:control`. Restart the MCP app
+after changing the configuration. Each profile must have its own keyring entry.
+
+Use `list_stations` to get connection names, configured access and availability.
+Use the exact connection name as `stationId` on every single-Station call,
+including writes. `search_stations` sends the query to every configured Station
+with the preview enabled. Check each result for failures and source coverage.
+Continue a search using `search_conversations` with that Station’s ID and
+continuation. Linked machines and other saved profiles stay outside this list.
+The CLI uses device pairing over the existing Station API. It does not open a
+public MCP endpoint or issue OAuth grants.
 
 #### Short-lived Session leases
 

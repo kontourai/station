@@ -665,8 +665,8 @@ export function StationDevices() {
         onClick={() => openConnectionsModal({ mode: 'pair-host' })}
       />
       <PendingAccessRequests focusRequest={request} />
-      {nearbyDiscoveryOffered && devices && !query.isError ? (
-        <ConversationMcpSetup />
+      {!managedRemoteClientsLimit && devices && !query.isError ? (
+        <ConversationMcpSetup local={hasLocalStationForProfile(platform)} />
       ) : null}
       {body}
       {devices && devices.length > 0 ? (
