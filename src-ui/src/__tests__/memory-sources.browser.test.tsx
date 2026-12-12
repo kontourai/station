@@ -8,19 +8,22 @@ test('source results and Standing Agent notes fit narrow panes with keyboard and
     import {createRoot} from 'react-dom/client';
     import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
     import {setClientCredentialResolver} from '@kontourai/station-sdk/client';
-    import {KnowledgeSearchPanel} from './src-ui/src/views/KnowledgeSearchPanel';
+    import {KnowledgeSearchPanel,useKnowledgeSources} from './src-ui/src/views/KnowledgeSearchPanel';
     import {StandingAgentInspector} from './src-ui/src/views/standing-agents/StandingAgentInspector';
     import './src-ui/src/views/standing-agents/standing-agents.css';
     import './src-ui/src/views/editor-layout.css';
     import './src-ui/src/components/editor-controls.css';
     const scope = {apiBase:location.origin,authorityKey:'owner',isCurrent:()=>true};
+    function SearchPanel() {
+      return <KnowledgeSearchPanel sources={useKnowledgeSources(scope)} indexReady />;
+    }
     setClientCredentialResolver(()=>({origin:scope.apiBase,requestAuthority:scope}));
     const agent={id:'morning',name:'Morning brief',agentSlug:'station',host:{kind:'local'},
       instructions:'Summarize overnight changes.',memory:[],home:{started:false},channels:[]};
     window.mount = () => createRoot(document.getElementById('root')).render(
       <QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>
         <main className="page page--full">
-          <div style={{maxWidth:840}}><KnowledgeSearchPanel authority={scope} indexReady /></div>
+          <div style={{maxWidth:840}}><SearchPanel /></div>
           <div style={{maxWidth:350}}>
             <StandingAgentInspector scope={scope} agent={agent} peers={[]} onDirty={()=>{}} onDelete={()=>{}} />
           </div>
