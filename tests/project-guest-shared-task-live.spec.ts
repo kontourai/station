@@ -552,15 +552,23 @@ test.describe
           guest.getByText('Friday at 10 works for support.'),
         ).toBeVisible();
         await expect(replyBox).toBeEditable();
+        const bookmark = guest.url();
+        expect(
+          new URLSearchParams(new URL(bookmark).hash.slice(1)).get('share'),
+        ).toBe(shareId);
         await operator
           .getByRole('button', { name: 'Revoke sharing', exact: true })
           .click();
         await expect(
           operator.getByText('Task sharing revoked.', { exact: true }),
         ).toBeVisible();
-        await guest
-          .getByRole('button', { name: 'Refresh shared Tasks' })
-          .click();
+        // The Chat stream can already have removed the Task and its refresh
+        // button. Reopen the original publication in the same browser.
+        await guest.goto('about:blank');
+        await guest.goto(bookmark);
+        await expect(
+          guest.getByText('Shared Project access changed. Projects refreshed.'),
+        ).toBeVisible();
         await expect(guest.getByText(messageMarker)).toHaveCount(0);
         await expect(replyBox).toHaveCount(0);
         await expect(
