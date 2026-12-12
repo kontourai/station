@@ -39,7 +39,7 @@ import type { GuestAgentRead } from './GuestTaskAgent';
 type AgentReply = NonNullable<SharedAnswerReviewThread['agentReplies']>[number];
 type LocateReply = (
   reply: AgentReply,
-) => { number: number; open(): void } | undefined;
+) => { number: number; open(threadId: string): void } | undefined;
 
 type Quote = Extract<SharedAnswerReviewAnchor, { kind: 'text-quote' }>;
 type Target =
@@ -124,6 +124,7 @@ export function GuestAnswerReview({
   editor,
   agent,
   locate,
+  restoreThread,
   children,
 }: {
   apiBase: string;
@@ -136,6 +137,10 @@ export function GuestAnswerReview({
   text: string;
   editor: ReturnType<typeof useAnswerReviewDraft>;
   agent?: ReviewAgent;
+  restoreThread?: {
+    threadId: string;
+    history: RefObject<HTMLFieldSetElement | null>;
+  };
   locate: LocateReply;
   children: ReactNode;
 }) {
@@ -143,7 +148,9 @@ export function GuestAnswerReview({
   const [adding, setAdding] = useState(false);
   const add = useRef<HTMLButtonElement>(null);
   const [choosing, setChoosing] = useState(false);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(!!restoreThread);
+  const restore = useRef(restoreThread);
+  const returnedThread = useRef<HTMLElement>(null);
   const [selection, setSelection] = useState<Quote>();
   const field = useRef<HTMLTextAreaElement>(null);
   const sending = useRef(false);
@@ -160,6 +167,13 @@ export function GuestAnswerReview({
     refetchInterval: expanded && !busy && !uncertain ? 5000 : false,
   });
   const threads = reviews.isSuccess ? reviews.data : undefined;
+  useEffect(() => {
+    if (!open || !threads || !restore.current) return;
+    // A late review must not pull focus out of a draft.
+    if (restore.current.history.current?.contains(document.activeElement))
+      returnedThread.current?.focus();
+    restore.current = undefined;
+  }, [open, threads]);
   useEffect(() => {
     if (!open || !threads) return;
     function capture() {
@@ -333,6 +347,11 @@ export function GuestAnswerReview({
             <Thread
               key={thread.threadId}
               thread={thread}
+              returnRef={
+                thread.threadId === restoreThread?.threadId
+                  ? returnedThread
+                  : undefined
+              }
               locate={locate}
               index={index}
               principalId={principalId}
@@ -392,6 +411,7 @@ export function GuestAnswerReview({
 
 function Thread({
   thread,
+  returnRef,
   locate,
   index,
   principalId,
@@ -400,6 +420,7 @@ function Thread({
   children,
 }: {
   thread: SharedAnswerReviewThread;
+  returnRef?: RefObject<HTMLElement | null>;
   locate: LocateReply;
   index: number;
   principalId: string;
@@ -409,7 +430,11 @@ function Thread({
 }) {
   const { threadId, events, state, anchor } = thread;
   return (
-    <article aria-label={`Thread ${index + 1} · ${state}`}>
+    <article
+      ref={returnRef}
+      tabIndex={returnRef ? -1 : undefined}
+      aria-label={`Thread ${index + 1} · ${state}`}
+    >
       {anchor.kind === 'text-quote' && <blockquote>{anchor.exact}</blockquote>}
       {events.map((event, i) => {
         const actor = event.actorId === principalId ? 'You' : 'Teammate';
@@ -450,7 +475,7 @@ function Thread({
                 tone="link"
                 variant="ghost"
                 disabled={busy}
-                onClick={publication.open}
+                onClick={() => publication.open(threadId)}
               >
                 View answer {publication.number}
               </Button>
