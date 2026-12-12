@@ -43,6 +43,7 @@ const taskLearningPromoteSchema = z
   .object({
     ...candidateFields,
     rootId: z.string().min(1).max(300),
+    expectedRegistrationId: z.string().min(1).max(300).optional(),
     title: z.string().max(1000),
     text: z.string().max(16_000),
   })
@@ -125,6 +126,15 @@ function refusal(c: Context, refused: TaskLearningRefusal) {
           code: 'task_learning_store_gone',
           error:
             "That version's promotion is recorded for a store this Project no longer has. Nothing was written.",
+        },
+        409,
+      );
+    case 'store-changed':
+      return c.json(
+        {
+          success: false,
+          code: 'task_learning_store_changed',
+          error: 'The destination changed. Review the store and try again.',
         },
         409,
       );
