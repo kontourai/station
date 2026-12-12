@@ -7,12 +7,14 @@ import { authenticatedFetch } from '@kontourai/station-sdk';
 import { ManagedRemoteClientsNote } from '../../components/managed/ManagedRemoteClientsNote';
 import { StationExtensionsAccess } from '../../components/registry/StationExtensionsAccess';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import {
   useConnectionLabel,
   useThisStationName,
 } from '../../hooks/useActiveStationName';
 import { useManagedRemoteClientsLimit } from '../../hooks/useManagedRemoteClientsRefusal';
+import { useTaskConnectionAccess } from '../../hooks/useTaskConnectionAccess';
 import { checkHostCompatibility } from '../../lib/compatibilityLoader';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import {
@@ -43,11 +45,17 @@ export function StationSaved() {
   const connectionLabel = useConnectionLabel();
   // Letting this Station send work to a Station being opened is a separate
   // consent the Connect a Station dialog owns. It is offered only where this
-  // device can set it up: this Station is known, and this device reaches it.
+  // sign-in can set it up on the sending Station.
   const thisStation = useThisStationName();
   const requestScope = useHostRequestAuthorityScope();
+  const { observation } = useAuthorityPersistence();
+  const { canEnroll } = useTaskConnectionAccess(
+    requestScope,
+    Boolean(thisStation),
+    observation ?? null,
+  );
   const peerSetup =
-    requestScope && thisStation
+    thisStation && canEnroll
       ? {
           controllerName: thisStation,
           onSetUp: (choices: {

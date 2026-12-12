@@ -5606,6 +5606,79 @@ describe('OrchestrationService', () => {
       },
     });
 
+    test('drain fences new portable starts and follow-ups while accepted turns retain their slots', async () => {
+      configuredProjects.push({ slug: 'local', workingDirectory: tmp });
+      claude.startSession.mockImplementation(async (input) => {
+        const now = new Date().toISOString();
+        return {
+          provider: 'claude' as const,
+          threadId: input.threadId,
+          status: 'ready' as const,
+          model: input.modelId,
+          cwd: input.cwd,
+          createdAt: now,
+          updatedAt: now,
+        };
+      });
+      const start = (threadId: string) =>
+        service.startSessionInternal(
+          {
+            type: 'start-session',
+            input: {
+              threadId,
+              provider: 'claude',
+              cwd: tmp,
+              metadata: { projectSlug: 'local' },
+            },
+          },
+          { userId: 'owner-user' },
+          {
+            receiverExecutionAdmission: admittedFor(threadId, tmp),
+            portableExecutionConsent: {
+              portableProjectId: 'prj_shared',
+              resourceId: 'git.example/acme/repo',
+              localProjectId: 'local-project-1',
+            },
+          },
+        );
+      const send = (threadId: string) =>
+        service.dispatchWithReceipt(
+          { type: 'sendTurn', input: { threadId, input: 'work' } },
+          undefined,
+          { receiverExecutionAdmission: admittedFor(threadId, tmp) },
+        );
+      for (const thread of ['runner-one', 'runner-two']) {
+        const started = await start(thread);
+        if (started.status !== 'accepted') throw new Error(started.message);
+      }
+      const setPolicy = (expectedRevision: number, draining: boolean) =>
+        eventStore.runnerCapacity.update(
+          { expectedRevision, maxConcurrent: 1, draining },
+          () => true,
+        );
+      expect(setPolicy(0, true)).toMatchObject({ available: 0 });
+      expect(await start('runner-blocked')).toMatchObject({
+        status: 'failed',
+        code: 'receiver_draining',
+      });
+      expect(claude.startSession).toHaveBeenCalledTimes(2);
+      await expect(send('runner-one')).rejects.toMatchObject({
+        code: 'receiver_draining',
+      });
+      expect(claude.sendTurn).not.toHaveBeenCalled();
+      expect(setPolicy(1, false)).toMatchObject({ available: 1 });
+      await send('runner-one');
+      expect(eventStore.runnerCapacity.read()).toMatchObject({
+        active: 1,
+        available: 0,
+      });
+      await expect(send('runner-two')).rejects.toMatchObject({
+        code: 'receiver_capacity_exhausted',
+      });
+      expect(setPolicy(2, true)).toMatchObject({ active: 1, available: 0 });
+      expect(claude.sendTurn).toHaveBeenCalledTimes(1);
+    });
+
     test('positive control: the adapter starts in the exact admitted cwd', async () => {
       configuredProjects.push({ slug: 'local', workingDirectory: tmp });
       const outcome = await service.startSessionInternal(

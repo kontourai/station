@@ -122,7 +122,33 @@
 
     "src-ui/src/connections/resolve-station-connection.ts",
 
-    "src-ui/src/components/conversation/LegacyConversationRecovery.tsx"
+    "src-ui/src/components/conversation/LegacyConversationRecovery.tsx",
+
+    "src-ui/src/views/station/StationPeerSetup.tsx",
+
+    "src-ui/src/views/station/StationFleet.tsx",
+
+    "src-ui/src/views/station/StationOtherStations.tsx",
+
+    "src-ui/src/views/station/__tests__/StationFleet.test.tsx",
+
+    "src-ui/src/utils/executionPlacement.ts",
+
+    "src-ui/src/__tests__/ConnectStationDialog.test.tsx",
+
+    "src-ui/src/views/station/useStationData.ts",
+
+    "src-ui/src/hooks/useTaskConnectionAccess.ts",
+
+    "src-server/runtime/routes/__tests__/runtime-routes-agent-audience.test.ts",
+
+    "src-ui/src/views/station/FleetMap.tsx",
+
+    "src-ui/src/views/station/RunnerCapacityControls.tsx",
+
+    "src-ui/src/views/project-page/FlowFleetDispatch.tsx",
+
+    "src-server/services/projects/flow-fleet-dispatch.ts"
   ],
 
   "checks": [

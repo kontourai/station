@@ -423,7 +423,7 @@ describe('the Station page overview', () => {
       ),
     ).toBeTruthy();
     expect(
-      within(station).getByText('A separate consent from opening a Station.'),
+      within(station).getByText('Connect another Station to run tasks.'),
     ).toBeTruthy();
     expect(within(device).getByText('3 saved on this device.')).toBeTruthy();
   });

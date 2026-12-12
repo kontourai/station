@@ -37,6 +37,7 @@ const PUBLIC_QUERY_DOMAINS = [
   'devicePairingRequests',
   'diffComments',
   'featurePreviews',
+  'fleetPlacement',
   'managedPolicy',
   'integrationStatus',
   'workloadBudgets',
@@ -99,6 +100,10 @@ const PUBLIC_QUERY_DOMAINS = [
  * inline reason.
  */
 const INTERNAL_QUERY_DOMAINS: Record<string, string> = {
+  projectTaskConnections:
+    'The project-task-connections subpath owns the Station owner review and attachment controls.',
+  linkedConversationHistory:
+    'Published on the linked-conversation-history-query subpath for paired-device history only.',
   externalSessionHistory:
     'Published only from the documented external-session-history-query subpath for owner-scoped history discovery and import.',
   learningReview:

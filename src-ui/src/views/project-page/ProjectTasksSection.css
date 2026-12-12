@@ -66,3 +66,38 @@
   padding: 0;
   border: 0;
 }
+
+.project-tasks-section__assignments {
+  padding-inline: var(--k-space-3);
+  border-block-end: 1px solid var(--k-line);
+  overflow-wrap: anywhere;
+}
+
+.project-tasks-section__assignments > .disclosure-toggle {
+  min-height: 44px;
+  font-weight: 600;
+}
+
+.project-tasks-section__assignments > .content-stack {
+  padding-block-end: var(--k-space-4);
+}
+
+.project-tasks-section__assignment {
+  padding-block-end: var(--k-space-3);
+  border-block-end: 1px solid var(--k-line);
+}
+
+.project-tasks-section__assignments p {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.project-tasks-section__assignment-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--k-space-3);
+}
+
+.project-tasks-section__assignment-fields > * {
+  min-width: 0;
+}

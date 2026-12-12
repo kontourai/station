@@ -36,12 +36,18 @@ import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
+import { useTaskConnectionAccess } from '../../hooks/useTaskConnectionAccess';
 import { checkHostCompatibility } from '../../lib/compatibilityLoader';
-import type { OpenConnectionsModalDetail } from '../../lib/connectionModalEvents';
+import {
+  type OpenConnectionsModalDetail,
+  openConnectionsModal,
+} from '../../lib/connectionModalEvents';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { formatDateTime } from '../../utils/relativeTime';
 import { StationUiError } from '../../utils/StationUiError';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { PeerEnrollmentReview } from './PeerEnrollmentReview';
+import { StationAccessChoices } from './StationAccessChoices';
 import './ConnectStationDialog.css';
 
 interface Destination {
@@ -49,6 +55,23 @@ interface Destination {
   environmentId: string;
   label: string;
 }
+
+const peerOutcome = {
+  'awaiting-owner':
+    'Review this destination first. The receiving Station will then get a request.',
+  connected: 'Task connection saved.',
+  cancelled: 'Task connection request cancelled.',
+  denied: 'The receiving Station declined this request.',
+  expired: 'This request expired. Ask again for a new number.',
+  unavailable: 'The receiving Station no longer has this request.',
+  'identity-changed':
+    'A different Station answered. Check the address with its owner.',
+  failed: 'Couldn’t connect for tasks.',
+  'outcome-unknown':
+    'Check the receiving Station for an existing grant before trying again.',
+  'persistence-failed':
+    'Access approved. The sending Station still needs to save it.',
+} as const;
 
 interface IdentifyStationInput {
   address: string;
@@ -157,6 +180,7 @@ export function ConnectStationDialog({
   const [manualPairingCode, setManualPairingCode] = useState<string>();
   const [deviceSelected, setDeviceSelected] = useState(!intent.peerOnly);
   const [peerSelected, setPeerSelected] = useState(Boolean(intent.peerOnly));
+  const [peerName, setPeerName] = useState('');
   const [deviceStarted, setDeviceStarted] = useState(false);
   const [deviceSaved, setDeviceSaved] = useState(false);
   const [devicePending, setDevicePending] = useState(false);
@@ -168,16 +192,27 @@ export function ConnectStationDialog({
       (scope.isCurrent() === false ||
         connections.apiBase !== controller.apiBase),
   );
-  const peerAvailable = Boolean(scope) && !stale;
+  const isCurrentStation = (target: Destination) =>
+    Boolean(
+      controller.id &&
+        (controller.environmentId === target.environmentId ||
+          new URL(controller.apiBase).origin === target.apiBase),
+    );
   const selectedControllerTarget = Boolean(
-    controller.id &&
-      destination &&
-      (controller.environmentId === destination.environmentId ||
-        new URL(controller.apiBase).origin === destination.apiBase),
+    destination && isCurrentStation(destination),
   );
+  const access = useTaskConnectionAccess(scope, isOpen && !stale);
+  const peerAvailable =
+    access.isSuccess && access.data && !stale && !selectedControllerTarget;
 
-  const reservationKey = (target: Destination) =>
-    `station-peer-enrollment:${controller.apiBase}:${scope?.authorityKey ?? 'unscoped'}:${target.apiBase}:${target.environmentId}`;
+  // Reloads and Station switches rotate the live request scope. Recover only
+  // the reservation reference, then read its status under fresh authority.
+  const recoveryKey =
+    scope?.draftRecoveryKey ?? scope?.authorityKey ?? 'unscoped';
+  const reservationKey = (
+    target: Pick<Destination, 'apiBase' | 'environmentId'>,
+  ) =>
+    `station-peer-enrollment:${controller.apiBase}:${recoveryKey}:${target.apiBase}:${target.environmentId}`;
 
   const identify = useMutation({
     mutationFn: async (input: IdentifyStationInput) => {
@@ -288,12 +323,16 @@ export function ConnectStationDialog({
           ? intent.name?.trim()
           : undefined;
       setDestination(handedName ? { ...result, label: handedName } : result);
-      if (
-        controller.id &&
-        (controller.environmentId === result.environmentId ||
-          new URL(controller.apiBase).origin === result.apiBase)
-      )
+      setPeerName(handedName ?? '');
+      setError(undefined);
+      if (isCurrentStation(result)) {
         setDeviceSelected(false);
+        setPeerSelected(false);
+        setPeerInvitation(false);
+        return;
+      }
+      setDeviceSelected(!intent.peerOnly);
+      setPeerSelected(Boolean(intent.peerOnly));
       const invitation = input.payload
         ? decodeDevicePairingPayload(input.payload)
         : null;
@@ -309,16 +348,11 @@ export function ConnectStationDialog({
       // The choices as they were ticked where the address was typed. The
       // gates above (a current Station, an invitation's own kind) still win.
       if (intent.address !== undefined && input.address === intent.address) {
-        const isController =
-          controller.id &&
-          (controller.environmentId === result.environmentId ||
-            new URL(controller.apiBase).origin === result.apiBase);
-        if (intent.deviceSelected !== undefined && !isController)
+        if (intent.deviceSelected !== undefined)
           setDeviceSelected(intent.deviceSelected);
         if (intent.peerSelected !== undefined)
           setPeerSelected(intent.peerSelected);
       }
-      setError(undefined);
       try {
         const saved = sessionStorage.getItem(reservationKey(result));
         if (saved) {
@@ -331,6 +365,13 @@ export function ConnectStationDialog({
             'id' in parsed &&
             typeof parsed.id === 'string'
           ) {
+            // A retry must send the original intent even after closing setup.
+            // Earlier versions always sent the address when no name was given.
+            setPeerName(
+              'label' in parsed && typeof parsed.label === 'string'
+                ? parsed.label
+                : handedName || result.apiBase,
+            );
             setReservation(parsed.id);
             setPeerSelected(true);
           } else {
@@ -367,11 +408,11 @@ export function ConnectStationDialog({
       enabled: Boolean(reservation) && peerAvailable && !start.isPending,
       refetchInterval: (query: Query<PeerEnrollment>) => {
         const status = query.state.data?.status ?? enrollment?.status;
-        return status === 'connected' ||
-          status === 'cancelled' ||
-          status === 'mismatch'
-          ? false
-          : 3_000;
+        return status === 'awaiting-owner'
+          ? 1_500
+          : status === 'pending' || !status
+            ? 3_000
+            : false;
       },
     },
   );
@@ -392,10 +433,11 @@ export function ConnectStationDialog({
       );
       return;
     }
+    const label = peerName.trim();
     try {
       sessionStorage.setItem(
         reservationKey(destination),
-        JSON.stringify({ id, apiBase: destination.apiBase }),
+        JSON.stringify({ id, apiBase: destination.apiBase, label }),
       );
     } catch {
       setError(
@@ -410,7 +452,7 @@ export function ConnectStationDialog({
         id,
         apiBase: destination.apiBase,
         environmentId: destination.environmentId,
-        label: destination.label,
+        ...(label ? { label } : {}),
       },
       { onSuccess: acceptEnrollment },
     );
@@ -449,10 +491,7 @@ export function ConnectStationDialog({
   // option to weigh), so the destination goes straight to its one request
   // instead of asking for the same confirmation twice.
   const deviceOnly =
-    !peerAvailable &&
-    !peerInvitation &&
-    !selectedControllerTarget &&
-    deviceSelected;
+    !scope && !peerInvitation && !selectedControllerTarget && deviceSelected;
   const deviceRequestOpen =
     deviceStarted || (deviceOnly && !devicePending && !reservation);
   const deviceSavedCopy = scope
@@ -483,6 +522,22 @@ export function ConnectStationDialog({
   };
   const close = () => onClose();
   const status = observed?.status;
+  const completedKey =
+    status === 'connected' && observed ? reservationKey(observed) : undefined;
+  useEffect(() => {
+    if (!completedKey || !scope?.isCurrent()) return;
+    // A finished request must not take over the next visit to this address.
+    // Leave any newer reservation, including one from another tab, alone.
+    try {
+      const saved = sessionStorage.getItem(completedKey);
+      if (saved && JSON.parse(saved)?.id === observed?.id)
+        sessionStorage.removeItem(completedKey);
+    } catch {
+      setError(
+        'Task connection saved. Reopen this browser to clear the old request.',
+      );
+    }
+  }, [completedKey, observed?.id, scope]);
   const peerNumber =
     status === 'pending' && observed && observed.expiresAt > Date.now()
       ? observed.matchNumber
@@ -496,7 +551,22 @@ export function ConnectStationDialog({
     status === 'mismatch'
       ? pairingStateCopy('mismatch-access-request', destination?.label)
       : undefined;
+  const peerMessage = !status
+    ? 'Request outcome unknown. Check it before starting a new one.'
+    : status === 'pending'
+      ? `Waiting for ${destination?.label} to approve.`
+      : status === 'mismatch'
+        ? peerMismatch?.title
+        : peerOutcome[status];
+  const canChooseAgain =
+    status === 'cancelled' ||
+    status === 'failed' ||
+    status === 'denied' ||
+    status === 'unavailable' ||
+    status === 'identity-changed' ||
+    status === 'expired';
   const peerNeedsRetry = !observed;
+  const outcomeUnknown = status === 'outcome-unknown';
   const peerBusy = start.isPending || complete.isPending || cancel.isPending;
   const peerAuthorityRefused = [
     start.error,
@@ -540,10 +610,39 @@ export function ConnectStationDialog({
   }
 
   if (!isOpen) {
-    return reservation && status !== 'cancelled' ? (
+    const lastStatus = (peerStatus.data ?? enrollment)?.status;
+    if (
+      !reservation ||
+      !destination ||
+      lastStatus === 'cancelled' ||
+      lastStatus === 'connected'
+    )
+      return null;
+    let reopen = onReopen;
+    if (stale) {
+      // The old dialog cannot issue requests after switching away and back.
+      // Re-identify the destination without restoring other setup choices.
+      if (
+        !scope?.draftRecoveryKey ||
+        currentScope?.draftRecoveryKey !== scope.draftRecoveryKey ||
+        !currentScope.isCurrent() ||
+        connections.apiBase !== controller.apiBase ||
+        currentScope.apiBase !== controller.apiBase
+      )
+        return null;
+      reopen = () => {
+        if (currentScope.isCurrent())
+          openConnectionsModal({
+            mode: 'connect-station',
+            peerOnly: true,
+            address: destination.apiBase,
+          });
+      };
+    }
+    return (
       <aside className="connect-station-status" aria-live="polite">
         <span>
-          {destination?.label}:{' '}
+          {destination.label}:{' '}
           {status === 'pending' ? (
             <>
               <span
@@ -560,15 +659,15 @@ export function ConnectStationDialog({
                 </span>
               )}
             </>
-          ) : status === 'connected' ? (
-            'Peer access approved'
+          ) : stale ? (
+            'Reopen setup to check this request.'
           ) : (
-            (peerMismatch?.title ?? status ?? 'Request outcome unknown')
+            peerMessage
           )}
         </span>
-        <Button onClick={onReopen}>Review Station connection</Button>
+        <Button onClick={reopen}>Review Station connection</Button>
       </aside>
-    ) : null;
+    );
   }
 
   return (
@@ -739,84 +838,39 @@ export function ConnectStationDialog({
                 <span>{destination.apiBase}</span>
               ) : null}
               <code>{destination.environmentId}</code>
-              <span>Reported identity; verified on approval.</span>
+              {!selectedControllerTarget && (
+                <span>Check this Station’s identity when you approve.</span>
+              )}
             </div>
             {!reservation &&
             !deviceRequestOpen &&
             !devicePending &&
             !deviceSaved ? (
-              <>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={deviceSelected}
-                    disabled={peerInvitation || selectedControllerTarget}
-                    onChange={(event) =>
-                      setDeviceSelected(event.target.checked)
-                    }
-                  />{' '}
-                  Use {destination.label} from this device
-                </label>
-                {controller.name ? (
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={peerSelected}
-                      disabled={!peerAvailable}
-                      onChange={(event) =>
-                        setPeerSelected(event.target.checked)
-                      }
-                    />{' '}
-                    Let {controller.name} send work to {destination.label}
-                  </label>
-                ) : null}
-                {selectedControllerTarget ? (
-                  <p>
-                    This is your current Station; its Device access is kept. To
-                    replace it, use Reconnect in Stations.
-                  </p>
-                ) : null}
-                {!scope ? (
-                  <p>Sending work needs access to a controlling Station.</p>
-                ) : null}
-                {peerInvitation ? (
-                  <p>
-                    This code offers peer access. Device access needs its own
-                    invitation.
-                  </p>
-                ) : null}
-                {controller.name ? (
-                  <>
-                    <p>
-                      Peer setup requires operator access on {controller.name}.
-                    </p>
-                    <p>Peer access doesn't include consent to run Projects.</p>
-                  </>
-                ) : null}
-                <Button
-                  variant="primary"
-                  disabled={
-                    stale ||
-                    Boolean(error) ||
-                    (!deviceSelected && !(peerSelected && peerAvailable))
-                  }
-                  onClick={() => {
-                    if (peerSelected && peerAvailable) requestPeer();
-                    if (deviceSelected && !selectedControllerTarget)
-                      setDeviceStarted(true);
-                  }}
-                >
-                  Request selected access
-                </Button>
-                <Button
-                  onClick={() => {
-                    setDestination(null);
-                    identify.reset();
-                  }}
-                >
-                  Choose another Station
-                </Button>
-              </>
+              <StationAccessChoices
+                destination={destination.label}
+                sender={controller.name}
+                current={selectedControllerTarget}
+                blocked={stale || Boolean(error)}
+                device={{
+                  selected: deviceSelected,
+                  onChange: setDeviceSelected,
+                  onRequest: () => setDeviceStarted(true),
+                }}
+                tasks={{
+                  selected: peerSelected,
+                  onChange: setPeerSelected,
+                  onRequest: requestPeer,
+                  invitation: peerInvitation,
+                  available: peerAvailable,
+                  status: access.status,
+                  name: peerName,
+                  onNameChange: setPeerName,
+                }}
+                onChooseAnother={() => {
+                  setDestination(null);
+                  identify.reset();
+                }}
+              />
             ) : null}
             {peerSelected && reservation ? (
               <section
@@ -834,14 +888,8 @@ export function ConnectStationDialog({
                 ) : (
                   <p role="status">
                     {peerAuthorityRefused
-                      ? `Peer setup needs operator access on ${controller.name}.`
-                      : status === 'connected'
-                        ? 'Peer access approved.'
-                        : status === 'pending'
-                          ? 'Waiting for ' + destination.label + ' to approve.'
-                          : status === 'outcome-unknown' || !status
-                            ? 'Request outcome unknown. Check it before starting a new one.'
-                            : `Peer setup: ${status}.`}
+                      ? `Task setup needs the original sign-in on ${controller.name}.`
+                      : peerMessage}
                   </p>
                 )}
                 {peerNumber && (
@@ -860,27 +908,28 @@ export function ConnectStationDialog({
                 ) : null}
                 {peerStatus.error && !peerAuthorityRefused ? (
                   <p role="alert">
-                    Couldn't read the request status. Peer setup needs a trusted
-                    operator session on {controller.name}.
+                    Couldn't read the request status. Check your connection to{' '}
+                    {controller.name}.
                   </p>
                 ) : null}
-                {observed && !peerMismatch && !peerAuthorityRefused ? (
+                {(observed?.status === 'pending' ||
+                  observed?.status === 'awaiting-owner') &&
+                !peerAuthorityRefused ? (
                   <p>Approval expires: {formatDateTime(observed.expiresAt)}</p>
                 ) : null}
                 {peerNeedsRetry && !peerAuthorityRefused ? (
                   <p>
-                    The sending Station hasn't confirmed this request. Retry
-                    reuses it; if that fails, check the destination for an
-                    earlier request first.
+                    Retry to check this request again. Check the receiving
+                    Station before starting another one.
                   </p>
                 ) : null}
                 {peerAuthorityRefused ? (
                   <p>
-                    Open setup from an operator session, then retry this same
+                    Reopen setup on the sending computer, then retry this
                     request.
                   </p>
                 ) : null}
-                {peerMismatch ? (
+                {peerMismatch || status === 'expired' ? (
                   <Button
                     variant="primary"
                     className="connect-station-peer-retry"
@@ -891,12 +940,20 @@ export function ConnectStationDialog({
                   >
                     Ask again
                   </Button>
-                ) : status !== 'connected' && status !== 'cancelled' ? (
+                ) : status !== 'connected' && !canChooseAgain ? (
                   <ActionRow
                     label="Peer request actions"
                     overflowLabel="More peer request actions"
                     primary={
-                      peerNeedsRetry ? (
+                      outcomeUnknown ? undefined : status ===
+                          'awaiting-owner' && observed?.ownerReview ? (
+                        <PeerEnrollmentReview
+                          apiBase={controller.apiBase}
+                          review={observed.ownerReview}
+                          disabled={peerBusy || !peerAvailable}
+                          onReviewed={() => void peerStatus.refetch()}
+                        />
+                      ) : peerNeedsRetry ? (
                         <Button
                           disabled={peerBusy || !peerAvailable}
                           onClick={() => requestPeer()}
@@ -912,7 +969,9 @@ export function ConnectStationDialog({
                             })
                           }
                         >
-                          Check approval
+                          {status === 'persistence-failed'
+                            ? 'Retry saving'
+                            : 'Check approval'}
                         </Button>
                       )
                     }
@@ -921,7 +980,7 @@ export function ConnectStationDialog({
                         disabled={peerBusy || !peerAvailable}
                         onClick={cancelPeer}
                       >
-                        Cancel peer request
+                        Cancel task request
                       </Button>
                     }
                   />
@@ -948,10 +1007,20 @@ export function ConnectStationDialog({
                     ) : undefined
                   }
                   secondary={
-                    status === 'cancelled' ? (
+                    canChooseAgain ? (
                       <Button
                         disabled={stale || Boolean(error)}
                         onClick={() => {
+                          try {
+                            sessionStorage.removeItem(
+                              reservationKey(destination),
+                            );
+                          } catch {
+                            setError(
+                              'Couldn’t clear this request. Check browser storage and reopen setup.',
+                            );
+                            return;
+                          }
                           setReservation(undefined);
                           setEnrollment(undefined);
                           setDestination(null);

@@ -470,7 +470,19 @@
 
     "src-server/services/connections/lan-listener.ts",
 
-    "src-server/services/connections/lan-network.ts"
+    "src-server/services/connections/lan-network.ts",
+
+    "src-ui/src/views/station/StationSaved.tsx",
+
+    "src-ui/src/views/station/__tests__/StationSaved.test.tsx",
+
+    "src-ui/src/hooks/useTaskConnectionAccess.ts",
+
+    "src-ui/src/views/connections-hub/StationAccessChoices.tsx",
+
+    "src-ui/src/views/connections-hub/PeerEnrollmentReview.tsx",
+
+    "src-server/routes/environments/peer-enrollment-review.ts"
   ],
 
   "checks": [

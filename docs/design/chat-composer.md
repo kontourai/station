@@ -459,7 +459,12 @@ selection, including for a plain Agent whose Project has a remote default.
 The Station choice scopes remote engine discovery. A remote counterpart must
 have the same Agent ID and receiver-computed definition fingerprint; names do
 not establish equivalence. The fingerprint covers the authored definition and
-referenced resource IDs, not the installed contents of those resources. An
+referenced resource IDs, including which tool servers were reviewed and the
+Agent's approval rules. Each Station assigns its own installation IDs to
+reviewed tool servers. Those IDs stay out of the comparison. The receiver
+checks its own reviewed installation when it resolves the tools. Replacing
+a server still requires local review. Older hosts that include installation
+IDs can report a mismatch until both Stations are updated. An
 unverified counterpart or failed inventory read stays an explicit gap. Selecting
 a paired route starts a new foreground conversation when the Paired Station
 chats preview is enabled; its Project is explicitly selected from that Station.
@@ -497,9 +502,10 @@ server keeps each paired Station's last handshake answer and returns it with
 `GET /api/environments/peers` without waiting on a probe
 ([peer readiness](../../src-server/services/peers/peer-readiness-service.ts));
 each read refreshes stale answers in the background, and the open list re-reads
-every 5 seconds. A peer not yet probed, or one from an older host that reports
-no readiness, stays choosable. The
-current choice is never hidden. A caller
+every 5 seconds. A stale or future-dated success is omitted during refresh.
+Missing readiness is unknown and the peer stays choosable. The task launcher
+offers **Connect a Station for this task** only when the sender confirms that
+this sign-in can request access. The current choice is never hidden. A caller
 whose authority observation reports a grant without `orchestration:operate`
 is offered This Station only; any failed read of the observation (an older
 Station without it, a refusal, a server error or an unreadable body) hides
@@ -2196,6 +2202,15 @@ The inbox list has no list-level overflow menu (each row has its own ⋯): a
 failed read offers Retry, disabled while the re-read runs. Full-size cards in the desktop and mobile Inbox share the title and project
 column. Status and one time align on the right. Hover or keyboard focus exposes
 the desktop row's ⋯ menu. A touch row keeps the agent named beside its mark.
+
+With **Station Fleet** enabled, global History offers other Stations this
+device can open. Select a saved sign-in to browse its recent chats. The
+[chooser](../../src-ui/src/components/chat/StationHistoryChooser.tsx)
+checks that [exact connection](../../src-ui/src/connections/history-profile.ts)
+and its current permissions. It never borrows a task connection. Selecting a
+chat switches to the original Station after normal navigation checks.
+Project-scoped History stays on its own Station. This is a live view. It
+neither merges histories nor changes the owner of a conversation.
 
 With the Pull request agent feedback preview enabled, the inbox also shows
 linked pull request chips and observed worktree diff counts. The PR chip opens

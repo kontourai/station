@@ -1,6 +1,9 @@
-import { Hono } from 'hono';
+import { type Context, Hono } from 'hono';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
+import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
+import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import {
+  PeerCredentialChangedError,
   PeerCredentialMutationAuthorizationError,
   type PeerCredentialStore,
 } from '../../services/peers/peer-credential-store.js';
@@ -13,11 +16,12 @@ import {
   peerCredentialUpsertSchema,
   validate,
 } from '../schemas/schemas.js';
+import type { PeerEnrollmentReview } from './peer-enrollment-review.js';
 
 /**
  * Outbound peer-credential admin routes (archive#1123). Mounted at
  * `/api/environments/peers`. The runtime credential boundary keeps mutations
- * operator-only; public mutations additionally require the request-principal
+ * operator-only except for reviewed enrollment. Mutations require the request-principal
  * currentness predicate supplied at composition and recheck it under the
  * store's file-mutation lock. Metadata reads remain governed by global scope
  * authorization. Direct loopback and SSH callers must present a credential
@@ -27,7 +31,7 @@ import {
  * one remote seam runtime composition builds (`RemoteStationForwarder`).
  *
  * The manual `station environment peers add/list/remove` CLI remains
- * available. Operator-owned `/enrollments` requests separately obtain a
+ * available. The `/enrollments` requests separately obtain a
  * one-way delegation grant from a receiver, then publish it directly to this
  * server's store without returning its credential. Receiver approval remains
  * independent; this enrollment does not implement mutual pairing or grant
@@ -68,6 +72,7 @@ export function createPeerCredentialRoutes(
    * refreshed in the background for the next read.
    */
   readiness?: Pick<PeerReadinessService, 'snapshot'>,
+  review?: PeerEnrollmentReview,
 ) {
   const app = new Hono();
 
@@ -82,13 +87,73 @@ export function createPeerCredentialRoutes(
     }
   };
 
-  app.post('/enrollments', async (c) => {
+  const previewEnabled = () =>
+    review?.preview.select({ enabled: () => true, disabled: () => false }) ===
+    true;
+  const previewDisabled = (c: Context) =>
+    c.json(
+      new FeaturePreviewDisabledError(
+        'owner-task-connections',
+        'Local task connections',
+      ).refusal,
+      404,
+    );
+  const currentOperator = (request: Request) =>
+    getRuntimeAuthenticatedRequestPrincipal(request)?.authority ===
+      'operator-credential' && mutationAuthorized(request);
+
+  const enrollmentAccess = (c: Context) => {
     c.header('Cache-Control', 'no-store');
     const request = c.req.raw;
-    if (!mutationAuthorized(request))
-      return c.json({ success: false, error: 'Forbidden' }, 403);
+    const forbidden = () => c.json({ success: false, error: 'Forbidden' }, 403);
+    if (!mutationAuthorized(request)) return forbidden();
     if (!enrollments)
       return c.json({ success: false, error: 'Enrollment unavailable' }, 503);
+    const principal = getRuntimeAuthenticatedRequestPrincipal(request);
+    if (
+      (!review && !principal) ||
+      principal?.authority === 'operator-credential'
+    )
+      return {
+        enrollments,
+        ownerKey: undefined,
+        authorize: () => mutationAuthorized(request),
+      };
+    if (!review) return forbidden();
+    if (!previewEnabled()) return previewDisabled(c);
+    const ownerKey = review.ownerKey(request);
+    if (!ownerKey) return forbidden();
+    return {
+      enrollments,
+      ownerKey,
+      authorize: () =>
+        mutationAuthorized(request) && review.ownerKey(request) === ownerKey,
+    };
+  };
+
+  app.get('/enrollments', (c) => {
+    const access = enrollmentAccess(c);
+    if (access instanceof Response) return access;
+    return c.json({
+      success: true,
+      data: { canEnroll: !access.ownerKey || review?.available(c) === true },
+    });
+  });
+
+  const enrollmentError = (
+    c: Context,
+    error: unknown,
+    status: 400 | 404 = 400,
+  ) =>
+    error instanceof PeerCredentialMutationAuthorizationError
+      ? c.json({ success: false, error: 'Forbidden' }, 403)
+      : c.json({ success: false, error: errorMessage(error) }, status);
+
+  app.post('/enrollments', async (c) => {
+    const access = enrollmentAccess(c);
+    if (access instanceof Response) return access;
+    const { enrollments, ownerKey, authorize } = access;
+    const request = c.req.raw;
     const body = await readBoundedRequestBody(request, 2048);
     if (body.status !== 'ok')
       return c.json({ success: false, error: 'Invalid enrollment' }, 400);
@@ -107,112 +172,54 @@ export function createPeerCredentialRoutes(
         (value.label !== undefined && typeof value.label !== 'string')
       )
         throw new Error('Invalid enrollment');
-      const data = await enrollments.start(
-        {
-          id: value.id,
-          apiBase: value.apiBase,
-          environmentId: value.environmentId,
-          ...(typeof value.label === 'string' ? { label: value.label } : {}),
-        },
-        () => mutationAuthorized(request),
-      );
+      const input = {
+        id: value.id,
+        apiBase: value.apiBase,
+        environmentId: value.environmentId,
+        ...(typeof value.label === 'string' ? { label: value.label } : {}),
+      };
+      const data =
+        ownerKey && review
+          ? await review.start(c, input, ownerKey, authorize, enrollments)
+          : await enrollments.start(input, authorize);
       return c.json({ success: true, data }, 201);
     } catch (error) {
-      return c.json(
-        {
-          success: false,
-          error:
-            error instanceof PeerCredentialMutationAuthorizationError
-              ? 'Forbidden'
-              : errorMessage(error),
-        },
-        error instanceof PeerCredentialMutationAuthorizationError ? 403 : 400,
-      );
-    }
-  });
-  app.get('/enrollments/:id', async (c) => {
-    c.header('Cache-Control', 'no-store');
-    const request = c.req.raw;
-    if (!mutationAuthorized(request))
-      return c.json({ success: false, error: 'Forbidden' }, 403);
-    if (!enrollments)
-      return c.json({ success: false, error: 'Enrollment unavailable' }, 503);
-    try {
-      return c.json({
-        success: true,
-        data: await enrollments.get(param(c, 'id'), () =>
-          mutationAuthorized(request),
-        ),
-      });
-    } catch (error) {
-      return c.json(
-        {
-          success: false,
-          error:
-            error instanceof PeerCredentialMutationAuthorizationError
-              ? 'Forbidden'
-              : errorMessage(error),
-        },
-        error instanceof PeerCredentialMutationAuthorizationError ? 403 : 404,
-      );
-    }
-  });
-  app.post('/enrollments/:id/complete', async (c) => {
-    c.header('Cache-Control', 'no-store');
-    const request = c.req.raw;
-    if (!mutationAuthorized(request))
-      return c.json({ success: false, error: 'Forbidden' }, 403);
-    if (!enrollments)
-      return c.json({ success: false, error: 'Enrollment unavailable' }, 503);
-    try {
-      return c.json({
-        success: true,
-        data: await enrollments.complete(param(c, 'id'), () =>
-          mutationAuthorized(request),
-        ),
-      });
-    } catch (error) {
-      return c.json(
-        {
-          success: false,
-          error:
-            error instanceof PeerCredentialMutationAuthorizationError
-              ? 'Forbidden'
-              : errorMessage(error),
-        },
-        error instanceof PeerCredentialMutationAuthorizationError ? 403 : 400,
-      );
-    }
-  });
-  app.delete('/enrollments/:id', async (c) => {
-    const request = c.req.raw;
-    if (!mutationAuthorized(request))
-      return c.json({ success: false, error: 'Forbidden' }, 403);
-    if (!enrollments)
-      return c.json({ success: false, error: 'Enrollment unavailable' }, 503);
-    try {
-      return c.json({
-        success: true,
-        data: await enrollments.cancel(param(c, 'id'), () =>
-          mutationAuthorized(request),
-        ),
-      });
-    } catch (error) {
-      return c.json(
-        {
-          success: false,
-          error:
-            error instanceof PeerCredentialMutationAuthorizationError
-              ? 'Forbidden'
-              : errorMessage(error),
-        },
-        error instanceof PeerCredentialMutationAuthorizationError ? 403 : 400,
-      );
+      return enrollmentError(c, error);
     }
   });
 
+  const enrollmentOperation = async (
+    c: Context,
+    operation: 'get' | 'complete' | 'cancel',
+  ) => {
+    const access = enrollmentAccess(c);
+    if (access instanceof Response) return access;
+    const { enrollments, ownerKey, authorize } = access;
+    try {
+      const id = param(c, 'id');
+      const pending = ownerKey
+        ? review?.pending(id, ownerKey, operation === 'cancel')
+        : undefined;
+      const data =
+        pending ?? (await enrollments[operation](id, authorize, ownerKey));
+      return c.json({ success: true, data });
+    } catch (error) {
+      return enrollmentError(c, error, operation === 'get' ? 404 : 400);
+    }
+  };
+
+  app.get('/enrollments/:id', (c) => enrollmentOperation(c, 'get'));
+  app.post('/enrollments/:id/complete', (c) =>
+    enrollmentOperation(c, 'complete'),
+  );
+  app.delete('/enrollments/:id', (c) => enrollmentOperation(c, 'cancel'));
+
   app.get('/', (c) => {
-    const peers = store.list();
+    c.header('Cache-Control', 'no-store');
+    const peers =
+      currentOperator(c.req.raw) && previewEnabled()
+        ? store.list(true)
+        : store.list();
     if (!readiness) return c.json({ success: true, data: peers });
     const observed = readiness.snapshot(peers);
     return c.json({
@@ -253,15 +260,21 @@ export function createPeerCredentialRoutes(
     }
   });
 
-  app.delete('/:environmentId', async (c) => {
+  const remove = async (c: Context, revision?: string) => {
     const request = c.req.raw;
-    if (!mutationAuthorized(request)) {
+    const authorizeRemoval = () =>
+      revision === undefined
+        ? mutationAuthorized(request)
+        : currentOperator(request) && previewEnabled();
+    if (revision !== undefined && !previewEnabled()) return previewDisabled(c);
+    if (!authorizeRemoval())
       return c.json({ success: false, error: 'Forbidden' }, 403);
-    }
     try {
-      const removed = await store.remove(param(c, 'environmentId'), () =>
-        mutationAuthorized(request),
-      );
+      const id = param(c, 'environmentId');
+      const removed =
+        revision === undefined
+          ? await store.remove(id, authorizeRemoval)
+          : await store.remove(id, authorizeRemoval, revision);
       return removed
         ? c.json({ success: true })
         : c.json({ success: false, error: 'Peer credential not found' }, 404);
@@ -269,9 +282,20 @@ export function createPeerCredentialRoutes(
       if (error instanceof PeerCredentialMutationAuthorizationError) {
         return c.json({ success: false, error: 'Forbidden' }, 403);
       }
+      if (error instanceof PeerCredentialChangedError)
+        return c.json(
+          { success: false, error: PeerCredentialChangedError.publicMessage },
+          409,
+        );
       throw error;
     }
-  });
+  };
+  // Use a distinct path so an older server can never ignore the condition
+  // and remove a replacement through the unconditional operator route.
+  app.delete('/:environmentId/revisions/:revision', (c) =>
+    remove(c, param(c, 'revision')),
+  );
+  app.delete('/:environmentId', (c) => remove(c));
 
   return app;
 }

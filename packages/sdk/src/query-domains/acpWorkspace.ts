@@ -164,11 +164,14 @@ async function requestTemplates<T = any>(type?: string): Promise<T[]> {
 
 async function requestFileSystemBrowse(
   path?: string,
+  requestScope?: ApiRequestScope,
+  signal?: AbortSignal,
 ): Promise<FileSystemBrowseResult> {
-  const apiBase = await _getApiBase();
+  const apiBase = requestScope?.apiBase ?? (await _getApiBase());
   const suffix = path ? `?path=${encodeURIComponent(path)}` : '';
   const response = await authenticatedFetch(
     `${apiBase}/api/fs/browse${suffix}`,
+    requestScope ? { requestScope, signal } : undefined,
   );
   const result = await response.json();
   if (!result.success) {
@@ -734,12 +737,20 @@ export function useTemplatesQuery<T = any>(
 
 export function useFileSystemBrowseQuery(
   path?: string,
-  config?: QueryConfig<FileSystemBrowseResult>,
+  config?: QueryConfig<FileSystemBrowseResult> & {
+    requestScope?: ApiRequestScope;
+  },
 ) {
+  const scope = config?.requestScope;
   return useApiQuery(
-    ['fs', 'browse', path ?? '~'],
-    () => requestFileSystemBrowse(path),
-    config,
+    [
+      'fs',
+      'browse',
+      path ?? '~',
+      ...(scope ? [scope.apiBase, scope.authorityKey] : []),
+    ],
+    (signal) => requestFileSystemBrowse(path, scope, signal),
+    scope ? { ...config, cancelWhenInactive: true, gcTime: 0 } : config,
   );
 }
 
@@ -979,5 +990,5 @@ export function useReconnectACPConnectionMutation(
 }
 
 import { apiErrorMessage } from '../api-core';
-import { authenticatedFetch } from '../client/http';
+import { type ApiRequestScope, authenticatedFetch } from '../client/http';
 import { unlessDeadline } from '../client/request-deadline';

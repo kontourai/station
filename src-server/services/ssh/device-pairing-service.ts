@@ -2792,6 +2792,17 @@ export class DevicePairingService {
     return this.#environmentId;
   }
 
+  /** An owner's browser may administer personal devices only. */
+  mayRevokeDelegation(approval: DeviceAccessApproval): boolean {
+    return (
+      approval.kind === 'presented-credential' ||
+      approval.kind === 'operator-passkey' ||
+      (approval.kind === 'device-access' &&
+        this.deviceAccessAdministrator(approval.credential) !== null &&
+        !this.credentialMayManagePairing(approval.credential))
+    );
+  }
+
   revokeDevice(deviceId: string, actor: DeviceRevocationActor): PairedDevice {
     if (
       actor !== 'operator-credential' &&
@@ -2805,8 +2816,8 @@ export class DevicePairingService {
     if (
       actor !== 'operator-credential' &&
       actor !== 'operator-passkey' &&
-      this.credentialMayManagePairing(actor.credential) &&
-      device.kind !== 'device'
+      device.kind !== 'device' &&
+      !this.mayRevokeDelegation(actor)
     )
       throw new DevicePairingError('approval_requires_operator');
     if (device.pendingEnrollmentId !== undefined)
@@ -2989,8 +3000,8 @@ export class DevicePairingService {
     if (
       actor !== 'operator-credential' &&
       actor !== 'operator-passkey' &&
-      this.credentialMayManagePairing(actor.credential) &&
-      device.kind !== 'device'
+      device.kind !== 'device' &&
+      !this.mayRevokeDelegation(actor)
     )
       throw new DevicePairingError('approval_requires_operator');
     if (device.pendingEnrollmentId !== undefined)

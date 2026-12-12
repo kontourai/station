@@ -1,0 +1,7 @@
+{
+  "owner": "@briananderson1222",
+  "introducedAt": "2026-12-12",
+  "reviewBy": "2027-01-26",
+  "promotionCriteria": "Compare both routes with the preview on and off, verify revocation before queued reads and in open views, and observe 30 days without a fix. Remove if unused.",
+  "extensions": []
+}

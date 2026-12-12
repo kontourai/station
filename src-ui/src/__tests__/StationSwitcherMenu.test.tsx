@@ -364,7 +364,7 @@ test('names the active seeded Station the way the chip does', () => {
 test('Switch to says how many Stations this browser saved, and lists only the others', () => {
   openMenu([station, laptop, extras[0]]);
   const scope = document.querySelector('.station-switcher__scope');
-  expect(scope?.textContent).toBe('Switch toon this device · 2');
+  expect(scope?.textContent).toBe('Switch to on this device · 2');
   expect(stationRows()).toEqual(['Laptop', 'Build box']);
 });
 
@@ -382,7 +382,7 @@ test('a row ends with one state word: Checking… until it answers, then Online'
     'Online',
   );
   // No health sentence, no age: the Station page has the reasons.
-  expect(online.textContent).toBe('LaptopOnline');
+  expect(online.textContent).toBe('Laptop Online');
   expect(screen.queryByText(/checked/)).toBeNull();
   // The active Station is not probed: its own status is already live.
   expect(fetchMock).toHaveBeenCalledOnce();
@@ -405,6 +405,7 @@ test('a Station whose host is down behind its UI proxy reads Unreachable and is 
   const recovering = await screen.findByRole('menuitem', {
     name: 'Laptop, Unreachable',
   });
+  expect(recovering.textContent).toBe('Laptop Unreachable');
   expect(recovering.querySelector('[aria-label="error"]')).not.toBeNull();
   fireEvent.click(recovering);
   expect(select).not.toHaveBeenCalled();
@@ -492,7 +493,7 @@ test('offers Connect a device and Manage Station, and nothing else beside the St
   expect(
     within(menu)
       .getAllByRole('menuitem')
-      .map((item) => item.textContent?.replace(/(Checking…|Online)$/, '')),
+      .map((item) => item.textContent?.replace(/ (Checking…|Online)$/, '')),
   ).toEqual(['Laptop', 'Connect a device', 'Manage Station']);
   fireEvent.click(screen.getByRole('menuitem', { name: 'Connect a device' }));
   expect(connect).toHaveBeenCalledOnce();
@@ -739,7 +740,7 @@ test('a phone that is itself a device says its access in place of how it is reac
     'This phone’s access: Standard',
   );
   expect(document.querySelector('.station-switcher__scope')?.textContent).toBe(
-    'Switch toon this device · 1',
+    'Switch to on this device · 1',
   );
   expect(
     screen.queryByRole('menuitem', { name: 'Connect a device' }),

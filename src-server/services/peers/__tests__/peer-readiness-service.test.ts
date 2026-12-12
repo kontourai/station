@@ -82,6 +82,36 @@ describe('PeerReadinessService', () => {
     expect(box.seen.headers[0]).not.toHaveProperty('cookie');
   });
 
+  test('projects only known software facts from a complete matching handshake', async () => {
+    const body = {
+      schemaVersion: 1,
+      environmentId: 'env-b',
+      authentication: { scheme: 'bearer', protocolVersion: 1 },
+      transports: { http: 1, sse: 1, websocket: 1 },
+      compatibility: {
+        protocolVersion: 1,
+        minClientProtocol: 1,
+        serverVersion: '0.2.0',
+      },
+      capabilities: {
+        portableExecutionOffers: true,
+        delegationAttemptClaims: false,
+        unrelated: true,
+      },
+    };
+    const box = await peer(() => ({ status: 200, body: JSON.stringify(body) }));
+    const read = (environmentId: string) =>
+      new PeerReadinessService().probe({ environmentId, apiBase: box.apiBase });
+    expect((await read('env-b')).software).toEqual({
+      version: '0.2.0',
+      portableExecutionOffers: true,
+      delegationAttemptClaims: false,
+    });
+    expect((await read('another')).software).toBeUndefined();
+    body.compatibility.serverVersion = 'untrusted message';
+    expect((await read('env-b')).software).toBeUndefined();
+  });
+
   test.each([503, 504])(
     'the Station UI proxy unavailable envelope (%i) is recovering',
     async (status) => {
@@ -224,13 +254,13 @@ describe('PeerReadinessService', () => {
     );
     const hits = box.seen.hits;
     // Within its TTL the stored answer is served without probing again.
-    clock += 5_000;
+    clock += 4_000;
     expect(fresh.snapshot([target])[0]?.status).toBe('online');
     expect(box.seen.hits).toBe(hits);
-    // Past it, the stale answer is still served at once, and refreshed.
+    // Past it, stale positive evidence is hidden during refresh.
     answer = { status: 503, body: PROXY_UNAVAILABLE };
     clock += 10_000;
-    expect(fresh.snapshot([target])[0]?.status).toBe('online');
+    expect(fresh.snapshot([target])[0]).toBeUndefined();
     await vi.waitFor(() =>
       expect(fresh.snapshot([target])[0]?.status).toBe('recovering'),
     );

@@ -18,7 +18,7 @@ import {
   readStationHomeSchemaVersion,
   STATION_HOME_SCHEMA_VERSION,
 } from '@kontourai/station-shared/station-home-schema';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   PeerCredentialStore,
   type PeerCredentialStoreOptions,
@@ -116,6 +116,32 @@ describe('PeerCredentialStore (station#1123 slice 2)', () => {
       expect(lstatSync(outside).mode & 0o777).toBe(0o751);
     },
   );
+
+  test('the last peer cannot be removed and re-added under a reviewed revision, even after restart and clock rollback', async () => {
+    const root = home();
+    const peer = input('studio');
+    const first = await new PeerCredentialStore(root).upsert(peer);
+    const file = storedPeerFile(root);
+    // An existing store can predate the document-level revision.
+    const old = JSON.parse(readFileSync(file, 'utf8'));
+    delete old.lastUpdatedAt;
+    writeFileSync(file, JSON.stringify(old));
+    const remover = new PeerCredentialStore(root);
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(first.updatedAt);
+    try {
+      expect(await remover.remove(peer.environmentId)).toBe(true);
+      expect(readFileSync(file, 'utf8')).not.toContain(peer.environmentId);
+      const sameTick = await new PeerCredentialStore(root).upsert(peer);
+      expect(sameTick.updatedAt).toBeGreaterThan(first.updatedAt);
+      expect(await remover.remove(peer.environmentId)).toBe(true);
+      clock.mockReturnValue(first.updatedAt - 60_000);
+      const later = await new PeerCredentialStore(root).upsert(peer);
+      expect(later.updatedAt).toBeGreaterThan(sameTick.updatedAt);
+      expect(remover.list()).toEqual([later]);
+    } finally {
+      clock.mockRestore();
+    }
+  });
 
   test('round-trips a peer credential atomically with private file/directory permissions', async () => {
     const root = home();

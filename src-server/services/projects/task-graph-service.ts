@@ -307,6 +307,8 @@ type TaskDispatchOrchestration = Pick<
   >;
 
 interface TaskGraphServiceDeps {
+  /** Return only the local Project id, never the remote assignment or its actor. */
+  fleetAssignmentProject?: (subject: string) => string | undefined;
   orchestrationService?: TaskDispatchOrchestration;
   projectService?: Pick<ProjectService, 'getProject'>;
   /**
@@ -2038,6 +2040,7 @@ export class TaskGraphService {
   private readonly projectResourceResolver?: ProjectResourceResolver;
   private readonly runGit: typeof execGit;
   private readonly orchestrationService: TaskDispatchOrchestration | undefined;
+  private readonly fleetAssignmentProject?: TaskGraphServiceDeps['fleetAssignmentProject'];
   private readonly assignmentClaimService:
     | Pick<AssignmentClaimService, 'claim' | 'release' | 'status'>
     | undefined;
@@ -2079,6 +2082,7 @@ export class TaskGraphService {
       ? buildProjectResourceResolver(projectHomeDir, deps.projectService)
       : undefined;
     this.runGit = deps.execGit ?? execGit;
+    this.fleetAssignmentProject = deps.fleetAssignmentProject;
     this.assignmentClaimService = deps.assignmentClaimService;
     this.resolveProjectWorkspace = deps.resolveProjectWorkspace;
     this.workflowSidecarReader = deps.workflowSidecarReader;
@@ -5613,6 +5617,28 @@ export class TaskGraphService {
     signal?.throwIfAborted();
     const subjectId = task.workItemRef;
     if (!subjectId || !isNamespacedWorkItemRef(subjectId)) return undefined;
+    // The local Task is already visible to the fleet sender’s open-Task check.
+    // Check the other direction before contacting Flow, even when the preview
+    // has since been disabled. Only board-verified refs span Projects.
+    const key = canonicalGitHubWorkItemRef(subjectId);
+    const assigned = key && this.fleetAssignmentProject?.(key);
+    if (
+      assigned &&
+      (task.workItemProvenance === 'project-board' ||
+        this.sameProject(task.projectId, assigned))
+    ) {
+      taskAssignmentClaimTotal.add(1, {
+        operation: 'claim',
+        outcome: 'blocked',
+      });
+      return {
+        outcome: 'blocked',
+        subjectId,
+        kind: 'conflict',
+        reason:
+          'An assignment for this issue is pending or running. Check its status in Tasks.',
+      };
+    }
     if (!assignmentClaimService) {
       // No claim service wired at all is an operational gap, not a
       // confirmed "no claim system installed" — fail CLOSED (confirmation

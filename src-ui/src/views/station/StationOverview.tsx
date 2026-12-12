@@ -4,6 +4,7 @@ import {
 } from '@kontourai/station-connect';
 import type { PairedDevice } from '@kontourai/station-contracts';
 import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
+import { LinkedConversationHistory } from '../../components/chat/LinkedConversationHistory';
 import { PageCreateAction } from '../../components/PageCreateAction';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
@@ -11,6 +12,7 @@ import { Tag } from '../../components/Tag';
 import { useThisStationName } from '../../hooks/useActiveStationName';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
+import { AttachTaskProject } from '../project-settings/AttachTaskProject';
 import { StationNameControl } from '../settings/StationNameControl';
 import { PendingAccessRequests } from './PendingAccessRequests';
 import { StationDetails } from './StationDetails';
@@ -59,7 +61,7 @@ function sectionDescription(
     case 'people':
       return 'A person’s role caps what their devices can do.';
     case 'stations':
-      return 'A separate consent from opening a Station.';
+      return 'Connect another Station to run tasks.';
     case 'saved':
       return `${counts.saved} saved on this device.`;
     default:
@@ -104,9 +106,17 @@ export function StationOverview({
         onClick={() => openConnectionsModal({ mode: 'pair-host' })}
       />
       <PendingAccessRequests />
+      {flags.has('linked-conversation-history') ? (
+        <LinkedConversationHistory />
+      ) : null}
       {flags.has(STATION_FLEET_PREVIEW) ? (
         <PageGroupList>
-          <PageRow label={STATION_FLEET_LABEL} to={STATION_FLEET_PATH} />
+          <PageRow
+            label={STATION_FLEET_LABEL}
+            description="Check connections, task access and activity."
+            to={STATION_FLEET_PATH}
+          />
+          <AttachTaskProject stationName={name} />
         </PageGroupList>
       ) : null}
       {phone ? (

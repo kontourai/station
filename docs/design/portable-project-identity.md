@@ -1379,6 +1379,7 @@ receiver's offered resource without sending a receiver-local directory:
 
 ```json
 {
+  "clientTurnId": "5d04b19a-643d-42ca-a198-5aa403a50515",
   "prompt": "Inspect the selected checkout",
   "target": {
     "environment": { "kind": "saved", "id": "receiver-environment-id" },
@@ -1402,6 +1403,21 @@ The offer body requires `portableProjectId`, the receiver's `localProjectId`,
 `resourceId`, `enabled`, and `expected` (the previous offer, or `null` when absent).
 A stale offer update is a conflict, never an overwrite.
 
+With the **Station Fleet** preview enabled, the sending owner can open
+**Project settings → Task connections**. Choose **Prepare project** if
+needed, then **Copy setup** or **Download**. The setup can name private
+repositories. Transfer it only to a trusted receiving owner. It carries the
+portable identity, never the source checkout path, files or a grant.
+
+On the receiver, choose **Station → Attach a project** and paste the setup
+or open its JSON file. Review the repository names, give the copy a local
+name and select its existing checkout. **Attach project** verifies the
+primary folder. Open **Review folders** and use **Manage sources** for any
+unresolved copies. **Offer folder** grants task execution for that resource
+to connected Stations with task access. **Withdraw** stops new use of the offer.
+An offered resource follows its local binding. Check offers before rebinding
+a folder. See the [owner review API](../reference/api.md#station-fleet-placement).
+
 The controller needs no local execution offer. The receiver resolves the exact
 portable Project/resource association, uses the checked resource directory and
 its applicable repository-relative execution root, and checks current consent
@@ -1411,9 +1427,12 @@ captured admission even when the new directory has the same path. A delegation
 arriving from a peer cannot be forwarded onward with the receiver's saved peer
 credentials.
 
-Named 403 outcomes are `receiver_execution_not_offered`,
-`receiver_execution_unavailable`, `receiver_execution_forwarding_refused`, and
-`receiver_execution_authority_changed`. A persisted marker without its original
+Use a fresh `clientTurnId` for new work and keep it for an exact retry.
+Named 403 outcomes include `receiver_execution_not_offered`,
+`receiver_execution_unavailable`, `receiver_execution_forwarding_refused` and
+`receiver_execution_authority_changed`. A receiver can also refuse admission
+with `receiver_draining`, `receiver_capacity_exhausted` or
+`receiver_capacity_unavailable`. A persisted marker without its original
 receiver-local Project identity returns `receiver_execution_consent_stale`;
 history remains readable, but a new explicit execution is required.
 The sender rechecks its own request

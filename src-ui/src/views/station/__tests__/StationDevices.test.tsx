@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   people: [] as unknown[],
   peopleReadable: true,
   thisDeviceId: undefined as string | undefined,
+  authorityKey: 'a',
   fetch: vi.fn(),
   isMobile: false,
   hostLocal: true,
@@ -55,7 +56,7 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'https://studio.example.test:3141' }),
   useHostRequestAuthorityScope: () => ({
     apiBase: 'https://studio.example.test:3141',
-    authorityKey: 'a',
+    authorityKey: state.authorityKey,
     isCurrent: () => true,
   }),
 }));
@@ -174,6 +175,7 @@ function startRename(name: string, to: string) {
 beforeEach(() => {
   vi.clearAllMocks();
   state.isMobile = false;
+  state.authorityKey = 'a';
   state.hostLocal = true;
   state.managedLimit = undefined;
   state.peopleReadable = true;
@@ -470,6 +472,89 @@ describe('Devices with access', () => {
         scope: [...PAIRING_SCOPE_PRESETS['read-only']],
         expectedScope: STANDARD,
       });
+    });
+
+    it('labels incoming task access and confirms revocation on the receiver', async () => {
+      state.devices = [
+        device({
+          name: 'Studio',
+          kind: 'delegation',
+          scope: PAIRING_SCOPE_PRESETS.delegation.join(' '),
+          viewerCanRevoke: true,
+        }),
+      ];
+      state.fetch.mockResolvedValueOnce(ok());
+      renderDevices();
+      expect(screen.getByText('Incoming Station · Delegation')).toBeTruthy();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Change access for Studio' }),
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Revoke access for Studio' }),
+      );
+      const confirm = await screen.findByRole('alertdialog');
+      expect(confirm.textContent).toContain(
+        'sending Station keeps its saved connection',
+      );
+      expect(state.fetch).not.toHaveBeenCalled();
+      fireEvent.click(
+        within(confirm).getByRole('button', { name: 'Revoke access' }),
+      );
+      await waitFor(() =>
+        expect(state.fetch).toHaveBeenCalledWith(
+          'https://studio.example.test:3141/api/pairing/devices/d1',
+          expect.objectContaining({
+            method: 'DELETE',
+            requestScope: {
+              apiBase: 'https://studio.example.test:3141',
+              authorityKey: 'a',
+            },
+          }),
+        ),
+      );
+    });
+
+    it('drops the incoming grant confirmation when the receiver sign-in changes', async () => {
+      state.devices = [
+        device({ name: 'Studio', kind: 'delegation', viewerCanRevoke: true }),
+      ];
+      const client = new QueryClient();
+      const view = () => (
+        <QueryClientProvider client={client}>
+          <StationDevices />
+        </QueryClientProvider>
+      );
+      const { rerender } = render(view());
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Change access for Studio' }),
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Revoke access for Studio' }),
+      );
+      expect(await screen.findByRole('alertdialog')).toBeTruthy();
+      state.authorityKey = 'b';
+      rerender(view());
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(state.fetch).not.toHaveBeenCalled();
+    });
+
+    it('explains restricted incoming access without offering an unavailable change on a phone', () => {
+      state.isMobile = true;
+      state.devices = [
+        device({
+          name: 'Studio',
+          kind: 'delegation',
+          viewerCanRevoke: false,
+          viewerCanRename: false,
+        }),
+      ];
+      renderDevices();
+      expect(
+        screen.getByText('Ask the operator to revoke this Station’s access.'),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: /access for Studio/ }),
+      ).toBeNull();
     });
 
     it('removes through the existing revoke route, only after a confirmation that names the device', async () => {

@@ -121,9 +121,10 @@ the host channel remains available with no identity provider or passkey setup.
 
 ## Change device access from the browser
 
-A browser on the Station host without a configured HTTPS consent origin can no
-longer change device access from this panel. Use `station environment access …`
-on the host instead.
+These steps cover a paired browser using an operator session. A local
+launcher sign-in or a Device with separate administration rights can manage
+ordinary Devices within its grant. Without an HTTPS consent origin, use
+`station environment access …` on the host for operator changes.
 
 To approve an invited person's browser, open pairing management and choose the
 account's Project access. Approve opens a separate passkey review naming the

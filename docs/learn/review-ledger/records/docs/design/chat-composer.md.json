@@ -392,7 +392,25 @@
 
     "src-ui/src/app-shell/after-home-paint.ts",
 
-    "src-ui/src/lib/retryableUiChunk.ts"
+    "src-ui/src/lib/retryableUiChunk.ts",
+
+    "src-server/services/agents/agent-definition-fingerprint.ts",
+
+    "src-server/services/agents/__tests__/agent-definition-fingerprint.test.ts",
+
+    "src-ui/src/components/chat-dock/FleetPlacement.tsx",
+
+    "src-ui/src/components/chat-dock/useFleetPlacement.ts",
+
+    "src-ui/src/__tests__/FleetPlacement.browser.test.tsx",
+
+    "src-ui/src/components/chat/ConversationHistory.tsx",
+
+    "src-ui/src/components/chat/StationHistoryChooser.tsx",
+
+    "src-ui/src/connections/history-profile.ts",
+
+    "src-ui/src/__tests__/station-history-chooser.browser.test.tsx"
   ],
 
   "checks": [

@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import {
   chmodSync,
   cpSync,
@@ -333,6 +334,78 @@ interface ProofFixture {
   museExecLaunches: () => Promise<Array<{ cwd: string; argv: string[] }>>;
 }
 
+// Only the GitHub response is synthetic. The real Flow settings, board and
+// local-file assignment provider executables run under the controller.
+const FLOW_ISSUE = 'github:portable-proof/repo#593';
+function configureFlowBoard(
+  checkout: string,
+  environment: NodeJS.ProcessEnv,
+  root: string,
+) {
+  const repo = { owner: 'portable-proof', name: 'repo' };
+  // The test origin is deliberately outside GitHub. Flow falls back to the
+  // package repository metadata to identify the configured tracker.
+  writeFileSync(
+    join(checkout, 'package.json'),
+    JSON.stringify({
+      private: true,
+      repository: 'https://github.com/portable-proof/repo.git',
+    }),
+  );
+  const settings = join(checkout, 'context', 'settings');
+  mkdirSync(settings, { recursive: true });
+  writeFileSync(
+    join(settings, 'backlog-provider-settings.json'),
+    JSON.stringify({
+      schema_version: '1.0',
+      defaults: {
+        work_item_provider: { kind: 'github', repo },
+        board_provider: {
+          kind: 'github_project',
+          board: { owner: repo.owner, number: 1 },
+        },
+      },
+    }),
+  );
+  const issue = {
+    number: 593,
+    title: 'Exercise the portable handoff',
+    body: '',
+    state: 'OPEN',
+    id: 'issue-593',
+    url: 'https://github.com/portable-proof/repo/issues/593',
+    repository: { name: repo.name, owner: { login: repo.owner } },
+    labels: { nodes: [] },
+  };
+  const pageInfo = { hasNextPage: false, endCursor: null };
+  const item = {
+    id: 'board-593',
+    content: issue,
+    fieldValues: { nodes: [{ field: { name: 'Status' }, name: 'Ready' }] },
+  };
+  const response = {
+    data: {
+      organization: { projectV2: { items: { nodes: [item], pageInfo } } },
+      repository: { issues: { nodes: [issue], pageInfo } },
+    },
+  };
+  const dir = join(root, 'flow-board-fixture');
+  mkdirSync(dir);
+  const gh = join(dir, 'gh');
+  writeFileSync(
+    gh,
+    [
+      '#!/usr/bin/env node',
+      'const [command,kind,flag,query,...vars]=process.argv.slice(2);',
+      'if (command!=="api" || kind!=="graphql" || flag!=="-f" || !query.trim().startsWith("query=") || !query.includes("projectV2(") || query.includes("mutation") || !vars.includes("org=portable-proof") || !vars.includes("projectNumber=1") || !vars.includes("repoOwner=portable-proof") || !vars.includes("repoName=repo")) process.exit(2);',
+      'process.stdout.write(' + JSON.stringify(JSON.stringify(response)) + ');',
+      '',
+    ].join('\n'),
+  );
+  chmodSync(gh, 0o755);
+  environment.PATH = dir + delimiter + environment.PATH;
+}
+
 async function buildFixture(): Promise<ProofFixture> {
   // The nested fixture's tsx IPC socket must fit Darwin's Unix socket path.
   const root = mkdtempSync(join(tmpdir(), 'peer-'));
@@ -411,6 +484,7 @@ async function buildFixture(): Promise<ProofFixture> {
     }`,
   });
 
+  configureFlowBoard(controllerCheckout, controllerEnv, root);
   // START the boot, register its cleanup BEFORE awaiting, then await — so a
   // partial or failed boot still gets a stop attempt in the guaranteed
   // afterAll lifecycle.
@@ -1187,6 +1261,290 @@ test.describe
         ),
       ) as JsonRecord;
       expect(controllerConfig.contribution ?? null).toBeNull();
+    });
+
+    test('Fleet checks the exact remote Project, honors a pause, and resumes without launching the comparison', async () => {
+      test.setTimeout(120_000);
+      const current = fixture!;
+      const local = await mintLocalOperatorCredential(
+        current.controllerHome,
+        current.controller.api,
+        current.controller.ui,
+      );
+      const sender = operatorHeaders(local);
+      const receiver = operatorHeaders(current.receiverLocalCredential);
+      const peer = operatorHeaders(current.delegationCredential);
+      const baseline = await captureEffectBaseline(current);
+      const policy = '/api/project-contributions/capacity';
+      const query = '/api/project-contributions/query';
+      const placement = '/api/project-contributions/placement';
+      const preview = '/api/feature-previews/station-fleet-dashboard';
+      const offer = {
+        portableProjectId: current.portableProjectId,
+        resourceId: current.resourceId,
+      };
+      const identity = await api(
+        current.controller.api,
+        'GET',
+        `/api/projects/${CONTROLLER_SLUG}/identity`,
+        { headers: sender },
+      );
+      expect(identity.status).toBe(200);
+      const peers = await api(
+        current.controller.api,
+        'GET',
+        '/api/environments/peers',
+        { headers: sender },
+      );
+      expect(peers.status).toBe(200);
+      const { environmentId, updatedAt } = peers.payload.data.find(
+        (row: JsonRecord) =>
+          row.environmentId === current.receiverEnvironmentId,
+      );
+      const input = {
+        ...offer,
+        projectSlug: CONTROLLER_SLUG,
+        localProjectId: identity.payload.data.association.localProjectId,
+        destinations: [{ environmentId, updatedAt }],
+        agentId: current.museAgentSlug,
+      };
+      const compare = () =>
+        api(current.controller.api, 'POST', placement, {
+          headers: sender,
+          body: input,
+        });
+      expect((await compare()).status).toBe(404);
+      for (const [base, headers] of [
+        [current.controller.api, sender],
+        [current.receiver.api, receiver],
+      ] as const) {
+        const enabled = await api(base, 'PUT', preview, {
+          headers,
+          body: { enabled: true },
+        });
+        expect(enabled.status, JSON.stringify(enabled.payload)).toBe(200);
+      }
+      const before = await api(current.receiver.api, 'GET', policy, {
+        headers: receiver,
+      });
+      expect(before.status).toBe(200);
+      expect(before.payload.data).toMatchObject({
+        active: 0,
+        draining: false,
+        maxConcurrent: null,
+      });
+      const read = await api(current.receiver.api, 'POST', query, {
+        headers: peer,
+        body: offer,
+      });
+      expect(read.status).toBe(200);
+      expect(read.payload.data).not.toHaveProperty('runnerCapacity');
+      const check = await compare();
+      expect(check.status, JSON.stringify(check.payload)).toBe(200);
+      expect(check.payload.data).toMatchObject({
+        recommendedId: environmentId,
+        candidates: [
+          { environmentId, outcome: 'available', capacity: { active: 0 } },
+        ],
+      });
+      const change = (expectedRevision: number, draining: boolean) =>
+        api(current.receiver.api, 'PUT', policy, {
+          headers: receiver,
+          body: {
+            expectedRevision,
+            draining,
+            maxConcurrent: draining ? 1 : null,
+          },
+        });
+      const paused = await change(before.payload.data.revision, true);
+      expect(paused.status).toBe(200);
+      expect((await change(before.payload.data.revision, false)).status).toBe(
+        409,
+      );
+      const blocked = await compare();
+      expect(blocked.payload.data).toMatchObject({
+        recommendedId: null,
+        candidates: [{ outcome: 'draining', capacity: { available: 0 } }],
+      });
+      const refused = await delegateFromController(
+        current,
+        delegationTarget(current) as unknown as JsonRecord,
+      );
+      expect(refused.status, JSON.stringify(refused.payload)).toBe(403);
+      expect(refused.payload.code).toBe('receiver_draining');
+      await assertNoProviderEffect(current, baseline);
+      const resumed = await change(paused.payload.data.revision, false);
+      expect(resumed.status).toBe(200);
+      expect((await compare()).payload.data.recommendedId).toBe(environmentId);
+      for (const [base, headers] of [
+        [current.controller.api, sender],
+        [current.receiver.api, receiver],
+      ] as const) {
+        expect(
+          (
+            await api(base, 'PUT', preview, {
+              headers,
+              body: { enabled: false },
+            })
+          ).status,
+        ).toBe(200);
+      }
+    });
+
+    test('Flow races two requests for one issue, starts one real receiver turn and releases the exact claim', async () => {
+      test.setTimeout(600_000);
+      const current = fixture!;
+      const base = current.controller.api;
+      const headers = operatorHeaders(
+        await mintLocalOperatorCredential(
+          current.controllerHome,
+          base,
+          current.controller.ui,
+        ),
+      );
+      const receiver = operatorHeaders(current.receiverLocalCredential);
+      const preview = '/api/feature-previews/station-fleet-dashboard';
+      const stations = [
+        [base, headers],
+        [current.receiver.api, receiver],
+      ] as const;
+      const project = `/api/projects/${CONTROLLER_SLUG}`;
+      const list = project + '/work-items';
+      const endpoint = list + '/assignments';
+      const get = async (path: string) => {
+        const reply = await api(base, 'GET', path, { headers });
+        expect(reply.status, JSON.stringify(reply.payload)).toBe(200);
+        return reply.payload.data;
+      };
+      const claim = () =>
+        get(list + '/claim?subjectId=' + encodeURIComponent(FLOW_ISSUE));
+      const act = (body: unknown) =>
+        api(base, 'POST', endpoint, { headers, body });
+      for (const [origin, auth] of stations) {
+        expect(
+          (
+            await api(origin, 'PUT', preview, {
+              headers: auth,
+              body: { enabled: true },
+            })
+          ).status,
+        ).toBe(200);
+      }
+      try {
+        const board = await get(list);
+        expect(board.providers).toContainEqual(
+          expect.objectContaining({
+            identity: expect.objectContaining({ kind: 'flow-agents-github' }),
+            available: true,
+            items: [
+              expect.objectContaining({
+                workItemRef: FLOW_ISSUE,
+                status: 'ready',
+              }),
+            ],
+          }),
+        );
+        const localProjectId = (await get(project + '/identity')).association
+          .localProjectId;
+        const { environmentId, updatedAt } = (
+          await get('/api/environments/peers')
+        ).find(
+          (row: JsonRecord) =>
+            row.environmentId === current.receiverEnvironmentId,
+        );
+        expect(await claim()).toMatchObject({ state: 'free' });
+        const baseline = await captureEffectBaseline(current);
+        const send = () =>
+          act({
+            action: 'send',
+            input: {
+              requestId: randomUUID(),
+              localProjectId,
+              portableProjectId: current.portableProjectId,
+              resourceId: current.resourceId,
+              workItemRef: FLOW_ISSUE,
+              agentId: current.museAgentSlug,
+              environmentId,
+              peerUpdatedAt: updatedAt,
+            },
+          });
+        const responses = await Promise.all([send(), send()]);
+        expect(
+          responses.map((row) => row.status).sort(),
+          JSON.stringify(responses),
+        ).toEqual([200, 409]);
+        const accepted = responses.find((row) => row.status === 200)!.payload
+          .data;
+        expect(accepted).toMatchObject({
+          state: 'accepted',
+          workItemRef: FLOW_ISSUE,
+          environmentId,
+          taskId: expect.stringMatching(/^task:/),
+          turnId: expect.any(String),
+        });
+        const held = await claim();
+        expect(held).toMatchObject({
+          state: 'claimed',
+          actor: {
+            host: environmentId,
+            runtime: 'station',
+            sessionId: expect.any(String),
+          },
+        });
+        const lookup = await pollLookupAccepted(current, held.actor.sessionId);
+        expect(lookup).toMatchObject({
+          taskId: accepted.taskId,
+          turnId: accepted.turnId,
+        });
+        await poll(
+          'the matched receiver turn to release its Flow claim',
+          240_000,
+          async () => {
+            const checked = await act({
+              action: 'check',
+              requestId: accepted.requestId,
+              localProjectId,
+            });
+            expect(checked.status, JSON.stringify(checked.payload)).toBe(200);
+            return checked.payload.data.state === 'closed';
+          },
+        );
+        expect(
+          await get(
+            endpoint + '?localProjectId=' + encodeURIComponent(localProjectId),
+          ),
+        ).toEqual([
+          expect.objectContaining({
+            requestId: accepted.requestId,
+            state: 'closed',
+            outcome: 'completed',
+            turnId: accepted.turnId,
+            taskId: accepted.taskId,
+          }),
+        ]);
+        expect(await claim()).toMatchObject({ state: 'free' });
+        const launches = (await current.museExecLaunches()).slice(
+          baseline.launches,
+        );
+        expect(launches).toHaveLength(1);
+        expect(launches[0]!.cwd).toBe(current.receiverExecutionRoot);
+        expect(launches[0]!.argv).toContain('echo');
+        expect(
+          launches[0]!.argv.some((arg) =>
+            arg.includes('portable-proof/repo#593'),
+          ),
+        ).toBe(true);
+      } finally {
+        for (const [origin, auth] of stations)
+          expect(
+            (
+              await api(origin, 'PUT', preview, {
+                headers: auth,
+                body: { enabled: false },
+              })
+            ).status,
+          ).toBe(200);
+      }
     });
 
     test('delegates a project-portable turn and completes it on the receiver via the echo provider', async () => {

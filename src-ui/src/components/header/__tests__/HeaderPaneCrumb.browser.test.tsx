@@ -32,6 +32,16 @@ const css = [
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
   .join('\n');
 
+const shortcut = vi.hoisted(() => ({ display: '' }));
+vi.mock('../../../contexts/KeyboardShortcutsContext', async (original) => ({
+  ...(await original<
+    typeof import('../../../contexts/KeyboardShortcutsContext')
+  >()),
+  useOptionalShortcutRegistry: () => ({
+    getDisplay: (id: string) =>
+      id === 'command-palette' ? shortcut.display : '',
+  }),
+}));
 vi.mock('../../../contexts/AgentsContext', () => ({ useAgents: () => [] }));
 vi.mock('../HeaderActions', () => ({ HeaderActions: () => null }));
 vi.mock('../RegionToolbarControls', () => ({
@@ -325,6 +335,53 @@ test('Windows startup owns a drag region until the toolbar mounts', async () => 
       ),
     ).toBe('Close');
   } finally {
+    await page.close();
+  }
+});
+
+test('the visible search label and its shortcut match the accessible name', async () => {
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 120 },
+  });
+  try {
+    shortcut.display = 'Ctrl+K';
+    await page.setContent(
+      `<!doctype html><html data-theme="light"><head><style>${css}</style></head><body>${await headerMarkup(PANE)}</body></html>`,
+    );
+    const entry = page.getByRole('button', {
+      name: 'Search or run a command Ctrl+K',
+      exact: true,
+    });
+    expect(await entry.locator('kbd').isVisible()).toBe(true);
+    expect(
+      await entry.locator('.app-toolbar__palette-entry-label').isVisible(),
+    ).toBe(true);
+    const evidence = process.env.STATION_UI_EVIDENCE_DIR;
+    if (evidence)
+      await page.screenshot({ path: `${evidence}/palette-shortcut.png` });
+    await page.addScriptTag({
+      path: resolve(
+        import.meta.dirname,
+        '../../../../../node_modules/axe-core/axe.min.js',
+      ),
+    });
+    const result = await page.evaluate(async () => {
+      const { axe } = window as unknown as { axe: typeof import('axe-core') };
+      const audit = await axe.run(
+        document.querySelector<HTMLElement>('.app-toolbar__palette-entry')!,
+        { runOnly: ['label-content-name-mismatch'] },
+      );
+      return {
+        violations: audit.violations.map((v) => v.id),
+        passes: audit.passes.map((v) => v.id),
+      };
+    });
+    expect(result).toEqual({
+      violations: [],
+      passes: ['label-content-name-mismatch'],
+    });
+  } finally {
+    shortcut.display = '';
     await page.close();
   }
 });

@@ -61,6 +61,8 @@ import { requestTaskShaping } from '../../lib/task-shaping';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
 import { openSessionFromSummary } from '../../utils/openSession';
 import { absoluteTime } from '../../utils/relativeTime';
+import { STATION_FLEET_PREVIEW } from '../station/station-sections';
+import { FlowFleetDispatch } from './FlowFleetDispatch';
 import {
   LocalTaskDetail,
   ProviderItemDetail,
@@ -243,9 +245,8 @@ export function ProjectTasksSection({
       (!tasksData?.length || presentation === 'board' || tasksAccessRefused),
   );
   const sortedTasks = sortTasks(tasks);
-  const showPullRequestRollup = useSurfaceVisibilityFlags().has(
-    'pull-request-agent-feedback',
-  );
+  const flags = useSurfaceVisibilityFlags();
+  const showPullRequestRollup = flags.has('pull-request-agent-feedback');
   const board = useTaskBoardModel({
     projectSlug: slug,
     tasks,
@@ -764,6 +765,16 @@ export function ProjectTasksSection({
         </>
       }
     >
+      {active &&
+        projectId &&
+        hasLocalWorkspace &&
+        flags.has(STATION_FLEET_PREVIEW) && (
+          <FlowFleetDispatch
+            slug={slug}
+            localProjectId={projectId}
+            items={providerItems}
+          />
+        )}
       {presentation === 'board' && showPullRequestRollup && (
         <ProjectPullRequestRollup entries={board.pullRequests.entries} />
       )}

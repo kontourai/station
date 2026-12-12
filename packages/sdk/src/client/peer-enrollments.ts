@@ -33,6 +33,27 @@ function enrollmentUrl(apiBase: string, id?: string): string {
   return id === undefined ? root : `${root}/${encodeURIComponent(id)}`;
 }
 
+/** Old senders and senders with the preview off keep their operator-only behavior. */
+export async function canReviewPeerEnrollment(
+  apiBase: string,
+  options?: ClientRequestOptions,
+): Promise<boolean> {
+  const response = await getJson(enrollmentUrl(apiBase), options);
+  if (
+    response.status === 403 ||
+    response.status === 404 ||
+    response.status === 405
+  )
+    return false;
+  if (!response.ok)
+    throw envelopeError(response, undefined, 'Couldn’t check task access.');
+  const result = (await response.json()) as {
+    success?: unknown;
+    data?: { canEnroll?: unknown };
+  };
+  return result?.success === true && result.data?.canEnroll === true;
+}
+
 export async function startPeerEnrollment(
   apiBase: string,
   input: PeerEnrollmentInput,

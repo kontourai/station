@@ -206,7 +206,21 @@
 
     "src-server/runtime/tools/lsp-tools.ts",
 
-    "src-server/services/lsp/lsp-pool-service.ts"
+    "src-server/services/lsp/lsp-pool-service.ts",
+
+    "src-server/routes/environments/peer-enrollment-review.ts",
+
+    "src-server/services/projects/fleet-placement.ts",
+
+    "src-server/services/orchestration/runner-capacity.ts",
+
+    "src-server/services/orchestration/flow-assignment-store.ts",
+
+    "src-server/services/projects/flow-fleet-dispatch.ts",
+
+    "src-server/domain/migrations/033-runner-capacity.ts",
+
+    "src-server/services/orchestration/__tests__/runner-capacity.test.ts"
   ],
 
   "checks": [

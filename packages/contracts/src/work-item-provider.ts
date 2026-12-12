@@ -345,3 +345,40 @@ export function workItemRefFromGitHubIssueUrl(url: string): string | null {
   const identity = gitHubIdentity(segments[1], segments[2], segments[4]);
   return identity ? formatGitHubWorkItemRef(identity) : null;
 }
+
+/** An explicit request to run one ready Flow item on one saved Station. */
+export interface FlowFleetRequest {
+  requestId: string;
+  localProjectId: string;
+  portableProjectId: string;
+  resourceId: string;
+  workItemRef: string;
+  environmentId: string;
+  peerUpdatedAt: number;
+  agentId: string;
+}
+
+/** The sending Station keeps this correlation separate from a local Task Session. */
+export interface FlowFleetAssignment extends FlowFleetRequest {
+  state: 'queued' | 'claiming' | 'sent' | 'accepted' | 'releasing' | 'closed';
+  outcome?:
+    | 'refused'
+    | 'canceled'
+    | 'completed'
+    | 'aborted'
+    | 'error'
+    | 'exited'
+    | 'interrupted';
+  taskId?: string;
+  turnId?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export type FlowFleetAction =
+  | { action: 'send'; input: FlowFleetRequest }
+  | {
+      action: 'retry' | 'cancel' | 'check';
+      requestId: string;
+      localProjectId: string;
+    };

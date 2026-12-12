@@ -197,8 +197,8 @@ interface OperatorDecisionProof {
 }
 
 interface ConsentTransactionInit {
-  /** Personal approvals may be decided only by their transaction-bound requester session. */
-  readonly decisionPolicy?: 'requester-session';
+  /** Limit both rendering and deciding to the surface that holds the expected proof. */
+  readonly decisionPolicy?: 'requester-session' | 'native-host';
   readonly ceremony?: 'webauthn';
   readonly entry?: 'match-number';
   readonly operatorSessionId?: string;
@@ -241,7 +241,7 @@ interface ConsentTransactionInit {
 }
 
 interface ConsentTransactionRecord {
-  readonly decisionPolicy?: 'requester-session';
+  readonly decisionPolicy?: ConsentTransactionInit['decisionPolicy'];
   readonly ceremony?: 'webauthn';
   readonly entry?: 'match-number';
   readonly operatorSessionId?: string;
@@ -609,10 +609,10 @@ export class ConsentTransactionStore {
     id: string,
     via: ConsentDecisionAuthority,
   ): boolean {
-    return (
-      this.#tenants.get(tenantId)?.get(id)?.decisionPolicy !==
-        'requester-session' || via === 'consent-session'
-    );
+    const policy = this.#tenants.get(tenantId)?.get(id)?.decisionPolicy;
+    if (policy === 'requester-session') return via === 'consent-session';
+    if (policy === 'native-host') return via === 'native-host';
+    return true;
   }
 
   renderReview(
@@ -624,8 +624,8 @@ export class ConsentTransactionStore {
     const record = this.#tenant(tenantId).get(id);
     if (!record) return { ok: false, reason: 'not_found' };
     if (
-      record.decisionPolicy === 'requester-session' &&
-      via !== 'consent-session'
+      record.decisionPolicy &&
+      (!via || !this.allowsDecisionAuthority(tenantId, id, via))
     )
       return { ok: false, reason: 'authority_refused' };
     if (record.status !== 'pending') {

@@ -72,6 +72,7 @@ function stateProblems(value: unknown): string[] {
  * choice, but it can never make a removed consumer appear in the UI.
  */
 export class FeaturePreviewRegistry {
+  readonly stationFleet: FeaturePreviewSelector;
   private readonly consumers = new Map<string, FeaturePreviewDefinition>();
   private readonly generations = new Map<string, number>();
   private readonly listeners = new Set<
@@ -118,11 +119,11 @@ export class FeaturePreviewRegistry {
       label: 'Task collaboration',
       description: 'Show member names and presence in shared Task rooms.',
     });
-    this.rememberConsumer({
+    this.stationFleet = this.bind({
       id: 'station-fleet-dashboard',
       label: 'Station Fleet',
       description:
-        'See connection health and available activity for this Station and its enrolled execution hosts.',
+        'Compare connected Stations for Project tasks. Set how many incoming tasks can run at once or pause new work.',
     });
     this.rememberConsumer({
       id: 'navigation-history',

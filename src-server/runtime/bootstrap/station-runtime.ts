@@ -2531,6 +2531,10 @@ export class StationRuntime {
       // same composition seam for the identical reason.
       this.taskGraphService = new TaskGraphService(projectHomeDir, {
         projectService: this.projectService,
+        fleetAssignmentProject: (subject) =>
+          this.orchestrationEventStore
+            .flowAssignmentStore()
+            .activeProject(subject),
         localProjectIdFor: (identity) =>
           localProjectIdFor(this.projectService, identity),
         workflowSidecarReader: new WorkflowSidecarService({

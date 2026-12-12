@@ -1418,7 +1418,10 @@ describe('device pairing routes', () => {
   });
 
   test('station#1123 slice 1: a delegation-kind grant exchanges, lists, and revokes through the same device routes', async () => {
-    const harness = createHarness();
+    const harness = createHarness({
+      devicesReachPairingRoutes: true,
+      isRequestPrincipalCurrent: () => true,
+    });
     const delegationScope = 'orchestration:read orchestration:operate';
 
     const offerResponse = await harness.request(
@@ -1471,10 +1474,36 @@ describe('device pairing routes', () => {
       expect.objectContaining({
         id: exchanged.device.id,
         kind: 'delegation',
+        viewerCanRevoke: true,
         issuedAt: expect.any(Number),
       }),
     ]);
     expect(listed.devices[0]).not.toHaveProperty('lastUsedAt');
+
+    const browser = harness.pairing.mintDeviceSession({
+      endpoint: 'https://station.example.test',
+      deviceName: 'Home browser',
+      locality: 'home-possession',
+      mintKind: 'ui-bootstrap',
+    });
+    const headers = { Authorization: `Bearer ${browser.credential}` };
+    const browserView = await harness.request('/api/pairing/devices', {
+      headers,
+    });
+    expect(await browserView.json()).toMatchObject({
+      devices: expect.arrayContaining([
+        expect.objectContaining({
+          id: exchanged.device.id,
+          viewerCanRevoke: false,
+        }),
+      ]),
+    });
+    const denied = await harness.request(
+      `/api/pairing/devices/${exchanged.device.id}`,
+      { method: 'DELETE', headers },
+    );
+    expect(denied.status).toBe(403);
+    expect(harness.pairing.verifyCredential(exchanged.credential)).toBe(true);
 
     const liveRemoval = await harness.request(
       `/api/pairing/devices/${exchanged.device.id}/record`,
@@ -1514,12 +1543,14 @@ describe('device pairing routes', () => {
       '127.0.0.1',
     );
     expect(internalOnlyRemoval.status).toBe(401);
-    expect(harness.pairing.listDevices()).toEqual([
-      expect.objectContaining({
-        id: exchanged.device.id,
-        revokedAt: expect.any(Number),
-      }),
-    ]);
+    expect(harness.pairing.listDevices()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: exchanged.device.id,
+          revokedAt: expect.any(Number),
+        }),
+      ]),
+    );
 
     const tombstoneRemoval = await harness.request(
       `/api/pairing/devices/${exchanged.device.id}/record`,
@@ -1529,7 +1560,9 @@ describe('device pairing routes', () => {
       },
     );
     expect(tombstoneRemoval.status).toBe(200);
-    expect(harness.pairing.listDevices()).toEqual([]);
+    expect(harness.pairing.listDevices().map((device) => device.id)).toEqual([
+      browser.device.id,
+    ]);
   });
 
   test('labels only internally attested Tailscale Serve access requests as tailnet', async () => {

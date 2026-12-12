@@ -1146,6 +1146,8 @@ export interface PairedDevice {
    * Optional because an older Station does not send it: read it as `false`.
    */
   viewerCanRename?: boolean;
+  /** Incoming delegation grants only. Listing hint, never authorization to revoke. */
+  viewerCanRevoke?: boolean;
   /**
    * #4519: device lists only. Present while a managed policy that allows no
    * remote clients keeps this unrevoked device from authenticating. It is
@@ -1720,6 +1722,12 @@ export type StationReadinessStatus =
 
 /** A paired peer Station's readiness as this Station last probed it. */
 export interface PeerStationReadiness {
+  /** Only from the complete, identity-matched public handshake. No grant or offer is implied. */
+  software?: {
+    version: string;
+    portableExecutionOffers?: boolean;
+    delegationAttemptClaims?: boolean;
+  };
   status: StationReadinessStatus;
   /**
    * `identity-mismatch`: the handshake answered `online` for a different
@@ -1895,14 +1903,17 @@ export interface FullAccessRevocationReport {
   };
 }
 
-/** Operator-only enrollment status. Exchange proofs and credentials stay on the server. */
+/** Exchange proofs, approval cookies and credentials stay out of the response body. */
 export interface PeerEnrollment {
   id: string;
   apiBase: string;
   environmentId: string;
   label: string | null;
   matchNumber?: string;
+  /** Null URL means review in the sending desktop app’s native dialog. */
+  ownerReview?: { id: string; reviewUrl: string | null };
   status:
+    | 'awaiting-owner'
     | 'pending'
     | 'connected'
     | 'denied'
@@ -1923,4 +1934,35 @@ export interface PeerEnrollmentInput {
   apiBase: string;
   environmentId: string;
   label?: string;
+}
+
+/** A consent receipt names both identities. It never substitutes for either proof. */
+export interface ConversationHistoryLinkDecision {
+  environmentId: string;
+  deviceId: string;
+  account: string;
+  revision: string | null;
+  action: 'link' | 'unlink';
+}
+
+export type ConversationHistoryLink =
+  | { state: 'unavailable' | 'direct' | 'conflict' }
+  | {
+      state: 'available' | 'linked';
+      stationName: string;
+      deviceName: string;
+      via: 'direct' | 'tailscale';
+      decision: ConversationHistoryLinkDecision;
+    };
+
+export interface LinkedConversationPage {
+  conversations: { id: string; title: string; updatedAt: string }[];
+  next?: string;
+}
+
+export interface LinkedConversationText {
+  messages: { role: 'user' | 'assistant'; text: string }[];
+  previous?: number;
+  next?: number;
+  truncated: boolean;
 }

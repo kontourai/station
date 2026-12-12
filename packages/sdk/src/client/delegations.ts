@@ -177,6 +177,8 @@ export interface DelegatedTaskEnvironment {
 }
 
 export interface DelegateTaskInput {
+  /** Sender-only precondition on the selected saved peer. Never forwarded to the receiver. */
+  expectedPeerUpdatedAt?: number;
   /** Retry key for one create; omission uses attemptId or a fresh key. */
   clientTurnId?: string;
   /**
@@ -208,6 +210,9 @@ function delegationRequestProjection(
 ): DelegateTaskInput {
   return {
     prompt: input.prompt,
+    ...(input.expectedPeerUpdatedAt === undefined
+      ? {}
+      : { expectedPeerUpdatedAt: input.expectedPeerUpdatedAt }),
     clientTurnId: input.clientTurnId,
     ...(input.attachmentRefs ? { attachmentRefs: input.attachmentRefs } : {}),
     target: input.target,

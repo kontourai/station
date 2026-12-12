@@ -68,6 +68,9 @@ import {
  *      started with only its own UI allowed): the browser cannot identify it,
  *      so the dialog shows Browser connection help instead of access choices,
  *      and still sends no access request.
+ *   6. A launcher sign-in requests a task connection through the separate
+ *      consent listener. Bravo receives a delegation request only after
+ *      that review. Receiver approval uses Bravo's operator API.
  *
  * Scope of (4)'s isolation claim: the saved Bravo row is the ONE seeded
  * record (a browser page cannot save a Station it cannot identify, and this
@@ -236,7 +239,7 @@ function reduceActivationWindow(
 const stations: Record<'alpha' | 'bravo' | 'charlie', LiveStation | null> = {
   alpha: null,
   bravo: null,
-  // Started by the last case only: a destination that disallows the page's
+  // Started by case 5 only: a destination that disallows the page's
   // origin.
   charlie: null,
 };
@@ -1362,6 +1365,197 @@ test.describe
           'client-authority-browser-connection-help.png',
         ),
         fullPage: true,
+      });
+    });
+
+    test('local browser reviews a task connection before the receiving Station approves', async ({
+      browser,
+    }, testInfo) => {
+      const sender = stations.alpha!;
+      const receiver = stations.bravo!;
+      const context = await browser.newContext({
+        storageState: { cookies: [], origins: [] },
+      });
+      openContexts.push(context);
+      const page = await context.newPage();
+      const preview = await fetch(
+        `${sender.api}/api/feature-previews/owner-task-connections`,
+        {
+          method: 'PUT',
+          headers: operatorHeadersFor(sender),
+          body: JSON.stringify({ enabled: true }),
+        },
+      );
+      expect(preview.status).toBe(200);
+      const pending = async () => {
+        const response = await fetch(`${receiver.api}/api/pairing/requests`, {
+          headers: operatorHeadersFor(receiver),
+        });
+        expect(response.status).toBe(200);
+        const { requests } = (await response.json()) as {
+          requests: Array<{ kind: string; status: string; requestId: string }>;
+        };
+        return requests.filter(
+          (request) =>
+            request.status === 'pending' && request.kind === 'delegation',
+        );
+      };
+      await pairBrowser(page, {
+        root: process.cwd(),
+        instance: sender.instance,
+        serverPort: sender.serverPort,
+        uiOrigin: sender.ui,
+      });
+      await page.goto(`${sender.ui}/station/other-stations`);
+      const setup = page.getByRole('button', { name: 'Connect for tasks' });
+      await expect(setup).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByText('Set up from a terminal')).toHaveCount(0);
+      const dialog = page.getByRole('dialog', { name: 'Connect a Station' });
+      const identifyReceiver = async () => {
+        await setup.click();
+        await dialog
+          .getByRole('textbox', { name: 'Station address', exact: true })
+          .fill(receiver.api);
+        await dialog
+          .getByRole('button', { name: 'Continue', exact: true })
+          .click();
+      };
+      await identifyReceiver();
+      await expect(
+        dialog.getByRole('checkbox', { name: /Let .* send work to/ }),
+      ).toBeChecked();
+      await expect(
+        dialog.getByRole('checkbox', { name: /from this device/ }),
+      ).not.toBeChecked();
+      await dialog
+        .getByRole('textbox', { name: /Fleet name/ })
+        .fill('Bravo runner');
+      await dialog
+        .getByRole('button', { name: 'Request selected access' })
+        .click();
+      const newTab = context.waitForEvent('page');
+      await dialog.getByRole('button', { name: 'Review in a new tab' }).click();
+      const review = await newTab;
+      const approveSender = review.getByRole('button', {
+        name: 'Request task access',
+      });
+      await expect(approveSender).toBeVisible();
+      expect(new URL(review.url()).origin).not.toBe(sender.ui);
+      await expect(
+        review.getByText(receiver.api, { exact: true }),
+      ).toBeVisible();
+      expect(await pending()).toHaveLength(0);
+      await review.screenshot({
+        path: testInfo.outputPath('task-connection-sender-review.png'),
+      });
+      await approveSender.click();
+      const number = dialog.locator('.match-number__value');
+      await expect(number).toHaveText(/^\d{3}\s\d{3}$/, { timeout: 30_000 });
+      await review.close();
+      const requests = await pending();
+      expect(requests).toHaveLength(1);
+      const matchNumber = ((await number.textContent()) ?? '').replace(
+        /\s/g,
+        '',
+      );
+      // The sender has approved but the receiver has not. Reloading must
+      // recover the exact request without another review or a second grant.
+      await page.reload();
+      await expect(setup).toBeVisible({ timeout: 30_000 });
+      await identifyReceiver();
+      await expect(number).toHaveText(
+        `${matchNumber.slice(0, 3)} ${matchNumber.slice(3)}`,
+        { timeout: 30_000 },
+      );
+      expect(await pending()).toEqual(requests);
+      const confirm = await fetch(
+        `${receiver.api}/api/pairing/requests/${requests[0].requestId}/confirm`,
+        {
+          method: 'POST',
+          headers: operatorHeadersFor(receiver),
+          body: JSON.stringify({ matchNumber }),
+        },
+      );
+      expect(confirm.status).toBe(200);
+      await dialog.getByRole('button', { name: 'Check approval' }).click();
+      await expect(dialog.getByText('Task connection saved.')).toBeVisible({
+        timeout: 30_000,
+      });
+      await dialog.getByRole('button', { name: 'Done' }).click();
+      await expect(page).toHaveURL(`${sender.ui}/station/other-stations`);
+      const row = page
+        .getByRole('main')
+        .locator('.station-peer-row')
+        .filter({ hasText: 'Bravo runner' });
+      await expect(row).toBeVisible({ timeout: 15_000 });
+      await expect(row).toContainText(receiver.api);
+      await expect(row).toContainText('Task access granted');
+      await expect(
+        page.getByRole('button', { name: 'Review Station connection' }),
+      ).toHaveCount(0);
+      await page.screenshot({
+        path: testInfo.outputPath('task-connection-granted.png'),
+      });
+      await expect(
+        row.getByRole('button', { name: /Remove task connection/ }),
+      ).toHaveCount(0);
+      const listPeers = async () => {
+        const list = await fetch(`${sender.api}/api/environments/peers`, {
+          headers: operatorHeadersFor(sender),
+        });
+        expect(list.status).toBe(200);
+        const { data } = (await list.json()) as {
+          data: Array<{
+            label: string;
+            environmentId: string;
+            removalRevision: string;
+          }>;
+        };
+        return data.filter((peer) => peer.label === 'Bravo runner');
+      };
+      const peers = await listPeers();
+      expect(peers).toHaveLength(1);
+      const peer = peers[0]!;
+      expect(peer).not.toHaveProperty('credential');
+      expect(peer.removalRevision).toMatch(/^[A-Za-z0-9_-]{43}$/);
+      const remove = await fetch(
+        `${sender.api}/api/environments/peers/${encodeURIComponent(peer.environmentId)}/revisions/${peer.removalRevision}`,
+        { method: 'DELETE', headers: operatorHeadersFor(sender) },
+      );
+      expect(remove.status).toBe(200);
+      expect(await listPeers()).toHaveLength(0);
+      await page.reload();
+      await expect(
+        page.getByText(/connected a Station for tasks yet/),
+      ).toBeVisible({ timeout: 30_000 });
+
+      // Forgetting the connection never revokes the receiver's grant.
+      const devices = await fetch(`${receiver.api}/api/pairing/devices`, {
+        headers: operatorHeadersFor(receiver),
+      });
+      expect(devices.status).toBe(200);
+      const inventory = (await devices.json()) as {
+        devices: Array<{
+          id: string;
+          kind: string;
+          revokedAt: number | null;
+          viewerCanRevoke?: boolean;
+        }>;
+      };
+      const grants = inventory.devices.filter(
+        (device) => device.kind === 'delegation' && device.revokedAt === null,
+      );
+      expect(grants).toHaveLength(1);
+      const grant = grants[0]!;
+      expect(grant.viewerCanRevoke).toBe(true);
+      const revoke = await fetch(
+        `${receiver.api}/api/pairing/devices/${encodeURIComponent(grant.id)}`,
+        { method: 'DELETE', headers: operatorHeadersFor(receiver) },
+      );
+      expect(revoke.status).toBe(200);
+      expect(await revoke.json()).toMatchObject({
+        id: grant.id,
+        revokedAt: expect.any(Number),
       });
     });
   });

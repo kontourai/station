@@ -9,20 +9,31 @@ import {
   type PeerEnrollment,
   STATION_COMPAT_PROTOCOL_VERSION,
 } from '@kontourai/station-contracts/environment-security';
+import { Hono } from 'hono';
 import { afterEach, describe, expect, test } from 'vitest';
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { createConsentNativeRoutes } from '../../../routes/consent/consent-native-routes.js';
 import { createPeerCredentialRoutes } from '../../../routes/environments/peer-credential-routes.js';
+import { PeerEnrollmentReview } from '../../../routes/environments/peer-enrollment-review.js';
 import { configureRuntimeHttp } from '../../../runtime/bootstrap/runtime-http.js';
+import { createConsentApp } from '../../../runtime/consent/consent-listener.js';
 import {
   configureDevicePairingHostRoutes,
   configureDevicePairingPublicRoutes,
 } from '../../../runtime/routes/runtime-routes.js';
-import { getRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
+import {
+  getRuntimeAuthenticatedRequestPrincipal,
+  isRuntimeRequestPrincipalCurrent,
+} from '../../../security/runtime-request-security.js';
 import { createLogger } from '../../../utils/logger.js';
+import { ConsentChannelService } from '../../consent/consent-channel.js';
 import type { EventBus } from '../../orchestration/event-bus.js';
 import { DevicePairingService } from '../../ssh/device-pairing-service.js';
-import { HOST_STATION_COMPATIBILITY } from '../../ssh/environment-security-service.js';
+import {
+  EnvironmentSecurityService,
+  HOST_STATION_COMPATIBILITY,
+} from '../../ssh/environment-security-service.js';
 import {
   PeerCredentialStore,
   type PeerCredentialStoreOptions,
@@ -248,6 +259,408 @@ async function stations(storeOptions?: PeerCredentialStoreOptions) {
   };
 }
 
+async function localSender(
+  mintKind: 'ui-bootstrap' | 'local-grant' = 'ui-bootstrap',
+) {
+  const h = await stations();
+  const security = new EnvironmentSecurityService({ homeDir: h.localHome });
+  await security.initialize();
+  const mint = (kind?: typeof mintKind) =>
+    security.devicePairing.mintDeviceSession({
+      endpoint: 'http://localhost:48101',
+      deviceName: randomUUID(),
+      ...(kind
+        ? ({ locality: 'home-possession', mintKind: kind } as const)
+        : {}),
+    });
+  const owner = mint(mintKind);
+  const channel = new ConsentChannelService();
+  channel.markListening(48102);
+  let enabled = true;
+  const review = new PeerEnrollmentReview(
+    {
+      select: (branches) =>
+        enabled ? branches.enabled() : branches.disabled(),
+    },
+    channel,
+    security,
+    'Studio',
+  );
+  const app = new Hono();
+  configureRuntimeHttp({
+    app: app as never,
+    logger: createLogger({ name: 'sender-review' }),
+    eventBus: { emit() {} } as unknown as EventBus,
+    security: {
+      verifyCredential: (credential, request) =>
+        request
+          ? security.authorizeCredential(credential, request)
+          : security.verifyCredential(credential),
+      recognizeCredential: (credential) =>
+        security.verifyCredential(credential),
+      resolveGrantedScope: (credential) =>
+        security.resolveGrantedScope(credential),
+      resolveCredentialAuthority: (credential) =>
+        security.identifyDevice(credential) ? 'device-credential' : undefined,
+      resolveCredentialDeviceId: (credential) =>
+        security.identifyDevice(credential)?.id,
+      resolveCredentialDeviceKind: (credential) =>
+        security.identifyDevice(credential)?.kind === 'device'
+          ? 'device'
+          : undefined,
+      resolveCredentialLocality: (credential) =>
+        security.credentialLocality(credential),
+      resolveCredentialMintKind: (credential) =>
+        security.credentialMintKind(credential),
+    },
+  });
+  app.route(
+    '/api/environments/peers',
+    createPeerCredentialRoutes(
+      h.store,
+      undefined,
+      (request) => isRuntimeRequestPrincipalCurrent(request, security),
+      h.service,
+      undefined,
+      review,
+    ),
+  );
+  app.route(
+    '/api/consent',
+    createConsentNativeRoutes({ consentChannel: channel }),
+  );
+  const consent = createConsentApp({ channel, credentials: security });
+  const native = (path: string, body: unknown) =>
+    app.request(`http://localhost:48101/api/consent/requests/${path}`, {
+      ...json(body),
+      headers: {
+        'content-type': 'application/json',
+        host: 'localhost:48101',
+        authorization: `Bearer ${owner.credential}`,
+      },
+    });
+  const send = (
+    path: string,
+    init: RequestInit = {},
+    credential = owner.credential,
+  ) =>
+    app.request(`http://localhost:48101/api/environments/peers${path}`, {
+      ...init,
+      headers: {
+        ...init.headers,
+        host: 'localhost:48101',
+        authorization: `Bearer ${credential}`,
+      },
+    });
+  const start = () => send('/enrollments', json(h.input));
+  const path = `/enrollments/${h.input.id}`;
+  return {
+    ...h,
+    send,
+    consent,
+    native,
+    path,
+    mint,
+    start,
+    channel,
+    owner,
+    disable: () => {
+      enabled = false;
+    },
+    revoke: () =>
+      security.devicePairing.revokeDevice(
+        owner.device.id,
+        'operator-credential',
+      ),
+  };
+}
+
+const reviewHeaders = {
+  host: 'localhost:48102',
+  'sec-fetch-mode': 'navigate',
+  'sec-fetch-dest': 'document',
+};
+
+async function readReviewNonce(page: Response, expected: string) {
+  expect(page.status).toBe(200);
+  const html = await page.text();
+  expect(html).toContain(expected);
+  const match = html.match(/name="nonce" value="([^"]+)"/);
+  if (!match) throw new Error('Missing review nonce');
+  return match[1];
+}
+
+function submitReview(
+  consent: ReturnType<typeof createConsentApp>,
+  path: string,
+  cookie: string,
+  nonce: string,
+  decision: 'approve' | 'deny',
+) {
+  return consent.request(`${path}/decide`, {
+    method: 'POST',
+    headers: {
+      ...reviewHeaders,
+      cookie,
+      origin: 'http://localhost:48102',
+      'sec-fetch-site': 'same-origin',
+      'sec-fetch-user': '?1',
+      'content-type': 'application/x-www-form-urlencoded',
+    },
+    body: new URLSearchParams({ nonce, decision }).toString(),
+  });
+}
+
+describe('one-time review on the sending Station', () => {
+  test('two browser tabs review independent task requests alongside an unrelated consent', async () => {
+    // @ts-expect-error The installed jsdom package has no declarations.
+    const { CookieJar } = await import('jsdom');
+    const jar = new CookieJar();
+    const h = await localSender();
+    const sender = 'http://localhost:48101/api/environments/peers/enrollments';
+    const startReview = async (input: typeof h.input) => {
+      const response = await h.send('/enrollments', json(input));
+      expect(response.status).toBe(201);
+      const { data } = await readEnrollment(response);
+      const url = data.ownerReview!.reviewUrl!;
+      const header = response.headers.get('set-cookie')!;
+      expect(header.split('; ')).toContain(`Path=${new URL(url).pathname}`);
+      jar.setCookieSync(header, sender);
+      return url;
+    };
+    const first = await startReview(h.input);
+    const secondInput = {
+      ...h.input,
+      id: randomUUID(),
+      label: 'Other Station',
+      environmentId: randomUUID(),
+      apiBase: 'https://other.example.test',
+    };
+    const second = await startReview(secondInput);
+    const otherConsent = `station-consent=${'a'.repeat(43)}`;
+    jar.setCookieSync(
+      `${otherConsent}; Path=/consent; HttpOnly; SameSite=Strict`,
+      sender,
+    );
+    expect(
+      jar.getCookieStringSync('http://localhost:48102/consent/unrelated'),
+    ).toBe(otherConsent);
+    const review = (
+      url: string,
+      cookie: string = jar.getCookieStringSync(url),
+    ) => h.consent.request(url, { headers: { ...reviewHeaders, cookie } });
+    expect((await review(first, jar.getCookieStringSync(second))).status).toBe(
+      403,
+    );
+    const firstNonce = await readReviewNonce(
+      await review(first),
+      h.input.label,
+    );
+    const secondNonce = await readReviewNonce(
+      await review(second),
+      secondInput.label,
+    );
+    const decide = (url: string, nonce: string, decision: 'approve' | 'deny') =>
+      submitReview(
+        h.consent,
+        url,
+        jar.getCookieStringSync(`${url}/decide`),
+        nonce,
+        decision,
+      );
+    expect((await decide(second, secondNonce, 'deny')).status).toBe(200);
+    expect((await decide(first, firstNonce, 'approve')).status).toBe(200);
+    expect((await readEnrollment(await h.send(h.path))).data.status).toBe(
+      'pending',
+    );
+    expect(
+      (await readEnrollment(await h.send(`/enrollments/${secondInput.id}`)))
+        .data.status,
+    ).toBe('cancelled');
+    expect(h.pairing.listRequests()).toHaveLength(1);
+    expect(h.store.list()).toEqual([]);
+  });
+
+  test.each(['ui-bootstrap', 'local-grant'] as const)(
+    '%s requires the matching review surface and independent receiver approval',
+    async (kind) => {
+      const h = await localSender(kind);
+      const { store, tenantId } = h.channel;
+      const browser = kind === 'ui-bootstrap';
+      if (!browser) h.channel.markUnavailable('no browser listener');
+      expect(await (await h.send('/enrollments')).json()).toMatchObject({
+        data: { canEnroll: true },
+      });
+      const response = await h.start();
+      expect(response.status).toBe(201);
+      const { data } = await readEnrollment(response);
+      expect(data.status).toBe('awaiting-owner');
+      const id = data.ownerReview!.id;
+      const via = browser ? 'consent-session' : 'native-host';
+      if (browser) {
+        const cookie = response.headers.get('set-cookie')!;
+        expect(cookie).toContain('HttpOnly');
+        expect(cookie).toContain('SameSite=Strict');
+        expect(
+          store.verifyDecisionSession(
+            tenantId,
+            id,
+            cookie.split(';')[0].split('=')[1],
+          ),
+        ).toBe(true);
+        expect(data.ownerReview?.reviewUrl).toBe(
+          `http://localhost:48102/consent/${id}`,
+        );
+      } else {
+        expect(response.headers.get('set-cookie')).toBeNull();
+        expect(data.ownerReview?.reviewUrl).toBeNull();
+      }
+      expect(await readEnrollment(await h.start())).toEqual({
+        success: true,
+        data,
+      });
+      expect(
+        (await h.send('/enrollments', json({ ...h.input, label: 'Another' })))
+          .status,
+      ).toBe(400);
+      expect(store.renderReview(tenantId, id, 'device-consent-scope').ok).toBe(
+        false,
+      );
+      expect(
+        store.renderReview(
+          tenantId,
+          id,
+          browser ? 'native-host' : 'consent-session',
+        ).ok,
+      ).toBe(false);
+      expect(
+        (
+          await readEnrollment(
+            await h.send(`${h.path}/complete`, { method: 'POST' }),
+          )
+        ).data,
+      ).toEqual(data);
+      expect(h.pairing.listRequests()).toEqual([]);
+      let nonce: string;
+      if (browser) {
+        const headers = reviewHeaders;
+        const path = `/consent/${id}`;
+        expect((await h.consent.request(path, { headers })).status).toBe(403);
+        const cookie = response.headers.get('set-cookie')!.split(';')[0];
+        const page = await h.consent.request(path, {
+          headers: { ...headers, cookie },
+        });
+        nonce = await readReviewNonce(page, h.input.apiBase);
+        const decision = await submitReview(
+          h.consent,
+          path,
+          cookie,
+          nonce,
+          'approve',
+        );
+        expect(decision.status).toBe(200);
+      } else {
+        const response = await h.native(`${id}/native-review`, {});
+        expect(response.status).toBe(200);
+        const { review } = await readJson<{
+          review: {
+            nonce: string;
+            description: { items: { detail: string }[] };
+          };
+        }>(response);
+        expect(review.description.items.map((item) => item.detail)).toContain(
+          h.input.apiBase,
+        );
+        nonce = review.nonce;
+        expect(
+          (
+            await h.native(`${id}/native-decide`, {
+              decision: 'approve',
+              nonce,
+            })
+          ).status,
+        ).toBe(200);
+      }
+      expect(
+        (await store.decide(tenantId, id, 'approved', nonce, via)).ok,
+      ).toBe(false);
+      const pending = (await readEnrollment(await h.send(h.path))).data;
+      expect(pending.status).toBe('pending');
+      expect(pending.matchNumber).toMatch(/^\d{6}$/);
+      expect(h.store.list()).toEqual([]);
+      const other = h.mint(kind);
+      for (const [path, method] of [
+        [h.path, 'GET'],
+        [h.path, 'DELETE'],
+        [`${h.path}/complete`, 'POST'],
+      ])
+        expect((await h.send(path, { method }, other.credential)).status).toBe(
+          403,
+        );
+      expect(
+        (await h.confirm({ matchNumber: pending.matchNumber })).status,
+      ).toBe(200);
+      const complete = await h.send(`${h.path}/complete`, { method: 'POST' });
+      expect((await readEnrollment(complete)).data.status).toBe('connected');
+      expect(h.store.list()).toHaveLength(1);
+      expect(
+        (await h.send(`/${h.input.environmentId}`, { method: 'DELETE' }))
+          .status,
+      ).toBe(403);
+      expect((await h.send('', json({}))).status).toBe(403);
+    },
+  );
+
+  test.each(['revoke', 'disable', 'cancel'] as const)(
+    '%s stops a pending approval before the receiver is contacted',
+    async (action) => {
+      const h = await localSender();
+      const { store, tenantId } = h.channel;
+      const { data } = await readEnrollment(await h.start());
+      const id = data.ownerReview!.id;
+      const review = store.renderReview(tenantId, id, 'consent-session');
+      if (!review.ok) throw new Error(review.reason);
+      if (action === 'cancel')
+        expect((await h.send(h.path, { method: 'DELETE' })).status).toBe(200);
+      else h[action]();
+      expect(
+        (
+          await store.decide(
+            tenantId,
+            id,
+            'approved',
+            review.nonce,
+            'consent-session',
+          )
+        ).ok,
+      ).toBe(false);
+      expect(h.pairing.listRequests()).toEqual([]);
+      expect(h.store.list()).toEqual([]);
+    },
+  );
+
+  test('refuses ordinary devices, unreviewed operator ids and disabled previews', async () => {
+    const h = await localSender();
+    const ordinary = h.mint();
+    expect(
+      (await h.send('/enrollments', json(h.input), ordinary.credential)).status,
+    ).toBe(403);
+    await h.service.start(h.input, () => true);
+    expect((await h.send(h.path)).status).toBe(403);
+    expect(
+      (await h.send(`${h.path}/complete`, { method: 'POST' })).status,
+    ).toBe(403);
+    h.disable();
+    for (const response of [await h.send('/enrollments'), await h.start()]) {
+      expect(response.status).toBe(404);
+      expect(await response.json()).toMatchObject({
+        code: 'feature_preview_disabled',
+      });
+    }
+    expect(h.store.list()).toEqual([]);
+  });
+});
+
 describe('server-owned peer enrollment through Station routes', () => {
   test('independent receiver approval publishes a delegation credential without exposing it; exact-id retries reconcile', async () => {
     const h = await stations();
@@ -338,6 +751,68 @@ describe('server-owned peer enrollment through Station routes', () => {
         'utf8',
       ),
     ).not.toContain(credential!);
+  });
+
+  test('recognizes the sending Station by identity before requesting a grant', async () => {
+    const h = await stations();
+    const service = new PeerEnrollmentService(
+      h.store,
+      'Sender',
+      h.localHome,
+      undefined,
+      async () => h.input.environmentId,
+    );
+    const result = await service.start(h.input, () => true);
+    expect(result.status).toBe('failed');
+    expect(result.error).toContain('sending Station');
+    expect(h.pairing.listRequests()).toEqual([]);
+    expect(h.store.list()).toEqual([]);
+  });
+
+  test('new task setup preserves an existing connection even through a second address', async () => {
+    const h = await stations();
+    const original = await h.store.upsert({
+      environmentId: h.input.environmentId,
+      apiBase: 'https://studio.example.test',
+      credential: 'existing-fixture-grant',
+      scope: 'orchestration:read',
+    });
+    const result = (await readEnrollment(await h.start())).data;
+    expect(result.status).toBe('failed');
+    expect(result.error).toContain('already saved');
+    expect((await readEnrollment(await h.start())).data).toEqual(result);
+    expect(h.pairing.listRequests()).toEqual([]);
+    expect(h.store.list()).toEqual([original]);
+  });
+
+  test('a concurrent save during enrollment wins without overwriting its grant or replaying exchange', async () => {
+    let saveFirst: () => Promise<void>;
+    const h = await stations({
+      acquireMutationLock: async () => {
+        await saveFirst();
+        return () => {};
+      },
+    });
+    const other = new PeerCredentialStore(h.localHome);
+    saveFirst = async () => {
+      await other.upsert({
+        environmentId: h.input.environmentId,
+        apiBase: 'https://studio.example.test',
+        credential: 'concurrent-fixture-grant',
+        scope: 'orchestration:read',
+      });
+    };
+    await h.start();
+    expect((await h.approve()).status).toBe(200);
+    const result = (await readEnrollment(await h.complete())).data;
+    expect(result.status).toBe('failed');
+    expect(result.error).toContain('revoke any unused grant');
+    expect((await readEnrollment(await h.complete())).data).toEqual(result);
+    expect(h.store.get(h.input.environmentId)?.credential).toBe(
+      'concurrent-fixture-grant',
+    );
+    expect(h.exchangeCount()).toBe(1);
+    expect(h.pairing.listDevices()).toHaveLength(1);
   });
 
   test('a wrong delegation number clears the sender’s receipt without issuing a grant', async () => {

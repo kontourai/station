@@ -122,7 +122,10 @@ digests, transcripts, and provider output. SDK:
 - `unresolved` — the invocation may have happened; completion unproven.
   Never a resend authorization. Reconcile via the reserved task reference
   against session/turn evidence.
-- `refused` — clean pre-effect refusal, terminal; the key never executes.
+- `refused` — the initial turn was refused. This key cannot run again.
+  The receiver can open a Session and then lose the last slot. A persisted
+  capacity rejection for that Session leaves the idle Session visible and
+  closes the attempt. An uncertain rejection stays unresolved.
   When the refusal had a closed code, the projection carries it as
   `refusalCode` (for example `execution_preparation_version_mismatch`).
 

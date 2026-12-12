@@ -12,6 +12,34 @@
 > blanket OAuth/SSO restrictions below must be read in their historical scope;
 > a Kontour-hosted account adapter is distinct from operator-configured OIDC.
 
+## Cross-route conversation access (#546, owner decision)
+
+The **Linked conversation history** preview is an opt-in, read-only view on a
+personal Station. A current paired device with orchestration read and operate
+access submits one confirmation over verified Tailscale ingress. The Station
+derives the device and account from the credential and attested WhoIs result.
+An existing person binding, conflicting pairing identity, hosted tenant,
+local grant, personal token or delegation is ineligible. Names and email
+addresses never prove an identity. A separate pairing on the same physical
+phone is a separate device.
+
+The [route](../../src-server/routes/system/linked-conversation-history.ts)
+revalidates the credential, effective scopes, Station, link revision and eligible
+conversation lineage before delivery. A direct request reads the verified
+account's personal history. A Tailscale request reads the paired device's
+history. Devices with owner standing keep acting as the owner on both routes
+and can recover older account chats on either. The
+[link store](../../src-server/services/identity/linked-conversation-history.ts)
+records approval and removal without credentials. Existing owners, independent
+grants and the principal resolver stay unchanged.
+
+The viewer exposes text only, with no live stream, command, Task, Project,
+attachment or tool access. Unlinking, device revocation, a changed binding or
+a missing required scope blocks further reads and queued responses. The viewer
+drops hidden content and checks the link every three seconds while open.
+Without a fresh check it hides the view within eight seconds. Turning off the
+preview suspends access and leaves the link saved.
+
 ## Retained decision record
 
 > Status: **decision record**. Principal attribution is now landed; independent

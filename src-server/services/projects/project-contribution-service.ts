@@ -8,7 +8,10 @@ import {
   type ContributionProjection,
   contributionScopeKey,
   declaredContributionIds,
+  isContributionConfig,
   isContributionEnabled,
+  type ProjectExecutionOfferMutation,
+  type ProjectOfferKey,
   resolveScopedContribution,
 } from '@kontourai/station-contracts/contribution';
 import type { ExecutionPreparationRefusalCode } from '@kontourai/station-contracts/execution-preparation';
@@ -30,14 +33,6 @@ import type { ProjectBindingsStore } from './project-binding-store.js';
 import type { ProjectManifestStore } from './project-manifest-store.js';
 import type { ProjectResourceResolver } from './project-resource-resolver.js';
 
-export interface ProjectExecutionOfferMutation {
-  portableProjectId: string;
-  localProjectId: string;
-  resourceId: string;
-  expected: ContributionConfig | null;
-  enabled: boolean;
-}
-
 export interface ProjectContributionQuery {
   portableProjectId: string;
   resourceId: string;
@@ -52,6 +47,9 @@ export interface ProjectContributionQuery {
 export class ReceiverExecutionRefusal extends Error {
   constructor(
     readonly code:
+      | 'receiver_capacity_exhausted'
+      | 'receiver_capacity_unavailable'
+      | 'receiver_draining'
       | 'receiver_execution_not_offered'
       | 'receiver_execution_unavailable'
       | 'receiver_worktree_provisioning_unsupported'
@@ -79,6 +77,12 @@ export const RECEIVER_EXECUTION_REFUSAL_COPY: Record<
   ReceiverExecutionRefusal['code'],
   string
 > = {
+  receiver_capacity_exhausted:
+    'All portable task slots on this Station are occupied. Try again after a task finishes.',
+  receiver_capacity_unavailable:
+    'This Station cannot verify its portable task capacity. Check the receiving Station before retrying.',
+  receiver_draining:
+    'This Station is draining. Resume incoming tasks in Fleet or choose another Station.',
   receiver_execution_not_offered:
     'This Station does not currently offer execution for the requested Project resource.',
   receiver_execution_unavailable:
@@ -293,6 +297,8 @@ export interface ReceiverExecutionAdmission {
     readonly resourceKind?: ProjectRepoResource['kind'];
   };
   readonly recheck: () => Promise<void>;
+  /** New starts only. Replies to a running turn need no additional slot. */
+  readonly assertStartCapacity?: () => void;
 }
 
 /**
@@ -373,6 +379,26 @@ export class ProjectContributionService {
     };
   }
 
+  /** Owner-only read of the exact optimistic guard used by setExecutionOffer. */
+  async reviewExecutionOffer({
+    portableProjectId,
+    localProjectId,
+  }: ProjectOfferKey) {
+    const config = await this.deps.config.loadAppConfig();
+    this.association(portableProjectId, localProjectId);
+    const selected = resolveScopedContribution(config, {
+      kind: 'project',
+      projectId: portableProjectId,
+    });
+    if (!isContributionConfig(selected.config))
+      throw new Error('Invalid contribution settings.');
+    return {
+      portableProjectId,
+      localProjectId,
+      expected: selected.origin === 'absent' ? null : selected.config,
+    };
+  }
+
   async setExecutionOffer(
     input: ProjectExecutionOfferMutation,
     authorityCurrent: () => boolean,
@@ -388,6 +414,38 @@ export class ProjectContributionService {
       throw new FileStorageNotFoundError(
         'Project contribution is unavailable.',
       );
+    // An owner may be looking at a folder that was rebound while the
+    // confirmation dialog was open. Verify it locally before the write
+    // and guard the binding through the config queue. Withdrawal must
+    // remain possible even when the checkout has been removed.
+    const reviewed = requested.expectedFolder !== undefined;
+    const binding = () =>
+      this.deps.bindings.findBinding(
+        requested.portableProjectId,
+        requested.resourceId,
+      );
+    const snapshot = reviewed
+      ? structuredClone({
+          manifest,
+          binding: binding(),
+          projectRoot:
+            project.workingDirectory === undefined
+              ? undefined
+              : resolve(expandTilde(project.workingDirectory)),
+        })
+      : undefined;
+    if (reviewed) {
+      const resolution = await this.deps.resolver.resolveProjectResource(
+        project.slug,
+        requested.resourceId,
+      );
+      if (
+        resolution.state !== 'bound' ||
+        resolution.resourceId !== requested.resourceId ||
+        resolution.path !== requested.expectedFolder
+      )
+        throw new FileStorageConflictError('Project folder changed.');
+    }
     const revision = this.deps.source.projectRevision(project.slug);
     if (!revision.withCurrentRead)
       throw new Error('Current Project admission is unavailable.');
@@ -408,6 +466,16 @@ export class ProjectContributionService {
           )
         )
           throw new FileStorageConflictError('Project association changed.');
+        if (
+          snapshot &&
+          (!isDeepStrictEqual(snapshot.manifest, currentManifest) ||
+            !isDeepStrictEqual(snapshot.binding, binding()) ||
+            snapshot.projectRoot !==
+              (currentProject.workingDirectory === undefined
+                ? undefined
+                : resolve(expandTilde(currentProject.workingDirectory))))
+        )
+          throw new FileStorageConflictError('Project folder changed.');
         const scope = {
           kind: 'project' as const,
           projectId: requested.portableProjectId,
