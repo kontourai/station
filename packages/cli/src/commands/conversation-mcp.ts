@@ -41,7 +41,7 @@ const failure = (text: string) => ({
   content: [{ type: 'text' as const, text }],
 });
 
-export function createConversationMcpServer(
+function createConversationMcpServer(
   base: string,
   access: 'read-only' | 'control',
   enabled: (signal: AbortSignal) => Promise<boolean>,
