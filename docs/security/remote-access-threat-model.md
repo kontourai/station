@@ -1466,9 +1466,10 @@ on the host (`ui-bootstrap`):
   blank, or holding only joiners or marks, is refused, and any length bound cuts
   whole graphemes from the earlier hops, never the verified last one. Transcript views show
   them as ordinary user and assistant rows. Pairing a Station therefore
-  lets it author a conversation's earlier history on this one. Every other peer-family write (adding,
-  replacing, enrolling or removing outbound peer credentials) stays
-  operator-only.
+  lets it author a conversation's earlier history on this one. Owner standing
+  alone does not authorize peer setup. A local launcher or desktop sign-in
+  can use the [reviewed enrollment preview](#server-owned-station-peer-enrollment).
+  Direct writes, replacement and removal require the operator credential.
 
 The [tunnel boundary](../../src-server/routes/environments/peer-chat-routes.ts)
 negotiates `peerChatTunnelV1` and receiver `delegationLocalConversationV1` through

@@ -687,8 +687,8 @@ function DeviceInventory({
       {body}
       {devices && devices.length > 0 ? (
         <p className="station-devices__footnote">
-          Removing a device or raising its access asks you to confirm with your
-          passkey.
+          If you’re signed in with an operator passkey, use it to confirm each
+          access change.
         </p>
       ) : null}
       <AllowedAddresses stationName={stationName} admin={admin} />

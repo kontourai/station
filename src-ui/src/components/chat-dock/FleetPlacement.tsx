@@ -20,6 +20,7 @@ import { Button } from '../Button';
 import { DisclosureToggle } from '../DisclosureToggle';
 import { StatusChip } from '../StatusChip';
 import { ErrorState } from '../state';
+import './FleetPlacement.css';
 
 type Intent = Omit<FleetPlacementRequest, 'destinations'>;
 const reasons: Record<FleetPlacementCandidate['outcome'], string> = {

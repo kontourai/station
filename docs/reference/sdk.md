@@ -7611,9 +7611,8 @@ UUID plus `apiBase`, expected `environmentId`, and optional `label`. Reuse the
 same UUID and exact intent after a lost acknowledgement; do not create another
 request automatically. GET reads local status. Completion explicitly checks
 approval and may install the separately granted peer credential on the server.
-Enrollment only adds destinations. A self-connection or a previously saved
-destination returns a `failed` receipt. The sender checks for an existing
-entry again when it saves. An explicit operator upsert remains separate.
+The sender refuses a self-connection. Enrollment only adds destinations.
+The sender checks for an existing entry again when it saves. An explicit operator upsert remains separate.
 Cancellation affects local pending enrollment, not receiver revocation.
 
 The [query owner](../../packages/sdk/src/query-domains/peerEnrollments.ts) exports
@@ -7652,10 +7651,9 @@ returns secret-free `PeerCredentialSummary` rows. Each may carry an optional
 answered the controlling Station (`online`, `recovering`, `unconfirmed`,
 optionally with `reason: 'identity-mismatch'`, or `unreachable`), probed
 without its credential. The list answers from the server's stored readiness
-and never waits on a probe: a peer not yet probed omits it, and each read
-refreshes stale answers in the background, so poll the list to keep it
-current. An older host also omits it; treat an absent readiness as unknown,
-not as not ready.
+without waiting for a probe. It omits an expired or future-dated success
+while refreshing in the background. A new peer or older host may omit the
+reading too. Treat missing readiness as unknown and poll the list for updates.
 
 With **Local task connections** enabled on the sender, rows read with the
 operator credential also include `removalRevision`. The SDK root exports

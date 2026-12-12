@@ -33,7 +33,9 @@ continue/inbox locality guard also checks saved/default execution state.
 
 The source authenticates its current owner Device/operator, rechecks the preview
 and saved peer grant, verifies R's identity and forwards only its saved delegation
-credential. Peer enrollment and credential administration remain operator-only.
+credential. The chat bridge grants no setup privileges. The separate **Local
+task connections** preview lets eligible local sign-ins request a reviewed
+enrollment. Direct credential administration requires the operator.
 SSE uses streaming byte forwarding, abort/backpressure and idle revocation checks;
 revocation closes the connection rather than emitting a synthetic auth event.
 Attachment uploads authenticate S normally and carry the separate receiver upload
@@ -4526,8 +4528,9 @@ using [FlowFleetRequest](../../packages/contracts/src/work-item-provider.ts).
 Supply a fresh UUID for each new request. For a queued item use
 `{action:"retry",requestId,localProjectId}` or the same shape with `cancel`.
 Use `check` for reconciliation. Only the exact recorded grant and attempt
-can confirm a send. A concurrent or stale decision returns 409, and a 503
-requires refreshing the record before acting. The route is unavailable in
+can confirm a send. A stale decision can return 409. If the assignment
+changes during the update, the response can be 503. Refresh the record after
+either response before acting. The route is unavailable in
 hosted mode or when the preview is disabled.
 
 The [receiver](../../src-server/routes/projects/project-contribution-routes.ts)
@@ -9945,6 +9948,24 @@ For incoming delegation grants, `GET /api/pairing/devices` includes
 `viewerCanRevoke`. This describes the current viewer's access. The receiver
 rechecks the caller on `DELETE /api/pairing/devices/:deviceId` and requires
 a fresh passkey assertion for operator sessions.
+
+## Linked conversation history
+
+The personal [history routes](../../src-server/routes/system/linked-conversation-history.ts)
+require the **Linked conversation history** preview. Read
+`GET /api/auth/history-link` on the paired device. To link, use the connection
+where Tailscale verifies the account. Review the Station, device and account
+and POST the exact returned `decision` to the same path. To unlink, repeat
+the review on either connection. A stale decision returns 409.
+
+Use `GET /api/auth/history-link/conversations?revision=…` with the current
+linked revision. Supply the opaque `cursor` from `next` to continue a page.
+A page can contain no eligible conversations and still have a next cursor.
+Supply `conversation` instead to read text from the latest Session. Use the
+returned `previous` or `next` index as `session` to move between Sessions.
+A restart can invalidate cursors. Start again from the current decision.
+Unlinking blocks further linked reads. No original conversation, Project,
+attachment or command grant changes. See the [SDK limits](sdk.md#linked-conversation-history).
 
 ## Operator session reads
 

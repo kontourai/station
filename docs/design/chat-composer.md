@@ -502,9 +502,10 @@ server keeps each paired Station's last handshake answer and returns it with
 `GET /api/environments/peers` without waiting on a probe
 ([peer readiness](../../src-server/services/peers/peer-readiness-service.ts));
 each read refreshes stale answers in the background, and the open list re-reads
-every 5 seconds. A peer not yet probed, or one from an older host that reports
-no readiness, stays choosable. The
-current choice is never hidden. A caller
+every 5 seconds. A stale or future-dated success is omitted during refresh.
+Missing readiness is unknown and the peer stays choosable. The task launcher
+offers **Connect a Station for this task** only when the sender confirms that
+this sign-in can request access. The current choice is never hidden. A caller
 whose authority observation reports a grant without `orchestration:operate`
 is offered This Station only; any failed read of the observation (an older
 Station without it, a refusal, a server error or an unreadable body) hides

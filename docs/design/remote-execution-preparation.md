@@ -146,8 +146,8 @@ about what is offered.
 
 ## Receiver flow
 
-The order below is the slice 1 path in `delegateTask`. Every refusal happens
-before a session exists or a provider is invoked.
+The order below is the slice 1 path in `delegateTask`. The source preparation
+checks run before a new session starts. They do not reserve a runner slot.
 
 1. **Route seam.** The executing receiver requires an `attemptId` for every
    prepared intent (`execution_preparation_attempt_required`). A verified
@@ -197,7 +197,10 @@ before a session exists or a provider is invoked.
    the claim advances and before the turn. A change since step 7 refuses
    with the same codes; the claim is still pre-effect.
 10. **Execute** through the existing session start and initial turn. The
-    handle receipt's `checkedAt` is the step 9 check.
+    handle receipt's `checkedAt` is the step 9 check. The receiver checks
+    capacity before starting and again when it atomically admits the turn.
+    Another turn can take the last slot in between. A session can therefore
+    exist even when the receiver refuses the turn for lack of capacity.
 
 A refused claim records its refusal code and drops any bound preparation
 receipt, because a refused attempt never ran. The attempt lookup reports the

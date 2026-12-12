@@ -124,7 +124,9 @@ work or set a spending budget.
 
 ### Assign a ready Flow issue
 
-On the Project’s Tasks page, open **Assign to another Station**. Choose a
+Enable **Station Fleet** on both Stations. Sign in as the sending owner and
+open a Project with a local workspace. On its **Tasks** page, open
+**Assign to another Station**. Choose a
 ready GitHub issue, the destination Station, a folder if needed, and a worker.
 **Assign issue** sends the issue reference with instructions to the worker.
 The sender checks the Project again and claims the issue through Flow before
