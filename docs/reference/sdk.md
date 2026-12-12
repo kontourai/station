@@ -1860,6 +1860,11 @@ request carries no reviewer: the host decides who is reviewing from the request.
 Use `propose({requestKey, draft: {topic, value}})` for an owner-written
 memory or `draft: {replaces, value}` to correct a current reviewed claim.
 Both return the proposal ID in `id` and require a separate review decision.
+Call `chatModes()` when opening a new chat’s memory picker. An incomplete
+response refuses the choice. Pass `initialChatMemoryMode` on the first
+`sendExecutionMessage` only. The `InitialChatMemoryMode` contract accepts
+`read-only` and `temporary`. Omit the field for Normal. Preserve the key and
+mode when retrying a confirmed undelivered message.
 For a recorded chat, `chatMode(conversationId)` and
 `setChatMode(conversationId, mode)` return the server-confirmed `{mode}`.
 See [private memory](api.md#private-memory-preview) for availability and

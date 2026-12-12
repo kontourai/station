@@ -313,8 +313,10 @@ Erasure remains unavailable until index cleanup and recovery are fenced
 
 ### Choose what a chat remembers
 
-On a personal Station with **Private memory** on, open **More → Private
-memory** in your chat. A saved choice follows the conversation when you
+On a personal Station with **Private memory** on, choose **More start
+options → Private memory** before you start a chat. The composer shows your
+selection. Remove it to return to Normal. In an existing chat, choose
+**More → Private memory**. A saved choice follows the conversation when you
 change engines or restart Station.
 
 | Choice | Use confirmed private memories | Allow new private memories from this chat |
@@ -327,6 +329,11 @@ All three keep chat history. The choice applies to future private memory
 requests. It cannot withdraw context already sent to an engine. Project
 instructions, Task state, ordinary sources, shell access and the engine's own
 history are separate. You can still write a memory yourself in Settings.
+
+If Station cannot confirm delivery of the first message, it checks the
+original send. After confirmed non-delivery, **Retry** keeps the same
+choice and message key. A host that cannot use the choice cannot start the
+chat with it.
 
 ### Review, recall and brief
 
