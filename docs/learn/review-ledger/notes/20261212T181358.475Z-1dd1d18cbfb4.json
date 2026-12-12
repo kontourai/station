@@ -1,0 +1,7 @@
+{
+  "revision": "41ee304c1d762076684d9cf31549a0da391e3c72",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Verified the row detail and approval guidance in chat preferences. Keeping it next to reply customization separates existing Inbox approvals from the preview additions and preserves the phone gesture entry.","inputs":["docs/user/settings.md"]}
+  ]
+}

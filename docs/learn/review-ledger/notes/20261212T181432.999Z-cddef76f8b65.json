@@ -1,0 +1,9 @@
+{
+  "revision": "41ee304c1d762076684d9cf31549a0da391e3c72",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"The preview and efficiency guidance retains existing settings scope. Row details and approvals are described together under Chat, independently of phone gesture instructions.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The preview and efficiency guidance retains existing settings scope. Row details and approvals are described together under Chat, independently of phone gesture instructions.","inputs":["docs/user/settings.md"]}
+  ]
+}
