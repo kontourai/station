@@ -343,25 +343,19 @@ test.describe
         const checkAccess = guest.getByRole('button', {
           name: 'Check reply access',
         });
-        const applyTheme = async (
-          page: typeof guest,
-          theme: 'light' | 'dark',
-        ) => {
+        const reloadTheme = async (theme: 'light' | 'dark') => {
           // Seed the local device preference used at boot, then check its rendered value.
-          await page.evaluate((value) => {
+          await guest.evaluate((value) => {
             localStorage.setItem(
               'station-device-settings-v1',
               JSON.stringify({ version: 2, values: { theme: value } }),
             );
           }, theme);
-          await page.reload();
-          await expect(page.locator('html')).toHaveAttribute(
+          await guest.reload();
+          await expect(guest.locator('html')).toHaveAttribute(
             'data-theme',
             theme,
           );
-        };
-        const reloadTheme = async (theme: 'light' | 'dark') => {
-          await applyTheme(guest, theme);
           await expect(
             guest.getByRole('button', { name: 'All shared Projects' }),
           ).toBeVisible({ timeout: 15_000 });
@@ -415,9 +409,32 @@ test.describe
         await expect(saveAccess).toBeHidden();
         // Reopen the saved grant from the server, including the mobile card.
         for (const theme of ['light', 'dark'] as const) {
+          // The operator shell restores account preferences on each navigation.
+          await devices.goto(`${live.ui}/appearance`);
+          const mode = devices.getByRole('radiogroup', {
+            name: 'Mode',
+            exact: true,
+          });
+          const savedTheme = devices.waitForResponse(
+            (response) =>
+              new URL(response.url()).pathname === '/api/me/preferences' &&
+              response.request().method() === 'PATCH' &&
+              response.request().postDataJSON()?.theme === theme,
+          );
+          await mode
+            .getByText(theme === 'light' ? 'Light' : 'Dark', { exact: true })
+            .click();
+          expect(await (await savedTheme).json()).toMatchObject({
+            success: true,
+            data: { values: { theme } },
+          });
           for (const width of [390, 1440]) {
             await devices.setViewportSize({ width, height: 900 });
-            await applyTheme(devices, theme);
+            await devices.goto(`${live.ui}/station/devices`);
+            await expect(devices.locator('html')).toHaveAttribute(
+              'data-theme',
+              theme,
+            );
             await expect(
               devices.getByText('Participate in shared Projects', {
                 exact: true,
