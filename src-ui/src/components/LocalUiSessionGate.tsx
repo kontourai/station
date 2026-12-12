@@ -16,6 +16,7 @@ import {
 } from '../lib/browserRelayAccountScope';
 import { captureBrowserRelayRoute } from '../lib/browserRelayRouteBinding';
 import { deviceSettingsStore } from '../lib/device-settings-store';
+import { localManagementDestination } from '../lib/local-management-destination';
 import {
   getLocalUiSessionAttempt,
   recheckLocalUiSession,
@@ -33,6 +34,8 @@ import { StartupScreen } from './StartupScreen';
 import { StatusChipFrame } from './StatusChipFrame';
 import { SkeletonBlock } from './state';
 import './LocalUiSessionGate.css';
+
+const loadManagement = () => import('./LocalManagementLaunch');
 
 const loadGuidedConnect = () =>
   import('./GuidedConnect').then((module) => ({
@@ -69,10 +72,26 @@ function waitLabel(attempt: number): string {
  * device session. The access screen mounts pairing actions without starting
  * query providers, polling, or protected-data retries.
  */
-export function LocalUiSessionGate({
-  apiBase,
-  children,
-}: LocalUiSessionGateProps) {
+export function LocalUiSessionGate(props: LocalUiSessionGateProps) {
+  const [management, setManagement] = useState(localManagementDestination);
+  const ready = useCallback(() => setManagement(undefined), []);
+  if (management) {
+    return (
+      <LazyBoundary
+        load={loadManagement}
+        componentProps={{
+          apiBase: props.apiBase,
+          destination: management,
+          onReady: ready,
+        }}
+        pending={<SkeletonBlock label="Opening local Station" />}
+      />
+    );
+  }
+  return <BrowserSession {...props} />;
+}
+
+function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
   const [resolution, setResolution] = useState<
     Awaited<ReturnType<typeof resolveLocalUiSession>> | undefined
   >();

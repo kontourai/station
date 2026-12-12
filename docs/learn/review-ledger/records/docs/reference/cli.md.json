@@ -298,7 +298,11 @@
 
     "packages/cli/src/commands/profile-command.ts",
 
-    "src-ui/src/views/station/ConversationMcpSetup.tsx"
+    "src-ui/src/views/station/ConversationMcpSetup.tsx",
+
+    "src-ui/src/components/LocalManagementLaunch.tsx",
+
+    "src-ui/src/lib/local-management-destination.ts"
   ],
 
   "checks": [
