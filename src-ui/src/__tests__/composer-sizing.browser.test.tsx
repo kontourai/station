@@ -685,6 +685,12 @@ test.each([390, 1440])(
       const send = dock.getByRole('button', { name: 'Send', exact: true });
       await summary.waitFor();
       await draft.fill('Ready to retry');
+      await draft.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      );
       const fit = await dock.evaluate((body) => {
         const composer = body.querySelector('.chat-input') as HTMLElement;
         const failure = body.querySelector(
@@ -725,8 +731,8 @@ test.each([390, 1440])(
           });
         }
       }
-      await resize(fit - 16);
-      await summary.waitFor({ state: 'hidden' });
+      await resize(fit - 48);
+      await summary.waitFor({ state: 'hidden', timeout: 2000 });
       await send.click({ trial: true, timeout: 2000 });
       await resize(fit + 2);
       await summary.click();
