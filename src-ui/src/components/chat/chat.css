@@ -852,6 +852,39 @@
   color: var(--text-secondary);
 }
 
+/* The passive fallback can use the same transcript clearance as the pill
+   when it sits directly between the live transcript and the composer. */
+.chat-dock__body:not([data-composer-priority]):has(
+    > .chat-messages[data-surface="transcript"]
+  )
+  > .chat-stream-status[data-chat-stream-status]:not(:has(button)):has(
+    ~ .chat-input
+  ) {
+  position: relative;
+  z-index: var(--layer-sticky);
+  flex: none;
+  justify-content: flex-end;
+  align-items: flex-end;
+  min-height: 0;
+  height: 0;
+  padding: 0 var(--k-space-2);
+  pointer-events: none;
+}
+
+.chat-dock__body:not([data-composer-priority]):has(
+    > .chat-messages[data-surface="transcript"]
+  )
+  > .chat-stream-status[data-chat-stream-status]:not(:has(button)):has(
+    ~ .chat-input
+  )
+  > span {
+  padding: var(--k-space-1) var(--k-space-2);
+  border: var(--k-border-thin) solid var(--k-line-strong);
+  border-radius: var(--k-radius-control);
+  background: var(--k-panel);
+  font-size: var(--k-text-sm);
+}
+
 /* #2880: the decision-delivery note can carry two sentences (a refused reply
    and an unacknowledged one); they stack as lines, not side-by-side columns. */
 .chat-stream-status[data-chat-decision-delivery] {
