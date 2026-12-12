@@ -119,6 +119,12 @@ export class FeaturePreviewRegistry {
       description: 'Show member names and presence in shared Task rooms.',
     });
     this.rememberConsumer({
+      id: 'conversation-mcp',
+      label: 'Station in other apps',
+      description:
+        'Connect local MCP apps to chats. Apps with control can start work and spend provider credits.',
+    });
+    this.rememberConsumer({
       id: 'station-fleet-dashboard',
       label: 'Station Fleet',
       description:

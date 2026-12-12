@@ -35,6 +35,7 @@ import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { AllowedAddresses } from './AllowedAddresses';
 import { ConfirmWithPasskey } from './ConfirmWithPasskey';
+import { ConversationMcpSetup } from './ConversationMcpSetup';
 import { DeviceName } from './DeviceName';
 import { DeviceAdminError, useDeviceAdmin } from './device-admin';
 import { NearbyDiscovery } from './NearbyDiscovery';
@@ -664,6 +665,9 @@ export function StationDevices() {
         onClick={() => openConnectionsModal({ mode: 'pair-host' })}
       />
       <PendingAccessRequests focusRequest={request} />
+      {nearbyDiscoveryOffered && devices && !query.isError ? (
+        <ConversationMcpSetup />
+      ) : null}
       {body}
       {devices && devices.length > 0 ? (
         <p className="station-devices__footnote">

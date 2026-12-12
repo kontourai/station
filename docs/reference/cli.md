@@ -602,7 +602,7 @@ it from this device; it does not stop or delete that Station.
 ```text
 station stations list
 station stations show <name>
-station stations add <name> <endpoint> [--pair] [--default] [--force]
+station stations add <name> <endpoint> [--pair [--read-only]] [--default] [--force]
 station stations edit <name> <endpoint> [--pair] [--default] [--force]
 station stations pair <name> [--force]
 station stations use <name>
@@ -613,6 +613,10 @@ station target [--station=<name>|--api-base=<url>]
 station triage [--context-only] [--headless] [--agent=codex|claude] [--problem=<text>] [--search-issues] [--station=<name>|--api-base=<url>] [--credential=<token>]
 station triage draft-report < report.json
 ```
+
+Use `stations add --pair --read-only` with a new name to request only
+`orchestration:read`. If Station returns a different scope, the CLI refuses
+to save it. Remove that device in Station before trying again.
 
 Adding, showing, exporting, or targeting a Station does not change the
 default. Only `stations use`, `--default` on an add/edit action, or one of the
@@ -1150,6 +1154,57 @@ a live probe. It preserves the saved command and authored Agent, refuses a
 disabled engine, and reports a failed handshake with a sanitized diagnostic.
 
 ### `mcp-clients`
+
+#### Local conversation server
+
+Enable **Station in other apps** under **Settings → Advanced → Feature previews**.
+On the Station computer, open **Station → Devices with access → Use Station in
+another app (MCP)**. The setup panel uses the connected loopback address
+and generates stdio arguments or a JSON configuration. Give each app its own
+connection name. The app must be able to launch a Station CLI with this preview.
+For example, for a Station listening on port 3242, run this once and approve
+the matching number in Station.
+
+```bash
+station stations add mcp-3242 http://127.0.0.1:3242 --pair --read-only --device-name=mcp-3242
+```
+
+In your MCP client, add a local stdio server named `station`, enter
+`station` as the command and paste the following arguments, one per line. Use the absolute CLI path if
+the app cannot find it. An environment-wide server is available to agents
+across projects in that environment.
+
+```text
+mcp-clients
+serve
+--station=mcp-3242
+--access=read-only
+```
+
+The app launches the process. It opens no listening port. The server accepts
+an explicitly named, paired loopback profile and reads its credential from
+the OS keyring. Installed service profiles and inline credentials are refused.
+Leave the default `read-only` access for inspecting work. In a new chat,
+ask for recent Station conversations. Use `list_conversations` for recent
+chats including file-backed history and `list_sessions` to page through
+recorded Sessions across Projects. A recent list can report more items
+without a cursor. For older chats, use `list_agents`, then call
+`list_conversations` for each `agentSlug` with `source` set to `runtime` and
+again with `store`. Follow each source’s `nextCursor` separately.
+Follow `prevCursor` from `read_conversation` for older
+messages. `search_conversations` reports source coverage. Other reads are
+`get_session_digest`, `wait_for_session`, `list_agents` and `list_projects`.
+
+For control, change the device to **Delegation** in Station and restart the
+client with `--access=control`. This adds `start_conversation`, `send_message`,
+`steer_turn` and `interrupt_turn`. Work can run tools and cost provider
+credits. Specify the exact turn for steering or stopping. Check activity
+after an uncertain send and reuse the same message key for an identical retry.
+Device permissions still apply to every request. Removing the device revokes
+its access. Disabling the preview blocks new calls through this CLI and leaves
+the paired device and work already started in place.
+
+#### Short-lived Session leases
 
 Expose a bounded set of Station tools to an existing external MCP client on the
 same host. This is the opposite direction from `tools` connecting Station to

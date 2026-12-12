@@ -10,7 +10,9 @@ import {
   parseStationControlExternalClientLease,
   STATION_CONTROL_EXTERNAL_CLIENT_TOOLS,
 } from '@kontourai/station-contracts/station-control-external-client';
+import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import {
+  cliRequestScope,
   getResolvedApiBase,
   optionalValueFlag,
   type ParsedCoreArgs,
@@ -21,6 +23,7 @@ import {
   isLoopbackSelfAuthEndpoint,
   selfAuthorizeLocalProfile,
 } from './local-self-auth.js';
+import { getProfileCredentialStore } from './profile-credentials.js';
 import { findProfile } from './profile-store.js';
 
 const endpoint = '/api/orchestration/station-control/external-clients';
@@ -35,6 +38,40 @@ export async function runMcpClientsCommand(
       'External-client setup requires a saved Station with an IP-literal loopback address.',
     );
   const action = parsed.positionals[0];
+  if (action === 'serve') {
+    const access = optionalValueFlag(parsed, 'access') ?? 'read-only';
+    const name = optionalValueFlag(parsed, 'station');
+    const profile = name && findProfile(name);
+    if (
+      !profile ||
+      profile.endpoint !== apiBase ||
+      profile.localService ||
+      !profile.credentialRef?.id.startsWith('pairing:') ||
+      parsed.positionals.length !== 1 ||
+      Object.keys(parsed.flags).some(
+        (key) =>
+          !['station', 'access'].includes(key) ||
+          parsed.repeatedFlags[key]?.length !== 1,
+      ) ||
+      (access !== 'read-only' && access !== 'control')
+    )
+      throw new Error(
+        'Use serve --station=<paired local profile> [--access=read-only|control]. Pair a separate device first.',
+      );
+    const credential = getProfileCredentialStore().get(profile.credentialRef);
+    if (!credential)
+      throw new Error(
+        'Pair this device again. Its Station credential is missing.',
+      );
+    setClientCredentialResolver(() => ({
+      credential,
+      origin: new URL(apiBase).origin,
+      requestAuthority: { ...cliRequestScope(apiBase), isCurrent: () => true },
+    }));
+    const { serveConversationMcp } = await import('./conversation-mcp.js');
+    await serveConversationMcp(apiBase, access);
+    return;
+  }
   if (action === 'authorize') {
     const selected = getResolvedApiBase()?.station;
     const profile = selected ? findProfile(selected) : undefined;
@@ -88,7 +125,8 @@ export async function runMcpClientsCommand(
     printJson({ revoked: true, leaseId: id });
     return;
   }
-  if (action !== 'create') throw new Error('Use authorize, create or revoke.');
+  if (action !== 'create')
+    throw new Error('Use authorize, create, revoke or serve.');
   if (process.platform === 'win32')
     throw new Error(
       'Private client-config output currently requires POSIX file permissions. No lease was requested.',

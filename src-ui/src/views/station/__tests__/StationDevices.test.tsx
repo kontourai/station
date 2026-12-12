@@ -18,10 +18,16 @@ const state = vi.hoisted(() => ({
   fetch: vi.fn(),
   isMobile: false,
   hostLocal: true,
+  preview: false,
+  base: 'https://studio.example.test:3141',
+  copy: vi.fn(),
   managedLimit: undefined as unknown,
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
+  useFeaturePreviewsQuery: () => ({
+    data: [{ id: 'conversation-mcp', enabled: state.preview }],
+  }),
   useAttentionQuery: () => ({ data: { items: [], pendingCount: 0 } }),
   usePairedDevicesQuery: () => ({
     data: state.devices,
@@ -52,13 +58,14 @@ vi.mock('@kontourai/station-sdk/authority-observation', () => ({
   }),
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
-  useApiBase: () => ({ apiBase: 'https://studio.example.test:3141' }),
+  useApiBase: () => ({ apiBase: state.base }),
   useHostRequestAuthorityScope: () => ({
-    apiBase: 'https://studio.example.test:3141',
+    apiBase: state.base,
     authorityKey: 'a',
     isCurrent: () => true,
   }),
 }));
+vi.mock('../../../lib/clipboard', () => ({ copyToClipboard: state.copy }));
 vi.mock('../../../hooks/useActiveStationName', () => ({
   useThisStationName: () => 'Studio Mac',
 }));
@@ -175,6 +182,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.isMobile = false;
   state.hostLocal = true;
+  state.preview = false;
+  state.base = 'https://studio.example.test:3141';
   state.managedLimit = undefined;
   state.peopleReadable = true;
   state.thisDeviceId = undefined;
@@ -194,6 +203,70 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('Devices with access', () => {
+  it('offers local MCP pairing only while enabled, defaults to reading and resets control for a new connection', async () => {
+    state.base = 'http://127.0.0.1:47820';
+    state.copy.mockResolvedValue(true);
+    const view = renderDevices();
+    const setup = () =>
+      screen.queryByRole('button', { name: /Use Station in another app/ });
+    expect(setup()).toBeNull();
+    state.preview = true;
+    const refresh = () =>
+      view.rerender(
+        <QueryClientProvider client={new QueryClient()}>
+          <StationDevices />
+        </QueryClientProvider>,
+      );
+    refresh();
+    fireEvent.click(setup()!);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Copy pairing command' }),
+    );
+    expect(state.copy).toHaveBeenCalledWith(
+      'station stations add mcp-47820 "http://127.0.0.1:47820" --pair --read-only --device-name=mcp-47820',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Copy arguments' }));
+    expect(state.copy).toHaveBeenCalledWith(
+      'mcp-clients\nserve\n--station=mcp-47820\n--access=read-only',
+    );
+    fireEvent.click(screen.getByRole('radio', { name: /Control/ }));
+    expect(screen.getByText(/After pairing, set access/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy arguments' }));
+    expect(state.copy).toHaveBeenLastCalledWith(
+      expect.stringContaining('--access=control'),
+    );
+    const name = screen.getByLabelText('Connection name');
+    fireEvent.change(name, { target: { value: 'unsafe; invalid' } });
+    expect(
+      screen.queryByRole('button', { name: 'Copy pairing command' }),
+    ).toBeNull();
+    fireEvent.change(name, { target: { value: 'editor' } });
+    fireEvent.click(screen.getByRole('button', { name: 'JSON configuration' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Copy JSON' }));
+    expect(JSON.parse(state.copy.mock.lastCall?.[0])).toEqual({
+      mcpServers: {
+        station: {
+          command: 'station',
+          args: [
+            'mcp-clients',
+            'serve',
+            '--station=editor',
+            '--access=read-only',
+          ],
+        },
+      },
+    });
+    state.copy.mockResolvedValue(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy arguments' }));
+    expect(await screen.findByText('Select the text to copy it')).toBeTruthy();
+    state.preview = false;
+    refresh();
+    expect(setup()).toBeNull();
+    state.preview = true;
+    state.base = 'https://other.example.test';
+    refresh();
+    expect(setup()).toBeNull();
+  });
   it('shows Allowed addresses, then nearby discovery, below the devices (station-17 changes 2 and 3)', () => {
     renderDevices();
     const table = screen.getByRole('table');

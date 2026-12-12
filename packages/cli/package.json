@@ -41,6 +41,8 @@
     "@kontourai/station-contracts": "^0.15.0",
     "@kontourai/station-sdk": "^0.15.0",
     "@kontourai/station-shared": "^0.15.0",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "zod": "^4.6.6",
     "commander": "^15.1.0",
     "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
