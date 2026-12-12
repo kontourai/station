@@ -115,7 +115,9 @@ test.each([340, 390])(
       await alsoAllow.waitFor();
       await sheet.getByText('Review proposed edits · Station').waitFor();
       expect(await sheet.getByText('Coder · now').count()).toBe(2);
-      const question = sheet.getByText('Answer a separate request');
+      const question = sheet.getByText('Coder also asked a question', {
+        exact: false,
+      });
       await question.waitFor();
       expect(
         await question.evaluate((node) => node.closest('details')?.open),

@@ -434,6 +434,9 @@ support.
 With **Chat workspace** enabled, **Model** in the reply composer’s **Run settings**
 panel opens the searchable **Agent & model** picker. The picker uses the current engine's catalog
 for changes within this chat and shows thinking effort on the selected model.
+On phones, the sheet counts chat-ready Agents for the named engine, points out
+favorites on other engines and names the next message as the first to use the
+updated settings.
 To change engines, choose **Agent** in the same panel and select an Agent that uses the engine you want.
 
 New chat, the default reply composer and the handoff dialog use the shared model picker.
@@ -919,7 +922,7 @@ chooses which approvals to include. **For this session** also offers
 the selection belongs to a single session. New approvals appear unchecked
 with a **New** label. Decisions in progress are excluded from bulk actions.
 Questions and requests with separately loaded content keep individual controls.
-On phones, use **Answer a separate request** to expand a question or sign-in request.
+On phones, expand a question by its title and choose **Send** to answer it individually.
 An in-flight decision shows on its chosen button (Allowing…, Denying…) with no
 status sentence. Background work keeps the pill visible after the
 main turn ends, using the server count and oldest reported start. Failed history or
@@ -1859,10 +1862,11 @@ simple per-device preference rather than claiming to detect an attached keyboard
   blocked only by the attachments, that line carries **Remove attachments**,
   so the fix stays reachable in a short dock where the chat error may be out
   of view. The composer reserves room for a two-line draft; in a short dock
-  the failure banner and the transcript yield first (down to zero; in a dock
-  too short even for their padding the banner steps aside, the transcript
-  gives up its padding and the composer repeats the latest send-failure notice
-  as one line: a refused or failed send or steer, a dropped queued message or a
+  expanded failure details and the transcript can scroll in the space left
+  above it. The collapsed **Details** control keeps its height while it and
+  the composer fit, even if the transcript must give up its padding. In a
+  smaller dock the failure banner steps aside and the composer repeats the
+  latest send-failure notice as one line: a refused or failed send or steer, a dropped queued message or a
   blocked send; slash-command output and status notices are not repeated, and
   a later accepted send clears it). A queued retry keeps its notice in the
   transcript. If the plain layout cannot leave 44px of transcript content

@@ -1,6 +1,7 @@
 import { type ReactNode, useId } from 'react';
 import { AGENT_MODEL_LABEL } from '../../hooks/useAgentModelLabel';
 import { MOBILE_MEDIA_QUERY, useIsMobile } from '../../hooks/useIsMobile';
+import { Button } from '../Button';
 import { ResponsiveDialogInline } from '../ResponsiveDialogInline';
 import { ResponsiveDialogHeader } from '../ResponsiveDialogSurface';
 
@@ -60,7 +61,13 @@ export function ModelPickerDialogFrame({
         title={AGENT_MODEL_LABEL}
         subtitle="For this conversation"
         closeLabel="Close model picker"
-        closeText={mobile ? 'Done' : undefined}
+        closeControl={
+          mobile ? (
+            <Button variant="ghost" className="tap-target" onClick={onClose}>
+              Done
+            </Button>
+          ) : undefined
+        }
         onClose={onClose}
       />
       {children}

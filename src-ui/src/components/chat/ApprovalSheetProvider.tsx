@@ -89,7 +89,7 @@ export function ApprovalSheetProvider({
   conversationLabel?: string;
   describeRequest?: (
     request: PendingApprovalRequest,
-  ) => { agent?: string; createdAt: string } | undefined;
+  ) => { agent?: string; createdAt: string; title?: string } | undefined;
   /**
    * The event stream is replaying what this view missed. Requests opened and
    * resolved inside the replay would otherwise flash through the sheet and
@@ -478,6 +478,9 @@ export function ApprovalSheetProvider({
       ? isReviewApproval
       : (request) => pendingRequestKind(request) === 'approval',
   );
+  const hasQuestions = requests.some(
+    (request) => pendingRequestKind(request) === 'input',
+  );
   const title =
     reviewInPlace && context.review && context.review.approvalCount > 0
       ? `Approvals (${context.review.approvalCount})`
@@ -504,9 +507,21 @@ export function ApprovalSheetProvider({
               componentProps={{ request }}
             />
           );
+          const question = pendingRequestKind(request) === 'input';
+          const title =
+            description?.title || request.inputRequest?.message || request.name;
           return mobile ? (
             <details key={key} className="approval-review-question">
-              <summary>Answer a separate request</summary>
+              <summary>
+                {question && description?.agent
+                  ? `${description.agent} also asked a question`
+                  : question
+                    ? 'Question'
+                    : 'Request'}
+                {title && ` · ${title}`}
+                {' · '}
+                {question ? 'Answer' : 'Review'}
+              </summary>
               {form}
             </details>
           ) : (
@@ -585,13 +600,19 @@ export function ApprovalSheetProvider({
               actions={bulkActions}
             >
               {rows}
-              {reviewInPlace && bulkActions && (
-                <p className="approval-review-note">
-                  {sessionActions.length > 0 &&
-                    'Session grants end with this session. '}
-                  Answer questions individually.
-                </p>
-              )}
+              {reviewInPlace &&
+                bulkActions &&
+                (sessionActions.length > 0 || hasQuestions) && (
+                  <p className="approval-review-note">
+                    {toolDecision &&
+                      sessionWide &&
+                      `“For this session” offers these ${selected.length}, or everything. `}
+                    {sessionActions.length > 0 &&
+                      'Grants end with the session.'}
+                    {sessionActions.length > 0 && hasQuestions && ' '}
+                    {hasQuestions && 'Questions are never answered in bulk.'}
+                  </p>
+                )}
             </RequestSheet>
           ) : (
             <Dialog

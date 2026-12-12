@@ -47,12 +47,12 @@ const fixture = `
     return <MobileInboxPanel {...props} updating={updating} refresh={refresh} />;
   }
   let root;
-  window.mount = (preview, mobile) => {
+  window.mount = (preview, mobile, desktopGestures) => {
     root?.unmount();
     localStorage.clear();
     deviceSettingsStore.reloadFromStorage();
-    deviceSettingsStore.set('developerToolsEnabled', !preview || !mobile);
-    deviceSettingsStore.set('experimentalSheetGesturesEnabled', true);
+    deviceSettingsStore.set('developerToolsEnabled', mobile ? !preview : true);
+    deviceSettingsStore.set('experimentalSheetGesturesEnabled', mobile ? !preview : desktopGestures);
     document.body.dataset.theme = document.documentElement.dataset.theme;
     window.opens = 0; window.closes = 0; window.inboxRefreshes = 0;
     const props = { agents:[{slug:'codex',name:'Codex',engineId:'codex'},{slug:'claude',name:'Claude',engineId:'claude'}], projectIconBySlug:new Map([['station',${JSON.stringify(projectArtwork)}]]), activeChatSessionId:null, openChatSessionIds:[], onFocusChat:()=>window.opens++, onOpenConversation:()=>{window.opens++;return true}, onOpenSession:()=>window.opens++, onCloseChat:()=>window.closes++ };
@@ -60,7 +60,7 @@ const fixture = `
     // Dismissal Undo is a toast action (#4377), so the host renders toasts.
     root.render(<QueryClientProvider client={new QueryClient()}><NavigationProvider><ToastProvider>
       <NotificationContainer/>
-      {mobile ? <ChatWorkspacePreviewContext.Provider value={{...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled:preview}}><RefreshableInbox {...props} open tasks={items} triggerRef={React.createRef()} onClose={()=>{}} /></ChatWorkspacePreviewContext.Provider> : <div style={{width:340}}><ChatDockInboxPanel {...props} items={items} onOpenHistory={()=>{}} /></div>}
+      <ChatWorkspacePreviewContext.Provider value={{...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled:preview}}>{mobile ? <RefreshableInbox {...props} open tasks={items} triggerRef={React.createRef()} onClose={()=>{}} /> : <div style={{width:340}}><ChatDockInboxPanel {...props} items={items} onOpenHistory={()=>{}} /></div>}</ChatWorkspacePreviewContext.Provider>
     </ToastProvider></NavigationProvider></QueryClientProvider>);
   };
 `;
@@ -166,16 +166,25 @@ async function swipe(
   });
 }
 
-async function mount(page: Page, preview: boolean, mobile = true) {
+async function mount(
+  page: Page,
+  preview: boolean,
+  mobile = true,
+  desktopGestures = true,
+) {
   await page.evaluate(
-    ({ preview, mobile }) => {
+    ({ preview, mobile, desktopGestures }) => {
       (
         window as unknown as {
-          mount: (preview: boolean, mobile: boolean) => void;
+          mount: (
+            preview: boolean,
+            mobile: boolean,
+            desktopGestures: boolean,
+          ) => void;
         }
-      ).mount(preview, mobile);
+      ).mount(preview, mobile, desktopGestures);
     },
-    { preview, mobile },
+    { preview, mobile, desktopGestures },
   );
   await chatRow(page).waitFor();
 }
@@ -928,3 +937,29 @@ test('a queued message swipes like an Inbox row and cancels only from its tray',
     await browser.close();
   }
 }, 30_000);
+
+test('desktop compact Inbox swipe follows the desktop gesture toggle', async () => {
+  const { page, browser, errors } = await scrollBrowserFixture(fixture, [], {
+    viewport: { width: 1440, height: 900 },
+    hasTouch: true,
+  });
+  try {
+    const cdp = await page.context().newCDPSession(page);
+    await mount(page, true, false, false);
+    await swipe(cdp, page, -90);
+    expect(await page.locator('.inbox-row__swipe-actions').count()).toBe(0);
+    await mount(page, false, false, true);
+    await swipe(cdp, page, -90);
+    const tray = page.locator('.inbox-row__swipe-actions').first();
+    await expectBrowser(tray).toBeVisible();
+    await expectBrowser(
+      tray.getByRole('button', { name: /Snooze/ }),
+    ).toBeVisible();
+    await expectBrowser(
+      tray.getByRole('button', { name: /Done/ }),
+    ).toBeVisible();
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});

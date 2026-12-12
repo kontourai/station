@@ -3183,6 +3183,7 @@ function ChatMessageListComponent({
           if (opened?.method !== 'request.opened') return undefined;
           return {
             createdAt: opened.createdAt,
+            title: opened.title,
             agent:
               opened.threadId === liveSessionId &&
               !isSubagentApprovalRequest(opened.payload)

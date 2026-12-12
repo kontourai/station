@@ -394,7 +394,7 @@
 /* The banner steps aside (the composer's own line repeats what failed). The
    transcript only gives up its padding and shrinks to nothing: it is never
    taken out of the layout, so a stale reading cannot remove the conversation. */
-.chat-dock__body[data-composer-priority] > .chat-dock__session-failure {
+.chat-dock__body[data-composer-priority=""] > .chat-dock__session-failure {
   display: none;
 }
 

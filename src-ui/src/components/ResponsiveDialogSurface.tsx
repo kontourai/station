@@ -22,7 +22,6 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import { dismissOnEscape } from '../hooks/useMenuFocus';
 import { useMobileVisualViewport } from '../hooks/useMobileVisualViewport';
 import { tabStops, wrapTabFocus } from '../utils/focusable';
-import { Button } from './Button';
 import { ComposerTextarea } from './ComposerChoiceSummary';
 import { useDialogHistoryHost } from './DialogHistoryHost';
 import { registerDialogHistory } from './dialog-history';
@@ -124,7 +123,7 @@ interface ResponsiveDialogHeaderProps {
   subtitle?: ReactNode;
   /** Passed straight through to `ResponsiveDialogCloseButton`'s `label`. */
   closeLabel: string;
-  closeText?: string;
+  closeControl?: ReactNode;
   onClose: () => void;
   /** Id for the title, so the dialog around it can be named by it. */
   titleId?: string;
@@ -148,7 +147,7 @@ export function ResponsiveDialogHeader({
   title,
   subtitle,
   closeLabel,
-  closeText,
+  closeControl,
   onClose,
   titleId,
 }: ResponsiveDialogHeaderProps) {
@@ -158,11 +157,7 @@ export function ResponsiveDialogHeader({
         <strong id={titleId}>{title}</strong>
         {subtitle && <span>{subtitle}</span>}
       </div>
-      {closeText ? (
-        <Button variant="ghost" className="tap-target" onClick={onClose}>
-          {closeText}
-        </Button>
-      ) : (
+      {closeControl ?? (
         <ResponsiveDialogCloseButton label={closeLabel} onClick={onClose} />
       )}
     </div>

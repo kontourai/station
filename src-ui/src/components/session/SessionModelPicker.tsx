@@ -1,3 +1,4 @@
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import { curatedModelIdentityByCanonicalId } from '@kontourai/station-contracts/model-inventory';
 import {
   type KeyboardEvent,
@@ -6,6 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import type { AgentData } from '../../contexts/AgentsContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import {
   updateModelPickerPreferences,
@@ -45,7 +47,10 @@ const FavoriteGlyph = glyph(
 
 interface SessionModelPickerProps {
   footer?: ReactNode;
-  agentCount?: number;
+  agents?: readonly Pick<
+    AgentData,
+    'engineDisplayName' | 'connectionName' | 'engineId'
+  >[];
   models: SelectableModel[];
   /** Keep dialog keyboard/focus behavior while its resolved catalog is pending. */
   loading?: boolean;
@@ -87,7 +92,7 @@ export function formatContextWindow(tokens: number): string {
 
 export function SessionModelPicker({
   footer,
-  agentCount,
+  agents,
   models,
   loading = false,
   stale = false,
@@ -123,6 +128,15 @@ export function SessionModelPicker({
   const [providerFilter, setProviderFilter] = useState('all');
   const [capabilityFilters, setCapabilityFilters] = useState<string[]>([]);
   const isMobile = useIsMobile();
+  const agentCount =
+    isMobile && agentEngineScoped && connectionLabel
+      ? agents?.filter(
+          (agent) =>
+            (agent.engineDisplayName ??
+              agent.connectionName ??
+              engineDisplayLabel(agent.engineId ?? '')) === connectionLabel,
+        ).length
+      : undefined;
   const [mobileView, setMobileView] = useState<'models' | 'settings'>('models');
   const preferences = useModelPickerPreferences();
   const favoriteKeys = useMemo(
@@ -707,9 +721,12 @@ export function SessionModelPicker({
                       {otherFavoriteCount > 0 && (
                         <p className="session-model-picker__binding">
                           {otherFavoriteCount === 1
-                            ? '1 favorite is on another engine'
-                            : `${otherFavoriteCount} favorites are on other engines`}
-                          {isMobile && '. Pick an agent that uses them.'}
+                            ? '1 favorite runs on another engine'
+                            : `${otherFavoriteCount} favorites run on other engines`}
+                          {isMobile &&
+                            (otherFavoriteCount === 1
+                              ? '. Pick an agent that uses it.'
+                              : '. Pick an agent that uses them.')}
                         </p>
                       )}
                     </div>
