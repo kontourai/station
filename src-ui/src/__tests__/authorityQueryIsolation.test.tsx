@@ -1898,7 +1898,7 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
     const onOpen = (event: Event) => opened.push((event as CustomEvent).detail);
     window.addEventListener(OPEN_CONNECTIONS_MODAL_EVENT, onOpen);
     try {
-      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       await switchTo(idB);
       const hostB = new URL(urlB).host;
       // Which Station, which step — not anonymous placeholder cards.

@@ -703,7 +703,8 @@ export function AuthorityQueryProvider({
       return (
         <StationConnectingScreen
           key={`${observationKeyText}:loading`}
-          stage="data"
+          step="Loading Station data"
+          answered
         />
       );
     }
@@ -772,7 +773,7 @@ export function AuthorityQueryProvider({
         // Keyed on the observation's identity: a credential change starts a
         // new read, so it starts a new wait too.
         key={`${observationKeyText}:checking`}
-        stage="access"
+        step="Checking Station access"
         onRetry={restartObservation}
       />
     </AuthorityPersistenceContext.Provider>

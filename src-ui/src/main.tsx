@@ -6,7 +6,6 @@ import ReactDOM from 'react-dom/client';
 import { buildInfo } from './build-info';
 import { BrandingThemeBridge } from './components/BrandingThemeBridge';
 import { LazyBoundary } from './components/LazyBoundary';
-import { StationConnectingScreen } from './components/StationConnectingScreen';
 import { SkeletonBlock } from './components/state';
 import { AccountPreferencesProvider } from './contexts/AccountPreferencesProvider';
 import { ManagedPolicyProvider } from './contexts/ManagedPolicyContext';
@@ -195,7 +194,7 @@ function ShellRecovery({ children }: { children: React.ReactNode }) {
           />
         ),
       }}
-      pending={<StationConnectingScreen stage="recovery" />}
+      pending={<SkeletonBlock label="Loading Station" />}
     />
   );
 }

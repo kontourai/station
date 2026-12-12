@@ -129,7 +129,11 @@ export function ShellBootBoundary({
     return (
       <StationConnectingScreen
         key={connection}
-        stage={recoveryFailed ? 'recovery-failed' : 'recovery'}
+        recovery={
+          recoveryFailed
+            ? 'Unable to check Station recovery'
+            : 'Checking Station recovery…'
+        }
         onRetry={recoveryFailed ? () => void recovery.refetch() : undefined}
       />
     );

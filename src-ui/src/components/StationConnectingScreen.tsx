@@ -61,19 +61,17 @@ function savedName(connection: SavedConnection): string {
  * actions after a delay. Recovery offers them as soon as the check starts so
  * an operator who could already leave the wait can still do so.
  *
- * The caller keys this on the Station and step, so each wait starts fresh.
- * On a cold launch the launch presentation covers this screen; it is held
- * only until the wait turns slow, so a launch against an unreachable Station
- * lands on these actions instead of a splash that waits out the deadline.
+ * The cold-launch splash yields as soon as the actions are available.
  */
 export function StationConnectingScreen({
-  stage,
+  step,
   onRetry,
-}: {
-  stage: 'access' | 'data' | 'recovery' | 'recovery-failed';
-  /** Restarts the step; omitted where the step cannot be restarted. */
-  onRetry?: () => void;
-}) {
+  answered = false,
+  recovery,
+}: { onRetry?: () => void } & (
+  | { step: string; answered?: boolean; recovery?: never }
+  | { recovery: string; step?: never; answered?: never }
+)) {
   const { activeConnection, connections, setActiveConnection } =
     useConnections();
   const displayName = useActiveStationName();
@@ -83,22 +81,22 @@ export function StationConnectingScreen({
       ? displayName
       : host) || 'Station';
   const connectionId = activeConnection?.id;
-  const [startedAt, setStartedAt] = useState(Date.now);
-  const [now, setNow] = useState(Date.now);
+  const [slow, setSlow] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [backError, setBackError] = useState<string | null>(null);
-  const checkingRecovery = stage === 'recovery' || stage === 'recovery-failed';
   useEffect(() => {
-    if (checkingRecovery) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1_000);
-    return () => window.clearInterval(timer);
-  }, [checkingRecovery]);
-  const slow = now - startedAt >= STATION_CONNECTING_SLOW_MS;
-  const showActions = slow || checkingRecovery;
+    if (recovery || slow) return;
+    const timer = window.setTimeout(
+      () => setSlow(true),
+      STATION_CONNECTING_SLOW_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [recovery, slow]);
+  const showActions = Boolean(recovery) || slow;
   // What the Station is doing, by name: the cold-launch splash shows this as
   // its one line, and later preparing stages keep it as their title.
   const title =
-    stage === 'access' ? `Connecting to ${name}` : `Opening ${name}`;
+    answered || recovery ? `Opening ${name}` : `Connecting to ${name}`;
   useLayoutEffect(() => rememberPreparingStation(title), [title]);
   useLayoutEffect(
     () => (showActions ? undefined : retainInitialStartup(`${title}…`)),
@@ -128,19 +126,18 @@ export function StationConnectingScreen({
       );
     });
   };
-  const retry = () => {
-    if (!onRetry) return;
-    const start = Date.now();
-    setStartedAt(start);
-    setNow(start);
-    setBackError(null);
-    onRetry();
-  };
-
   const manageStations = () => openConnectionsModal({ mode: 'list' });
   const retryAction = onRetry && (
-    <Button key="retry" variant="primary" onClick={retry}>
-      {stage === 'recovery-failed' ? 'Retry' : 'Try again'}
+    <Button
+      key="retry"
+      variant="primary"
+      onClick={() => {
+        setSlow(false);
+        setBackError(null);
+        onRetry();
+      }}
+    >
+      {recovery ? 'Retry' : 'Try again'}
     </Button>
   );
   const backAction = previous && (
@@ -154,16 +151,13 @@ export function StationConnectingScreen({
     </Button>
   );
 
-  const message = {
-    access: slow
-      ? `Still no answer from ${name}. It may be offline or unreachable from this device.`
-      : 'Checking Station access…',
-    data: slow
-      ? `${name} answered, but is still loading its data.`
-      : 'Loading Station data…',
-    recovery: 'Checking Station recovery…',
-    'recovery-failed': 'Unable to check Station recovery',
-  }[stage];
+  const message =
+    recovery ??
+    (!slow
+      ? `${step}…`
+      : answered
+        ? `${name} answered, but is still loading its data.`
+        : `Still no answer from ${name}. It may be offline or unreachable from this device.`);
 
   return (
     <StationPreparingSurface
