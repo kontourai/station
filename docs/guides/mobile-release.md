@@ -107,8 +107,10 @@ action must be a `store-page` URL on `https://apps.apple.com`, and that origin
 must appear in the explicit action allowlist.
 
 When present, the feed is provider-hosted JSON with `channel`, `version` and
-`releaseUrl` fields. The [mobile reader](../../src-ui/src/components/CoreUpdateLaunchCheck.tsx)
-pins the feed request/response to the configured provider origin and checks the
+`releaseUrl` fields. The [launch check](../../src-ui/src/components/CoreUpdateLaunchCheck.tsx)
+loads the [feed reader](../../src-ui/src/lib/nativeUpdateFeed.ts) only on mobile
+with a configured feed. The reader pins the request and response to the
+configured provider origin and checks the
 channel and version. It requires an HTTPS release URL but does not require that
 link to use the feed's origin or apply the publisher's action-origin allowlist.
 The `testflight-update-authority.json` provider
