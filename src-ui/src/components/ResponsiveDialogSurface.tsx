@@ -123,7 +123,6 @@ interface ResponsiveDialogHeaderProps {
   subtitle?: ReactNode;
   /** Passed straight through to `ResponsiveDialogCloseButton`'s `label`. */
   closeLabel: string;
-  closeControl?: ReactNode;
   onClose: () => void;
   /** Id for the title, so the dialog around it can be named by it. */
   titleId?: string;
@@ -147,7 +146,6 @@ export function ResponsiveDialogHeader({
   title,
   subtitle,
   closeLabel,
-  closeControl,
   onClose,
   titleId,
 }: ResponsiveDialogHeaderProps) {
@@ -157,9 +155,7 @@ export function ResponsiveDialogHeader({
         <strong id={titleId}>{title}</strong>
         {subtitle && <span>{subtitle}</span>}
       </div>
-      {closeControl ?? (
-        <ResponsiveDialogCloseButton label={closeLabel} onClick={onClose} />
-      )}
+      <ResponsiveDialogCloseButton label={closeLabel} onClick={onClose} />
     </div>
   );
 }
