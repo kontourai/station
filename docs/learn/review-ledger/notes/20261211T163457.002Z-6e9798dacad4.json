@@ -1,0 +1,17 @@
+{
+  "revision": "8ab7c16cd050bdd1b32de59df921a52a2874f293",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the full-access confirmation caller. The named alert dialog uses the outer sheet. Cancel and Escape still discard the pending choice, and confirmation still calls the existing mode selection path.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/components/badges/ComposerModeSheet.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the ResponsiveDialogSurface delta. The inline browser form and model picker use the shared Escape handling while retaining pane geometry and their existing focus policies. The standard portalled frame retains its viewport and layer ownership.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the ResponsiveDialogSurface delta. The inline browser form and model picker use the shared Escape handling while retaining pane geometry and their existing focus policies. The standard portalled frame retains its viewport and layer ownership.","inputs":["docs/guides/theming.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the ResponsiveDialogSurface delta. The inline browser form and model picker use the shared Escape handling while retaining pane geometry and their existing focus policies. The standard portalled frame retains its viewport and layer ownership.","inputs":["docs/patterns/backend.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the ResponsiveDialogSurface delta. The inline browser form and model picker use the shared Escape handling while retaining pane geometry and their existing focus policies. The standard portalled frame retains its viewport and layer ownership.","inputs":["docs/patterns/frontend.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the ResponsiveDialogSurface delta. The inline browser form and model picker use the shared Escape handling while retaining pane geometry and their existing focus policies. The standard portalled frame retains its viewport and layer ownership.","inputs":["src-ui/AGENTS.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]}
+  ]
+}
