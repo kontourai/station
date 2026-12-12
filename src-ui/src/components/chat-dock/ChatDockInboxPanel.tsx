@@ -235,7 +235,7 @@ function ChatDockInboxPanelImpl({
             title={
               items.length || sync.heldSince
                 ? 'Couldn’t refresh the chats.'
-                : 'Couldn’t load your chats'
+                : "Couldn't load your chats"
             }
             onRetry={
               sync.refresh && sync.retryable !== false

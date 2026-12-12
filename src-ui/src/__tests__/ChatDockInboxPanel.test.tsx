@@ -1162,7 +1162,7 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
         },
       });
       expect(screen.getByRole('alert').textContent).toContain(
-        'Couldn’t load your chats',
+        "Couldn't load your chats",
       );
       fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
       expect(retry).toHaveBeenCalledExactlyOnceWith(true);
