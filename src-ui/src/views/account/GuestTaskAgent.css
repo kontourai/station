@@ -91,3 +91,38 @@ fieldset.guest-agent__row {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+
+.guest-agent__row .button[aria-expanded="true"] {
+  color: var(--st-accent);
+  background: var(--st-sunken);
+}
+.guest-review:not([hidden]),
+.guest-review__editor,
+.guest-review article,
+.guest-review label {
+  display: grid;
+  gap: var(--k-space-2);
+  min-inline-size: 0;
+}
+.guest-review:not([hidden]) {
+  border-inline-start: 2px solid var(--st-line);
+  padding-inline-start: var(--k-space-3);
+}
+.guest-review article {
+  padding-block-end: var(--k-space-2);
+  border-block-end: 1px solid var(--st-line);
+}
+.guest-review :is(blockquote, p) {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.guest-review blockquote {
+  padding: var(--k-space-2) var(--k-space-3);
+  color: var(--st-text-muted);
+  border-inline-start: 2px solid var(--st-accent);
+  background: var(--st-sunken);
+}
+.guest-review article p > span {
+  display: block;
+  font-size: var(--k-text-md);
+}

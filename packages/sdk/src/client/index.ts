@@ -127,6 +127,11 @@ export * from './send-execution-message';
 export { sentTurnKey } from './sent-turn-key';
 export * from './session-outputs';
 export * from './session-reads';
+export {
+  appendSharedAnswerReview,
+  createSharedAnswerReview,
+  fetchSharedAnswerReview,
+} from './shared-answer-review';
 export * from './skill-experiences';
 export * from './skills';
 export * from './task-basis';

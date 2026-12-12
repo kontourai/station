@@ -1101,12 +1101,13 @@ export async function fetchSharedTaskRoomResults(
   return value;
 }
 
-export async function fetchSharedTaskRoomResult(
+/** Capture the exact publication once for the answer and its review. */
+export function sharedResultRequest(
   apiBase: string,
   scope: SharedTaskIdentity,
   reference: SharedResultRef,
   callerOptions: SharedWorkRequestOptions,
-): Promise<string> {
+) {
   const options = sharedReadOptions(apiBase, callerOptions);
   if (!isSharedResultRef(reference) || !sameTask(reference, scope))
     throw new TaskRoomWorkProtocolError('Invalid shared result reference.');
@@ -1118,21 +1119,34 @@ export async function fetchSharedTaskRoomResult(
     proposalDigest: captured.proposalDigest,
     contentDigest: captured.contentDigest,
   });
-  const value = await data(
-    await getJson(
-      `${apiBase}/api/tasks/${encodeURIComponent(task.taskId)}/room/agent-results/${encodeURIComponent(captured.sessionId)}/${encodeURIComponent(captured.turnId)}?${query}`,
-      options,
-    ),
-  );
+  const path = `${apiBase}/api/tasks/${encodeURIComponent(task.taskId)}/room/agent-results/${encodeURIComponent(captured.sessionId)}/${encodeURIComponent(captured.turnId)}`;
+  return {
+    path,
+    query,
+    options,
+    captured,
+    matches: (value: unknown) => same(value, captured),
+    checkCurrent: () => checkSharedRead(options),
+  };
+}
+
+export async function fetchSharedTaskRoomResult(
+  apiBase: string,
+  scope: SharedTaskIdentity,
+  reference: SharedResultRef,
+  callerOptions: SharedWorkRequestOptions,
+): Promise<string> {
+  const { path, query, options, captured, matches, checkCurrent } =
+    sharedResultRequest(apiBase, scope, reference, callerOptions);
+  const value = await data(await getJson(`${path}?${query}`, options));
   if (
     !keys(value, ['reference', 'markdown']) ||
-    !same(value.reference, captured) ||
+    !matches(value.reference) ||
     typeof value.markdown !== 'string'
   )
     throw new TaskRoomWorkProtocolError('Invalid shared result.');
   if ((await publishedDigest(value.markdown)) !== captured.contentDigest)
     throw new TaskRoomWorkProtocolError('Shared result digest mismatch.');
-  if (!options.isCurrent())
-    throw new TaskRoomWorkProtocolError('Task request connection changed.');
+  checkCurrent();
   return value.markdown;
 }

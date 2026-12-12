@@ -33,6 +33,7 @@ import { MessageGlyph, SparkleGlyph } from '../../components/icons/Glyph';
 import { StatusChip } from '../../components/StatusChip';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { PublishedAnswer } from './GuestAgentAnswers';
+import { GuestAnswerReview, useAnswerReviewDraft } from './GuestAnswerReview';
 import { GuestPendingRequests } from './GuestPendingRequests';
 import {
   GuestAccountRequired,
@@ -281,6 +282,8 @@ function AgentPanel({
   };
   const [draft, setDraft] = useState('');
   const [model, setModel] = useState<string>();
+  const editor = useAnswerReviewDraft();
+  const root = useRef<HTMLElement>(null);
   const [selection, setSelection] = useState<string>();
   const [refine, setRefine] = useState<string>();
   const [pending, setPending] = useState<Pending>();
@@ -324,6 +327,8 @@ function AgentPanel({
     : [];
   const keyOf = (ref: SharedResultRef) =>
     JSON.stringify([
+      ref.conversationId,
+      ref.originSessionId,
       ref.sessionId,
       ref.turnId,
       ref.sequence,
@@ -334,6 +339,12 @@ function AgentPanel({
     ({ reference }) => keyOf(reference) === selection,
   );
   const selected = source?.reference;
+  const versions = answers.filter(
+    ({ reference }) =>
+      reference.conversationId === selected?.conversationId &&
+      reference.originSessionId === selected?.originSessionId,
+  );
+  const revision = versions.findIndex((item) => item.reference === selected);
   const originalModel =
     source &&
     models.find(
@@ -506,11 +517,14 @@ function AgentPanel({
                 <Button
                   key={key}
                   aria-pressed={selection === key}
+                  disabled={editor.busy}
                   variant={selection === key ? 'secondary' : 'ghost'}
                   onClick={() => {
                     if (key !== selection) {
-                      setSelection(key);
-                      setRefine(undefined);
+                      editor.change({ kind: 'comment' }, () => {
+                        setSelection(key);
+                        setRefine(undefined);
+                      });
                     }
                   }}
                 >
@@ -524,25 +538,45 @@ function AgentPanel({
         {selected &&
           (answer.isSuccess ? (
             <>
-              <PublishedAnswer key={selection} text={answer.data} />
-              {originalModel ? (
-                <Button
-                  variant="ghost"
-                  tone="link"
-                  disabled={locked}
-                  onClick={() => {
-                    if (!refining) setModel(originalModel.key);
-                    setRefine(refining ? undefined : selection);
-                    field.current?.focus();
-                  }}
-                >
-                  {refining
-                    ? 'Remove answer from request'
-                    : 'Refine this answer'}
-                </Button>
-              ) : (
-                <p role="status">The original agent or model is unavailable.</p>
-              )}
+              <PublishedAnswer
+                key={selection}
+                text={answer.data}
+                root={root}
+                revision={versions.length > 1 ? revision : undefined}
+              />
+              <GuestAnswerReview
+                key={`review-${selection}`}
+                apiBase={apiBase}
+                principalId={principalId}
+                task={task}
+                reference={selected}
+                open={open}
+                read={read}
+                root={root}
+                text={answer.data}
+                editor={editor}
+              >
+                {originalModel ? (
+                  <Button
+                    variant="ghost"
+                    tone="link"
+                    disabled={locked}
+                    onClick={() => {
+                      if (!refining) setModel(originalModel.key);
+                      setRefine(refining ? undefined : selection);
+                      field.current?.focus();
+                    }}
+                  >
+                    {refining
+                      ? 'Remove answer from request'
+                      : 'Refine this answer'}
+                  </Button>
+                ) : (
+                  <p role="status">
+                    The original agent or model is unavailable.
+                  </p>
+                )}
+              </GuestAnswerReview>
             </>
           ) : answer.isError ? (
             <Button onClick={() => void answer.refetch()}>Retry answer</Button>
@@ -631,6 +665,7 @@ function AgentPanel({
         {busy && <p role="status">Sending…</p>}
         {notice && <p role="status">{notice}</p>}
       </section>
+      <editor.DiscardModal />
       <DiscardModal />
     </>
   );
