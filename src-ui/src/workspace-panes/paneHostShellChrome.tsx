@@ -15,8 +15,10 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { ConfirmModal } from '../components/modals/ConfirmModal';
-import { LazyPromptModal } from '../components/modals/LazyPromptModal';
+import {
+  ConfirmModal,
+  LazyPromptModal,
+} from '../components/modals/ConfirmModal';
 import { useIsMobile } from '../hooks/useIsMobile';
 
 /**

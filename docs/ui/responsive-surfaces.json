@@ -140,11 +140,6 @@
       "evidence": "src-ui/src/__tests__/ImportSkillsModal.test.tsx"
     },
     {
-      "path": "src-ui/src/components/modals/LazyPromptModal.tsx",
-      "strategy": "covered",
-      "evidence": "src-ui/src/components/coding-layout/__tests__/FileTreePanel.test.tsx; src-ui/src/workspace-panes/__tests__/paneHostPromptFailure.test.tsx"
-    },
-    {
       "path": "src-ui/src/components/modals/NewChatModal.tsx",
       "strategy": "covered",
       "evidence": "tests/new-chat-provider-managed.spec.ts"

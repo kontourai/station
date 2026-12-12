@@ -3,6 +3,7 @@
  */
 
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -43,7 +44,11 @@ test('a rejected pane prompt can be replaced, dismissed with Escape, and retried
     expect(within(first).getByText('From Files')).toBeTruthy();
 
     opener.focus();
-    fireEvent.click(opener);
+    act(() => {
+      fireEvent.click(opener);
+      // The first dialog is still mounted until React commits the replacement.
+      fireEvent.keyDown(first, { key: 'Escape' });
+    });
     await waitFor(() => expect(result.mock.calls).toEqual([[null]]));
     await waitFor(() => expect(first.isConnected).toBe(false));
     const replacement = await screen.findByRole('dialog', { name: 'Name' });
