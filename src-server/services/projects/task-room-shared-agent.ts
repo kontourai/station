@@ -16,6 +16,8 @@ import { agentDefinitionFingerprint } from '../agents/agent-definition-fingerpri
 import type { AgentService } from '../agents/agent-service.js';
 import { isDeploymentAccountPrincipalId } from '../identity/deployment-authentication-service.js';
 
+import type { SharedComputeGenerations } from '../orchestration/shared-compute-generations.js';
+
 export interface SharedAgentSelection {
   readonly expectedActorId: string;
   readonly scope: ProjectMembershipScope;
@@ -43,13 +45,14 @@ const localOllama = z
   .strict();
 
 /**
- * A private comparison of saved configuration only. No Device/session witness,
- * mutation generation, model inventory or provider effect is established here.
+ * Compare the exact files approved by the Station before retaining a request.
+ * No model inventory, provider effect or permission to run follows from this.
  */
 export async function inspectSharedAgentConfiguration(
   sources: {
     agents: Pick<AgentService, 'findAgent' | 'isPluginOwnedAgent'>;
     providers: Pick<IStorageAdapter, 'listProviderConnections'>;
+    generations: Pick<SharedComputeGenerations, 'capture' | 'current'>;
   },
   selection: SharedAgentSelection,
   currentMember: () => ProjectMemberView | undefined,
@@ -102,6 +105,20 @@ export async function inspectSharedAgentConfiguration(
     if (matches.length !== 1) return;
     const provider = localOllama.safeParse(matches[0]);
     if (!provider.success) return;
+    const agent = sources.generations.capture('agent', slug, spec);
+    const compute = sources.generations.capture(
+      'provider',
+      connectionId,
+      provider.data,
+    );
+    if (
+      !agent ||
+      !compute ||
+      agent.epoch !== compute.epoch ||
+      !sources.generations.current(agent) ||
+      !sources.generations.current(compute)
+    )
+      return;
 
     // The authored definition intentionally excludes execution. Bind the
     // approved selection independently, without retaining provider secrets.
@@ -120,6 +137,8 @@ export async function inspectSharedAgentConfiguration(
       .digest('hex');
     return {
       memberRevision: member.revision,
+      agent,
+      compute,
       definitionFingerprint: agentDefinitionFingerprint(spec, slug),
       computeDigest,
     };

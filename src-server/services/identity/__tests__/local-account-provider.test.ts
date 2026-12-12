@@ -1,12 +1,33 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { PairedDevice } from '@kontourai/station-contracts';
+import {
+  AGENT_AUDIENCE_VERSION,
+  AGENT_SHARED_TURNS_VERSION,
+  type AgentSpec,
+} from '@kontourai/station-contracts/agent';
+import { humanPrincipal } from '@kontourai/station-contracts/principal';
+import {
+  TASK_ROOM_SHARED_CONTEXT_VERSION,
+  TASK_ROOM_SHARED_WORK_VERSION,
+} from '@kontourai/station-contracts/task-room-work';
+import type { ProviderConnectionConfig } from '@kontourai/station-contracts/tool';
 import { serializeSignedCookie } from 'better-call';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { ConfigLoader } from '../../../domain/config-loader.js';
+import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
+import { createTaskMemberAdmission } from '../../../runtime/routes/task-member-admission.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
+import { AgentService } from '../../agents/agent-service.js';
+import { EventStore } from '../../orchestration/event-store.js';
+import { ProjectMembershipStore } from '../../projects/project-membership-store.js';
+import { ProjectSharedTaskStore } from '../../projects/project-shared-task-store.js';
+import { createTaskRoomContext } from '../../projects/task-room-context.js';
+import { reserveSharedTaskAgent } from '../../projects/task-room-shared-admission.js';
+import { TaskRoomWorkModule } from '../../projects/task-room-work-module.js';
 import { DevicePairingService } from '../../ssh/device-pairing-service.js';
 import { localAccountDirectory } from '../account-directory.js';
 import { DeploymentAuthenticationService } from '../deployment-authentication-service.js';
@@ -1093,4 +1114,241 @@ test('rejects an alias, personal token, mismatched principal, group cap or missi
       captured.reference.session,
     ),
   ).toBe(false);
+});
+
+test('a member can replay a shared reservation only with the original Device grant and configuration generations', async () => {
+  const { h, owners, paired, pairing, request } = await sharedTaskFixture();
+  const guest = h.service.resolvePrincipal(request);
+  if (!guest) throw new Error('Expected a signed-in member.');
+  const home = h.stateDirectory;
+  const project = { id: 'support-id', slug: 'support', name: 'Support' };
+  const directory = join(home, 'projects', project.slug);
+  await mkdir(directory, { recursive: true });
+  await writeFile(join(directory, 'project.json'), JSON.stringify(project));
+  const events = new EventStore(join(home, 'orchestration.sqlite'));
+  const generations = events.sharedComputeGenerations();
+  const loader = new ConfigLoader({
+    projectHomeDir: home,
+    sharedComputePublication: generations,
+  });
+  const db = new DatabaseSync(join(home, 'membership.sqlite'));
+  try {
+    const providers = new FileStorageAdapter(home, undefined, generations);
+    const agents = new AgentService(
+      loader,
+      providers,
+      new Map(),
+      new Map(),
+      new Map(),
+      {},
+    );
+    const provider: ProviderConnectionConfig = {
+      id: 'local-writer',
+      name: 'Office model',
+      type: 'ollama',
+      enabled: true,
+      capabilities: ['llm'],
+      config: {},
+    };
+    await providers.saveProviderConnection(provider);
+    const modelId = 'writer:local';
+    const spec: AgentSpec = {
+      name: 'Writer',
+      prompt: 'Private configuration instructions',
+      project: project.slug,
+      audience: {
+        version: AGENT_AUDIENCE_VERSION,
+        kind: 'project-permission',
+        permission: 'view',
+      },
+      execution: {
+        modelConnectionId: provider.id,
+        sharedTurns: {
+          version: AGENT_SHARED_TURNS_VERSION,
+          mode: 'model-only',
+          allowedModelIds: [modelId],
+        },
+      },
+    };
+    const { slug: agentId } = await loader.createAgent(spec);
+    const scope = {
+      stationId: 'local-account-test',
+      localProjectId: project.id,
+      localProjectSlug: project.slug,
+      portableProjectId: 'prj_support',
+    };
+    const admin = humanPrincipal('deployment', 'owner', 'Owner');
+    const members = new ProjectMembershipStore(db, scope.stationId);
+    members.enable(scope, admin);
+    const invitation = members.invite(scope, admin, {
+      email: null,
+      role: 'contributor',
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    });
+    members.accept(invitation.token, guest, []);
+    const shares = new ProjectSharedTaskStore(db);
+    const task = {
+      projectId: project.id,
+      taskId: 'checklist',
+      taskCreatedAt: '2026-12-12T15:30:00.000Z',
+    };
+    const { shareId } = shares.share({
+      taskId: task.taskId,
+      taskCreatedAt: task.taskCreatedAt,
+      scope,
+      sharedBy: admin.id,
+    });
+    const access = createTaskMemberAdmission({
+      task: (id) =>
+        id === task.taskId
+          ? { projectId: project.id, createdAt: task.taskCreatedAt }
+          : null,
+      share: (id) => shares.admission(id),
+      projects: () => [project],
+      portableId: (slug) =>
+        slug === project.slug ? scope.portableProjectId : undefined,
+      admissions: (id) => members.readableProjectAdmissionsForPrincipalId(id),
+      principalId: (raw) => h.service.resolvePrincipal(raw)?.id,
+    });
+    const brief = createTaskRoomContext(task, {
+      title: 'Support checklist',
+      description: 'Published task',
+      documentRevision: 'first',
+      text: 'Step one.',
+    });
+    if (!brief) throw new Error('Expected a published Brief.');
+    const readBrief = vi.fn(async () => brief);
+    const thread = {
+      ...task,
+      conversationId: 'conversation',
+      originSessionId: 'origin',
+    };
+    const selection = {
+      scope,
+      shareId,
+      taskId: task.taskId,
+      taskCreatedAt: task.taskCreatedAt,
+      expectedActorId: guest.id,
+      agentId,
+      modelId,
+    };
+    const file = join(home, 'room-work.json');
+    const reserve = (operationId: string) =>
+      reserveSharedTaskAgent({
+        request,
+        owners,
+        access,
+        agents,
+        providers,
+        generations,
+        selection,
+        work: new TaskRoomWorkModule(file),
+        thread,
+        currentThread: () => true,
+        readBrief,
+        resultAuthority: () => undefined,
+        intent: {
+          version: TASK_ROOM_SHARED_WORK_VERSION,
+          expectedActorId: guest.id,
+          agentId,
+          modelId,
+          operationId,
+          taskCreatedAt: task.taskCreatedAt,
+          target: { kind: 'thread', thread },
+          prompt: 'Summarize the next step.',
+          context: {
+            version: TASK_ROOM_SHARED_CONTEXT_VERSION,
+            brief: {
+              documentRevision: brief.documentRevision,
+              digest: brief.digest,
+            },
+            results: [],
+          },
+        },
+      });
+    const first = await reserve('original');
+    expect(first).toMatchObject({
+      kind: 'reserved',
+      replayed: false,
+      ordinal: 1,
+      binding: { actorId: guest.id, shareId, thread },
+      context: { brief, results: [] },
+    });
+    expect(await reserve('original')).toEqual({ ...first, replayed: true });
+    expect(readBrief).toHaveBeenCalledOnce();
+    const retained = await readFile(file, 'utf8');
+    expect(retained).not.toContain(paired.credential);
+    expect(retained).not.toContain(spec.prompt);
+
+    const approval = { kind: 'presented-credential' } as const;
+    pairing.setDeviceScope(paired.device.id, ['orchestration:read'], approval);
+    expect(await reserve('withdrawn')).toEqual({
+      kind: 'refused',
+      reason: 'access',
+    });
+    pairing.setDeviceScope(paired.device.id, participation, approval);
+    expect(await reserve('original')).toEqual({ kind: 'unconfirmed' });
+    expect(await readFile(file, 'utf8')).toBe(retained);
+
+    expect(await reserve('restored')).toMatchObject({
+      kind: 'reserved',
+      replayed: false,
+      ordinal: 2,
+    });
+    await providers.saveProviderConnection({ ...provider, enabled: false });
+    expect(await reserve('disabled')).toEqual({
+      kind: 'refused',
+      reason: 'access',
+    });
+    await providers.saveProviderConnection(provider);
+    expect(await reserve('restored')).toEqual({ kind: 'unconfirmed' });
+
+    expect(await reserve('new-grant')).toMatchObject({
+      kind: 'reserved',
+      replayed: false,
+      ordinal: 3,
+    });
+    await loader.updateAgent(agentId, { prompt: 'Different instructions' });
+    await loader.saveAgent(agentId, spec);
+    expect(await reserve('new-grant')).toEqual({ kind: 'unconfirmed' });
+    expect(await reserve('current')).toMatchObject({
+      kind: 'reserved',
+      replayed: false,
+      ordinal: 4,
+    });
+
+    const beforeChange = await readFile(file, 'utf8');
+    members.changeMember(scope, admin, guest.id, 1, {
+      role: 'commenter',
+      status: 'active',
+    });
+    expect(await reserve('commenter')).toEqual({
+      kind: 'refused',
+      reason: 'access',
+    });
+    members.changeMember(scope, admin, guest.id, 2, {
+      role: 'contributor',
+      status: 'active',
+    });
+    expect(await reserve('current')).toEqual({ kind: 'unconfirmed' });
+
+    readBrief.mockImplementationOnce(async () => {
+      await providers.saveProviderConnection({ ...provider, enabled: false });
+      await providers.saveProviderConnection(provider);
+      return brief;
+    });
+    expect(await reserve('during-read')).toMatchObject({ kind: 'refused' });
+    expect(await readFile(file, 'utf8')).toBe(beforeChange);
+    expect(await reserve('during-read')).toMatchObject({
+      kind: 'reserved',
+      ordinal: 5,
+      replayed: false,
+    });
+    shares.unshare(task.taskId, shareId);
+    expect(await reserve('during-read')).toEqual({ kind: 'unconfirmed' });
+  } finally {
+    db.close();
+    await loader.dispose();
+    events.close();
+  }
 });

@@ -30,7 +30,7 @@ export interface SharedReservationRequest<B extends SharedReservationBinding> {
   task: SharedTaskIdentity;
   actorId: string;
   intent: SharedAgentRequest;
-  validBinding(value: unknown): value is B;
+  validBinding(value: unknown, intent: SharedAgentRequest): value is B;
   capture(): Promise<B | undefined>;
   current(binding: B, intent: SharedAgentRequest): boolean;
   readContext(): Promise<PublishedTaskRoomContext | undefined>;
@@ -84,7 +84,7 @@ function bound<B extends SharedReservationBinding>(
   intent: SharedAgentRequest,
 ): value is B {
   return (
-    request.validBinding(value) &&
+    request.validBinding(value, intent) &&
     isSharedThreadRef(value.thread) &&
     matches(intent, value.thread, value.actorId) &&
     (intent.target.kind === 'new-thread' ||

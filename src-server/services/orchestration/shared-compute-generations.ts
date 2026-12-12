@@ -75,6 +75,19 @@ export class SharedComputeGenerations implements SharedComputePublication {
     };
   }
 
+  current(witness: SharedComputeGeneration): boolean {
+    this.independent();
+    return (
+      this.epoch() === witness.epoch &&
+      !!this.db
+        .prepare(`
+      SELECT 1 FROM shared_compute_generations
+      WHERE kind = ? AND subject = ? AND generation = ? AND state = 'ready' AND digest = ?
+    `)
+        .get(witness.kind, witness.subject, witness.generation, witness.digest)
+    );
+  }
+
   capture(
     kind: SharedComputeGeneration['kind'],
     subject: string,
