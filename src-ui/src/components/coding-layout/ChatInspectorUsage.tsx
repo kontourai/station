@@ -68,16 +68,14 @@ export function ChatInspectorUsage({
           )}
         </dl>
       )}
-      <dl className="chat-inspector__facts">
-        <div>
-          <dt>Weekly limit</dt>
-          <dd>
-            {weeklyRemaining === undefined
-              ? 'Not reported'
-              : `${weeklyRemaining}% week left`}
-          </dd>
-        </div>
-      </dl>
+      {weeklyRemaining !== undefined && (
+        <dl className="chat-inspector__facts">
+          <div>
+            <dt>Weekly limit</dt>
+            <dd>{weeklyRemaining}% week left</dd>
+          </div>
+        </dl>
+      )}
     </>
   );
 }

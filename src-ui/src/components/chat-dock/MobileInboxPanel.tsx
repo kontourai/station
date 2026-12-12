@@ -10,6 +10,7 @@ import {
 } from '../../contexts/DeviceSettingsContext';
 import { useOnline } from '../../hooks/useOnline';
 import { useRowFocusPreservation } from '../../hooks/useRowFocusPreservation';
+import { useSheetGesturesPreview } from '../../hooks/useSheetGesturesPreview';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { Button } from '../Button';
 import { CloseGlyph, MessageGlyph } from '../icons/Glyph';
@@ -26,13 +27,13 @@ import {
   HeldReadNote,
   SkeletonList,
 } from '../state';
-import { useSheetGesturesPreview } from '../useResponsiveSheetGesture';
 import { InboxGroupList, type InboxGroupListProps } from './ChatDockInboxRows';
 import { InboxEmpty } from './InboxEmpty';
 import { MobileInboxSelection } from './MobileInboxSelection';
 import { MobileInboxTools } from './MobileInboxTools';
 
 import {
+  INBOX_STATUS_LABELS,
   type InboxPanelControllerOptions,
   useInboxPanelController,
 } from './useInboxPanelController';
@@ -333,7 +334,9 @@ function MobileInboxPanelImpl({
               scope.effectiveValue === 'all'
                 ? null
                 : scope.options.get(scope.effectiveValue),
-              statusFilter === 'All statuses' ? null : statusFilter,
+              statusFilter === 'All statuses'
+                ? null
+                : INBOX_STATUS_LABELS[statusFilter],
             ]
               .filter(Boolean)
               .join(' · ')}

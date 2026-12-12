@@ -278,7 +278,7 @@ describe('Orchestration routes wired to the real delegation service (#977 AC12)'
     });
   });
 
-  test('POST /delegations/:taskId/respond preserves the generic cross-Station action error', async () => {
+  test('POST /delegations/:taskId/respond checks the task before forwarding an answer', async () => {
     stubStationBackend();
     const app = buildApp();
 
@@ -291,9 +291,14 @@ describe('Orchestration routes wired to the real delegation service (#977 AC12)'
     expect(res.status).toBe(400);
     expect(await readJson(res)).toMatchObject({
       success: false,
-      error:
-        'The selected Station could not resolve the delegated task request',
+      error: 'Delegated task not found',
     });
+    expect(vi.mocked(fetch).mock.calls).not.toContainEqual([
+      expect.stringContaining(
+        '/api/orchestration/delegations/unbound-task/respond',
+      ),
+      expect.anything(),
+    ]);
   });
 
   test('POST /delegations/:taskId/interrupt preserves the generic cross-Station action error', async () => {

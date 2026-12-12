@@ -50,6 +50,26 @@ function plaintextFor(sessions: AgentActivitySnapshot[], now = NOW) {
   ) as Record<string, string>;
 }
 
+test.each([
+  {
+    kind: 'restored deny-only approval',
+    decisions: ['decline', 'cancel'] as const,
+    expected: 'decline,cancel',
+  },
+  { kind: 'older approval', decisions: undefined, expected: undefined },
+])(
+  'carries $kind choices through both native activity payloads',
+  ({ decisions, expected }) => {
+    const fields = plaintextFor([
+      snapshot('session-fixture', 'waiting_for_approval', 0, {
+        ...(decisions ? { allowedDecisions: [...decisions] } : {}),
+      }),
+    ]);
+    expect(fields.allowedDecisions).toBe(expected);
+    expect(fields.alert_allowedDecisions).toBe(expected);
+  },
+);
+
 const rows = (fields: Record<string, string>) =>
   Object.keys(fields)
     .filter((key) => key.startsWith('activity_line_'))

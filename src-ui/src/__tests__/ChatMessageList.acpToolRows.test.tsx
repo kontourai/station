@@ -15,6 +15,7 @@
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { _setApiBase } from '@kontourai/station-sdk';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -421,6 +422,9 @@ describe('ACP (OpenCode) tool rows', () => {
         method: 'request.opened',
         requestId: 'req-1',
         requestType: 'approval',
+        allowedDecisions: approvalDecisions({
+          sessionGrantLabel: 'Allow for this session',
+        }),
         title: fetchCmd,
         payload: {
           toolCallId: 'c9',
@@ -494,6 +498,9 @@ describe('ACP (OpenCode) tool rows', () => {
         provider: 'claude',
         requestId: 'req-claude',
         requestType: 'approval',
+        allowedDecisions: approvalDecisions({
+          sessionGrantLabel: 'Allow all Edit calls for this session',
+        }),
         title: 'Allow Edit',
         payload: {
           toolName: 'Edit',

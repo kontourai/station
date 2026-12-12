@@ -64,7 +64,6 @@ function starterJob(name = SCHEDULER_STARTER_CHECK_JOB_NAME) {
     prompt: SCHEDULER_STARTER_CHECK_PROMPT,
     agent: 'station',
     enabled: false,
-    notifyStart: false,
     retryCount: 0,
     createdAt: '2026-08-24T00:00:00.000Z',
   };
@@ -75,60 +74,63 @@ afterEach(() => {
 });
 
 describe('SchedulerLedger', () => {
-  test('durably replays one Starter manual intent before capacity and across restart', () => {
-    let ledger = createSchedulerLedger({ directory: tempDir });
-    const first = ledger.claimStarterManualIntent(
-      'starter-operation-1',
-      starterJob(),
-      Date.parse('2026-08-24T01:00:00.000Z'),
-    );
-    if (first.kind !== 'claimed') throw new Error('expected Starter claim');
-    const inFlight = ledger.claimStarterManualIntent(
-      'starter-operation-1',
-      starterJob(),
-      Date.parse('2026-08-24T01:00:01.000Z'),
-    );
-    expect(inFlight).toMatchObject({
-      kind: 'replayed',
-      run: { id: `${first.receipt.id}-1`, state: 'running' },
-    });
-    expect(first.receipt.beginInvocation()).toEqual({ kind: 'applied' });
-    expect(
-      first.receipt.settle({
-        success: true,
-        state: 'completed',
-        completedAt: '2026-08-24T01:00:02.000Z',
-        durationSecs: 2,
-      }),
-    ).toEqual({ kind: 'applied' });
-    ledger.close();
+  test.each([{}, { notifyStart: false }])(
+    'durably replays a Starter manual intent across restart with stored fields %j',
+    (legacy) => {
+      let ledger = createSchedulerLedger({ directory: tempDir });
+      const first = ledger.claimStarterManualIntent(
+        'starter-operation-1',
+        { ...starterJob(), ...legacy },
+        Date.parse('2026-08-24T01:00:00.000Z'),
+      );
+      if (first.kind !== 'claimed') throw new Error('expected Starter claim');
+      const inFlight = ledger.claimStarterManualIntent(
+        'starter-operation-1',
+        starterJob(),
+        Date.parse('2026-08-24T01:00:01.000Z'),
+      );
+      expect(inFlight).toMatchObject({
+        kind: 'replayed',
+        run: { id: `${first.receipt.id}-1`, state: 'running' },
+      });
+      expect(first.receipt.beginInvocation()).toEqual({ kind: 'applied' });
+      expect(
+        first.receipt.settle({
+          success: true,
+          state: 'completed',
+          completedAt: '2026-08-24T01:00:02.000Z',
+          durationSecs: 2,
+        }),
+      ).toEqual({ kind: 'applied' });
+      ledger.close();
 
-    ledger = createSchedulerLedger({ directory: tempDir });
-    expect(
-      ledger.claimStarterManualIntent(
-        'starter-operation-1',
-        starterJob(),
-        Date.parse('2026-08-24T02:00:00.000Z'),
-      ),
-    ).toMatchObject({
-      kind: 'replayed',
-      run: { id: `${first.receipt.id}-1`, success: true },
-    });
-    expect(ledger.remove(SCHEDULER_STARTER_CHECK_JOB_NAME)).toEqual({
-      kind: 'removed',
-    });
-    expect(
-      ledger.claimStarterManualIntent(
-        'starter-operation-1',
-        starterJob(),
-        Date.parse('2026-08-24T02:00:01.000Z'),
-      ),
-    ).toMatchObject({
-      kind: 'replayed',
-      run: { id: `${first.receipt.id}-1`, success: true },
-    });
-    ledger.close();
-  });
+      ledger = createSchedulerLedger({ directory: tempDir });
+      expect(
+        ledger.claimStarterManualIntent(
+          'starter-operation-1',
+          starterJob(),
+          Date.parse('2026-08-24T02:00:00.000Z'),
+        ),
+      ).toMatchObject({
+        kind: 'replayed',
+        run: { id: `${first.receipt.id}-1`, success: true },
+      });
+      expect(ledger.remove(SCHEDULER_STARTER_CHECK_JOB_NAME)).toEqual({
+        kind: 'removed',
+      });
+      expect(
+        ledger.claimStarterManualIntent(
+          'starter-operation-1',
+          starterJob(),
+          Date.parse('2026-08-24T02:00:01.000Z'),
+        ),
+      ).toMatchObject({
+        kind: 'replayed',
+        run: { id: `${first.receipt.id}-1`, success: true },
+      });
+      ledger.close();
+    },
+  );
 
   test('recovers the exact Starter claim after post-commit response loss', () => {
     let throwOnce = true;

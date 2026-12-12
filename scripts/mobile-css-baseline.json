@@ -1,5 +1,5 @@
 {
-  "pageLocalMediaQueryCeiling": 99,
+  "pageLocalMediaQueryCeiling": 97,
   "pageLocal": {
     "src-ui/src/components/Checkbox.css": {
       "count": 1,
@@ -165,10 +165,6 @@
       "count": 1,
       "reason": "Single-column action cards, a taller card floor and stacked task rows on the page's own bottom gutter. The second block this entry recorded \u2014 the 1024px hide of the desktop-only top-actions row \u2014 went away with #992's shell-chrome move; corrected here because the ratchet never reports an over-recorded file (#1160)."
     },
-    "src-ui/src/views/IntegrationsView.css": {
-      "count": 1,
-      "reason": "The Form / Raw JSON toggle becomes full-width equal halves; desktop keeps the compact pill."
-    },
     "src-ui/src/views/MonitoringWidgets.css": {
       "count": 1,
       "reason": "The monitoring dashboard's own vertical budget \u2014 an agents-list cap, a log-feed floor, a metrics cap \u2014 so the feed stays the dominant scroll region on a phone. Nothing above this page knows those proportions."
@@ -216,10 +212,6 @@
     "src-ui/src/views/TaskWorkspaceView.css": {
       "count": 1,
       "reason": "Task-workspace sections and callouts stack at 640px."
-    },
-    "src-ui/src/views/commands-view.css": {
-      "count": 1,
-      "reason": "One page gutter at 640px."
     },
     "src-ui/src/views/developer/SystemTab.css": {
       "count": 1,

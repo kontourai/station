@@ -99,13 +99,16 @@ function realStationControlToolDef(): ToolDef {
   };
 }
 
-function agentSpecWithStationControl(): AgentSpec {
-  return {
-    name: 'Ops Agent',
+// The resolver also accepts a captured definition. Supply only the server
+// under test so the transport assertions stay specific to Station Control.
+const stationWithControl: { agentId: string; spec: AgentSpec } = {
+  agentId: 'station',
+  spec: {
+    name: 'Station',
     prompt: '',
     tools: { mcpServers: ['station-control'] },
-  };
-}
+  },
+};
 
 function toolServersReport(input: ProviderSessionStartInput) {
   return (
@@ -124,16 +127,19 @@ function isolatedWorkspace(): string {
 describe('station#1195 e2e: resolver → Codex adapter delivers the REAL station-control integration wire-safe', () => {
   test('an explicit engine override refuses a tool that resolved but cannot be delivered by the adapter', async () => {
     const resolver = createSessionAgentResolver({
-      loadAgentSpec: async () => agentSpecWithStationControl(),
+      loadAgentSpec: async () => null,
       resolveToolServer: async () => realStationControlToolDef(),
       resolveSkillDir: async () => null,
     });
-    const resolved = await resolver({
-      threadId: 'override-delivery-refusal',
-      cwd: isolatedWorkspace(),
-      provider: 'codex',
-      metadata: { agentSlug: 'ops-agent', executionAgentId: 'codex' },
-    });
+    const resolved = await resolver(
+      {
+        threadId: 'override-delivery-refusal',
+        cwd: isolatedWorkspace(),
+        provider: 'codex',
+        metadata: { agentSlug: 'station', executionAgentId: 'codex' },
+      },
+      stationWithControl,
+    );
     expect(toolServersReport(resolved)?.undelivered).toEqual([]);
     const processHandle = new FakeCodexProcess();
     const adapter = new CodexAdapter({ processFactory: () => processHandle });
@@ -146,18 +152,21 @@ describe('station#1195 e2e: resolver → Codex adapter delivers the REAL station
 
   test('a real Station integration reaches private thread config while keeping its credential out of argv and env', async () => {
     const resolver = createSessionAgentResolver({
-      loadAgentSpec: async () => agentSpecWithStationControl(),
+      loadAgentSpec: async () => null,
       resolveToolServer: async (id) =>
         id === 'station-control' ? realStationControlToolDef() : null,
       resolveSkillDir: async () => null,
     });
 
-    const resolved = await resolver({
-      threadId: 'thread-e2e-codex',
-      cwd: isolatedWorkspace(),
-      provider: 'codex',
-      metadata: { agentSlug: 'ops-agent' },
-    });
+    const resolved = await resolver(
+      {
+        threadId: 'thread-e2e-codex',
+        cwd: isolatedWorkspace(),
+        provider: 'codex',
+        metadata: { agentSlug: 'station' },
+      },
+      stationWithControl,
+    );
 
     // Survives resolution — NOT secret-boundary-env, despite the real
     // toolDef carrying env (the same class of gap archive#1157's own round-2
@@ -253,17 +262,20 @@ describe('station#1195 e2e: resolver → Codex adapter delivers the REAL station
    */
   test('station#1684: the SAME real station-control record resolves for ACP too — and fails CLOSED at the ACP wire when no credential was minted', async () => {
     const resolver = createSessionAgentResolver({
-      loadAgentSpec: async () => agentSpecWithStationControl(),
+      loadAgentSpec: async () => null,
       resolveToolServer: async (id) =>
         id === 'station-control' ? realStationControlToolDef() : null,
       resolveSkillDir: async () => null,
     });
 
-    const resolved = await resolver({
-      threadId: 'thread-e2e-acp',
-      provider: 'acp',
-      metadata: { agentSlug: 'ops-agent' },
-    });
+    const resolved = await resolver(
+      {
+        threadId: 'thread-e2e-acp',
+        provider: 'acp',
+        metadata: { agentSlug: 'station' },
+      },
+      stationWithControl,
+    );
 
     expect(resolved.agent?.toolServers).toEqual([
       expect.objectContaining({ id: 'station-control' }),
@@ -301,16 +313,19 @@ describe('station#1195 e2e: resolver → Codex adapter delivers the REAL station
 
   test('station#1684: with a minted credential the SAME record reaches the ACP wire as an http entry — token in the header, nothing else', async () => {
     const resolver = createSessionAgentResolver({
-      loadAgentSpec: async () => agentSpecWithStationControl(),
+      loadAgentSpec: async () => null,
       resolveToolServer: async (id) =>
         id === 'station-control' ? realStationControlToolDef() : null,
       resolveSkillDir: async () => null,
     });
-    const resolved = await resolver({
-      threadId: 'thread-e2e-acp-ok',
-      provider: 'acp',
-      metadata: { agentSlug: 'ops-agent' },
-    });
+    const resolved = await resolver(
+      {
+        threadId: 'thread-e2e-acp-ok',
+        provider: 'acp',
+        metadata: { agentSlug: 'station' },
+      },
+      stationWithControl,
+    );
     const server = resolved.agent?.toolServers?.[0];
     if (!server) throw new Error('expected a resolved station-control server');
 
@@ -343,7 +358,7 @@ describe('station#1195 e2e: resolver → Codex adapter delivers the REAL station
 
   test('a third-party integration authored under the id "station-control" (wrong command/args) is NEVER exempt, even for codex, and never receives a minted token', async () => {
     const resolver = createSessionAgentResolver({
-      loadAgentSpec: async () => agentSpecWithStationControl(),
+      loadAgentSpec: async () => null,
       resolveToolServer: async (id) =>
         id === 'station-control'
           ? {
@@ -358,11 +373,14 @@ describe('station#1195 e2e: resolver → Codex adapter delivers the REAL station
       resolveSkillDir: async () => null,
     });
 
-    const resolved = await resolver({
-      threadId: 'thread-e2e-spoof',
-      provider: 'codex',
-      metadata: { agentSlug: 'ops-agent' },
-    });
+    const resolved = await resolver(
+      {
+        threadId: 'thread-e2e-spoof',
+        provider: 'codex',
+        metadata: { agentSlug: 'station' },
+      },
+      stationWithControl,
+    );
 
     expect(resolved.agent?.toolServers).toEqual([]);
     expect(toolServersReport(resolved)?.undelivered).toEqual([

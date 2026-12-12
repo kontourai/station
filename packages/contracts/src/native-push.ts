@@ -289,6 +289,8 @@ export interface NativePushNotificationPlaintext {
   user_id: string;
   id: string;
   kind: 'alert' | 'retract';
+  /** Comma-separated approval decisions from the serving Station. */
+  allowedDecisions?: string;
   title?: string;
   body?: string;
   urgency?: NotificationUrgency;

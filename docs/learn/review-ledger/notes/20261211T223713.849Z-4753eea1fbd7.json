@@ -1,0 +1,13 @@
+{
+  "revision": "e1e8cf541898fb0f7ea95bb6eae4c30104c31086",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the chat composer, responsive UI, browser smoke, and getting-started references. The cross-runtime browser spec now finds the Idle chat shelf by its current accessible label. Project switching, conversation selection, and mobile layout assertions still exercise the same journeys. All nine Chromium tests passed in the focused PR smoke suite.","inputs":["tests/cross-runtime-chat-switching.spec.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the chat composer, responsive UI, browser smoke, and getting-started references. The cross-runtime browser spec now finds the Idle chat shelf by its current accessible label. Project switching, conversation selection, and mobile layout assertions still exercise the same journeys. All nine Chromium tests passed in the focused PR smoke suite.","inputs":["tests/cross-runtime-chat-switching.spec.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Reviewed the chat composer, responsive UI, browser smoke, and getting-started references. The cross-runtime browser spec now finds the Idle chat shelf by its current accessible label. Project switching, conversation selection, and mobile layout assertions still exercise the same journeys. All nine Chromium tests passed in the focused PR smoke suite.","inputs":["tests/cross-runtime-chat-switching.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the chat composer, responsive UI, browser smoke, and getting-started references. The cross-runtime browser spec now finds the Idle chat shelf by its current accessible label. Project switching, conversation selection, and mobile layout assertions still exercise the same journeys. All nine Chromium tests passed in the focused PR smoke suite.","inputs":["tests/cross-runtime-chat-switching.spec.ts"]}
+  ]
+}

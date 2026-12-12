@@ -7,6 +7,7 @@ import {
 } from '../../lib/notificationStationOpen';
 import { usagePathForChat } from '../../slashCommands/usage';
 import { Button } from '../Button';
+import { Empty } from '../state';
 
 export function ChatRelayUsage({
   station,
@@ -23,22 +24,26 @@ export function ChatRelayUsage({
       .kind === 'switch';
   return (
     <section className="conversation-usage">
-      <h4>Usage on {stationName}</h4>
-      <p>It runs on {stationName}. Usage stays there.</p>
-      {canOpen && (
-        <Button
-          variant="secondary"
-          onClick={() =>
-            requestNotificationOpen({
-              stationId,
-              pathname: usagePathForChat(conversationId),
-              params: {},
-            })
-          }
-        >
-          Open on {stationName}
-        </Button>
-      )}
+      <Empty
+        label="No usage for this chat."
+        description={`It runs on ${stationName}. Usage stays there.`}
+        action={
+          canOpen && (
+            <Button
+              variant="secondary"
+              onClick={() =>
+                requestNotificationOpen({
+                  stationId,
+                  pathname: usagePathForChat(conversationId),
+                  params: {},
+                })
+              }
+            >
+              Open on {stationName}
+            </Button>
+          )
+        }
+      />
     </section>
   );
 }

@@ -1,0 +1,193 @@
+{
+  "revision": "10e1b85e533efbdc19a5df99bcf06861d2632192",
+
+  "notes": [
+    {"path":"README.md","note":"Reviewed the CLI reference linked by Station. It clarifies how to open a request whose choices are unknown. Command names, flags and environment selection are unchanged.","inputs":["README.md","docs/reference/cli.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Managed chat still uses the Session event stream. The stream filters server-log choices under the same owner requirement as the answer route.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0011-enforce-the-trusted-producer-pin-station-side.md","note":"The server-log origin is a separate host event fact. Adapter openings cannot establish it, and the trusted-producer pins for task completion retain their scope.","inputs":["docs/adr/0011-enforce-the-trusted-producer-pin-station-side.md","packages/contracts/src/runtime-events.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"The change filters choices at the request viewer boundary. Session summaries still compute answerability without a new durable observation.","inputs":["docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Reviewed the runtime wiring cited by Keep browser-preview hosting adapter-local. The added argument applies the existing authenticated-principal check to server-log choices in chat messages. The route this document describes retains its current mounting and grant.","inputs":["docs/adr/0017-browser-preview-host.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Live delivery and stored replay use the same viewer filter for server logs. The cursor, ordering fence and envelope stay on the established SSE transport.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Reviewed the runtime wiring cited by ADR 0019 — Host the Browser pane server-side, behind a host adapter. The added argument applies the existing authenticated-principal check to server-log choices in chat messages. The route this document describes retains its current mounting and grant.","inputs":["docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Canonical openings and EventBus remain the publication owners. The HTTP and SSE adapters narrow log decisions at delivery using the existing owner authorization.","inputs":["docs/architecture.md","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the orchestration routes cited by Abstraction review. The viewer projection changes owner-chat log choices while preserving the existing Session identity, route and event sequence.","inputs":["docs/architecture/abstraction-review.md","docs/reference/cli.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the delegation paths cited by Module map. The delegated response now checks the exact pending request’s published choices before a decision. Task creation, placement and portable admission keep the documented contracts.","inputs":["docs/architecture/module-map.md","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/coding-authority.ts","src-server/services/orchestration/orchestration-service.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Reviewed the runtime wiring cited by Background services and telemetry. The added argument applies the existing authenticated-principal check to server-log choices in chat messages. The route this document describes retains its current mounting and grant.","inputs":["docs/architecture/modules/background-services.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Reviewed the orchestration service cited by Agent Runtime Context. The log reader stamps its own approval origin. Engine readiness, route outcomes and established Session operations are unaffected.","inputs":["docs/contexts/agent-runtime/CONTEXT.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the runtime wiring cited by Operations Context. The added argument applies the existing authenticated-principal check to server-log choices in chat messages. The route this document describes retains its current mounting and grant.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the runtime wiring cited by Scoped answer share permalinks (archive#1423). The added argument applies the existing authenticated-principal check to server-log choices in chat messages. The route this document describes retains its current mounting and grant.","inputs":["docs/design/answer-share-permalinks.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Owner approval posture is still written through the chat command. A delegated response requires a published choice and never gains approval-mode authority.","inputs":["docs/design/approval-posture-server-ordered.md","src-server/security/coding-authority.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/automations.md","note":"The notification design now distinguishes owner-chat log decisions from notification navigation. Automation approval policy and notification delivery still follow their documented paths.","inputs":["docs/design/automations.md","docs/design/notification-delivery.md"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Reviewed the runtime wiring cited by Browser-preview host spike (archive#1376). The added argument applies the existing authenticated-principal check to server-log choices in chat messages. The route this document describes retains its current mounting and grant.","inputs":["docs/design/browser-preview-host-spike.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Reviewed the runtime wiring cited by Browser Preview Pane MVP (archive#1375). The added argument applies the existing authenticated-principal check to server-log choices in chat messages. The route this document describes retains its current mounting and grant.","inputs":["docs/design/browser-preview-pane-mvp.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed the orchestration service cited by Channel home authority and planned transfer. The log reader stamps its own approval origin. Engine readiness, route outcomes and established Session operations are unaffected.","inputs":["docs/design/channel-home-authority.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the orchestration routes cited by Design: Chat composer & the agent-navigability principle. The viewer projection changes owner-chat log choices while preserving the existing Session identity, route and event sequence.","inputs":["docs/design/chat-composer.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Reviewed the CLI reference linked by Design: bounded guided triage. It clarifies how to open a request whose choices are unknown. Command names, flags and environment selection are unchanged.","inputs":["docs/design/cli-triage.md","docs/reference/cli.md"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed the orchestration service cited by Design: Connections onboarding & capability passthrough. The log reader stamps its own approval origin. Engine readiness, route outcomes and established Session operations are unaffected.","inputs":["docs/design/connections-onboarding.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Reviewed the runtime wiring cited by Local-bootstrap token (archive#1991). The added argument applies the existing authenticated-principal check to server-log choices in chat messages. The route this document describes retains its current mounting and grant.","inputs":["docs/design/local-bootstrap-token.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"The optional approval origin identifies the Station log producer. The MCP App and its structured input and result events keep their existing formats.","inputs":["docs/design/mcp-ui-host.md","packages/contracts/src/runtime-events.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Reviewed the producer and viewer regressions. The host marks its log openings, non-owner chat receives no buttons, and notifications only link to the current request.","inputs":["docs/design/notification-delivery.md","src-server/services/notifications/delivery/apns-alert-channel.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed the runtime wiring cited by Operator device access from a paired browser (#2894). The added argument applies the existing authenticated-principal check to server-log choices in chat messages. The route this document describes retains its current mounting and grant.","inputs":["docs/design/operator-device-access.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Reviewed the orchestration service cited by The Seam Map — `OrchestrationService`. The log reader stamps its own approval origin. Engine readiness, route outcomes and established Session operations are unaffected.","inputs":["docs/design/orchestration-decomposition-map.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Reviewed the orchestration service cited by Design: portable Project identity — remote-keyed resources, per-Station bindings. The log reader stamps its own approval origin. Engine readiness, route outcomes and established Session operations are unaffected.","inputs":["docs/design/portable-project-identity.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed the runtime wiring cited by Project membership and device enrollment. The added argument applies the existing authenticated-principal check to server-log choices in chat messages. The route this document describes retains its current mounting and grant.","inputs":["docs/design/project-membership.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"The pending-choice read happens after placement on the selected Station. Preparation and the receiver’s authority for a portable follow-up still apply.","inputs":["docs/design/remote-execution-preparation.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/station-peer-pairing.md","note":"An outgoing delegated answer checks the selected peer’s own pending request before the POST. The receiver retains its independent task and approval checks.","inputs":["docs/design/station-peer-pairing.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Reviewed the runtime wiring cited by Survey-backed Flow review. The added argument applies the existing authenticated-principal check to server-log choices in chat messages. The route this document describes retains its current mounting and grant.","inputs":["docs/design/survey-flow-review.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked that a proxy answer goes to the bound task and current pending request. A missing choice list leaves the request open.","inputs":["docs/design/task-room-agent-requests.md","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the authority boundary cited by Integrated terminal. Server-log choices and their response share the existing owner and access scope. Other authorization gates keep their separate predicates.","inputs":["docs/design/terminal.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/coding-authority.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the runtime wiring cited by Glossary. The added argument applies the existing authenticated-principal check to server-log choices in chat messages. The route this document describes retains its current mounting and grant.","inputs":["docs/glossary.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Reviewed the orchestration routes cited by Agent Communication Protocol (ACP) Guide. The viewer projection changes owner-chat log choices while preserving the existing Session identity, route and event sequence.","inputs":["docs/guides/acp.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the delegation paths cited by Configure Agents. The delegated response now checks the exact pending request’s published choices before a decision. Task creation, placement and portable admission keep the documented contracts.","inputs":["docs/guides/agent-configuration.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed the runtime wiring cited by Browser workspace. The added argument applies the existing authenticated-principal check to server-log choices in chat messages. The route this document describes retains its current mounting and grant.","inputs":["docs/guides/browser-workspace.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the Standard-preset device and owner HTTP reads. The viewer’s authenticated pairing scope now also determines whether chat receives server-log choices.","inputs":["docs/guides/connections.md","src-server/routes/orchestration/orchestration.ts","src-server/security/coding-authority.ts","src-server/services/orchestration/orchestration-service.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the delegation paths cited by Delegation attempt claims. The delegated response now checks the exact pending request’s published choices before a decision. Task creation, placement and portable admission keep the documented contracts.","inputs":["docs/guides/delegation-attempt-claims.md","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the runtime wiring cited by Deployment authentication adapters. The added argument applies the existing authenticated-principal check to server-log choices in chat messages. The route this document describes retains its current mounting and grant.","inputs":["docs/guides/deployment-authentication.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed the runtime wiring cited by Deployment Guide. The added argument applies the existing authenticated-principal check to server-log choices in chat messages. The route this document describes retains its current mounting and grant.","inputs":["docs/guides/deployment.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"The Project layout picker returns focus to its launcher. This does not affect the distribution profile selector, the installed layout’s scope or package admission.","inputs":["docs/guides/distribution-profiles.md","src-ui/src/views/project-settings/LayoutsSection.tsx"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the delegation paths cited by Preparing a personal home-transfer controller. The delegated response now checks the exact pending request’s published choices before a decision. Task creation, placement and portable admission keep the documented contracts.","inputs":["docs/guides/home-transfer-controller.md","src-server/runtime/routes/runtime-routes.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the CLI reference linked by Integrating Station into your company or project. It clarifies how to open a request whose choices are unknown. Command names, flags and environment selection are unchanged.","inputs":["docs/guides/integrating-station.md","docs/reference/cli.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the runtime wiring cited by Free local collaboration lab. The added argument applies the existing authenticated-principal check to server-log choices in chat messages. The route this document describes retains its current mounting and grant.","inputs":["docs/guides/local-collaboration-lab.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the delegation paths cited by Computer relationships: pairing vs. remote work. The delegated response now checks the exact pending request’s published choices before a decision. Task creation, placement and portable admission keep the documented contracts.","inputs":["docs/guides/machine-relationships.md","src-server/runtime/routes/runtime-routes.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Reviewed the runtime wiring cited by Mobile device workspace. The added argument applies the existing authenticated-principal check to server-log choices in chat messages. The route this document describes retains its current mounting and grant.","inputs":["docs/guides/mobile-device-workspace.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed the runtime wiring cited by Enroll an operator passkey. The added argument applies the existing authenticated-principal check to server-log choices in chat messages. The route this document describes retains its current mounting and grant.","inputs":["docs/guides/operator-passkeys.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Reviewed the delegation paths cited by Private runner partition. The delegated response now checks the exact pending request’s published choices before a decision. Task creation, placement and portable admission keep the documented contracts.","inputs":["docs/guides/private-runner-partition.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Reviewed the delegation paths cited by Product-law authoring. The delegated response now checks the exact pending request’s published choices before a decision. Task creation, placement and portable admission keep the documented contracts.","inputs":["docs/guides/product-law-authoring.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Reviewed the delegation paths cited by Repository layout. The delegated response now checks the exact pending request’s published choices before a decision. Task creation, placement and portable admission keep the documented contracts.","inputs":["docs/guides/repository-layout.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the delegation paths cited by Build a Self-Configuring Agent. The delegated response now checks the exact pending request’s published choices before a decision. Task creation, placement and portable admission keep the documented contracts.","inputs":["docs/guides/self-configuring-agent.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The existing exact review still shows its ordinary Allow and Deny controls. A click for spilled content also checks the current digest before an Allow can start.","inputs":["docs/guides/starter-work.md","src-server/runtime/routes/runtime-routes.ts","src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Reviewed the runtime wiring cited by Import a Walkthrough. The added argument applies the existing authenticated-principal check to server-log choices in chat messages. The route this document describes retains its current mounting and grant.","inputs":["docs/guides/walkthroughs.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the runtime wiring cited by Web Push notifications. The added argument applies the existing authenticated-principal check to server-log choices in chat messages. The route this document describes retains its current mounting and grant.","inputs":["docs/guides/web-push-notifications.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the delegation paths cited by Work Board security boundary. The delegated response now checks the exact pending request’s published choices before a decision. Task creation, placement and portable admission keep the documented contracts.","inputs":["docs/guides/work-board-security.md","src-server/runtime/routes/runtime-routes.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Reviewed the delegation paths cited by Copy a Git workspace between hosts. The delegated response now checks the exact pending request’s published choices before a decision. Task creation, placement and portable admission keep the documented contracts.","inputs":["docs/guides/workspace-packages.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The exact inspection walkthrough still opens the pending card and records a single response. The click-time digest protects the same proof when material is stored out of line.","inputs":["docs/learn/walkthroughs.md","src-server/services/orchestration/orchestration-service.ts","src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the delegation paths cited by Agent smoke confidence. The delegated response now checks the exact pending request’s published choices before a decision. Task creation, placement and portable admission keep the documented contracts.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed stored and streamed approval reads and the delegated HTTP response. An unavailable choice yields the shared refusal on the existing command path.","inputs":["docs/reference/api.md","packages/contracts/src/runtime-events.ts","src-server/routes/chat/conversations.ts","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/coding-authority.ts","src-server/services/orchestration/orchestration-service.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked the CLI round trip and Station Control handler. An absent choice list refuses every decision with the same direction to open the request in Station.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the orchestration routes cited by config reference. The viewer projection changes owner-chat log choices while preserving the existing Session identity, route and event sequence.","inputs":["docs/reference/config.md","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the runtime wiring cited by @kontourai/station-connect. The added argument applies the existing authenticated-principal check to server-log choices in chat messages. The route this document describes retains its current mounting and grant.","inputs":["docs/reference/connect.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The opening’s optional log origin is authored by the host. Replayed engine openings preserve their adapter choices, and decision IDs keep their wire representation.","inputs":["docs/reference/contracts.md","packages/contracts/src/runtime-events.ts","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/orchestration-service.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the orchestration service cited by Environment Variables. The log reader stamps its own approval origin. Engine readiness, route outcomes and established Session operations are unaffected.","inputs":["docs/reference/env-vars.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Notification choices come from the host’s executable subset. The exact request binding and client scope keep their SDK fields and transports.","inputs":["docs/reference/sdk.md","packages/contracts/src/notification.ts","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Session history, event windows and the SSE route project the choices for the viewer. Exact content and decisions retain the same request coordinates.","inputs":["docs/reference/session-api.md","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The notification contract filters the host’s owner-chat decisions from delivery. Shared capability and package ownership conventions still apply.","inputs":["docs/reference/shared.md","packages/contracts/src/notification.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Reviewed the orchestration routes cited by Visual skill experience authoring contract. The viewer projection changes owner-chat log choices while preserving the existing Session identity, route and event sequence.","inputs":["docs/reference/skill-experiences.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The shipped topics still explain Session ownership and approvals. The CLI reference now clarifies what to do when the host does not publish decisions.","inputs":["docs/reference/station-docs.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the authority boundary cited by Usage telemetry. Server-log choices and their response share the existing owner and access scope. Other authorization gates keep their separate predicates.","inputs":["docs/reference/usage-telemetry.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/coding-authority.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the authority boundary cited by Remote access threat model. Server-log choices and their response share the existing owner and access scope. Other authorization gates keep their separate predicates.","inputs":["docs/security/remote-access-threat-model.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/coding-authority.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed the orchestration routes cited by Station Concepts. The viewer projection changes owner-chat log choices while preserving the existing Session identity, route and event sequence.","inputs":["docs/user/concepts.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the inspection flow in Getting Started. A matching content digest still enables Approve once, and a newer inspected digest blocks the old click.","inputs":["docs/user/getting-started.md","src-server/routes/chat/conversations.ts","src-server/services/orchestration/orchestration-service.ts","src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed the authority boundary cited by Personal Boards. Server-log choices and their response share the existing owner and access scope. Other authorization gates keep their separate predicates.","inputs":["docs/user/personal-boards.md","src-server/security/coding-authority.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Reviewed the runtime wiring cited by Pull request guides. The added argument applies the existing authenticated-principal check to server-log choices in chat messages. The route this document describes retains its current mounting and grant.","inputs":["docs/user/pull-request-guides.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the event-route diff against checkpoint commands. The added projection concerns approval openings, while workspace checkpoints retain their own digest and coordinates.","inputs":["docs/user/workspace-checkpoints.md","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Reviewed the runtime wiring cited by MCP-UI demo server. The added argument applies the existing authenticated-principal check to server-log choices in chat messages. The route this document describes retains its current mounting and grant.","inputs":["examples/mcp-ui-demo/README.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed the delegation paths cited by Self-Configuring Agent Example. The delegated response now checks the exact pending request’s published choices before a decision. Task creation, placement and portable admission keep the documented contracts.","inputs":["examples/self-configuring-agent/README.md","src-server/routes/orchestration/orchestration.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Reviewed the runtime wiring cited by Station sessions MCP-UI server. The added argument applies the existing authenticated-principal check to server-log choices in chat messages. The route this document describes retains its current mounting and grant.","inputs":["examples/station-sessions-mcp/README.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Reviewed the CLI reference linked by @kontourai/station-cli. It clarifies how to open a request whose choices are unknown. Command names, flags and environment selection are unchanged.","inputs":["packages/cli/README.md","docs/reference/cli.md"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Reviewed the orchestration routes cited by Monument context. The viewer projection changes owner-chat log choices while preserving the existing Session identity, route and event sequence.","inputs":["packages/monument/CONTEXT.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Reviewed the orchestration routes cited by @kontourai/monument. The viewer projection changes owner-chat log choices while preserving the existing Session identity, route and event sequence.","inputs":["packages/monument/README.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"The depicted exact inspector flow still matches the fixture. The new digest check runs before accepting a stale click and leaves the pictured ready state intact.","inputs":["docs/learn/media/inspect-request.png","src-server/services/orchestration/orchestration-service.ts","src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"The depicted exact inspect-and-answer sequence still records the same request. The additional click check applies if a newer content proof arrived before that action.","inputs":["docs/learn/media/inspect-request.webm","src-server/services/orchestration/orchestration-service.ts","src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Checked the runtime mounting change against this capture’s device setup and sign-in route. It supplies the authenticated request check only to chat message reads.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Checked the runtime mounting change against this capture’s device setup and sign-in route. It supplies the authenticated request check only to chat message reads.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Checked the runtime mounting change against this capture’s device setup and sign-in route. It supplies the authenticated request check only to chat message reads.","inputs":["docs/learn/media/operator-s4-step-up-review.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Checked the runtime mounting change against this capture’s device setup and sign-in route. It supplies the authenticated request check only to chat message reads.","inputs":["docs/learn/media/operator-s4-after-step-up.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"The browser test change is limited to the Add layout picker’s close and focus check. The invitation fixtures and capture actions remain outside that test case.","inputs":["docs/learn/media/project-invitation-before-390-light.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"The browser test change is limited to the Add layout picker’s close and focus check. The invitation fixtures and capture actions remain outside that test case.","inputs":["docs/learn/media/project-invitation-before-1440-dark.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"The browser test change is limited to the Add layout picker’s close and focus check. The invitation fixtures and capture actions remain outside that test case.","inputs":["docs/learn/media/project-invitation-after-390-light.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"The browser test change is limited to the Add layout picker’s close and focus check. The invitation fixtures and capture actions remain outside that test case.","inputs":["docs/learn/media/project-invitation-after-1440-dark.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]}
+  ]
+}

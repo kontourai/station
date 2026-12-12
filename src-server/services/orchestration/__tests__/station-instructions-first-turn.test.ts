@@ -208,7 +208,7 @@ describe('Station orchestration instructions on the first turn', () => {
       logger: { debug: vi.fn(), warn: vi.fn() },
       resolveSessionAgent: createSessionAgentResolver({
         loadAgentSpec: async () => ({
-          name: 'Test Agent',
+          name: 'Station',
           prompt: AUTHORED_PROMPT,
           tools: {
             mcpServers: ['station-control'],
@@ -216,13 +216,15 @@ describe('Station orchestration instructions on the first turn', () => {
             ...(available ? { available } : {}),
           },
         }),
-        resolveToolServer: async () =>
-          ({
-            ...selfIntegration,
-            command: 'node',
-            args: [builtinStationControlServerPath()],
-            env: { STATION_PORT: '7777' },
-          }) as ToolDef,
+        resolveToolServer: async (id) =>
+          id === 'station-control'
+            ? ({
+                ...selfIntegration,
+                command: 'node',
+                args: [builtinStationControlServerPath()],
+                env: { STATION_PORT: '7777' },
+              } as ToolDef)
+            : null,
         resolveSkillDir: async () => null,
       }),
     });
@@ -241,7 +243,7 @@ describe('Station orchestration instructions on the first turn', () => {
       input: {
         threadId,
         provider,
-        metadata: { agentSlug: 'test-agent' },
+        metadata: { agentSlug: 'station' },
         ...(resumeCursor !== undefined ? { resumeCursor } : {}),
       },
     });
@@ -576,7 +578,7 @@ describe('Station orchestration instructions on the first turn', () => {
         provider: 'acp',
         cwd: tmp,
         persistSession: true,
-        metadata: { agentSlug: 'test-agent', connectionId: 'gemini' },
+        metadata: { agentSlug: 'station', connectionId: 'gemini' },
       },
     });
     await waitFor(() =>

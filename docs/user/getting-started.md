@@ -605,8 +605,9 @@ and choose **Start**. You do not need to choose anything first; the controls
 show what **Start** will use:
 
 - **Run settings** shows the Agent’s icon, the model it will use, and any
-  effort you chose, such as **Opus · High**. Choose an Agent first. **Model**
-  opens the **Agent & model** picker, which shows models for that Agent’s engine in **Favorites**, **Recent**,
+  effort you chose, such as **Opus · High**. Choose an Agent first, then select
+  the displayed model to open **Agent & model**. The picker shows that Agent’s
+  models in **Favorites**, **Recent**,
   and **All**. Search covers the whole engine. Favorites from other engines
   stay saved and the picker counts them below the list.
   **Effort** shows the levels the selected model reports. **Speed** appears
@@ -742,7 +743,7 @@ on, Overview lists the Project's Tasks under what each needs next:
 
 | Group | Contains |
 | --- | --- |
-| **Waiting on you** | The run needs input or approval, failed, or the Task is marked blocked or asks a question |
+| **Needs you** | The run needs input or approval, failed, or the Task is marked blocked or asks a question |
 | **Ready for review** | A pull request or result to review. A ready pull request nobody armed to merge says **Not queued** |
 | **Working** | The run is moving |
 | **Landing** | Every open pull request has auto-merge on or is in the merge queue, or is approved and waiting on checks |
@@ -754,7 +755,7 @@ its pull request with its checks. Select the row to open the Task, or the pull
 request to open it. A Task that was resolved for being idle has a **⋯** menu
 with **Reopen**, which puts it back in its group and restarts the 7 days. A dot
 on the Project in the sidebar and in the Room header means something is
-Waiting on you. Not-started Tasks stay on the **Tasks** board.
+Needs you. Not-started Tasks stay on the **Tasks** board.
 
 Project settings → **Overview and notifications** sets how long an Idle Task
 waits before it resolves (or **Never**), and when this Project notifies you:
@@ -1220,7 +1221,7 @@ not settle a conversation automatically, unless the
 conversation, as does a question, a failure or a stop; the end of a settled
 conversation shows when you settled it and a **Reopen**. Settlement syncs across your devices
 and is separate from deletion. **Working** holds running and
-monitoring chats and armed check-backs, which show **Waiting**; **Needs attention** takes priority whenever input is owed.
+monitoring chats and armed check-backs, which show **Waiting**; **Needs you** takes priority whenever input is owed.
 Drafts appear as a pencil on the chat row in its current status. Collapse a
 shelf to move it below expanded work. Shelf menus let you move sections up or
 down, with that order saved on this device. **Settled** is last by default
@@ -1513,8 +1514,7 @@ discard it**. In a short chat dock, look for **Discard…** by the composer
 controls if the transcript has too little room. The unconfirmed message does
 not hold back later messages.
 
-The chat status says **Needs input** for questions and **Needs approval** for
-tool permissions. Approval takes priority when both wait. Background work keeps
+The chat status says **Needs you** for both questions and tool permissions. Approval takes priority when both wait. Background work keeps
 its count and elapsed time visible after the main turn ends. Elapsed time uses
 words such as **2m 1s**.
 
@@ -1572,24 +1572,23 @@ to that destination is permitted.
 
 ## Use a skill
 
-Open **Skills** and search the loaded library by name or description. Select a
-skill to read what it does, where it came from, and which template inputs it
-needs. **View instructions** shows the original instructions. A source label
-identifies where Station loaded the skill; it does not establish publisher trust.
+Open **Customize › Skills** and search **Your skills** by name or description.
+Select a skill for its instructions, source and other details. Choose
+**Readable** for formatted Markdown or **Source** for the original text.
+The source label identifies where Station loaded the skill.
 
-Choose **Use in a new chat**, fill any required inputs, and select an Agent.
-Blank optional inputs use their declared defaults. **Preview instructions**
-shows the message with those values applied. **Start chat** opens a new chat
-and sends that message. This does not attach the skill to the Agent or install
-its dependencies; the Agent's configured tools and permissions still apply.
+Choose **Use**, fill any required inputs, and select an Agent. Blank optional
+inputs use their declared defaults. **Preview instructions** shows the message
+with those values applied. **Start chat** opens a new chat and sends that
+message using the Agent's configured tools and permissions.
 
-To add skills, choose **Browse skills** (it sits in the list while the
-library is empty) and inspect the available catalog before installing. **Import .md** accepts standalone Markdown skill
-files and reports the outcome of each file. Open an imported skill from its
-result to review and use it. Import does not copy a repository's
-scripts or supporting files. Load plugin packages through Apps › Library. A
+To add a published skill, choose **Browse**, select it and review its
+instructions before choosing **Add to my skills**. **New skill › Import a .md
+file** imports standalone Markdown and reports the outcome of each file.
+Open an imported skill from its result to review and use it. Import copies the
+skill's Markdown. Load plugin packages through **Apps › Library**. A
 front-matter block Station cannot read as a skill header is removed from the
-imported body; its description is kept only when it is a single line of plain
+imported body. Its description is kept when it is a single line of plain
 text of at most 1,024 characters.
 
 When the Station's computer has saved Codex prompts, **Import from Codex…**
@@ -1682,9 +1681,8 @@ Home, and the Tasks board card and Project task row of a Task it runs, show
 **Agent plan 3/5** and a thin bar. It is the agent's newest plan in that
 Session's latest turn, refreshed every few seconds while the Session is
 running or needs you, or while the Task is in progress or blocked.
-**Stopped** follows the count when the turn was stopped or the Session failed
-or was canceled with steps open, and **Waiting** when the Session needs input
-or an approval. There is no bar without a plan, for a plan from an earlier
+**Canceled** or **Failed** follows the count when a turn ends with steps open.
+**Needs you** appears when the Session is waiting for input or approval. There is no bar without a plan, for a plan from an earlier
 turn, on Drafts, on Home's one-line **Earlier** rows, on rows from another
 Station, or on done and canceled Tasks. The count is agent-reported: it never
 marks a Task done or satisfies a gate.

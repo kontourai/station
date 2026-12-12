@@ -8,8 +8,10 @@ import {
   toolServerOAuthResourceIdentity,
 } from '@kontourai/station-contracts/tool';
 import {
+  MissingToolServerArgumentValueError,
   REQUIRES_AUTHORIZATION_FETCH,
   remoteTransportFetch,
+  ToolServerArgumentClassificationError,
 } from '@kontourai/station-shared/mcp';
 import type {
   AuthProvider,
@@ -123,7 +125,9 @@ export function captureToolServerOperationFailure(
 ): Error {
   if (
     error instanceof ToolServerOperationError ||
-    error instanceof StationOwnedToolServerError
+    error instanceof StationOwnedToolServerError ||
+    error instanceof MissingToolServerArgumentValueError ||
+    error instanceof ToolServerArgumentClassificationError
   ) {
     return error;
   }
@@ -274,6 +278,12 @@ export function classifyToolServerProbeFailure(
   error: unknown,
   transport: string | undefined,
 ): ToolServerProbeFailure {
+  if (
+    error instanceof MissingToolServerArgumentValueError ||
+    error instanceof ToolServerArgumentClassificationError
+  ) {
+    return { code: 'transport_error', message: error.message };
+  }
   const record = errorRecord(error);
   const code = typeof record?.code === 'string' ? record.code : undefined;
   const data = errorRecord(record?.data);
@@ -1045,18 +1055,32 @@ export class StationToolServerOAuthProvider implements OAuthClientProvider {
       : undefined;
   }
   async tokens(ctx?: OAuthClientInformationContext) {
-    const tokens = await this.readBound<StoredOAuthTokens>(KEYS.tokens, ctx);
-    if (!tokens) return undefined;
+    return (await this.readTokenRecord(ctx))?.value;
+  }
+
+  async accountRenewalFacts() {
+    const record = await this.readTokenRecord();
+    if (!record) return undefined;
+    return {
+      hasRefreshToken: Boolean(record.value.refresh_token),
+      ...(Number.isFinite(record.accessTokenExpiresAt)
+        ? { accessTokenExpiresAt: record.accessTokenExpiresAt }
+        : {}),
+    };
+  }
+
+  private async readTokenRecord(ctx?: OAuthClientInformationContext) {
+    const record = await this.readBoundRecord<StoredOAuthTokens>(
+      KEYS.tokens,
+      ctx,
+    );
+    if (!record) return undefined;
     // Tokens are usable only with the client that obtained them. Records
     // written before this pairing carry no client id and are trusted as-is.
-    const pairedWith = readJson<BoundRecord<StoredOAuthTokens>>(
-      this.store,
-      this.bucket,
-      KEYS.tokens,
-    )?.clientId;
+    const pairedWith = record.clientId;
     if (pairedWith !== undefined && pairedWith !== this.currentClientId())
       return undefined;
-    return tokens;
+    return record;
   }
 
   /** A repeated 401 retires only the exact credential the remote rejected. */
@@ -1462,12 +1486,7 @@ export class StationToolServerOAuthProvider implements OAuthClientProvider {
 
   /** Access-token lifetime is separate from the retained refresh credential. */
   async accessTokenExpiresAt(): Promise<number | undefined> {
-    await this.tokens(); // Enforce resource binding before reading the envelope.
-    return readJson<BoundRecord<StoredOAuthTokens>>(
-      this.store,
-      this.bucket,
-      KEYS.tokens,
-    )?.accessTokenExpiresAt;
+    return (await this.readTokenRecord())?.accessTokenExpiresAt;
   }
   async redirectToAuthorization(url: URL): Promise<void> {
     // The SDK prefers the resource's advertised scopes over client metadata,
@@ -1568,6 +1587,13 @@ export class StationToolServerOAuthProvider implements OAuthClientProvider {
     key: string,
     ctx?: OAuthClientInformationContext,
   ): Promise<T | undefined> {
+    return (await this.readBoundRecord<T>(key, ctx))?.value;
+  }
+
+  private async readBoundRecord<T>(
+    key: string,
+    ctx?: OAuthClientInformationContext,
+  ): Promise<BoundRecord<T> | undefined> {
     const record = readJson<BoundRecord<T>>(this.store, this.bucket, key);
     if (!record) return undefined;
     if (
@@ -1585,6 +1611,6 @@ export class StationToolServerOAuthProvider implements OAuthClientProvider {
     if (ctx && (!record.issuer || record.issuer !== ctx.issuer))
       return undefined;
     if (key === KEYS.tokens && record.needsSignIn) return undefined;
-    return record.value;
+    return record;
   }
 }

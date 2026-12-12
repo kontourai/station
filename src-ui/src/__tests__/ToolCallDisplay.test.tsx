@@ -2,7 +2,9 @@
  * @vitest-environment jsdom
  */
 
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
+import { toolRequestGrantLabel } from '@kontourai/station-shared/tool-request-preview';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 import { ToolCallDisplay } from '../components/chat/ToolCallDisplay';
@@ -429,7 +431,7 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
     expect(screen.getByText('running suite')).toBeTruthy();
   });
 
-  test('a cancelled call discloses Cancelled collapsed, distinct from Failed', () => {
+  test('a cancelled call discloses Canceled collapsed, distinct from Failed', () => {
     render(
       <ToolCallDisplay
         toolCall={{
@@ -442,7 +444,7 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
       />,
     );
 
-    expect(screen.getByText('Cancelled')).toBeTruthy();
+    expect(screen.getByText('Canceled')).toBeTruthy();
     expect(screen.queryByText('Failed')).toBe(null);
   });
 
@@ -483,7 +485,7 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
   });
 
   // station#1558: the session ended with the call still open, and the adapter
-  // said so explicitly. The row must say that — not "Cancelled" (nobody asked
+  // said so explicitly. The row must say that — not "Canceled" (nobody asked
   // it to stop), not "Failed" (nothing observed a failure), and above all not
   // "Success", which is what the sentence riding in `result` would otherwise
   // have produced through the `result !== undefined` arm.
@@ -506,7 +508,7 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
     // only noticed it: said once, never as two flags.
     expect(screen.getAllByText('No result recorded')).toHaveLength(1);
     expect(screen.queryByText('Failed')).toBe(null);
-    expect(screen.queryByText('Cancelled')).toBe(null);
+    expect(screen.queryByText('Canceled')).toBe(null);
     expect(screen.queryByText('No result was reported')).toBe(null);
     // Past tense would claim work that may never have happened.
     expect(document.querySelector('.tool-call__label')?.textContent).toBe(
@@ -530,6 +532,7 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
           type: 'tool-invocation',
           toolCallId: 't1',
           toolName: 'protected_write',
+          allowedDecisions: approvalDecisions({}),
           args: { path: 'approved.txt' },
           needsApproval: true,
           state: 'awaiting-approval',
@@ -800,7 +803,9 @@ describe('ToolCallDisplay — a pending multi-line command is shown whole (#3382
         purpose: `List${NEL}the ${RLO}txt.exe${PDF} files`,
         approvalThreadId: 'thread-1',
         approvalToolName: `Ba${RLO}sh${BEL}`,
-        approvalSessionGrant: 'tool',
+        allowedDecisions: approvalDecisions({
+          sessionGrantLabel: toolRequestGrantLabel('Bash', 'tool'),
+        }),
       },
     );
     expect(document.querySelector('.tool-call__purpose')!.textContent).toBe(
@@ -1377,18 +1382,22 @@ describe('ToolCallDisplay — multi-line text arguments show as text', () => {
 describe('ToolCallDisplay — a session grant the adapter would refuse is not offered', () => {
   const MORE = 'Allow for this session';
 
-  test('a registry-route part (no request binding) is judged by its tool name', () => {
-    pendingBash({ command: 'ls' });
-    expect(screen.getByRole('button', { name: MORE })).toBeTruthy();
+  test('an older request without published choices offers only Open', () => {
+    pendingBash({ command: 'ls' }, { approvalThreadId: 'thread-1' });
+    expect(screen.getByRole('link', { name: 'Open' })).toBeTruthy();
+    for (const name of ['Allow once', 'Deny', MORE]) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
   });
 
-  test('an orchestration request without its projected grant offers none', () => {
-    // The Claude adapter judges a Bash ask from fields its name does not
-    // carry (a blocked path, the engine's reason), so the name alone could
-    // offer a grant the adapter answers as one call.
+  test('a published one-call Bash approval omits a session grant', () => {
     pendingBash(
       { command: 'cat /outside/f' },
-      { approvalThreadId: 'thread-1', approvalToolName: 'Bash' },
+      {
+        approvalThreadId: 'thread-1',
+        approvalToolName: 'Bash',
+        allowedDecisions: approvalDecisions({ includeCancel: true }),
+      },
     );
     expect(screen.getByRole('button', { name: 'Allow once' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: MORE })).toBeNull();

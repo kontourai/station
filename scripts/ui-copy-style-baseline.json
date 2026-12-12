@@ -136,9 +136,6 @@
     "src-ui/src/components/plugins/framePaneHost.tsx": {
       "em-dash": 2
     },
-    "src-ui/src/components/profile/StationPeoplePanel.tsx": {
-      "jargon:binding": 1
-    },
     "src-ui/src/components/readiness/ReadinessPanel.tsx": {
       "em-dash": 1
     },
@@ -306,9 +303,6 @@
     "src-ui/src/utils/stationFailure.ts": {
       "retry-filler": 1
     },
-    "src-ui/src/views/AgentConnectionView.tsx": {
-      "slug": 1
-    },
     "src-ui/src/views/CredentialProfileEnrolment.tsx": {
       "em-dash": 1
     },
@@ -320,9 +314,6 @@
     },
     "src-ui/src/views/IntegrationsView.tsx": {
       "em-dash": 2
-    },
-    "src-ui/src/views/KnowledgeConnectionView.tsx": {
-      "em-dash": 1
     },
     "src-ui/src/views/MonitoringLogControls.tsx": {
       "ascii-ellipsis": 1
@@ -523,9 +514,6 @@
     },
     "src-ui/src/views/task-workspace/TaskCapabilityPath.tsx": {
       "jargon:receipt": 2
-    },
-    "src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx": {
-      "jargon:receipt": 1
     },
     "src-ui/src/views/task-workspace/TaskTurnReferenceView.tsx": {
       "jargon:legacy": 1

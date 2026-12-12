@@ -1,0 +1,7 @@
+{
+  "revision": "443cbc7992b1e88c91bd1f1934b3f6ea6da35d33",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"A pending tool call remains answerable outside a folded transcript row. The mobile fixture supplies the Station's published choices and still sends the exact request and opening IDs from the approval sheet.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/__tests__/ChatMessageList.mobileTurnFold.test.tsx"]}
+  ]
+}

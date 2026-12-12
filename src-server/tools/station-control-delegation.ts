@@ -30,9 +30,15 @@ import type {
   ExecutionModelRequest,
   ExecutionResolutionReceipt,
   ExecutionTarget,
+  ResolvedWorkspaceTarget,
   WorkspaceTarget,
 } from '@kontourai/station-contracts/execution-target';
 import { environmentId } from '@kontourai/station-contracts/execution-target';
+import {
+  type AllowedApprovalDecision,
+  approvalChoicesOutsideOwnerChat,
+  readAllowedApprovalDecisions,
+} from '@kontourai/station-contracts/input-request';
 import type { StagedConversationHandoff } from '@kontourai/station-contracts/orchestration';
 import {
   FOREGROUND_MESSAGE_INDETERMINATE_CODE,
@@ -99,6 +105,7 @@ import {
   StationRequestTimeoutError,
 } from '@kontourai/station-sdk/client';
 import { DelegationFileRefusal } from '@kontourai/station-shared/delegation-files';
+import { type ToolApprovalChoiceLimits } from '@kontourai/station-shared/tool-request-preview';
 import { codexDelegatedGitPlan } from '../providers/adapters/codex-confinement.js';
 import {
   ACP_UNKNOWN_FAILURE_GUIDANCE,
@@ -1209,6 +1216,81 @@ const DELEGATED_SUPERVISION_LIMIT_MAX_MS = 24 * 60 * 60_000;
 const PARALLEL_WRITER_ISOLATED_REASON =
   'Own worktree: another agent is writing in this folder. Its uncommitted changes there are not in this worktree.';
 
+/** A new Session that may edit its folder; plan-mode starts only read. */
+function startsAsWorkspaceWriter(
+  provider: EngineId,
+  modelOptions: Record<string, unknown> | undefined,
+): boolean {
+  return !(
+    (provider === 'opencode' && modelOptions?.mode === 'plan') ||
+    (provider === 'claude' && modelOptions?.permissionMode === 'plan')
+  );
+}
+
+/**
+ * The Project's parallel-writer policy for one new writer in a shared folder
+ * (`docs/design/isolated-agent-runs.md#parallel-station-writers`). Returns
+ * the decision, if another writer is active there, and who those writers
+ * are; a `refuse` policy records why on them and throws. `excluded` names
+ * the starting Session and the Session that asked for it, which never count
+ * as the other writer. `reserved` is a retried create's earlier decision.
+ */
+async function decideParallelWriterPlacement(
+  orchestrationService: OrchestrationService,
+  sharedProject: { projectSlug: string; cwd: string },
+  excluded: ReadonlySet<string>,
+  reserved: ParallelWriterDecision | undefined,
+): Promise<{
+  decision: ParallelWriterDecision | undefined;
+  activeWriters: string[];
+}> {
+  if (!orchestrationService.findActiveWorkspaceWriters)
+    return { decision: reserved, activeWriters: [] };
+  const policy = await orchestrationService.projectParallelWriterPolicy(
+    sharedProject.projectSlug,
+  );
+  const activeWriters = orchestrationService.findActiveWorkspaceWriters(
+    sharedProject.cwd,
+    excluded,
+  );
+  if (activeWriters.length === 0) return { decision: reserved, activeWriters };
+  if (policy === 'refuse') {
+    const reason =
+      'Project folder busy: another agent is writing in this folder and the Project policy refuses another writer.';
+    for (const id of activeWriters)
+      orchestrationService.recordParallelWriterDecision(id, {
+        policy,
+        reason,
+      });
+    throw Object.assign(new Error(reason), {
+      code: PARALLEL_WRITER_REFUSED_CODE,
+    });
+  }
+  return {
+    decision: reserved ?? {
+      policy,
+      reason:
+        policy === 'isolate'
+          ? PARALLEL_WRITER_ISOLATED_REASON
+          : 'Shared folder warning: another agent is writing in this folder',
+    },
+    activeWriters,
+  };
+}
+
+/** What each writer already in a busy folder records about a new one. */
+function existingWriterDecision(
+  decision: ParallelWriterDecision,
+): ParallelWriterDecision {
+  return {
+    ...decision,
+    reason:
+      decision.policy === 'isolate'
+        ? 'This folder was busy, so the new Session started in its own worktree.'
+        : decision.reason,
+  };
+}
+
 function optionalPositiveBoundedMs(value: unknown): number | undefined {
   return typeof value === 'number' &&
     Number.isFinite(value) &&
@@ -1752,6 +1834,9 @@ export interface DelegatedTaskSnapshot {
   transitionReason?: string;
   pendingRequest?: {
     id: string;
+    singleCallApproval?: true;
+    approvalOnceUnavailable?: true;
+    allowedDecisions?: AllowedApprovalDecision[];
     title?: string;
     type?: string;
     /**
@@ -4203,7 +4288,7 @@ export function snapshotFor(options: {
             ...(typeof pendingRequest.eventId === 'string'
               ? { eventId: pendingRequest.eventId }
               : {}),
-            ...pendingRequestBody(pendingRequest),
+            ...pendingRequestPresentation(pendingRequest),
             // The TARGET Station's own observation, forwarded as-is. Never
             // re-derived here: this process holds neither that environment's
             // adapter registry nor its thread attachments (ADR 0012).
@@ -4218,17 +4303,40 @@ export function snapshotFor(options: {
 }
 
 /**
- * The presented question text of an open request — the same
- * `presentOpenRequest` wording a local attention item shows — when the
- * request carries a known type. Bounded by that presentation.
+ * The open request's shared presentation and adapter-supplied approval scope.
  */
-function pendingRequestBody(event: Record<string, unknown>): {
+function pendingRequestPresentation(
+  event: Record<string, unknown>,
+): ToolApprovalChoiceLimits & {
   body?: string;
+  allowedDecisions?: AllowedApprovalDecision[];
 } {
   const request = presentableOpenRequest(event);
   if (!request) return {};
   const body = presentOpenRequest(request).body;
-  return body ? { body } : {};
+  const allowedDecisions = approvalChoicesOutsideOwnerChat(
+    readAllowedApprovalDecisions(event.allowedDecisions),
+  )?.filter(
+    (choice) =>
+      choice.decision === 'cancel' ||
+      (!choice.requiresApprovalMode && !choice.sessionGrantScope),
+  );
+  return {
+    ...(allowedDecisions ? { allowedDecisions } : {}),
+    ...(body ? { body } : {}),
+    ...(allowedDecisions
+      ? {
+          ...(!allowedDecisions.some(
+            ({ decision }) => decision === 'acceptForSession',
+          )
+            ? { singleCallApproval: true as const }
+            : {}),
+          ...(!allowedDecisions.some(({ decision }) => decision === 'accept')
+            ? { approvalOnceUnavailable: true as const }
+            : {}),
+        }
+      : {}),
+  };
 }
 
 /**
@@ -5282,6 +5390,9 @@ function peerPendingRequestOf(
   const request = snapshot.pendingRequest;
   if (!request || typeof request.id !== 'string' || !request.id.trim())
     return null;
+  const allowedDecisions = readAllowedApprovalDecisions(
+    request.allowedDecisions,
+  );
   const eventId =
     typeof request.eventId === 'string' && request.eventId.trim()
       ? request.eventId
@@ -5298,6 +5409,10 @@ function peerPendingRequestOf(
     ...(typeof request.body === 'string' ? { body: request.body } : {}),
     ...(typeof request.callerCanRespond === 'boolean'
       ? { callerCanRespond: request.callerCanRespond }
+      : {}),
+    ...(allowedDecisions ? { allowedDecisions } : {}),
+    ...(request.approvalOnceUnavailable === true
+      ? { approvalOnceUnavailable: true as const }
       : {}),
   };
 }
@@ -5604,6 +5719,14 @@ export async function continueDelegatedTask(
   };
 }
 
+function requireDelegatedApprovalChoice(
+  choices: readonly AllowedApprovalDecision[] | undefined,
+  decision: RespondToDelegatedTaskRequestInput['decision'],
+): void {
+  if (!choices?.some((choice) => choice.decision === decision))
+    throw new Error('Open the request in Station to use its current choices.');
+}
+
 /** Resolve one currently open provider request through the task's binding. */
 export async function respondToDelegatedTaskRequest(
   input: RespondToDelegatedTaskRequestInput,
@@ -5628,14 +5751,14 @@ export async function respondToDelegatedTaskRequest(
         'receiver_execution_forwarding_refused',
         RECEIVER_EXECUTION_REFUSAL_COPY.receiver_execution_forwarding_refused,
       );
-    if (
-      input.isRequestAuthorityCurrent &&
-      input.isRequestAuthorityCurrent() !== true
-    )
-      throw new ReceiverExecutionRefusal(
-        'receiver_execution_authority_changed',
-        RECEIVER_EXECUTION_REFUSAL_COPY.receiver_execution_authority_changed,
-      );
+    const checkSender = () => {
+      if (input.isRequestAuthorityCurrent?.() === false)
+        throw new ReceiverExecutionRefusal(
+          'receiver_execution_authority_changed',
+          RECEIVER_EXECUTION_REFUSAL_COPY.receiver_execution_authority_changed,
+        );
+    };
+    checkSender();
     // A decision goes only to the paired Station this Station recorded as
     // hosting the task: a body naming another environment is refused before
     // any outbound request, so a request id is never decided elsewhere.
@@ -5647,6 +5770,25 @@ export async function respondToDelegatedTaskRequest(
       );
       if (!hosted) throw new Error(PEER_RESPOND_ENVIRONMENT_MISMATCH_MESSAGE);
     }
+    const statusPath = `/api/orchestration/delegations/${encodeURIComponent(input.taskId)}`;
+    const statusQuery = new URLSearchParams(relayQuery(selectedTarget));
+    const observed = await getCanonical<DelegatedTaskSnapshot>(
+      selectedTarget,
+      statusQuery.size ? `${statusPath}?${statusQuery}` : statusPath,
+      'The selected Station could not read the delegated task',
+    ).catch((error: unknown) => {
+      if (error instanceof CanonicalDelegationReadError && error.status === 404)
+        return undefined;
+      throw error;
+    });
+    const pending = observed?.pendingRequest;
+    requireDelegatedApprovalChoice(
+      pending?.id === input.requestId
+        ? readAllowedApprovalDecisions(pending.allowedDecisions)
+        : undefined,
+      input.decision,
+    );
+    checkSender();
     // Same follow-up poster as the continue path — a receiver's closed
     // portable refusal keeps its code/403 here too.
     const handle = normalizeDelegatedIdentity(
@@ -5690,18 +5832,24 @@ export async function respondToDelegatedTaskRequest(
     input,
   );
   const events = loaded.detail.events ?? [];
-  const requestIsOpen = events.some(
-    (event) =>
-      event.method === 'request.opened' && event.requestId === input.requestId,
-  );
+  const readRequest = [...events]
+    .reverse()
+    .find(
+      (event) =>
+        event.method === 'request.opened' &&
+        event.requestId === input.requestId,
+    );
   const requestWasResolved = events.some(
     (event) =>
       event.method === 'request.resolved' &&
       event.requestId === input.requestId,
   );
-  if (!requestIsOpen || requestWasResolved) {
+  if (!readRequest || requestWasResolved)
     throw new Error('Delegated task request is not open');
-  }
+  requireDelegatedApprovalChoice(
+    pendingRequestPresentation(readRequest).allowedDecisions,
+    input.decision,
+  );
   // docs/design/event-content-spill.md: the server defines what an allow
   // must load (the request and the tool calls bound to it) and the digest
   // its gate checks. This tool fetches that binding and echoes its digest
@@ -5729,13 +5877,6 @@ export async function respondToDelegatedTaskRequest(
             loaded.target.requestOptions,
           ),
         ).catch(() => undefined);
-  const readRequest = [...events]
-    .reverse()
-    .find(
-      (event) =>
-        event.method === 'request.opened' &&
-        event.requestId === input.requestId,
-    );
   const readRequestEventId =
     typeof readRequest?.eventId === 'string' ? readRequest.eventId : undefined;
   const contentBinding = binding?.required
@@ -6637,11 +6778,9 @@ export async function delegateTask(
       : undefined;
     let discardUnstartedWorktree: (() => Promise<void>) | undefined;
     let releaseWorktreeStart: (() => void) | undefined;
-    const startsAsWriter = !(
-      (resolved.provider === 'opencode' &&
-        resolved.modelOptions?.mode === 'plan') ||
-      (resolved.provider === 'claude' &&
-        resolved.modelOptions?.permissionMode === 'plan')
+    const startsAsWriter = startsAsWorkspaceWriter(
+      resolved.provider,
+      resolved.modelOptions,
     );
     const sharedProject =
       resolved.workspace?.kind === 'project' &&
@@ -6797,40 +6936,15 @@ export async function delegateTask(
           ? reservedParallelWriterIsolation()
           : undefined;
       let activeWriters: string[] = [];
-      if (
-        !session &&
-        startsAsWriter &&
-        sharedProject &&
-        orchestrationService.findActiveWorkspaceWriters
-      ) {
-        const policy = await orchestrationService.projectParallelWriterPolicy(
-          sharedProject.projectSlug,
-        );
-        activeWriters = orchestrationService.findActiveWorkspaceWriters(
-          sharedProject.cwd,
+      if (!session && startsAsWriter && sharedProject) {
+        const placement = await decideParallelWriterPlacement(
+          orchestrationService,
+          sharedProject,
           new Set([sessionId, input.createRequestCallerSessionId ?? '']),
+          parallelWriterDecision,
         );
-        if (activeWriters.length > 0) {
-          if (policy === 'refuse') {
-            const reason =
-              'Project folder busy: another agent is writing in this folder and the Project policy refuses another writer.';
-            for (const id of activeWriters)
-              orchestrationService.recordParallelWriterDecision(id, {
-                policy,
-                reason,
-              });
-            throw Object.assign(new Error(reason), {
-              code: PARALLEL_WRITER_REFUSED_CODE,
-            });
-          }
-          parallelWriterDecision ??= {
-            policy,
-            reason:
-              policy === 'isolate'
-                ? PARALLEL_WRITER_ISOLATED_REASON
-                : 'Shared folder warning: another agent is writing in this folder',
-          };
-        }
+        parallelWriterDecision = placement.decision;
+        activeWriters = placement.activeWriters;
         if (parallelWriterDecision?.policy === 'isolate') {
           if (attachments)
             throw Object.assign(
@@ -7289,17 +7403,10 @@ export async function delegateTask(
             sessionId,
             parallelWriterDecision,
           );
-          const existingWriterDecision = {
-            ...parallelWriterDecision,
-            reason:
-              parallelWriterDecision.policy === 'isolate'
-                ? 'This folder was busy, so the new Session started in its own worktree.'
-                : parallelWriterDecision.reason,
-          };
           for (const id of activeWriters)
             orchestrationService.recordParallelWriterDecision(
               id,
-              existingWriterDecision,
+              existingWriterDecision(parallelWriterDecision),
             );
         }
         // #485: the reserved session start is durably accepted (the existing
@@ -7779,7 +7886,56 @@ export async function executeExecutionTargetMessage(
       'The selected Station could not execute the Agent message',
     );
   }
+  // #5960: an agent Session starting a new conversation is a new writer in
+  // the Project folder, as its delegated child would be. A person's own new
+  // chat keeps the folder they chose. Any delegation context marks an agent
+  // start (a claimed one only ever adds isolation); only a context Station
+  // derived or attested may name the caller, whose own writing never counts.
+  const agentStartedNewConversation =
+    input.delegation !== undefined && !input.conversationId;
+  const verifiedCallerSessionId =
+    input.delegationProvenance === 'caller-derived' ||
+    input.delegationProvenance === 'runtime-attested'
+      ? input.delegation?.parentSessionId
+      : undefined;
+  let busyFolderWriters: string[] = [];
   const resolverDependencies = {
+    ...(agentStartedNewConversation
+      ? {
+          placeNewWriter: async (
+            workspace: Extract<ResolvedWorkspaceTarget, { kind: 'project' }>,
+            sessionId: string,
+            writer: {
+              provider: EngineId;
+              modelOptions: Record<string, unknown> | undefined;
+            },
+          ) => {
+            if (!startsAsWorkspaceWriter(writer.provider, writer.modelOptions))
+              return { workspace };
+            const placement = await decideParallelWriterPlacement(
+              orchestrationService,
+              workspace,
+              new Set([sessionId, verifiedCallerSessionId ?? '']),
+              reservedParallelWriterIsolation(),
+            );
+            busyFolderWriters = placement.activeWriters;
+            const decision = placement.decision;
+            if (!decision) return { workspace };
+            if (decision.policy !== 'isolate') return { workspace, decision };
+            await reserveParallelWriterIsolation(decision);
+            return {
+              workspace: {
+                ...workspace,
+                workspaceIsolation: {
+                  ...workspace.workspaceIsolation,
+                  mode: 'worktree' as const,
+                },
+              },
+              decision,
+            };
+          },
+        }
+      : {}),
     readInitialConversationContext: async (
       access: EnvironmentAccess,
       initial: {
@@ -8352,6 +8508,9 @@ export async function executeExecutionTargetMessage(
             ? { personChatStart: true as const }
             : {}),
           pendingStartClientTurnId: startContext?.pendingStartClientTurnId,
+          ...(startContext?.parallelWriterDecision
+            ? { parallelWriterDecision: startContext.parallelWriterDecision }
+            : {}),
           ...(startInput.expectedCredential
             ? { expectedCredential: startInput.expectedCredential }
             : {}),
@@ -8379,6 +8538,20 @@ export async function executeExecutionTargetMessage(
         },
       );
       await recordCreateRequestStartResult(startInput.threadId, started.status);
+      if (
+        started.status === 'accepted' &&
+        startContext?.parallelWriterDecision
+      ) {
+        orchestrationService.recordParallelWriterDecision(
+          started.session.threadId,
+          startContext.parallelWriterDecision,
+        );
+        for (const id of busyFolderWriters)
+          orchestrationService.recordParallelWriterDecision(
+            id,
+            existingWriterDecision(startContext.parallelWriterDecision),
+          );
+      }
       if (started.status === 'indeterminate') {
         if (!started.session)
           throw new SessionStartIndeterminateError(started, started.message);

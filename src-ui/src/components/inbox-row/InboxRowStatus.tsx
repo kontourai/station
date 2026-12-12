@@ -6,9 +6,9 @@ import {
 } from '../../views/home/work-status';
 import { ElapsedDuration } from '../ElapsedDuration';
 import {
-  CheckGlyph,
   CloseGlyph,
   EditGlyph,
+  glyph,
   HandGlyph,
   InboxGlyph,
   InfoGlyph,
@@ -32,6 +32,8 @@ import { WorkRunDuration } from './WorkRunDuration';
  * both say it. Exhaustive over the ladder's rungs; a new rung fails typecheck
  * here rather than rendering iconless.
  */
+const CanceledGlyph = /* @__PURE__ */ glyph('M4 4h8v8H4z');
+
 const RUNG_GLYPHS: Record<
   WorkStatusRung,
   (props: { className?: string }) => React.ReactElement
@@ -43,7 +45,7 @@ const RUNG_GLYPHS: Record<
   blocked: LockGlyph,
   interrupted: WarningGlyph,
   failed: CloseGlyph,
-  stopped: CloseGlyph,
+  stopped: CanceledGlyph,
   unanswerable: InfoGlyph,
   childWork: PeopleGlyph,
   // A clock, never the play triangle: this run is not visibly progressing.
@@ -51,7 +53,7 @@ const RUNG_GLYPHS: Record<
   scheduled: TimeGlyph,
   running: PlayGlyph,
   draft: EditGlyph,
-  done: CheckGlyph,
+  done: MoonGlyph,
   cutOff: WarningGlyph,
   idle: MoonGlyph,
   external: MonitorGlyph,

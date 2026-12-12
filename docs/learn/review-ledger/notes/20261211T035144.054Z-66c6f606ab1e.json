@@ -1,0 +1,21 @@
+{
+  "revision": "0a3252ca75d6039ad34aa6651c3000e81fc0afb6",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"The Agents route still exercises reduced motion through assertReducedMotion on the animated route transition. The Gallery changes update Agent controls and conversation fixture state while preserving the motion check.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the added Agents list inventory entry against the Station Assistant row. The provider link and overflow menu have a gap and separate 44px targets on phones. The Gallery audits the rendered row.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the Gallery capture and audit pipeline. Stretched links use the positioned box for hit geometry. A Chromium regression checks both a nearby control and a real overlap. The Agents scenarios use real controls and wait for the fixture transcript.","inputs":["docs/guides/testing.md","scripts/__tests__/gallery-ui-audit.browser.test.ts","tests/helpers/hit-target-audit.ts","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the responsive inventory change and Agent styles. The shared spacing and touch size tokens still determine layout in both themes. No theme selection or color roles changed.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"The responsive inventory adds browser evidence for the Agents list. Route admission, persistence, scheduling and event ownership are unaffected. The synthetic event stream stays within its Gallery document.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the new Agents list action inventory entry against PageRow. Its content link and aside are separate hit areas. The Station Assistant actions wrap and maintain the published touch floor.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/reference/shared.md","note":"Reviewed the Gallery diff against the shared contracts and example evidence. The Agent captures edit fixture data through existing controls. The shared scheduler, notification, and runtime types and examples are unaffected.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the cited Gallery definitions for usage-sharing choices, Do Not Track, additional endpoint, light theme, outbox and feedback. The Agent fixture edits leave those controlled scenes and their evidence limits intact.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]}
+  ]
+}
