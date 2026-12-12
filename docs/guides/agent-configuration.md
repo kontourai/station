@@ -29,6 +29,17 @@ For full field reference see [docs/reference/config.md](../reference/config.md).
 | `guardrails` | `maxTokens`, `temperature` |
 | `audience` | Who besides the operator may list, read and use the Agent; absent means operator only ([reference](../reference/config.md#audience)) |
 
+### Inspect shared Task models
+
+Open **Runs on**. If the Agent has a saved list, choose the model count
+on **Shared Task models** to inspect the exact IDs. Station keeps the
+list when you change approval settings. It locks the engine and model
+selection while the list is present. A copy starts without the list.
+
+Shared Task requests are unavailable. Saving a list gives no one permission to
+run a model. If another editor changes the list while you work, reload the
+Agent and review the new selection before saving again.
+
 ### MCP Tool Configuration
 
 In **Customize › Agents**, open an Agent and choose **Tools**. Use **Add tool

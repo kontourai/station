@@ -1,0 +1,7 @@
+{
+  "revision": "133123cd624ade115959005bdd9489bd1ad6d343",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Compared the history bridge and its runtime callers after the five implementation callbacks became private. The bridge still binds the same state updates and the Back and Forward guide remains accurate.","inputs":["src-ui/src/contexts/station-history.ts"]}
+  ]
+}

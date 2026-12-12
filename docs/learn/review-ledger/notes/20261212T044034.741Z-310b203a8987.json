@@ -1,0 +1,19 @@
+{
+  "revision": "72438c158c36b12a51e6d722bbae19858f068843",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the Back and Forward switch against the registry and desktop toolbar. Both live Chromium journeys passed on the integrated build. A focused Chromium test also verified that toolbar navigation skips native page anchors while still prompting before leaving a dirty Settings draft. The installed mobile shells were outside this evidence.","inputs":["docs/user/settings.md","src-ui/src/components/header/NavigationHistoryControls.tsx","src-ui/src/contexts/station-history.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the added Back and Forward preview row, its off default and lifecycle record. It preserves the Settings navigation and permissions described in the related guides. Opening a history-backed dialog can clear Forward.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the added Back and Forward preview row, its off default and lifecycle record. It preserves the Settings navigation and permissions described in the related guides. Opening a history-backed dialog can clear Forward.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked preview boot, the Developer shortcut, MainRegionSurface and the notification entry points. The shell waits out a guarded undo traversal before changing the visible route and passes the preview choice to the toolbar. The desktop toolbar owns the feature mount and shortcuts.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Checked preview boot, the Developer shortcut, MainRegionSurface and the notification entry points. The shell waits out a guarded undo traversal before changing the visible route and passes the preview choice to the toolbar. The desktop toolbar owns the feature mount and shortcuts.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked preview boot, the Developer shortcut, MainRegionSurface and the notification entry points. The shell waits out a guarded undo traversal before changing the visible route and passes the preview choice to the toolbar. The desktop toolbar owns the feature mount and shortcuts.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked preview boot, the Developer shortcut, MainRegionSurface and the notification entry points. The shell waits out a guarded undo traversal before changing the visible route and passes the preview choice to the toolbar. The desktop toolbar owns the feature mount and shortcuts.","inputs":["src-ui/src/App.tsx"]}
+  ]
+}
