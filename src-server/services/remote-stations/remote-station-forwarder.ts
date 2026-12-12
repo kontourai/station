@@ -75,7 +75,15 @@ export interface RemoteStationForwarder {
   resolve(
     environmentId: string,
     requestedProjectPath?: string,
+    options?: { peerOnly: boolean },
   ): Promise<RemoteStationTarget>;
+}
+
+export class RemoteStationPeerRequiredError extends Error {
+  constructor() {
+    super('The selected Station must be a saved peer.');
+    this.name = 'RemoteStationPeerRequiredError';
+  }
 }
 
 /**
@@ -464,6 +472,7 @@ export function createRemoteStationForwarder(
   const connectSsh = async (
     environmentId: string,
     requestedProjectPath: string | undefined,
+    peerOnly: boolean,
   ): Promise<RemoteStationTarget> => {
     const saved = deps.ssh
       .list()
@@ -471,6 +480,7 @@ export function createRemoteStationForwarder(
         (environment) => environment.profile.environmentId === environmentId,
       );
     if (!saved) throw new Error(SSH_ENVIRONMENT_NOT_FOUND_MESSAGE);
+    if (peerOnly) throw new RemoteStationPeerRequiredError();
     if (!saved.profile.verifiedProjectPath) {
       // Deliberately not the not-found message: a present but unverified
       // profile reports its own failure and never falls through to a peer.
@@ -541,9 +551,13 @@ export function createRemoteStationForwarder(
   };
 
   return {
-    async resolve(environmentId, requestedProjectPath) {
+    async resolve(environmentId, requestedProjectPath, options) {
       try {
-        return await connectSsh(environmentId, requestedProjectPath);
+        return await connectSsh(
+          environmentId,
+          requestedProjectPath,
+          options?.peerOnly === true,
+        );
       } catch (error) {
         // A peer is reached only when no SSH profile names the Environment
         // at all; every other SSH failure is reported as it is.
@@ -560,7 +574,10 @@ export function createRemoteStationForwarder(
         } catch {
           throw new Error('The selected peer environment is unavailable');
         }
-        if (!peer) throw error;
+        if (!peer) {
+          if (options?.peerOnly) throw new RemoteStationPeerRequiredError();
+          throw error;
+        }
         if (deps.readiness) {
           const readiness = await deps.readiness.probe(
             { environmentId, apiBase: peer.apiBase },
