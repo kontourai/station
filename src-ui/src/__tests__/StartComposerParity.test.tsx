@@ -2072,22 +2072,21 @@ describe('Home and the dock start the same way', () => {
     test('with the preview off, neither composer has the row', async () => {
       state.featurePreviews = [];
       const ui = renderBoth();
-      // Each composer keeps its ⋯ for visual skills, without the link row.
-      for (const form of [
-        formOf(screen.getByTestId('home')),
-        formOf(ui.dock()),
-      ]) {
-        fireEvent.click(
-          within(form).getByRole('button', { name: 'More start options' }),
-        );
-        await screen.findByText('Use a visual skill');
-        expect(
-          screen.queryByRole('menuitem', { name: 'Copy link to this draft' }),
-        ).toBeNull();
-        fireEvent.keyDown(document.activeElement ?? document.body, {
-          key: 'Escape',
-        });
-      }
+      // Home keeps its ⋯ for visual skills, without the link row.
+      const home = formOf(screen.getByTestId('home'));
+      fireEvent.click(
+        within(home).getByRole('button', { name: 'More start options' }),
+      );
+      await screen.findByText('Use a visual skill');
+      expect(
+        screen.queryByRole('menuitem', { name: 'Copy link to this draft' }),
+      ).toBeNull();
+      // With no visual skill installed, the dock has nothing for a ⋯.
+      expect(
+        within(formOf(ui.dock())).queryByRole('button', {
+          name: 'More start options',
+        }),
+      ).toBeNull();
       ui.cleanupListener();
     });
   });

@@ -419,6 +419,11 @@ export function NewChatModal({
   const [skillsOpen, setSkillsOpen] = useState(false);
   const [experience, setExperience] =
     useState<InstalledSkillExperienceV1 | null>(null);
+  // The visual-skill entry points appear once one is installed (or chosen),
+  // so a Station without visual skills keeps its plain composer.
+  const offersVisualSkills =
+    Boolean(experience) ||
+    (experienceInventory.data?.experiences.length ?? 0) > 0;
   const [experienceInputs, setExperienceInputs] = useState<
     Record<string, string>
   >({});
@@ -2159,32 +2164,38 @@ export function NewChatModal({
         />
       )}
       <div className="new-chat-modal__header">
-        {!showStart && !startWithDefault && !initialPrompt && (
-          <SkillExperiencePicker
-            query={experienceInventory}
-            selected={experience}
-            current={Boolean(currentExperience)}
-            inputs={experienceInputs}
-            onChange={setExperienceInputs}
-            onSelect={(entry) => {
-              if (
-                experience &&
-                sameSkillExperienceIdentity(experience.identity, entry.identity)
-              )
-                return;
-              setExperience(entry);
-              setExperienceInputs(
-                skillExperienceInputDefaults(entry.definition),
-              );
-            }}
-            onRemove={() => setExperience(null)}
-            onBrowse={() => {
-              preservedAgentSlug.current = flatList[selectedAgentIndex]?.slug;
-              preserveSetupContext.current = true;
-              setupReturn.begin('/apps/discover');
-            }}
-          />
-        )}
+        {offersVisualSkills &&
+          !showStart &&
+          !startWithDefault &&
+          !initialPrompt && (
+            <SkillExperiencePicker
+              query={experienceInventory}
+              selected={experience}
+              current={Boolean(currentExperience)}
+              inputs={experienceInputs}
+              onChange={setExperienceInputs}
+              onSelect={(entry) => {
+                if (
+                  experience &&
+                  sameSkillExperienceIdentity(
+                    experience.identity,
+                    entry.identity,
+                  )
+                )
+                  return;
+                setExperience(entry);
+                setExperienceInputs(
+                  skillExperienceInputDefaults(entry.definition),
+                );
+              }}
+              onRemove={() => setExperience(null)}
+              onBrowse={() => {
+                preservedAgentSlug.current = flatList[selectedAgentIndex]?.slug;
+                preserveSetupContext.current = true;
+                setupReturn.begin('/apps/discover');
+              }}
+            />
+          )}
 
         {/* Context picker (the list; the composer has its project chip) */}
         {!showStart && (
@@ -2646,12 +2657,16 @@ export function NewChatModal({
                     },
                   ]
                 : []),
-              {
-                key: 'skills',
-                label: 'Use a visual skill',
-                checked: skillsOpen || Boolean(experience),
-                onSelect: () => setSkillsOpen((open) => !open),
-              },
+              ...(offersVisualSkills || skillsOpen
+                ? [
+                    {
+                      key: 'skills',
+                      label: 'Use a visual skill',
+                      checked: skillsOpen || Boolean(experience),
+                      onSelect: () => setSkillsOpen((open) => !open),
+                    },
+                  ]
+                : []),
               ...promptLinkActions,
             ]}
             skill={

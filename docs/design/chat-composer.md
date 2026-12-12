@@ -189,8 +189,8 @@ These frozen comparisons record #3490's redesign at the revisions in the media
 manifest. Later Project identity marks, server run-location updates, Agent
 grouping and Agent & model overrides are not pictured; the images are not captures or visual qualification of the current
 composer.
-The **⋯** they show held only **Use a visual skill**, which the current
-composer still offers; **Copy link to this draft** appears there only while
+The **⋯** they show held only **Use a visual skill**. Home still offers it;
+New Chat offers it once a visual skill is installed. **Copy link to this draft** appears there only while
 `prompt-links` is on.
 
 The Project comparison captures also precede the shared Project Room and
@@ -349,7 +349,8 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
 
 The Project page opens on Overview and keeps its shared Project Room separate
 from direct Agent conversations. The shared Agent & model control sits
-inside the composer beside Start, with the overflow for visual skills. The Agent list retains each Agent's repair action: a row that cannot start is
+inside the composer beside Start, with the overflow for visual skills once
+one is installed. The Agent list retains each Agent's repair action: a row that cannot start is
 dimmed and disabled with its one fixing button, and shows a state badge only
 when it has no fix of its own; a ready row shows none. Custom Agents keep a
 short purpose. The engine that runs an Agent

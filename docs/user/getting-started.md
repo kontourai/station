@@ -640,7 +640,8 @@ show what **Start** will use:
   without a project** to **Home folder** (a sandboxed Codex chat still gets
   a private folder). The setting applies to new chats; a chat that already
   ran keeps its folder.
-- **⋯** holds **Use a visual skill**, and **Copy link to this draft** while
+- **⋯** holds **Use a visual skill** (in New Chat, once a visual skill is
+  installed), and **Copy link to this draft** while
   [**Prompt links**](settings.md#feature-previews) is on.
 
 With [**Start on several models**](settings.md#feature-previews) enabled, open
