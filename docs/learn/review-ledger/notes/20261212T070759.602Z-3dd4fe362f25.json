@@ -1,0 +1,7 @@
+{
+  "revision": "141977d23047e7a2ce5006f57567641c9c988650",
+
+  "notes": [
+    {"path":"docs/user/native-recovery.md","note":"Checked that the public recovery page links to the repository copy of the desktop tray guide, which is outside the public Pages set. Public documentation hygiene passes.","inputs":["docs/user/native-recovery.md"]}
+  ]
+}

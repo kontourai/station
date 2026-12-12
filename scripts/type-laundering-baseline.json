@@ -705,12 +705,6 @@
       "reason": "legacy-cast"
     },
     {
-      "file": "src-server/openapi/spec.ts",
-      "rule": "as-unknown",
-      "fingerprint": "faaec94f2c3d0e09d0c96a775e1609d3e1e3338eebc531a84b78a8a312ad8b0d",
-      "reason": "legacy-cast"
-    },
-    {
       "file": "src-server/providers/adapters/acp-adapter.ts",
       "rule": "as-unknown",
       "fingerprint": "833c6262a759a0cdfcb39027e080719d4110c1f22575b09c0a8277d5acd14dbf",

@@ -8226,6 +8226,37 @@ function shareAnswerPairingScreens(): Screen[] {
 }
 
 const SCREENS: Screen[] = [
+  ...[DESKTOP, MOBILE].flatMap((viewport) =>
+    (['dark', 'light'] as const).map(
+      (theme): Screen => ({
+        name: `station-overview-${theme}-${viewport === MOBILE ? 'mobile' : 'desktop'}`,
+        title: 'Station overview',
+        path: '/station',
+        viewport,
+        captureTheme: theme,
+        afterGoto: async (page) => {
+          const controls = page.getByRole('group', { name: 'Server controls' });
+          await expect(
+            controls.getByRole('button', { name: 'Connect a device' }),
+          ).toBeVisible();
+          await expect(
+            controls.getByRole('button', { name: 'Server updates' }),
+          ).toBeVisible();
+        },
+        afterAudit: async (page) => {
+          await page
+            .getByRole('button', { name: 'Server updates', exact: true })
+            .click();
+          const panel = page.getByRole('dialog', { name: 'Updates' });
+          await expect(
+            panel.getByRole('button', { name: 'Check for server updates' }),
+          ).toBeVisible();
+          await panel.getByRole('button', { name: 'Close Updates' }).click();
+          await expect(panel).toBeHidden();
+        },
+      }),
+    ),
+  ),
   ...pairingReviewScreens(),
   ...pairingRequesterScreens(),
   ...pairingManagerScreens(),
