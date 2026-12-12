@@ -4136,7 +4136,7 @@ function projectOverviewScreens(): Screen[] {
             }
             const overview = page.locator('.project-overview');
             for (const label of [
-              'Waiting on you',
+              'Needs you',
               'Ready for review',
               'Working',
               'Landing',
@@ -4798,7 +4798,7 @@ function roomConversationScreens(): Screen[] {
                 conversation.getByText('Couldn’t finish'),
               ).toBeVisible();
               await expect(
-                conversation.getByText('Stopped', { exact: true }),
+                conversation.getByText('Canceled', { exact: true }),
               ).toBeVisible();
             }
             if (scene === 'keyboard') {
@@ -5409,7 +5409,7 @@ function roomCoordinatorScreens(): Screen[] {
             name: 'Suggested Tasks, 3',
           });
           await expect(card).toBeVisible();
-          await expect(card.getByText('Done')).toBeVisible();
+          await expect(card.getByText('Idle')).toBeVisible();
           await expect(
             card.getByRole('button', {
               name: 'Start Document the redirect flag',
@@ -5663,9 +5663,7 @@ function channelNavigationScreens(): Screen[] {
                 const project = sidebar.getByRole('button', {
                   name: /^Onboarding revamp views/,
                 });
-                await expect(project).toHaveAccessibleName(
-                  /Needs attention: 1/,
-                );
+                await expect(project).toHaveAccessibleName(/Needs you: 1/);
                 await project.click();
                 const views = page.getByRole('dialog', {
                   name: 'Onboarding revamp views',
@@ -5682,15 +5680,13 @@ function channelNavigationScreens(): Screen[] {
                 const project = sidebar.getByRole('button', {
                   name: /^Onboarding revamp/,
                 });
-                await expect(project).toHaveAccessibleName(
-                  /Needs attention: 1/,
-                );
+                await expect(project).toHaveAccessibleName(/Needs you: 1/);
                 await expect(
-                  project.locator('[title="Needs attention: 1"]'),
+                  project.locator('[title="Needs you: 1"]'),
                 ).toBeVisible();
                 await expect(
                   sidebar.getByRole('button', { name: /^Kontour site/ }),
-                ).not.toHaveAccessibleName(/Needs attention/);
+                ).not.toHaveAccessibleName(/Needs you/);
               }
               await page.mouse.move(0, 0);
               return;
@@ -9672,7 +9668,7 @@ const SCREENS: Screen[] = [
               page
                 .getByTestId('inbox-row')
                 .getByRole('button', {
-                  name: /^Toolbar layout.*Waiting on you.*No project.*unsent draft$/,
+                  name: /^Toolbar layout.*Needs you.*No project.*unsent draft$/,
                 })
                 .first(),
             ).toBeAttached();

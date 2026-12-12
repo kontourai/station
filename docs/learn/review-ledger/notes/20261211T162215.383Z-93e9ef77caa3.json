@@ -1,0 +1,7 @@
+{
+  "revision": "5406d23b6bb6add0ef51077d0afccfea6459191c",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the Chats headings against the inbox group model and phone captures. Needs you, Working, and Idle label the existing groups. Saved filtering values, grouping rules, and resolution actions keep their existing behavior.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx","src-ui/src/components/chat-dock/mobile-activity-groups.ts","src-ui/src/components/chat-dock/useInboxPanelController.ts","src-ui/src/components/chat/__tests__/BackgroundTaskNoticeCard.test.tsx","src-ui/src/components/chat/message-bubble/visibleContent.ts","src-ui/src/components/chat/tool-call-labels.ts","src-ui/src/components/status/chatStatus.ts","src-ui/src/views/home/__tests__/HomeSurface.test.tsx","src-ui/src/views/home/work-status.ts"]}
+  ]
+}

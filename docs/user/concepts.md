@@ -213,7 +213,7 @@ someone marked it blocked or for review),
 conflicts, checks not passing, a draft, a pending review, or an unknown
 state),
 **Ready to merge** (every open pull request clean at its provider) and
-**Idle**. Backlog, Done and Canceled are shelves below. A fact Station could
+**Idle**. Backlog, Done and Canceled are Task shelves below. Run badges on those cards use the Chats vocabulary, including **Working** and **Needs you**. A fact Station could
 not read claims nothing: a run it cannot see reads *Run status unavailable*
 and keeps the Task out of Ready to merge, and so does a pull request it could
 not read. A Task someone marked blocked stays in Needs you whatever its pull
