@@ -62,7 +62,9 @@ describe('streamPrimaryAgentChat memory brief settlement', () => {
   }) => {
     const home = makeTempDir('station-chat-memory-');
     vi.stubEnv('STATION_HOME', home);
-    onTestFinished(() => vi.unstubAllEnvs());
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
     const text = 'Use the owner-specific checklist.';
     const { authority, review, manager } = await seedConfirmedMemory(home, [
       claim({
