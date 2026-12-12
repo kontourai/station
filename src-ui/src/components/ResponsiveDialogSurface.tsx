@@ -606,21 +606,21 @@ function ResponsiveDialogFrame({
     }
   };
 
-  const panelProps = {
-    ref: panelRef,
-    // A stable custom-appearance hook (APPEARANCE_HOOKS).
-    'data-surface': 'dialog',
-    className: `${panelClassName} responsive-surface-panel`.trim(),
-    style: panelStyle,
-    'aria-modal': preservedTextarea ? undefined : true,
-    'aria-label': ariaLabel,
-    'aria-labelledby': ariaLabelledBy,
-    'aria-describedby': ariaDescribedBy,
-    tabIndex: -1,
-    onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
-      if (!onPanelKeyDown?.(event)) containFocus(event);
-    },
-  };
+  const panelProps = open
+    ? {
+        'data-surface': 'dialog',
+        'aria-modal': preservedTextarea ? undefined : true,
+        'aria-label': ariaLabel,
+        'aria-labelledby': ariaLabelledBy,
+        'aria-describedby': ariaDescribedBy,
+        tabIndex: -1,
+        onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
+          if (!onPanelKeyDown?.(event)) containFocus(event);
+        },
+        ...panelAttributes,
+        role,
+      }
+    : { inert: true };
 
   // #1638/#1662: rendered at `document.body`, never where the consumer sits.
   //
@@ -740,25 +740,14 @@ function ResponsiveDialogFrame({
         {/* A closed surface stays mounted to keep its state, but it is not
             a dialog: no role, no modal claim, and nothing in it reachable
             (#4403 — the closed Coding tool sheet still read as one). */}
-        {!open ? (
-          <div
-            ref={attachPanel}
-            className={panelProps.className}
-            style={panelStyle}
-            inert
-          >
-            {children}
-          </div>
-        ) : (
-          <div
-            {...panelProps}
-            {...panelAttributes}
-            ref={attachPanel}
-            role={role}
-          >
-            {children}
-          </div>
-        )}
+        <div
+          {...panelProps}
+          ref={attachPanel}
+          className={`${panelClassName} responsive-surface-panel`.trim()}
+          style={panelStyle}
+        >
+          {children}
+        </div>
         {sheetHandle.showHandle && (
           <div {...sheetHandle.handleProps}>
             <span className="responsive-sheet-handle__grip" />
