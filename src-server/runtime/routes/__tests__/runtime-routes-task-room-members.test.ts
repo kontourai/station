@@ -1563,6 +1563,12 @@ test('two paired contributors publish and refine an approved agent answer throug
     },
   });
   expect(await read(bob, review, options(bob, comment))).toEqual(opened);
+  // Even an admitted response must not escape after a preview cycle.
+  const held = await f.request(bob, review, options(bob));
+  expect(held.status).toBe(200);
+  await f.featurePreviews.setEnabled('task-review', false);
+  await f.featurePreviews.setEnabled('task-review', true);
+  await expect(held.text()).rejects.toThrow(/authorization ended/);
   const thread = reviewPath(first, opened.thread.threadId);
   const reply = {
     kind: 'reply',
@@ -1641,6 +1647,8 @@ test('two paired contributors publish and refine an approved agent answer throug
   expect(sent[1]).toContain('Friday at 10.');
   expect(sent[1]).toContain('Add am or pm.');
   expect(sent[1]).not.toContain(input.prompt);
+  const delayed = await f.request(bob, review, options(bob));
+  expect(delayed.status).toBe(200);
   await f.membership.service.changeMember(
     f.scope,
     bob.principal.id,
@@ -1648,6 +1656,7 @@ test('two paired contributors publish and refine an approved agent answer throug
     { role: 'viewer', status: 'active' },
     authority,
   );
+  await expect(delayed.text()).rejects.toThrow(/authorization ended/);
   expect((await f.request(bob, review, options(bob))).status).toBe(404);
   expect((await f.request(bob, thread, options(bob, reply))).status).toBe(404);
   expect((await f.request(bob, result(revised))).status).toBe(404);

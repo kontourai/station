@@ -8,6 +8,7 @@ import {
 } from '@kontourai/station-contracts/task-room-work';
 import { type Context, Hono } from 'hono';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
+import { guardProjectResponse } from '../../services/projects/project-response-guard.js';
 import type { TaskReviewModule } from '../../services/projects/task-review-module.js';
 import type { createSharedTaskHost } from '../../services/projects/task-room-shared-host.js';
 
@@ -54,6 +55,7 @@ export function sharedTaskHttp(
     c: Context,
     run: (reader: Reader) => Promise<unknown> | unknown,
     result = false,
+    previewCurrent: () => boolean = () => true,
   ) {
     c.header('Cache-Control', 'no-store');
     const unavailable = () =>
@@ -93,7 +95,10 @@ export function sharedTaskHttp(
       if (!reader) return unavailable();
       const data = await run(reader);
       if (data === undefined || !reader.current()) return unavailable();
-      return c.json({ success: true, data });
+      return await guardProjectResponse(
+        c.json({ success: true, data }),
+        async () => previewCurrent() && reader.current(),
+      );
     } catch {
       // A failed delivery cannot attest that no request was accepted.
       return unavailable();
@@ -131,7 +136,7 @@ export function sharedTaskHttp(
       true,
     ),
   );
-  function comments(c: Context) {
+  async function comments(c: Context) {
     c.header('Cache-Control', 'no-store');
     if (!review.enabled())
       return c.json(
@@ -147,6 +152,8 @@ export function sharedTaskHttp(
         404,
       );
     const generation = review.generation();
+    const previewCurrent = () =>
+      review.generation() === generation && review.enabled();
     return handle(
       c,
       async (reader) => {
@@ -157,10 +164,7 @@ export function sharedTaskHttp(
           return;
         const reference = selectedAnswer(c, reader);
         if (!reference) return;
-        const current = () =>
-          review.generation() === generation &&
-          review.enabled() &&
-          reader.current();
+        const current = () => previewCurrent() && reader.current();
         const access = {
           reference,
           actorId: reader.actorId,
@@ -191,6 +195,7 @@ export function sharedTaskHttp(
         return current() ? { reference, thread } : undefined;
       },
       true,
+      previewCurrent,
     );
   }
   app.get('/:taskId/room/agent-results/:sessionId/:turnId/review', comments);
