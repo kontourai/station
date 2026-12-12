@@ -1,0 +1,7 @@
+{
+  "revision": "05f4db5cc3eb0ffe97b85141e55f26b6d3d3b5ac",
+
+  "notes": [
+    {"path":"docs/guides/theming.md","note":"Checked the centered and sheet dialog branches and review form CSS. Both branches use Station overlay fill, line, radius and elevation, and the feature CSS owns width and field layout. Reviewed the dialog and action inventory edits.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt","docs/ui/responsive-surfaces.json","src-ui/src/components/Dialog.tsx","src-ui/src/index.css"]}
+  ]
+}

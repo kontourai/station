@@ -1,0 +1,7 @@
+{
+  "revision": "05f4db5cc3eb0ffe97b85141e55f26b6d3d3b5ac",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Traced the file prompt, pane-host prompt and Review layout through Dialog and ResponsiveDialogSurface. The guide now records their centered or docked phone placement and the inventory points to the mounted callers. Chromium fixtures checked centered versus docked geometry, the touch target floor and Escape focus return.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt","docs/ui/responsive-surfaces.json","src-ui/src/components/Dialog.tsx","src-ui/src/index.css"]}
+  ]
+}
