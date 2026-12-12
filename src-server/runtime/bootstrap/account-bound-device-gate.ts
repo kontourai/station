@@ -556,6 +556,10 @@ export function installAccountBoundDeviceGate(
         /^\/api\/projects\/[^/]+\/shared-work(?:\/[^/]+\/(?:history|document|publication))?$/.test(
           path,
         ) ||
+        ((method === 'GET' || method === 'POST') &&
+          /^\/api\/projects\/[^/]+\/shared-work\/[^/]+\/presence$/.test(
+            path,
+          )) ||
         isAccountBoundGuestAdminLeaf(path, method) ||
         isAccountBoundRoomLeaf(path, method) ||
         isAccountBoundLayoutLeaf(path, method) ||

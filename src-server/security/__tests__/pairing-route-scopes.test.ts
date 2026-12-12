@@ -1147,6 +1147,16 @@ describe('pairing-route-scopes: leaf-level coverage (station#1131)', () => {
 
 describe('pairing-route-scopes: table-driven lookups', () => {
   test.each([
+    [
+      'GET',
+      '/api/projects/demo/shared-work/task/presence',
+      'orchestration:read',
+    ],
+    [
+      'POST',
+      '/api/projects/demo/shared-work/task/presence',
+      'orchestration:operate',
+    ],
     ['GET', '/api/projects', 'orchestration:read'],
     ['GET', '/api/skills/experiences', 'orchestration:read'],
     ['GET', '/api/tasks/task-1/user-input-references', 'orchestration:read'],
