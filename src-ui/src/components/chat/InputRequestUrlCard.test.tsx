@@ -55,7 +55,7 @@ describe('InputRequestUrlCard', () => {
     expect(onRespond).toHaveBeenCalledWith('cancel');
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(
-        'Cancelled remote’s request',
+        'Canceled remote’s request',
       ),
     );
   });

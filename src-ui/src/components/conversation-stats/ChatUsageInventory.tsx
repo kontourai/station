@@ -9,7 +9,7 @@ import { ErrorState, Skeleton } from '../state';
 const outcomes = [
   ['succeeded', 'Succeeded'],
   ['failed', 'Failed'],
-  ['cancelled', 'Cancelled'],
+  ['cancelled', 'Canceled'],
   ['unresolved', 'No result'],
 ] as const;
 

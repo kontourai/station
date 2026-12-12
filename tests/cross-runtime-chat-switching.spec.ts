@@ -1086,9 +1086,9 @@ async function openConversationHistoryFromInbox(
     .click();
 }
 
-async function expandOpenShelf(chatList: ReturnType<Page['getByRole']>) {
+async function expandIdleShelf(chatList: ReturnType<Page['getByRole']>) {
   const toggle = chatList.getByRole('button', {
-    name: /^Open(?: · \d+)?$/,
+    name: /^Idle(?: · \d+)?$/,
   });
   await expect(toggle).toBeVisible();
   if ((await toggle.getAttribute('aria-expanded')) === 'false')
@@ -1449,7 +1449,7 @@ test.describe('P1-G5 cross-runtime chat switching proof', () => {
     await page.goto('/projects/alpha?dock=open&chat=conv-managed-alpha');
 
     const chatList = page.getByRole('complementary', { name: 'Chats' });
-    await expandOpenShelf(chatList);
+    await expandIdleShelf(chatList);
     await expect(
       chatList
         .getByRole('button', { name: /^Station Chat/ })
@@ -1606,7 +1606,7 @@ test.describe('P1-G5 cross-runtime chat switching proof', () => {
       project: 'Alpha Project',
     });
     const chatList = page.getByRole('complementary', { name: 'Chats' });
-    await expandOpenShelf(chatList);
+    await expandIdleShelf(chatList);
     const textarea = page.locator('textarea[placeholder*="Type a message"]');
     const send = page.getByRole('button', { name: 'Send', exact: true });
     const observations: UiObservation[] = [];
@@ -1638,7 +1638,7 @@ test.describe('P1-G5 cross-runtime chat switching proof', () => {
       runtimeName: 'Claude Code',
       project: 'Alpha Project',
     });
-    await expandOpenShelf(page.getByRole('complementary', { name: 'Chats' }));
+    await expandIdleShelf(page.getByRole('complementary', { name: 'Chats' }));
     await selectProductPath(page, path);
     const assistantRowsBefore = await assistantRows(page).count();
     const commandBinding = await submitExactTurn({
@@ -1665,7 +1665,7 @@ test.describe('P1-G5 cross-runtime chat switching proof', () => {
     await seedCrossRuntimeRoutes(page);
 
     await page.goto('/projects/alpha?dock=open&chat=conv-managed-alpha');
-    await expandOpenShelf(page.getByRole('complementary', { name: 'Chats' }));
+    await expandIdleShelf(page.getByRole('complementary', { name: 'Chats' }));
     await expect(
       page
         .getByRole('complementary', { name: 'Chats' })
@@ -1697,7 +1697,7 @@ test.describe('chat-dock project selection (kontourai/station#793)', () => {
     await seedCrossRuntimeRoutes(page, executionRequests);
     await page.goto('/projects/alpha?dock=open&chat=conv-managed-alpha');
     const chatList = page.getByRole('complementary', { name: 'Chats' });
-    await expandOpenShelf(chatList);
+    await expandIdleShelf(chatList);
     await expect(
       chatList
         .getByRole('button', { name: /^Station Chat/ })

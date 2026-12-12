@@ -141,7 +141,7 @@ describe('#2309 inbox running state from the conversation record', () => {
     const active = screen.getByRole('region', { name: 'Working' });
     // The status line reads "Running", the lane's own word.
     expect(
-      within(active).getByText('Running', { selector: '.inbox-row__word' }),
+      within(active).getByText('Working', { selector: '.inbox-row__word' }),
     ).not.toBeNull();
   });
 
@@ -149,7 +149,7 @@ describe('#2309 inbox running state from the conversation record', () => {
     renderInbox(rows(OPEN), chat({}));
     const active = screen.getByRole('region', { name: 'Working' });
     expect(
-      within(active).getByText('Running', { selector: '.inbox-row__word' }),
+      within(active).getByText('Working', { selector: '.inbox-row__word' }),
     ).not.toBeNull();
   });
 

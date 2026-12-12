@@ -123,7 +123,7 @@ describe('partitionSessionLanes (station#3027)', () => {
 
     expect(lanes.map((lane) => lane.heading)).toEqual([
       'Needs you · 2',
-      'Running · 1',
+      'Working · 1',
     ]);
   });
 

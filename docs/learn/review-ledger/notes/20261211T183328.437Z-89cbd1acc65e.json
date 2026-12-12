@@ -1,0 +1,53 @@
+{
+  "revision": "4169a23d9c30853b3d8bfe1bc37c80d2dcc7de57",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the cited browser or screenshot scenario and the assertion changes. The journeys still use the same controls and fixtures, with selectors that match the current rendered status or Header text. Canceled uses a square and Failed retains its cross. Row identity, status classification, timing and actions are unchanged. The Project Overview heading is Needs you. Placement and the saved preview and notification choices are unchanged.","inputs":["docs/architecture/module-map.md","docs/architecture/modules/work-and-projects.md","src-ui/src/components/inbox-row/InboxRowStatus.tsx","tests/inline-browser-activity.spec.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the cited browser or screenshot scenario and the assertion changes. The journeys still use the same controls and fixtures, with selectors that match the current rendered status or Header text.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/components/notifications/NotificationHistory.tsx","tests/orchestration-chat-flow.spec.ts"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"The transcript fallback uses Needs you for an owed approval or question. Request details and how a person answers are unchanged.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The transcript fallback uses Needs you for an owed approval or question. Request details and how a person answers are unchanged. Canceled uses a square and Failed retains its cross. Row identity, status classification, timing and actions are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/ChatMessageList.tsx","src-ui/src/components/chat/tool-call-labels.ts","src-ui/src/components/inbox-row/InboxRowStatus.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Checked the cited browser or screenshot scenario and the assertion changes. The journeys still use the same controls and fixtures, with selectors that match the current rendered status or Header text.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/design/placement.md","note":"The transcript fallback uses Needs you for an owed approval or question. Request details and how a person answers are unchanged.","inputs":["docs/design/placement.md","src-ui/src/components/chat/BackgroundTaskNoticeCard.tsx","src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"The Project Overview heading is Needs you. Placement and the saved preview and notification choices are unchanged.","inputs":["docs/design/shell-ownership-and-boards.md"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the cited source change. It adjusts displayed wording and preserves the documented behavior.","inputs":["docs/guides/agent-configuration.md","src-ui/src/components/acp-connections/ACPConnectionSetupStages.tsx","src-ui/src/components/chat/InputRequestCard.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The Project Overview heading is Needs you. Placement and the saved preview and notification choices are unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the cited browser or screenshot scenario and the assertion changes. The journeys still use the same controls and fixtures, with selectors that match the current rendered status or Header text.","inputs":["docs/guides/browser-workspace.md","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx","tests/inline-browser-activity.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the cited browser or screenshot scenario and the assertion changes. The journeys still use the same controls and fixtures, with selectors that match the current rendered status or Header text.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The Project Overview heading is Needs you. Placement and the saved preview and notification choices are unchanged.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the cited browser or screenshot scenario and the assertion changes. The journeys still use the same controls and fixtures, with selectors that match the current rendered status or Header text. Canceled uses a square and Failed retains its cross. Row identity, status classification, timing and actions are unchanged.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/inbox-row/InboxRowStatus.tsx","tests/chat-dock-inbox-open.spec.ts","tests/toolbar-reachability.spec.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Canceled uses a square and Failed retains its cross. Row identity, status classification, timing and actions are unchanged.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/components/inbox-row/InboxRowStatus.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the cited browser or screenshot scenario and the assertion changes. The journeys still use the same controls and fixtures, with selectors that match the current rendered status or Header text.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"The retired work-status check now covers chat and child-work owners and Task cards. The baseline only shrank.","inputs":["docs/guides/ui-copy.md","scripts/ui-copy-style.mjs"]},
+
+    {"path":"docs/reference/contracts.md","note":"Canceled uses a square and Failed retains its cross. Row identity, status classification, timing and actions are unchanged.","inputs":["docs/reference/contracts.md","src-ui/src/components/inbox-row/InboxRowStatus.tsx"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the cited browser or screenshot scenario and the assertion changes. The journeys still use the same controls and fixtures, with selectors that match the current rendered status or Header text.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated shipped documentation from the reviewed source copy. No MCP tool or schema changed.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the cited browser or screenshot scenario and the assertion changes. The journeys still use the same controls and fixtures, with selectors that match the current rendered status or Header text.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Checked the cited browser or screenshot scenario and the assertion changes. The journeys still use the same controls and fixtures, with selectors that match the current rendered status or Header text.","inputs":["docs/testing/browser-smoke.md","tests/orchestration-chat-flow.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Canceled uses a square and Failed retains its cross. Row identity, status classification, timing and actions are unchanged. The plan strip and its accessible name share the halt word. Open steps display Failed, Canceled, or Needs you from the recorded outcome.","inputs":["docs/user/getting-started.md","src-ui/src/components/TaskPlanProgress.tsx","src-ui/src/components/inbox-row/InboxRowStatus.tsx","src-ui/src/utils/taskPlanProgress.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The Project Overview heading is Needs you. Placement and the saved preview and notification choices are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The retired work-status check now covers chat and child-work owners and Task cards. The baseline only shrank.","inputs":["src-ui/AGENTS.md","scripts/ui-copy-style.mjs"]}
+  ]
+}
