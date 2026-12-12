@@ -14,6 +14,7 @@ import {
   fetchSharedTaskRoomResult,
   fetchSharedTaskRoomResults,
   type SharedWorkRequestOptions,
+  StationHttpError,
   submitSharedTaskRoomAgentRequest,
   withdrawSharedTaskRoomRequest,
 } from '@kontourai/station-sdk/client';
@@ -22,7 +23,13 @@ import { Select } from '@kontourai/ui/react';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import { LazyBoundary } from '../../components/LazyBoundary';
+import {
+  type RenderedSourceMode,
+  RenderedSourceToggle,
+} from '../../components/RenderedSourceToggle';
 import { StatusChip } from '../../components/StatusChip';
+import { SkeletonBlock } from '../../components/state';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import {
   GuestAccountRequired,
@@ -34,11 +41,13 @@ type Entry = {
   apiBase: string;
   principalId: string;
   shared: ProjectSharedTaskSummary;
+  recheckRoom(): void;
 };
 type Available = Extract<SharedWorkCapability, { kind: 'available' }>;
 type Read = <T>(
   signal: AbortSignal | undefined,
   run: (options: SharedWorkRequestOptions) => Promise<T>,
+  checksGrant?: boolean,
 ) => Promise<T>;
 const localQuery = { retry: false, gcTime: 0 };
 const refreshMs = 5000;
@@ -88,6 +97,7 @@ function GuestAgentEntry({
 }) {
   const { apiBase, principalId, shared } = entry;
   const [asking, setAsking] = useState(false);
+  const opened = useRef(false);
   const [lost, setLost] = useState(false);
   const active = useRef<AbortController | null>(null);
   const allowed = enabled && !lost;
@@ -104,7 +114,7 @@ function GuestAgentEntry({
     };
   }, [allowed]);
 
-  const read: Read = async (signal, run) => {
+  const read: Read = async (signal, run, checksGrant) => {
     const current = active.current;
     if (!current) throw new GuestAccountRequired();
     const bound = signal
@@ -131,14 +141,26 @@ function GuestAgentEntry({
       await verify();
       return result;
     } catch (error) {
-      if (isCurrent() && error instanceof GuestAccountRequired) setLost(true);
+      // Losing execute permission doesn't imply loss of discussion access.
+      // Clear the agent panel first, then refresh the independent room grant.
+      if (
+        isCurrent() &&
+        (error instanceof GuestAccountRequired ||
+          (checksGrant &&
+            error instanceof StationHttpError &&
+            [401, 403, 404].includes(error.status)))
+      ) {
+        current.abort();
+        setLost(true);
+        entry.recheckRoom();
+      }
       throw error;
     }
   };
 
   const capability = useQuery({
     ...localQuery,
-    queryKey: ['guest-task-agent', id],
+    queryKey: ['guest-task-agent', id, lost],
     enabled: allowed,
     queryFn: ({ signal }) =>
       read(signal, (options) =>
@@ -173,11 +195,30 @@ function GuestAgentEntry({
             type="button"
             className="segmented__option"
             aria-pressed={asking}
-            onClick={() => setAsking(true)}
+            disabled={capability.isFetching && !asking}
+            onClick={async () => {
+              if (asking) return;
+              if (opened.current) {
+                const next = await capability.refetch();
+                if (!next.isSuccess || next.data.kind !== 'available') return;
+              }
+              opened.current = true;
+              setAsking(true);
+            }}
           >
             Ask agent
           </button>
         </fieldset>
+      )}
+      {lost && (
+        <div className="guest-agent__row">
+          <p role="status">Agent requests are unavailable.</p>
+          {enabled && (
+            <Button variant="ghost" onClick={() => setLost(false)}>
+              Check agent access
+            </Button>
+          )}
+        </div>
       )}
       <div hidden={!!offer && asking}>{children}</div>
       {offer && (
@@ -262,8 +303,10 @@ function AgentPanel({
     queryKey: ['guest-agent-answers', id],
     enabled: open,
     queryFn: ({ signal }) =>
-      read(signal, (options) =>
-        fetchSharedTaskRoomResults(apiBase, task, options),
+      read(
+        signal,
+        (options) => fetchSharedTaskRoomResults(apiBase, task, options),
+        true,
       ),
     refetchInterval: refreshMs,
   });
@@ -307,8 +350,11 @@ function AgentPanel({
     ],
     enabled: open && !!pending && !terminal(pending.status),
     queryFn: ({ signal }) =>
-      read(signal, (options) =>
-        fetchSharedTaskRoomRequests(apiBase, task, pending!.intent, options),
+      read(
+        signal,
+        (options) =>
+          fetchSharedTaskRoomRequests(apiBase, task, pending!.intent, options),
+        true,
       ),
     refetchInterval: (query) =>
       terminal(query.state.data?.[0]?.state) ? false : refreshMs,
@@ -456,9 +502,7 @@ function AgentPanel({
         {selected &&
           (answer.isSuccess ? (
             <>
-              <section aria-label="Published answer">
-                <pre>{answer.data}</pre>
-              </section>
+              <PublishedAnswer key={selection} text={answer.data} />
               <Button
                 variant="ghost"
                 tone="link"
@@ -550,6 +594,44 @@ function AgentPanel({
         {notice && <p role="status">{notice}</p>}
       </section>
       <DiscardModal />
+    </>
+  );
+}
+
+const loadAnswer = () =>
+  import('../../workspace-panes/InertRenderedMarkdown').then(
+    ({ InertRenderedMarkdown }) => ({ default: InertRenderedMarkdown }),
+  );
+
+function PublishedAnswer({ text }: { text: string }) {
+  const [mode, setMode] = useState<RenderedSourceMode>('rendered');
+  return (
+    <>
+      <RenderedSourceToggle
+        className="guest-agent__mode"
+        mode={mode}
+        onChange={setMode}
+        labels={{
+          group: 'Answer format',
+          rendered: 'Readable',
+          source: 'Plain text',
+        }}
+      />
+      <section
+        className="guest-agent__answer"
+        aria-label="Published answer"
+        aria-live="polite"
+      >
+        {mode === 'source' ? (
+          <pre>{text}</pre>
+        ) : (
+          <LazyBoundary
+            load={loadAnswer}
+            componentProps={{ content: text }}
+            pending={<SkeletonBlock label="Rendering answer" />}
+          />
+        )}
+      </section>
     </>
   );
 }

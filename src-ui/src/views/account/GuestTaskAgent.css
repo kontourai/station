@@ -3,6 +3,7 @@
   max-inline-size: 100%;
 }
 .guest-agent__mode .segmented__option,
+.guest-agent__row > .button,
 .guest-agent :is(.button, select, summary) {
   min-block-size: 44px;
 }
@@ -57,4 +58,30 @@ fieldset.guest-agent__row {
 }
 .guest-agent > .button {
   justify-self: start;
+}
+
+.guest-agent__row .button[aria-pressed="true"] {
+  border-color: var(--st-accent);
+}
+.guest-agent__answer {
+  min-inline-size: 0;
+  padding: var(--k-space-3);
+  border-radius: var(--st-radius-control);
+  background: var(--st-sunken);
+  font-size: var(--k-text-md);
+}
+.guest-agent__answer > pre,
+.guest-agent__answer > section > :first-child {
+  margin-block-start: 0;
+}
+.guest-agent__answer > pre {
+  padding: 0;
+  background: transparent;
+}
+.guest-agent__answer > section > :last-child {
+  margin-block-end: 0;
+}
+.guest-agent__answer :is(code, pre) {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }

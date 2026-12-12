@@ -15,6 +15,7 @@ import {
 import { taskRoomModelOptionsDigest } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -70,7 +71,7 @@ const brief = {
   ),
 };
 const markdown =
-  'Approved. ![tracker](https://example.test/image) <img src="//example.test/pixel">';
+  '**Approved** [Notes](https://example.test) ![tracker](https://example.test/image) <img src="//example.test/pixel">';
 const thread = {
   ...task,
   conversationId: 'conversation',
@@ -177,6 +178,11 @@ function mount({
             context: brief,
           })
         : new Response(null, { status: 404 });
+    if (path.endsWith('/agent-results/shared') && !granted)
+      return Response.json(
+        { success: false, error: 'Shared request unavailable.' },
+        { status: 404 },
+      );
     if (path.endsWith('/agent-results/shared'))
       return ok([{ agentId, modelId, requesterId: 'teammate', reference }]);
     if (path.endsWith('/agent-results/session/published')) {
@@ -257,6 +263,16 @@ function mount({
       session = replacement;
       rendered.rerender(view(session));
     },
+    downgrade: async () => {
+      role = 'commenter';
+      granted = false;
+      await act(async () => {
+        await client.refetchQueries({
+          queryKey: ['guest-agent-answers'],
+          type: 'active',
+        });
+      });
+    },
     switchAccount: () => {
       session = replacement;
     },
@@ -279,6 +295,13 @@ test('inspects a teammate’s text without loading assets, refines the reviewed 
   const answer = await screen.findByRole('region', {
     name: 'Published answer',
   });
+  await waitFor(() =>
+    expect(answer.querySelector('strong')?.textContent).toBe('Approved'),
+  );
+  expect(answer.textContent).toContain('Notes');
+  expect(answer.textContent).toContain('Image omitted');
+  expect(answer.querySelector('img,iframe,a')).toBeNull();
+  fireEvent.click(await button('Plain text'));
   expect(answer.textContent).toBe(markdown);
   expect(answer.querySelector('img,iframe,a')).toBeNull();
   fireEvent.click(await button('Refine this answer'));
@@ -379,4 +402,29 @@ test('account replacement before send blocks the request and clears the agent pa
   );
   expect(result.commands).toHaveLength(0);
   expect(result.auth).toEqual([]);
+});
+
+test('losing execute access removes the live answer and waiting request but retains the discussion draft', async () => {
+  const result = mount();
+  const reply = await screen.findByRole('textbox', {
+    name: 'Reply to this Task',
+  });
+  fireEvent.change(reply, { target: { value: 'Still discussing' } });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('View answer 1'));
+  await screen.findByText('Approved', { selector: 'strong' });
+  fireEvent.change(field(), { target: { value: 'Explain the rollout' } });
+  fireEvent.click(await button('Send to agent'));
+  await button('Withdraw request');
+  await result.downgrade();
+  await screen.findByText('Commenter · Can reply');
+  expect(
+    screen.getByRole('textbox', { name: 'Reply to this Task' }),
+  ).toHaveProperty('value', 'Still discussing');
+  expect(screen.queryByRole('region', { name: 'Published answer' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Ask agent' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Withdraw request' })).toBeNull();
+  expect(screen.queryByText('Approved', { selector: 'strong' })).toBeNull();
+  expect(result.commands).toHaveLength(1);
+  expect(result.violations).toEqual([]);
 });

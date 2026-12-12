@@ -190,6 +190,7 @@ function ScopedReply({ apiBase, principalId, shared, onSent }: ReplyProps) {
         apiBase={apiBase}
         principalId={principalId}
         shared={shared}
+        recheckRoom={() => void room.refetch()}
         enabled={
           !!role &&
           PROJECT_MEMBER_ROLES[role].some((action) => action === 'execute') &&
