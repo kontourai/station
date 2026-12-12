@@ -151,7 +151,7 @@ export function PeerTaskResult({
             signal,
             requestScope: scope,
             redirect: 'error',
-            requireCredential: true,
+            requireCredential: scope?.requiresEnrolledCredential ?? true,
             maxResponseBytes: 2_000_000,
           },
         );
@@ -211,7 +211,7 @@ export function PeerTaskResult({
           <p className="sessions-detail__error">{failure}</p>
         ) : !replies.length && !hasMore ? (
           <Empty
-            title={
+            label={
               isTerminal(status) ? 'No output returned' : 'Waiting for output'
             }
           />

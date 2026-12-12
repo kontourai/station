@@ -7259,7 +7259,11 @@ framing ends and the application's authority checks begin.
 `useOrchestrationSessionsQuery(config?, requestScope?)` and
 `useBoardRecentWorkQuery(requestScope?)` share the session-list cache when bound
 to the same API base and authority key. Station supplies that binding through
-`OrchestrationSessionsContext`. A caught-up orchestration stream invalidates the
+`OrchestrationSessionsContext`. Its scope can also specify
+`requiresEnrolledCredential`. The peer task reader requires an enrolled
+credential or authenticated transport unless the host explicitly allows its
+browser session. Both paths check the request authority.
+A caught-up orchestration stream invalidates the
 list on projection updates and turn boundaries. A 60-second safety poll remains
 active even with a healthy stream; GET-triggered peer reconciliation is not
 awaited, so a quiet peer change can take two ticks (about 120 seconds, plus

@@ -499,14 +499,22 @@ function taskPage(
   return Response.json({ success: true, data });
 }
 
-function showTask(fetchPage: typeof fetch, isCurrent = () => true) {
+function showTask(
+  fetchPage: typeof fetch,
+  isCurrent = () => true,
+  auth: 'enrolled' | 'browser' | 'missing' = 'enrolled',
+) {
   registry.remoteEnabled = false;
   registry.resolve.mockClear();
   const { requestScope } = conversationConnection('host');
-  const scope = { ...requestScope, isCurrent };
+  const scope = {
+    ...requestScope,
+    isCurrent,
+    requiresEnrolledCredential: auth !== 'browser',
+  };
   setClientCredentialResolver(() => ({
     origin: scope.apiBase,
-    credential: 'record-fixture',
+    credential: auth === 'enrolled' ? 'record-fixture' : undefined,
     requestAuthority: scope,
   }));
   const request = vi.fn(fetchPage);
@@ -538,6 +546,26 @@ const completedReply = {
   method: 'turn.completed',
   text: 'Report ready',
 } as const;
+
+test('a browser sign-in can read a completed peer task with its scoped cookie', async () => {
+  const request = showTask(async () => taskPage([]), undefined, 'browser');
+  await screen.findByText('No output returned');
+  expect(request).toHaveBeenCalledOnce();
+  expect(
+    new Headers(request.mock.calls[0][1]?.headers).has('Authorization'),
+  ).toBe(false);
+});
+
+test('an enrolled route with a missing credential cannot fall back to the browser cookie', async () => {
+  const request = showTask(
+    async () => taskPage([completedReply]),
+    undefined,
+    'missing',
+  );
+  await screen.findByRole('button', { name: 'Retry' });
+  expect(request).not.toHaveBeenCalled();
+  expect(screen.queryByText('Report ready')).toBeNull();
+});
 
 test('without paired chats, the sender follows task pages and replaces streamed text with the final answer', async () => {
   const request = showTask(async (input) => {
