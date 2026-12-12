@@ -24,7 +24,11 @@
 
     "src-ui/src/components/chat/TurnActionsMenu.tsx",
 
-    "src-ui/src/views/settings/AnswerSharesSection.tsx"
+    "src-ui/src/views/settings/AnswerSharesSection.tsx",
+
+    "src-ui/src/components/chat/ShareAnswerButton.css",
+
+    "src-ui/src/views/settings/AnswerSharesSection.css"
   ],
 
   "checks": [
