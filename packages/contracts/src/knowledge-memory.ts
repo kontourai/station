@@ -12,6 +12,9 @@
 export const CHAT_MEMORY_MODES = ['normal', 'read-only', 'temporary'] as const;
 export type ChatMemoryMode = (typeof CHAT_MEMORY_MODES)[number];
 
+/** Normal starts use the ordinary send route and carry no memory override. */
+export type InitialChatMemoryMode = Exclude<ChatMemoryMode, 'normal'>;
+
 /** Both the update body and the confirmed setting for a recorded chat. */
 export interface ChatMemorySettings {
   mode: ChatMemoryMode;
