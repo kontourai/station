@@ -290,7 +290,7 @@ test('a Member with previews off sees no empty grant headings', async () => {
   const safety = within(screen.getByLabelText('Safety status'));
   expect(safety.getByText('Approval guardian')).toBeTruthy();
   expect(safety.getByText('Off')).toBeTruthy();
-  expect(safety.getAllByText('Unavailable')).toHaveLength(2);
+  expect(safety.getAllByText('Owner only')).toHaveLength(2);
   const change = within(
     screen.getByRole('region', { name: 'Change settings' }),
   );

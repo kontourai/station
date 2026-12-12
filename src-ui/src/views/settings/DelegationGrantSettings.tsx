@@ -48,7 +48,8 @@ export function useDelegationStatus(canRead: boolean) {
         : Promise.reject(new Error('Delegation settings unavailable.')),
     retry: false,
   });
-  if (!canRead || !authority || grants.isError) return 'Unavailable';
+  if (!canRead) return 'Owner only';
+  if (!authority || grants.isError) return 'Unavailable';
   if (!grants.data) return <SkeletonBlock label="Reading delegation status" />;
   const count = grants.data.data.length;
   return count === 1 ? '1 active grant' : `${count} active grants`;

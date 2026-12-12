@@ -70,7 +70,8 @@ export function useAutopilotStatus(canRead: boolean) {
       ),
     retry: false,
   });
-  if (!canRead || !authority || grants.isError) return 'Unavailable';
+  if (!canRead) return 'Owner only';
+  if (!authority || grants.isError) return 'Unavailable';
   if (!grants.data) return <SkeletonBlock label="Reading Autopilot status" />;
   if (grants.data.managedBlocked) return 'Managed';
   return grants.data.data.length > 0 ? 'On' : 'Off';

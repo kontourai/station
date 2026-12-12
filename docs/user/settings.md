@@ -58,14 +58,17 @@ account** or **Open layout and panes** to open the group's main settings page.
 Each individual setting still links to its own editor. Station rows show device
 names and token trends when those reads are available.
 
+Members can read the saved approval guardian status. Autopilot and delegation
+grants are visible only to the Station Owner. **Unavailable** means Station
+couldn’t read the status.
+
 In **Settings → Permissions and safety**, **How it is set up now** shows saved approval
 and safety settings and the order Station uses for a new chat. Turn on **Preview approval
 modes** in Feature previews to try an example. Use **Change settings** to set
 the Station default or open the settings that own an engine, Project or Agent
 exception. **Rules by agent** shows where each adapter can honor always-allowed
-rules. Members can use Preview and read the saved guardian status. The Station
-Owner can read Autopilot and delegation grants and change Station permission
-or safety settings. With the Autopilot
+rules. Members can use Preview and read the explanations. Only the Station
+Owner can change Station permission or safety settings. With the Autopilot
 preview on, the Owner can pick 1, 4, 6, or 24 hours in Home’s Permissions
 picker for a chat on this Station. The duration starts when Station creates
 the grant before the first turn. The Permissions picker in a running chat can
