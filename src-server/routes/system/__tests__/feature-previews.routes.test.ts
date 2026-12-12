@@ -137,6 +137,13 @@ describe('feature preview routes', () => {
     expect(catalog.data).toContainEqual(
       expect.objectContaining({ id: 'permissions-preview', enabled: false }),
     );
+    expect(catalog.data).toContainEqual({
+      id: 'chat-workspace',
+      label: 'Chat workspace',
+      description:
+        'Use four-corner chat rows, customize Row details, open Chats beside the conversation on wide screens, and respond to inline approvals in Inbox.',
+      enabled: false,
+    });
     // Everything the registry lists, then only the graduated previews kept
     // for clients from before they did.
     expect(

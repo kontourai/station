@@ -72,6 +72,7 @@ function stateProblems(value: unknown): string[] {
  * choice, but it can never make a removed consumer appear in the UI.
  */
 export class FeaturePreviewRegistry {
+  readonly chatWorkspace: FeaturePreviewSelector;
   readonly stationFleet: FeaturePreviewSelector;
   private readonly consumers = new Map<string, FeaturePreviewDefinition>();
   private readonly generations = new Map<string, number>();
@@ -137,11 +138,11 @@ export class FeaturePreviewRegistry {
       description:
         'Show work lanes and Standing Agents in the installed Ops Cockpit reference layout.',
     });
-    this.rememberConsumer({
+    this.chatWorkspace = this.bind({
       id: 'chat-workspace',
       label: 'Chat workspace',
       description:
-        'Try a new chat header, conversation controls and resizable workspace regions.',
+        'Use four-corner chat rows, customize Row details, open Chats beside the conversation on wide screens, and respond to inline approvals in Inbox.',
     });
     this.rememberConsumer({
       id: 'pull-request-workspace',
