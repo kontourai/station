@@ -17,7 +17,7 @@ const SHELL_FOCUSED: ShortcutWhen = {
   not: { or: ['terminalFocused', 'browserFocused'] },
 };
 
-export function StationHistoryInput() {
+export function useStationHistoryShortcuts() {
   useLayoutEffect(startStationHistory, []);
   const { isMac } = useKeyboardShortcuts();
   const modifiers: ('cmd' | 'alt')[] = isMac ? ['cmd'] : ['alt'];
@@ -42,5 +42,4 @@ export function StationHistoryInput() {
     -10,
     SHELL_FOCUSED,
   );
-  return null;
 }

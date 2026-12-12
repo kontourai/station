@@ -9,7 +9,6 @@ import { ResponsiveDialogSurface } from './src-ui/src/components/ResponsiveDialo
 import NavigationHistoryControls from './src-ui/src/components/header/NavigationHistoryControls';
 import { KeyboardShortcutsProvider } from './src-ui/src/contexts/KeyboardShortcutsContext';
 import { navigationStore } from './src-ui/src/contexts/navigation-store';
-import { StationHistoryInput } from './src-ui/src/hooks/useStationHistoryShortcuts';
 import { useUnsavedGuard } from './src-ui/src/hooks/useUnsavedGuard';
 
 navigationStore.enterStation('home');
@@ -22,13 +21,14 @@ function App() {
     return true;
   });
   return <>
-    <StationHistoryInput />
     <NavigationHistoryControls />
     <p role="status" aria-label="Current page">{pathname}</p>
     <output aria-label="Selected chat">{activeChat ?? 'No chat selected'}</output>
     <button onClick={() => navigationStore.setActiveChat('alpha', 'visit')}>Chat Alpha</button>
     <button onClick={() => navigationStore.setActiveChat('beta', 'visit')}>Chat Beta</button>
     <button onClick={() => navigationStore.navigate('/projects')}>Projects</button>
+    <a href="#recent">Recent work</a>
+    <div id="recent">Recent projects</div>
     <button onClick={() => navigationStore.enterStation('other')}>Switch Station</button>
     <button onClick={() => setDialog(true)}>Open menu</button>
     {pathname === '/settings' &&
@@ -121,6 +121,27 @@ test('chat visits survive reload and branch locally in a legacy WebView', async 
     await browserExpect(page).toHaveURL('http://station.test/');
     await browserExpect(back).toBeDisabled();
     await browserExpect(forward).toBeDisabled();
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a native fragment visit preserves the desktop history trail', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(fixture);
+  try {
+    const back = page.getByRole('button', { name: 'Go back in Station' });
+    const forward = page.getByRole('button', { name: 'Go forward in Station' });
+    await page.getByRole('button', { name: 'Projects' }).click();
+    await page.getByRole('link', { name: 'Recent work' }).click();
+    await browserExpect(page).toHaveURL(/\/projects#recent$/);
+    await back.click({ timeout: 2000 });
+    await browserExpect(page).toHaveURL(/\/projects$/);
+    await back.click();
+    await browserExpect(page).toHaveURL('http://station.test/');
+    await forward.click();
+    await forward.click();
+    await browserExpect(page).toHaveURL(/\/projects#recent$/);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

@@ -10,6 +10,7 @@ import { useShortcutDisplayLookup } from '../../hooks/useKeyboardShortcut';
 import {
   STATION_HISTORY_BACK_SHORTCUT,
   STATION_HISTORY_FORWARD_SHORTCUT,
+  useStationHistoryShortcuts,
 } from '../../hooks/useStationHistoryShortcuts';
 import { glyph } from '../icons/Glyph';
 import './NavigationHistoryControls.css';
@@ -21,6 +22,7 @@ const readForward = () => stationHistoryStepSize(1);
 const noStep = () => 0;
 
 export default function NavigationHistoryControls() {
+  useStationHistoryShortcuts();
   const back = useSyncExternalStore(subscribeStationHistory, readBack, noStep);
   const forward = useSyncExternalStore(
     subscribeStationHistory,

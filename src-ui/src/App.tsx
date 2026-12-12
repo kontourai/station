@@ -87,11 +87,6 @@ const loadVoicePill = () =>
     default: module.VoicePill,
   }));
 
-const loadStationHistoryInput = () =>
-  import('./hooks/useStationHistoryShortcuts').then((module) => ({
-    default: module.StationHistoryInput,
-  }));
-
 const loadShortcutsCheatsheet = () =>
   import('./components/ShortcutsCheatsheet').then((module) => ({
     default: module.ShortcutsCheatsheet,
@@ -801,13 +796,6 @@ function App({
                   Skip to content
                 </button>
                 {!isPanePopOut && <ProjectSidebar />}
-                {showNavigationHistory && !isPanePopOut && (
-                  <LazyBoundary
-                    load={loadStationHistoryInput}
-                    pending={null}
-                    componentProps={{}}
-                  />
-                )}
                 <div
                   className={`app__main${isPanePopOut ? ' app__main--pane-pop-out' : ''}${
                     isMobileDockFullscreen

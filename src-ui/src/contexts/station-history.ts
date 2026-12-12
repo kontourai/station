@@ -19,6 +19,9 @@ let trail: Trail | undefined;
 let lastPosition: number | undefined;
 let connectionId: string | null = null;
 let pendingStep: number | undefined;
+let pendingFragment:
+  | { key: string; trail: Trail; position: number }
+  | undefined;
 let mounts = 0;
 const listeners = new Set<() => void>();
 
@@ -115,6 +118,51 @@ function handlePageShow(event: PageTransitionEvent) {
   if (event.persisted) reset();
 }
 
+function handleEntryChange(event: NavigationCurrentEntryChangeEvent) {
+  if (event.navigationType !== 'push' || window.history.state != null) return;
+  const entry = window.navigation.currentEntry;
+  if (
+    trail &&
+    lastPosition !== undefined &&
+    entry?.url &&
+    entry.url !== event.from.url &&
+    entry.url.split('#')[0] === event.from.url?.split('#')[0]
+  ) {
+    pendingFragment = { key: entry.key, trail, position: lastPosition };
+  }
+}
+
+function handleHashChange() {
+  const fragment = pendingFragment;
+  pendingFragment = undefined;
+  if (
+    !fragment ||
+    fragment.trail !== trail ||
+    window.navigation.currentEntry?.key !== fragment.key
+  )
+    return;
+
+  const current = fragment.trail;
+  const position = fragment.position + 1;
+  // Let the popstate listeners stamp dialog and reader state before adding ours.
+  try {
+    window.history.replaceState(
+      { ...window.history.state, [POSITION]: stamp(current.id, position) },
+      '',
+    );
+  } catch {
+    return;
+  }
+  appendEntry(
+    current,
+    position,
+    current.entries[fragment.position - current.start],
+  );
+  lastPosition = position;
+  save();
+  publish();
+}
+
 export function startStationHistory() {
   mounts++;
   if (!trail) {
@@ -133,11 +181,19 @@ export function startStationHistory() {
     else publish();
   }
   window.addEventListener('pageshow', handlePageShow);
+  window.addEventListener('hashchange', handleHashChange);
+  window.navigation?.addEventListener('currententrychange', handleEntryChange);
   return () => {
     mounts--;
     queueMicrotask(() => {
       if (mounts > 0) return;
       window.removeEventListener('pageshow', handlePageShow);
+      window.removeEventListener('hashchange', handleHashChange);
+      window.navigation?.removeEventListener(
+        'currententrychange',
+        handleEntryChange,
+      );
+      pendingFragment = undefined;
       detach?.();
       detach = undefined;
       trail = undefined;
@@ -163,6 +219,14 @@ export function bindStationHistory(activeId: string) {
 
 export function stationHistoryActive(): boolean {
   return trail !== undefined;
+}
+
+function appendEntry(current: Trail, position: number, kind: EntryKind) {
+  const entries = current.entries.slice(0, position - current.start);
+  entries.push(kind);
+  const drop = Math.max(0, entries.length - MAX_ENTRIES);
+  current.start += drop;
+  current.entries = entries.slice(drop);
 }
 
 export function pushStationHistoryEntry(
@@ -194,11 +258,7 @@ export function pushStationHistoryEntry(
       entries: [kind],
     };
   } else {
-    const entries = current.entries.slice(0, position - current.start);
-    entries.push(kind);
-    const drop = Math.max(0, entries.length - MAX_ENTRIES);
-    current.start += drop;
-    current.entries = entries.slice(drop);
+    appendEntry(current, position, kind);
   }
   lastPosition = position;
   clearPendingStep();
@@ -226,7 +286,7 @@ export function observeStationHistoryPop(
   const departed = lastPosition;
   lastPosition = position;
   clearPendingStep();
-  if (position === undefined && departed !== undefined) {
+  if (position === undefined && departed !== undefined && !window.navigation) {
     // A browser-created entry may have truncated the Forward branch.
     trail.entries.splice(departed - trail.start + 1);
     save();
