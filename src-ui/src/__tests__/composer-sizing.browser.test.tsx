@@ -711,6 +711,19 @@ test.each([390, 1440])(
         await send.click({ trial: true, timeout: 2000 });
         expect(await dock.evaluate((body) => body.scrollTop)).toBe(0);
       }
+      const captures = process.env.STATION_PHONE_CLOSEOUT_CAPTURES;
+      if (captures) {
+        await mkdir(captures, { recursive: true });
+        for (const theme of ['light', 'dark']) {
+          await page.evaluate((theme) => {
+            document.documentElement.dataset.theme = theme;
+          }, theme);
+          await dock.screenshot({
+            path: resolve(captures, `failure-dock-${width}-${theme}.png`),
+            animations: 'disabled',
+          });
+        }
+      }
       await resize(fit - 16);
       await summary.waitFor({ state: 'hidden' });
       await send.click({ trial: true, timeout: 2000 });

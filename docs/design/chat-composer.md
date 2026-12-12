@@ -1866,9 +1866,9 @@ simple per-device preference rather than claiming to detect an attached keyboard
   above it. The collapsed **Details** control keeps its height while it and
   the composer fit, even if the transcript must give up its padding. In a
   smaller dock the failure banner steps aside and the composer repeats the
-  latest send-failure notice as one line: a refused or failed send or steer, a dropped queued message or a
-  blocked send; slash-command output and status notices are not repeated, and
-  a later accepted send clears it). A queued retry keeps its notice in the
+  latest send-failure notice as one line. This covers refused, failed or
+  blocked sends, failed steering and dropped queued messages. A later accepted
+  send clears the notice. A queued retry keeps its notice in the
   transcript. If the plain layout cannot leave 44px of transcript content
   height for its action, the controls row offers the same labelled **Discard**
   as a 44px target without adding another row or hiding transcript scrolling.
