@@ -1,0 +1,79 @@
+{
+  "revision": "65282b96199fcf63469823587fd704333318e3a6",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reviewed the feature preview and developer settings rows against the mobile list and desktop touch panel. Phone actions still act only after tapping a revealed choice.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the phone swipe instructions against MobileInboxPanel and the existing tray actions. The browser test assertions are staged for execution.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/inbox-swipe.browser.test.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx","src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed separate phone and desktop preview paths and checked that vertical scrolling, tray dismissal and physical-device qualifications still describe the existing gesture owner.","inputs":["docs/guides/responsive-ui.md","src-ui/src/__tests__/inbox-swipe.browser.test.tsx","src-ui/src/components/ResponsiveDialogSurface.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed phone swipe gating, model scoping and the approval sheet. Question disclosure leaves existing input transport and bulk eligibility intact.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/SessionModelPicker.test.tsx","src-ui/src/components/ModelRuntimeOptionFields.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/chat/ChatMessageList.tsx","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the phone test’s existing picker controls and new Done callback assertion. Execution is pending a host slot.","inputs":["src-ui/src/__tests__/SessionModelPicker.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Inspected the Chromium caller fixture. It exercises the mobile row with Developer tools off and the Chat workspace preview on, and the reverse configuration checks fallback. Execution is pending a host test slot.","inputs":["src-ui/src/__tests__/inbox-swipe.browser.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Inspected the Chromium caller fixture. It exercises the mobile row with Developer tools off and the Chat workspace preview on, and the reverse configuration checks fallback. Execution is pending a host test slot.","inputs":["src-ui/src/__tests__/inbox-swipe.browser.test.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the updated keyboard legend against the existing search sources and shortcuts. The result order, handlers and greater-than action filter are unchanged.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the updated keyboard legend against the existing search sources and shortcuts. The result order, handlers and greater-than action filter are unchanged.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the updated keyboard legend against the existing search sources and shortcuts. The result order, handlers and greater-than action filter are unchanged.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the updated keyboard legend against the existing search sources and shortcuts. The result order, handlers and greater-than action filter are unchanged.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the model-specific effort legend against the same capability-sourced choices and mutation callback.","inputs":["src-ui/src/components/ModelRuntimeOptionFields.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked that the optional Done label still calls the existing dismissal callback and leaves the same dialog, keyboard and focus-return owner in charge.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked that the optional Done label still calls the existing dismissal callback and leaves the same dialog, keyboard and focus-return owner in charge.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked that the optional Done label still calls the existing dismissal callback and leaves the same dialog, keyboard and focus-return owner in charge.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked that the optional Done label still calls the existing dismissal callback and leaves the same dialog, keyboard and focus-return owner in charge.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked that the optional Done label still calls the existing dismissal callback and leaves the same dialog, keyboard and focus-return owner in charge.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced the host Chat workspace context into the phone-only Inbox and the existing row gesture. Details still supplies Snooze and Mark done and the desktop touch panel keeps its device preview.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Traced the host Chat workspace context into the phone-only Inbox and the existing row gesture. Details still supplies Snooze and Mark done and the desktop touch panel keeps its device preview.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Traced the host Chat workspace context into the phone-only Inbox and the existing row gesture. Details still supplies Snooze and Mark done and the desktop touch panel keeps its device preview.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced the host Chat workspace context into the phone-only Inbox and the existing row gesture. Details still supplies Snooze and Mark done and the desktop touch panel keeps its device preview.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the review sheet’s individual request disclosure and metadata. The existing request identity, selected eligible approvals and per-request grant capability checks still own bulk decisions.","inputs":["src-ui/src/components/chat/ApprovalSheetProvider.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked that the existing phone picker footer describes prospective model changes and future chat defaults. The model selection and launch paths are unchanged.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked that the existing phone picker footer describes prospective model changes and future chat defaults. The model selection and launch paths are unchanged.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Checked that the phone sheet takes title and Project from the active conversation and Station from the conversation connection. Age is from the matching request-open event. Attribution is limited to the current session’s own requests.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked that the phone sheet takes title and Project from the active conversation and Station from the conversation connection. Age is from the matching request-open event. Attribution is limited to the current session’s own requests.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked that the phone sheet takes title and Project from the active conversation and Station from the conversation connection. Age is from the matching request-open event. Attribution is limited to the current session’s own requests.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked that the optional phone picker count uses the caller’s eligible agent choices and leaves connection and permission ownership intact.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked that the optional phone picker count uses the caller’s eligible agent choices and leaves connection and permission ownership intact.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked that the optional phone picker count uses the caller’s eligible agent choices and leaves connection and permission ownership intact.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked that the optional phone picker count uses the caller’s eligible agent choices and leaves connection and permission ownership intact.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked that the optional phone picker count uses the caller’s eligible agent choices and leaves connection and permission ownership intact.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked that the phone copy describes the already scoped catalog and options derived from the selected model capabilities. The model selection and connection dispatch paths stay the same.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked that the phone copy describes the already scoped catalog and options derived from the selected model capabilities. The model selection and connection dispatch paths stay the same.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked that the phone copy describes the already scoped catalog and options derived from the selected model capabilities. The model selection and connection dispatch paths stay the same.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked that the phone copy describes the already scoped catalog and options derived from the selected model capabilities. The model selection and connection dispatch paths stay the same.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked that the phone copy describes the already scoped catalog and options derived from the selected model capabilities. The model selection and connection dispatch paths stay the same.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]}
+  ]
+}
