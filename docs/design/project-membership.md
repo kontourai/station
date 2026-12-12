@@ -198,7 +198,9 @@ attachments, Task memory, personal Task review or personal Agent requests.
 The [Shared Task agents preview](task-room-agent-requests.md#shared-work-negotiation)
 has separate, publication-bound routes requiring `execute` and a participating
 browser. [Comments on a published answer](../reference/api.md#shared-answer-comments)
-also require **Task review**. The server rechecks the member's revision
+also require **Task review**. An eligible Contributor can preview and send
+selected feedback by other Contributors to the original Agent. The server
+rechecks the requesting member's revision
 through delivery. The service notifies
 in-process subscribers synchronously after a committed membership change, with
 the Project, principal and committed revision. Listener errors are isolated;

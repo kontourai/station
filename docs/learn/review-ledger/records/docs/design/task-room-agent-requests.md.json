@@ -122,7 +122,13 @@
 
     "src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx",
 
-    "packages/sdk/src/client/shared-answer-review.ts"
+    "packages/sdk/src/client/shared-answer-review.ts",
+
+    "src-server/services/projects/task-room-shared-inference.ts",
+
+    "src-server/services/projects/shared-answer-review-selection.ts",
+
+    "src-ui/src/views/account/GuestReviewSelection.tsx"
   ],
 
   "checks": [

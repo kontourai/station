@@ -276,7 +276,9 @@
 
     "src-ui/src/views/account/GuestAnswerReview.tsx",
 
-    "tests/helpers/guest-answer-review.ts"
+    "tests/helpers/guest-answer-review.ts",
+
+    "src-ui/src/views/account/GuestReviewSelection.tsx"
   ],
 
   "checks": [

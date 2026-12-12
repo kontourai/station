@@ -45,7 +45,10 @@ with `discuss`, messages. `edit` admits planning, but the account-bound gate
 does not admit document batch settlement or personal agent requests.
 The [Shared Task agents preview](../reference/api.md#shared-task-agent-requests)
 separately requires a direct local sign-in, permission to participate on that
-browser and current execute access on the published Task. A membership
+browser and current execute access on the published Task. With **Task review**
+enabled too, eligible Contributors can [review an answer and send selected
+comments](agent-configuration.md#comment-on-a-shared-answer) to its original
+Agent. Posting a note alone keeps it in the discussion. A membership
 change invalidates the captured room admission and wakes the stream to recheck;
 the idle recheck remains as a fallback. See the
 [Task room API](../reference/api.md#account-bound-task-room-access) for the

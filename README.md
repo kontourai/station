@@ -209,8 +209,12 @@ Tasks, Project Room messages and files shared in those rooms.
   browser approved. New browsers start read-only.
 - **Reply** — give them the Commenter role and enable **Participate in shared
   Projects** for their browser. They can then choose **Check reply access**.
-- **Run agents or edit Tasks** — these actions are unavailable from the guest
-  view. Review and member presence include Feature Previews.
+- **Ask an agent** — on a personal Station, a Contributor with a participating
+  browser can use the [Shared Task agents preview](docs/guides/agent-configuration.md#inspect-shared-task-models)
+  to ask a local model about the Brief. The model has no tools or private Task history.
+- **Review together** — with [Task review](docs/guides/agent-configuration.md#comment-on-a-shared-answer)
+  enabled too, quote a passage, discuss it and choose which comments to send
+  back. The discussion links to the revision. Guests cannot edit the Brief.
 
 Use [device pairing](docs/user/getting-started.md#connect-your-phone) to
 continue your own work on another device.
