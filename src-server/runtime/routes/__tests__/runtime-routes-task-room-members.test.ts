@@ -1767,6 +1767,7 @@ test('shared Task presence starts hidden, requires each guest’s consent and dr
       method: command ? 'POST' : 'GET',
       headers: {
         'Content-Type': 'application/json',
+        'X-Station-Typing': '1',
         'X-Station-Presence': encodeURIComponent(
           JSON.stringify({
             principalId: person.principal.id,
@@ -1814,6 +1815,21 @@ test('shared Task presence starts hidden, requires each guest’s consent and dr
   ]);
   expect(JSON.stringify(visible)).not.toContain(alice.principal.id);
   expect(JSON.stringify(visible)).not.toContain(shown.leaseId!);
+  expect(shown.canType).toBe(true);
+  const signal = {
+    ...show,
+    command: 'typing',
+    leaseId: shown.leaseId,
+    typing: true,
+    sequence: 1,
+  };
+  await read(alice, signal);
+  expect((await read(bob)).people).toEqual([
+    { ...visible.people[0], typing: true },
+  ]);
+  await read(alice, { ...signal, typing: false, sequence: 2 });
+  expect((await presence(alice, signal)).status).toBe(404);
+  expect((await read(bob)).people).toEqual(visible.people);
   expect((await read(alice)).people).toEqual([]);
   await read(alice, { ...show, command: 'hide', leaseId: shown.leaseId });
   expect((await read(bob)).people).toEqual([]);

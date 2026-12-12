@@ -16,6 +16,14 @@ const uuid = z.string().uuid();
 const visit = z.object({ generation: uuid, visitId: uuid });
 const command = z.discriminatedUnion('command', [
   visit.extend({ command: z.literal('show') }).strict(),
+  visit
+    .extend({
+      command: z.literal('typing'),
+      leaseId: uuid,
+      sequence: z.number().int().positive().safe(),
+      typing: z.boolean(),
+    })
+    .strict(),
   visit.extend({ command: z.literal('renew'), leaseId: uuid }).strict(),
   visit.extend({ command: z.literal('hide'), leaseId: uuid }).strict(),
 ]);
