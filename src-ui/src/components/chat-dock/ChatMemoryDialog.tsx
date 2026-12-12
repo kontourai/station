@@ -9,6 +9,7 @@ import {
   useApiQuery,
 } from '@kontourai/station-sdk';
 import { useId, useState } from 'react';
+import { useNavigationOptional } from '../../contexts/NavigationContext';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { BrainGlyph, DocumentGlyph, PauseGlyph } from '../icons/Glyph';
@@ -19,17 +20,17 @@ import './ChatMemoryDialog.css';
 const choices = {
   normal: {
     label: 'Normal',
-    detail: 'Use saved memories and allow new ones.',
+    detail: 'Use memories and suggest new ones.',
     icon: BrainGlyph,
   },
   'read-only': {
     label: 'Don’t remember this chat',
-    detail: 'Use saved memories without adding new ones.',
+    detail: 'Only use saved memories.',
     icon: DocumentGlyph,
   },
   temporary: {
     label: 'Temporary',
-    detail: 'Skip saved memories and don’t add new ones.',
+    detail: 'Skip reading and saving memories.',
     icon: PauseGlyph,
   },
 } satisfies Record<
@@ -55,6 +56,7 @@ export default function ChatMemoryDialog({
     }
 )) {
   const group = useId();
+  const navigate = useNavigationOptional()?.navigate;
   const [choice, setChoice] = useState<ChatMemoryMode>();
   const client = createPrivateMemoryClient({
     apiBase: authority.apiBase,
@@ -101,26 +103,41 @@ export default function ChatMemoryDialog({
       dismissible={!save.isPending}
       footer={
         ready && (
-          <Button
-            variant="primary"
-            pending={save.isPending}
-            disabled={!enabled}
-            onClick={() => {
-              if (!enabled || !authority.isCurrent()) return;
-              if (draft) {
-                draft.onPick(choice);
-                onClose();
-                return;
-              }
-              save.mutate(choice, {
-                onSuccess: () => {
-                  if (authority.isCurrent()) onClose();
-                },
-              });
-            }}
-          >
-            {draft ? 'Use for this chat' : 'Save'}
-          </Button>
+          <>
+            {!draft && navigate && (
+              <Button
+                variant="ghost"
+                disabled={save.isPending || Boolean(enabled)}
+                onClick={() => {
+                  if (!authority.isCurrent()) return;
+                  onClose();
+                  navigate('/settings', { view: 'knowledge' });
+                }}
+              >
+                Manage memories
+              </Button>
+            )}
+            <Button
+              variant="primary"
+              pending={save.isPending}
+              disabled={!enabled}
+              onClick={() => {
+                if (!enabled || !authority.isCurrent()) return;
+                if (draft) {
+                  draft.onPick(choice);
+                  onClose();
+                  return;
+                }
+                save.mutate(choice, {
+                  onSuccess: () => {
+                    if (authority.isCurrent()) onClose();
+                  },
+                });
+              }}
+            >
+              {draft ? 'Use for this chat' : 'Save'}
+            </Button>
+          </>
         )
       }
     >

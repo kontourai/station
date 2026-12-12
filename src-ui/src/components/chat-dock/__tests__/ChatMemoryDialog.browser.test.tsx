@@ -8,6 +8,7 @@ test('chat memory opens from More, works by keyboard and keeps the transcript no
     import {createRoot} from 'react-dom/client';
     import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
     import {setClientCredentialResolver} from '@kontourai/station-sdk/client';
+    import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
     import {ChatDockHeaderMoreMenu} from './src-ui/src/components/chat-dock/ChatDockHeaderMoreMenu';
     import {useChatMemoryAction} from './src-ui/src/components/chat-dock/useChatMemoryAction';
     import ChatMemoryDialog from './src-ui/src/components/chat-dock/ChatMemoryDialog';
@@ -20,7 +21,7 @@ test('chat memory opens from More, works by keyboard and keeps the transcript no
         {dialog && <ChatMemoryDialog {...dialog}/>}
       </>;
     }
-    createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient()}><Host/></QueryClientProvider>);
+    createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient()}><NavigationProvider><Host/></NavigationProvider></QueryClientProvider>);
   `);
   try {
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -37,12 +38,16 @@ test('chat memory opens from More, works by keyboard and keeps the transcript no
     await more.click();
     await page.getByRole('menuitem', { name: 'Private memory' }).click();
     const normal = page.getByRole('radio', { name: 'Normal' });
+    const manage = page.getByRole('button', { name: 'Manage memories' });
+    await manage.waitFor();
+    expect(await manage.isEnabled()).toBe(true);
     await normal.focus();
     await page.keyboard.press('ArrowDown');
     const choice = page.getByRole('radio', {
       name: 'Don’t remember this chat',
     });
     expect(await choice.isChecked()).toBe(true);
+    expect(await manage.isDisabled()).toBe(true);
     const save = page.getByRole('button', { name: 'Save' });
     for (const theme of ['light', 'dark'])
       for (const width of [390, 1440]) {
@@ -67,6 +72,12 @@ test('chat memory opens from More, works by keyboard and keeps the transcript no
           )
             expect(box.height).toBeGreaterThanOrEqual(44);
         }
+        const manageBox = (await manage.boundingBox())!;
+        const saveBox = (await save.boundingBox())!;
+        expect(manageBox.x).toBeGreaterThanOrEqual(0);
+        expect(manageBox.y).toBe(saveBox.y);
+        expect(manageBox.x + manageBox.width).toBeLessThanOrEqual(saveBox.x);
+        if (width === 390) expect(manageBox.height).toBeGreaterThanOrEqual(44);
         await choice.focus();
         await page.screenshot({
           path: resolve(`.surface/chat-memory/${theme}-${width}.png`),
@@ -77,6 +88,17 @@ test('chat memory opens from More, works by keyboard and keeps the transcript no
     expect(mode).toBe('read-only');
     // ResponsiveDialogSurface restores focus on the next animation frame.
     await more.and(page.locator(':focus')).waitFor({ timeout: 3000 });
+    await more.click();
+    await page.getByRole('menuitem', { name: 'Private memory' }).click();
+    await manage.focus();
+    await page.keyboard.press('Enter');
+    await page.waitForURL(
+      (url) =>
+        url.pathname === '/settings' &&
+        url.searchParams.get('view') === 'knowledge',
+    );
+    expect(await page.getByRole('dialog').count()).toBe(0);
+    expect(mode).toBe('read-only');
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

@@ -341,8 +341,9 @@ Erasure remains unavailable until index cleanup and recovery are fenced
 On a personal Station with **Private memory** on, choose **More start
 options → Private memory** before you start a chat. The composer shows your
 selection. Remove it to return to Normal. In an existing chat, choose
-**More → Private memory**. A saved choice follows the conversation when you
-change engines or restart Station.
+**More → Private memory**. Choose **Manage memories** to review or correct
+what you’ve saved. Save any change to the chat mode first. Your choice
+follows the conversation when you change engines or restart Station.
 
 | Choice | Use confirmed private memories | Allow new private memories from this chat |
 | --- | --- | --- |
