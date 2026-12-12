@@ -66,6 +66,12 @@ requests. Work that has started may continue. If the last model goes
 offline or is removed, eligible Contributors can open **Past answers**
 while the preview stays enabled. They can still use **Reply**.
 
+After you turn sharing off, the settings page links to the retained Agent
+for the rest of this visit. **Set up** creates a new Agent and suggests an
+unused name. If an Agent or model changes while a Contributor is writing,
+their draft stays put. They must choose again before sending. Use **Detach
+answer** to leave a refinement whose original model is unavailable.
+
 For [API setup](../reference/api.md#create-agent), include these fields
 alongside the Project slug, name and instructions in `prompt`. Substitute
 your connection ID and the exact model tag.

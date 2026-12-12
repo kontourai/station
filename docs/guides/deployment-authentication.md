@@ -801,10 +801,10 @@ below. Account sign-in and Project membership alone do not approve a Device.
 
 Use **Project members** to change roles or revoke membership, and **Invitations**
 to inspect acceptance or cancel a pending link. Account recovery and session
-revocation remain in **Settings → System**. Guest administrators can manage only
-their permitted Project and Device scope; the operator-only setup and browser
-review shortcuts are not mounted in the guest entry. These controls preserve
-the independent account, Device, membership and compute grants.
+revocation remain in **Settings → System**. A guest Project admin needs
+**Participate in shared Projects** on their browser to change members or
+invitations. Only the Station operator can approve that browser. Account
+access, Device permissions, Project roles and shared compute stay separate.
 
 ## Browser invitation entry
 

@@ -16,7 +16,7 @@ guide](../guides/deployment-authentication.md) owns current configuration.
 | See who chose to appear in a shared Task | Enable **Shared Task presence**. An approved read-only browser can see visible guests. | Each guest needs a participating browser to show their own label. A Viewer can do this without gaining reply permission. |
 | Show when you type a reply | Be visible on a participating browser with Project **Discuss**. | **Show when I’m typing** starts unchecked each visit. Read-only guests can see the indicator. |
 | Ask for feedback | Invite a Commenter and explicitly allow **Participate in shared Projects** on their approved browser | New browsers start read-only. The Device choice applies across that browser's Projects, subject to each role. |
-| Delegate people management | Use Project admin only when the person should manage membership | They can invite another admin and change other non-owner roles. A participating browser may do more than send replies. |
+| Delegate people management | Use Project admin with **Participate in shared Projects** on the approved browser | They can invite another admin and change other non-owner roles. A participating browser may do more than send replies. |
 | Let someone refine an answer with an agent | Use the Shared Task agents preview with a Contributor and a participating browser | Contributor alone cannot start a shared Task run. Never give out a personal Device or operator session to fill the gap. |
 
 **Recommendation.** Keep Project roles and the independent Device ceiling.
