@@ -2577,6 +2577,8 @@ test.each([false, true])(
       actions: [{ id: 'approve', label: 'Approve' }],
     });
     activeChatsStore.initChat(chatId, {
+      agentSlug: 'demo-agent',
+      agentName: 'Demo',
       conversationId,
       title: 'Waiting chat',
     });
