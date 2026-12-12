@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { ProjectSharedTaskPresence } from '@kontourai/station-contracts/project-shared-task';
-import type { Hono } from 'hono';
+import type { Context, Hono } from 'hono';
 import { z } from 'zod/v3';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import { guardProjectResponse } from '../../services/projects/project-response-guard.js';
@@ -44,7 +44,7 @@ export function presenceFor(
   }
 }
 
-export function registerSharedTaskPresence(
+export function registerSharedTaskPresenceRoutes(
   app: Hono,
   deps: {
     presence?: Host;
@@ -56,7 +56,7 @@ export function registerSharedTaskPresence(
     authority(request: Request): Promise<ProjectSharedTaskAuthority>;
   },
 ) {
-  app.on(['GET', 'POST'], '/:slug/shared-work/:taskId/presence', async (c) => {
+  const handle = async (c: Context) => {
     const request = c.req.raw;
     c.header('Cache-Control', 'no-store');
     const refused = () =>
@@ -79,10 +79,13 @@ export function registerSharedTaskPresence(
           },
           404,
         );
+      const slug = c.req.param('slug');
+      const taskId = c.req.param('taskId');
+      if (!slug || !taskId) return refused();
       const authority = await deps.authority(request);
       const admission = await deps.service.admitRead(
-        await deps.scope(request, c.req.param('slug')),
-        c.req.param('taskId'),
+        await deps.scope(request, slug),
+        taskId,
         authority,
       );
       const reader = presenceFor(deps.presence, request, admission);
@@ -142,5 +145,7 @@ export function registerSharedTaskPresence(
     } catch {
       return refused();
     }
-  });
+  };
+  app.get('/:slug/shared-work/:taskId/presence', handle);
+  app.post('/:slug/shared-work/:taskId/presence', handle);
 }

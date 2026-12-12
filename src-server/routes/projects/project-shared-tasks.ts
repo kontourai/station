@@ -26,7 +26,7 @@ import {
 } from './shared-task-change-stream.js';
 import {
   presenceFor,
-  registerSharedTaskPresence,
+  registerSharedTaskPresenceRoutes,
 } from './shared-task-presence.js';
 
 export function createProjectSharedTaskRoutes(deps: {
@@ -40,7 +40,7 @@ export function createProjectSharedTaskRoutes(deps: {
   authority(request: Request): Promise<ProjectSharedTaskAuthority>;
 }) {
   const app = new Hono();
-  if (deps.presence) registerSharedTaskPresence(app, deps);
+  if (deps.presence) registerSharedTaskPresenceRoutes(app, deps);
   const missing = () =>
     Response.json(
       { success: false, error: 'Shared Task not found' },

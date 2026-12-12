@@ -1587,7 +1587,10 @@ test('shared Task presence starts hidden, requires each guest’s consent and dr
     });
   const read = async (person: typeof alice, command?: object) => {
     const response = await presence(person, command);
-    expect(response.status).toBe(200);
+    expect(
+      response.status,
+      response.ok ? undefined : await response.text(),
+    ).toBe(200);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     const { data } = (await response.json()) as {
       data: ProjectSharedTaskPresence;
@@ -1595,7 +1598,12 @@ test('shared Task presence starts hidden, requires each guest’s consent and dr
     expect(data.shareId).toBe(f.publication.shareId);
     return data;
   };
-  expect((await presence(alice)).status).toBe(404);
+  const disabled = await presence(alice);
+  expect(disabled.status).toBe(404);
+  expect(await disabled.json()).toMatchObject({
+    code: 'feature_preview_disabled',
+    previewId: preview,
+  });
   await f.featurePreviews.setEnabled(preview, true);
   const first = await read(alice);
   expect(first).toMatchObject({ canPublish: true, people: [] });
