@@ -131,6 +131,13 @@ test('a completed Task shows the full destination and keeps edits when a store d
           page.getByRole('button', { name: 'Cancel' }),
         ]) {
           await target.click({ trial: true });
+          // A trial press also starts the primary button's scale feedback.
+          await target.evaluate(async (element) => {
+            await new Promise(requestAnimationFrame);
+            await Promise.allSettled(
+              element.getAnimations().map((animation) => animation.finished),
+            );
+          });
           const box = (await target.boundingBox())!;
           expect(box.x).toBeGreaterThanOrEqual(0);
           expect(box.x + box.width).toBeLessThanOrEqual(width);
