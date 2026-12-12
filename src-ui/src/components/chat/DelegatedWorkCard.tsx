@@ -37,7 +37,7 @@ import {
 } from '../icons/Glyph';
 import { ChildWorkActivity } from './ChildWorkActivity';
 import { ChildWorkIdentity } from './ChildWorkIdentity';
-import { ChildWorkInstructionPanel } from './ChildWorkInstructionPanel';
+import { LazyChildWorkInstructionPanel } from './LazyChildWorkInstructionPanel';
 import { LazyMarkdown } from './LazyMarkdown';
 import './SubagentTranscriptCard.css';
 
@@ -319,7 +319,7 @@ export function DelegatedWorkCard({
             </pre>
           )}
           {item.producer === 'engine-subagent' && isAgent && (
-            <ChildWorkInstructionPanel
+            <LazyChildWorkInstructionPanel
               threadId={item.reporterThreadId}
               childId={item.childId}
               turnId={item.controls?.steer?.turnId}
