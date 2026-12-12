@@ -32,6 +32,24 @@ to the access you grant. Station never stores the other device's private
 key material. Revocation prevents future credential use; it does not undo
 already-completed effects or prove an active remote job was cancelled.
 
+To send work, open **Manage Station → Other Stations → Connect for tasks**.
+The **Station Fleet** preview offers the same action under **Stations (Execution
+hosts)**. The dialog selects sending work from the current Station and leaves
+device access unchecked. Confirm the destination and ask its owner to approve.
+Choose **Open another Station** to see **Stations you can open** and switch from this device.
+
+**Task access granted** describes the saved permission. Reachability is a
+separate check. A reachable Station can still be read-only, and the destination
+checks the Project folder and Agent when you delegate. In Fleet, expand
+**Connection details** on a paired Station to see its saved address and what
+to check if it is offline or a different Station answers.
+
+**Disk space available** shows the space the current Station can use on the
+drive that stores its settings and history. Project folders can live on
+different drives. Only the owner sees this reading. A missing reading appears
+as **Not reported**. Task permissions alone do not share another Station’s
+storage or change where tasks run.
+
 **Add a remote computer** — this Station reaches another Station and can
 **delegate execution** there. Enrolled peers use a scoped outbound credential;
 an SSH tunnel is another transport for those authenticated requests.

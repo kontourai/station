@@ -11,16 +11,16 @@ import {
 import type { FleetContributionManifest } from '@kontourai/station-contracts/fleet-contribution';
 import type { MobileDeviceSummary } from '@kontourai/station-contracts/mobile-device';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
+import type { HostResourceSnapshot } from '@kontourai/station-contracts/system-status';
 import type { BrowserSessionView } from '@kontourai/station-contracts/workspace-browser-pane';
 import {
   authenticatedFetch,
+  type PeerCredentialSummary,
   readEnvelopeOrThrow,
   type SshEnvironmentView,
-  StationHttpError,
   type SystemStatus,
   useContributedModelManifestQuery,
   useOrchestrationSessionsQuery,
-  usePeerCredentialsQuery,
   useRemoteSessionsQuery,
   useRunsQuery,
   useSshEnvironmentsQuery,
@@ -33,6 +33,7 @@ import { useResourcePostureForApiBaseQuery } from '@kontourai/station-sdk/resour
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useId, useState } from 'react';
 import { Button } from '../../components/Button';
+import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { InlineLink } from '../../components/InlineLink';
 import { StatusSummary } from '../../components/StatusSummary';
 import { ErrorState } from '../../components/state';
@@ -45,12 +46,22 @@ import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceCont
 import { useOpenDeviceInRegion } from '../../contexts/useOpenDeviceInRegion';
 import { useOpenBrowserSessionInRegion } from '../../contexts/useOpenInRegion';
 import { useThisStationName } from '../../hooks/useActiveStationName';
-import { STATION_READINESS_WATCH_MS } from '../../hooks/useExecutionStationCatalog';
 import {
   checkServerHealth,
   probeServerConnection,
 } from '../../lib/serverHealth';
+import { peerPlacementRefusals } from '../../utils/executionPlacement';
+import { formatBytes } from '../../utils/formatBytes';
 import { peerStationLabel } from '../../utils/peerEnvironmentOptions';
+import {
+  type StationHealth as Health,
+  peerHealth,
+  peerTaskAccess,
+  StationHostIcon,
+  StationPeerSetup,
+  stationHealthBadges,
+  useStationPeers,
+} from './StationPeerSetup';
 
 const NOT_REPORTED = 'Not reported';
 const TELEMETRY_POLL_MS = 15_000;
@@ -60,14 +71,6 @@ const TELEMETRY = {
   refetchOnMount: 'always',
   refetchInterval: TELEMETRY_POLL_MS,
 } as const;
-
-const healthBadges = {
-  connected: { label: 'Connected', tone: 'positive' },
-  reconnecting: { label: 'Reconnecting', tone: 'caution' },
-  offline: { label: 'Offline', tone: 'negative' },
-  unknown: { label: 'Unconfirmed', tone: 'neutral' },
-} as const;
-type Health = keyof typeof healthBadges;
 
 const engines = [
   { id: 'claude', label: 'Claude' },
@@ -183,15 +186,59 @@ function Load({ label, value }: { label: string; value?: number }) {
   );
 }
 
+function AvailableStorage({ storage }: Pick<FleetCardProps, 'storage'>) {
+  const valid =
+    storage &&
+    Number.isSafeInteger(storage.totalBytes) &&
+    Number.isSafeInteger(storage.availableBytes) &&
+    storage.totalBytes > 0 &&
+    storage.availableBytes >= 0 &&
+    storage.availableBytes <= storage.totalBytes;
+  return (
+    <div>
+      <dt>Disk space available</dt>
+      <dd>
+        {valid ? (
+          <>
+            {formatBytes(storage.availableBytes)}
+            <small>
+              of {formatBytes(storage.totalBytes)} on the Station drive
+            </small>
+          </>
+        ) : (
+          NOT_REPORTED
+        )}
+      </dd>
+    </div>
+  );
+}
+
+function peerGuidance(peer: PeerCredentialSummary, health: Health) {
+  if (health === 'unknown') return 'Station could not confirm this connection.';
+  if (peer.readiness?.reason === 'identity-mismatch')
+    return 'A different Station answered. Check the address with its owner before connecting again.';
+  if (health === 'offline')
+    return 'Check that Station is running and reachable from this network.';
+  if (health === 'recovering' || health === 'reconnecting')
+    return 'Wait for the Station to reconnect before sending work.';
+  if (health === 'connected')
+    return 'Connected over SSH. The saved address has separate access settings.';
+  return peerPlacementRefusals(peer).length
+    ? 'To send tasks, choose Connect for tasks and ask the owner to approve task access.'
+    : 'Choose this Station when you delegate. It checks the Project folder and Agent before starting.';
+}
+
 interface FleetCardProps {
   name: string;
-  current?: boolean;
+  local?: boolean;
+  peer?: PeerCredentialSummary;
   health: Health;
   transport: string;
   trust?: string;
   platform?: string;
   cpu?: number;
   memory?: number;
+  storage?: HostResourceSnapshot['storage'];
   sessions?: number;
   tasks?: number;
   scheduledRuns?: number;
@@ -204,13 +251,15 @@ interface FleetCardProps {
 
 function FleetCard({
   name,
-  current,
+  local,
+  peer,
   health,
   transport,
   trust,
   platform,
   cpu,
   memory,
+  storage,
   sessions,
   tasks,
   scheduledRuns,
@@ -222,28 +271,42 @@ function FleetCard({
 }: FleetCardProps) {
   const title = useId();
   const enginesHeading = useId();
+  const details = useId();
+  const [expanded, setExpanded] = useState(false);
   return (
     <article
       className="station-fleet__card content-stack"
       aria-labelledby={title}
     >
       <StatusSummary
-        title={name}
+        title={
+          <span className="station-fleet__name">
+            <StationHostIcon local={local} />
+            {name}
+          </span>
+        }
         headingId={title}
-        badge={healthBadges[health]}
+        badge={stationHealthBadges[health]}
       />
       <div className="station-fleet__identity">
-        {current && <span>This Station</span>}
+        {local &&
+          transport !== CONNECTION_ROUTE_LABELS.local &&
+          name !== 'This Station' && <span>This Station ·</span>}
         <span>{transport}</span>
         {trust && <Tag>{trust}</Tag>}
       </div>
       <dl className="station-fleet__facts">
-        <div>
-          <dt>Operating system</dt>
-          <dd>{platform ?? NOT_REPORTED}</dd>
-        </div>
-        <Load label="CPU" value={cpu} />
-        <Load label="Memory" value={memory} />
+        {local && (
+          <>
+            <div>
+              <dt>Operating system</dt>
+              <dd>{platform ?? NOT_REPORTED}</dd>
+            </div>
+            <Load label="CPU" value={cpu} />
+            <Load label="Memory" value={memory} />
+            <AvailableStorage storage={storage} />
+          </>
+        )}
         <div>
           <dt>Active sessions</dt>
           <dd>
@@ -259,63 +322,89 @@ function FleetCard({
             )}
           </dd>
         </div>
+        {local && (
+          <>
+            <div>
+              <dt>Tasks in progress</dt>
+              <dd>
+                {tasks === undefined ? (
+                  NOT_REPORTED
+                ) : (
+                  <InlineLink
+                    to="/"
+                    label={`${tasks} ${tasks === 1 ? 'task' : 'tasks'} in progress. Open Work`}
+                  >
+                    {tasks}
+                  </InlineLink>
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt>Scheduled runs</dt>
+              <dd>
+                {scheduledRuns === undefined ? (
+                  NOT_REPORTED
+                ) : (
+                  <InlineLink
+                    to="/automations"
+                    label={`${scheduledRuns} scheduled ${scheduledRuns === 1 ? 'automation' : 'automations'} running. Open Automations`}
+                  >
+                    {scheduledRuns}
+                  </InlineLink>
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt>Live browser sessions</dt>
+              <dd>{browser ?? NOT_REPORTED}</dd>
+            </div>
+            <div>
+              <dt>Booted mobile devices</dt>
+              <dd>{devices ?? NOT_REPORTED}</dd>
+            </div>
+          </>
+        )}
         <div>
-          <dt>Tasks in progress</dt>
-          <dd>
-            {tasks === undefined ? (
-              NOT_REPORTED
-            ) : (
-              <InlineLink
-                to="/"
-                label={`${tasks} Tasks in progress. Open Work`}
-              >
-                {tasks}
-              </InlineLink>
-            )}
-          </dd>
-        </div>
-        <div>
-          <dt>Scheduled runs</dt>
-          <dd>
-            {scheduledRuns === undefined ? (
-              NOT_REPORTED
-            ) : (
-              <InlineLink
-                to="/automations"
-                label={`${scheduledRuns} running scheduled automations. Open Automations`}
-              >
-                {scheduledRuns}
-              </InlineLink>
-            )}
-          </dd>
-        </div>
-        <div>
-          <dt>Live browser sessions</dt>
-          <dd>{browser ?? NOT_REPORTED}</dd>
-        </div>
-        <div>
-          <dt>Booted mobile devices</dt>
-          <dd>{devices ?? NOT_REPORTED}</dd>
-        </div>
-        <div>
-          <dt>Fleet inference</dt>
+          <dt>Model sharing</dt>
           <dd>
             {contribution ?? NOT_REPORTED}
-            {invokeGranted && <small>Invoke access granted</small>}
+            {invokeGranted && <small>Permission to use models</small>}
           </dd>
         </div>
       </dl>
-      <div className="station-fleet__engine-section">
-        <h4 id={enginesHeading}>Engines</h4>
-        <dl className="station-fleet__engines" aria-labelledby={enginesHeading}>
-          {engines.map(({ id, label }) => (
-            <div key={id}>
-              <dt>{label}</dt>
-              <dd>{engineReadiness(system, id)}</dd>
+      {peer && (
+        <div className="station-section__setup">
+          <DisclosureToggle
+            expanded={expanded}
+            onToggle={() => setExpanded(!expanded)}
+            controls={details}
+          >
+            Connection details
+          </DisclosureToggle>
+          {expanded && (
+            <div id={details}>
+              <p>{peer.apiBase}</p>
+              <p>{peerGuidance(peer, health)}</p>
             </div>
-          ))}
-        </dl>
-      </div>
+          )}
+        </div>
+      )}
+      {local && (
+        <div className="station-fleet__engine-section">
+          <h4 id={enginesHeading}>Engines</h4>
+          <dl
+            className="station-fleet__engines"
+            aria-labelledby={enginesHeading}
+          >
+            {engines.map(({ id, label }) => (
+              <div key={id}>
+                <dt>{label}</dt>
+                <dd>{engineReadiness(system, id)}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
     </article>
   );
 }
@@ -501,7 +590,7 @@ function ThisStationCard({ health }: { health: Health }) {
   return (
     <FleetCard
       name={name ?? 'This Station'}
-      current={Boolean(name && name !== 'This Station')}
+      local
       health={health}
       transport={CONNECTION_ROUTE_LABELS[transport]}
       trust={
@@ -519,6 +608,9 @@ function ThisStationCard({ health }: { health: Health }) {
       }
       platform={platformLabel}
       cpu={cpu}
+      storage={
+        grant?.kind === 'operator' ? resources?.resources?.storage : undefined
+      }
       memory={
         platform && platform !== 'darwin' && memory
           ? percent(100 * (1 - memory.freeBytes / memory.totalBytes))
@@ -573,13 +665,7 @@ export default function StationFleet() {
       : connection.status === 'connecting'
         ? 'reconnecting'
         : 'offline';
-  const peers = usePeerCredentialsQuery({
-    ...TELEMETRY,
-    enabled: isOperator,
-    refetchInterval: STATION_READINESS_WATCH_MS,
-  });
-  const peersForbidden =
-    peers.error instanceof StationHttpError && peers.error.status === 403;
+  const { peers, forbidden: peersForbidden } = useStationPeers(isOperator);
   const peerReadFailed = isOperator && peers.isError && !peersForbidden;
   const ssh = useSshEnvironmentsQuery(TELEMETRY);
   const remote = useRemoteSessionsQuery({
@@ -611,6 +697,9 @@ export default function StationFleet() {
   const ids = new Set([...peerById.keys(), ...sshById.keys()]);
   return (
     <section className="station-section" aria-label="Execution hosts">
+      {isOperator && peers.isSuccess && health === 'connected' && (
+        <StationPeerSetup />
+      )}
       {(observation?.grant.kind === 'device' ||
         (isOperator && peersForbidden)) && (
         <p>Other Stations are visible to the owner when added as peers.</p>
@@ -633,62 +722,56 @@ export default function StationFleet() {
       )}
       <div className="station-fleet__grid">
         <ThisStationCard health={health} />
-        {Array.from(ids, (id) => {
-          const peer = peerById.get(id);
-          const tunnel = sshById.get(id);
-          const scopes = peer?.scope.split(/\s+/) ?? [];
-          const readiness = peer?.readiness;
-          const peerHealth: Health =
-            readiness?.status === 'online'
-              ? 'connected'
-              : readiness?.status === 'recovering'
-                ? 'reconnecting'
-                : readiness?.status === 'unreachable'
-                  ? 'offline'
+        {ids.size > 0 && (
+          <div className="station-fleet__remotes">
+            {Array.from(ids, (id) => {
+              const peer = peerById.get(id);
+              const tunnel = sshById.get(id);
+              const scopes = peer?.scope.split(/\s+/) ?? [];
+              const directHealth = peerHealth(peer?.readiness);
+              const tunnelHealth = tunnel ? sshHealth(tunnel) : undefined;
+              const useTunnel =
+                tunnelHealth === 'connected' ||
+                (tunnel && directHealth !== 'reachable');
+              const hostHealth =
+                health === 'connected'
+                  ? ((useTunnel ? tunnelHealth : directHealth) ?? 'unknown')
                   : 'unknown';
-          const tunnelHealth = tunnel ? sshHealth(tunnel) : undefined;
-          const useTunnel =
-            tunnelHealth === 'connected' ||
-            (tunnel && peerHealth !== 'connected');
-          const hostHealth =
-            health === 'connected'
-              ? ((useTunnel ? tunnelHealth : peerHealth) ?? 'unknown')
-              : 'unknown';
-          const liveSessions =
-            hostHealth === 'connected' && tunnel?.state.phase === 'connected'
-              ? remoteSessions.get(tunnel.profile.id)
-              : undefined;
-          return (
-            <FleetCard
-              key={id}
-              name={
-                tunnel?.profile.name ?? (peer ? peerStationLabel(peer) : id)
-              }
-              health={hostHealth}
-              transport={
-                useTunnel
-                  ? 'SSH'
-                  : peer
-                    ? CONNECTION_ROUTE_LABELS[
-                        connectionRouteKind({
-                          url: peer.apiBase,
-                          kind: 'manual',
-                        })
-                      ]
-                    : NOT_REPORTED
-              }
-              trust={
-                peer &&
-                (scopes.length === 1 &&
-                scopes[0] === PAIRING_SCOPE_ORCHESTRATION_READ
-                  ? 'Read-only'
-                  : 'Scoped peer grant')
-              }
-              sessions={activeSessions(liveSessions)}
-              invokeGranted={scopes.includes(PAIRING_SCOPE_INFERENCE_INVOKE)}
-            />
-          );
-        })}
+              const liveSessions =
+                hostHealth === 'connected' &&
+                tunnel?.state.phase === 'connected'
+                  ? remoteSessions.get(tunnel.profile.id)
+                  : undefined;
+              return (
+                <FleetCard
+                  key={id}
+                  name={
+                    tunnel?.profile.name ?? (peer ? peerStationLabel(peer) : id)
+                  }
+                  health={hostHealth}
+                  peer={peer}
+                  transport={
+                    useTunnel
+                      ? 'SSH'
+                      : peer
+                        ? CONNECTION_ROUTE_LABELS[
+                            connectionRouteKind({
+                              url: peer.apiBase,
+                              kind: 'manual',
+                            })
+                          ]
+                        : NOT_REPORTED
+                  }
+                  trust={peer && peerTaskAccess(peer)}
+                  sessions={activeSessions(liveSessions)}
+                  invokeGranted={scopes.includes(
+                    PAIRING_SCOPE_INFERENCE_INVOKE,
+                  )}
+                />
+              );
+            })}
+          </div>
+        )}
       </div>
     </section>
   );

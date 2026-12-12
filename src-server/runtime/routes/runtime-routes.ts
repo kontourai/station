@@ -918,6 +918,7 @@ import { LocalV1Gateway } from '../../services/inference/local-v1-gateway.js';
 import { DiagnosticsService } from '../../services/infra/diagnostics-service.js';
 import { OperatingStateService } from '../../services/infra/operating-state-service.js';
 import { createServerLogReader } from '../../services/infra/server-log-reader.js';
+import { createStationStorageProbe } from '../../services/infra/station-storage.js';
 import { createStorageReport } from '../../services/infra/storage-report.js';
 import { TroubleshootService } from '../../services/infra/troubleshoot-service.js';
 import {
@@ -4179,6 +4180,12 @@ export function configureRuntimeRoutes(
     createSystemRoutes(
       {
         ...createRuntimeSystemRouteDeps(context),
+        stationStorage: workloadOperator
+          ? createStationStorageProbe(
+              context.configLoader.getProjectHomeDir(),
+              context.featurePreviews.stationFleet,
+            )
+          : undefined,
         workload: {
           ...(workloadOperator ? { operator: workloadOperator } : {}),
           resolveCallerSession: (request) =>

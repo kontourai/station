@@ -30,6 +30,9 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { PendingPairingReconciler } from '../components/PendingPairingReconciler';
+import { NavigationProvider } from '../contexts/NavigationContext';
+import { consumePendingConnectionsModal } from '../lib/connectionModalEvents';
+import { StationPeerSetup } from '../views/station/StationPeerSetup';
 
 const wire = vi.hoisted(() => ({
   start: vi.fn(),
@@ -547,6 +550,45 @@ describe('Connect Station grant composition', () => {
       unregister();
       Reflect.deleteProperty(navigator, 'mediaDevices');
     }
+  });
+
+  test('Connect for tasks goes through approval without adding this device or switching Stations', async () => {
+    const setup = render(
+      <NavigationProvider>
+        <StationPeerSetup />
+      </NavigationProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Connect for tasks' }));
+    const intent = consumePendingConnectionsModal();
+    expect(intent?.mode).toBe('connect-station');
+    setup.unmount();
+    mount(false, undefined, intent ?? {});
+    await identify();
+    expect(
+      screen.getByRole('checkbox', {
+        name: /Let Kontour send work/,
+        checked: true,
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('checkbox', {
+        name: /from this device/,
+        checked: false,
+      }),
+    ).toBeTruthy();
+    expect(wire.start).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Request selected access' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Check approval' }),
+    );
+    await screen.findByText(/Peer access approved/);
+    expect(wire.start).toHaveBeenCalledOnce();
+    expect(wire.complete).toHaveBeenCalledOnce();
+    expect(wire.joinPanel).not.toHaveBeenCalled();
+    expect(wire.commit).not.toHaveBeenCalled();
+    expect(wire.select).not.toHaveBeenCalled();
   });
 
   test('identifies once, requests peer access from the captured controller, and saves Device access independently without activating it', async () => {

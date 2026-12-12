@@ -12,6 +12,22 @@
 > blanket OAuth/SSO restrictions below must be read in their historical scope;
 > a Kontour-hosted account adapter is distinct from operator-configured OIDC.
 
+## Cross-route conversation access (#546, owner decision)
+
+Use explicit, revocable links for a personal device that reaches the same
+Station directly and through verified Tailscale ingress. This is the selected
+design. The existing device family and sign-in precedence below remain in
+effect until the link is implemented and verified.
+
+Show the Station, device, verified account and history affected in one
+approval. Require proof of both identities, preserve existing owner ids and
+check current scopes on each access. Reject a conflicting binding. Never
+infer a link from names, addresses, a shared network or matching email.
+Unlinking or revoking the device must end access that depends on the link,
+including open streams and cached views. Keep independent grants intact.
+A link gives no new ability to send tasks, manage a Station or access another
+Project. Record approval and removal without copying credentials.
+
 ## Retained decision record
 
 > Status: **decision record**. Principal attribution is now landed; independent
