@@ -714,7 +714,19 @@ shows its actual expiry and **Copy invitation**, with the link available behind
 a disclosure for manual selection. Send it privately. The recipient signs in
 and explicitly accepts, then requests browser access. The Station operator
 uses **Review browser requests** to open Notifications and review the request.
-Account sign-in and Project membership alone do not approve a Device.
+Check the account name and select **Use …’s Project access**. Browser
+approval requires an [owner passkey](operator-passkeys.md). Enter the number
+from the guest's screen on the consent page. If the Station has no trusted
+consent origin, use the command shown in the review dialog on the Station
+host. For a named local Station, specify the intended Station explicitly.
+
+```sh
+station environment access approve <request-id> --bind-account --station=<name>
+```
+
+Confirm the intended browser and account before entering the number. The
+browser starts read-only even for a Commenter. See [reply access](#browser-invitation-entry)
+below. Account sign-in and Project membership alone do not approve a Device.
 
 Use **Project members** to change roles or revoke membership, and **Invitations**
 to inspect acceptance or cancel a pending link. Account recovery and session
@@ -753,10 +765,13 @@ After acceptance, this entry requests an immutable account-bound Device and
 opens the accepted Project from the signed-in account’s current catalogue. A
 Task invitation carries its publication ID through local sign-in and browser
 approval. The recipient sees the brief first and can reply there or in Chat.
-A new browser starts with read access. For replies the owner must also grant
-the browser **Participate in shared Projects** under Devices with access. The recipient can
-then choose **Check reply access**. Bookmarking the open Task preserves its
-destination. Reopening checks the current Project and exact publication again.
+A new browser starts with read access. If the Task says **Read-only**, the
+owner checks that the Project role permits discussion and grants the browser
+**Participate in shared Projects** under Devices with access. The recipient
+chooses **Check reply access**. **Still read-only** means replies remain
+unavailable. If Station couldn't check, choose **Retry reply access**.
+Bookmarking the open Task preserves its destination. Reopening checks the
+current Project and exact publication again.
 It rechecks the exact signed-in principal around each read, removes stale query
 authority when the Station or account changes, and returns to Device approval
 when that grant is revoked. It never mounts the personal Station provider tree

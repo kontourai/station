@@ -121,17 +121,20 @@ the host channel remains available with no identity provider or passkey setup.
 
 ## Change device access from the browser
 
-A browser on the Station host without a configured HTTPS consent origin can no
-longer change device access from this panel. Use `station environment access …`
-on the host instead.
+To approve an invited person's browser, open **Review** in **Devices**.
+Check the account name and expand **Account details** to verify the provider
+and account ID. Choose the account's Project access, then **Continue**.
+The separate consent page names the browser, account and read-only grant.
+Enter the six digits the guest sees and confirm with a fresh owner passkey.
+If asked, enroll and sign in first, then return to the request.
 
-To approve an invited person's browser, open pairing management and choose the
-account's Project access. Approve opens a separate passkey review naming the
-browser, Station account and read-only access; account details expose the
-provider and account ID. Confirm with a fresh
-passkey; the request stays pending until that confirmation succeeds. If needed,
-enroll and sign in as described above, then return and approve again. Without a
-configured HTTPS consent origin, use the host CLI's `--bind-account` path.
+Passkey review needs a trusted HTTPS consent origin. Without one, follow
+the [host approval instructions](deployment-authentication.md#invite-and-manage-people-from-a-project)
+and use the dialog's `--bind-account` command on the Station host. Approval
+starts the browser read-only. [Allowing replies](deployment-authentication.md#browser-invitation-entry)
+is a separate access change.
+
+For a change made through the operator passkey session, follow these steps.
 
 1. Sign in as operator. Choose **Change access**, select permissions, and choose
    **Apply**. Revoking a device or removing its revoked record uses the same flow.

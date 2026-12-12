@@ -2,21 +2,39 @@
 
 `tests/project-task-room-collaboration.spec.ts` is the retained real-browser acceptance fixture for the personal Station Task room. It starts an isolated production server/UI, creates a Project and Task through shipped HTTP/UI entry points, pairs a second browser as a distinct device, and targets the rendered Task workspace rather than injected pane props.
 
-The [guest Task journey](../../tests/project-guest-shared-task-live.spec.ts) uses an
-operator browser to publish a Task and invite a Commenter. A second browser
-creates its own account, accepts the invitation, requests approval and lands on
-the brief. The fixture approves the browser and promotes its scope through the
-operator API. After that, both browsers exchange messages. The guest keeps an
-unsent draft through an incoming reply, reopens the Task after reload and loses
-access after revocation. This is a controlled one-host journey. First-time
-participants still need to try the approval screens themselves.
+In the [guest Task journey](../../tests/project-guest-shared-task-live.spec.ts),
+the operator sends a message, edits the brief, publishes the Task and invites
+a Commenter. A second browser creates an account, accepts the invitation and
+requests access. The operator reviews the request in **Devices** and selects
+the guest's Project access. The isolated home has no trusted consent origin.
+The test checks the command offered by the dialog and runs the host CLI with
+the displayed number, explicit local endpoint and noninteractive confirmation.
+This leaves the [owner passkey path](../guides/operator-passkeys.md) untested.
+The guest lands on the brief, checks reply access with Enter and still sees
+a read-only Task. The operator chooses **Participate in shared Projects** for
+that browser. The guest checks again and both browsers exchange messages.
+The guest keeps an unsent draft through an incoming reply and reopens the Task
+after reload. The test shows the guest's Chat and editable reply field, then
+uses **Revoke sharing** in the operator's Task. Reopening the bookmarked
+publication in the same guest browser shows the access change, clears the
+protected view and leaves history requests returning 404. Membership
+revocation is a separate operation. The same account and Device remain active.
+
+Run the [multiplayer checks](../plans/multiplayer-validation.md#run-the-local-checks)
+to reproduce this one-host journey. The fixture uses the operator API for
+Project and Task creation, enabling Project sharing, checking Device identity
+and removing membership. First-time participants still need to try the
+journey themselves. Reopening a bookmark does not measure how quickly an idle
+client loses its view.
 
 The recipient sees the Project name, Task title and brief before the reply box.
+The following captures show the November 17 layout.
 [Phone capture](../reviews/project-sharing-20261117/task-brief-phone.png) ·
 [Desktop capture](../reviews/project-sharing-20261117/task-brief-desktop.png)
 
 The separate `renders Task collaboration member names and avatars` case in
-that file uses an explicit browser history and SSE fixture to render two member
+the [personal Task room suite](../../tests/project-task-room-collaboration.spec.ts)
+uses an explicit browser history and SSE fixture to render two member
 names and the header stack at 390 and 1440 pixels in both themes. It checks
 presentation only; those fixture actors are not a real two-account browser
 journey or a deployed/native acceptance receipt.
