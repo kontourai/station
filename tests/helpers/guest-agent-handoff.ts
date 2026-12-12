@@ -4,6 +4,7 @@ import {
   getProjectAccess,
 } from '@kontourai/station-sdk/project-access-client';
 import { expect, type Page } from '@playwright/test';
+import { exerciseAnswerReview } from './guest-answer-review';
 
 // Opt-in only. This journey makes two real requests with synthetic input.
 // The ordinary guest suite must never use an operator's installed model.
@@ -96,6 +97,15 @@ export async function exerciseGuestAgentHandoff(input: {
   });
   expect(provider.id).toBeTruthy();
   await choice(true);
+  await configure('/api/feature-previews/task-review', 'PUT', {
+    enabled: true,
+  });
+  await viewer.evaluate(() => {
+    localStorage.setItem(
+      'station-device-settings-v1',
+      JSON.stringify({ version: 2, values: { theme: 'dark' } }),
+    );
+  });
   const setup = await operator.context().newPage();
   const agentId = 'release-editor';
   try {
@@ -201,7 +211,10 @@ export async function exerciseGuestAgentHandoff(input: {
   const inspect = async (page: Page, ordinal: number) => {
     const mine = (page === guest) === (ordinal === 1);
     const button = page.getByRole('button', {
-      name: `Answer ${ordinal} · ${mine ? 'You' : 'Teammate'}`,
+      name:
+        ordinal === 1
+          ? `Answer 1 · ${mine ? 'You' : 'Teammate'}`
+          : `Answer 2 · Revision 1 · ${mine ? 'You' : 'Teammate'}`,
       exact: true,
     });
     await expect(button).toBeVisible({ timeout: 315000 });
@@ -231,7 +244,8 @@ export async function exerciseGuestAgentHandoff(input: {
   await send(guest, 'Write the rollout window in one sentence.');
   const original = await inspect(viewer, 1);
   expect(await inspect(guest, 1)).toEqual(original);
-  await viewer.getByRole('button', { name: 'Refine this answer' }).click();
+  const checkOriginal = await exerciseAnswerReview(guest, viewer, capture);
+  await viewer.getByRole('button', { name: 'Refine this answer' }).tap();
   await send(
     viewer,
     'Keep the same schedule. Begin with the exact words Support confirmed.',
@@ -243,6 +257,7 @@ export async function exerciseGuestAgentHandoff(input: {
     original.reference.originSessionId,
   );
   expect(await inspect(viewer, 2)).toEqual(revision);
+  await checkOriginal();
   await role(viewer, 'viewer');
   expect((await read(viewer, publications)).status).toBe(404);
   expect((await read(guest, publications)).status).toBe(200);
@@ -250,12 +265,21 @@ export async function exerciseGuestAgentHandoff(input: {
   await expect(
     viewer.getByRole('region', { name: 'Published answer' }),
   ).toHaveCount(0);
+  await expect(
+    viewer.getByRole('region', { name: 'Answer comments' }),
+  ).toHaveCount(0);
+  await expect(
+    viewer.getByText('Please credit Support.', { exact: true }),
+  ).toHaveCount(0);
   await expect(ask(guest)).toBeVisible();
   const history = await read(viewer, `${room}/history`);
   expect(history.status).toBe(200);
   expect(history.body.data.kind).toBe('available');
   expect(JSON.stringify(history.body.data)).not.toContain('Support confirmed');
   await role(guest, 'commenter');
+  await configure('/api/feature-previews/task-review', 'PUT', {
+    enabled: false,
+  });
   await choice(false);
   for (const page of [guest, viewer]) {
     await page.reload();
