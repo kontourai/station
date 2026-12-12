@@ -38,10 +38,14 @@ function captureCommands(screens) {
  *   commands: string[],
  * }}
  */
-export function galleryCoverage({ changedPaths, rootDir = process.cwd() }) {
+export function galleryCoverage({
+  changedPaths,
+  rootDir = process.cwd(),
+  moduleGraph = undefined,
+}) {
   const uiPaths = [...new Set(changedPaths)].filter(isGalleryUiPath).sort();
   if (uiPaths.length === 0) return null;
-  const graph = createUiModuleGraph(rootDir);
+  const graph = moduleGraph ?? createUiModuleGraph(rootDir);
   const shell = graph.closure(GALLERY_SHELL_ENTRIES, { followDynamic: false });
   const closures = Object.entries(GALLERY_SCREEN_ENTRIES).map(
     ([screen, entries]) => [
