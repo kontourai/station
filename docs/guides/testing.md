@@ -332,10 +332,37 @@ writer exercises SQLite and serving-worker freshness. Live engine dispatch,
 event delivery to subscribers and browser interactions need separate evidence.
 
 For each phase, `eventLoopDelayMs.stallsOverOneSecond` counts gaps longer than
-one second between 10 ms probe ticks, including the gap to sampling. Report
-the count alongside `elapsedMs`. A short sample cannot establish an hourly
-rate. For an hour or more of comparable observations, divide the total count
-by total observed hours.
+one second between 10 ms probe ticks, including the gap to sampling.
+`stallsPerHour` is null until that phase has an hour of observations. For a
+completed phase at or above an hour, the runner divides the count by the
+actual observed hours (`elapsedMs / 3600000`).
+
+To observe an hour of concurrent streaming, use a quiet host.
+
+```sh
+npm run perf:server-scenario -- --busy --stream-seconds=3600
+```
+
+Add `--idle-seconds=3600` for a full idle hour on the same fixture before the
+read and streaming phases. Each flag accepts 1–3600 whole seconds. Without
+these flags idle lasts 60 seconds and streaming ends after the original batch.
+
+`--stream-seconds` requires `--busy` and adds `phases.sustainedStreaming`.
+The [runner](../../scripts/bench/server-scenario-sustained.mjs) uses one
+continuous serving-worker probe across successive 120-round batches. Each
+batch starts a new writer and a distinct turn. It checks every committed
+delta through the HTTP window before accepting the batch, finishing the
+last batch even if it crosses the requested duration. The observation includes
+writer setup, final reads and probe settlement. Existing request, probe and
+writer deadlines still apply. Compare the pooled `handshakeMs.p99` with the
+target below 1,000 ms (#5739). For each purpose, subtract `afterStreaming`
+from `afterSustained` and divide the read delta by elapsed seconds to get
+reads per second. Compare reuse and refresh deltas over the same interval.
+
+Check `outcome` first. A failed request or incomplete batch fails the run.
+`sustained` records the requested duration, the last verified `observedMs`,
+`completedBatches` and any `pendingBatch`. Retain failed receipts and report
+missing time separately. Only completed runs supply qualification evidence.
 
 Receipts and bounded server logs land under
 `.kontourai/server-scenario/<exact-source-SHA>/<run-id>/`. A receipt records the
