@@ -77,7 +77,15 @@ export interface RemoteStationForwarder {
   resolve(
     environmentId: string,
     requestedProjectPath?: string,
+    options?: { peerOnly: boolean },
   ): Promise<RemoteStationTarget>;
+}
+
+export class RemoteStationPeerRequiredError extends Error {
+  constructor() {
+    super('The selected Station must be a saved peer.');
+    this.name = 'RemoteStationPeerRequiredError';
+  }
 }
 
 /**
@@ -558,7 +566,7 @@ export function createRemoteStationForwarder(
   };
 
   return {
-    async resolve(environmentId, requestedProjectPath) {
+    async resolve(environmentId, requestedProjectPath, options) {
       const saved = deps.ssh
         .list()
         .find(
@@ -566,14 +574,20 @@ export function createRemoteStationForwarder(
         );
       // Only an absent SSH profile may fall back to a direct peer. Do not
       // interpret a connection error's text as permission to change routes.
-      if (saved) return connectSsh(saved, environmentId, requestedProjectPath);
+      if (saved) {
+        if (options?.peerOnly) throw new RemoteStationPeerRequiredError();
+        return connectSsh(saved, environmentId, requestedProjectPath);
+      }
       let peer: Peer | null;
       try {
         peer = deps.peers.get(environmentId);
       } catch {
         throw new Error('The selected peer environment is unavailable');
       }
-      if (!peer) throw new Error(SSH_ENVIRONMENT_NOT_FOUND_MESSAGE);
+      if (!peer) {
+        if (options?.peerOnly) throw new RemoteStationPeerRequiredError();
+        throw new Error(SSH_ENVIRONMENT_NOT_FOUND_MESSAGE);
+      }
       if (deps.readiness) {
         const readiness = await deps.readiness.probe(
           { environmentId, apiBase: peer.apiBase },

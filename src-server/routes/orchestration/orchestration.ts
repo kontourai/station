@@ -5250,23 +5250,6 @@ export function createOrchestrationRoutes(
       const portableIntent =
         body.target.workspace?.kind === 'project-portable' ||
         body.target.workspace?.kind === 'project-portable-prepared';
-      // #2875: preparation is a phase of one #485 attempt — the claim is
-      // where its outcome is recorded — so a prepared intent without an
-      // attempt id refuses here, before anything is forwarded or claimed.
-      if (
-        body.target.workspace?.kind === 'project-portable-prepared' &&
-        body.attemptId === undefined
-      ) {
-        return c.json(
-          {
-            success: false,
-            error:
-              RECEIVER_EXECUTION_REFUSAL_COPY.execution_preparation_attempt_required,
-            code: 'execution_preparation_attempt_required',
-          },
-          403,
-        );
-      }
       // #485 receiver request-claim slice: validate the opt-in correlation
       // at the route seam. The attempt id is admitted ONLY on a portable
       // intent (any other topology is an explicit refusal, never a silent
@@ -5441,7 +5424,7 @@ export function createOrchestrationRoutes(
         !!senderRequest &&
         !roomRequest &&
         !body.attemptId &&
-        body.target.workspace?.kind === 'project-portable' &&
+        portableIntent &&
         peerEnvironmentId !== undefined;
       if (
         existingAttempt &&
@@ -5451,6 +5434,22 @@ export function createOrchestrationRoutes(
       const shouldRecoverPeer =
         canRecoverPeer &&
         (existingAttempt || deps.peerDelegationRecoveryEnabled?.());
+      // A prepared receiver must claim an attempt before checking the source.
+      // A verified sender may reserve that id on behalf of its calling Task.
+      if (
+        body.target.workspace?.kind === 'project-portable-prepared' &&
+        body.attemptId === undefined &&
+        !shouldRecoverPeer
+      )
+        return c.json(
+          {
+            success: false,
+            error:
+              RECEIVER_EXECUTION_REFUSAL_COPY.execution_preparation_attempt_required,
+            code: 'execution_preparation_attempt_required',
+          },
+          403,
+        );
       let reservedPeer: PeerDispatchAttempt | undefined;
       const peerAttemptRecovery: DelegateTaskRequest['peerAttemptRecovery'] =
         shouldRecoverPeer && senderRequest
@@ -5472,9 +5471,14 @@ export function createOrchestrationRoutes(
                 reservedPeer = attempt;
                 return attempt.attemptId;
               },
-              confirm(taskId, turnId) {
+              confirm(taskId, turnId, workspaceRevision) {
                 if (reservedPeer)
-                  peerRecovery?.confirm(reservedPeer, taskId, turnId);
+                  peerRecovery?.confirm(
+                    reservedPeer,
+                    taskId,
+                    turnId,
+                    workspaceRevision,
+                  );
               },
             }
           : undefined;

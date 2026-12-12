@@ -25,6 +25,12 @@ import {
   type ExecutionConfinementRecord,
   STATION_CONFINEMENT_RECORD_METADATA_KEY,
 } from '@kontourai/station-contracts/execution-confinement';
+import {
+  EXECUTION_PREPARATION_PROTOCOL,
+  isFullGitCommit,
+  parseVerifiedWorkspaceRevision,
+  verifiedWorkspaceRevisionFromReceipt,
+} from '@kontourai/station-contracts/execution-preparation';
 import type {
   EnvironmentRef,
   ExecutionModelRequest,
@@ -224,6 +230,7 @@ import {
   fetchRemoteStation,
   isRemoteStationTarget,
   type RemoteStationForwarder,
+  RemoteStationPeerRequiredError,
   RemoteStationTimeoutError,
 } from '../services/remote-stations/remote-station-forwarder.js';
 import {
@@ -2818,7 +2825,12 @@ async function currentHandshake(): Promise<StationHandshake> {
  *   credentials for another Station.
  */
 async function resolveTarget(
-  input: Pick<DelegationEnvironmentSelection, 'environmentId' | 'projectPath'>,
+  input: Pick<
+    DelegationEnvironmentSelection,
+    'environmentId' | 'projectPath'
+  > & {
+    peerOnly?: boolean;
+  },
   remote?: RemoteStationForwarder,
   orchestrationService?: OrchestrationService,
 ): Promise<DelegationTarget> {
@@ -2844,7 +2856,11 @@ async function resolveTarget(
     }
     return { ...here, relayEnvironmentId: input.environmentId };
   }
-  const target = await remote.resolve(input.environmentId, input.projectPath);
+  const target = input.peerOnly
+    ? await remote.resolve(input.environmentId, input.projectPath, {
+        peerOnly: true,
+      })
+    : await remote.resolve(input.environmentId, input.projectPath);
   if (!isRemoteStationTarget(target))
     throw new Error('A remote Station target must come from its forwarder');
   return {
@@ -5241,7 +5257,15 @@ export async function inspectRemoteDelegationAttempt(
       reply.turnId.trim().length > 0 &&
       reply.turnId.length <= 512
     ) {
-      return { kind: 'accepted', taskId: reply.taskId, turnId: reply.turnId };
+      const workspaceRevision = parseVerifiedWorkspaceRevision(
+        reply.workspaceRevision,
+      );
+      return {
+        kind: 'accepted',
+        taskId: reply.taskId,
+        turnId: reply.turnId,
+        ...(workspaceRevision ? { workspaceRevision } : {}),
+      };
     }
   } catch {
     // An unavailable read supplies no evidence of whether the POST took effect.
@@ -6216,6 +6240,7 @@ export async function delegateTask(
   // facts only (never body/userId/metadata) — see isInboundDelegationPeer.
   const inboundPeer =
     portableIntent === true && isInboundDelegationPeer(input.inboundDeviceKind);
+  const managedPreparation = input.peerAttemptRecovery && preparedWorkspace;
   // The ONE environment resolution for this dispatch: the route never
   // resolves, so there is no second resolution to race these endpoints.
   const selectedTarget = await resolveTarget(
@@ -6224,10 +6249,18 @@ export async function delegateTask(
         input.target.environment.kind === 'saved'
           ? input.target.environment.id
           : undefined,
+      ...(managedPreparation ? { peerOnly: true } : {}),
     },
     remote,
     orchestrationService,
-  );
+  ).catch((error: unknown) => {
+    if (managedPreparation && error instanceof RemoteStationPeerRequiredError)
+      throw new ReceiverExecutionRefusal(
+        'execution_preparation_attempt_required',
+        RECEIVER_EXECUTION_REFUSAL_COPY.execution_preparation_attempt_required,
+      );
+    throw error;
+  });
   if (
     input.expectedPeerUpdatedAt !== undefined &&
     (selectedTarget.kind !== 'peer' ||
@@ -6280,8 +6313,14 @@ export async function delegateTask(
       );
     }
   }
-  if (input.peerAttemptRecovery && selectedTarget.kind !== 'peer')
+  if (input.peerAttemptRecovery && selectedTarget.kind !== 'peer') {
+    if (managedPreparation)
+      throw new ReceiverExecutionRefusal(
+        'execution_preparation_attempt_required',
+        RECEIVER_EXECUTION_REFUSAL_COPY.execution_preparation_attempt_required,
+      );
     throw new CreateRequestConflictError();
+  }
   // #484 phase A: a portable intent aimed at a PEER is gated on the peer's
   // own advertised capability (its public handshake). An older receiver
   // would refuse the unknown workspace variant at its schema anyway; the
@@ -6365,7 +6404,15 @@ export async function delegateTask(
       ? peerGrantBinding(selectedTarget)
       : undefined;
     if (input.peerAttemptRecovery) {
-      const current = await remote?.resolve(selectedTarget.environmentId);
+      const current = await (managedPreparation
+        ? remote?.resolve(selectedTarget.environmentId, undefined, {
+            peerOnly: true,
+          })
+        : remote?.resolve(selectedTarget.environmentId)
+      )?.catch((error: unknown) => {
+        if (error instanceof RemoteStationPeerRequiredError) return;
+        throw error;
+      });
       if (
         !grantBinding ||
         !current ||
@@ -6401,6 +6448,7 @@ export async function delegateTask(
     // path.
     let attemptId = input.delegationAttemptId;
     if (input.peerAttemptRecovery && grantBinding) {
+      const preparation = preparedWorkspace?.preparation;
       attemptId = input.peerAttemptRecovery.reserve({
         environmentId: selectedTarget.environmentId,
         grantBinding,
@@ -6412,6 +6460,22 @@ export async function delegateTask(
           },
           input.delegation,
         ),
+        ...(preparedWorkspace &&
+        preparation?.protocol === EXECUTION_PREPARATION_PROTOCOL &&
+        preparation.mode === 'existing-realization' &&
+        preparation.guarantees.length > 0 &&
+        preparation.guarantees.every(
+          (value) => value === 'version-matched-when-checked',
+        ) &&
+        preparation.version.scheme === 'git-commit' &&
+        isFullGitCommit(preparation.version.value)
+          ? {
+              preparation: {
+                resourceId: preparedWorkspace.resourceId,
+                version: preparation.version,
+              },
+            }
+          : {}),
       });
     }
     const remoteHandle = portableIntent
@@ -6461,7 +6525,11 @@ export async function delegateTask(
       TASK_SESSION_ID_PATTERN.test(handle.taskId) &&
       handle.turnId
     )
-      input.peerAttemptRecovery.confirm(handle.taskId, handle.turnId);
+      input.peerAttemptRecovery.confirm(
+        handle.taskId,
+        handle.turnId,
+        verifiedWorkspaceRevisionFromReceipt(handle.resolution?.preparation),
+      );
     if (selectedTarget.kind === 'peer' && orchestrationService) {
       orchestrationService.recordPeerDelegationActivityDispatch({
         taskId: handle.taskId,
