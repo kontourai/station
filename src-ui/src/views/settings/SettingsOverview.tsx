@@ -189,7 +189,7 @@ export function SettingsOverview({
           <AreaCards scope="account" values={accountValues} />
           <div className="settings-overview__group-action">
             <InlineLink to={hrefForSection('account-preferences')}>
-              Open Account
+              Open account
             </InlineLink>
           </div>
         </PageGroup>

@@ -83,7 +83,7 @@ export function PermissionsPreview({
         : managed.clamp(resolved.mode);
   const reasonBySource: Record<typeof resolved.source, string> = {
     'session override': 'you chose it in this chat.',
-    'agent default': `the ${agent?.name} Agent sets it.`,
+    'agent default': `the ${agent?.name} agent sets it.`,
     'project default': `the ${project?.name} Project sets it.`,
     'project last used': `it was last used in the ${project?.name} Project.`,
     'project unavailable': '',
@@ -140,7 +140,7 @@ export function PermissionsPreview({
             value={agent?.slug ?? ''}
             onChange={(event) => setAgent(event.target.value)}
           >
-            <option value="">No Agent</option>
+            <option value="">Without an agent</option>
             {agents.map(({ slug, name }) => (
               <option value={slug} key={slug}>
                 {name}
@@ -227,7 +227,7 @@ export function PermissionsPreview({
           <strong>{approvalModeLabel(requestedMode)}</strong>, because {reason}
         </output>
       ) : (
-        <p>Choose an Agent or engine to see the mode.</p>
+        <p>Choose an agent or engine to see the mode.</p>
       )}
     </div>
   );

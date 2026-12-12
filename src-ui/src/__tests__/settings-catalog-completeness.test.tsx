@@ -911,7 +911,7 @@ describe('settings catalog completeness', () => {
       facts.getByRole('link', { name: /^Open / }).getAttribute('href'),
     ).toBe('/station');
     expect(
-      account.getByRole('link', { name: 'Open Account' }).getAttribute('href'),
+      account.getByRole('link', { name: 'Open account' }).getAttribute('href'),
     ).toBe('/settings?view=account-preferences');
     expect(
       device

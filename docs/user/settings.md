@@ -54,7 +54,7 @@ device, review them through **Import previous preferences**.
 
 With the **Settings overview** preview enabled, Settings groups account
 preferences, device preferences, and the Stations you can reach. Use **Open
-Account** or **Open layout and panes** to open the group's main settings page.
+account** or **Open layout and panes** to open the group's main settings page.
 Each individual setting still links to its own editor. Station rows show device
 names and token trends when those reads are available.
 
