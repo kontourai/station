@@ -1,5 +1,5 @@
 {
-  "pageLocalMediaQueryCeiling": 97,
+  "pageLocalMediaQueryCeiling": 96,
   "pageLocal": {
     "src-ui/src/components/Checkbox.css": {
       "count": 1,
@@ -228,10 +228,6 @@
     "src-ui/src/views/settings/KeyboardShortcutsSection.css": {
       "count": 1,
       "reason": "Shortcut rows go single-column on touch and the capture control takes a 44px box."
-    },
-    "src-ui/src/views/settings/KnowledgeStoreSection.css": {
-      "count": 1,
-      "reason": "The Obsidian action row stretches and wraps, with touch floors on its controls."
     },
     "src-ui/src/views/skills-view.css": {
       "count": 2,

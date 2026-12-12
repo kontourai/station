@@ -45,10 +45,6 @@
     {
       "row": "src-ui/src/views/project-page/ProjectLiveWorkSection.tsx :: TaskRoomLiveWorkRow :: span.project-page__live-work-controls",
       "labelledActions": 4
-    },
-    {
-      "row": "src-ui/src/views/settings/KnowledgeStoreSection.tsx :: ConnectObsidianVault :: div.knowledge-store-section__obsidian-actions",
-      "labelledActions": 3
     }
   ],
   "primaryViews": {}
