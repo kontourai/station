@@ -1504,13 +1504,19 @@ export function useSendMessage(
         const refreshPatchComments = (executionSessionId: string) => {
           if (!content.includes('Patch comment ') || !requestScope?.isCurrent())
             return;
+          const reviewedSessions = new Set([executionSessionId]);
+          for (const message of currentState?.messages ?? []) {
+            if (message.sessionId) reviewedSessions.add(message.sessionId);
+          }
           void queryClient.invalidateQueries({
             queryKey: [
               'turn-checkpoint-diff',
               apiBase,
               requestScope.authorityKey,
-              executionSessionId,
             ],
+            predicate: ({ queryKey }) =>
+              typeof queryKey[3] === 'string' &&
+              reviewedSessions.has(queryKey[3]),
           });
         };
         if (queuedResult?.outcome === 'queued') {

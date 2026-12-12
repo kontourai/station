@@ -236,13 +236,30 @@ describe('POST /chat whenBusy queue (#3568)', () => {
       };
       const world = station({
         root: home,
+        modelPerTurn: false,
         turnPatchComments: {
           store: comments,
           readPatch: async () => observation,
           requirePreview: () => {},
         },
       });
-      await world.busy();
+      const first = await world.send('first', 'read the file');
+      expect(first.status, await first.clone().text()).toBe(200);
+      world.adapter.holdTurns = true;
+      const handoff = await world.send('handoff', 'continue with a new model', {
+        target: {
+          environment: { kind: 'current' },
+          agent: AGENT,
+          model: { override: 'claude-other-model' },
+        },
+      });
+      expect(handoff.status, await handoff.clone().text()).toBe(200);
+      expect(world.service.currentConversationSessionId(CONVERSATION)).not.toBe(
+        CONVERSATION,
+      );
+      await eventually(() =>
+        expect(world.inbox.mustQueue(CONVERSATION)).toBe(true),
+      );
       const scope = {
         tenantId: null,
         threadId: CONVERSATION,

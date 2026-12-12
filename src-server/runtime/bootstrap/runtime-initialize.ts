@@ -83,6 +83,7 @@ import { publicIdentityAgentSetView } from '../../services/agents/runtime-agent-
 import { ApprovalGuardianService } from '../../services/approvals/approval-guardian.js';
 import type { ApprovalRegistry } from '../../services/approvals/approval-registry.js';
 import { createGuardianConversationReader } from '../../services/approvals/guardian-conversation.js';
+import { TurnPatchComments } from '../../services/checkpoints/turn-patch-comments.js';
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
 import { lanListenersFor } from '../../services/connections/lan-listener.js';
 import { ConsoleBridgeService } from '../../services/evidence/console-bridge-service.js';
@@ -767,7 +768,12 @@ export async function initializeRuntime(
   const nativeForkStoredReadDomain = createRuntimeNativeForkReadAdmissionDomain(
     deps.environmentSecurityService,
   );
+  const turnPatchComments = new TurnPatchComments(
+    configLoader.getProjectHomeDir(),
+  );
   const orchestrationService = new OrchestrationService({
+    deleteSessionPatchComments: (scope) =>
+      turnPatchComments.deleteSession(scope),
     recoverDurableTurn: (input) => durableOwner.recover(input),
     ...(deps.preToolPolicyReplaced
       ? { preToolPolicyReplaced: deps.preToolPolicyReplaced }

@@ -264,7 +264,13 @@ describe('failure classification HTTP projections', () => {
 const makeTempDir = trackTempDirs();
 
 describe('foreground patch comment delivery', () => {
-  it.each(['accepted', 'refused', 'removed', 'partial'] as const)(
+  it.each([
+    'accepted',
+    'same-send handoff',
+    'refused',
+    'removed',
+    'partial',
+  ] as const)(
     'records sentWith only after acceptance of an intact comment block (%s)',
     async (outcome) => {
       const home = makeTempDir('patch-comment-send-');
@@ -289,14 +295,23 @@ describe('foreground patch comment delivery', () => {
       expect(
         service.canUserMutateSession(body.conversationId, owner, undefined),
       ).toBe(true);
-      service.seedSessionRecord({
-        threadId: executionSessionId,
-        provider: 'claude',
-        ownerUserId: owner,
-      });
+      const reserveHandoff = () => {
+        eventStore.reserveNextConversationSession({
+          conversationId: body.conversationId,
+          predecessorSessionId: body.conversationId,
+          proposedSessionId: executionSessionId,
+          createdAt: '2026-12-11T00:00:00.000Z',
+        });
+        service.seedSessionRecord({
+          threadId: executionSessionId,
+          provider: 'claude',
+          ownerUserId: owner,
+        });
+      };
+      if (outcome !== 'same-send handoff') reserveHandoff();
       const scope = {
         tenantId: null,
-        threadId: executionSessionId,
+        threadId: body.conversationId,
         turnId: 'reviewed-turn',
       };
       const observation = {
@@ -355,6 +370,7 @@ describe('foreground patch comment delivery', () => {
             signalDispatch();
             await dispatchReleased;
             if (outcome === 'refused') throw new ProviderSessionStartingError();
+            if (outcome === 'same-send handoff') reserveHandoff();
             return {
               conversationId: body.conversationId,
               sessionId: executionSessionId,
@@ -404,7 +420,7 @@ describe('foreground patch comment delivery', () => {
       }
       expect((await response).status).toBe(outcome === 'refused' ? 400 : 200);
       expect(readComment()).toEqual(
-        outcome === 'accepted'
+        outcome === 'accepted' || outcome === 'same-send handoff'
           ? { ...comment, sentWith: body.clientTurnId }
           : comment,
       );

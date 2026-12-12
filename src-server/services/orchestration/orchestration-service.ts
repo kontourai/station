@@ -1243,6 +1243,10 @@ interface OrchestrationServiceOptions {
   monitoringEmitter?: MonitoringEmitter;
   eventBus: EventBus;
   eventStore?: EventStore;
+  deleteSessionPatchComments?: (scope: {
+    tenantId: string | null;
+    threadId: string;
+  }) => void;
   /**
    * The workload limits an engine launched now receives, or undefined where
    * no workload scope is enforced (`enforcedWorkloadLimits`). Read at each
@@ -3553,11 +3557,26 @@ export class OrchestrationService {
           ),
         );
         const canRead = (scope: SessionReadScope) => audience.has(scope);
-        return () =>
+        const tenantId =
+          options.eventStore?.readSessionByThread(threadId)
+            ?.tenantExecutionContext?.tenantId ?? null;
+        return () => {
+          try {
+            options.deleteSessionPatchComments?.({ tenantId, threadId });
+          } catch (error) {
+            options.logger.warn?.(
+              'Could not remove deleted Session patch comments',
+              {
+                threadId,
+                error: errorMessage(error),
+              },
+            );
+          }
           options.eventBus.emit(SERVER_EVENTS.ORCHESTRATION_SESSIONS_CHANGED, {
             threadId,
             canRead,
           });
+        };
       },
       inboxChanged: (conversationId) =>
         options.eventBus.emit(SERVER_EVENTS.ORCHESTRATION_INBOX_CHANGED, {

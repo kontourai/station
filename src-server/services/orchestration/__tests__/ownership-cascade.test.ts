@@ -1,7 +1,10 @@
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { STEERING_ENGINE_DURABILITY } from '@kontourai/station-contracts/engine-capability-matrix';
-import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
+import {
+  INTERNAL_SESSION_READ_SCOPE,
+  tenantId,
+} from '@kontourai/station-contracts/tenancy';
 import { expect, test, vi } from 'vitest';
 import {
   createGateTestRegistry,
@@ -10,6 +13,7 @@ import {
 import { awaitSessionRecoveryCompleted } from '../../../__test-utils__/session-runtime-barriers.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type { ProviderAdapterShape } from '../../../providers/adapter-shape.js';
+import { TurnPatchComments } from '../../checkpoints/turn-patch-comments.js';
 import * as cancellationFence from '../cancellation-fence.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
@@ -712,6 +716,81 @@ test('cascade stops a child whose turn admission committed before the fence', as
     await service.sweepIdleSessions();
     expect(stop).toHaveBeenCalledWith('child');
     expect(running).toBe(false);
+  } finally {
+    await service.shutdown();
+    store.close();
+  }
+});
+
+test('only a committed Session deletion removes its tenant-scoped turn comments', async () => {
+  const home = makeTempDir('delete-session-patch-comments-');
+  const store = new EventStore(join(home, 'events.sqlite'));
+  const comments = new TurnPatchComments(home);
+  const service = new OrchestrationService({
+    adapterRegistry: createGateTestRegistry(new GateTestAdapter()),
+    eventBus: new EventBus(),
+    eventStore: store,
+    deleteSessionPatchComments: (scope) => comments.deleteSession(scope),
+    logger: { debug() {}, warn: vi.fn() },
+  });
+  const deleted = {
+    tenantId: tenantId('first'),
+    threadId: 'session',
+    turnId: 'turn',
+  };
+  const otherTenant = { ...deleted, tenantId: tenantId('second') };
+  const otherSession = { ...deleted, threadId: 'other-session' };
+  const observation = {
+    patch:
+      'diff --git a/readme.md b/readme.md\n--- a/readme.md\n+++ b/readme.md\n@@ -1 +1 @@\n-old\n+new\n',
+    revision: 'a'.repeat(64),
+  };
+  const addComment = async (scope: typeof deleted) => {
+    const comment = await comments.create(
+      scope,
+      observation,
+      {
+        revision: observation.revision,
+        filePath: 'readme.md',
+        side: 'additions',
+        lineNumber: 1,
+        body: 'Check the wording.',
+      },
+      'owner',
+      () => true,
+    );
+    if (!comment) throw new Error('Expected a stored patch comment');
+    return comment;
+  };
+  const list = (scope: typeof deleted) =>
+    comments.list(scope, observation.revision);
+  try {
+    for (const scope of [deleted, otherSession]) {
+      store.upsertSession({
+        threadId: scope.threadId,
+        provider: 'claude',
+        status: 'closed',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        tenantExecutionContext: { tenantId: scope.tenantId, source: 'session' },
+      });
+    }
+    // Two writes create the previous-value recovery file as well as the primary.
+    const first = await addComment(deleted);
+    const second = await addComment(deleted);
+    const sameId = await addComment(otherTenant);
+    const neighbor = await addComment(otherSession);
+    store.recordCascadeStopIntent(deleted.threadId, 'child', 'terminal');
+    expect(() => store.deleteThread(deleted.threadId)).toThrow(
+      'pending ownership cleanup',
+    );
+    expect(list(deleted)).toEqual([first, second]);
+    expect(store.completeCascadeStop('child', 'terminal')).toBe(true);
+    store.deleteThread(deleted.threadId);
+    expect(store.readSessionByThread(deleted.threadId)).toBeUndefined();
+    expect(list(deleted)).toEqual([]);
+    expect(list(otherTenant)).toEqual([sameId]);
+    expect(list(otherSession)).toEqual([neighbor]);
   } finally {
     await service.shutdown();
     store.close();

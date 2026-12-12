@@ -3688,30 +3688,47 @@ export function createOrchestrationRoutes(
           );
       };
       const markPatchCommentsSent = async (
-        threadId: string,
+        conversationId: string,
+        acceptingSessionId: string,
         clientTurnId: string,
       ) => {
+        const review = deps.turnPatchComments;
         if (
           !foregroundRequest.personAuthored ||
           resolvedTarget.environment.kind !== 'current' ||
-          !deps.turnPatchComments ||
+          !review ||
           !body.message.includes('Patch comment ')
         )
           return;
         try {
-          if (!mayReviewTurnPatch(c, threadId)) return;
-          deps.turnPatchComments.requirePreview();
+          if (!mayReviewTurnPatch(c, acceptingSessionId)) return;
+          review.requirePreview();
+          const members =
+            orchestrationService.conversationSessionIds(conversationId);
+          if (!members.includes(acceptingSessionId)) return;
           const tenantId = getTenantRequestContext(c.req.raw)?.tenantId ?? null;
-          await deps.turnPatchComments.store.markSent(
-            { tenantId, threadId },
-            userId,
-            body.message,
-            clientTurnId,
-          );
+          for (const threadId of members) {
+            const isAuthorized = () => mayReviewTurnPatch(c, threadId);
+            if (!isAuthorized()) continue;
+            await review.store
+              .markSent(
+                { tenantId, threadId },
+                userId,
+                body.message,
+                clientTurnId,
+                isAuthorized,
+              )
+              .catch((error: unknown) => {
+                deps.logger.warn?.('Could not update sent patch comments', {
+                  threadId,
+                  error: errorMessage(error),
+                });
+              });
+          }
         } catch (error) {
           if (error instanceof FeaturePreviewDisabledError) return;
           deps.logger.warn?.('Could not update sent patch comments', {
-            threadId,
+            threadId: acceptingSessionId,
             error: errorMessage(error),
           });
         }
@@ -3884,7 +3901,11 @@ export function createOrchestrationRoutes(
           }
           if (submitted.outcome === 'queued') {
             reopenForSender();
-            await markPatchCommentsSent(reviewSessionId, followUp.clientTurnId);
+            await markPatchCommentsSent(
+              followUp.conversationId,
+              reviewSessionId,
+              followUp.clientTurnId,
+            );
           }
           return queuedFollowUpResponse(c, submitted, followUp);
         };
@@ -3945,7 +3966,11 @@ export function createOrchestrationRoutes(
         body.clientTurnId &&
         data.conversationId === body.conversationId
       )
-        await markPatchCommentsSent(data.sessionId, body.clientTurnId);
+        await markPatchCommentsSent(
+          data.conversationId,
+          data.sessionId,
+          body.clientTurnId,
+        );
       // archive#1897 logging slice 3: bind conversationId/agentSlug/userId
       // on the handle THIS dispatch actually resolved (never the request
       // body's optional `conversationId`, which is absent for a brand-new
