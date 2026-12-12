@@ -1,0 +1,9 @@
+{
+  "revision": "f2add29044344f1fdb3a5f9ed11114ecc56a35f5",
+
+  "notes": [
+    {"path":"docs/design/outside-agent-mcp-r4a-evidence.md","note":"Rechecked the historical isolated two-tool receipt. Without inventory dependencies the dispatch remains limited to list_projects and get_project. The added project activity registration requires an explicit activity reader and leaves that receipt and compiled refusal current.","inputs":["docs/design/outside-agent-mcp-r4a-evidence.md","src-server/routes/outside-agent/__tests__/mcp-routes.test.ts","src-server/services/outside-agent/mcp-dispatch.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Traced list_project_activity through the strict shared schema, grant admission and projection. The two activity tools have separate signed cursors, time windows and defaults. Isolated transport tests cover older activity, reused cursors, foreign Projects, owner mismatch and historical host access. Released OAuth stays disabled.","inputs":["docs/reference/outside-agent-oauth.md","src-server/routes/outside-agent/__tests__/mcp-routes.test.ts","src-server/services/outside-agent/active-work.ts","src-server/services/outside-agent/mcp-dispatch.ts","src-server/tools/station-control-project-activity-tools.ts"]}
+  ]
+}

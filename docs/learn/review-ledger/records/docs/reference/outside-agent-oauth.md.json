@@ -58,7 +58,9 @@
 
     "src-server/services/outside-agent/active-work.ts",
 
-    "src-server/services/orchestration/session-activity-reader.ts"
+    "src-server/services/orchestration/session-activity-reader.ts",
+
+    "src-server/tools/station-control-project-activity-tools.ts"
   ],
 
   "checks": [
