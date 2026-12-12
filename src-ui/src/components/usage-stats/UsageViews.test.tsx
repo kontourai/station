@@ -546,6 +546,7 @@ test.each(['unmatched', 'opted-out'] as const)(
     const attribution = () =>
       client.getQueryCache().find({
         queryKey: ['usage-engine-account-attribution'],
+        exact: false,
       })?.state;
     if (mode === 'unmatched') {
       await waitFor(() => expect(attribution()?.status).toBe('success'));
