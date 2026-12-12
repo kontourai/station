@@ -102,9 +102,9 @@ function* spreadRoleValues(expression, resolve, seen = new Set()) {
   }
 }
 
-function packagePanel(node, file) {
+export function packageDialogRole(node, file) {
   const owner = packagePanels.get(file);
-  if (!owner || node.tagName.getText() !== 'div') return false;
+  if (!owner || node.tagName.getText() !== 'div') return;
   const [component, panelRef] = owner;
   let scope = node.parent;
   while (scope && !ts.isFunctionLike(scope)) scope = scope.parent;
@@ -113,19 +113,21 @@ function packagePanel(node, file) {
     !ts.isFunctionDeclaration(scope) ||
     scope.name?.text !== component
   )
-    return false;
+    return;
 
   const attributes = node.attributes.properties;
   const attribute = (name) =>
     attributes.find(
       (entry) => ts.isJsxAttribute(entry) && entry.name.getText() === name,
-    )?.initializer;
-  return (
-    attribute('role')?.getText() === '"dialog"' &&
-    attribute('ref')?.getText() === `{${panelRef}}` &&
-    attribute('aria-modal')?.getText() === '"true"' &&
-    attribute('aria-labelledby')?.getText() === '{titleId}'
-  );
+    );
+  const role = attribute('role');
+  if (
+    role?.initializer?.getText() === '"dialog"' &&
+    attribute('ref')?.initializer?.getText() === `{${panelRef}}` &&
+    attribute('aria-modal')?.initializer?.getText() === '"true"' &&
+    attribute('aria-labelledby')?.initializer?.getText() === '{titleId}'
+  )
+    return role;
 }
 
 function literalDialogRoles(file, source) {
@@ -192,9 +194,7 @@ function literalDialogRoles(file, source) {
           ) {
             if (
               !usedPackagePanel &&
-              ts.isJsxAttribute(attribute) &&
-              attribute.initializer === value &&
-              packagePanel(node, file)
+              attribute === packageDialogRole(node, file)
             ) {
               usedPackagePanel = true;
               break;

@@ -4512,7 +4512,7 @@ an Agent turn without that host callback.
 
 Reads `useAuth()` and displays that provider's status. Activating the badge
 loads the confirmation dialog. Cancel and Escape close the dialog and return
-focus to the badge. **Open Terminal** invokes the provider's `renew` callback.
+focus to the badge. **Open terminal** invokes the provider's `renew` callback.
 If the dialog fails to load, the badge shows a reload instruction. It renders
 nothing while provider status is loading or when the provider is missing or
 `none`. This is the configured provider's auth status, not a Device

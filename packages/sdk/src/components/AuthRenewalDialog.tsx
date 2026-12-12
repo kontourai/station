@@ -16,7 +16,7 @@ export function AuthRenewalDialog({
 }) {
   return (
     <PackageDialog
-      title="Renew Authentication"
+      title="Renew authentication"
       className="auth-renewal-dialog"
       onClose={onClose}
       returnFocusTarget={returnFocusTarget}
@@ -49,7 +49,7 @@ export function AuthRenewalDialog({
               <polyline points="4 17 10 11 4 5" />
               <line x1="12" y1="19" x2="20" y2="19" />
             </svg>
-            Open Terminal
+            Open terminal
           </ActionControl>
         </>
       }

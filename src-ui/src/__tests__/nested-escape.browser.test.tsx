@@ -129,7 +129,7 @@ test('the lazy SDK auth confirmation returns focus to the badge on Escape', asyn
     await page.goto('http://station.test/?parent=auth');
     const badge = page.getByRole('button', { name: 'expired' });
     await badge.click();
-    const dialog = page.getByRole('dialog', { name: 'Renew Authentication' });
+    const dialog = page.getByRole('dialog', { name: 'Renew authentication' });
     const cancel = dialog.getByRole('button', { name: 'Cancel' });
     await cancel.waitFor();
     await expect

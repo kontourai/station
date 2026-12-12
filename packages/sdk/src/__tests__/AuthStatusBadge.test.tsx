@@ -62,9 +62,9 @@ describe('AuthStatusBadge renew dialog', () => {
     restorers.push(installLayout());
     renderBadge();
 
-    await screen.findByRole('dialog', { name: 'Renew Authentication' });
+    await screen.findByRole('dialog', { name: 'Renew authentication' });
     const cancel = screen.getByRole('button', { name: 'Cancel' });
-    const confirm = screen.getByRole('button', { name: 'Open Terminal' });
+    const confirm = screen.getByRole('button', { name: 'Open terminal' });
 
     // `aria-modal="true"` hides everything outside the dialog from assistive
     // technology. Focus has to follow, or the user is left on a trigger the AT
@@ -84,7 +84,7 @@ describe('AuthStatusBadge renew dialog', () => {
   test('hides the background from assistive technology while open', async () => {
     const { trigger } = renderBadge();
 
-    await screen.findByRole('dialog', { name: 'Renew Authentication' });
+    await screen.findByRole('dialog', { name: 'Renew authentication' });
     expect(trigger.getAttribute('aria-hidden')).toBe('true');
     // ...and restores it on close, rather than leaving the app unreachable.
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -94,11 +94,11 @@ describe('AuthStatusBadge renew dialog', () => {
   test('closes on Escape and returns focus to the trigger', async () => {
     const { trigger } = renderBadge();
 
-    await screen.findByRole('dialog', { name: 'Renew Authentication' });
+    await screen.findByRole('dialog', { name: 'Renew authentication' });
     fireEvent.keyDown(document, { key: 'Escape' });
 
     expect(
-      screen.queryByRole('dialog', { name: 'Renew Authentication' }),
+      screen.queryByRole('dialog', { name: 'Renew authentication' }),
     ).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(trigger));
   });
@@ -107,7 +107,7 @@ describe('AuthStatusBadge renew dialog', () => {
     renderBadge();
 
     const dialog = await screen.findByRole('dialog', {
-      name: 'Renew Authentication',
+      name: 'Renew authentication',
     });
     const overlay = dialog.parentElement as HTMLElement;
 
@@ -124,11 +124,11 @@ describe('AuthStatusBadge renew dialog', () => {
 
     // A click that originated inside the dialog must not dismiss it.
     fireEvent.click(dialog);
-    screen.getByRole('dialog', { name: 'Renew Authentication' });
+    screen.getByRole('dialog', { name: 'Renew authentication' });
 
     fireEvent.click(overlay);
     expect(
-      screen.queryByRole('dialog', { name: 'Renew Authentication' }),
+      screen.queryByRole('dialog', { name: 'Renew authentication' }),
     ).toBeNull();
   });
   test('reports a rejected dialog import without renewing or losing the opener', async () => {
