@@ -35,7 +35,7 @@ describe('RegistryCatalogCard glyph (issue #691)', () => {
     );
     expect(screen.getByText('📋')).toBeTruthy();
     expect(
-      screen.getByText('Available').classList.contains('status-chip'),
+      screen.getByText('Available').classList.contains('status-pill--neutral'),
     ).toBe(true);
   });
 
