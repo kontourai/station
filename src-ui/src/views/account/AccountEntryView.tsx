@@ -477,6 +477,10 @@ export function AccountEntryView({
             subtitle: `${descriptor.data?.displayName ?? 'Your Station account'} · ${new URL(apiBase).host}`,
             width: 'narrow',
             body: 'flow',
+            className:
+              guestHome && destination?.shareId
+                ? 'page-frame--mobile-inline-actions'
+                : undefined,
           }}
         >
           {invitationView && invitation && mode !== 'reset' && (
@@ -580,7 +584,7 @@ export function AccountEntryView({
                 />
               )}
               {destination?.shareId && !invitation ? (
-                <details>
+                <details className="account-entry__task-account">
                   <summary>Account · {session.data.principal.display}</summary>
                   {accountControls}
                 </details>

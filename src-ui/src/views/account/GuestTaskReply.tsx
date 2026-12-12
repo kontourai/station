@@ -7,8 +7,10 @@ import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import { PageRow } from '../../components/PageRow';
 import { RoomComposer } from '../../components/room/RoomComposer';
-import { SkeletonBlock } from '../../components/state';
+import { StatusChip } from '../../components/StatusChip';
+import { ErrorState, SkeletonBlock } from '../../components/state';
 import { requireGuestAccount } from './guest-account-authority';
 
 export function GuestTaskReply({
@@ -25,6 +27,7 @@ export function GuestTaskReply({
   const id = useId();
   const [draft, setDraft] = useState('');
   const [notice, setNotice] = useState('');
+  const [checked, setChecked] = useState(false);
   const pendingIntent = useRef<
     { proposalId: string; occurredAt: string; text: string } | undefined
   >(undefined);
@@ -97,23 +100,50 @@ export function GuestTaskReply({
     }
   }
   if (room.isPending) return <SkeletonBlock label="Checking reply access" />;
-  if (room.isError)
+  if (
+    room.isError ||
+    room.data.kind === 'unavailable' ||
+    room.data.kind === 'not-found'
+  )
     return (
-      <Button onClick={() => void room.refetch()}>Retry reply access</Button>
+      <ErrorState
+        variant="compact"
+        title="Couldn’t check reply access"
+        action={
+          <Button pending={room.isFetching} onClick={() => void room.refetch()}>
+            Retry reply access
+          </Button>
+        }
+      />
     );
   if (
     (room.data.kind !== 'opened' && room.data.kind !== 'existing') ||
     !room.data.capabilities.messageWrite
   )
     return (
-      <div>
-        <p>
-          To reply, ask the owner to check your Project role and browser access.
-        </p>
-        <Button pending={room.isFetching} onClick={() => void room.refetch()}>
-          Check reply access
-        </Button>
-      </div>
+      <PageRow
+        label={
+          <StatusChip role="status" tone="neutral">
+            {room.isFetching
+              ? 'Checking…'
+              : checked
+                ? 'Still read-only'
+                : 'Read-only'}
+          </StatusChip>
+        }
+        description="Ask the owner to check your role and enable “Participate in shared Projects” for this browser."
+        control={
+          <Button
+            pending={room.isFetching}
+            onClick={async () => {
+              const result = await room.refetch();
+              setChecked(result.isSuccess);
+            }}
+          >
+            Check reply access
+          </Button>
+        }
+      />
     );
   return (
     <RoomComposer

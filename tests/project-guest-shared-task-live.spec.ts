@@ -342,7 +342,9 @@ test.describe
           guest.evaluate(() => {
             const surface = document.querySelector('.account-entry');
             const targets = [
-              ...document.querySelectorAll('.account-entry button'),
+              ...document.querySelectorAll(
+                '.account-entry button, .account-entry summary',
+              ),
             ].filter((element) => {
               const box = element.getBoundingClientRect();
               return box.width > 0 && box.height > 0;
@@ -372,11 +374,60 @@ test.describe
           await expect(guest.getByText(documentMarker)).toBeVisible();
         };
 
+        const replyBox = guest.getByRole('textbox', {
+          name: 'Reply to this Task',
+        });
+        const checkAccess = guest.getByRole('button', {
+          name: 'Check reply access',
+        });
+        const reloadTheme = async (theme: 'light' | 'dark') => {
+          // Seed the local device preference used at boot, then check its rendered value.
+          await guest.evaluate((value) => {
+            localStorage.setItem(
+              'station-device-settings-v1',
+              JSON.stringify({ version: 2, values: { theme: value } }),
+            );
+          }, theme);
+          await guest.reload();
+          await expect(guest.locator('html')).toHaveAttribute(
+            'data-theme',
+            theme,
+          );
+          await expect(
+            guest.getByRole('button', { name: 'All shared Projects' }),
+          ).toBeVisible({ timeout: 15_000 });
+          await expect(guest.getByText(documentMarker)).toBeVisible();
+        };
         await openSharedTaskContent();
+        for (const theme of ['dark', 'light'] as const) {
+          if (theme === 'light') await reloadTheme(theme);
+          await expect(guest.locator('html')).toHaveAttribute(
+            'data-theme',
+            theme,
+          );
+          await expect(
+            guest.getByText('Read-only', { exact: true }),
+          ).toBeVisible();
+          await expect(
+            guest.getByText(/Participate in shared Projects/),
+          ).toBeVisible();
+          await expect(replyBox).toHaveCount(0);
+          await checkAccess.focus();
+          await expect(checkAccess).toBeFocused();
+          await capture(`guest-read-only-wide-${theme}.png`);
+          await guest.setViewportSize({ width: 390, height: 844 });
+          await expect(checkAccess).toBeInViewport();
+          const layout = await readLayout();
+          expect(layout.horizontalOverflow).toBe(false);
+          expect(layout.smallestTarget).toBeGreaterThanOrEqual(44);
+          await capture(`guest-read-only-narrow-${theme}.png`);
+          await guest.setViewportSize({ width: 1440, height: 900 });
+        }
+        await reloadTheme('dark');
         await guest.getByRole('tab', { name: 'Chat', exact: true }).click();
-        await expect(
-          guest.getByText(/check your Project role and browser access/),
-        ).toBeVisible();
+        await checkAccess.press('Enter');
+        await expect(guest.getByText('Still read-only')).toBeVisible();
+        await expect(replyBox).toHaveCount(0);
         const promoted = await fetch(
           `${live.api}/api/pairing/devices/${admittedDeviceId}/scope`,
           {
@@ -388,10 +439,8 @@ test.describe
           },
         );
         expect(promoted.status).toBe(200);
-        await guest.getByRole('button', { name: 'Check reply access' }).click();
-        await guest
-          .getByRole('textbox', { name: 'Reply to this Task' })
-          .fill('Friday at 10 works for support.');
+        await checkAccess.click();
+        await replyBox.fill('Friday at 10 works for support.');
         await guest.getByRole('button', { name: 'Send reply' }).click();
         await expect(
           guest.getByText('Friday at 10 works for support.', { exact: true }),
@@ -407,10 +456,7 @@ test.describe
             exact: true,
           }),
         ).toBeVisible();
-        const draftReply = guest.getByRole('textbox', {
-          name: 'Reply to this Task',
-        });
-        await draftReply.fill('One more thing');
+        await replyBox.fill('One more thing');
         await operator
           .getByRole('textbox', { name: 'Message the Task' })
           .fill('Thanks. I will confirm with release engineering.');
@@ -422,8 +468,8 @@ test.describe
             exact: true,
           }),
         ).toBeVisible({ timeout: 15000 });
-        await expect(draftReply).toHaveValue('One more thing');
-        await draftReply.fill('');
+        await expect(replyBox).toHaveValue('One more thing');
+        await replyBox.fill('');
         await guest.getByRole('tab', { name: 'Brief', exact: true }).click();
         const darkTheme = await guest.evaluate(() =>
           document.documentElement.getAttribute('data-theme'),
@@ -434,38 +480,14 @@ test.describe
           darkLayout.horizontalOverflow,
           'dark capture must not overflow horizontally',
         ).toBe(false);
-        // The 44px touch floor is the product's MOBILE control rule
-        // (index.css: "Desktop is unaffected … only the mobile control rules
-        // scoped under @media max-width:768px enforce 44px"), so the floor is
-        // asserted on the narrow capture below; at this desktop width the
-        // measured minimum (the room's Close button) is ~41.6px by design.
         expect(darkLayout.palette).toBeTruthy();
         await capture('guest-shared-task-wide-dark.png');
         await guest.setViewportSize({ width: 390, height: 844 });
         await capture('guest-shared-task-narrow-dark.png');
 
-        // The app theme is the LOCAL device-settings preference, not the
-        // media query: seed the exact persisted envelope the canonical
-        // device-settings store writes (station-device-settings-v1, v2,
-        // partial values), reload so the boot fast path applies it, and
-        // verify the document attribute AND the computed palette before
-        // capturing.
-        await guest.setViewportSize({ width: 390, height: 844 });
-        await guest.evaluate(() => {
-          localStorage.setItem(
-            'station-device-settings-v1',
-            JSON.stringify({ version: 2, values: { theme: 'light' } }),
-          );
-        });
-        await guest.reload();
-        await expect(
-          guest.getByRole('button', { name: 'All shared Projects' }),
-        ).toBeVisible({ timeout: 15_000 });
+        await reloadTheme('light');
         await openSharedTaskContent();
-        const lightTheme = await guest.evaluate(() =>
-          document.documentElement.getAttribute('data-theme'),
-        );
-        expect(lightTheme).toBe('light');
+        await expect(replyBox).toBeEditable();
         const lightLayout = await readLayout();
         expect(lightLayout.palette).toBeTruthy();
         expect(lightLayout.palette).not.toBe(darkLayout.palette);
@@ -523,19 +545,30 @@ test.describe
         }));
         expect(JSON.stringify(storage)).not.toContain(operatorCredential);
 
-        const unshared = await fetch(
-          `${live.api}/api/projects/${shared.slug}/shared-work/${encodeURIComponent(sharedTask.id)}`,
-          {
-            method: 'DELETE',
-            headers: operatorHeaders,
-            body: JSON.stringify({ shareId }),
-          },
-        );
-        expect(unshared.status).toBe(200);
+        // Start with visible history. The Brief tab alone hides the messages.
+        await guest.getByRole('tab', { name: 'Chat', exact: true }).click();
+        await expect(guest.getByText(messageMarker)).toBeVisible();
+        await expect(
+          guest.getByText('Friday at 10 works for support.'),
+        ).toBeVisible();
+        await expect(replyBox).toBeEditable();
+        await operator
+          .getByRole('button', { name: 'Revoke sharing', exact: true })
+          .click();
+        await expect(
+          operator.getByText('Task sharing revoked.', { exact: true }),
+        ).toBeVisible();
         await guest
           .getByRole('button', { name: 'Refresh shared Tasks' })
           .click();
         await expect(guest.getByText(messageMarker)).toHaveCount(0);
+        await expect(replyBox).toHaveCount(0);
+        await expect(
+          guest.getByRole('tab', { name: 'Brief', exact: true }),
+        ).toHaveCount(0);
+        await expect(
+          guest.getByRole('button', { name: 'Refresh', exact: true }),
+        ).toBeVisible();
         expect(
           (
             await guestRead(

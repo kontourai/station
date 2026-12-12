@@ -324,6 +324,26 @@
 .account-entry__guest-home--task > .button {
   justify-self: start;
 }
+.account-entry__task-account {
+  margin-block-start: var(--k-space-5);
+  border-block-start: 1px solid var(--k-line);
+}
+.account-entry__task-account > summary {
+  min-block-size: 44px;
+  padding-block: var(--k-space-3);
+  font-size: var(--k-text-sm);
+  color: var(--k-text-muted);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.account-entry__guest-home--task .task-room-guest__tabs {
+  margin-block-end: 0;
+}
+.account-entry__guest-home--task
+  .account-entry__shared-task-detail
+  :is(.account-entry__shared-document, .account-entry__shared-history) {
+  padding-block: 0;
+}
 .account-entry__guest-home--task
   :is(
     .account-entry__project-detail,
