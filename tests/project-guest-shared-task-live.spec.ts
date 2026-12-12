@@ -1175,6 +1175,7 @@ test.describe
           if (!pilotModel.trim() || !shareId)
             throw Error('A local model and active publication are required.');
           await exerciseGuestAgentHandoff({
+            operator,
             api: live.api,
             slug: shared.slug,
             taskId: sharedTask.id,

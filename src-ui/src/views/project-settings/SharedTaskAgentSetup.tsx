@@ -407,7 +407,7 @@ function SetupDialog({
       <Dialog
         title="Shared Task agent"
         eyebrow={project.name}
-        subtitle="Contributors can ask. Everyone on the Task can read the answers."
+        subtitle="Contributors can ask and refine answers on shared Tasks."
         closeLabel="Close shared Task agent setup"
         onClose={close}
         dismissible={!pending}

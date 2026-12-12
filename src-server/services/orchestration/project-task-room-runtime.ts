@@ -1956,13 +1956,27 @@ export class ProjectTaskRoomRuntime {
       'history-read',
     );
     if (!grant) return { kind: 'not-found' };
-    const result = await this.#history.read({
+    let result = await this.#history.read({
       grant,
       ...(input.cursor ? { cursor: input.cursor } : {}),
       ...(input.limit === undefined ? {} : { limit: input.limit }),
     });
     if (result.kind === 'denied' || result.kind === 'not-found')
       return { kind: 'not-found' };
+    const reader = this.#issued.get(grant.opaqueToken)?.principal;
+    if (reader?.kind !== 'granted') return { kind: 'not-found' };
+    if (reader.member && result.kind === 'available') {
+      // General history and SSE use view permission and carry no publication
+      // ID. Members read shared answers only through the exact result route.
+      result = {
+        ...result,
+        records: result.records.filter(
+          (record) =>
+            record.principal.kind !== 'agent' ||
+            !record.principal.deviceId.startsWith('shared-agent:'),
+        ),
+      };
+    }
     if (input.project) {
       await this.#hydrateHistoryLabels(result);
       if ((await this.#resolveGrant(grant, 'history-read')).kind !== 'granted')

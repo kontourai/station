@@ -1,7 +1,3 @@
-import {
-  AGENT_AUDIENCE_VERSION,
-  AGENT_SHARED_TURNS_VERSION,
-} from '@kontourai/station-contracts/agent';
 import { isSharedResultRef } from '@kontourai/station-contracts/task-room-work';
 import {
   changeProjectAccess,
@@ -17,6 +13,7 @@ export async function exerciseGuestAgentHandoff(input: {
   taskId: string;
   shareId: string;
   modelId: string;
+  operator: Page;
   guest: Page;
   viewer: Page;
   operatorHeaders: Record<string, string>;
@@ -29,6 +26,7 @@ export async function exerciseGuestAgentHandoff(input: {
     taskId,
     shareId,
     modelId,
+    operator,
     guest,
     viewer,
     operatorHeaders,
@@ -97,27 +95,68 @@ export async function exerciseGuestAgentHandoff(input: {
     config: {},
   });
   expect(provider.id).toBeTruthy();
-  const configured = await configure('/agents', 'POST', {
-    name: 'Release editor',
-    project: slug,
-    prompt:
-      'Write one Markdown sentence using the rollout schedule in the Brief. Always include the day and time. Apply the requested changes. Return only the answer.',
-    audience: {
-      version: AGENT_AUDIENCE_VERSION,
-      kind: 'project-permission',
-      permission: 'execute',
-    },
-    execution: {
-      modelConnectionId: provider.id,
-      sharedTurns: {
-        version: AGENT_SHARED_TURNS_VERSION,
-        mode: 'model-only',
-        allowedModelIds: [modelId],
-      },
-    },
-  });
-  expect(configured.slug).toBeTruthy();
   await choice(true);
+  const setup = await operator.context().newPage();
+  const agentId = 'release-editor';
+  try {
+    await setup.goto(
+      new URL(
+        `/projects/${encodeURIComponent(slug)}/settings?section=agents`,
+        operator.url(),
+      ).href,
+    );
+    await setup
+      .getByRole('button', { name: 'Set up', exact: true })
+      .click({ timeout: 20000 });
+    const dialog = setup.getByRole('dialog', { name: 'Shared Task agent' });
+    await expect(dialog).toBeVisible();
+    await dialog
+      .getByLabel('Ollama connection')
+      .selectOption({ label: 'Local pilot' });
+    await dialog.getByLabel('Model', { exact: true }).selectOption(modelId);
+    await dialog.getByLabel('Agent name').fill('Release editor');
+    await dialog
+      .getByLabel('Instructions', { exact: true })
+      .fill(
+        'Write one Markdown sentence using the rollout schedule in the Brief. Always include the day and time. Apply the requested changes. Return only the answer.',
+      );
+    for (const width of [390, 1440]) {
+      await setup.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      expect(
+        await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth),
+      ).toBe(true);
+      await capture(`shared-agent-setup-${width}.png`, setup);
+    }
+    const saved = setup.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        new URL(response.url()).pathname === '/agents',
+    );
+    await dialog
+      .getByRole('button', { name: 'Create for contributors' })
+      .click();
+    const response = await saved;
+    expect(response.ok()).toBe(true);
+    expect(await response.json()).toMatchObject({
+      success: true,
+      data: {
+        slug: agentId,
+        project: slug,
+        audience: { kind: 'project-permission', permission: 'execute' },
+        execution: {
+          modelConnectionId: provider.id,
+          modelId,
+          sharedTurns: { mode: 'model-only', allowedModelIds: [modelId] },
+        },
+      },
+    });
+    await expect(dialog).toHaveCount(0);
+    await expect(
+      setup.getByText('Release editor', { exact: true }).first(),
+    ).toBeVisible();
+  } finally {
+    await setup.close();
+  }
   for (const page of [guest, viewer]) {
     expect((await read(page, capability)).status).toBe(404);
     expect((await read(page, publications)).status).toBe(404);
@@ -135,7 +174,7 @@ export async function exerciseGuestAgentHandoff(input: {
         success: true,
         data: {
           kind: 'available',
-          agents: [{ agentId: configured.slug, modelIds: [modelId] }],
+          agents: [{ agentId, modelIds: [modelId] }],
         },
       },
     });
@@ -212,6 +251,10 @@ export async function exerciseGuestAgentHandoff(input: {
     viewer.getByRole('region', { name: 'Published answer' }),
   ).toHaveCount(0);
   await expect(ask(guest)).toBeVisible();
+  const history = await read(viewer, `${room}/history`);
+  expect(history.status).toBe(200);
+  expect(history.body.data.kind).toBe('available');
+  expect(JSON.stringify(history.body.data)).not.toContain('Support confirmed');
   await role(guest, 'commenter');
   await choice(false);
   for (const page of [guest, viewer]) {
