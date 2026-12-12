@@ -133,7 +133,10 @@ function ConnectPersonalSource({
         }
       />
       {validation?.ok && !checked && (
-        <p role="alert">Update Station to verify this folder.</p>
+        <ErrorState
+          variant="compact"
+          title="Update Station to verify this folder."
+        />
       )}
       {validation?.ok === false && (
         <ErrorState
