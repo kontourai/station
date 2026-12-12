@@ -259,7 +259,7 @@ function HistoryText({
             />
           )}
           {!data.messages.length && (
-            <Empty label="No text in this part of the chat" />
+            <Empty label="This part of the chat has no text" />
           )}
           {data.messages.map((message, index) => (
             <div className="linked-history__message" key={index}>

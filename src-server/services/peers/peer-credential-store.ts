@@ -125,8 +125,11 @@ export class PeerDestinationExistsError extends Error {
 }
 
 export class PeerCredentialChangedError extends Error {
+  static readonly publicMessage =
+    'This connection changed. Review it again before removing it.';
+
   constructor() {
-    super('This connection changed. Review it again before removing it.');
+    super(PeerCredentialChangedError.publicMessage);
   }
 }
 

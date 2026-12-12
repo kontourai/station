@@ -12,7 +12,7 @@
 }
 
 .delegation-launcher__comparison label {
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   min-block-size: 44px;
   gap: var(--k-space-1) var(--k-space-3);
@@ -24,7 +24,11 @@
 }
 
 .delegation-launcher__comparison label > span + span {
-  text-align: end;
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
   font-variant-numeric: tabular-nums;
 }
 
@@ -45,19 +49,4 @@
   display: block;
   color: var(--k-text-muted);
   font-weight: 400;
-}
-
-@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
-  .delegation-launcher__comparison label {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  .delegation-launcher__comparison label > span + span {
-    grid-column: 2;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--k-space-2);
-    text-align: start;
-  }
 }

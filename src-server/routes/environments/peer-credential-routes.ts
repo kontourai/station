@@ -283,7 +283,10 @@ export function createPeerCredentialRoutes(
         return c.json({ success: false, error: 'Forbidden' }, 403);
       }
       if (error instanceof PeerCredentialChangedError)
-        return c.json({ success: false, error: error.message }, 409);
+        return c.json(
+          { success: false, error: PeerCredentialChangedError.publicMessage },
+          409,
+        );
       throw error;
     }
   };

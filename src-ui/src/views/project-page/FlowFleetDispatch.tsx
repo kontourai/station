@@ -18,7 +18,12 @@ import { useId, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
-import { ErrorState } from '../../components/state';
+import {
+  Empty,
+  ErrorState,
+  SkeletonBlock,
+  SkeletonList,
+} from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useScopedProjectIdentityQuery } from '../../contexts/ProjectsContext';
 import { peerPlacementRefusals } from '../../utils/executionPlacement';
@@ -138,7 +143,8 @@ function Assignments({
       />
     );
   }
-  if (query.isPending) return <p role="status">Checking remote assignments…</p>;
+  if (query.isPending)
+    return <SkeletonList count={1} label="Checking remote assignments" />;
   if (!ready.length && !query.data?.length) return null;
   const failed = [peers, ssh, identity, ...(chosen ? [agents] : [])].find(
     (result) => result.isError,
@@ -204,9 +210,12 @@ function Assignments({
                 onRetry={() => void failed.refetch()}
               />
             ) : waiting ? (
-              <p role="status">Checking connections and folders…</p>
+              <SkeletonBlock
+                count={2}
+                label="Checking connections and folders"
+              />
             ) : !destinations.length ? (
-              <p>Add a task connection in Connections to assign this work.</p>
+              <p>Open Manage Station → Other Stations to connect for tasks.</p>
             ) : !repos.length ? (
               <p>Prepare a Project folder for remote work first.</p>
             ) : (
@@ -261,9 +270,13 @@ function Assignments({
                   )}
                   {chosen &&
                     (agents.isPending ? (
-                      <p role="status">Checking workers…</p>
+                      <SkeletonBlock count={1} label="Checking workers" />
                     ) : !targets.length ? (
-                      <p>No workers are ready on this Station.</p>
+                      <Empty
+                        variant="compact"
+                        label="Workers unavailable"
+                        description="Choose another Station or check its worker setup."
+                      />
                     ) : (
                       <Field label="Worker" htmlFor={`${id}-agent`}>
                         <Select

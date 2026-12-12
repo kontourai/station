@@ -127,7 +127,12 @@ describe('peer credential routes (station#1123 slice 2)', () => {
     } finally {
       now.mockRestore();
     }
-    expect((await remove(revision)).status).toBe(409);
+    const conflict = await remove(revision);
+    expect(conflict.status).toBe(409);
+    expect(await conflict.json()).toEqual({
+      success: false,
+      error: 'This connection changed. Review it again before removing it.',
+    });
     expect(peers.get(input.environmentId)?.credential).toBe(
       'different-opaque-credential',
     );

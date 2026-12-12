@@ -13,7 +13,7 @@ import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 
-import { ErrorState } from '../../components/state';
+import { ErrorState, SkeletonBlock } from '../../components/state';
 
 function edit(snapshot: RunnerCapacitySnapshot) {
   return {
@@ -43,7 +43,8 @@ export function RunnerCapacityControls({ scope }: { scope: ApiRequestScope }) {
       />
     );
   }
-  if (!snapshot) return <p role="status">Checking task capacity…</p>;
+  if (!snapshot)
+    return <SkeletonBlock count={1} label="Checking task capacity" />;
   const { maxConcurrent, active, unresolved, draining } = snapshot;
   const limit = draft?.limit.trim() ? Number(draft.limit) : null;
   const invalid =
@@ -121,7 +122,7 @@ export function RunnerCapacityControls({ scope }: { scope: ApiRequestScope }) {
               min={1}
               max={MAX_RUNNER_CONCURRENCY}
               value={draft.limit}
-              placeholder="No task limit"
+              placeholder="Unlimited"
               disabled={update.isPending}
               aria-invalid={invalid}
               onChange={(event) =>
