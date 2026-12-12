@@ -716,6 +716,10 @@
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
     {
+      "file": "src-ui/src/components/chat-dock/useInboxPanelController.ts",
+      "reason": "Desktop and mobile Inbox use the shared translator for work-item open failures."
+    },
+    {
       "file": "src-ui/src/components/chat/ChildWorkInstructionPanel.tsx",
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
@@ -849,10 +853,6 @@
     },
     {
       "file": "src-ui/src/components/session-detail/SessionDetailErrors.tsx",
-      "reason": "Safe visible request failures and durable error publishers consume the shared translator."
-    },
-    {
-      "file": "src-ui/src/components/state/describeReadFailure.ts",
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
     {
