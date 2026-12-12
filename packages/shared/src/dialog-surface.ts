@@ -4,11 +4,11 @@ import {
   handleSurfaceKey,
   restoreReturnFocus,
   tabStops,
-} from '@kontourai/station-shared/return-focus';
+} from './return-focus.js';
 import {
   responsiveVisualViewportStyle,
   visualViewportStore,
-} from '@kontourai/station-shared/visual-viewport';
+} from './visual-viewport.js';
 
 export const dialogBackdropClass = 'station-dialog-backdrop';
 
