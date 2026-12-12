@@ -33,6 +33,7 @@ const fixture = vi.hoisted(() => ({
   observation: null as AuthorityObservation | null,
   agentEnabled: true,
   partial: false,
+  useMuse: false,
   accountMode: 'unavailable' as
     | 'unavailable'
     | 'matched'
@@ -75,8 +76,8 @@ function results(query: UsageRollupQuery) {
     ...(group === 'agent'
       ? { agentId: 'reviewer', agentName: 'Build reviewer' }
       : {}),
-    inputTokens: split ? (provider === 'codex' ? 8 : 4) : 12,
-    outputTokens: split ? (provider === 'codex' ? 5 : 3) : 8,
+    inputTokens: split ? (provider === 'claude' ? 4 : 8) : 12,
+    outputTokens: split ? (provider === 'claude' ? 3 : 5) : 8,
     reportedCost: { amount: 0.25, currency: 'USD' },
     estimatedCost: {
       amount: 0.45,
@@ -101,7 +102,10 @@ function results(query: UsageRollupQuery) {
     coverage: [
       {
         state: fixture.partial ? 'partial' : 'complete',
-        providers: [{ provider: 'claude' }, { provider: 'codex' }],
+        providers: [
+          { provider: 'claude' },
+          { provider: fixture.useMuse ? 'muse' : 'codex' },
+        ],
       },
     ],
   };
@@ -234,6 +238,7 @@ beforeEach(() => {
   setShowEstimatedCosts(true);
   fixture.agentEnabled = true;
   fixture.partial = false;
+  fixture.useMuse = false;
   fixture.accountMode = 'unavailable';
   fixture.planReads.mockClear();
   fixture.projectsStatus = 'ready';
@@ -309,8 +314,10 @@ test('turning off the server preview hides the Agent preset and grouping', () =>
   ).toBeTruthy();
   expect(fixture.queries.length).toBeGreaterThan(0);
   expect(
-    fixture.queries.every(
-      (query) => query.groupBy === 'day' || query.groupBy === 'project',
+    fixture.queries.every((query) =>
+      ['day', 'project', 'provider', 'connection'].includes(
+        query.groupBy ?? '',
+      ),
     ),
   ).toBe(true);
 });
@@ -548,3 +555,21 @@ test.each(['unmatched', 'opted-out'] as const)(
     expect(fixture.planReads).not.toHaveBeenCalled();
   },
 );
+
+test('Claude and Muse bars use the identities shown in the legend', async () => {
+  fixture.useMuse = true;
+  renderViews();
+  change('Split by', 'provider');
+  const legend = await screen.findByRole('list', { name: 'Engines' });
+  const plot = screen.getByRole('list', { name: 'Tokens by day' });
+  expect(
+    within(legend)
+      .getByText('Claude Code')
+      .querySelector('[data-series="claude"]'),
+  ).toBeTruthy();
+  expect(
+    within(legend).getByText('Muse Code').querySelector('[data-series="muse"]'),
+  ).toBeTruthy();
+  expect(plot.querySelector('[data-series="claude"]')).toBeTruthy();
+  expect(plot.querySelector('[data-series="muse"]')).toBeTruthy();
+});
