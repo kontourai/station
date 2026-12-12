@@ -170,7 +170,7 @@ describe('FeaturePreviewsSection', () => {
     state.query.error = null;
   });
 
-  test('filters the offered list locally, combines search and status, and restores focus when cleared', () => {
+  test('filters the offered list locally, combines search and status, and restores focus when cleared', async () => {
     state.query.error = null;
     state.query.data = [
       {
@@ -195,7 +195,9 @@ describe('FeaturePreviewsSection', () => {
     state.mutate.mockReset();
     state.query.refetch.mockReset();
     render(<FeaturePreviewsSection />);
-    const search = screen.getByRole('searchbox', { name: 'Search previews' });
+    const search = await screen.findByRole('searchbox', {
+      name: 'Search previews',
+    });
     expect(screen.getByText('2 of 3 previews enabled')).toBeTruthy();
     fireEvent.change(search, { target: { value: '  PLAN ' } });
     expect(
@@ -254,7 +256,7 @@ describe('FeaturePreviewsSection', () => {
         },
       );
     render(<FeaturePreviewsSection />);
-    fireEvent.change(screen.getByRole('searchbox'), {
+    fireEvent.change(await screen.findByRole('searchbox'), {
       target: { value: 'visual' },
     });
     fireEvent.change(screen.getByRole('combobox'), {

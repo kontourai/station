@@ -2,14 +2,13 @@ import {
   useFeaturePreviewsQuery,
   useUpdateFeaturePreviewMutation,
 } from '@kontourai/station-sdk';
-import { Select } from '@kontourai/ui/react';
 import { useRef, useState } from 'react';
-import { Button } from '../../components/Button';
+import { LazyBoundary } from '../../components/LazyBoundary';
 import {
   Empty,
   ErrorState,
-  FilteredEmpty,
   HeldReadNote,
+  SkeletonBlock,
   SkeletonList,
 } from '../../components/state';
 import { Toggle } from '../../components/Toggle';
@@ -110,11 +109,12 @@ function PreviewRow({
   );
 }
 
+const loadPreviewFilters = () => import('./FeaturePreviewFilters');
+
 export function FeaturePreviewsSection() {
   const previews = useFeaturePreviewsQuery();
-  const search = useRef<HTMLInputElement>(null);
-  const [query, setQuery] = useState('');
-  const [enabledOnly, setEnabledOnly] = useState(false);
+  const [filters, setFilters] = useState({ query: '', enabledOnly: false });
+  const { query, enabledOnly } = filters;
   const catalog = previews.data ?? [];
   const showFilters = catalog.some(
     ({ id, enabled }) => id === 'settings-overview' && enabled,
@@ -131,12 +131,6 @@ export function FeaturePreviewsSection() {
         `${title} ${preview.description}`.toLowerCase().includes(needle));
     return { preview, title, matches };
   });
-  const count = rows.filter((row) => row.matches).length;
-  const clear = () => {
-    setQuery('');
-    setEnabledOnly(false);
-    search.current?.focus();
-  };
 
   return (
     <SettingsSection
@@ -160,57 +154,21 @@ export function FeaturePreviewsSection() {
         tabIndex={-1}
       >
         {showFilters ? (
-          <div className="content-stack">
-            <div className="filter-toolbar">
-              <input
-                ref={search}
-                type="search"
-                className="control control--input"
-                aria-label="Search previews"
-                placeholder="Search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-              <Select
-                aria-label="Preview status"
-                value={enabledOnly ? 'enabled' : 'all'}
-                onChange={(event) =>
-                  setEnabledOnly(event.target.value === 'enabled')
-                }
-              >
-                <option value="all">All previews</option>
-                <option value="enabled">Enabled only</option>
-              </Select>
-            </div>
-            <div role="status">
-              {count === 0 ? (
-                <FilteredEmpty
-                  query={query}
-                  title={
-                    enabledOnly
-                      ? 'No enabled previews match'
-                      : 'No matching previews'
-                  }
-                  clearLabel="Clear filters"
-                  onClear={clear}
-                />
-              ) : needle || enabledOnly ? (
-                <div className="settings__row-controls">
-                  <span className="settings__field-hint">
-                    {count} of {catalog.length} previews
-                  </span>
-                  <Button variant="ghost" tone="link" size="sm" onClick={clear}>
-                    Clear filters
-                  </Button>
-                </div>
-              ) : (
-                <p className="settings__field-hint">
-                  {catalog.filter((item) => item.enabled).length} of{' '}
-                  {catalog.length} previews enabled
-                </p>
-              )}
-            </div>
-          </div>
+          <LazyBoundary
+            load={loadPreviewFilters}
+            surface={{ id: 'preview-filters', label: 'preview filters' }}
+            shareAcrossMounts
+            pending={
+              <SkeletonBlock count={2} label="Loading preview filters" />
+            }
+            componentProps={{
+              filters,
+              onChange: setFilters,
+              count: rows.filter((row) => row.matches).length,
+              total: catalog.length,
+              enabled: catalog.filter((item) => item.enabled).length,
+            }}
+          />
         ) : (
           <p className="settings__field-hint">
             Try features that are still being evaluated.
