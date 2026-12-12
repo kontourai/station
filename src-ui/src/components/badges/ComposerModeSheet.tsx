@@ -12,9 +12,9 @@ import {
   type ApprovalMode,
   approvalModeDescription,
 } from '../../utils/approvalMode';
-import { DraftAutopilotSection } from '../../views/settings/AutopilotGrantSettings';
 import { Button } from '../Button';
 import { Checkbox } from '../Checkbox';
+import { DraftAutopilotSection } from '../conversation/AutopilotPostureControl';
 import {
   ConversationManagedPolicyProvider,
   useOptionalConversationConnection,

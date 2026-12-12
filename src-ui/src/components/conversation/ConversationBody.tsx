@@ -116,7 +116,6 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { steerRefusalMessage } from '../../utils/steerTurn';
 import { turnToolsRunning } from '../../utils/turn-tools-running';
 import { requestsWaitingOnUser } from '../../utils/waiting-approvals';
-import { AutopilotPostureControl } from '../../views/settings/AutopilotGrantSettings';
 import { Button } from '../Button';
 import { ChatEmptyState } from '../chat/ChatEmptyState';
 import { durableMentionAuthority } from '../chat/composer-mentions';
@@ -163,6 +162,7 @@ import { resolveNewChatAgentEnable } from '../modals/new-chat-agent-enable';
 import { StatusChip } from '../StatusChip';
 import { SessionFailureAlert } from '../session-failure/SessionFailureAlert';
 import { ErrorState, SkeletonList } from '../state';
+import { AutopilotPostureControl } from './AutopilotPostureControl';
 import { ConversationComposer } from './ConversationComposer';
 import { useConversationConnection } from './ConversationConnectionContext';
 import {

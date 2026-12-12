@@ -35,9 +35,10 @@ export function DelegationGrantPostureBadge({
     queryFn: async ({ signal }): Promise<Posture | null> => {
       if (!authority || !sessionId) return null;
       const { data } = await readGrantPayload<Posture | null>(
+        'delegation',
         authority,
         signal,
-        `/sessions/${encodeURIComponent(sessionId)}`,
+        sessionId,
       );
       return data;
     },

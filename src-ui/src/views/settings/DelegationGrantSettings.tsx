@@ -8,9 +8,9 @@ import { PageSection } from '../../components/PageSection';
 import { StatusChip } from '../../components/StatusChip';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import {
-  DELEGATION_GRANTS_PATH,
   type GrantAccess,
   type GrantAuthority,
+  grantEndpoint,
   readGrantPayload,
   useGrantAuthority,
 } from '../../hooks/useGrantAuthority';
@@ -35,7 +35,12 @@ interface GrantRow {
 
 export function DelegationGrantSettings() {
   const authority = useGrantAuthority();
-  return authority ? <GrantControls authority={authority} /> : null;
+  return authority ? (
+    <GrantControls
+      key={JSON.stringify([authority.apiBase, authority.authorityKey])}
+      authority={authority}
+    />
+  ) : null;
 }
 
 function GrantControls({ authority }: { authority: GrantAuthority }) {
@@ -44,10 +49,11 @@ function GrantControls({ authority }: { authority: GrantAuthority }) {
   const [network, setNetwork] = useState('default');
   const client = useQueryClient();
   const key = ['delegation-grants', authority.apiBase, authority.authorityKey];
-  const endpoint = `${authority.apiBase}${DELEGATION_GRANTS_PATH}`;
+  const endpoint = grantEndpoint(authority, 'delegation');
   const grants = useQuery({
     queryKey: key,
-    queryFn: ({ signal }) => readGrantPayload<GrantRow[]>(authority, signal),
+    queryFn: ({ signal }) =>
+      readGrantPayload<GrantRow[]>('delegation', authority, signal),
     retry: false,
     refetchInterval: 10_000,
   });
