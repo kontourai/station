@@ -170,7 +170,7 @@ test.describe('Existing shared model policy', () => {
     const sharedTurns = {
       version: 'station.agent-shared-turns/v1',
       mode: 'model-only',
-      allowedModelIds: ['writer:latest', 'editor:7b', 'a'.repeat(512)],
+      allowedModelIds: ['writer:latest', 'editor:7b', 'review:14b'],
     };
     const execution = { agentConnectionId: ENGINE_ID, sharedTurns };
     const seeded = await authenticatedRequest.put(`/agents/${cliAgent}`, {
@@ -257,6 +257,23 @@ test.describe('Existing shared model policy', () => {
           }
         }
       }
+      const longest = 'a'.repeat(512);
+      const changed = await authenticatedRequest.put(`/agents/${cliAgent}`, {
+        data: {
+          execution: {
+            ...execution,
+            sharedTurns: { ...sharedTurns, allowedModelIds: [longest] },
+          },
+        },
+      });
+      expect(changed.ok()).toBe(true);
+      await page.reload();
+      await page.getByRole('button', { name: 'View 1 model' }).tap();
+      const list = page.getByRole('list').filter({ hasText: longest });
+      await expect(list).toBeVisible();
+      expect(
+        await list.evaluate((node) => node.scrollWidth <= node.clientWidth),
+      ).toBe(true);
     } finally {
       const restore = await authenticatedRequest.patch(preferences, {
         data: { theme: priorTheme ?? null },

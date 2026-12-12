@@ -3,6 +3,7 @@ import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display'
 import { useEngineConnectionsQuery } from '@kontourai/station-sdk';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
+import { LockGlyph } from '../../components/icons/Glyph';
 import { PageRow } from '../../components/PageRow';
 import { runtimeCatalogVisibleModels } from '../../utils/execution';
 import { AgentEditorCredentialProfile } from './AgentEditorCredentialProfile';
@@ -99,10 +100,11 @@ function SavedSharedModels({ models }: { models: readonly string[] }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
-    <div>
+    <div className="agent-page__shared-policy">
       <PageRow
+        icon={<LockGlyph />}
         title="Shared Task models"
-        description="Shared requests are unavailable. The saved list locks the engine and model."
+        description="Shared requests are unavailable. Engine and model locked."
         control={
           <Button
             type="button"
