@@ -527,14 +527,15 @@ test('re-accepting an accepted proposal while the revision ledger is full return
   ).toMatchObject({ text: brief });
 }, 300_000);
 
-test('a chat from a Task an automation rule started still shapes a Task while nothing holds its content (#5869)', async () => {
-  const forSession = vi.fn(() => ({
-    ruleStarted: true,
-    held: false,
-    taskId: 'workflow-run-task',
-  }));
+test('a chat no automation rule started shapes a Task after the hold is asked (#5869)', async () => {
+  const forSession = vi.fn(() => undefined);
   const { service, accept, read } = await fixture({
-    automationChatHold: { forSession },
+    automationChatHold: {
+      forSession,
+      forConversation: () => undefined,
+      heldFrom: () => false,
+      peerStationRequest: () => false,
+    },
   });
   const response = await accept();
   expect(response.status, await response.text()).toBe(201);

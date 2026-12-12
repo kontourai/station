@@ -2033,17 +2033,23 @@ export function configureRuntimeRoutes(
           automationEventStore.conversationForSession(sessionId),
         conversationSessions: (conversationId) =>
           automationEventStore.conversationSessions(conversationId),
+        ruleStartFor: (sessionId) =>
+          automationEventStore.readAutomationRuleSessionStart(sessionId),
+        verifiedOwner: (sessionId) =>
+          automationEventStore.verifiedSessionOwner(sessionId),
+        // A chat begun before rule starts were recorded on the Session asks
+        // the rule's ledger, read per request: it is composed further down.
+        recordingSince: () =>
+          automationEventStore.automationRuleSessionStartsSince(),
         readProjectTaskRoomExecutionBinding: (sessionId) =>
           automationEventStore.readProjectTaskRoomExecutionBinding(sessionId),
-        readTask: (taskId) => context.taskGraphService.readTask(taskId),
-        // Read per request: the Automation ledger is composed further down.
-        startedByRule: (taskId, sessionIds) => {
-          const ledger = automationLedger.getExisting();
-          return sessionIds.some(
-            (sessionId) =>
-              ledger?.intentForTask(taskId, sessionId) !== undefined,
-          );
-        },
+        startedByRule: (taskId, sessionId) =>
+          automationLedger.getExisting()?.intentForTask(taskId, sessionId) !==
+          undefined,
+        peerStationRequest: (request) =>
+          resolveInboundDeviceKindForRequest(request, (credential) =>
+            context.environmentSecurityService.identifyDevice(credential),
+          ) === 'delegation',
       })
     : undefined;
   // Shared by the operator grant routes and diagnostics admission.

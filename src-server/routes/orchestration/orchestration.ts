@@ -308,6 +308,8 @@ import { sessionCorrelationBindings } from '../../utils/logger-correlation.js';
 import {
   automationChatHeldFromRequest,
   automationChatHeldReadRefusal,
+  automationChatHeldSendRefusal,
+  automationChatSendsOutside,
 } from '../automation-chat-held-refusal.js';
 import { assertBoundedJsonResponse } from '../chat/bounded-response.js';
 import {
@@ -2702,7 +2704,12 @@ export function createOrchestrationRoutes(
      */
     automationChatHold?: Pick<
       AutomationChatHoldReader,
-      'forSession' | 'forConversation' | 'heldFrom'
+      'forSession'
+      | 'forConversation'
+      | 'heldFrom'
+      | 'peerStationRequest'
+      | 'sendsOutside'
+      | 'callerHeld'
     >;
     readTurnCheckpointDiff?: (input: {
       threadId: string;
@@ -2810,6 +2817,25 @@ export function createOrchestrationRoutes(
       param(c, 'threadId'),
       readAuthorityFor(c),
     );
+  /**
+   * #5869: whether this request is a held chat's own Agent sending work to
+   * another Station, or into an existing chat outside its chat and delegates.
+   */
+  const heldCallerSendsOutside = (
+    c: Context,
+    remote: boolean,
+    existingTargets: readonly (string | undefined)[],
+  ) => {
+    const hold = deps.automationChatHold;
+    if (!hold) return false;
+    const authority = stationControlRequestAuthority(c.req.raw);
+    if (authority?.kind !== 'caller') return false;
+    if (remote) return hold.callerHeld(authority.caller);
+    return existingTargets.some(
+      (id) =>
+        id !== undefined && automationChatSendsOutside(hold, c.req.raw, id),
+    );
+  };
   const readClientObservation = (
     c: Context,
     raw: unknown,
@@ -3474,6 +3500,20 @@ export function createOrchestrationRoutes(
           { success: false, error: 'Receiver-local conversation required' },
           403,
         );
+      // #5869: a held chat's own Agent sends work only within its chat and
+      // the chats it delegates to. A new chat it starts here is one of its
+      // delegates (Station derives the delegation from the caller); an
+      // existing chat outside them, or a chat on another Station, is not.
+      if (
+        heldCallerSendsOutside(
+          c,
+          resolvedTarget.environment.kind !== 'current',
+          foregroundStartsSession(deps.stationControlDispatchScope, conversation)
+            ? []
+            : [conversation.conversationId, conversation.inputReplyThreadId],
+        )
+      )
+        return automationChatHeldSendRefusal(c);
       if (body.skillExperience && resolvedTarget.environment.kind !== 'current')
         return c.json(
           {
@@ -4609,6 +4649,17 @@ export function createOrchestrationRoutes(
       ))
     )
       return c.json({ success: false, error: 'Conversation not found' }, 404);
+    // #5869: as on `/chat/:id/continue`.
+    if (
+      automationChatHeldFromRequest(
+        deps.automationChatHold,
+        c.req.raw,
+        conversationId,
+      )
+    )
+      return automationChatHeldReadRefusal(c);
+    if (heldCallerSendsOutside(c, false, [conversationId]))
+      return automationChatHeldSendRefusal(c);
     const actor = resolveDispatchActor(deps, c);
     const outcome = deps.memoryContinuation.continueOnRequest({
       conversationId,
@@ -4943,7 +4994,8 @@ export function createOrchestrationRoutes(
           }),
         );
         if (scopeRefused) return scopeRefused;
-        // #5869: as on `/chat`, another chat's Agent continues no held chat.
+        // #5869: as on `/chat`, another chat's Agent continues no held chat,
+        // and a held chat's Agent continues no chat outside its own.
         if (
           automationChatHeldFromRequest(
             deps.automationChatHold,
@@ -4952,6 +5004,12 @@ export function createOrchestrationRoutes(
           )
         )
           return automationChatHeldReadRefusal(c);
+        if (
+          heldCallerSendsOutside(c, namesAnotherStation(environment), [
+            conversationId,
+          ])
+        )
+          return automationChatHeldSendRefusal(c);
         const { principal, userId, ownerAttribution, fullAccessGrant } =
           resolveDispatchActor(deps, c);
         const clientObservation = namesAnotherStation(environment)
@@ -5154,6 +5212,16 @@ export function createOrchestrationRoutes(
             : undefined,
       );
       if ('refused' in scoped) return scoped.refused;
+      // #5869: a held chat's Agent delegates on this Station only; the new
+      // chat is its delegate and is held with it.
+      if (
+        heldCallerSendsOutside(c, namesAnotherStation(body.target.environment), [
+          'sessionId' in body && typeof body.sessionId === 'string'
+            ? body.sessionId
+            : undefined,
+        ])
+      )
+        return automationChatHeldSendRefusal(c);
       const { principal, userId, ownerAttribution, fullAccessGrant } =
         resolveDispatchActor(deps, c);
       const references = body.attachmentRefs;
@@ -6494,6 +6562,24 @@ export function createOrchestrationRoutes(
           }),
         );
         if (scopeRefused) return scopeRefused;
+        // #5869: a delegated task is a chat; as on `/chat/:id/continue`.
+        if (
+          automationChatHeldFromRequest(
+            deps.automationChatHold,
+            c.req.raw,
+            param(c, 'taskId'),
+          )
+        )
+          return automationChatHeldReadRefusal(c);
+        if (
+          heldCallerSendsOutside(
+            c,
+            (getBody(c) as { environmentId?: unknown }).environmentId !==
+              undefined,
+            [param(c, 'taskId')],
+          )
+        )
+          return automationChatHeldSendRefusal(c);
         const { principal, userId, ownerAttribution, fullAccessGrant } =
           resolveDispatchActor(deps, c);
         // #484 continuation: the trusted route-bound mint factory for a
@@ -6749,6 +6835,24 @@ export function createOrchestrationRoutes(
           'approve',
         );
         if (scopeRefused) return scopeRefused;
+        // #5869: answering a delegated task's request sends it work.
+        if (
+          automationChatHeldFromRequest(
+            deps.automationChatHold,
+            c.req.raw,
+            param(c, 'taskId'),
+          )
+        )
+          return automationChatHeldReadRefusal(c);
+        if (
+          heldCallerSendsOutside(
+            c,
+            (getBody(c) as { environmentId?: unknown }).environmentId !==
+              undefined,
+            [param(c, 'taskId')],
+          )
+        )
+          return automationChatHeldSendRefusal(c);
         const { principal, userId, ownerAttribution } = resolveDispatchActor(
           deps,
           c,
@@ -8536,10 +8640,7 @@ export function createOrchestrationRoutes(
     if (!orchestrationService.canUserReadSession(threadId, readAuthorityFor(c)))
       return c.json({ success: false, error: 'Session not found' }, 404);
     const hold = deps.automationChatHold?.forSession(threadId);
-    const data: AutomationChatHold = {
-      ruleStarted: hold?.ruleStarted ?? false,
-      held: hold?.held ?? false,
-    };
+    const data: AutomationChatHold = { held: hold?.held ?? false };
     return c.json({ success: true, data });
   });
 

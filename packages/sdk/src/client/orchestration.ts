@@ -232,12 +232,11 @@ export async function readSessionWorkspaceCollisions(
 
 /**
  * `GET /api/orchestration/sessions/:threadId/automation-hold` (#5869):
- * whether an automation rule started this chat's Task (`ruleStarted`), and
- * whether the chat's content stays in it (`held`). A held chat is not
- * forked, opened as a side chat, resent from an edit, turned into a new chat
- * or Task, added to another Task, saved to a Project, or shared by link: the
- * rule's approval and budget apply to that one conversation. A host from
- * before this read answers 404; read that as "neither".
+ * whether the chat is held, because an automation rule started it or a held
+ * chat's Agent delegated to it. A held chat is not forked, opened as a side
+ * chat, resent from an edit, turned into a new chat or Task, added to
+ * another Task, saved to a Project, or shared by link. A host from before
+ * this read answers 404; read that as "not held".
  */
 export async function readSessionAutomationHold(
   apiBase: string,
@@ -248,7 +247,7 @@ export async function readSessionAutomationHold(
     `${apiBase}/api/orchestration/sessions/${encodeURIComponent(threadId)}/automation-hold`,
     request,
   );
-  if (response.status === 404) return { ruleStarted: false, held: false };
+  if (response.status === 404) return { held: false };
   return unwrapOrchestrationResponse<AutomationChatHold>(response);
 }
 

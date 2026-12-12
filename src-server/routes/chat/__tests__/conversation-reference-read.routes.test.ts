@@ -170,15 +170,10 @@ const automationChatHold = createAutomationChatHold({
     SESSIONS[id] ? { conversationId: SESSIONS[id] } : undefined,
   conversationSessions: (id) =>
     (THREADS[id] ?? [id]).map((sessionId) => ({ sessionId })),
-  readProjectTaskRoomExecutionBinding: (id) =>
-    id === 'task-rule-task-1'
-      ? { taskId: 'rule-task' }
-      : id === 'task-person-task-1'
-        ? { taskId: 'person-task' }
-        : undefined,
-  readTask: (taskId) => ({
-    createdBy: taskId === 'rule-task' ? 'automation-rule' : 'user',
-  }),
+  // The rule's runtime recorded starting `task-rule-task-1`; a person
+  // started `task-person-task-1`.
+  ruleStartFor: (id) =>
+    id === 'task-rule-task-1' ? { taskId: 'rule-task' } : undefined,
 });
 
 function app(

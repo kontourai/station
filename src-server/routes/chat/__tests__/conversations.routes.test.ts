@@ -5165,9 +5165,10 @@ describe('a chat an automation rule started (#5869)', () => {
     const hold = createAutomationChatHold({
       conversationForSession: () => undefined,
       conversationSessions: () => [],
-      readProjectTaskRoomExecutionBinding: (sessionId) =>
-        sessionId in chats ? { taskId: `task-${sessionId}` } : undefined,
-      readTask: () => (chat ? { createdBy: chat.createdBy } : null),
+      ruleStartFor: (sessionId) =>
+        sessionId === conversationId && chat?.createdBy === 'automation-rule'
+          ? { taskId: `task-${sessionId}` }
+          : undefined,
     });
     const createTargetConversation = vi.fn(ensureChatConversation);
     const app = createForkConversationRoutes(

@@ -73,6 +73,7 @@ import type { TaskDispatcher } from '../services/projects/task-dispatcher.js';
 import type { TaskGraphService } from '../services/projects/task-graph-service.js';
 import { MonitorTaskTurnSupervisor } from '../services/scheduling/monitor-task-supervisor.js';
 import { AUTOMATION_PERSON_WAIT_CEILING_MS } from '../services/scheduling/person-wait.js';
+import { errorMessage } from '../utils/error-message.js';
 import type { Logger } from '../utils/logger.js';
 import { runWithUnattendedPrincipal } from './agents/unattended-principal-context.js';
 
@@ -137,6 +138,8 @@ interface AutomationActionsOptions {
     | 'taskMemoryStore'
     | 'readTurnDigestFacts'
     | 'taskReviewStore'
+    | 'recordAutomationRuleSessionStart'
+    | 'clearAutomationRuleSessionStart'
   >;
   eventBus: EventBus;
   inbox: () => Pick<ThreadInboxDelivery, 'submit' | 'entry'> | undefined;
@@ -1390,6 +1393,9 @@ class AutomationActionsRuntime implements AutomationActions {
     let invoked = false;
     let heldByNewItemsPreview = false;
     let marksUnavailable = false;
+    // #5869: the Session this start recorded as the rule's, so a start that
+    // never reached the Agent can take the record back.
+    let recordedRuleSession: string | undefined;
     try {
       const rule = this.currentRule(intent);
       if (!rule || !this.options.inbox() || !this.newItemStartEnabled(intent)) {
@@ -1632,6 +1638,16 @@ class AutomationActionsRuntime implements AutomationActions {
                 invoked = true;
               },
               onSessionReserved: ({ sessionId }) => {
+                // #5869: the chat this Session belongs to is held because the
+                // rule started it. Recorded on the Session before the Agent
+                // starts; a record that cannot be written starts nothing.
+                this.options.eventStore.recordAutomationRuleSessionStart({
+                  sessionId,
+                  taskId: task.id,
+                  ruleId: intent.ruleId,
+                  intentId: intent.intentId,
+                });
+                recordedRuleSession = sessionId;
                 if (
                   admitsOutsideGitHubAuthors(rule.match.type, rule.match.where)
                 ) {
@@ -1706,6 +1722,22 @@ class AutomationActionsRuntime implements AutomationActions {
             now: Date.now(),
             taskId: task.id,
           });
+        // #5869: the Agent never started in this Session, so a person who
+        // starts the Task again in the same Session id starts an ordinary
+        // chat. A start that may have reached the Agent keeps its record.
+        if (recordedRuleSession && !invoked && !uncertain) {
+          try {
+            this.options.eventStore.clearAutomationRuleSessionStart(
+              recordedRuleSession,
+              intent.intentId,
+            );
+          } catch (error) {
+            this.options.logger.warn(
+              'Automation start record could not be cleared',
+              { intentId: intent.intentId, error: errorMessage(error) },
+            );
+          }
+        }
         // Nothing ran: cancel the Task so no leftover can be started outside
         // the rule's authority. A retry creates the episode's next Task.
         if (!standingTask && !invoked && !uncertain && !deferred)

@@ -223,21 +223,25 @@ export function admitsOutsideGitHubAuthors(
 }
 
 /**
- * #5869: what Station knows about a chat an automation rule started. A rule's
- * approval and budget apply to the one conversation it started, so that
- * conversation is held: nothing copies it into another chat, Task or share
- * link, and no other chat's Agent reads it or sends it work.
+ * #5869: whether a chat is held. A chat an automation rule started is held,
+ * and so is a chat its Agent delegated to: another chat's Agent cannot read
+ * its transcript, events, digest, turn or Task basis or search hits, or send
+ * it work; its own Agent cannot send work into another chat; and fork, side
+ * chat, edit and resend, New Task, Add to Task, share and Continue on another
+ * Station are refused. Chat titles in lists, the session inventory, and what
+ * its own Agent writes to its Task, Project memory, the library and
+ * notifications are not held.
  */
 export interface AutomationChatHold {
-  /** The chat belongs to a Task an automation rule started. */
-  ruleStarted: boolean;
-  /**
-   * Its content may not be copied into another chat, Task or share link.
-   * True for every chat a rule started; clients read this field for the
-   * hold, so the rule for it can change in one place.
-   */
   held: boolean;
 }
+
+/**
+ * The one sentence every client shows for a held chat, beside the
+ * "Automation chat" chip and as the reason a refused action is unavailable.
+ */
+export const AUTOMATION_CHAT_HELD_REASON =
+  'An automation rule started this chat, so its work stays here.';
 
 /** The refusal code of a request that would copy a held chat elsewhere. */
 export const AUTOMATION_CHAT_HELD_CODE = 'automation_chat_held' as const;
@@ -249,6 +253,10 @@ export const AUTOMATION_CHAT_HELD_MESSAGE =
 /** The same refusal, given to another chat's Agent that asked to read it or send it work. */
 export const AUTOMATION_CHAT_HELD_READ_MESSAGE =
   'An automation rule started that chat, and its approval applies only there, so another chat’s Agent can’t read it or send it work.';
+
+/** The same refusal, given to a held chat's own Agent that sent work into another chat. */
+export const AUTOMATION_CHAT_HELD_SEND_MESSAGE =
+  'An automation rule started this chat, and its approval applies only here, so its Agent can’t send work into another chat.';
 
 /** The fields an event of this new item type must carry. */
 export function githubNewItemRequiredFields(

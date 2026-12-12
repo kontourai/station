@@ -116,6 +116,10 @@ import {
 import type { WorkItemObserver } from '../../services/work-item-providers/github-work-item-observer.js';
 import { workItemTaskBrief } from '../../services/work-item-providers/work-item-task-brief.js';
 import { taskTurnReferenceResolutionTotal } from '../../telemetry/metrics.js';
+import {
+  automationChatHeldFromRequest,
+  automationChatHeldReadRefusal,
+} from '../automation-chat-held-refusal.js';
 import { errorMessage, getBody, param, validate } from '../schemas/schemas.js';
 import { refuseUngrantedRuntimeCwd } from '../working-directory-authority.js';
 import {
@@ -623,10 +627,14 @@ export function createTaskRoutes(
     /** Personal-only association owner; it captures Task pins under its lock. */
     answerNarrativeBindingModule?: AnswerNarrativeBindingModule;
     /**
-     * #5869: a chat an automation rule started whose content stays in it
-     * shapes no new Task and is referenced by no Task but its own.
+     * #5869: a chat an automation rule started shapes no new Task and is
+     * referenced by no Task but its own; and another chat's Agent reads no
+     * Task answer, input, tool result or basis that came from it.
      */
-    automationChatHold?: Pick<AutomationChatHoldReader, 'forSession'>;
+    automationChatHold?: Pick<
+      AutomationChatHoldReader,
+      'forSession' | 'forConversation' | 'heldFrom' | 'peerStationRequest'
+    >;
   } = {} as {
     taskDispatcher: TaskDispatcher;
     proposalBriefAvailable?: () => boolean;
@@ -695,7 +703,10 @@ export function createTaskRoutes(
       request: Request,
     ) => TaskAnswerSupportModule;
     answerNarrativeBindingModule?: AnswerNarrativeBindingModule;
-    automationChatHold?: Pick<AutomationChatHoldReader, 'forSession'>;
+    automationChatHold?: Pick<
+      AutomationChatHoldReader,
+      'forSession' | 'forConversation' | 'heldFrom' | 'peerStationRequest'
+    >;
   },
 ) {
   const app = new Hono();
@@ -721,6 +732,20 @@ export function createTaskRoutes(
       403,
     );
   };
+  // #5869: whether any of these Sessions is a held chat and this request is
+  // another chat's Agent. Asked after the route's own checks pass, so a caller
+  // who could not read the content anyway still gets the ordinary answer.
+  const heldFromRequest = (
+    request: Request,
+    sessionIds: readonly string[] | undefined,
+  ) =>
+    (sessionIds ?? []).some((sessionId) =>
+      automationChatHeldFromRequest(
+        options.automationChatHold,
+        request,
+        sessionId,
+      ),
+    );
   const fallbackTaskToolResultReferences =
     options.readTaskToolResultReferences === undefined
       ? createTaskToolResultReferenceReadAdapter({
@@ -2238,6 +2263,15 @@ export function createTaskRoutes(
     if (resolved.some((reference) => reference.state === 'unavailable')) {
       data.push({ state: 'unavailable' as const });
     }
+    if (
+      heldFromRequest(
+        c.req.raw,
+        data.flatMap((reference) =>
+          reference.state === 'available' ? [reference.sessionId] : [],
+        ),
+      )
+    )
+      return automationChatHeldReadRefusal(c);
     return c.json({ success: true, data });
   });
 
@@ -2300,6 +2334,15 @@ export function createTaskRoutes(
     if (resolved.some((reference) => reference.state === 'unavailable')) {
       data.push({ state: 'unavailable' as const });
     }
+    if (
+      heldFromRequest(
+        c.req.raw,
+        data.flatMap((reference) =>
+          reference.state === 'available' ? [reference.sessionId] : [],
+        ),
+      )
+    )
+      return automationChatHeldReadRefusal(c);
     return c.json({ success: true, data });
   });
 
@@ -2352,6 +2395,13 @@ export function createTaskRoutes(
         })),
         ...(outcome.gaps?.length ? [{ state: 'unavailable' as const }] : []),
       ];
+      if (
+        heldFromRequest(
+          request,
+          outcome.references.map((reference) => reference.ref.threadId),
+        )
+      )
+        return automationChatHeldReadRefusal(c);
       return c.json({ success: true, data });
     } catch {
       return c.json(
@@ -2458,6 +2508,8 @@ export function createTaskRoutes(
         !sessionsCurrent
       )
         return c.json({ success: false, error: 'Basis unavailable' }, 503);
+      if (heldFromRequest(request, publishedSessions ?? undefined))
+        return automationChatHeldReadRefusal(c);
       return c.json({ success: true, data: outcome.data });
     } catch {
       return c.json({ success: false, error: 'Basis unavailable' }, 503);
@@ -2571,6 +2623,24 @@ export function createTaskRoutes(
           outcome.occurrenceId,
         );
         return c.json({ success: false, error: 'Basis unavailable' }, 503);
+      }
+      if (
+        outcome.page.status === 'available' &&
+        heldFromRequest(c.req.raw, [
+          ...outcome.page.answers.flatMap((answer) =>
+            answer.projection.answer.state === 'available'
+              ? [answer.projection.answer.value.ref.threadId]
+              : [],
+          ),
+          ...outcome.page.keptToolResults.map((result) => result.ref.threadId),
+        ])
+      ) {
+        options.taskBasisAppRead.revoke(
+          param(c, 'taskId'),
+          callerBinding,
+          outcome.occurrenceId,
+        );
+        return automationChatHeldReadRefusal(c);
       }
       return c.json({
         success: true,

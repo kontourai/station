@@ -749,7 +749,7 @@ export function createConversationRoutes(
    */
   automationChatHold?: Pick<
     AutomationChatHoldReader,
-    'forConversation' | 'heldFrom'
+    'forConversation' | 'heldFrom' | 'peerStationRequest'
   >,
 ) {
   const app = new Hono();

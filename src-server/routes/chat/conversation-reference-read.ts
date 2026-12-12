@@ -537,7 +537,7 @@ export interface ConversationReferenceReadDeps {
    */
   automationChatHold?: Pick<
     AutomationChatHoldReader,
-    'heldFrom' | 'forConversation'
+    'heldFrom' | 'forConversation' | 'peerStationRequest'
   >;
   logger: Pick<Logger, 'warn'>;
 }
@@ -581,7 +581,7 @@ export interface ConversationReferenceReadSources {
   scope?: StationControlDispatchScope;
   automationChatHold?: Pick<
     AutomationChatHoldReader,
-    'heldFrom' | 'forConversation'
+    'heldFrom' | 'forConversation' | 'peerStationRequest'
   >;
   logger: Pick<Logger, 'warn'>;
 }

@@ -78,7 +78,10 @@ import {
   stationControlRefusalBody,
 } from '../../tools/station-control-policy.js';
 import type { StationControlCaller } from '../../tools/station-control-shared.js';
-import { automationChatHeldReadRefusal } from '../automation-chat-held-refusal.js';
+import {
+  automationChatHeldReadRefusal,
+  automationChatHeldSendRefusal,
+} from '../automation-chat-held-refusal.js';
 import { errorMessage, getBody, validate } from '../schemas/schemas.js';
 import { refuseOutOfScopeDispatch } from './dispatch-scope.js';
 import {
@@ -257,11 +260,14 @@ export interface SessionAgentControlDeps {
   >[0]['resolveAgentDispatchActor'];
   hostedTenantRegistry?: HostedTenantRegistry;
   /**
-   * #5869: another chat's Agent sends no work to a held chat an automation
-   * rule started, whose answers would come back to it. Absent (a narrow
-   * composition), no chat is held.
+   * #5869: another chat's Agent sends no work to a held chat, whose answers
+   * would come back to it; and a held chat's own Agent sends work only within
+   * its chat and delegates. Absent (a narrow composition), no chat is held.
    */
-  automationChatHold?: Pick<AutomationChatHoldReader, 'heldFrom'>;
+  automationChatHold?: Pick<
+    AutomationChatHoldReader,
+    'heldFrom' | 'sendsOutside'
+  >;
   /**
    * Starts a turn on an existing conversation: the same entry the
    * conversation continue route uses (server scope included). It is handed
@@ -604,6 +610,9 @@ export function createSessionAgentControlRoutes(deps: SessionAgentControlDeps) {
       // Decided after the target is admitted, so it says nothing more.
       if (deps.automationChatHold?.heldFrom(target.conversationId, caller))
         return automationChatHeldReadRefusal(c);
+      // A held chat's own Agent sends work only within its chat and delegates.
+      if (deps.automationChatHold?.sendsOutside(caller, target.conversationId))
+        return automationChatHeldSendRefusal(c);
 
       const id = {
         callerSessionId: caller.sessionId,

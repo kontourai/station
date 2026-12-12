@@ -358,7 +358,7 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
       );
       expect(await readJson(hold)).toEqual({
         success: true,
-        data: { ruleStarted: true, held: true },
+        data: { held: true },
       });
 
       const shaped = await request('/api/tasks', {
@@ -411,7 +411,7 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
     );
     expect(await readJson(hold)).toEqual({
       success: true,
-      data: { ruleStarted: false, held: false },
+      data: { held: false },
     });
     const forked = await request(
       '/agents/station/conversations/person-conv/fork',
@@ -431,7 +431,7 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
     );
     expect(await readJson(rule)).toEqual({
       success: true,
-      data: { ruleStarted: true, held: true },
+      data: { held: true },
     });
     const held = await request('/agents/station/conversations/rule-conv/fork', {
       targetAgent: 'codex',
@@ -447,7 +447,7 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
     );
     expect(await readJson(quiet)).toEqual({
       success: true,
-      data: { ruleStarted: false, held: false },
+      data: { held: false },
     });
     const quietFork = await request(
       '/agents/station/conversations/quiet-conv/fork',

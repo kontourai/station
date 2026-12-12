@@ -85,7 +85,7 @@ export function createSearchRoutes(
      */
     automationChatHold?: Pick<
       AutomationChatHoldReader,
-      'heldFrom' | 'forConversation'
+      'heldFrom' | 'forConversation' | 'peerStationRequest'
     >;
   },
 ) {

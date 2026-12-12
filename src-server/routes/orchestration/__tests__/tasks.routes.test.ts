@@ -3195,9 +3195,11 @@ describe('a chat an automation rule started (#5869)', () => {
     const hold = createAutomationChatHold({
       conversationForSession: () => undefined,
       conversationSessions: () => [],
-      readProjectTaskRoomExecutionBinding: (sessionId) =>
-        bindings[sessionId] ? { taskId: bindings[sessionId] } : undefined,
-      readTask: (taskId) => service.readTask(taskId),
+      // The rule's runtime recorded starting `held` and `workflow-run`.
+      ruleStartFor: (sessionId) =>
+        sessionId === 'held' || sessionId === 'workflow-run'
+          ? { taskId: bindings[sessionId]! }
+          : undefined,
     });
     const readUserInput = vi.fn(async ({ sessionId, eventId }) => ({
       status: 'found' as const,
@@ -3345,9 +3347,9 @@ test('a chat reads whether an automation rule started it and whether its content
   const readable = new Set(['held', 'workflow-run', 'ordinary']);
   const forSession = vi.fn((sessionId: string) =>
     sessionId === 'held'
-      ? { ruleStarted: true, held: true, taskId: 'task-1' }
+      ? { held: true, taskId: 'task-1' }
       : sessionId === 'workflow-run'
-        ? { ruleStarted: true, held: true, taskId: 'task-2' }
+        ? { held: true, taskId: 'task-2' }
         : undefined,
   );
   const app = createOrchestrationRoutes(
@@ -3363,6 +3365,9 @@ test('a chat reads whether an automation rule started it and whether its content
         forSession,
         forConversation: () => undefined,
         heldFrom: () => false,
+        sendsOutside: () => false,
+        callerHeld: () => false,
+        peerStationRequest: () => false,
       },
     },
   );
@@ -3372,15 +3377,15 @@ test('a chat reads whether an automation rule started it and whether its content
   };
   expect(await read('held')).toEqual({
     status: 200,
-    body: { success: true, data: { ruleStarted: true, held: true } },
+    body: { success: true, data: { held: true } },
   });
   expect(await read('workflow-run')).toEqual({
     status: 200,
-    body: { success: true, data: { ruleStarted: true, held: true } },
+    body: { success: true, data: { held: true } },
   });
   expect(await read('ordinary')).toEqual({
     status: 200,
-    body: { success: true, data: { ruleStarted: false, held: false } },
+    body: { success: true, data: { held: false } },
   });
   expect((await read('someone-elses')).status).toBe(404);
   expect(forSession).not.toHaveBeenCalledWith('someone-elses');

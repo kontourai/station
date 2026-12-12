@@ -1,13 +1,20 @@
 import type { AutomationChatHold } from '@kontourai/station-contracts/automation';
 
 /**
- * #5869: whether a chat belongs to a Task an automation rule started. Such a
- * chat is held: the rule's approval and budget apply to the one conversation
- * it started, so nothing copies it into another chat, Task or share link,
- * and no other conversation's Agent reads it or sends it work. Read from
- * server facts only (the Session's Task binding, and the Task's creator or
- * the rule's own record of the start), never from a preview, so turning a
- * preview off brings nothing back.
+ * #5869: whether a chat is held because an automation rule started it.
+ *
+ * The fact is the rule's own record of the start, written on the Session by
+ * the rule's runtime before the Agent starts (`ruleStartFor`). A person who
+ * starts a rule's Task starts an ordinary chat: nothing is recorded for it.
+ * The record is read through the conversation's lineage, so a continuation
+ * Session of the same conversation is held too, and through verified
+ * delegation, so a chat the held chat's Agent delegated to is held with it.
+ *
+ * A held chat is not copied by fork, side chat, edit and resend, New Task,
+ * Add to Task, share or Continue on another Station; another chat's Agent
+ * does not read it or send it work; and its own Agent sends work only within
+ * its own chat and delegates. Read from server facts only, never from a
+ * preview, so turning a preview off brings nothing back.
  */
 export interface AutomationChatHoldPorts {
   conversationForSession(
@@ -15,19 +22,25 @@ export interface AutomationChatHoldPorts {
   ): Readonly<{ conversationId: string }> | undefined;
   conversationSessions(
     conversationId: string,
-  ): readonly Readonly<{ sessionId: string }>[];
-  readProjectTaskRoomExecutionBinding(
-    sessionId: string,
-  ): Readonly<{ taskId: string }> | undefined;
-  readTask(
-    taskId: string,
-  ): Readonly<{ createdBy?: string | null }> | null | undefined;
+  ): readonly Readonly<{ sessionId: string; createdAt?: string }>[];
+  /** The rule start recorded for this Session, if any. */
+  ruleStartFor(sessionId: string): Readonly<{ taskId: string }> | undefined;
+  /** The Session that delegated this one, when Station verified it. */
+  verifiedOwner?: (sessionId: string) => string | undefined;
   /**
-   * Whether an automation rule's own record names this Task and one of these
-   * Sessions as a start it made. Read only once the Task record is gone, so
-   * deleting the Task does not lift the hold.
+   * When this Station began recording rule starts. A conversation that began
+   * earlier may be a rule's chat with no record; only for those is the
+   * rule's ledger asked (`readProjectTaskRoomExecutionBinding` and
+   * `startedByRule`). Absent, no conversation is asked about.
    */
-  startedByRule?: (taskId: string, sessionIds: readonly string[]) => boolean;
+  recordingSince?: () => string | undefined;
+  readProjectTaskRoomExecutionBinding?: (
+    sessionId: string,
+  ) => Readonly<{ taskId: string }> | undefined;
+  /** Whether the rule's ledger names this Task and Session as its start. */
+  startedByRule?: (taskId: string, sessionId: string) => boolean;
+  /** Whether this request came from a paired Station rather than a person. */
+  peerStationRequest?: (request: Request) => boolean;
 }
 
 /** The Station Control caller a held chat's content is kept from. */
@@ -36,71 +49,152 @@ interface AutomationChatHoldCaller {
   conversationId?: string;
 }
 
+type HeldAnswer = AutomationChatHold & { taskId: string };
+
 export interface AutomationChatHoldReader {
-  forConversation(
-    conversationId: string,
-  ): (AutomationChatHold & { taskId: string }) | undefined;
-  forSession(
-    sessionId: string,
-  ): (AutomationChatHold & { taskId: string }) | undefined;
+  forConversation(conversationId: string): HeldAnswer | undefined;
+  forSession(sessionId: string): HeldAnswer | undefined;
   /**
    * Whether `targetId` (a conversation or any of its Sessions) is held and
    * `caller` is another conversation's Agent: then its content is not given
-   * to that caller. The held chat's own Agent reads its own.
+   * to that caller. The held chat's own Agent, and the Agent of a chat it
+   * delegated to, read it.
    */
   heldFrom(targetId: string, caller: AutomationChatHoldCaller): boolean;
+  /**
+   * Whether `caller` is a held chat's Agent and `targetId` (an existing
+   * conversation or Session) is outside its chat and delegates: then the
+   * caller sends it no work.
+   */
+  sendsOutside(caller: AutomationChatHoldCaller, targetId: string): boolean;
+  /** Whether `caller` is the Agent of a held chat. */
+  callerHeld(caller: AutomationChatHoldCaller): boolean;
+  /** Whether this request came from a paired Station rather than a person. */
+  peerStationRequest(request: Request): boolean;
 }
+
+/** Delegation is shallow; a longer chain is not followed. */
+const MAX_DELEGATION_DEPTH = 16;
 
 export function createAutomationChatHold(
   ports: AutomationChatHoldPorts,
 ): AutomationChatHoldReader {
   const conversationOf = (id: string) =>
     ports.conversationForSession(id)?.conversationId ?? id;
-  const ruleStarted = (taskId: string, sessionIds: readonly string[]) => {
-    const task = ports.readTask(taskId);
-    if (task) return task.createdBy === 'automation-rule';
-    // The Task record is gone; the rule's own record of the start still
-    // says how this conversation began. One that cannot be read keeps the
-    // conversation held rather than lifting it.
-    try {
-      return ports.startedByRule
-        ? ports.startedByRule(taskId, sessionIds)
-        : false;
-    } catch {
-      return true;
-    }
+  const sessionsOf = (conversationId: string, extra?: string) => {
+    const sessions = ports.conversationSessions(conversationId);
+    return {
+      ids: [
+        ...new Set([
+          conversationId,
+          ...(extra ? [extra] : []),
+          ...sessions.map((session) => session.sessionId),
+        ]),
+      ],
+      began: sessions
+        .map((session) => session.createdAt)
+        .filter((at): at is string => typeof at === 'string')
+        .sort()[0],
+    };
   };
-  const read = (id: string, extra?: string) => {
-    const conversationId = conversationOf(id);
-    const sessionIds = [
-      ...new Set([
-        conversationId,
-        id,
-        ...(extra ? [extra] : []),
-        ...ports
-          .conversationSessions(conversationId)
-          .map((session) => session.sessionId),
-      ]),
-    ];
+  /**
+   * A conversation begun before recording may be a rule's chat with no
+   * record; the rule's ledger is asked for those only. A ledger that cannot
+   * be read answers "not a rule's chat": a person's ordinary Task chat keeps
+   * working, and only an older rule chat loses its hold while it is down.
+   */
+  const startedBeforeRecording = (began: string | undefined) => {
+    if (!ports.recordingSince || !ports.startedByRule) return false;
+    const since = ports.recordingSince();
+    return since === undefined || began === undefined || began < since;
+  };
+  const ledgerSaysRuleStarted = (sessionIds: readonly string[]) => {
     for (const sessionId of sessionIds) {
-      const binding = ports.readProjectTaskRoomExecutionBinding(sessionId);
-      if (!binding) continue;
-      if (!ruleStarted(binding.taskId, sessionIds)) continue;
-      return { ruleStarted: true, held: true, taskId: binding.taskId };
+      try {
+        const binding = ports.readProjectTaskRoomExecutionBinding?.(sessionId);
+        if (binding && ports.startedByRule?.(binding.taskId, sessionId))
+          return binding.taskId;
+      } catch {
+        // Not a rule's chat as far as Station can tell; see above.
+      }
     }
     return undefined;
   };
+  /** The rule start of this conversation, and the Session that delegated it. */
+  const conversationFacts = (conversationId: string, extra?: string) => {
+    const { ids, began } = sessionsOf(conversationId, extra);
+    let taskId: string | undefined;
+    for (const sessionId of ids) {
+      taskId = ports.ruleStartFor(sessionId)?.taskId;
+      if (taskId) break;
+    }
+    if (!taskId && startedBeforeRecording(began))
+      taskId = ledgerSaysRuleStarted(ids);
+    let parent: string | undefined;
+    for (const sessionId of ids) {
+      parent = ports.verifiedOwner?.(sessionId);
+      if (parent) break;
+    }
+    return { taskId, parent };
+  };
+  /**
+   * The held conversation this id belongs to: its own if a rule started it,
+   * else the highest held chat it was delegated from. A read Station cannot
+   * make (its own records unreadable) answers held: refusing copies and other
+   * chats' Agents is the side that keeps a rule's chat its own, and a person
+   * still works in every chat.
+   */
+  const anchor = (
+    id: string,
+    extra?: string,
+  ): { conversationId: string; taskId: string } | undefined => {
+    try {
+      let current = conversationOf(id);
+      let found: { conversationId: string; taskId: string } | undefined;
+      const seen = new Set<string>();
+      for (let depth = 0; depth < MAX_DELEGATION_DEPTH; depth += 1) {
+        if (seen.has(current)) break;
+        seen.add(current);
+        const { taskId, parent } = conversationFacts(
+          current,
+          depth === 0 ? extra : undefined,
+        );
+        if (taskId) found = { conversationId: current, taskId };
+        if (!parent) break;
+        current = conversationOf(parent);
+      }
+      return found;
+    } catch {
+      return { conversationId: conversationOf(id), taskId: '' };
+    }
+  };
+  const answer = (id: string, extra?: string): HeldAnswer | undefined => {
+    const held = anchor(id, extra);
+    return held ? { held: true, taskId: held.taskId } : undefined;
+  };
+  const callerAnchor = (caller: AutomationChatHoldCaller) =>
+    anchor(caller.sessionId) ??
+    (caller.conversationId ? anchor(caller.conversationId) : undefined);
   return {
-    forConversation: (conversationId) => read(conversationId),
-    forSession: (sessionId) => read(sessionId, sessionId),
+    forConversation: (conversationId) => answer(conversationId),
+    forSession: (sessionId) => answer(sessionId, sessionId),
     heldFrom: (targetId, caller) => {
-      if (!read(targetId)?.held) return false;
-      const target = conversationOf(targetId);
-      const own = [
-        caller.sessionId,
-        ...(caller.conversationId ? [caller.conversationId] : []),
-      ].map(conversationOf);
-      return !own.includes(target);
+      const target = anchor(targetId);
+      if (!target) return false;
+      return callerAnchor(caller)?.conversationId !== target.conversationId;
+    },
+    sendsOutside: (caller, targetId) => {
+      const own = callerAnchor(caller);
+      if (!own) return false;
+      return anchor(targetId)?.conversationId !== own.conversationId;
+    },
+    callerHeld: (caller) => callerAnchor(caller) !== undefined,
+    peerStationRequest: (request) => {
+      try {
+        return ports.peerStationRequest?.(request) === true;
+      } catch {
+        return true;
+      }
     },
   };
 }

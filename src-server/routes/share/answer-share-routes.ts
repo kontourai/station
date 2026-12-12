@@ -93,17 +93,6 @@ export function createAnswerShareRoutes(
       label?: string;
       ttlMs?: number;
     };
-    // Only the operator mints a share (`access:manage`), so this refusal
-    // tells no one about a chat they could not already read.
-    if (options.automationChatHold?.forSession(body.sessionId)?.held)
-      return c.json(
-        {
-          success: false,
-          code: AUTOMATION_CHAT_HELD_CODE,
-          error: AUTOMATION_CHAT_HELD_MESSAGE,
-        },
-        403,
-      );
     try {
       // Deliberately no origin. `new URL(c.req.url).origin` is the `Host`
       // header, and Station's UI proxy rewrites it to the backend before
@@ -124,12 +113,27 @@ export function createAnswerShareRoutes(
           409,
         );
       }
+      // #5869: a held chat is not shared. Asked after the hosted refusal
+      // and once the caller's own read found the answer, so it tells no one
+      // about a chat they could not read.
+      const admit = () =>
+        options.automationChatHold?.forSession(body.sessionId)?.held !== true;
       const result = authority
         ? await service.mint(
             { ...body, ownerUserId: authority.userId },
             authority,
+            admit,
           )
-        : await service.mint(body);
+        : await service.mint(body, undefined, admit);
+      if ('error' in result && result.error === 'not-admitted')
+        return c.json(
+          {
+            success: false,
+            code: AUTOMATION_CHAT_HELD_CODE,
+            error: AUTOMATION_CHAT_HELD_MESSAGE,
+          },
+          403,
+        );
       if ('error' in result) {
         return c.json(
           {

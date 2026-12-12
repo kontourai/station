@@ -79,7 +79,7 @@ function fixture(
       automationChatHold: {
         forConversation: (id) =>
           options.held?.includes(id)
-            ? { ruleStarted: true, held: true, taskId: 'rule-task' }
+            ? { held: true, taskId: 'rule-task' }
             : undefined,
       },
     },

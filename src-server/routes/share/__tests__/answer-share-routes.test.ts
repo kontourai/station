@@ -116,11 +116,25 @@ describe('createAnswerShareRoutes', () => {
     );
   });
 
-  it('refuses to share an answer from a chat an automation rule started (#5869)', async () => {
-    const mint = vi.fn(async () => ({ share: SUMMARY, token: 'the-token' }));
+  it('refuses to share an answer from a held chat, after the hosted check and the caller\'s read (#5869)', async () => {
+    // The service's own order: read the answer, then ask `admit`, then mint.
+    const stored: string[] = [];
+    const mint = vi.fn(
+      async (
+        input: { sessionId: string },
+        _authority?: unknown,
+        admit?: () => boolean,
+      ) => {
+        if (input.sessionId === 'unreadable')
+          return { error: 'answer-not-found' as const };
+        if (admit && !admit()) return { error: 'not-admitted' as const };
+        stored.push(input.sessionId);
+        return { share: SUMMARY, token: 'the-token' };
+      },
+    );
     const forSession = vi.fn((sessionId: string) =>
-      sessionId === 'held'
-        ? { ruleStarted: true, held: true, taskId: 'task-1' }
+      sessionId === 'held' || sessionId === 'unreadable'
+        ? { held: true, taskId: 'task-1' }
         : undefined,
     );
     const app = createAnswerShareRoutes(mockService({ mint }), {
@@ -133,13 +147,39 @@ describe('createAnswerShareRoutes', () => {
       code: AUTOMATION_CHAT_HELD_CODE,
       error: AUTOMATION_CHAT_HELD_MESSAGE,
     });
-    expect(mint).not.toHaveBeenCalled();
+    expect(stored).toEqual([]);
+    // A caller whose read finds no answer gets the ordinary not-found, and
+    // the hold is never asked.
+    forSession.mockClear();
+    const unreadable = await post(app, {
+      sessionId: 'unreadable',
+      turnId: 'turn-1',
+    });
+    expect(unreadable.status).toBe(404);
+    expect(forSession).not.toHaveBeenCalled();
     const ordinary = await post(app, {
       sessionId: 'ordinary',
       turnId: 'turn-1',
     });
     expect(ordinary.status).toBe(201);
-    expect(mint).toHaveBeenCalledTimes(1);
+    expect((await json(ordinary)).data.token).toBe('the-token');
+    expect(stored).toEqual(['ordinary']);
+    // A hosted Station answers its own refusal first, held or not.
+    const registry = parseHostedTenantRegistry({
+      schemaVersion: 1,
+      tenants: [{ id: 'alpha', authority: 'alpha.station.test' }],
+    });
+    const hosted = createAnswerShareRoutes(mockService({ mint }), {
+      automationChatHold: { forSession },
+      readAuthorityForRequest: () =>
+        sessionReadAuthorityFromRequest(
+          'account-user',
+          { tenantId: tenantId('alpha') },
+          registry,
+        ),
+    });
+    const hostedHeld = await post(hosted, { sessionId: 'held', turnId: 't' });
+    expect(hostedHeld.status).toBe(409);
   });
 
   it('refuses a hosted mint the hosted view could never open (#2561)', async () => {

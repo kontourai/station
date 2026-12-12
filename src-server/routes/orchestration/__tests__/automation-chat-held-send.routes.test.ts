@@ -71,15 +71,8 @@ function app(authority: StationControlRequestAuthority | undefined) {
         Object.entries(SESSIONS)
           .filter(([, conversation]) => conversation === id)
           .map(([sessionId]) => ({ sessionId })),
-      readProjectTaskRoomExecutionBinding: (id) =>
-        id === 'task-rule-task-1'
-          ? { taskId: 'rule-task' }
-          : id === 'task-person-task-1'
-            ? { taskId: 'person-task' }
-            : undefined,
-      readTask: (taskId) => ({
-        createdBy: taskId === 'rule-task' ? 'automation-rule' : 'user',
-      }),
+      ruleStartFor: (id) =>
+        id === 'task-rule-task-1' ? { taskId: 'rule-task' } : undefined,
     }),
   });
   const host = new Hono();
