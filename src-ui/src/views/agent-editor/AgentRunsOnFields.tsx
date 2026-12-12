@@ -1,6 +1,9 @@
 import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import { useEngineConnectionsQuery } from '@kontourai/station-sdk';
+import { useId, useState } from 'react';
+import { Button } from '../../components/Button';
+import { PageRow } from '../../components/PageRow';
 import { runtimeCatalogVisibleModels } from '../../utils/execution';
 import { AgentEditorCredentialProfile } from './AgentEditorCredentialProfile';
 import { AgentEditorEngineSelection } from './AgentEditorEngineSelection';
@@ -45,22 +48,7 @@ export function AgentRunsOnFields(props: RunsOnFieldsProps) {
   return (
     <div className="content-stack">
       {policy && (
-        <details>
-          <summary>
-            Shared Task models · {policy.allowedModelIds.length} saved
-          </summary>
-          <ul>
-            {policy.allowedModelIds.map((model) => (
-              <li key={model}>
-                <bdi>{model}</bdi>
-              </li>
-            ))}
-          </ul>
-          <p>
-            Shared requests are unavailable. The saved policy locks the engine
-            and model.
-          </p>
-        </details>
+        <SavedSharedModels key={form.slug} models={policy.allowedModelIds} />
       )}
       <AgentEditorEngineSelection
         {...props}
@@ -103,6 +91,37 @@ export function AgentRunsOnFields(props: RunsOnFieldsProps) {
           )}
         </>
       )}
+    </div>
+  );
+}
+
+function SavedSharedModels({ models }: { models: readonly string[] }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <div>
+      <PageRow
+        title="Shared Task models"
+        description="Shared requests are unavailable. The saved list locks the engine and model."
+        control={
+          <Button
+            type="button"
+            aria-controls={id}
+            aria-expanded={open}
+            onClick={() => setOpen((value) => !value)}
+          >
+            {open ? 'Hide' : 'View'} {models.length}{' '}
+            {models.length === 1 ? 'model' : 'models'}
+          </Button>
+        }
+      />
+      <ul id={id} hidden={!open} className="agent-page__shared-models">
+        {models.map((model) => (
+          <li key={model}>
+            <bdi>{model}</bdi>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

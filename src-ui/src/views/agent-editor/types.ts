@@ -70,6 +70,10 @@ export interface AgentFormData {
   delegation?: AgentDelegationPolicy;
   execution: {
     sharedTurns?: AgentExecutionConfig['sharedTurns'];
+    savedModelBinding?: Pick<
+      AgentExecutionConfig,
+      'modelId' | 'modelConnectionId'
+    >;
     agentConnectionId: string;
     modelConnectionId: string;
     runtimeOptions: Record<string, unknown>;

@@ -1,3 +1,19 @@
+.agent-page__shared-models {
+  margin: 0;
+  padding: var(--k-space-2) var(--k-space-3);
+  list-style: none;
+  overflow-wrap: anywhere;
+  max-block-size: 12rem;
+  overflow-y: auto;
+  border-radius: var(--st-radius-card);
+  background: var(--st-surface);
+}
+
+.agent-page__shared-models li {
+  padding-block: var(--k-space-1);
+  white-space: pre-wrap;
+}
+
 .agent-page__panel:focus,
 .agent-page__panel [tabindex="-1"]:focus,
 .agent-page__mobile-actions:focus,

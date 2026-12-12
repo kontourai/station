@@ -292,6 +292,35 @@ describe('shared model policy in the Agent editor', () => {
     });
   });
 
+  test.each([{}, { modelConnectionId: null, modelId: null }])(
+    'keeps a legacy display model out of the locked execution binding %j',
+    (binding) => {
+      const saved = formFromAgent({
+        ...source,
+        model: 'legacy',
+        execution: { ...binding, sharedTurns },
+      });
+      const patch = buildAgentUpdatePayload(
+        { ...saved, execution: { ...saved.execution, approvalMode: 'ask' } },
+        saved,
+      );
+      expect(JSON.parse(JSON.stringify(patch))).toEqual({
+        execution: { ...binding, sharedTurns, approvalMode: 'ask' },
+        editorSave: { expectedSharedTurns: sharedTurns },
+      });
+    },
+  );
+
+  test('marks an execution edit even when the editor loaded no policy', () => {
+    const saved = formFromAgent({ slug: 'writer' });
+    expect(
+      buildAgentUpdatePayload(
+        { ...saved, execution: { ...saved.execution, approvalMode: 'ask' } },
+        saved,
+      ),
+    ).toMatchObject({ editorSave: {} });
+  });
+
   test('a clone, a new Agent seeded from an existing form and a connection alone grant no shared requests', () => {
     expect(cloneableAgentFields(source).execution).not.toHaveProperty(
       'sharedTurns',

@@ -80,6 +80,35 @@ class AgentWriteRefused extends Error {
   }
 }
 
+/** Compare again under the file lock, including when the editor saw no policy. */
+function sharedPolicyCheck(
+  c: Context,
+  expected: Record<string, unknown> | undefined,
+  submitted: AgentSpec['execution'] | null,
+) {
+  return (current: AgentSpec['execution']) => {
+    if (
+      isDeepStrictEqual(expected, current?.sharedTurns) &&
+      isDeepStrictEqual(expected, submitted?.sharedTurns) &&
+      (!expected ||
+        (submitted?.modelConnectionId === current?.modelConnectionId &&
+          submitted?.agentConnectionId === current?.agentConnectionId &&
+          submitted?.modelId === current?.modelId))
+    )
+      return;
+    throw new AgentWriteRefused(
+      c.json(
+        {
+          success: false,
+          persisted: false,
+          error: 'Shared model access changed. Reload the agent before saving.',
+        },
+        409,
+      ),
+    );
+  };
+}
+
 export type AgentToolReview = (
   c: Context,
   previous: AgentSpec | undefined,
@@ -676,6 +705,14 @@ export function createAgentRoutes(
             400,
           );
         const editorSave = parsedIntent.data;
+        const checkStoredExecution =
+          editorSave && Object.hasOwn(updates, 'execution')
+            ? sharedPolicyCheck(
+                c,
+                editorSave.expectedSharedTurns,
+                updates.execution,
+              )
+            : undefined;
         // #2436: only RAISING an Agent's effective default to full access needs
         // the authority; an edit that leaves an existing full-access default
         // as it is (a client resending the whole execution block) does not. A
@@ -741,34 +778,13 @@ export function createAgentRoutes(
                   ? await agentService.getAgent(slug)
                   : undefined;
               if (previous) {
-                const expected = editorSave?.expectedSharedTurns;
                 if (
-                  expected &&
-                  (!isDeepStrictEqual(
-                    expected,
-                    previous.execution?.sharedTurns,
-                  ) ||
-                    !isDeepStrictEqual(
-                      expected,
-                      updates.execution?.sharedTurns,
-                    ) ||
-                    updates.execution?.modelConnectionId !==
-                      previous.execution?.modelConnectionId ||
-                    updates.execution?.agentConnectionId !==
-                      previous.execution?.agentConnectionId ||
-                    updates.execution?.modelId !== previous.execution?.modelId)
-                )
-                  throw new AgentWriteRefused(
-                    c.json(
-                      {
-                        success: false,
-                        persisted: false,
-                        error:
-                          'Shared model access changed. Reload the agent before saving.',
-                      },
-                      409,
-                    ),
-                  );
+                  checkStoredExecution &&
+                  agentService.isPluginOwnedAgent(slug)
+                ) {
+                  // Operator overrides live outside the plugin-owned definition.
+                  checkStoredExecution(previous.execution);
+                }
                 if (
                   previous.audience &&
                   previous.audience.kind !== 'operator' &&
@@ -816,10 +832,13 @@ export function createAgentRoutes(
               );
               beginMutation();
               const reviewedUpdate = { ...updates, ...(tools && { tools }) };
-              return tools && reviewAgentTools
-                ? agentService.updateAgent(slug, reviewedUpdate, {
-                    reviewedToolSources: true,
-                  })
+              const options = {
+                ...(tools &&
+                  reviewAgentTools && { reviewedToolSources: true as const }),
+                ...(checkStoredExecution && { checkStoredExecution }),
+              };
+              return Object.keys(options).length
+                ? agentService.updateAgent(slug, reviewedUpdate, options)
                 : agentService.updateAgent(slug, reviewedUpdate);
             },
             { resolveAgentSlug: () => slug, activationMode: 'defer' },

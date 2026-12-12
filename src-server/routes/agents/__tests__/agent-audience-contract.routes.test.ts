@@ -47,11 +47,12 @@ function fixture(
     JSON.stringify({ name: 'Clients', slug: 'clients' }),
   );
   const configLoader = new ConfigLoader({ projectHomeDir: home });
+  const metadata = new Map();
   const agentService = new AgentService(
     configLoader,
     { findLayoutsUsingAgent: () => [] } as never,
     new Map(),
-    new Map(),
+    metadata,
     new Map(),
     { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
   );
@@ -154,10 +155,79 @@ function fixture(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),
     });
-  return { home, configLoader, create, update, project };
+  return {
+    home,
+    configLoader,
+    create,
+    update,
+    project,
+    agentService,
+    metadata,
+  };
 }
 
 describe('Agent audience at the server boundary (#3276 R1)', () => {
+  test('an editor opened without a policy cannot erase a grant added between review and persistence', async () => {
+    const { create, update, configLoader } = fixture();
+    expect((await create({ slug: 'writer' })).status).toBe(201);
+    const execution = {
+      sharedTurns: {
+        version: 'station.agent-shared-turns/v1',
+        mode: 'model-only',
+        allowedModelIds: ['writer:latest'],
+      },
+    } as const;
+    const persist = configLoader.updateAgent.bind(configLoader);
+    vi.spyOn(configLoader, 'updateAgent').mockImplementationOnce(
+      async (...args) => {
+        await persist('writer', { execution });
+        return persist(...args);
+      },
+    );
+    const stale = await update('writer', {
+      editorSave: {},
+      execution: { approvalMode: 'ask' },
+    });
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({ persisted: false });
+    expect((await configLoader.loadAgent('writer')).execution).toEqual(
+      execution,
+    );
+    expect(
+      (await update('writer', { editorSave: {}, execution: null })).status,
+    ).toBe(409);
+  });
+
+  test('the built-in Agent exposes its stored policy beside the Settings engine without persisting the projection', async () => {
+    const { configLoader, update, agentService, metadata } = fixture();
+    const sharedTurns = {
+      version: 'station.agent-shared-turns/v1',
+      mode: 'model-only',
+      allowedModelIds: ['writer:latest'],
+    } as const;
+    const execution = { sharedTurns, modelId: null, modelConnectionId: null };
+    await configLoader.saveAgent('station', {
+      name: 'Station',
+      prompt: 'Help.',
+      execution,
+    });
+    metadata.set('default', { execution: { agentConnectionId: 'codex' } });
+    expect((await agentService.getAgent('station')).execution).toEqual({
+      ...execution,
+      agentConnectionId: 'codex',
+    });
+    const edited = { ...execution, approvalMode: 'ask' };
+    expect(
+      (
+        await update('station', {
+          execution: edited,
+          editorSave: { expectedSharedTurns: sharedTurns },
+        })
+      ).status,
+    ).toBe(200);
+    expect((await configLoader.loadAgent('station')).execution).toEqual(edited);
+  });
+
   test('preserves a reviewed shared model policy and refuses a stale save after withdrawal', async () => {
     const { create, update, configLoader } = fixture();
     const sharedTurns = {

@@ -138,7 +138,15 @@ describe('AgentEditorForm', () => {
       },
     });
     render(<AgentEditorForm {...baseProps({ form, engineKind: 'model' })} />);
-    fireEvent.click(screen.getByText('Shared Task models · 2 saved'));
+    const disclosure = screen.getByRole('button', { name: 'View 2 models' });
+    expect(disclosure.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(disclosure);
+    expect(disclosure.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByLabelText('Model')).toHaveProperty('disabled', true);
+    expect(screen.getByLabelText('Provider')).toHaveProperty(
+      'value',
+      'offline',
+    );
     expect(screen.getByText('writer:latest')).toBeTruthy();
     expect(screen.getByText('offline:7b')).toBeTruthy();
     expect(screen.getByText(/Shared requests are unavailable/)).toBeTruthy();

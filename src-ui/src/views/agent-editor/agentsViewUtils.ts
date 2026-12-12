@@ -179,6 +179,11 @@ export function formFromAgent(agent: AgentLike): AgentFormData {
     execution: {
       ...(agent.execution?.sharedTurns && {
         sharedTurns: structuredClone(agent.execution.sharedTurns),
+        // A legacy display fallback is not an authored execution model.
+        savedModelBinding: {
+          modelId: agent.execution.modelId,
+          modelConnectionId: agent.execution.modelConnectionId,
+        },
       }),
       agentConnectionId: agent.execution?.agentConnectionId || '',
       modelConnectionId: agent.execution?.modelConnectionId || '',
@@ -391,8 +396,14 @@ function buildExecutionPayload(form: AgentFormData, creating = false) {
           ),
         }
       : {}),
-    modelConnectionId: form.execution.modelConnectionId || undefined,
-    modelId: form.modelId || undefined,
+    ...(!creating &&
+    form.execution.sharedTurns &&
+    form.execution.savedModelBinding
+      ? form.execution.savedModelBinding
+      : {
+          modelConnectionId: form.execution.modelConnectionId || undefined,
+          modelId: form.modelId || undefined,
+        }),
     runtimeOptions,
     modelOptions,
     // archive#3530: nothing in this editor sets this, but this object is an
@@ -504,18 +515,22 @@ export function buildAgentUpdatePayload(
     Object.keys(form.toolSourceConsent ?? {}).length > 0
   )
     patch.tools = next.tools ?? {};
+  const editingExecution = Object.hasOwn(patch, 'execution');
   const review = {
     ...(Object.hasOwn(patch, 'tools') && {
       expectedTools: saved.toolsOriginal ?? null,
       sourceReview: form.toolSourceReview,
       sourceConsent: form.toolSourceConsent,
     }),
-    ...(Object.hasOwn(patch, 'execution') &&
+    ...(editingExecution &&
       saved.execution.sharedTurns && {
         expectedSharedTurns: saved.execution.sharedTurns,
       }),
   };
-  return Object.keys(review).length ? { ...patch, editorSave: review } : patch;
+  // An empty intent means this editor saw no policy. A raw API edit has no intent.
+  return editingExecution || Object.hasOwn(patch, 'tools')
+    ? { ...patch, editorSave: review }
+    : patch;
 }
 
 export function groupAgentToolsByServer(agentTools: Tool[]) {

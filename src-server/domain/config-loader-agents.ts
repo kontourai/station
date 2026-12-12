@@ -623,12 +623,16 @@ export async function updateAgentConfig(
   projectHomeDir: string,
   slug: string,
   updates: Partial<AgentSpec>,
-  options: { reviewedToolSources?: true } = {},
+  options: {
+    reviewedToolSources?: true;
+    checkStoredExecution?: (current: AgentSpec['execution']) => void;
+  } = {},
 ): Promise<AgentSpec> {
   return withAgentPersistenceLock(projectHomeDir, slug, async () => {
     assertCustomAgentIdentity(slug);
     assertRegistryIntegrityAtHomeSync(projectHomeDir);
     const existing = await loadAgentConfigAsStored(projectHomeDir, slug);
+    options.checkStoredExecution?.(existing.execution);
     const updated = mergeAgentConfigUpdate(
       existing,
       updates,

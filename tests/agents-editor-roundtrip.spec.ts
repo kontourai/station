@@ -170,7 +170,7 @@ test.describe('Existing shared model policy', () => {
     const sharedTurns = {
       version: 'station.agent-shared-turns/v1',
       mode: 'model-only',
-      allowedModelIds: ['writer:latest', 'editor:7b'],
+      allowedModelIds: ['writer:latest', 'editor:7b', 'a'.repeat(512)],
     };
     const execution = { agentConnectionId: ENGINE_ID, sharedTurns };
     const seeded = await authenticatedRequest.put(`/agents/${cliAgent}`, {
@@ -200,25 +200,64 @@ test.describe('Existing shared model policy', () => {
     expect(
       (await readAgent(authenticatedRequest, cliAgent)).execution,
     ).toMatchObject({ ...execution, approvalMode: 'ask' });
-    for (const width of [1440, 390]) {
-      await page.setViewportSize({ width, height: 844 });
-      await page.goto(`/agents/${cliAgent}/runs-on`);
-      const summary = page.getByText('Shared Task models · 2 saved');
-      await expect(summary).toBeVisible({ timeout: 20_000 });
-      if (width === 390) await summary.tap();
-      else await summary.press('Enter');
-      for (const model of sharedTurns.allowedModelIds)
-        await expect(page.getByText(model, { exact: true })).toBeVisible();
-      await expect(
-        page.getByText(/Shared requests are unavailable/),
-      ).toBeVisible();
-      await expect(page.getByLabel('Engine', { exact: true })).toBeDisabled();
-      expect(
-        await page.evaluate(() => document.documentElement.scrollWidth),
-      ).toBeLessThanOrEqual(width);
-      await page.screenshot({
-        path: testInfo.outputPath(`agent-shared-models-${width}.png`),
+    const preferences = '/api/me/preferences';
+    const original = await authenticatedRequest.get(preferences);
+    expect(original.ok()).toBe(true);
+    const priorTheme = (await original.json()).data.values.theme;
+    try {
+      for (const theme of ['light', 'dark']) {
+        const savedTheme = await authenticatedRequest.patch(preferences, {
+          data: { theme },
+        });
+        expect(savedTheme.ok()).toBe(true);
+        for (const width of [1440, 390]) {
+          await page.setViewportSize({ width, height: 844 });
+          await page.goto(`/agents/${cliAgent}/runs-on`);
+          await expect(page.locator('html')).toHaveAttribute(
+            'data-theme',
+            theme,
+          );
+          const summary = page.getByRole('button', { name: 'View 3 models' });
+          await expect(summary).toBeVisible({ timeout: 20_000 });
+          if (width === 390) {
+            expect(
+              (await summary.boundingBox())?.height,
+            ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+            await summary.tap();
+          } else {
+            await summary.focus();
+            await expect(summary).toBeFocused();
+            await page.keyboard.press('Enter');
+          }
+          await expect(
+            page.getByRole('button', { name: 'Hide 3 models' }),
+          ).toHaveAttribute('aria-expanded', 'true');
+          for (const model of sharedTurns.allowedModelIds)
+            await expect(page.getByText(model, { exact: true })).toBeVisible();
+          await expect(
+            page.getByText(/Shared requests are unavailable/),
+          ).toBeVisible();
+          await expect(
+            page.getByLabel('Engine', { exact: true }),
+          ).toBeDisabled();
+          await expect(
+            page.getByLabel('Model', { exact: true }),
+          ).toBeDisabled();
+          expect(
+            await page.evaluate(() => document.documentElement.scrollWidth),
+          ).toBeLessThanOrEqual(width);
+          await page.screenshot({
+            path: testInfo.outputPath(
+              `agent-shared-models-${width}-${theme}.png`,
+            ),
+          });
+        }
+      }
+    } finally {
+      const restore = await authenticatedRequest.patch(preferences, {
+        data: { theme: priorTheme ?? null },
       });
+      expect(restore.ok()).toBe(true);
     }
   });
 });

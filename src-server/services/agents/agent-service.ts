@@ -257,7 +257,15 @@ function projectStationEngineBinding<
   if (!isStationAgentIdentity(slug)) return record;
   const runtimeExecution = runtimeStationEngineExecution(agentMetadataMap);
   const projected = runtimeExecution
-    ? { ...record, execution: runtimeExecution }
+    ? {
+        ...record,
+        execution: record.execution?.sharedTurns
+          ? {
+              ...record.execution,
+              agentConnectionId: runtimeExecution.agentConnectionId,
+            }
+          : runtimeExecution,
+      }
     : withoutReservedStationBinding(record);
   return withStationAgentDisplayName(projected);
 }
@@ -719,6 +727,7 @@ export class AgentService {
     try {
       await this.configLoader.loadAgent(slug);
     } catch {
+      options?.checkStoredExecution?.(undefined);
       // A from-scratch record has nothing to clear, and a persisted `null`
       // would be a second spelling of "absent" — the create path takes the
       // shape without the clear signals.
