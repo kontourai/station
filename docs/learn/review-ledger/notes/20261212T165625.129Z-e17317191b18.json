@@ -1,0 +1,19 @@
+{
+  "revision": "8197cc2e4144de0f317737d2f4abe22cc0e2ac2b",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed file extraction against the CLI and Git fixtures. A new file borrows the largest transferred ceiling once, and the source loses that allowance down to the file default. The existing verification lanes, links and fixture guidance remain accurate.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed file extraction against the CLI and Git fixtures. A new file borrows the largest transferred ceiling once, and the source loses that allowance down to the file default. The existing verification lanes, links and fixture guidance remain accurate.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed file extraction against the CLI and Git fixtures. A new file borrows the largest transferred ceiling once, and the source loses that allowance down to the file default. The existing verification lanes, links and fixture guidance remain accurate.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed file extraction against the CLI and Git fixtures. A new file borrows the largest transferred ceiling once, and the source loses that allowance down to the file default. The existing verification lanes, links and fixture guidance remain accurate.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed file extraction against the CLI and Git fixtures. A new file borrows the largest transferred ceiling once, and the source loses that allowance down to the file default. The existing verification lanes, links and fixture guidance remain accurate.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed file extraction against the CLI and Git fixtures. A new file borrows the largest transferred ceiling once, and the source loses that allowance down to the file default. The existing verification lanes, links and fixture guidance remain accurate.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed check and update mode, proposed ceilings and missing history. The source size guide now describes the debit to the original file and how to fetch enough history. Advisory rollout timing and verification routing are unchanged.","inputs":["scripts/source-size-ratchet.mjs"]}
+  ]
+}
