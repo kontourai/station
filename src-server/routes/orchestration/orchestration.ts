@@ -2488,6 +2488,7 @@ export function createOrchestrationRoutes(
     withPrivateMemoryBrief?: (
       context: Context,
       send: () => Promise<unknown>,
+      turn?: { message: string; conversationId?: string },
     ) => Promise<unknown>;
     /**
      * #2601: the delegation context a dispatch stamps on the session it
@@ -3961,7 +3962,20 @@ export function createOrchestrationRoutes(
           const send = () =>
             deps.executeForegroundMessage!(request as ForegroundMessageRequest);
           return foregroundRequest.personAuthored && deps.withPrivateMemoryBrief
-            ? deps.withPrivateMemoryBrief(c, send)
+            ? deps.withPrivateMemoryBrief(
+                c,
+                send,
+                resolvedTarget.environment.kind === 'current' &&
+                  !resolvedTarget.workspace &&
+                  !body.initialChatMemoryMode &&
+                  !body.expectedInputRequest &&
+                  request.message.startsWith('Remember: ')
+                  ? {
+                      message: request.message,
+                      conversationId: request.conversationId,
+                    }
+                  : undefined,
+              )
             : send();
         },
         async (id) => orchestrationService.hasSessionStartRecord(id),
