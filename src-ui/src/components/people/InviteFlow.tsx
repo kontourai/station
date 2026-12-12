@@ -8,9 +8,9 @@ import { formatDateTime } from '../../utils/relativeTime';
 import { Button } from '../Button';
 import { Checkbox } from '../Checkbox';
 import { ArrowDownGlyph, InfoGlyph, LockGlyph } from '../icons/Glyph';
-import { ProjectRolePicker } from './ProjectRolePicker';
+import { ProjectRolePicker, TaskInvitationRoles } from './ProjectRolePicker';
 import './people.css';
-import { InvitationAccess, TaskInvitationRoles } from './InvitationAccess';
+import { InvitationAccess } from './InvitationAccess';
 import type { GrantableProjectRole } from './projectRoles';
 
 export interface InviteRequest {

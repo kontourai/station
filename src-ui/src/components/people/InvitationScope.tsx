@@ -10,7 +10,6 @@ import { Button } from '../Button';
 import { ArrowDownGlyph, ChecklistGlyph, PeopleGlyph } from '../icons/Glyph';
 import { ErrorState, SkeletonBlock } from '../state';
 import { ROLE_NAMES } from './projectRoles';
-import './InvitationAccess.css';
 
 function sameProject(a: ProjectMembershipScope, b: ProjectMembershipScope) {
   return (
