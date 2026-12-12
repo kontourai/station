@@ -300,6 +300,7 @@ describe('CLI knowledge reindex/migrate over HTTP', () => {
     state.searchIndex = {
       mode: 'local',
       skippedRoots: ['root:conversations'],
+      incompleteRoots: ['root:personal'],
       staleRoots: [],
       staleRecords: 0,
       scanLimitReached: true,
@@ -319,6 +320,7 @@ describe('CLI knowledge reindex/migrate over HTTP', () => {
     expect(errors.mock.calls.map(([message]) => message)).toEqual([
       'Searched local records by text.',
       'Skipped sources: root:conversations.',
+      'Some files could not be read in root:personal.',
       'Search reached its scan limit. Results may be incomplete.',
     ]);
   });

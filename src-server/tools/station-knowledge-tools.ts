@@ -26,7 +26,7 @@ const recordId = z.string().min(1).max(200);
 const recordType = z.enum(['raw', 'compiled', 'concept', 'snapshot', 'person']);
 
 export const KNOWLEDGE_SEARCH_DESCRIPTION =
-  'Search Knowledge. Scoped recall uses text without embeddings. Report skippedRoots or scanLimitReached as partial. Reindex stale data. index:null means health unknown.';
+  'Search Knowledge. Report skippedRoots, incompleteRoots or scanLimitReached as partial. Reindex stale data. index:null means health unknown.';
 
 export async function knowledgeSearchToolResult(
   apiBase: string,

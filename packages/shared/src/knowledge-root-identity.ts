@@ -16,6 +16,7 @@ export function knowledgeRootIncarnationKey(root: KnowledgeStoreRoot): string {
     root.createdAt,
     ...(root.projectId || root.registrationId ? [root.projectId ?? null] : []),
     ...(root.registrationId ? [root.registrationId] : []),
+    ...(root.folderIdentity ? [root.folderIdentity] : []),
     ...(root.readPolicy ? [root.readPolicy.kind, root.readPolicy.ownerId] : []),
   ]);
 }

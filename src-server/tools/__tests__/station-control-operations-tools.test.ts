@@ -1306,6 +1306,12 @@ describe('station-control operations tools (characterization)', () => {
           scanLimitReached: false,
         },
         { staleRoots: [], staleRecords: 2, scanLimitReached: true },
+        {
+          staleRoots: [],
+          staleRecords: 0,
+          scanLimitReached: false,
+          incompleteRoots: ['notes'],
+        },
         { staleRoots: [], staleRecords: 0, scanLimitReached: false },
       ])('retains the server report for empty results: %j', async (index) => {
         fetchMock.mockResolvedValueOnce(

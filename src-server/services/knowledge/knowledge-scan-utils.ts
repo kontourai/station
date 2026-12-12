@@ -713,6 +713,7 @@ export async function collectKnowledgeFiles(
   maxFiles = MAX_KNOWLEDGE_SCAN_FILES,
   maxEntries = MAX_KNOWLEDGE_SCAN_ENTRIES,
   hooks: ScanReadHooks = {},
+  signal?: AbortSignal,
 ): Promise<{
   files: string[];
   /** What each returned file was when the walk saw it. */
@@ -723,6 +724,8 @@ export async function collectKnowledgeFiles(
   unreadable: number;
   tooDeep: number;
   limited: boolean;
+  /** A directory or file identity could not be read. */
+  incomplete: boolean;
 }> {
   const files: string[] = [];
   const identities = new Map<string, ScanFileIdentity>();
@@ -731,6 +734,7 @@ export async function collectKnowledgeFiles(
   let tooDeep = 0;
   let examined = 0;
   let limited = false;
+  let incomplete = false;
   let root: string;
   try {
     root = await realpath(dirPath);
@@ -744,6 +748,7 @@ export async function collectKnowledgeFiles(
       unreadable,
       tooDeep,
       limited,
+      incomplete: true,
     };
   }
   // Asked once per scan, the first time a `.gitignore` has rules to apply, and
@@ -761,6 +766,7 @@ export async function collectKnowledgeFiles(
     depth: number,
     layers: readonly IgnoreLayer[],
   ): Promise<void> => {
+    signal?.throwIfAborted();
     if (depth > MAX_KNOWLEDGE_SCAN_DEPTH) {
       tooDeep += 1;
       limited = true;
@@ -772,7 +778,10 @@ export async function collectKnowledgeFiles(
       root,
       hooks,
     );
-    if (!listing) return;
+    if (!listing) {
+      incomplete = true;
+      return;
+    }
     examined += listing.entries.length;
     if (listing.truncated) limited = true;
     // Looked for by name, not found in the listing: a folder bigger than the
@@ -792,6 +801,7 @@ export async function collectKnowledgeFiles(
       inForce = [...layers, { directory: currentPath, rules: read.rules }];
 
     for (const entry of listing.entries) {
+      signal?.throwIfAborted();
       if (files.length >= maxFiles) {
         limited = true;
         return;
@@ -818,7 +828,10 @@ export async function collectKnowledgeFiles(
           ignored += 1;
         } else if (accept(fullPath)) {
           const identity = await scanFileIdentity(fullPath);
-          if (!identity) continue;
+          if (!identity) {
+            incomplete = true;
+            continue;
+          }
           files.push(fullPath);
           identities.set(fullPath, identity);
         }
@@ -827,7 +840,16 @@ export async function collectKnowledgeFiles(
   };
 
   await walk(dirPath, 0, []);
-  return { files, identities, root, ignored, unreadable, tooDeep, limited };
+  return {
+    files,
+    identities,
+    root,
+    ignored,
+    unreadable,
+    tooDeep,
+    limited,
+    incomplete,
+  };
 }
 
 export { DEFAULT_EXTENSIONS };

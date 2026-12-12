@@ -16,6 +16,10 @@ import { readJson } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { SqliteVecIndexProvider } from '../../../knowledge-index/sqlite-vec-index-provider.js';
+import {
+  createMarkdownFolderDescriptor,
+  markdownFolderIdentity,
+} from '../../../knowledge-store/adapters/markdown-folder.js';
 import { KnowledgeStoreProvider } from '../../../knowledge-store/knowledge-store-provider.js';
 import { guardProjectResponse } from '../../../services/projects/project-response-guard.js';
 import { createKnowledgeIndexRoutes } from '../knowledge-index-routes.js';
@@ -217,6 +221,120 @@ describe('knowledge-index routes', () => {
       data: [{ recordId: 'release-check' }, { recordId: 'related' }],
     });
     expect(getEmbedder).not.toHaveBeenCalled();
+  });
+
+  test('live folder search stays local, combines with authorized indexed hits and reports unreadable files', async () => {
+    const actual = new KnowledgeStoreProvider(new FileStorageAdapter(dataDir));
+    let enabled = true;
+    actual.registerAdapter(
+      createMarkdownFolderDescriptor(dataDir, () => enabled),
+    );
+    const path = join(storeDir, 'manuals');
+    mkdirSync(path);
+    writeFileSync(join(path, 'Guide.md'), 'Private copy of release steps');
+    writeFileSync(join(path, 'Binary.md'), Buffer.from([0xff]));
+    const folder = await actual.createRoot({
+      scope: { kind: 'personal' },
+      adapterId: 'markdown-folder',
+      storeRoot: path,
+      displayName: 'Guides',
+      folderIdentity: await markdownFolderIdentity(path),
+    });
+    const kit = await actual.createRoot({
+      scope: { kind: 'personal' },
+      adapterId: 'kit-default-store',
+      storeRoot: join(storeDir, 'kit'),
+      displayName: 'Kit',
+    });
+    await (await actual.adapterFor(kit.id)).create({
+      type: 'raw',
+      title: 'Checklist',
+      body: 'release steps',
+      category: 'notes',
+      provenance: { agent: 'fixture' },
+    });
+    let allowed = true;
+    let connected = true;
+    const embed = vi.spyOn(embedder, 'embed');
+    const app = createKnowledgeIndexRoutes({
+      store: actual,
+      indexProvider,
+      dataDir,
+      scopedRecallEnabled: () => enabled,
+      mayReadHitRoot: (_, root) => allowed || root.id !== folder.id,
+      guardReadResponse: (_, roots, response) =>
+        guardProjectResponse(
+          response,
+          async () => allowed || !roots.some((root) => root.id === folder.id),
+        ),
+      getEmbedder: () => (connected ? embedder : null),
+    });
+    const post = (path: string, body: object) =>
+      app.request(path, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
+    const search = (options = {}) =>
+      post('/index/search', { query: 'release steps', ...options });
+    const only = { rootIds: [folder.id] };
+    expect((await post('/index/rebuild', { rootId: folder.id })).status).toBe(
+      400,
+    );
+    expect(
+      (await search({ ...only, indexedRegistrationId: folder.registrationId }))
+        .status,
+    ).toBe(400);
+    expect(await (await search(only)).json()).toMatchObject({
+      data: [{ rootId: folder.id, title: 'Guide.md' }],
+      index: { mode: 'local', incompleteRoots: [folder.id] },
+    });
+    enabled = false;
+    expect(await (await search(only)).json()).toMatchObject({
+      success: true,
+      data: [],
+    });
+    expect(
+      (await search({ ...only, localRegistrationId: folder.registrationId }))
+        .status,
+    ).toBe(404);
+    expect(embed).not.toHaveBeenCalled();
+    enabled = true;
+    expect(await (await post('/index/rebuild', {})).json()).toMatchObject({
+      data: { roots: [{ rootId: kit.id, status: 'ok' }] },
+    });
+    expect(embed.mock.calls).toEqual([[['release steps']]]);
+    const mixed = await search();
+    expect(await mixed.json()).toMatchObject({
+      data: [{ rootId: folder.id }, { rootId: kit.id }],
+      index: { incompleteRoots: [folder.id] },
+    });
+    expect(await (await search({ topK: 1 })).json()).toMatchObject({
+      data: [{ rootId: folder.id }],
+    });
+    expect(
+      await (await search({ filter: { type: 'raw' } })).json(),
+    ).toMatchObject({
+      data: [{ rootId: kit.id }],
+      index: { skippedRoots: [folder.id] },
+    });
+    const held = await search();
+    allowed = false;
+    await expect(held.text()).rejects.toThrow(/authorization/);
+    expect(await (await search()).json()).toEqual({
+      success: true,
+      data: [expect.objectContaining({ rootId: kit.id })],
+      index: { staleRoots: [], staleRecords: 0, scanLimitReached: false },
+    });
+    allowed = true;
+    rmSync(path, { recursive: true });
+    expect((await search(only)).status).toBe(503);
+    for (const withModel of [true, false]) {
+      connected = withModel;
+      expect(await (await search()).json()).toMatchObject({
+        data: [{ rootId: kit.id }],
+        index: { skippedRoots: [folder.id] },
+      });
+    }
   });
 
   test('a pinned index query checks the selected source before embedding and returns the same current hits as agent search', async () => {

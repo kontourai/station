@@ -3,14 +3,14 @@ import {
   BUILTIN_STATION_AGENT_MCP_SERVER_IDS,
 } from '@kontourai/station-contracts/agent';
 import { STATION_AGENT_DISPLAY_NAME } from '@kontourai/station-contracts/agent-identity';
-import {
-  isProjectKnowledgeRoot,
-  type KnowledgeStoreRoot,
-} from '@kontourai/station-contracts/knowledge-store';
+import type { KnowledgeStoreProvider } from '@kontourai/station-contracts/knowledge-store';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import type { ITool } from '../../runtime/types.js';
 import { runtimeAgentKey } from '../agents/runtime-agent-identity.js';
-import { projectMcpServers } from './project-tools.js';
+import {
+  hasProjectKnowledgeStore,
+  projectMcpServers,
+} from './project-tools.js';
 
 export function createProjectNativeToolLoader(deps: {
   agentSpecs: Map<string, AgentSpec>;
@@ -21,7 +21,8 @@ export function createProjectNativeToolLoader(deps: {
     servers: readonly string[],
   ) => void;
   getProject: (slug: string) => ProjectConfig;
-  listRoots: () => Promise<KnowledgeStoreRoot[]>;
+  listRoots: KnowledgeStoreProvider['listRoots'];
+  listAdapters?: KnowledgeStoreProvider['listAdapters'];
   hasAdditionalKnowledgeSources?: (projectId: string) => boolean;
   loadTools: (slug: string, spec: AgentSpec) => Promise<ITool[]>;
 }) {
@@ -42,10 +43,9 @@ export function createProjectNativeToolLoader(deps: {
           }
         : undefined);
     const project = deps.getProject(projectSlug);
-    const roots = await deps.listRoots();
     const servers = projectMcpServers(
       project,
-      roots.some((root) => isProjectKnowledgeRoot(root, project.id)) ||
+      (await hasProjectKnowledgeStore(project.id, deps)) ||
         deps.hasAdditionalKnowledgeSources?.(project.id) === true,
     );
     if (original)

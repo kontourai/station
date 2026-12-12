@@ -22,6 +22,7 @@ import {
   type HtmlReplyReference,
   isHtmlReplyPublication,
 } from '@kontourai/station-contracts/html-reply';
+import { MARKDOWN_FOLDER_ADAPTER_ID } from '@kontourai/station-contracts/knowledge-store';
 import {
   pairingApprovalCopy,
   pairingUpgradeCopy,
@@ -476,6 +477,7 @@ import type { IPtyAdapter } from '../../domain/pty-adapter.js';
 import { resolveEffectiveAppSetting } from '../../domain/settings-effective.js';
 import { KnowledgeIndexAdapterRegistry } from '../../knowledge-index/index-adapter-registry.js';
 import { CONVERSATION_STORE_ADAPTER_ID } from '../../knowledge-store/adapters/conversation-store.js';
+import { createMarkdownFolderDescriptor } from '../../knowledge-store/adapters/markdown-folder.js';
 import { isLocalKnowledgeSourceRequestCurrent } from '../../knowledge-store/knowledge-source-observation-policy.js';
 import type { KnowledgeStoreProvider } from '../../knowledge-store/knowledge-store-provider.js';
 import {
@@ -13957,6 +13959,12 @@ export function configureRuntimeRoutes(
   const scopedRecallEnabled = () =>
     scopedRecall.select({ enabled: () => true, disabled: () => false }) ===
     true;
+  context.knowledgeStoreProvider.registerAdapter(
+    createMarkdownFolderDescriptor(
+      context.configLoader.getProjectHomeDir(),
+      scopedRecallEnabled,
+    ),
+  );
   const privateMemoryPreview = isPersonalHost
     ? context.featurePreviews.bind({
         id: 'private-memory',
@@ -14103,6 +14111,8 @@ export function configureRuntimeRoutes(
   ): Promise<boolean> => {
     if (
       !root ||
+      (root.adapterId === MARKDOWN_FOLDER_ADAPTER_ID &&
+        !scopedRecallEnabled()) ||
       !inRecallScope(
         request,
         root.scope.kind === 'project' ? (root.projectId ?? '') : undefined,
@@ -14285,6 +14295,7 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/knowledge',
     createKnowledgeStoreRoutes({
+      scopedRecallEnabled,
       store: context.knowledgeStoreProvider,
       dataDir: context.configLoader.getProjectHomeDir(),
       projectIdForSlug: (slug) => {
@@ -14509,6 +14520,7 @@ export function configureRuntimeRoutes(
     createNeo4jGraphRoutes({
       store: context.knowledgeStoreProvider,
       mayUseRoot: async (request, root, action) => {
+        if (root.adapterId === MARKDOWN_FOLDER_ADAPTER_ID) return false;
         const authority = projectMembershipAuthority(request);
         await authority.current();
         if (

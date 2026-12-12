@@ -322,17 +322,23 @@ const promotionInto = (rootId: string) => ({
   title: 'Storage',
   text: 'Use SQLite.',
 });
-test('a reused Project slug cannot offer or publish to a previous or unbound store', async () => {
+test('a Task can publish only to writable stores bound to the current Project', async () => {
   const prior = { ...root('prior'), projectId: 'previous-project' };
   const legacy = { ...root('legacy'), projectId: undefined };
   const current = root('current');
-  const { provider, records, open } = knowledge([prior, legacy, current]);
+  const folder = { ...root('notes'), adapterId: 'markdown-folder' };
+  const { provider, records, open } = knowledge([
+    prior,
+    legacy,
+    folder,
+    current,
+  ]);
   open();
   const access = accessFor(memoryWithDecision());
   expect((await readTaskLearning(provider, access)).stores).toEqual([
     { rootId: current.id, displayName: current.displayName },
   ]);
-  for (const source of [prior, legacy]) {
+  for (const source of [prior, legacy, folder]) {
     expect(
       await promoteTaskLearning(provider, access, promotionInto(source.id)),
     ).toEqual({ kind: 'no-store' });

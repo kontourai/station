@@ -25,7 +25,7 @@
  * control that must not move.
  */
 import { EventEmitter, once } from 'node:events';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
 import { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -46,6 +46,7 @@ import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { z } from 'zod/v3';
+import { readJson } from '../../../__test-utils__/read-json.js';
 import { awaitSessionAttachmentSettled } from '../../../__test-utils__/session-runtime-barriers.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileMemoryAdapter } from '../../../adapters/file/memory-adapter.js';
@@ -1622,6 +1623,135 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       );
     return call;
   }
+
+  test('an agent reads a live Project folder only while the preview, registration and audience still match', async () => {
+    const { base, store, featurePreviews, aProject } = await setup(
+      false,
+      undefined,
+      undefined,
+      true,
+    );
+    const sessionId = 'folder-project';
+    store.appendEvent({
+      eventId: `${sessionId}:start`,
+      threadId: sessionId,
+      sessionId,
+      provider: 'claude',
+      method: 'session.started',
+      createdAt: NOW,
+      metadata: {
+        userId: A,
+        projectSlug: aProject.slug,
+        localProjectId: aProject.id,
+      },
+    });
+    const parent = makeTempDir('live-folder-');
+    const path = join(parent, 'Handbook');
+    mkdirSync(path);
+    const file = join(path, 'Handbook.md');
+    writeFileSync(file, 'Policy STATION-338: blue');
+    const post = (suffix: string, body: unknown) =>
+      fetch(base + '/api/knowledge/roots' + suffix, {
+        method: 'POST',
+        headers: {
+          authorization: 'Bearer ' + OPERATOR_CREDENTIAL,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      });
+    const check = async () => {
+      const response = await post('/validate', {
+        adapterId: 'markdown-folder',
+        storeRoot: path,
+      });
+      const { data } = await readJson<{
+        data: { ok: boolean; folderIdentity: string };
+      }>(response);
+      expect(data.ok).toBe(true);
+      return data.folderIdentity;
+    };
+    const register = (expectedFolderIdentity?: string) =>
+      post('', {
+        expectedFolderIdentity,
+        scope: { kind: 'project', projectSlug: aProject.slug },
+        expectedProjectId: aProject.id,
+        adapterId: 'markdown-folder',
+        storeRoot: path,
+      });
+    const adapters = async () =>
+      (await asOperatorUi(base, '/api/knowledge/adapters')).data.map(
+        (item: { id: string }) => item.id,
+      );
+    expect(await adapters()).not.toContain('markdown-folder');
+    expect((await register()).status).toBe(400);
+    await featurePreviews.setEnabled('scoped-recall', true);
+    expect(await adapters()).toContain('markdown-folder');
+    const checked = await check();
+    expect((await register()).status).toBe(409);
+    renameSync(path, join(parent, 'original'));
+    mkdirSync(path);
+    writeFileSync(file, 'Policy STATION-338: blue');
+    expect((await register(checked)).status).toBe(409);
+    const registered = await register(await check());
+    expect(registered.status, await registered.clone().text()).toBe(201);
+    const { data: root } = await readJson<{
+      data: { id: string; registrationId: string };
+    }>(registered);
+    expect(root.registrationId).toBeTruthy();
+    const call = nativeKnowledgeCaller(base, sessionId, A);
+    const query = { query: 'STATION-338' };
+    const hits = await call('search_knowledge', query);
+    expect(hits).toMatchObject({
+      success: true,
+      data: [
+        {
+          rootId: root.id,
+          title: 'Handbook.md',
+          excerpt: 'Policy STATION-338: blue',
+        },
+      ],
+    });
+    const ref = { rootId: root.id, id: hits.data[0].recordId };
+    writeFileSync(file, 'Policy STATION-338: green');
+    expect(await call('get_knowledge_record', ref)).toMatchObject({
+      success: true,
+      data: { body: 'Policy STATION-338: green' },
+    });
+    expect(
+      await call('add_knowledge_record', {
+        rootId: root.id,
+        title: 'Attempt',
+        body: 'change',
+      }),
+    ).toMatchObject({ success: false });
+    const other = nativeKnowledgeCaller(base, 'b-agent', B);
+    expect(await other('search_knowledge', query)).toMatchObject({
+      success: true,
+      data: [],
+    });
+    expect((await other('get_knowledge_record', ref)).success).toBe(false);
+    const personal = nativeKnowledgeCaller(base, 'a-agent', A);
+    expect(await personal('search_knowledge', query)).toMatchObject({
+      success: true,
+      data: [],
+    });
+    expect((await personal('get_knowledge_record', ref)).success).toBe(false);
+    await featurePreviews.setEnabled('scoped-recall', false);
+    expect((await call('get_knowledge_record', ref)).success).toBe(false);
+    await featurePreviews.setEnabled('scoped-recall', true);
+    expect(
+      (
+        await post('/' + encodeURIComponent(root.id) + '/disconnect', {
+          expectedRoot: root,
+        })
+      ).status,
+    ).toBe(200);
+    expect((await call('get_knowledge_record', ref)).success).toBe(false);
+    expect(await call('search_knowledge', query)).toMatchObject({
+      success: true,
+      data: [],
+    });
+  });
 
   test('native Knowledge can retrieve the current Project through MCP without exposing matching personal or sibling records', async () => {
     const { base, store, aProject, aTask, featurePreviews, knowledge } =

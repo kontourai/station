@@ -6295,6 +6295,7 @@ export class StationRuntime {
       agentSpecs: this.agentSpecs,
       getProject: (slug) => this.projectService.getProject(slug),
       listRoots: () => this.knowledgeStoreProvider.listRoots(),
+      listAdapters: () => this.knowledgeStoreProvider.listAdapters(),
       hasAdditionalKnowledgeSources: (projectId) =>
         hasProjectS3Sources(this.configLoader.getProjectHomeDir(), projectId),
       loadTools: (slug, spec) =>

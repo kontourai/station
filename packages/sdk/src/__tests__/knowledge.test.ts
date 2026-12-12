@@ -395,6 +395,7 @@ describe('client/knowledge', () => {
     const index = {
       staleRoots: [{ rootId: 'root:personal', reason: 'embedding-changed' }],
       staleRecords: 1,
+      incompleteRoots: ['root:notes'],
       scanLimitReached: false,
     };
     vi.mocked(fetch).mockResolvedValueOnce({

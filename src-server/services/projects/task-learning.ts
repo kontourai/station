@@ -40,6 +40,7 @@ import type {
   KnowledgeStoreProvider,
   KnowledgeStoreRoot,
 } from '@kontourai/station-contracts/knowledge-store';
+import { MARKDOWN_FOLDER_ADAPTER_ID } from '@kontourai/station-contracts/knowledge-store';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import {
   TASK_LEARNING_LIMITS,
@@ -150,6 +151,7 @@ async function projectStores(
       !!access.projectId &&
       root.projectId === access.projectId &&
       root.readPolicy === undefined &&
+      root.adapterId !== MARKDOWN_FOLDER_ADAPTER_ID &&
       root.adapterId !== CONVERSATION_STORE_ADAPTER_ID,
   );
 }
