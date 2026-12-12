@@ -1,0 +1,27 @@
+{
+  "revision": "9dd7bd36c67fc7dd7442faf7cc383b52bc8ccc6f",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Compared the Details running-work slot and Agents pane with the cited placement, UI and plugin contracts. Only module loading changed. The same running count, selected Session and Station binding reach the pane, and the shared lazy boundary handles a failed import. Navigation, permissions, API, configuration and storage stay unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Compared the Details running-work slot and Agents pane with the cited placement, UI and plugin contracts. Only module loading changed. The same running count, selected Session and Station binding reach the pane, and the shared lazy boundary handles a failed import. Navigation, permissions, API, configuration and storage stay unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Compared the Details running-work slot and Agents pane with the cited placement, UI and plugin contracts. Only module loading changed. The same running count, selected Session and Station binding reach the pane, and the shared lazy boundary handles a failed import. Navigation, permissions, API, configuration and storage stay unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Compared the Details running-work slot and Agents pane with the cited placement, UI and plugin contracts. Only module loading changed. The same running count, selected Session and Station binding reach the pane, and the shared lazy boundary handles a failed import. Navigation, permissions, API, configuration and storage stay unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Compared the Details running-work slot and Agents pane with the cited placement, UI and plugin contracts. Only module loading changed. The same running count, selected Session and Station binding reach the pane, and the shared lazy boundary handles a failed import. Navigation, permissions, API, configuration and storage stay unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Compared the Details running-work slot and Agents pane with the cited placement, UI and plugin contracts. Only module loading changed. The same running count, selected Session and Station binding reach the pane, and the shared lazy boundary handles a failed import. Navigation, permissions, API, configuration and storage stay unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Compared the Details running-work slot and Agents pane with the cited placement, UI and plugin contracts. Only module loading changed. The same running count, selected Session and Station binding reach the pane, and the shared lazy boundary handles a failed import. Navigation, permissions, API, configuration and storage stay unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Compared the Details running-work slot and Agents pane with the cited placement, UI and plugin contracts. Only module loading changed. The same running count, selected Session and Station binding reach the pane, and the shared lazy boundary handles a failed import. Navigation, permissions, API, configuration and storage stay unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Compared the Details running-work slot and Agents pane with the cited placement, UI and plugin contracts. Only module loading changed. The same running count, selected Session and Station binding reach the pane, and the shared lazy boundary handles a failed import. Navigation, permissions, API, configuration and storage stay unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared the Details running-work slot and Agents pane with the cited placement, UI and plugin contracts. Only module loading changed. The same running count, selected Session and Station binding reach the pane, and the shared lazy boundary handles a failed import. Navigation, permissions, API, configuration and storage stay unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Compared the Details running-work slot and Agents pane with the cited placement, UI and plugin contracts. Only module loading changed. The same running count, selected Session and Station binding reach the pane, and the shared lazy boundary handles a failed import. Navigation, permissions, API, configuration and storage stay unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}
