@@ -196,7 +196,11 @@
 
     "src-ui/src/components/inbox-row/ChatRowCorners.tsx",
 
-    "src-ui/src/components/inbox-row/ChatRowDetails.tsx"
+    "src-ui/src/components/inbox-row/ChatRowDetails.tsx",
+
+    "packages/shared/src/dialog-surface.ts",
+
+    "packages/shared/src/dialog-surface.css"
   ],
 
   "checks": [

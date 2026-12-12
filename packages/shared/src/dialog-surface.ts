@@ -4,11 +4,11 @@ import {
   FOCUSABLE_SELECTOR,
   restoreReturnFocus,
   wrapTabFocus,
-} from './return-focus';
+} from '@kontourai/station-shared/return-focus';
 import {
   responsiveVisualViewportStyle,
   visualViewportStore,
-} from './visual-viewport';
+} from '@kontourai/station-shared/visual-viewport';
 
 export const dialogBackdropClass = 'station-dialog-backdrop';
 
