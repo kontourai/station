@@ -95,6 +95,7 @@ export function SettingsOverview({
   access: ReturnType<typeof settingsStationAccess>;
   hrefForSection: (section: string) => string;
 }) {
+  const { isMobile } = usePlatformProfile();
   const account = useAccountPreferences();
   const device = useDeviceSettings();
   const { settings: features } = useFeatureSettings();
@@ -151,7 +152,10 @@ export function SettingsOverview({
   const condition = useStationConditions().find(({ tone }) => tone !== 'info');
 
   return (
-    <div className="settings-overview content-stack">
+    <div
+      className="settings-overview content-stack"
+      data-mobile={isMobile || undefined}
+    >
       <p>
         What follows you, what stays on this device, and each Station you can
         reach.

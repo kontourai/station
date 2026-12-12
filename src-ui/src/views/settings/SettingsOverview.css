@@ -81,47 +81,51 @@
   text-decoration: none;
 }
 
-@media (max-width: 52rem) {
-  .settings-overview__stations,
-  .settings-overview__stations tbody {
-    display: block;
-  }
+.settings-overview[data-mobile] .settings-overview__stations,
+.settings-overview[data-mobile] .settings-overview__stations tbody {
+  display: block;
+}
 
-  .settings-overview__stations thead {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
+.settings-overview[data-mobile] .settings-overview__stations thead {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 
-  .settings-overview__stations tbody tr {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.settings-overview[data-mobile] .settings-overview__stations tbody tr {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 
-  .settings-overview__stations tbody tr:first-child {
-    border-block-start: 0;
-  }
+.settings-overview[data-mobile]
+  .settings-overview__stations
+  tbody
+  tr:first-child {
+  border-block-start: 0;
+}
 
-  .settings-overview__stations tbody :is(th, [colspan], td:last-child) {
-    grid-column: 1 / -1;
-  }
+.settings-overview[data-mobile]
+  .settings-overview__stations
+  tbody
+  :is(th, [colspan], td:last-child) {
+  grid-column: 1 / -1;
+}
 
-  .settings-overview__cell-label {
-    display: block;
-  }
+.settings-overview[data-mobile] .settings-overview__cell-label {
+  display: block;
+}
 
-  .settings-overview__stations a,
-  .settings-overview__stations summary,
-  .settings-overview__group-action a {
-    min-block-size: 44px;
-    align-content: center;
-  }
+.settings-overview[data-mobile] .settings-overview__stations a,
+.settings-overview[data-mobile] .settings-overview__stations summary,
+.settings-overview[data-mobile] .settings-overview__group-action a {
+  min-block-size: 44px;
+  align-content: center;
+}
 
-  .settings-overview__stations a {
-    display: inline-grid;
-  }
+.settings-overview[data-mobile] .settings-overview__stations a {
+  display: inline-grid;
 }
 
 fieldset.settings__scope-group,

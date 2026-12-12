@@ -124,7 +124,7 @@ export function PermissionsPreview({
             value={project?.slug ?? ''}
             onChange={(event) => setProject(event.target.value)}
           >
-            <option value="">No Project</option>
+            <option value="">Without a project</option>
             {projects.map(({ slug, name }) => (
               <option value={slug} key={slug}>
                 {name}
