@@ -1329,6 +1329,11 @@ only `{}`. Use the same publication ID to read `history` or `document` again.
 An edit plan, a duplicate submission or a cursor movement triggers no Brief
 update. Refresh manually on older hosts.
 
+After withdrawing a publication, the host closes its open streams without
+waiting for a heartbeat. No final content or reason is sent. On disconnect,
+read again against that publication before treating it as current. Network
+loss can also end a stream.
+
 ## Task room attachments
 
 Personal Task rooms expose these authenticated routes:

@@ -252,9 +252,9 @@ view inside the app shell. Two concrete reasons:
   memory without the persisted query cache or Web Storage. This does not
   control the browser's own caching or prevent a recipient saving the answer.
 
-It is `lazy()`-loaded, so neither it nor its CSS is in the entry chunk every
-operator downloads; the entry pays only the pathname predicate, the lazy
-wrapper, and `SharedAnswerBoundary`.
+The account and shared-answer pages use the same lazy loading component.
+`SharedAnswerBoundary` loads the answer and its stylesheet only on demand.
+Its **Reload** action restores the captured link fragment before refreshing.
 
 That boundary is eager on purpose (security review L-1): it has to exist to
 catch the share page's own chunk failing to load. Without it, a failed chunk

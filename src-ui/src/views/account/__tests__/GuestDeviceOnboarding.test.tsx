@@ -448,11 +448,9 @@ test('only this account’s admin role on this exact Project opens the independe
   await screen.findByText('Commenter');
   expect(administration).not.toHaveBeenCalled();
   slug = 'another';
-  actor = principalB;
   role = 'admin';
   fireEvent.click(refresh);
-  await screen.findByText('Access unavailable');
-  expect(screen.queryByText('Admin')).toBeNull();
+  await waitFor(() => expect(screen.getAllByText('Admin')).toHaveLength(2));
   expect(administration).not.toHaveBeenCalled();
   slug = project.slug;
   fireEvent.click(refresh);

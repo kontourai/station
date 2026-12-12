@@ -1310,7 +1310,10 @@ reads its Brief or Chat. Pass a history callback and, optionally,
 notification for each on connection and reconnection, then coalesces changes
 to each independently. Each notification carries only `{}`. Read the relevant
 projection again with the same `expectedShareId`. Close the watch on exit or
-publication change. Older hosts may require manual refresh for the Brief.
+publication change. A stream error or unexpected end calls the history
+callback. Recheck access using the original publication before showing
+more content. An ended stream alone cannot tell a disconnect from a
+withdrawal. Older hosts may require manual refresh for the Brief.
 See [shared Task updates](api.md#shared-task-updates).
 
 For a human reply from account entry, `appendProjectTaskRoomHumanMessage`

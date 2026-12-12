@@ -425,6 +425,14 @@ Unknown operations return 404. Bodies are limited to 32 KiB, responses use
 budget before adapter invocation. The adapter must also enforce its account-
 and operation-specific abuse controls.
 
+Each account request reserves one of 120 attempts per peer per minute.
+A successful session read moves its charge to a separate allowance of
+120 reads per minute for the verified person on that peer. Within that
+allowance, a teammate's successful Brief and Chat checks leave attempts
+available for others. Failed, excess and pending checks stay charged to
+the peer. Enough of those can temporarily block everyone using the same
+address. A 429 response includes `Retry-After` in seconds.
+
 Ordinary browser POST requires an exact configured allowed browser origin. The public Station
 origin is included; additional origins must be explicitly configured through
 `STATION_AUTHENTICATION_BROWSER_ORIGINS` as well as the existing CORS policy.
@@ -689,8 +697,10 @@ separate work discussed in [#483](https://github.com/kontourai/station/issues/48
 
 ## Invite and manage people from a Project
 
-For feedback on a brief, open the Task’s **Share** control. Check the audience
-and publish the Task. Existing and future human room messages and the shared
+For feedback on a brief, open **Share** on the Task. If Project sharing
+is off, an authorized operator can choose **Enable Project sharing**.
+Complete any passkey review. This makes you the Project owner and leaves
+the Task private. Check the audience and choose **Share Task**. Existing and future human room messages and the shared
 document become visible to authorized Project viewers. Choose **Invite a
 teammate**. Expand the published Tasks to see which one the link opens.
 Expand current members to check who already belongs to the Project. Select
@@ -703,6 +713,23 @@ review the new list. If the destination disappears, reopen sharing from the
 Task. This check is a snapshot. The link grants Project membership even if
 someone withdraws that Task after the check. Withdrawing a Task does not
 cancel an invitation or revoke a membership.
+
+Choose the link based on who will open the Task.
+
+| Recipient | Action | What the link does |
+| --- | --- | --- |
+| Already has access | **Shared with Project → Copy member link** | Opens this publication after sign-in and browser approval. Creates no invitation and grants no permissions. |
+| Needs access | **Shared with Project → Invite a teammate** | Offers a Project role. Review every published Task before sending. |
+| You, returning to your own workspace | **Task actions → Copy personal Task link** | Copies your workspace address. It cannot enroll a guest. |
+
+The member link uses the configured sign-in origin. It is available when
+Station can verify that origin for the published Project. If clipboard
+access fails, select and copy the address in the dialog. **Copy link for
+this computer** uses a loopback address. For a teammate on another computer,
+follow the sign-in address shortcut. If needed, turn on **Project sharing
+setting** in **Feature previews**, then check **Settings → System**. The
+deployment may control this value. Verify that the teammate can reach
+the chosen address before sending a fresh link.
 
 For a Project invitation, choose **Invite people** in the Project header or
 open **Project settings → People and access**. The invitation steps explain
@@ -769,10 +796,31 @@ A new invitation fragment received in an already open tab replaces the current
 entry and clears its form state. An earlier acceptance finishing afterward clears
 only its own saved continuation, never the newly received invitation.
 
-After acceptance, this entry requests an immutable account-bound Device and
-opens the accepted Project from the signed-in account’s current catalogue. A
-Task invitation carries its publication ID through local sign-in and browser
-approval. The recipient sees the brief first and can reply there or in Chat.
+On a local username and password invitation, choose **Existing account** or
+**Create an account**. Creating an account signs you in. Check the Project and
+role, then choose **Accept invitation**. Email verification and external
+sign-in follow the provider's own steps.
+
+If this browser still needs approval, choose **Request access** and compare
+the number with the operator. Opening this screen sends no request. Once
+approved, a Project link opens that Project. A Task link opens its Brief.
+Choose **Chat** to read the discussion. Your own replies are marked **You**.
+When replies are enabled, you can send one from either tab.
+
+Choose **Shared Tasks** to go back to this Project, then **All shared
+Projects** to switch Projects. Select a name to open it. The Task always
+opens on Brief, including when you return from the list.
+
+Open **My access** to see your role and available actions. Project admins
+can manage invitations under **People and access**. When allowed, they can
+also open **Agents and tools** from **My access**. After a role change,
+choose **Refresh Project** to see the new controls.
+
+Opening a member link takes precedence over an older invitation saved
+in the tab. When leaving a Task with an unsent reply, choose **Cancel**
+to keep writing or discard the draft to leave. Losing access closes
+the view immediately, even with a draft open.
+
 A new browser starts with read access. If the Task says **Read-only**,
 check the role beside it.
 
@@ -788,20 +836,24 @@ Projects** and saves. This setting applies to every shared Project on
 that browser. Each Project role still limits what the person can do.
 Reopen **Change access** to confirm the saved choice.
 
-Choose **Check reply access** after a change. The role comes from
-**My access**. Only the current Task room can enable replies.
+A Commenter waiting on the open Task sees **Can reply** when the room
+confirms the change. Choose **Check reply access** to check immediately.
+The role comes from **My access**. Only the current Task room can enable replies.
 **Still read-only** means replies remain unavailable. If Station couldn't
 check, choose **Retry reply access**.
 
 Bookmarking the open Task preserves its destination. Reopening checks the
-current Project and exact publication again. Station watches for withdrawal
-in both Brief and Chat while connected. If access changes, ask the sender
-which link to use.
-It rechecks the exact signed-in principal around each read, removes stale query
+current Project and exact publication again. A saved Brief edit appears
+without a page reload. When the operator revokes sharing, Station closes
+the publication stream and connected guests lose the open view. Publishing
+the same Task again requires choosing its new entry or following a new link.
+Revoking a Task leaves other Project access intact.
+
+Station rechecks the exact signed-in principal around each read, removes stale query
 authority when the Station or account changes, and returns to Device approval
 when that grant is revoked. It never mounts the personal Station provider tree
 or treats a personal Device receipt as guest access. Selecting a Project also
-opens bounded, read-only shared Task list/history/document views and the
+opens a bounded list of published Tasks, their Brief and Chat, and the
 separately authorized Project access view. Shared content requires current
 publication and membership, revalidated through guarded response delivery;
 base Project metadata alone grants neither. Shared Task editing and execution
