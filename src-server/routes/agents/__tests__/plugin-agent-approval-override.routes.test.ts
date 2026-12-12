@@ -432,6 +432,36 @@ test('plugin tool grants: removal and a subset need no full-access authority, un
   }
 });
 
+test.each([
+  { autoApprove: [{ tool: 'Bash', arguments: { command: 'npm test' } }] },
+  {
+    unattendedAutoApprove: [
+      { tool: 'Bash', arguments: { command: 'npm test' } },
+    ],
+  },
+  { autoApprove: ['Bash'], argumentMatcher: { command: 'npm test' } },
+])(
+  'refuses unsupported grant shapes before replacing a plugin Agent override (%j)',
+  async (tools) => {
+    const f = await fixture('ask');
+    f.installPluginCopy('ask', {}, { autoApprove: ['Bash'] });
+    const credential = f.operator.credential;
+    expect(
+      (await f.put(credential, { tools: { autoApprove: [] } })).status,
+    ).toBe(200);
+    const path = join(f.home, 'agent-approval-overrides.json');
+    const before = readFileSync(path, 'utf-8');
+
+    const refused = await f.put(credential, { tools });
+
+    expect(readFileSync(path, 'utf-8')).toBe(before);
+    expect(refused.status).toBe(400);
+    expect((await f.configLoader.loadAgent(SLUG)).tools?.autoApprove).toEqual(
+      [],
+    );
+  },
+);
+
 /**
  * #4570 review: grants are re-checked inside the serialized mutation, so a
  * "subset" validated against grants that a queued revoke then removes cannot

@@ -57,7 +57,9 @@ settings and the order Station uses for a new chat. Turn on **Preview approval
 modes** in Feature previews to try an example. Use **Change settings** to set
 the Station default or open the settings that own an engine, Project or Agent
 exception. **Rules by agent** shows where each adapter can honor always-allowed
-rules. Members can use Preview and read the explanations. Only the Station
+rules. A saved rule covers a tool by name. For an individual shell command,
+review the command and arguments in its approval request. Members can use
+Preview and read the explanations. Only the Station
 Owner can change Station permission or safety settings. With the Autopilot
 preview on, the Owner can pick 1, 4, 6, or 24 hours in Home’s Permissions
 picker for a chat on this Station. The duration starts when Station creates
