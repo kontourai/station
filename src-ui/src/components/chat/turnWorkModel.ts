@@ -42,18 +42,53 @@ export function newDestination(
 ) {
   const first = firstNewEvent(work.events, work.previousVisit);
   if (!first || first === 'missing') return first;
-  const turn = turns.find(
+  const { event, promptId } = first;
+  const candidates = turns.filter(
     (item) =>
-      item.sessionId === first.threadId && item.mark.turnId === first.turnId,
+      item.sessionId === event.threadId && item.mark.turnId === event.turnId,
   );
+  // A call can finish after a steer but update the tool in the earlier reply.
+  if (event.method === 'tool.completed') {
+    for (const { mark, index } of candidates) {
+      for (let i = mark.rowIndex + 1; i < mark.endRowIndex; i++) {
+        const row = work.rows[i];
+        if (
+          row.kind === 'message:assistant' &&
+          row.message.sessionId === event.threadId &&
+          row.message.contentParts?.some(
+            (p) => p.sourceEventId === event.eventId,
+          )
+        )
+          return { index, row: row.id };
+      }
+    }
+  }
+  const turn = candidates.find(({ mark }) => {
+    const prompt = work.rows[mark.rowIndex];
+    if (prompt.kind !== 'message:user') return false;
+    const source = prompt.message.sourceEventId;
+    return source && promptId ? source === promptId : candidates.length === 1;
+  });
   if (!turn) return 'missing';
-  const row = first.method === 'turn.started' ? turn.mark.rowId : turn.reply;
+  const row = event.method === 'turn.started' ? turn.mark.rowId : turn.reply;
   return row ? { index: turn.index, row } : 'missing';
 }
 
 export type WorkItem = ReturnType<typeof workTurns>[number] & {
   changes?: TurnChangedFiles;
 };
+
+// Prompts added by steering share the original execution's checkpoint.
+export function checkpointTurns(turns: readonly WorkItem[]) {
+  const seen = new Set<string>();
+  return turns.filter(({ sessionId, mark }) => {
+    if (!sessionId || !mark.turnId) return true;
+    const key = JSON.stringify([sessionId, mark.turnId]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
 
 // A rename continues the old file. A delete closes its history so that a
 // later creation at the same path starts a separate chain.

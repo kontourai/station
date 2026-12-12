@@ -1,5 +1,7 @@
 import {
+  acpCompletionFailureMessage,
   type CanonicalRuntimeEvent,
+  isDeferredRetriableTurnError,
   isProviderTriggeredTurn,
 } from '@kontourai/station-contracts/runtime-events';
 import {
@@ -20,17 +22,42 @@ const visits = new Map<string, Boundary>();
 function readable(event: CanonicalRuntimeEvent) {
   switch (event.method) {
     case 'turn.started':
-      return !!event.prompt && !isProviderTriggeredTurn(event);
+      return (
+        !!(event.prompt || event.attachments?.length) &&
+        !isProviderTriggeredTurn(event)
+      );
     case 'content.text-delta':
+      return !!event.delta;
+    case 'runtime.error':
+      return !isDeferredRetriableTurnError(event);
     case 'content.host-images':
     case 'tool.completed':
     case 'turn.completed':
     case 'turn.aborted':
-    case 'runtime.error':
       return true;
     default:
       return false;
   }
+}
+
+// A steer starts a new message inside the same execution turn. Only
+// text since this prompt participates in reconciling a final answer.
+function precedingPrompt(events: VisitEvents, index: number) {
+  const { event } = events[index];
+  const deltas: string[] = [];
+  for (let i = index - 1; i >= 0; i--) {
+    const prior = events[i].event;
+    if (prior.threadId !== event.threadId || prior.turnId !== event.turnId)
+      continue;
+    if (prior.method === 'turn.started')
+      return { promptId: prior.eventId, deltas };
+    if (
+      event.method === 'turn.completed' &&
+      prior.method === 'content.text-delta'
+    )
+      deltas.push(prior.delta);
+  }
+  return { promptId: undefined, deltas };
 }
 
 export function firstNewEvent(events: VisitEvents, previous?: Boundary) {
@@ -43,7 +70,27 @@ export function firstNewEvent(events: VisitEvents, previous?: Boundary) {
   if (boundary < 0) return 'missing';
   for (let i = boundary + 1; i < events.length; i++) {
     const { event } = events[i];
-    if (readable(event)) return event;
+    if (!readable(event)) continue;
+    if (event.method === 'turn.started')
+      return { event, promptId: event.eventId };
+
+    const terminal =
+      event.method === 'turn.completed' && !acpCompletionFailureMessage(event);
+    if (terminal && !event.outputText) continue;
+    const { promptId, deltas } = precedingPrompt(events, i);
+    // Finishing a streamed answer still advances the bookmark. Only a
+    // terminal-only answer or a missing suffix adds a new message.
+    if (terminal && deltas.length) {
+      const text = deltas.reverse().join('');
+      const output = event.outputText;
+      if (
+        typeof output !== 'string' ||
+        output.length <= text.length ||
+        !output.startsWith(text)
+      )
+        continue;
+    }
+    return { event, promptId };
   }
 }
 

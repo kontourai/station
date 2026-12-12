@@ -22,6 +22,7 @@ import { ApprovalSheetContext } from './ApprovalSheetContext';
 import type { ChatTurnPatchTarget } from './ChatTurnPatchContext';
 import type { TranscriptTurnLandmark } from './transcriptTurnLandmarks';
 import {
+  checkpointTurns,
   fileHistories,
   newDestination,
   type TurnWorkState,
@@ -256,7 +257,7 @@ function TurnFiles({
   const bySession = new Map(
     queries.map((q, i) => [sessions[i], q.isError ? undefined : q.data]),
   );
-  const items = turns.map((item) => ({
+  const items = checkpointTurns(turns).map((item) => ({
     ...item,
     changes:
       item.sessionId && item.mark.turnId
