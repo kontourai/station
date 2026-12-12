@@ -5,6 +5,7 @@ import {
 } from './task-graph.js';
 import type { TaskMemoryAuthor } from './task-memory.js';
 import { findTwoMatches, matchesAt } from './task-review-matcher.js';
+import type { SharedResultRef } from './task-room-work.js';
 
 export const TASK_REVIEW_VERSION = 'station.task-review/v1' as const;
 
@@ -452,6 +453,13 @@ export type SharedAnswerReviewEvent = {
   | { readonly kind: 'reopened'; readonly reason?: string }
 );
 export interface SharedAnswerReviewThread {
+  /** Derived from published turns only. Never part of the member event log. */
+  readonly agentReplies?: readonly {
+    readonly reference: SharedResultRef;
+    readonly agentId: string;
+    readonly requesterId: string;
+    readonly ordinals: readonly number[];
+  }[];
   readonly threadId: string;
   readonly anchor: SharedAnswerReviewAnchor;
   readonly state: 'open' | 'resolved';

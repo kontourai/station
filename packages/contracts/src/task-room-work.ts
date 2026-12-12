@@ -8,6 +8,8 @@ import {
 import type { ExecutionModelRequest } from './execution-target.js';
 import type { TaskRoomAttachment } from './project-task-room.js';
 
+import { TASK_REVIEW_LIMITS } from './task-review.js';
+
 export const TASK_ROOM_WORK_VERSION = 'station.task-room-work/v1' as const;
 
 export const TASK_ROOM_CONTEXT_VERSION =
@@ -111,7 +113,16 @@ export interface SharedContextSnapshot {
   brief: TaskRoomContextSnapshot;
   results: readonly { reference: SharedResultRef; markdown: string }[];
 }
+export interface SharedReviewSelectionItem {
+  readonly threadId: string;
+  /** One-based position in the full append-only history, including state changes. */
+  readonly ordinal: number;
+  readonly body: string;
+}
+
 export interface SharedAgentRequest {
+  /** Only selected comments on a single exact published answer. */
+  review?: readonly SharedReviewSelectionItem[];
   version: typeof TASK_ROOM_SHARED_WORK_VERSION;
   expectedActorId: string;
   taskCreatedAt: string;
@@ -315,11 +326,41 @@ export function isSharedContextSelection(
     value.results.every(isSharedResultRef)
   );
 }
+export function sharedReviewSelectionText(value: unknown): string | undefined {
+  if (!Array.isArray(value) || !value.length || value.length > 8) return;
+  const seen = new Set<string>();
+  const lines = ['Selected review comments:'];
+  for (const item of value) {
+    if (
+      !closed(item, ['threadId', 'ordinal', 'body']) ||
+      typeof item.threadId !== 'string' ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        item.threadId,
+      ) ||
+      typeof item.ordinal !== 'number' ||
+      !Number.isSafeInteger(item.ordinal) ||
+      item.ordinal < 1 ||
+      item.ordinal > TASK_REVIEW_LIMITS.eventsPerThread ||
+      !boundedText(item.body, TASK_REVIEW_LIMITS.bodyChars) ||
+      !item.body.trim()
+    )
+      return;
+    const key = item.threadId + ':' + item.ordinal;
+    if (seen.has(key)) return;
+    seen.add(key);
+    lines.push(lines.length + '. ' + JSON.stringify(item.body));
+  }
+  const text = lines.join('\n');
+  return new TextEncoder().encode(text).length <= 8192 ? text : undefined;
+}
+
 export function isSharedAgentRequest(
   value: unknown,
 ): value is SharedAgentRequest {
   if (
+    !sharedObject(value) ||
     !closed(value, [
+      ...('review' in value ? ['review'] : []),
       'version',
       'expectedActorId',
       'taskCreatedAt',
@@ -341,7 +382,20 @@ export function isSharedAgentRequest(
   )
     return false;
   if (!sharedObject(value.target)) return false;
-  if (value.target.kind === 'new-thread') return closed(value.target, ['kind']);
+  if (value.target.kind === 'new-thread')
+    return !('review' in value) && closed(value.target, ['kind']);
+  if ('review' in value) {
+    const [answer] = value.context.results;
+    const thread = value.target.thread;
+    if (
+      !sharedReviewSelectionText(value.review) ||
+      value.context.results.length !== 1 ||
+      !answer ||
+      !isSharedThreadRef(thread) ||
+      threadKeys.some((key) => answer[key] !== thread[key])
+    )
+      return false;
+  }
   return (
     value.target.kind === 'thread' &&
     closed(value.target, ['kind', 'thread']) &&
