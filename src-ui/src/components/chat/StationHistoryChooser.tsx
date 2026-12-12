@@ -295,7 +295,7 @@ function RecentChats({
           ))}
         </PageGroupList>
       ) : (
-        <Empty label="No recent chats to open" />
+        <Empty label={`You have no recent chats on ${profile.name}`} />
       )}
       {inventory.hasMore && (
         <Button

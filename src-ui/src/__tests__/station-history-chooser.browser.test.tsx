@@ -129,6 +129,7 @@ test('Global History browses only the chosen sign-in and guards the switch befor
           });
         if (url.pathname === '/api/conversations') {
           reads.push(`${url.host} ${profile}`);
+          if (principal === 'empty') return ok({ items: [], hasMore: false });
           const chat = {
             id: 'shared-id',
             source: 'runtime',
@@ -221,6 +222,15 @@ test('Global History browses only the chosen sign-in and guards the switch befor
     await page.keyboard.press('Escape');
     await expectBrowser(dialog).toHaveCount(0);
     await expect.poll(() => cached('New account chat')).toBe(false);
+    principal = 'empty';
+    await choose(0);
+    await expectBrowser(dialog).toContainText(
+      'You have no recent chats on Studio',
+    );
+    await expectBrowser(dialog).not.toContainText('New account chat');
+    await page.keyboard.press('Escape');
+    await expectBrowser(dialog).toHaveCount(0);
+    principal = 'original';
     await choose(0);
     await expectBrowser(button('Release notes')).toBeVisible();
     await page.evaluate(
