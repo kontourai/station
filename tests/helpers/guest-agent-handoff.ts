@@ -211,10 +211,7 @@ export async function exerciseGuestAgentHandoff(input: {
   const inspect = async (page: Page, ordinal: number) => {
     const mine = (page === guest) === (ordinal === 1);
     const button = page.getByRole('button', {
-      name:
-        ordinal === 1
-          ? `Answer 1 · ${mine ? 'You' : 'Teammate'}`
-          : `Answer 2 · Revision 1 · ${mine ? 'You' : 'Teammate'}`,
+      name: `Answer ${ordinal} · ${mine ? 'You' : 'Teammate'}`,
       exact: true,
     });
     await expect(button).toBeVisible({ timeout: 315000 });
