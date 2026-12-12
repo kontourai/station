@@ -10,6 +10,8 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import { RefreshGlyph } from '../../components/icons/Glyph';
+import { ROLE_NAMES } from '../../components/people/projectRoles';
 import { SkeletonList } from '../../components/state';
 import { AccessPanelView } from '../project-settings/AccessPanelView';
 import {
@@ -296,12 +298,13 @@ export function GuestProjectAccessView({
             </p>
             <div className="account-entry__actions">
               <Button
+                aria-label="Refresh people and access"
                 onClick={() => {
                   setBanner(undefined);
                   void refreshReads();
                 }}
               >
-                Refresh people and access
+                <RefreshGlyph /> Refresh
               </Button>
             </div>
           </section>
@@ -381,11 +384,16 @@ export function GuestProjectAccessView({
     >
       {banner && <AccessBannerStatus banner={banner} />}
       <p role="status" className="account-entry__capability">
-        Signed in as <strong>{actor?.principal.display}</strong> · Project role:{' '}
-        <strong>{actor?.role}</strong> · People administration:{' '}
-        <strong>
-          {writeDisabledReason ? 'view-only' : 'can submit changes'}
-        </strong>
+        <span>
+          <strong>
+            {actor?.principal.display ?? view.actingPrincipal.display}
+          </strong>
+          {actor && <> · {ROLE_NAMES[actor.role]}</>}
+        </span>
+        <span>
+          People and access ·{' '}
+          <strong>{writeDisabledReason ? 'View only' : 'Can manage'}</strong>
+        </span>
       </p>
       {observationMismatch && (
         <p role="alert">
@@ -403,12 +411,13 @@ export function GuestProjectAccessView({
       />
       <div className="account-entry__actions">
         <Button
+          aria-label="Refresh people and access"
           onClick={() => {
             setBanner(undefined);
             void refreshReads();
           }}
         >
-          Refresh people and access
+          <RefreshGlyph /> Refresh
         </Button>
       </div>
     </section>

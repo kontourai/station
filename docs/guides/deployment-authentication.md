@@ -186,18 +186,18 @@ Invited people can use passkeys instead of, or as well as, a password
 **Member passkeys** Station-wide Feature Preview, off by default: turn it on in
 Settings → Feature previews. With it on:
 
-- **Join.** The invitation page offers **Create account with a passkey**. It
-  needs only a username; the invitation is checked when the passkey request
-  starts and again before the account is created.
-- **Sign in.** **Sign in with a passkey** needs no username.
-- **Manage.** A signed-in member lists, adds and removes their passkeys. Adding
+- **Join.** Choose **Create an account**, enter a username and select
+  **Passkey**. Station checks the invitation when the passkey request starts
+  and again before it creates the account.
+- **Sign in.** Choose **Passkey**. You can leave the username blank.
+- **Manage.** Under **Passkeys**, choose **Add** or **Remove**. Adding
   one needs a sign-in from the last 15 minutes, so someone holding an old
   session cannot quietly add a credential. The same session must still be
   current when the credential is saved: signing out or revoking that session
   during the ceremony prevents the addition. Sign in again before retrying.
   Station refuses to remove a passkey-only account's last passkey.
-- **Recover.** The operator's recovery link offers **Add a passkey instead**
-  next to the password form. The link is the same single-use, 20-minute token,
+- **Recover.** Open the operator's recovery link and choose **Passkey**
+  beside **Update password**. The link is the same single-use, 20-minute token,
   so whichever path completes first uses it. Like a password reset, it ends the
   account's other sessions. Existing passkeys stay; the member can remove the
   lost one after signing in.
@@ -688,8 +688,8 @@ projections rather than pretending they contain full configuration. Unknown
 versions, extra fields and malformed member views fail validation.
 
 Shared Task list/history/document/publication reads are implemented separately from that
-restricted base Project projection. Shared editing and execution, compute-offer
-access, and the fully qualified two-person browser/native journey remain
+restricted base Project projection. Collaborative Brief editing, general
+host tool and compute-offer access, and two-person browser/native qualification remain
 separate work discussed in [#483](https://github.com/kontourai/station/issues/483),
 [#488](https://github.com/kontourai/station/issues/488) and
 [#497](https://github.com/kontourai/station/issues/497). Tailnet member integration is discussed in
@@ -796,29 +796,33 @@ A new invitation fragment received in an already open tab replaces the current
 entry and clears its form state. An earlier acceptance finishing afterward clears
 only its own saved continuation, never the newly received invitation.
 
-Already joined through a single-use link? Choose **Open shared Projects**
+Already joined through a single-use link? Choose **Shared Projects**
 if the invitation is unavailable. Station clears that invitation from this tab
 and checks your current account and browser. You can also bookmark a member
 link to return directly to a shared Task.
 
 On a local username and password invitation, choose **Existing account** or
-**Create an account**. Creating an account signs you in. Check the Project and
-role, then choose **Accept invitation**. Email verification and external
+**Create an account**. Choose **Create account** to sign in with the new
+username, or **Passkey** if offered. Check the signed-in account, Project and
+role before choosing **Accept invitation**. If you see the wrong name, choose
+**Sign out** and use the invited account. Email verification and external
 sign-in follow the provider's own steps.
 
-If this browser still needs approval, choose **Request access** and compare
-the number with the operator. Opening this screen sends no request. Once
+If this browser needs approval, choose **Set up browser** if shown. Check
+the browser name and choose **Request access**. Share the six-digit number
+only with the Station owner. Opening the form sends no request. Once
 approved, a Project link opens that Project. A Task link opens its Brief.
 Choose **Chat** to read the discussion. Your own replies are marked **You**.
 When replies are enabled, you can send one from either tab.
 
-Choose **Shared Tasks** to go back to this Project, then **All shared
-Projects** to switch Projects. Select a name to open it. The Task always
+Choose **Shared Tasks** to go back to this Project, then **Projects**
+to switch Projects. Select a name to open it. The Task always
 opens on Brief, including when you return from the list. When a Task
 becomes unavailable, Station checks access again. Choose **Browse shared
 Tasks** beside the Project name to see what remains available.
 
-Open **My access** to see your role and available actions. Project admins
+Open **Account** to check the Station address, manage passkeys if available
+or sign out. Open **My access** to see your role and available actions. Project admins
 can manage invitations under **People and access**. When allowed, they can
 also open **Agents and tools** from **My access**. After a role change,
 choose **Refresh Project** to see the new controls.
@@ -863,8 +867,9 @@ or treats a personal Device receipt as guest access. Selecting a Project also
 opens a bounded list of published Tasks, their Brief and Chat, and the
 separately authorized Project access view. Shared content requires current
 publication and membership, revalidated through guarded response delivery;
-base Project metadata alone grants neither. Shared Task editing and execution
-remain outside this entry. Optional native opening, compatible
+base Project metadata alone grants neither. Guest entry does not grant editing
+rights to the published Brief or general access to host tools, files or
+terminals. Optional native opening, compatible
 platform downloads and installation continuation are required follow-up
 acceptance discussed in [#488](https://github.com/kontourai/station/issues/488) and
 [#497](https://github.com/kontourai/station/issues/497). Their completion requires real browser/native
