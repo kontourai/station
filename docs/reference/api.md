@@ -1180,7 +1180,10 @@ and uncached.
 Each attempt identifies the original runner and attempt ID and records
 `unknown`, `refused` or `accepted` evidence. An accepted entry includes the
 runner's Task and turn IDs and the bounded delivery text if the original
-turn's result is retained. `more` indicates older attempts were omitted.
+turn's result is retained. For a prepared attempt with matching Git evidence,
+`evidence.workspaceRevision` contains `resourceId`, `scheme: 'git-commit'`,
+`value` (the full object ID), and `checkedAt`. `more` indicates older attempts
+were omitted.
 The read queries the coordinator's records and sends no request to the runner.
 
 ## A Task's worktree
