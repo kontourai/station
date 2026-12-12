@@ -1,0 +1,17 @@
+{
+  "revision": "01a73050a1ed81f53c6118d873c2c731fa21810e",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the short dock sizing rule against the shared failure disclosure, the transcript and composer priority mode. The collapsed disclosure keeps its space, and expanded diagnostic text can scroll. Both stylesheet orders reproduced the original clipping. The fix is queued for browser verification.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the short dock sizing rule against the shared failure disclosure, the transcript and composer priority mode. The collapsed disclosure keeps its space, and expanded diagnostic text can scroll. Both stylesheet orders reproduced the original clipping. The fix is queued for browser verification.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the short dock sizing rule against the shared failure disclosure, the transcript and composer priority mode. The collapsed disclosure keeps its space, and expanded diagnostic text can scroll. Both stylesheet orders reproduced the original clipping. The fix is queued for browser verification.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the short dock sizing rule against the shared failure disclosure, the transcript and composer priority mode. The collapsed disclosure keeps its space, and expanded diagnostic text can scroll. Both stylesheet orders reproduced the original clipping. The fix is queued for browser verification.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the short dock sizing rule against the shared failure disclosure, the transcript and composer priority mode. The collapsed disclosure keeps its space, and expanded diagnostic text can scroll. Both stylesheet orders reproduced the original clipping. The fix is queued for browser verification.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the short dock sizing rule against the shared failure disclosure, the transcript and composer priority mode. The collapsed disclosure keeps its space, and expanded diagnostic text can scroll. Both stylesheet orders reproduced the original clipping. The fix is queued for browser verification.","inputs":["src-ui/src/components/chat/chat.css"]}
+  ]
+}
