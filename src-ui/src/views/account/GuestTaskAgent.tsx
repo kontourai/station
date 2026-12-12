@@ -42,12 +42,15 @@ import {
   GuestAccountRequired,
   requireGuestAccount,
 } from './guest-account-authority';
+import { resolveDiscussion } from './guest-review-link';
 import './GuestTaskAgent.css';
 
 type Entry = {
   apiBase: string;
   principalId: string;
   shared: ProjectSharedTaskSummary;
+  discussion?: string;
+  checkingRole: boolean;
   recheckRoom(): void;
 };
 type Available = Extract<SharedWorkCapability, { kind: 'available' }>;
@@ -107,14 +110,14 @@ function GuestAgentEntry({
   children: ReactNode;
 }) {
   const { apiBase, principalId, shared } = entry;
-  const [asking, setAsking] = useState(false);
-  const opened = useRef(false);
+  const [asking, setAsking] = useState(!!entry.discussion);
+  const opened = useRef(!!entry.discussion);
   const [lost, setLost] = useState(false);
   const active = useRef<AbortController | null>(null);
   const allowed = enabled && !lost;
   useLayoutEffect(() => {
     if (!allowed) {
-      setAsking(false);
+      if (!entry.checkingRole) setAsking(false);
       return;
     }
     const controller = new AbortController();
@@ -123,7 +126,7 @@ function GuestAgentEntry({
       active.current = null;
       controller.abort();
     };
-  }, [allowed]);
+  }, [allowed, entry.checkingRole]);
 
   const read: GuestAgentRead = async (signal, run, checksGrant) => {
     const current = active.current;
@@ -221,6 +224,13 @@ function GuestAgentEntry({
           </button>
         </fieldset>
       )}
+      {entry.discussion && !offer && !lost && !entry.checkingRole && (
+        <p role="status">
+          {allowed && capability.isPending
+            ? 'Checking discussion…'
+            : 'This discussion is unavailable.'}
+        </p>
+      )}
       {lost && (
         <div className="guest-agent__row guest-agent__actions">
           <p role="status">Agent requests are unavailable.</p>
@@ -231,7 +241,14 @@ function GuestAgentEntry({
           )}
         </div>
       )}
-      <div hidden={!!offer && asking}>{children}</div>
+      <div
+        hidden={!!offer && asking}
+        onFocusCapture={() => {
+          if (!offer && asking) setAsking(false);
+        }}
+      >
+        {children}
+      </div>
       {offer && (
         <AgentPanel
           entry={entry}
@@ -288,12 +305,11 @@ function AgentPanel({
   const editor = useAnswerReviewDraft();
   const root = useRef<HTMLElement>(null);
   const history = useRef<HTMLFieldSetElement>(null);
-  const [location, setLocation] = useState<{
+  const [manual, setManual] = useState<{
     key: string;
     from?: { key: string; threadId: string };
     threadId?: string;
   }>();
-  const selection = location?.key;
   const [refine, setRefine] = useState<string>();
   const [pending, setPending] = useState<Pending>();
   const [busy, setBusy] = useState(false);
@@ -345,6 +361,19 @@ function AgentPanel({
         .map((item) => ({ ...item, key: keyOf(item.reference) }))
         .sort((a, b) => a.reference.sequence - b.reference.sequence)
     : [];
+  const following = !!entry.discussion && !manual;
+  const linked = useQuery({
+    ...localQuery,
+    queryKey: ['guest-linked-discussion', id, entry.discussion],
+    enabled: following && open && publications.isSuccess,
+    // Resolve once per visit. Subsequent publication and review reads own
+    // access changes. A late link must never override an explicit selection.
+    staleTime: Infinity,
+    queryFn: ({ signal }) =>
+      resolveDiscussion(entry, task, entry.discussion!, answers, read, signal),
+  });
+  const location: typeof manual = manual ?? linked.data ?? undefined;
+  const selection = location?.key;
   const source = answers.find((item) => item.key === selection);
   const origin = location?.from;
   const originIndex = origin
@@ -416,17 +445,21 @@ function AgentPanel({
   function selectAnswer(next: NonNullable<typeof location>) {
     if (next.key === selection) return;
     editor.change({ kind: 'comment' }, () => {
-      setLocation(next);
+      setManual(next);
       // A typed refinement stays attached to the exact published answer.
       if (!draft.trim()) setRefine(undefined);
     });
   }
   useLayoutEffect(() => {
-    if (location?.from || location?.threadId)
+    if (
+      location?.from ||
+      (location?.threadId &&
+        (manual || document.activeElement === document.body))
+    )
       history.current
         ?.querySelector<HTMLElement>('select, button[aria-pressed="true"]')
         ?.focus();
-  }, [location]);
+  }, [location, manual]);
 
   async function dispatch(
     intent: SharedAgentRequest,
@@ -548,6 +581,13 @@ function AgentPanel({
           {brief.description && <p>{brief.description}</p>}
           <pre>{brief.text}</pre>
         </details>
+        {following &&
+          !publications.isError &&
+          (publications.isPending || linked.isPending ? (
+            <SkeletonBlock label="Finding discussion" />
+          ) : linked.isError || !source || answer.isError ? (
+            <p role="status">This discussion is unavailable.</p>
+          ) : null)}
         {publications.isError && (
           <Button onClick={() => void publications.refetch()}>
             Retry answers
@@ -581,6 +621,7 @@ function AgentPanel({
           (answer.isSuccess ? (
             <GuestAnswerReview
               key={`review-${selection}`}
+              shared={shared}
               restoreThread={
                 location?.threadId
                   ? { threadId: location.threadId, history }

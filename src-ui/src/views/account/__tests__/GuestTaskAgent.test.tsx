@@ -24,7 +24,9 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { readAccountEntryContinuation } from '../account-entry-continuation';
 import { GuestTaskReply } from '../GuestTaskReply';
+import { discussionLink } from '../guest-review-link';
 
 const apiBase = window.location.origin;
 const principalId = `human:deployment:${'a'.repeat(64)}`;
@@ -107,6 +109,8 @@ const field = () =>
   screen.getByRole('textbox', { name: 'Ask about this Task' });
 
 function mount({
+  reader = principalId,
+  discussion,
   role = 'contributor',
   granted = true,
   writable = true,
@@ -119,6 +123,8 @@ function mount({
   latestPublished = false,
   onTyping,
 }: {
+  reader?: string;
+  discussion?: string;
   role?: string;
   granted?: boolean;
   writable?: boolean;
@@ -136,7 +142,7 @@ function mount({
   const calls: string[] = [];
   const auth: string[] = [];
   const violations: string[] = [];
-  let session = principalId;
+  let session = reader;
   let accepted: SharedWorkRecord | undefined;
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const request = new URL(url);
@@ -152,9 +158,9 @@ function mount({
     if (path === '/api/tool-library/access')
       return Response.json({
         success: true,
-        principalId,
+        principalId: reader,
         data: {
-          principalId,
+          principalId: reader,
           station: { operator: false },
           projects: [{ id: 'a', slug: 'alpha', role }],
         },
@@ -231,7 +237,7 @@ function mount({
           : reference;
       if (
         new Headers(init?.headers).get('X-Station-Review-Actor') !==
-          encodeURIComponent(principalId) ||
+          encodeURIComponent(reader) ||
         request.searchParams.get('sequence') !== String(ref.sequence) ||
         request.searchParams.get('contentDigest') !== ref.contentDigest ||
         request.searchParams.get('proposalDigest') !== ref.proposalDigest
@@ -321,6 +327,7 @@ function mount({
   const view = (actor: string) => (
     <QueryClientProvider client={client}>
       <GuestTaskReply
+        discussion={discussion}
         apiBase={origin}
         principalId={actor}
         shared={shared}
@@ -329,7 +336,7 @@ function mount({
       />
     </QueryClientProvider>
   );
-  const rendered = render(view(principalId));
+  const rendered = render(view(reader));
   return {
     commands,
     calls,
@@ -338,7 +345,7 @@ function mount({
     client,
     reopen: () => {
       rendered.rerender(<div />);
-      rendered.rerender(view(principalId));
+      rendered.rerender(view(reader));
     },
     replace: () => {
       session = replacement;
@@ -372,6 +379,7 @@ function mount({
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  window.history.replaceState(null, '', '/');
 });
 
 test('inspects a teammate’s text without loading assets, refines the reviewed answer and withdraws a waiting request', async () => {
@@ -577,6 +585,202 @@ const opening = {
   state: 'open',
   events: [fromTeammate],
 };
+
+async function linkTarget(publication = shared, thread = reviewId) {
+  vi.stubGlobal('crypto', webcrypto);
+  const url = new URL(await discussionLink(publication, reference, thread));
+  return new URLSearchParams(url.hash.slice(1)).get('discussion')!;
+}
+
+test('copying a thread verifies access and opens the exact answer and comment after a new visit', async () => {
+  const writes = vi.fn(async (_text: string) => {});
+  vi.stubGlobal('navigator', {
+    ...navigator,
+    clipboard: { writeText: writes },
+  });
+  window.history.replaceState(
+    null,
+    '',
+    '/account?secret=sensitive#invitation=secret',
+  );
+  const alternate = {
+    ...opening,
+    threadId: '77777777-7777-4777-8777-777777777777',
+  };
+  const review = vi.fn((_path: string, _input?: Record<string, unknown>) =>
+    ok({ reference, threads: [alternate, opening] }),
+  );
+  const source = mount({ review });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('Answer 1 · Teammate'));
+  fireEvent.click(await button('Comments · 2'));
+  const copy = await button('Copy link to thread 2');
+  copy.focus();
+  fireEvent.click(copy);
+  await waitFor(() => expect(writes).toHaveBeenCalledOnce());
+  expect(document.activeElement).toBe(copy);
+  const href = writes.mock.calls[0]![0];
+  expect(href).toBe(
+    `${apiBase}/account#project=a&share=${shared.shareId}&discussion=${await linkTarget()}`,
+  );
+  expect(window.location.hash).toBe('#invitation=secret');
+  expect(source.commands).toEqual([]);
+  cleanup();
+  window.history.replaceState(null, '', href);
+  const destination = readAccountEntryContinuation().destination!;
+  expect(destination.discussion).toMatch(/^[0-9a-f]{64}$/);
+  const reader = mount({
+    reader: replacement,
+    discussion: destination.discussion,
+    revision: true,
+    latestPublished: true,
+    review,
+  });
+  const target = await screen.findByRole('article', {
+    name: 'Thread 2 · open',
+  });
+  await waitFor(() => expect(document.activeElement).toBe(target));
+  expect(screen.getByText('Original')).toBeTruthy();
+  expect(
+    reader.calls.some(
+      (path) => path.includes('/updated') || path.includes('/latest'),
+    ),
+  ).toBe(false);
+  expect(review.mock.calls.every(([_, input]) => input === undefined)).toBe(
+    true,
+  );
+  expect(reader.commands).toEqual([]);
+  expect(reader.violations).toEqual([]);
+  expect(reader.auth).toEqual([]);
+  await reader.downgrade();
+  await screen.findByText('Commenter · Can reply');
+  expect(screen.queryByText(fromTeammate.body)).toBeNull();
+  expect(screen.queryByRole('button', { name: /Copy link/ })).toBeNull();
+});
+
+test.each([
+  'wrong publication',
+  'unknown thread',
+  'wrong reference',
+  'preview off',
+  'revoked',
+  'commenter',
+  'read-only',
+])(
+  'a discussion with %s never opens another thread or sends anything',
+  async (condition) => {
+    const result = mount({
+      discussion: await linkTarget(
+        condition === 'wrong publication'
+          ? { ...shared, shareId: '1a1aa111-aaaa-4aa1-8aa1-111111111111' }
+          : shared,
+        condition === 'unknown thread'
+          ? '77111111-1111-4111-8111-111111111112'
+          : reviewId,
+      ),
+      role: condition === 'commenter' ? 'commenter' : 'contributor',
+      granted: condition !== 'revoked',
+      writable: condition !== 'read-only',
+      review:
+        condition === 'preview off'
+          ? undefined
+          : () =>
+              ok({
+                reference:
+                  condition === 'wrong reference' ? revised : reference,
+                threads: [opening],
+              }),
+    });
+    await screen.findByText('This discussion is unavailable.');
+    await waitFor(() => expect(result.client.isFetching()).toBe(0));
+    expect(
+      screen.queryByRole('region', { name: 'Published answer' }),
+    ).toBeNull();
+    expect(screen.queryByText(fromTeammate.body)).toBeNull();
+    if (
+      ['wrong publication', 'commenter', 'revoked', 'read-only'].includes(
+        condition,
+      )
+    )
+      expect(result.calls.some((path) => path.endsWith('/review'))).toBe(false);
+    expect(result.commands).toEqual([]);
+    expect(result.auth).toEqual([]);
+    expect(result.violations).toEqual([]);
+  },
+);
+
+test('a late linked discussion leaves the focused draft alone', async () => {
+  let release!: () => void;
+  const holdAnswer = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const result = mount({
+    discussion: await linkTarget(),
+    holdAnswer,
+    review: () => ok({ reference, threads: [opening] }),
+  });
+  await waitFor(() =>
+    expect(result.calls.some((path) => path.endsWith('/published'))).toBe(true),
+  );
+  const prompt = field();
+  prompt.focus();
+  fireEvent.change(prompt, { target: { value: 'Keep this draft' } });
+  release();
+  await screen.findByRole('article', { name: 'Thread 1 · open' });
+  expect(document.activeElement).toBe(prompt);
+  expect(prompt).toHaveProperty('value', 'Keep this draft');
+  expect(result.commands).toEqual([]);
+});
+
+test('a newly refused review clears the discussion and leaves the clipboard untouched', async () => {
+  const writeText = vi.fn();
+  vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+  let access = true;
+  const result = mount({
+    review: () =>
+      access
+        ? ok({ reference, threads: [opening] })
+        : Response.json({ success: false, error: 'Denied' }, { status: 403 }),
+  });
+  await openReview();
+  access = false;
+  fireEvent.click(await button('Copy link to thread 1'));
+  await screen.findByText('This discussion is unavailable.');
+  expect(screen.queryByText(fromTeammate.body)).toBeNull();
+  expect(writeText).not.toHaveBeenCalled();
+  expect(result.commands).toEqual([]);
+});
+
+test('clipboard refusal exposes only the member link for manual copying', async () => {
+  vi.stubGlobal('navigator', { ...navigator, clipboard: undefined });
+  const result = mount({ review: () => ok({ reference, threads: [opening] }) });
+  await openReview();
+  const copy = await button('Copy link to thread 1');
+  copy.focus();
+  fireEvent.click(copy);
+  const input = await screen.findByRole('textbox', {
+    name: 'Copy link manually',
+  });
+  expect(input).toHaveProperty('readOnly', true);
+  expect(input).toHaveProperty(
+    'value',
+    await discussionLink(shared, reference, reviewId),
+  );
+  expect(document.activeElement).toBe(copy);
+  expect(result.commands).toEqual([]);
+});
+
+test('a changed account cannot copy a visible thread', async () => {
+  const writeText = vi.fn();
+  vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+  const result = mount({ review: () => ok({ reference, threads: [opening] }) });
+  await openReview();
+  result.switchAccount();
+  fireEvent.click(await button('Copy link to thread 1'));
+  await screen.findByText('Agent requests are unavailable.');
+  expect(writeText).not.toHaveBeenCalled();
+  expect(screen.queryByRole('article')).toBeNull();
+});
 
 test('review waits for the exact answer and a disabled preview leaves discussion and refinement usable', async () => {
   let release!: () => void;

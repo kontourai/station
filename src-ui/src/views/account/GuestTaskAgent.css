@@ -141,6 +141,12 @@ fieldset.guest-agent__history,
   padding-block-end: var(--k-space-2);
   border-block-end: 1px solid var(--st-line);
 }
+.guest-review article[aria-current="location"] {
+  padding: var(--k-space-2);
+  outline: 2px solid var(--st-accent);
+  outline-offset: var(--k-space-1);
+  border-radius: var(--st-radius-control);
+}
 .guest-review :is(blockquote, p) {
   margin: 0;
   white-space: pre-wrap;
@@ -154,6 +160,20 @@ fieldset.guest-agent__history,
 .guest-review article p > span {
   display: block;
   font-size: var(--k-text-md);
+}
+
+.guest-review article .guest-agent__actions .button {
+  min-inline-size: 44px;
+}
+.guest-review .guest-review__copy {
+  --icon-button-size: 44px;
+  font-size: var(--k-text-lg);
+}
+.guest-review__link {
+  order: 1;
+  flex-basis: 100%;
+  text-align: end;
+  color: var(--st-text-muted);
 }
 
 .guest-review__publication {

@@ -1,3 +1,4 @@
+import type { ProjectSharedTaskSummary } from '@kontourai/station-contracts/project-shared-task';
 import {
   normalizeTaskReviewText,
   parseTaskReviewAnchor,
@@ -33,8 +34,10 @@ import {
   SparkleGlyph,
 } from '../../components/icons/Glyph';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
+import { GuestReviewLink } from './GuestReviewLink';
 import { GuestReviewSelection, type ReviewAgent } from './GuestReviewSelection';
 import type { GuestAgentRead } from './GuestTaskAgent';
+import { discussionLink } from './guest-review-link';
 
 type AgentReply = NonNullable<SharedAnswerReviewThread['agentReplies']>[number];
 type LocateReply = (
@@ -114,6 +117,7 @@ const labels = {
 
 export function GuestAnswerReview({
   apiBase,
+  shared,
   task,
   reference,
   principalId,
@@ -128,6 +132,7 @@ export function GuestAnswerReview({
   children,
 }: {
   apiBase: string;
+  shared: ProjectSharedTaskSummary;
   task: SharedTaskIdentity;
   reference: SharedResultRef;
   principalId: string;
@@ -146,6 +151,7 @@ export function GuestAnswerReview({
 }) {
   const visit = useId();
   const [adding, setAdding] = useState(false);
+  const [missingLink, setMissingLink] = useState(false);
   const add = useRef<HTMLButtonElement>(null);
   const [choosing, setChoosing] = useState(false);
   const [expanded, setExpanded] = useState(!!restoreThread);
@@ -167,6 +173,18 @@ export function GuestAnswerReview({
     refetchInterval: expanded && !busy && !uncertain ? 5000 : false,
   });
   const threads = reviews.isSuccess ? reviews.data : undefined;
+  async function copyTarget(threadId: string) {
+    // Recheck the signed-in reader and exact publication before handing
+    // anything to the clipboard, including on a long-open comments panel.
+    setMissingLink(false);
+    const checked = await reviews.refetch();
+    if (
+      checked.isSuccess &&
+      checked.data.some((thread) => thread.threadId === threadId)
+    )
+      return discussionLink(shared, reference, threadId);
+    setMissingLink(true);
+  }
   useEffect(() => {
     if (!open || !threads || !restore.current) return;
     // A late review must not pull focus out of a draft.
@@ -336,6 +354,13 @@ export function GuestAnswerReview({
         )}
         {!(selection && threads) && children}
       </div>
+      {(missingLink ||
+        (restoreThread &&
+          (reviews.isError ||
+            (threads &&
+              !threads.some(
+                (item) => item.threadId === restoreThread.threadId,
+              ))))) && <p role="status">This discussion is unavailable.</p>}
       {threads && (
         <section
           className="guest-review"
@@ -347,6 +372,7 @@ export function GuestAnswerReview({
             <Thread
               key={thread.threadId}
               thread={thread}
+              getLink={() => copyTarget(thread.threadId)}
               returnRef={
                 thread.threadId === restoreThread?.threadId
                   ? returnedThread
@@ -411,6 +437,7 @@ export function GuestAnswerReview({
 
 function Thread({
   thread,
+  getLink,
   returnRef,
   locate,
   index,
@@ -420,6 +447,7 @@ function Thread({
   children,
 }: {
   thread: SharedAnswerReviewThread;
+  getLink(): Promise<string | undefined>;
   returnRef?: RefObject<HTMLElement | null>;
   locate: LocateReply;
   index: number;
@@ -433,6 +461,7 @@ function Thread({
     <article
       ref={returnRef}
       tabIndex={returnRef ? -1 : undefined}
+      aria-current={returnRef ? 'location' : undefined}
       aria-label={`Thread ${index + 1} · ${state}`}
     >
       {anchor.kind === 'text-quote' && <blockquote>{anchor.exact}</blockquote>}
@@ -485,10 +514,12 @@ function Thread({
       })}
       {children ?? (
         <div className="guest-agent__row guest-agent__actions">
+          <GuestReviewLink number={index + 1} getLink={getLink} />
           {state === 'open' ? (
             <>
               <Button
                 variant="ghost"
+                size="sm"
                 disabled={busy}
                 aria-label={`Reply to thread ${index + 1}`}
                 onClick={() => start({ kind: 'reply', threadId })}
@@ -497,6 +528,7 @@ function Thread({
               </Button>
               <Button
                 variant="ghost"
+                size="sm"
                 disabled={busy}
                 onClick={() => start({ kind: 'resolved', threadId })}
               >
@@ -506,6 +538,7 @@ function Thread({
           ) : (
             <Button
               variant="ghost"
+              size="sm"
               disabled={busy}
               onClick={() => start({ kind: 'reopened', threadId })}
             >

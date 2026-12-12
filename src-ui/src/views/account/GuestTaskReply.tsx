@@ -46,6 +46,7 @@ type ReplyProps = {
   apiBase: string;
   principalId: string;
   shared: ProjectSharedTaskSummary;
+  discussion?: string;
   onSent(): void;
   onTyping?: (typing: boolean) => void;
 };
@@ -67,6 +68,7 @@ function ScopedReply({
   apiBase,
   principalId,
   shared,
+  discussion,
   onSent,
   onTyping,
 }: ReplyProps) {
@@ -190,11 +192,14 @@ function ScopedReply({
     );
   if (access === 'read-only')
     return (
-      <ReadOnlyReply
-        role={role}
-        checking={room.isFetching}
-        recheck={async () => (await room.refetch()).isSuccess}
-      />
+      <>
+        {discussion && <p role="status">This discussion is unavailable.</p>}
+        <ReadOnlyReply
+          role={role}
+          checking={room.isFetching}
+          recheck={async () => (await room.refetch()).isSuccess}
+        />
+      </>
     );
   return (
     <>
@@ -202,6 +207,8 @@ function ScopedReply({
         apiBase={apiBase}
         principalId={principalId}
         shared={shared}
+        discussion={discussion}
+        checkingRole={role === undefined}
         recheckRoom={() => void room.refetch()}
         enabled={
           !!role &&
@@ -287,7 +294,11 @@ function useGuestRole(
     gcTime: 0,
     refetchOnWindowFocus: false,
   });
-  return membership.isSuccess ? membership.data : null;
+  return membership.isPending
+    ? undefined
+    : membership.isSuccess
+      ? membership.data
+      : null;
 }
 
 function ReadOnlyReply({
