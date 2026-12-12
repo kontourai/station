@@ -418,11 +418,21 @@ approval of that request supersedes the unsaved grant. Nothing needs removing
 on the computer. A phone's first Station, including a plain-HTTP loopback
 address, saves its approved access even though saving it selects that Station.
 
-Choose either or both access requests:
+On the sending Station, operators can choose either or both requests.
+Other sign-ins can still connect their own device. The saved address form
+offers task setup only to an operator. The connection dialog checks the
+sending Station again before enabling that choice.
 
 - **Use the destination from this device** saves this device's approved access.
 - **Let the current Station send work to the destination** requests a separate,
   server-held delegation grant.
+
+Use **Fleet name** to give the task connection a short, familiar name.
+Leave it blank to use the destination address. Another address for the
+sending Station cannot become its own destination. When a connection is
+already saved, review it in **Other Stations**. Starting setup again keeps
+the saved connection, even if another request finishes during approval.
+Check the receiving Station and revoke any unused grant before trying again.
 
 Each request has its own six-digit number. Give the receiver’s approver the
 number shown for the access they are reviewing. A different number turns that
