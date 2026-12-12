@@ -2,6 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import * as factory from '../framework-model-factory.js';
 import {
   generateSharedOllamaText,
+  installedSharedOllamaModels,
   type SharedOllamaInput,
 } from '../shared-ollama.js';
 
@@ -296,4 +297,38 @@ test('a provider changed during SDK preparation cannot reach HTTP', async () => 
   await expect(generateSharedOllamaText(input())).rejects.toThrow(refused);
   expect(prepared).toHaveBeenCalled();
   expect(send).not.toHaveBeenCalled();
+});
+
+test('discovery lists only exact installed local model tags without loading a model', async () => {
+  const entry = { name: 'writer:local', model: 'writer:local', size: 4096 };
+  const send = transport(() =>
+    Response.json({
+      models: [
+        entry,
+        { ...entry, name: 'unrelated' },
+        {
+          ...entry,
+          name: 'offsite',
+          model: 'offsite',
+          remote_host: 'https://example.test',
+        },
+        { ...entry, name: 'provider:cloud', model: 'provider:cloud' },
+      ],
+    }),
+  );
+  expect(await installedSharedOllamaModels(input().signal)).toEqual(
+    new Set([entry.name]),
+  );
+  expect(send).toHaveBeenCalledExactlyOnceWith(
+    'http://localhost:11434/api/tags',
+    expect.objectContaining({
+      method: 'GET',
+      credentials: 'omit',
+      redirect: 'error',
+    }),
+  );
+  send.mockResolvedValueOnce(Response.redirect('https://example.test/'));
+  expect(await installedSharedOllamaModels(input().signal)).toEqual(new Set());
+  send.mockResolvedValueOnce(new Response('x'.repeat(530000)));
+  expect(await installedSharedOllamaModels(input().signal)).toEqual(new Set());
 });

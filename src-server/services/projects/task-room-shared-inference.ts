@@ -30,8 +30,11 @@ type Outcome = SharedAdvanceOutcome<SharedAgentBinding>;
 type Receiver = Parameters<typeof recoverSharedAgentApproval>[0] & {
   work: TaskRoomWorkModule;
   signal: AbortSignal;
+  localModels(signal: AbortSignal): Promise<ReadonlySet<string>>;
   resultAuthority(
     reference: SharedResultRef,
+    binding: SharedAgentBinding,
+    current: () => boolean,
   ): SharedResultReadAuthority | undefined;
   /** The inbox owner must conditionally claim its exact expected queued row.
    * A lost race gives no permission to dispatch or to publish. */
@@ -148,7 +151,11 @@ export async function runSharedTaskInference(
         validBinding: validSharedAgentBinding,
       });
     const read = async (reference: SharedResultRef) => {
-      const owner = receiver.resultAuthority(structuredClone(reference));
+      const owner = receiver.resultAuthority(
+        structuredClone(reference),
+        structuredClone(binding),
+        () => approval.current(binding, intent),
+      );
       if (!owner) return;
       return resolveSharedTaskRoomResult(reference, {
         current() {
@@ -178,6 +185,17 @@ export async function runSharedTaskInference(
     }
     if (!approval.current(binding, intent))
       return { kind: 'denied', reason: 'access' };
+    const installed = await receiver.localModels(receiver.signal);
+    if (!approval.current(binding, intent))
+      return { kind: 'denied', reason: 'access' };
+    if (!installed.has(intent.modelId)) {
+      const refused = await advance({
+        kind: 'refuse',
+        reason: 'unavailable',
+        authoritative: approval.current,
+      });
+      return refused.kind === 'refused' ? refused : unknown;
+    }
     const { inferenceDigest } = placed;
     const claim = await receiver.claim(
       structuredClone(command),
@@ -212,7 +230,10 @@ export async function runSharedTaskInference(
     const markdown = publishedText(
       await generateSharedOllamaText({
         ...turn,
-        signal: receiver.signal,
+        signal: AbortSignal.any([
+          receiver.signal,
+          AbortSignal.timeout(300_000),
+        ]),
         current,
       }),
     );

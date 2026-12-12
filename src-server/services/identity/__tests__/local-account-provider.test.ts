@@ -29,15 +29,20 @@ import { createTaskMemberAdmission } from '../../../runtime/routes/task-member-a
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { AgentService } from '../../agents/agent-service.js';
 import { EventStore } from '../../orchestration/event-store.js';
+import { ProjectTaskRoomRuntime } from '../../orchestration/project-task-room-runtime.js';
+import { sharedRoomAnswerIdentity } from '../../orchestration/shared-room-answer-identity.js';
 import { ProjectMembershipStore } from '../../projects/project-membership-store.js';
 import { ProjectSharedTaskStore } from '../../projects/project-shared-task-store.js';
 import { createTaskRoomContext } from '../../projects/task-room-context.js';
 import {
   recoverSharedAgentApproval,
   reserveSharedTaskAgent,
+  validSharedAgentBinding,
 } from '../../projects/task-room-shared-admission.js';
 import { createSharedTaskInbox } from '../../projects/task-room-shared-inbox.js';
 import { runSharedTaskInference } from '../../projects/task-room-shared-inference.js';
+import { sharedPublicationReader } from '../../projects/task-room-shared-publication.js';
+import { sharedTaskRequester } from '../../projects/task-room-shared-service.js';
 import { TaskRoomWorkModule } from '../../projects/task-room-work-module.js';
 import { DevicePairingService } from '../../ssh/device-pairing-service.js';
 import { localAccountDirectory } from '../account-directory.js';
@@ -899,8 +904,16 @@ async function sharedTaskFixture() {
   const h = await usernameHarness();
   await mkdir(join(h.stateDirectory, 'security'), { mode: 0o700 });
   const pairing = localPairing(h);
+  return participatingBrowser(h, pairing, 'markeruser');
+}
+
+async function participatingBrowser(
+  h: Awaited<ReturnType<typeof usernameHarness>>,
+  pairing: DevicePairingService,
+  username: string,
+) {
   const login = await h.service.loginVirtualSession(
-    usernameLoginRequest('markeruser'),
+    usernameLoginRequest(username),
   );
   if (login.kind !== 'authenticated') throw new Error('Missing local sign-in');
   const { principal, session } = login;
@@ -1283,6 +1296,8 @@ async function memberAgentFixture() {
       },
     });
   return {
+    h,
+    request,
     owners,
     paired,
     pairing,
@@ -1510,7 +1525,8 @@ async function receiverFixture() {
     kind: 'agent' as const,
     agentId,
     ownerOperatorId: admin.id,
-    deviceId: `agent-session:${sessionId}`,
+    deviceId: sharedRoomAnswerIdentity({ sessionId, turnId: 'turn-1' })
+      .deviceId,
     authorizationReceiptId: 'agent-receipt',
   };
   const grant = <K extends ProjectTaskRoomGrantKind>(capability: K) =>
@@ -1568,12 +1584,15 @@ async function receiverFixture() {
   const publish = vi.fn(
     async (turnId: string, text: string, current: () => boolean) => {
       if (!current()) throw Error('Lost authorization');
-      const proposalId = `room-answer:${sessionId}:${turnId}`;
+      const { proposalId, correlationId } = sharedRoomAnswerIdentity({
+        sessionId,
+        turnId,
+      });
       const result = await history.append({
         grant: grant('agent-publish'),
         intent: {
           proposalId,
-          correlationId: `room-answer:${sessionId}`,
+          correlationId,
           causationId: turnId,
           occurredAt: task.taskCreatedAt,
           body: { kind: 'human-message', text },
@@ -1631,6 +1650,7 @@ async function receiverFixture() {
     return reservation;
   };
   const receiver: Parameters<typeof runSharedTaskInference>[0] = {
+    localModels: async () => new Set([modelId]),
     owners,
     agents,
     access,
@@ -1874,4 +1894,359 @@ test('the next model sees exactly the published prefix without the private tail 
   expect(body.messages[1]).toEqual({ role: 'assistant', content: published });
   expect(JSON.stringify(body)).not.toContain(tail);
   expect(await readFile(file, 'utf8')).not.toContain(tail);
+});
+
+test('a full inbox pauses only its own thread and bridging can resume in journal order', async () => {
+  const { accept, reserve, thread, inbox, store, nudge } =
+    await receiverFixture();
+  await accept('blocked');
+  await accept('waiting');
+  expect(
+    await reserve('independent', {
+      ...thread,
+      conversationId: 'other',
+      originSessionId: 'other-session',
+    }),
+  ).toMatchObject({ kind: 'reserved' });
+  const submit = vi
+    .spyOn(store, 'submitShared')
+    .mockReturnValueOnce({ kind: 'capacity', limit: 1 });
+  try {
+    expect(inbox().bridge()).toBe(false);
+    expect(submit).toHaveBeenCalledTimes(2);
+    const blocked = submit.mock.calls[0]![0].inboxId;
+    const other = submit.mock.calls[1]![0].inboxId;
+    expect(other).not.toBe(blocked);
+    expect(store.list(blocked)).toHaveLength(0);
+    expect(nudge).toHaveBeenCalledWith(other);
+    expect(inbox().bridge()).toBe(true);
+    expect(store.list(blocked).map((row) => row.key)).toEqual([
+      submit.mock.calls[0]![0].key,
+      submit.mock.calls[3]![0].key,
+    ]);
+    expect(store.list(other)).toHaveLength(1);
+  } finally {
+    submit.mockRestore();
+  }
+});
+
+test('the requester can reopen a lost acknowledgement and withdraw only the exact waiting operation', async () => {
+  const f = await memberAgentFixture();
+  const work = new TaskRoomWorkModule(f.file);
+  const bridge = vi.fn(() => true);
+  const open = (shareId = f.shareId) =>
+    sharedTaskRequester(
+      {
+        ...f,
+        work,
+        enabled: () => true,
+        catalog: f.agents,
+        localModels: async () => new Set([f.modelId]),
+        bridge,
+        currentThread: () => true,
+        resultAuthority: () => undefined,
+      },
+      f.request,
+      f.task.taskId,
+      shareId,
+    );
+  const operationId = 'return-later';
+  const input = {
+    version: TASK_ROOM_SHARED_WORK_VERSION,
+    operationId,
+    taskCreatedAt: f.task.taskCreatedAt,
+    agentId: f.agentId,
+    modelId: f.modelId,
+    expectedActorId: f.guest.id,
+    target: { kind: 'new-thread' },
+    context: {
+      version: TASK_ROOM_SHARED_CONTEXT_VERSION,
+      brief: {
+        documentRevision: f.brief.documentRevision,
+        digest: f.brief.digest,
+      },
+      results: [],
+    },
+    prompt: 'Write one next step.',
+  } as const;
+  expect(open('old-publication')).toBeUndefined();
+  const sender = open();
+  if (!sender) throw Error('Expected current requester');
+  expect(
+    await sender.submit({ ...input, expectedActorId: f.admin.id }),
+  ).toBeUndefined();
+  expect(
+    await sender.submit({
+      ...input,
+      target: { kind: 'thread', thread: f.thread },
+    }),
+  ).toBeUndefined();
+  expect(bridge).not.toHaveBeenCalled();
+  const accepted = await sender.submit(input);
+  if (!accepted) throw Error('Expected a waiting request');
+  expect(accepted).toMatchObject({
+    kind: 'accepted',
+    replayed: false,
+    record: { state: 'waiting', requesterId: f.guest.id },
+  });
+  const reopened = open();
+  if (!reopened) throw Error('Expected current requester');
+  expect(await reopened.submit(input)).toEqual({ ...accepted, replayed: true });
+  expect(
+    await reopened.submit({ ...input, prompt: 'Different instructions' }),
+  ).toBeUndefined();
+  expect(f.readBrief).toHaveBeenCalledOnce();
+  const list = reopened.list();
+  expect(list?.records).toEqual([accepted.record]);
+  const projection = JSON.stringify(list);
+  for (const hidden of [
+    f.spec.prompt!,
+    f.paired.credential,
+    input.prompt,
+    'approvalId',
+    'grantId',
+    'computeDigest',
+  ])
+    expect(projection).not.toContain(hidden);
+  const command = {
+    version: TASK_ROOM_SHARED_WORK_VERSION,
+    expectedActorId: f.guest.id,
+    ...f.task,
+    operationId,
+    inputDigest: accepted.record.inputDigest,
+  } as const;
+  expect(await reopened.withdraw('different', command)).toBeUndefined();
+  expect(
+    await reopened.withdraw(operationId, {
+      ...command,
+      expectedActorId: f.admin.id,
+    }),
+  ).toBeUndefined();
+  expect(
+    await reopened.withdraw(operationId, {
+      ...command,
+      inputDigest: '0'.repeat(64),
+    }),
+  ).toBeUndefined();
+  expect(reopened.list()?.records[0]?.state).toBe('waiting');
+  expect(await reopened.withdraw(operationId, command)).toMatchObject({
+    replayed: false,
+    record: { state: 'withdrawn' },
+  });
+  expect(await reopened.withdraw(operationId, command)).toMatchObject({
+    replayed: true,
+    record: { state: 'withdrawn' },
+  });
+  expect(await reopened.submit(input)).toMatchObject({
+    replayed: true,
+    record: { state: 'withdrawn' },
+  });
+  f.shares.unshare(f.task.taskId, f.shareId);
+  expect(reopened.list()).toBeUndefined();
+  expect(await reopened.submit(input)).toBeUndefined();
+  expect(open()).toBeUndefined();
+});
+
+test('two approved accounts refine a published answer without adopting the other request or its Device', async () => {
+  const f = await memberAgentFixture();
+  const { events, task, project, shareId, guest, h, members, scope } = f;
+  const signup = await h.post(
+    '/sign-up/username',
+    { username: 'secondwriter', name: 'Second Writer', password },
+    { 'x-station-invitation': 'valid-invitation' },
+  );
+  expect(signup.status).toBe(200);
+  const second = await participatingBrowser(h, f.pairing, 'secondwriter');
+  const other = h.service.resolvePrincipal(second.request);
+  if (!other || other.id === guest.id)
+    throw Error('Missing independent principal');
+  expect(second.paired.device.id).not.toBe(f.paired.device.id);
+  members.accept(
+    members.invite(scope, f.admin, {
+      email: null,
+      role: 'contributor',
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    }).token,
+    other,
+    [],
+  );
+  const room = new ProjectTaskRoomRuntime({
+    taskGraph: {
+      readTaskView: (id) =>
+        id === task.taskId
+          ? {
+              id,
+              projectId: project.slug,
+              createdBy: f.admin.id,
+              title: f.brief.title,
+              description: '',
+              priority: 'normal',
+              status: 'ready',
+              createdAt: task.taskCreatedAt,
+              updatedAt: task.taskCreatedAt,
+            }
+          : null,
+    },
+    projectForId: (id) =>
+      id === project.id || id === project.slug
+        ? { id, slug: project.slug }
+        : undefined,
+    history: (authority) => events.createProjectTaskRoomHistory(authority),
+    working: events.createProjectTaskRoomWorkingState(),
+    readSharedTaskRoomTurn: events.readSharedTaskRoomTurn.bind(events),
+    requestAuthority: { resolve: async () => ({ kind: 'revoked' }) },
+  });
+  onTestFinished(async () => {
+    await room.close();
+  });
+  let invocation = 0;
+  const send = vi.fn<typeof fetch>(async () =>
+    Response.json({
+      model: f.modelId,
+      choices: [
+        {
+          index: 0,
+          finish_reason: 'stop',
+          message: {
+            role: 'assistant',
+            content: ++invocation === 1 ? 'Friday at 10.' : 'Friday at 10 am.',
+          },
+        },
+      ],
+    }),
+  );
+  vi.stubGlobal('fetch', send);
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  const sources = {
+    ...f,
+    work: new TaskRoomWorkModule(f.file),
+    enabled: () => true,
+    catalog: f.agents,
+    localModels: async () => new Set([f.modelId]),
+    currentThread: () => true,
+    resultAuthority: sharedPublicationReader(events, room),
+  };
+  const store = events.threadInboxStore();
+  const inbox = createSharedTaskInbox({
+    ...sources,
+    signal: new AbortController().signal,
+    store,
+    roomProjectId: () => project.slug,
+    publish: room.publishSharedAnswer.bind(room),
+    nudge: vi.fn(),
+  });
+  const open = (request: Request) =>
+    sharedTaskRequester(
+      { ...sources, bridge: inbox.bridge },
+      request,
+      task.taskId,
+      shareId,
+    );
+  const a = open(f.request);
+  const b = open(second.request);
+  if (!a || !b) throw Error('Expected independently admitted requesters');
+  expect(await b.capabilities()).toMatchObject({
+    kind: 'available',
+    agents: [{ agentId: f.agentId, modelIds: [f.modelId] }],
+  });
+  const input = {
+    version: TASK_ROOM_SHARED_WORK_VERSION,
+    taskCreatedAt: task.taskCreatedAt,
+    operationId: 'same-key',
+    agentId: f.agentId,
+    modelId: f.modelId,
+    expectedActorId: guest.id,
+    target: { kind: 'new-thread' },
+    context: {
+      version: TASK_ROOM_SHARED_CONTEXT_VERSION,
+      results: [],
+      brief: {
+        documentRevision: f.brief.documentRevision,
+        digest: f.brief.digest,
+      },
+    },
+    prompt: 'First private request',
+  } as const;
+  const first = await a.submit(input);
+  if (!first) throw Error('Missing first request');
+  expect(b.list()?.records).toEqual([]);
+  expect(
+    await b.withdraw(input.operationId, {
+      ...task,
+      version: input.version,
+      expectedActorId: other.id,
+      operationId: input.operationId,
+      inputDigest: first.record.inputDigest,
+    }),
+  ).toBeUndefined();
+  const drive = async () => {
+    const [head] = store.listOpen();
+    if (!head) throw Error('Expected bridged request');
+    expect(await inbox.drive(head)).toBe('advanced');
+  };
+  await drive();
+  const publish = vi.spyOn(room, 'readSharedAnswer');
+  const published = () => {
+    const ref = sources.work
+      .readSharedTurns(validSharedAgentBinding)
+      ?.at(-1)?.disposition;
+    if (ref?.kind !== 'published') throw Error('Missing published answer');
+    return ref.reference;
+  };
+  const original = published();
+  expect(b.publications()).toEqual([
+    {
+      reference: original,
+      requesterId: guest.id,
+      agentId: f.agentId,
+      modelId: f.modelId,
+    },
+  ]);
+  expect(await b.result(original)).toEqual({
+    reference: original,
+    markdown: 'Friday at 10.',
+  });
+  expect(
+    await b.result({ ...original, sequence: original.sequence + 1 }),
+  ).toBeUndefined();
+  expect(publish).toHaveBeenCalledOnce();
+  const retry = await b.submit({
+    ...input,
+    expectedActorId: other.id,
+    prompt: 'Add am or pm.',
+    target: { kind: 'thread', thread: first.record.thread },
+    context: { ...input.context, results: [original] },
+  });
+  expect(retry?.record.requesterId).toBe(other.id);
+  await drive();
+  expect(send).toHaveBeenCalledTimes(2);
+  const secondBody = String(send.mock.calls[1]![1]?.body);
+  expect(secondBody).toContain('Friday at 10.');
+  expect(secondBody).not.toContain(input.prompt);
+  const revised = published();
+  expect(revised.turnId).not.toBe(original.turnId);
+  expect(await a.result(revised)).toEqual({
+    reference: revised,
+    markdown: 'Friday at 10 am.',
+  });
+  expect(await b.result(revised)).toEqual(await a.result(revised));
+  expect(a.list()?.records.map((r) => r.requesterId)).toEqual([guest.id]);
+  expect(b.list()?.records.map((r) => r.requesterId)).toEqual([other.id]);
+  const read = room.readSharedAnswer.bind(room);
+  const held = barrier();
+  publish.mockImplementationOnce(async (...args) => {
+    const result = await read(...args);
+    held.enter();
+    await held.waiting;
+    return result;
+  });
+  const pending = b.result(original);
+  await held.entered;
+  f.pairing.revokeDevice(second.paired.device.id, 'operator-credential');
+  held.release();
+  expect(await pending).toBeUndefined();
+  expect(b.list()).toBeUndefined();
+  expect(await a.result(original)).toMatchObject({ markdown: 'Friday at 10.' });
 });

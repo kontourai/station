@@ -221,3 +221,67 @@ export async function generateSharedOllamaText(
     canSend = false;
   }
 }
+
+/** Inspect the same loopback server as dispatch. Do not load a model, follow
+ * redirects or count an Ollama cloud entry as installed local compute. */
+export async function installedSharedOllamaModels(
+  signal: AbortSignal,
+): Promise<ReadonlySet<string>> {
+  const empty = new Set<string>();
+  try {
+    const url = `${DEFAULT_OLLAMA_BASE_URL}/api/tags`;
+    const bounded = AbortSignal.any([signal, AbortSignal.timeout(5000)]);
+    const response = await fetch(url, {
+      method: 'GET',
+      credentials: 'omit',
+      redirect: 'error',
+      signal: bounded,
+    });
+    if (
+      !response.ok ||
+      response.redirected ||
+      (response.url && response.url !== url)
+    ) {
+      await response.body?.cancel();
+      return empty;
+    }
+    const read = await readBoundedRequestBodyBytes(
+      response,
+      512 * 1024,
+      bounded,
+    );
+    if (read.status !== 'ok' || bounded.aborted) return empty;
+    const result = z
+      .object({
+        models: z
+          .array(
+            z.object({
+              name: z.string(),
+              model: z.string(),
+              size: z.number().positive(),
+              remote_host: z.unknown().optional(),
+              remote_model: z.unknown().optional(),
+            }),
+          )
+          .max(1024),
+      })
+      .parse(
+        JSON.parse(
+          new TextDecoder('utf-8', { fatal: true }).decode(read.bytes),
+        ),
+      );
+    return new Set(
+      result.models
+        .filter(
+          (entry) =>
+            entry.name === entry.model &&
+            entry.remote_host === undefined &&
+            entry.remote_model === undefined &&
+            !/[:-]cloud$/i.test(entry.name),
+        )
+        .map((entry) => entry.name),
+    );
+  } catch {
+    return empty;
+  }
+}

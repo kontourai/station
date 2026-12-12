@@ -23,7 +23,12 @@ type Receiver = Omit<Parameters<typeof runSharedTaskInference>[0], 'claim'>;
 interface Ports extends Receiver {
   store: ThreadInboxStore;
   nudge(inboxId: string): void;
-  events: Pick<EventStore, 'bindSharedTaskRoomTurn' | 'readSharedTaskRoomTurn'>;
+  events: Pick<
+    EventStore,
+    | 'bindSharedTaskRoomTurn'
+    | 'readSharedTaskRoomTurn'
+    | 'settleSharedTaskRoomTurn'
+  >;
   roomProjectId(binding: SharedAgentBinding): string | undefined;
   publish(
     turn: SharedTaskRoomTurn,
@@ -57,6 +62,48 @@ function matches(turn: Turn, entry: InboxEntryRecord) {
   );
 }
 
+function turnRecord(
+  turn: Turn,
+  head: InboxEntryRecord,
+  inferenceDigest: string,
+  roomProjectId: string | undefined,
+): SharedTaskRoomTurn | undefined {
+  const identity = {
+    sessionId: turn.original.binding.thread.originSessionId,
+    turnId: head.key,
+    claimId: digest({
+      inboxId: head.inboxId,
+      key: head.key,
+      sequence: head.sequence,
+      inferenceDigest,
+    }),
+    inferenceDigest,
+  };
+  const { binding, inputDigest, intent } = turn.original;
+
+  if (
+    !roomProjectId ||
+    (roomProjectId !== binding.scope.localProjectId &&
+      roomProjectId !== binding.scope.localProjectSlug)
+  )
+    return;
+  return {
+    ...identity,
+    roomProjectId,
+    shareId: binding.shareId,
+    thread: binding.thread,
+    actorId: binding.actorId,
+    operationId: intent.operationId,
+    inputDigest,
+    agentId: intent.agentId,
+    modelId: intent.modelId,
+    definitionFingerprint: binding.definitionFingerprint,
+    computeDigest: binding.computeDigest,
+    agent: binding.agent,
+    compute: binding.compute,
+  };
+}
+
 export function createSharedTaskInbox(ports: Ports) {
   const { work, store } = ports;
   const read = () => work.readSharedTurns(validSharedAgentBinding);
@@ -65,41 +112,85 @@ export function createSharedTaskInbox(ports: Ports) {
    * journal order, including when the later submitter gets here first. */
   function bridge(): boolean {
     const wake = new Set<string>();
+    const held = new Set<string>();
     try {
       const turns = read();
       if (!turns) return false;
       for (const turn of turns) {
         const address = pointer(turn);
-        const existing = store.read(address.inboxId, address.key);
-        if (existing) {
-          if (!matches(turn, existing)) {
-            if (
-              turn.disposition?.kind === 'withdrawn' &&
-              existing.state === 'cancelled'
-            )
+        const { inboxId, key } = address;
+        if (held.has(inboxId)) continue;
+        try {
+          let entry = store.read(inboxId, key);
+          if (!entry) {
+            if (turn.disposition || turn.placed?.dispatched) continue;
+            const result = store.submitShared({ ...address, now: Date.now() });
+            if (result.kind !== 'accepted' && result.kind !== 'existing') {
+              held.add(inboxId);
               continue;
-            return false;
+            }
+            entry = result.entry;
           }
-          if (existing.state === 'queued' || existing.state === 'placing')
-            wake.add(existing.inboxId);
-          continue;
+          if (
+            turn.disposition?.kind === 'withdrawn' &&
+            entry.state === 'cancelled'
+          )
+            continue;
+          if (!matches(turn, entry)) {
+            held.add(inboxId);
+            continue;
+          }
+          if (entry.state === 'queued' || entry.state === 'placing')
+            wake.add(inboxId);
+        } catch {
+          held.add(inboxId);
         }
-        // Never recreate an effect, including after terminal entry retirement.
-        if (turn.disposition || turn.placed?.dispatched) continue;
-        const result = store.submitShared({ ...address, now: Date.now() });
-        if (
-          (result.kind !== 'accepted' && result.kind !== 'existing') ||
-          !matches(turn, result.entry)
-        )
-          return false;
-        wake.add(address.inboxId);
       }
-      return true;
+      for (const id of wake) ports.nudge(id);
+      return held.size === 0;
     } catch {
       return false;
-    } finally {
-      for (const id of wake) ports.nudge(id);
     }
+  }
+
+  // A binding blocks source transfer until the journal has a terminal
+  // disposition. Unknown dispatch deliberately keeps that barrier.
+  function settleBinding(head: InboxEntryRecord, turn: Turn) {
+    if (!turn.placed || !turn.disposition) return false;
+    const existing = ports.events.readSharedTaskRoomTurn(
+      turn.original.binding.thread.originSessionId,
+      head.key,
+    );
+    if (!existing) {
+      // A transfer may have sealed the room after we durably cleared its
+      // pending marker but before Monument received the settlement. A sealed
+      // room admits only an exact repeat of that previous settlement.
+      if (turn.disposition.kind === 'refused' && !turn.placed.dispatched)
+        return true;
+      const { scope } = turn.original.binding;
+      for (const id of [scope.localProjectId, scope.localProjectSlug]) {
+        const expected = turnRecord(
+          turn,
+          head,
+          turn.placed.inferenceDigest,
+          id,
+        );
+        if (expected && ports.events.settleSharedTaskRoomTurn(expected))
+          return true;
+      }
+      return false;
+    }
+    const expected = turnRecord(
+      turn,
+      head,
+      turn.placed.inferenceDigest,
+      existing.roomProjectId,
+    );
+    return (
+      !!expected &&
+      isDeepStrictEqual(expected, existing) &&
+      ports.events.settleSharedTaskRoomTurn(expected)
+    );
   }
 
   function finish(head: InboxEntryRecord, turn: Turn): Drive {
@@ -122,7 +213,8 @@ export function createSharedTaskInbox(ports: Ports) {
       final.kind === 'refused' &&
       turn.placed &&
       !turn.placed.dispatched &&
-      head.placement === turn.placed.inferenceDigest
+      head.placement === turn.placed.inferenceDigest &&
+      settleBinding(head, turn)
     )
       return store.settle(head, 'refused', { reasonCode: final.reason }, now)
         .kind === 'applied'
@@ -137,7 +229,8 @@ export function createSharedTaskInbox(ports: Ports) {
       if (
         head.placement !== turn.placed.inferenceDigest ||
         sessionId !== turn.original.binding.thread.originSessionId ||
-        turnId !== head.key
+        turnId !== head.key ||
+        !settleBinding(head, turn)
       )
         return 'held';
       return store.settle(head, 'placed', { sessionId, turnId }, now).kind ===
@@ -187,57 +280,33 @@ export function createSharedTaskInbox(ports: Ports) {
                 claimed.entry,
               );
             if (!held()) return;
-            const identity = {
-              sessionId: turn.original.binding.thread.originSessionId,
-              turnId: head.key,
-              claimId: digest({
-                inboxId: head.inboxId,
-                key: head.key,
-                sequence: head.sequence,
-                inferenceDigest,
-              }),
+            const roomProjectId = ports.roomProjectId(
+              structuredClone(turn.original.binding),
+            );
+            const record = turnRecord(
+              turn,
+              head,
               inferenceDigest,
-            };
-            const { binding, inputDigest, intent } = turn.original;
-            const roomProjectId = ports.roomProjectId(structuredClone(binding));
-            if (
-              !roomProjectId ||
-              (roomProjectId !== binding.scope.localProjectId &&
-                roomProjectId !== binding.scope.localProjectSlug)
-            )
-              return;
-            const record: SharedTaskRoomTurn = {
-              ...identity,
               roomProjectId,
-              shareId: binding.shareId,
-              thread: binding.thread,
-              actorId: binding.actorId,
-              operationId: intent.operationId,
-              inputDigest,
-              agentId: intent.agentId,
-              modelId: intent.modelId,
-              definitionFingerprint: binding.definitionFingerprint,
-              computeDigest: binding.computeDigest,
-              agent: binding.agent,
-              compute: binding.compute,
-            };
+            );
+            if (!record) return;
+            const { sessionId, turnId } = record;
             const result = await ports.events.bindSharedTaskRoomTurn(
               record,
               held,
             );
             const bound = () =>
               held() &&
-              ports.roomProjectId(structuredClone(binding)) === roomProjectId &&
+              ports.roomProjectId(structuredClone(turn.original.binding)) ===
+                roomProjectId &&
               isDeepStrictEqual(
-                ports.events.readSharedTaskRoomTurn(
-                  identity.sessionId,
-                  identity.turnId,
-                ),
+                ports.events.readSharedTaskRoomTurn(sessionId, turnId),
                 record,
               );
             if (result.kind !== 'bound' || !bound()) return;
             return {
-              ...identity,
+              sessionId,
+              turnId,
               current: bound,
               onDispatched() {
                 dispatchedHere = true;
@@ -300,5 +369,12 @@ export function createSharedTaskInbox(ports: Ports) {
       return 'held';
     }
   }
-  return { bridge, drive };
+  return {
+    bridge,
+    async drive(head: InboxEntryRecord) {
+      const outcome = await drive(head);
+      if (outcome === 'advanced') bridge();
+      return outcome;
+    },
+  };
 }

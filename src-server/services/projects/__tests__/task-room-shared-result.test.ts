@@ -14,6 +14,7 @@ import { expect, onTestFinished, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createTaskMemberAdmission } from '../../../runtime/routes/task-member-admission.js';
 import { EventStore } from '../../orchestration/event-store.js';
+import { sharedRoomAnswerIdentity } from '../../orchestration/shared-room-answer-identity.js';
 import { ProjectMembershipStore } from '../project-membership-store.js';
 import { ProjectSharedTaskStore } from '../project-shared-task-store.js';
 import {
@@ -42,7 +43,7 @@ const agent = {
   kind: 'agent' as const,
   agentId: 'editor',
   ownerOperatorId: owner.id,
-  deviceId: `agent-session:${sessionId}`,
+  deviceId: sharedRoomAnswerIdentity({ sessionId, turnId: 'turn-1' }).deviceId,
   authorizationReceiptId: 'agent-receipt',
 };
 const markdown = '## Résumé 🪶\n\n_Answer shortened for the room._';
@@ -160,8 +161,9 @@ async function fixture() {
     const result = await source.history.append({
       grant: grant('agent-publish', agent.agentId),
       intent: {
-        proposalId: `room-answer:${sessionId}:${turnId}`,
-        correlationId: `room-answer:${sessionId}`,
+        proposalId: sharedRoomAnswerIdentity({ sessionId, turnId }).proposalId,
+        correlationId: sharedRoomAnswerIdentity({ sessionId, turnId })
+          .correlationId,
         causationId: turnId,
         occurredAt: taskCreatedAt,
         body: { kind: 'human-message', text },
@@ -279,7 +281,7 @@ test('an Owner and Viewer read the same retained Markdown after a newer answer a
 test('a witness cannot substitute different bytes, coordinates, session, or author for a retained answer', async () => {
   const f = await fixture();
   const record = await f.access.findByProposal(
-    `room-answer:${sessionId}:turn-1`,
+    sharedRoomAnswerIdentity(f.reference).proposalId,
   );
   if (!record) throw Error('Expected published record');
   for (const changed of [

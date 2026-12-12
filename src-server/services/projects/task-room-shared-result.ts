@@ -9,6 +9,7 @@ import {
   isSharedResultRef,
   type SharedResultRef,
 } from '@kontourai/station-contracts/task-room-work';
+import { sharedRoomAnswerIdentity } from '../orchestration/shared-room-answer-identity.js';
 
 export interface SharedResultBinding {
   readonly reference: SharedResultRef;
@@ -56,16 +57,17 @@ export async function resolveSharedTaskRoomResult(
     )
       return undefined;
 
-    const proposalId = `room-answer:${expected.sessionId}:${expected.turnId}`;
+    const { proposalId, deviceId, correlationId, causationId } =
+      sharedRoomAnswerIdentity(expected);
     const record = await authority.findByProposal(proposalId);
     if (
       !record ||
       !isDeepStrictEqual(record.scope, binding.room) ||
       record.principal.kind !== 'agent' ||
       record.principal.agentId !== binding.agentId ||
-      record.principal.deviceId !== `agent-session:${expected.sessionId}` ||
-      record.correlationId !== `room-answer:${expected.sessionId}` ||
-      record.causationId !== expected.turnId ||
+      record.principal.deviceId !== deviceId ||
+      record.correlationId !== correlationId ||
+      record.causationId !== causationId ||
       record.envelope.proposal.proposalId !== proposalId ||
       record.envelope.seq !== expected.sequence ||
       // The append receipt hashes the write intent. History identifies
