@@ -2390,9 +2390,32 @@ describe('CommandPalette regrouped (navigation-22)', () => {
     expect(screen.queryByRole('option', { name: /^Ask Station/ })).toBeNull();
   });
 
-  test.each([true, false])(
-    'Ask Station honors Chat workspace (%s) and opens a new chat draft',
-    async (chatWorkspace) => {
+  test('Enter opens the exact app match ahead of weaker Settings matches', async () => {
+    appsMock = [{ id: appId, slug: 'permis', name: 'Permis' }];
+    await renderCommandPalette({ chatWorkspace: true });
+    open();
+    await typeQuery('permis');
+    const settings = await screen.findByRole('group', { name: 'Settings' });
+    expect(
+      within(settings).getByRole('option', { name: /^Permissions/ }),
+    ).toBeTruthy();
+    const best = screen.getByRole('option', { name: /^Permis\s*App/ });
+    const input = screen.getByRole('combobox');
+    expect(screen.getAllByRole('option')[0]).toBe(best);
+    expect(input.getAttribute('aria-activedescendant')).toBe(best.id);
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(navigateMock).toHaveBeenCalledExactlyOnceWith('/boards/permis');
+  });
+
+  test.each([
+    [true, 'click'],
+    [true, 'Enter'],
+    [true, 'Meta+Enter'],
+    [true, 'Ctrl+Enter'],
+    [false, 'click'],
+  ] as const)(
+    'Ask Station honors Chat workspace (%s) and opens a new chat draft with %s',
+    async (chatWorkspace, activation) => {
       const { OPEN_NEW_CHAT_EVENT } = await import('../lib/newChatIntent');
       const received: Array<{ initialPrompt?: string }> = [];
       const listener = (event: Event) => {
@@ -2433,9 +2456,15 @@ describe('CommandPalette regrouped (navigation-22)', () => {
           expect(input.getAttribute('aria-activedescendant')).toBe(ask.id);
           fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
           expect(received).toEqual([]);
-          fireEvent.keyDown(input, { key: 'Enter', metaKey: true });
-        } else {
+        }
+        if (activation === 'click') {
           fireEvent.click(ask);
+        } else {
+          fireEvent.keyDown(screen.getByRole('combobox'), {
+            key: 'Enter',
+            metaKey: activation === 'Meta+Enter',
+            ctrlKey: activation === 'Ctrl+Enter',
+          });
         }
 
         expect(received).toEqual([

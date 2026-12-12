@@ -1344,19 +1344,19 @@ export function CommandPalette() {
         ? [{ label: 'No matching commands', commands: [{ ...ask, score: 0 }] }]
         : [];
     }
-    const settings = listed.filter((command) =>
-      command.id.startsWith('settings:'),
-    );
-    const actions = listed.filter((command) => command.group === ACTIONS_GROUP);
-    const other = listed.filter(
-      (command) =>
-        !command.id.startsWith('settings:') && command.group !== ACTIONS_GROUP,
-    );
-    return [
-      { label: settings[0]?.group ?? '', commands: settings },
-      { label: ACTIONS_GROUP, commands: actions },
-      { label: '', commands: other },
-    ].filter((group) => group.commands.length > 0);
+    // The first match for each group determines its position. This keeps
+    // the highest-ranked command selected when Enter runs the first row.
+    const byLabel = new Map<string, PaletteGroup>();
+    for (const command of listed) {
+      const label =
+        command.id.startsWith('settings:') || command.group === ACTIONS_GROUP
+          ? command.group
+          : '';
+      const group = byLabel.get(label);
+      if (group) group.commands.push(command);
+      else byLabel.set(label, { label, commands: [command] });
+    }
+    return [...byLabel.values()];
   }, [
     isEmptyQuery,
     commands,
