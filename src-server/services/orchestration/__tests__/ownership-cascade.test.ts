@@ -780,6 +780,15 @@ test('only a committed Session deletion removes its tenant-scoped turn comments'
     const second = await addComment(deleted);
     const sameId = await addComment(otherTenant);
     const neighbor = await addComment(otherSession);
+    store.appendEvent({
+      eventId: 'terminal',
+      threadId: deleted.threadId,
+      sessionId: deleted.threadId,
+      provider: 'claude',
+      method: 'session.exited',
+      reason: 'stopped',
+      createdAt: '2026-01-01T00:00:01.000Z',
+    });
     store.recordCascadeStopIntent(deleted.threadId, 'child', 'terminal');
     expect(() => store.deleteThread(deleted.threadId)).toThrow(
       'pending ownership cleanup',
