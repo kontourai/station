@@ -3022,7 +3022,12 @@ that is a repository root also carries `workspaceStatus`
 (`{ branch, uncommittedChanges }`, from git itself); a Project read and a
 folder git could not read do not. All three fields are optional.
 
-`useFileSystemBrowseQuery` entries (`GET /api/fs/browse`) carry an optional
+For a folder on a specific Station, pass the current `requestScope` to
+[`useFileSystemBrowseQuery(path, config)`](../../packages/sdk/src/query-domains/fileSystemBrowse.ts).
+The cache key includes the Station and sign-in. Leaving the picker cancels an
+unused scoped read and releases its cached listing.
+
+Folder entries (`GET /api/fs/browse`) carry an optional
 `isGitRepository`, true only for a folder whose `.git` is a real directory
 holding `HEAD` or a worktree's `gitdir:` file naming an existing git directory (a symlink is never followed).
 Only the operator in person, the authority New Project's own form needs, is
@@ -7657,7 +7662,7 @@ reading too. Treat missing readiness as unknown and poll the list for updates.
 
 With **Local task connections** enabled on the sender, rows read with the
 operator credential also include `removalRevision`. The SDK root exports
-`useRemovePeerCredentialMutation()`. Pass `{ environmentId, removalRevision,
+[`useRemovePeerCredentialMutation()`](../../packages/sdk/src/query-domains/peerEnrollments.ts). Pass `{ environmentId, removalRevision,
 requestScope }` from the reviewed entry and its original Station. The
 mutation never retries or falls back to unconditional removal. Success
 refreshes the saved inventory and marks the destination's delegation

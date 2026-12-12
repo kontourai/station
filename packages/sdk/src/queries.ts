@@ -14,6 +14,7 @@ export {
   useCancelPeerEnrollmentMutation,
   useCompletePeerEnrollmentMutation,
   usePeerEnrollmentQuery,
+  useRemovePeerCredentialMutation,
   useStartPeerEnrollmentMutation,
 } from './query-domains/peerEnrollments';
 export {
@@ -54,8 +55,6 @@ export {
   createACPConnection,
   deleteACPConnection,
   EngineStillStartingError,
-  type FileSystemBrowseEntry,
-  type FileSystemBrowseResult,
   fetchACPConnectionProbeStatuses,
   fetchACPConnectionRegistry,
   fetchACPConnections,
@@ -75,7 +74,6 @@ export {
   useCheckACPConnectionMutation,
   useCreateACPConnectionMutation,
   useDeleteACPConnectionMutation,
-  useFileSystemBrowseQuery,
   useInstallACPConnectionRegistryEntryMutation,
   useReconnectACPConnectionMutation,
   useTemplatesQuery,
@@ -406,6 +404,11 @@ export {
   useResolveDiffCommentMutation,
 } from './query-domains/diffComments';
 export {
+  type FileSystemBrowseEntry,
+  type FileSystemBrowseResult,
+  useFileSystemBrowseQuery,
+} from './query-domains/fileSystemBrowse';
+export {
   type AcceptFlowExceptionInput,
   acceptFlowException,
   type EvaluateFlowGateInput,
@@ -498,7 +501,6 @@ export {
   type PeerCredentialSummary,
   peerCredentialQueries,
   usePeerCredentialsQuery,
-  useRemovePeerCredentialMutation,
 } from './query-domains/peerCredentials';
 export {
   useBoardAttentionQuery,

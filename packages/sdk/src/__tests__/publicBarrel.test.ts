@@ -37,6 +37,7 @@ const PUBLIC_QUERY_DOMAINS = [
   'devicePairingRequests',
   'diffComments',
   'featurePreviews',
+  'fileSystemBrowse',
   'fleetPlacement',
   'managedPolicy',
   'integrationStatus',
