@@ -2524,6 +2524,7 @@ describe('CommandPalette regrouped (navigation-22)', () => {
     const chord = row.querySelector('kbd');
     expect(chord?.textContent).toMatch(/^(⌘T|Ctrl\+T)$/);
     expect(chord?.className).toBe('command-palette__key');
+    await screen.findByRole('list', { name: 'Palette keys' });
     const keycaps = Array.from(document.querySelectorAll('kbd'));
     expect(keycaps.length).toBeGreaterThan(4);
     for (const keycap of keycaps) {
