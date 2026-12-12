@@ -1,0 +1,9 @@
+{
+  "revision": "8c75c268c1d874f931dbd2e53615aa9ddfa27f6d",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Reviewed the API reference delta. It only adds Ollama provider creation validation and Agent availability copy. Terminal routing and execution permissions retain the existing contract.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the API reference delta. It documents the Ollama-specific capabilities array and pre-persistence refusal. Integration authentication, tools and other API payloads retain their existing contract.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]}
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "revision": "8c75c268c1d874f931dbd2e53615aa9ddfa27f6d",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"Checked the cited capability matrix against its Codex adapter caller. The changed cell describes preview-bound tool rule coverage. Engine identity, model selection, session continuation and native approval settings keep their documented delivery paths.","inputs":["CONTEXT-MAP.md","packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"CONTEXT.md","note":"Checked the cited capability matrix against its Codex adapter caller. The changed cell describes preview-bound tool rule coverage. Engine identity, model selection, session continuation and native approval settings keep their documented delivery paths.","inputs":["CONTEXT.md","packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"README.md","note":"Checked the cited capability matrix against its Codex adapter caller. The changed cell describes preview-bound tool rule coverage. Engine identity, model selection, session continuation and native approval settings keep their documented delivery paths.","inputs":["README.md","packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the FileStorageAdapter read cursor and the runtime configuration owner. Older records continue to yield a capabilities array at the storage boundary. An internal marker distinguishes missing from an explicit empty array in Agent readiness copy.","inputs":["docs/architecture/module-map.md","src-server/domain/file-storage-adapter.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Traced preview eligibility and bound dispatch from Codex session startup through approveBoundTool and the shared staged evaluator. The conditional matrix cell and tripwire now name that path. Existing guards and header-token delivery retain their existing conditions.","inputs":["docs/conformance/tool-policy-delivery.md","packages/contracts/src/engine-capability-matrix.ts","src-server/providers/__tests__/tool-policy-delivery-tripwire.test.ts"]},
+
+    {"path":"docs/contexts/extension-ecosystem/CONTEXT.md","note":"Checked the cited capability matrix against its Codex adapter caller. The changed cell describes preview-bound tool rule coverage. Engine identity, model selection, session continuation and native approval settings keep their documented delivery paths.","inputs":["docs/contexts/extension-ecosystem/CONTEXT.md","packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"docs/design/agent-engine-unification.md","note":"Checked the cited capability matrix against its Codex adapter caller. The changed cell describes preview-bound tool rule coverage. Engine identity, model selection, session continuation and native approval settings keep their documented delivery paths.","inputs":["docs/design/agent-engine-unification.md","packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the cited capability matrix against its Codex adapter caller. The changed cell describes preview-bound tool rule coverage. Engine identity, model selection, session continuation and native approval settings keep their documented delivery paths.","inputs":["docs/design/chat-composer.md","packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"docs/design/local-model-tool-calling.md","note":"Checked the managed model selection and failure path. Existing explicit, default and sole-candidate precedence and readiness gates remain accurate. The new reasons describe ineligible provider records. The Codex preview cell changes only the declared scope of tool approval coverage.","inputs":["docs/design/local-model-tool-calling.md","src-server/runtime/plugins/runtime-provider-resolution.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the cited capability matrix against its Codex adapter caller. The changed cell describes preview-bound tool rule coverage. Engine identity, model selection, session continuation and native approval settings keep their documented delivery paths.","inputs":["docs/design/placement.md","packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Checked the cited capability matrix against its Codex adapter caller. The changed cell describes preview-bound tool rule coverage. Engine identity, model selection, session continuation and native approval settings keep their documented delivery paths.","inputs":["docs/design/session-tape-replay.md","packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked the cited capability matrix against its Codex adapter caller. The changed cell describes preview-bound tool rule coverage. Engine identity, model selection, session continuation and native approval settings keep their documented delivery paths.","inputs":["docs/glossary.md","packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the managed model selection and failure path. Existing explicit, default and sole-candidate precedence and readiness gates remain accurate. The new reasons describe ineligible provider records. The Codex preview cell changes only the declared scope of tool approval coverage.","inputs":["docs/guides/agent-configuration.md","packages/contracts/src/engine-capability-matrix.ts","src-server/runtime/plugins/runtime-provider-resolution.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the Settings change against the existing Agent and model controls. The added paragraph reports rule coverage under a separate Codex preview and changes no efficiency or session defaults.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the managed model selection and failure path. Existing explicit, default and sole-candidate precedence and readiness gates remain accurate. The new reasons describe ineligible provider records. The Codex preview cell changes only the declared scope of tool approval coverage.","inputs":["docs/guides/connections.md","packages/contracts/src/engine-capability-matrix.ts","src-server/runtime/plugins/runtime-provider-resolution.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the Settings paragraph against the preview registry and Codex adapter. It refers to the existing flag and session eligibility. Its defaults, switch behavior and retirement semantics are preserved.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the managed model selection and failure path. Existing explicit, default and sole-candidate precedence and readiness gates remain accurate. The new reasons describe ineligible provider records. The Codex preview cell changes only the declared scope of tool approval coverage.","inputs":["docs/guides/self-configuring-agent.md","packages/contracts/src/engine-capability-matrix.ts","src-server/runtime/plugins/runtime-provider-resolution.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked legacy provider creation, the explicit capabilities array requirement for Ollama, and the readiness reasons on the enriched Agent route. The normalized provider API retains its capabilities array for older records.","inputs":["docs/reference/api.md","packages/contracts/src/engine-capability-matrix.ts","src-server/domain/file-storage-adapter.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked the cited capability matrix against its Codex adapter caller. The changed cell describes preview-bound tool rule coverage. Engine identity, model selection, session continuation and native approval settings keep their documented delivery paths.","inputs":["docs/reference/cli.md","packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the managed model selection and failure path. Existing explicit, default and sole-candidate precedence and readiness gates remain accurate. The new reasons describe ineligible provider records. The Codex preview cell changes only the declared scope of tool approval coverage.","inputs":["docs/reference/config.md","src-server/runtime/plugins/runtime-provider-resolution.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the engine tool-policy declaration and its rendered summary. The conditional Codex path describes preview-bound tools while other delivery and configuration contracts retain their existing basis.","inputs":["docs/reference/contracts.md","packages/contracts/src/engine-capability-matrix.ts","src-ui/src/components/acp-connections/EngineCapabilitySummary.tsx","src-ui/src/components/acp-connections/__tests__/EngineCapabilitySummary.test.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the cited capability matrix against its Codex adapter caller. The changed cell describes preview-bound tool rule coverage. Engine identity, model selection, session continuation and native approval settings keep their documented delivery paths.","inputs":["docs/reference/sdk.md","packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the cited capability matrix against its Codex adapter caller. The changed cell describes preview-bound tool rule coverage. Engine identity, model selection, session continuation and native approval settings keep their documented delivery paths.","inputs":["docs/reference/station-docs.md","packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the cited capability matrix against its Codex adapter caller. The changed cell describes preview-bound tool rule coverage. Engine identity, model selection, session continuation and native approval settings keep their documented delivery paths.","inputs":["docs/user/getting-started.md","packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked Rules by agent against engine binding, the existing feature preview read, and the actual Codex bound tool identities. Partial describes eligible browser and Station Control calls, including device calls, with the preview enabled.","inputs":["docs/user/settings.md"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the managed model selection and failure path. Existing explicit, default and sole-candidate precedence and readiness gates remain accurate. The new reasons describe ineligible provider records. The Codex preview cell changes only the declared scope of tool approval coverage.","inputs":["examples/self-configuring-agent/README.md","packages/contracts/src/engine-capability-matrix.ts","src-server/runtime/plugins/runtime-provider-resolution.ts"]}
+  ]
+}
