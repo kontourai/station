@@ -240,21 +240,29 @@ vi.mock('../contexts/AuthorityPersistenceContext', () => ({
     status: 'verified',
   }),
 }));
-vi.mock('@kontourai/station-sdk', async (original) => ({
-  ...(await original<typeof import('@kontourai/station-sdk')>()),
-  useFeaturePreviewsQuery: () => ({ data: featurePreviews.current }),
-  useAgentsQuery: () => ({ data: selectionModelState.agents }),
-  useConfigQuery: () => ({ data: {}, dataUpdatedAt: 1, refetch: vi.fn() }),
-  useSkillExperienceInventoryQuery: (config?: { enabled?: boolean }) => {
-    experienceInventory.queried = config?.enabled;
-    return {
-      data: experienceInventory.current,
-      refetch: vi.fn(),
-    };
-  },
-  useMaterializeEngineAgentMutation: () => ({ mutateAsync: materializeMock }),
-  useConnectAndMaterializeEngineMutation: () => ({ mutateAsync: connectMock }),
-}));
+vi.mock('@kontourai/station-sdk', async (original) => {
+  const sdk = await original<typeof import('@kontourai/station-sdk')>();
+  return {
+    createPrivateMemoryClient: sdk.createPrivateMemoryClient,
+    PrivateMemoryRequestError: sdk.PrivateMemoryRequestError,
+    useApiQuery: sdk.useApiQuery,
+    useApiMutation: sdk.useApiMutation,
+    useFeaturePreviewsQuery: () => ({ data: featurePreviews.current }),
+    useAgentsQuery: () => ({ data: selectionModelState.agents }),
+    useConfigQuery: () => ({ data: {}, dataUpdatedAt: 1, refetch: vi.fn() }),
+    useSkillExperienceInventoryQuery: (config?: { enabled?: boolean }) => {
+      experienceInventory.queried = config?.enabled;
+      return {
+        data: experienceInventory.current,
+        refetch: vi.fn(),
+      };
+    },
+    useMaterializeEngineAgentMutation: () => ({ mutateAsync: materializeMock }),
+    useConnectAndMaterializeEngineMutation: () => ({
+      mutateAsync: connectMock,
+    }),
+  };
+});
 
 // The Station list is the SDK's environment and peer reads, which this file
 // stands in for wholesale: this Station and one paired peer, so the Station

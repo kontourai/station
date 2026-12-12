@@ -56,7 +56,6 @@ import type {
 import { ChildChatOutlet } from './ChildChatNavigationContext';
 import { inboxRetryable, refreshInboxActionList } from './inboxRetry';
 import { reportDraftStart } from './reportDraftStart';
-import { runSeveralModelStart } from './severalModelStart';
 import '../chat/TaskShaping.css';
 import './ChatDockDeepLinkOpening.css';
 import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
@@ -5742,6 +5741,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     setHandoffSource(null);
   };
   const startSeveralModels = (
+    runSeveralModelStart: typeof import('./severalModelStart').runSeveralModelStart,
     starts: SeveralModelStart[],
     draftText: string,
     another?: StartAnother,
