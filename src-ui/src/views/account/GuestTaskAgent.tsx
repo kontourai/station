@@ -23,14 +23,10 @@ import { Select } from '@kontourai/ui/react';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
-import { LazyBoundary } from '../../components/LazyBoundary';
-import {
-  type RenderedSourceMode,
-  RenderedSourceToggle,
-} from '../../components/RenderedSourceToggle';
+import { MessageGlyph, SparkleGlyph } from '../../components/icons/Glyph';
 import { StatusChip } from '../../components/StatusChip';
-import { SkeletonBlock } from '../../components/state';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
+import { PublishedAnswer } from './GuestAgentAnswers';
 import {
   GuestAccountRequired,
   requireGuestAccount,
@@ -189,7 +185,7 @@ function GuestAgentEntry({
             aria-pressed={!asking}
             onClick={() => setAsking(false)}
           >
-            Reply
+            <MessageGlyph /> Reply
           </button>
           <button
             type="button"
@@ -206,7 +202,7 @@ function GuestAgentEntry({
               setAsking(true);
             }}
           >
-            Ask agent
+            <SparkleGlyph /> Ask agent
           </button>
         </fieldset>
       )}
@@ -323,9 +319,16 @@ function AgentPanel({
       ref.proposalDigest,
       ref.contentDigest,
     ]);
-  const selected = answers.find(
+  const source = answers.find(
     ({ reference }) => keyOf(reference) === selection,
-  )?.reference;
+  );
+  const selected = source?.reference;
+  const originalModel =
+    source &&
+    models.find(
+      (item) =>
+        item.agentId === source.agentId && item.modelId === source.modelId,
+    );
   const answer = useQuery({
     ...localQuery,
     queryKey: ['guest-agent-answer', id, selection],
@@ -336,7 +339,12 @@ function AgentPanel({
       ),
   });
   const refining =
-    refine && refine === selection && selected && answer.isSuccess
+    refine &&
+    refine === selection &&
+    selected &&
+    answer.isSuccess &&
+    originalModel &&
+    originalModel.key === selectedModel?.key
       ? selected
       : undefined;
   const status = useQuery({
@@ -453,7 +461,7 @@ function AgentPanel({
           ) : (
             <Select
               aria-label="Agent and model"
-              disabled={locked}
+              disabled={locked || !!refine}
               value={selectedModel?.key ?? ''}
               onChange={(event) => setModel(event.target.value)}
             >
@@ -469,7 +477,7 @@ function AgentPanel({
           )}
         </div>
         <details>
-          <summary>Task brief · Answers shared with this Project</summary>
+          <summary>Task brief · Answers visible to contributors</summary>
           <strong>{brief.title}</strong>
           {brief.description && <p>{brief.description}</p>}
           <pre>{brief.text}</pre>
@@ -481,7 +489,7 @@ function AgentPanel({
         )}
         {!!answers.length && (
           <fieldset className="guest-agent__row" aria-label="Published answers">
-            {answers.map(({ reference }, index) => {
+            {answers.map(({ reference, requesterId }, index) => {
               const key = keyOf(reference);
               return (
                 <Button
@@ -489,11 +497,14 @@ function AgentPanel({
                   aria-pressed={selection === key}
                   variant={selection === key ? 'secondary' : 'ghost'}
                   onClick={() => {
-                    setSelection(key);
-                    setRefine(undefined);
+                    if (key !== selection) {
+                      setSelection(key);
+                      setRefine(undefined);
+                    }
                   }}
                 >
-                  View answer {index + 1}
+                  Answer {index + 1} ·{' '}
+                  {requesterId === principalId ? 'You' : 'Teammate'}
                 </Button>
               );
             })}
@@ -503,17 +514,24 @@ function AgentPanel({
           (answer.isSuccess ? (
             <>
               <PublishedAnswer key={selection} text={answer.data} />
-              <Button
-                variant="ghost"
-                tone="link"
-                disabled={locked}
-                onClick={() => {
-                  setRefine(refining ? undefined : selection);
-                  field.current?.focus();
-                }}
-              >
-                {refining ? 'Remove answer from request' : 'Refine this answer'}
-              </Button>
+              {originalModel ? (
+                <Button
+                  variant="ghost"
+                  tone="link"
+                  disabled={locked}
+                  onClick={() => {
+                    if (!refining) setModel(originalModel.key);
+                    setRefine(refining ? undefined : selection);
+                    field.current?.focus();
+                  }}
+                >
+                  {refining
+                    ? 'Remove answer from request'
+                    : 'Refine this answer'}
+                </Button>
+              ) : (
+                <p role="status">The original agent or model is unavailable.</p>
+              )}
             </>
           ) : answer.isError ? (
             <Button onClick={() => void answer.refetch()}>Retry answer</Button>
@@ -594,44 +612,6 @@ function AgentPanel({
         {notice && <p role="status">{notice}</p>}
       </section>
       <DiscardModal />
-    </>
-  );
-}
-
-const loadAnswer = () =>
-  import('../../workspace-panes/InertRenderedMarkdown').then(
-    ({ InertRenderedMarkdown }) => ({ default: InertRenderedMarkdown }),
-  );
-
-function PublishedAnswer({ text }: { text: string }) {
-  const [mode, setMode] = useState<RenderedSourceMode>('rendered');
-  return (
-    <>
-      <RenderedSourceToggle
-        className="guest-agent__mode"
-        mode={mode}
-        onChange={setMode}
-        labels={{
-          group: 'Answer format',
-          rendered: 'Readable',
-          source: 'Plain text',
-        }}
-      />
-      <section
-        className="guest-agent__answer"
-        aria-label="Published answer"
-        aria-live="polite"
-      >
-        {mode === 'source' ? (
-          <pre>{text}</pre>
-        ) : (
-          <LazyBoundary
-            load={loadAnswer}
-            componentProps={{ content: text }}
-            pending={<SkeletonBlock label="Rendering answer" />}
-          />
-        )}
-      </section>
     </>
   );
 }

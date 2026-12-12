@@ -49,7 +49,7 @@ instructions. Keep secrets out of them.
    substituting the connection ID and installed model tag.
 3. Have a Contributor open the published Task on a participating browser
    and choose **Ask agent**. Another authorized Contributor can choose
-   **View answer** and **Refine this answer**. **Reply** stays a human message.
+   the numbered answer and **Refine this answer**. **Reply** stays a human message.
 
 ```json
 {

@@ -2,6 +2,12 @@
   justify-self: start;
   max-inline-size: 100%;
 }
+.guest-agent__mode .segmented__option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--k-space-2);
+}
 .guest-agent__mode .segmented__option,
 .guest-agent__row > .button,
 .guest-agent :is(.button, select, summary) {

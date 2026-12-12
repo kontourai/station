@@ -89,8 +89,7 @@ const reference = {
 const agentId = 'editor';
 const modelId = 'local-model';
 const ok = (data: unknown) => Response.json({ success: true, data });
-const button = (name: string) =>
-  screen.findByRole('button', { name });
+const button = (name: string) => screen.findByRole('button', { name });
 const field = () =>
   screen.getByRole('textbox', { name: 'Ask about this Task' });
 
@@ -100,6 +99,7 @@ function mount({
   writable = true,
   origin = apiBase,
   holdAnswer,
+  availableModels = [modelId],
   loseAck = false,
 }: {
   role?: string;
@@ -107,6 +107,7 @@ function mount({
   writable?: boolean;
   origin?: string;
   holdAnswer?: Promise<void>;
+  availableModels?: string[];
   loseAck?: boolean;
 } = {}) {
   vi.stubGlobal('crypto', webcrypto);
@@ -172,7 +173,7 @@ function mount({
               {
                 agentId,
                 definitionFingerprint: `sha256:${'a'.repeat(64)}`,
-                modelIds: [modelId],
+                modelIds: availableModels,
               },
             ],
             context: brief,
@@ -291,7 +292,7 @@ test('inspects a teammate’s text without loading assets, refines the reviewed 
   });
   fireEvent.change(reply, { target: { value: 'Private draft' } });
   fireEvent.click(await button('Ask agent'));
-  fireEvent.click(await button('View answer 1'));
+  fireEvent.click(await button('Answer 1 · Teammate'));
   const answer = await screen.findByRole('region', {
     name: 'Published answer',
   });
@@ -330,6 +331,32 @@ test('inspects a teammate’s text without loading assets, refines the reviewed 
   ).toHaveProperty('value', 'Private draft');
   expect(result.auth).toEqual([]);
   expect(result.violations).toEqual([]);
+});
+
+test('a refinement follows the original model even when another model is first', async () => {
+  const result = mount({ availableModels: ['another', modelId] });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('Answer 1 · Teammate'));
+  fireEvent.click(await button('Refine this answer'));
+  const choice = screen.getByRole('combobox', { name: 'Agent and model' });
+  expect(choice).toHaveProperty('disabled', true);
+  fireEvent.change(field(), { target: { value: 'Shorter' } });
+  fireEvent.click(await button('Send to agent'));
+  await button('Withdraw request');
+  expect(result.commands).toMatchObject([
+    { agentId, modelId, target: { kind: 'thread', thread } },
+  ]);
+});
+
+test('a removed model leaves its published answer readable without a misleading refinement', async () => {
+  const result = mount({ availableModels: ['another'] });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('Answer 1 · Teammate'));
+  await screen.findByText('The original agent or model is unavailable.');
+  expect(
+    screen.queryByRole('button', { name: 'Refine this answer' }),
+  ).toBeNull();
+  expect(result.commands).toEqual([]);
 });
 
 test('checks an unknown request before reusing exactly the same intent', async () => {
@@ -378,7 +405,7 @@ test('a delayed answer and draft disappear when the guest account changes', asyn
   const result = mount({ role: 'owner', holdAnswer: hold });
   fireEvent.click(await button('Ask agent'));
   fireEvent.change(field(), { target: { value: 'Old draft' } });
-  fireEvent.click(await button('View answer 1'));
+  fireEvent.click(await button('Answer 1 · Teammate'));
   await waitFor(() =>
     expect(result.calls.some((path) => path.endsWith('/published'))).toBe(true),
   );
@@ -411,7 +438,7 @@ test('losing execute access removes the live answer and waiting request but reta
   });
   fireEvent.change(reply, { target: { value: 'Still discussing' } });
   fireEvent.click(await button('Ask agent'));
-  fireEvent.click(await button('View answer 1'));
+  fireEvent.click(await button('Answer 1 · Teammate'));
   await screen.findByText('Approved', { selector: 'strong' });
   fireEvent.change(field(), { target: { value: 'Explain the rollout' } });
   fireEvent.click(await button('Send to agent'));
