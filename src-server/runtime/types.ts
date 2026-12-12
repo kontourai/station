@@ -712,14 +712,9 @@ export interface RuntimeContext {
   memoryBrief?: (
     request: Request,
     session?: import('../knowledge-store/memory-brief-provider.js').MemoryBriefSession,
-  ) => Promise<{
-    text: string | null;
-    entries: number;
-    /** The turn reached the agent with the brief in its input. */
-    delivered: () => void;
-    /** The turn ended without reaching the agent; the conversation may be briefed again. */
-    abandoned: () => void;
-  } | null>;
+  ) => Promise<
+    import('../knowledge-store/memory-brief-provider.js').MemoryBrief | null
+  >;
   feedbackService: FeedbackService;
   usageAggregator?: import('../analytics/usage-aggregator.js').UsageAggregator;
   storageAdapter: IStorageAdapter;

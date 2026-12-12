@@ -12412,7 +12412,16 @@ export class OrchestrationService {
                                       conversationId: turnInput.threadId,
                                       ...(workspace ? { workspace } : {}),
                                     });
+                                  if (
+                                    privateBrief &&
+                                    !(await privateBrief.recheck())
+                                  ) {
+                                    privateBrief.abandoned();
+                                    privateBrief = null;
+                                  }
                                 } catch {
+                                  privateBrief?.abandoned();
+                                  privateBrief = null;
                                   // Memory availability does not decide whether the turn may run.
                                 }
                               }

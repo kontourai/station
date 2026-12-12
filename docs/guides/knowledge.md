@@ -332,7 +332,10 @@ learned about you and your work:
   The external session must have a recorded owner that matches your signed-in
   identity. Station labels the brief as background. It leaves out unreviewed,
   rejected, superseded, inferred and hidden claims. The entry budget is 6 KB.
-  Disabling the preview stops future delivery.
+  Before sending the first turn, Station checks your access again and
+  compares the brief with the current reviewed entries. If access changed,
+  the preview is off or the entries changed, your message goes ahead
+  without the reserved brief. Earlier turns remain in the engine’s history.
 
 Only you, signed in at this Station, can approve a memory. If an agent or another
 device tries, Station saves it as a note and the memory keeps waiting for you. A
