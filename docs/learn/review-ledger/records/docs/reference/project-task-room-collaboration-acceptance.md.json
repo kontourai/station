@@ -48,7 +48,11 @@
 
     "tests/helpers/guest-browser.ts",
 
-    "src-ui/src/views/account/GuestSharedTaskView.tsx"
+    "src-ui/src/views/account/GuestSharedTaskView.tsx",
+
+    "tests/helpers/guest-agent-handoff.ts",
+
+    "src-ui/src/views/account/GuestTaskAgent.tsx"
   ],
 
   "checks": [

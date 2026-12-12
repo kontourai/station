@@ -696,7 +696,9 @@
 
     "src-server/routes/projects/__tests__/project-shared-tasks.routes.test.ts",
 
-    "src-server/services/infra/station-storage.ts"
+    "src-server/services/infra/station-storage.ts",
+
+    "src-server/routes/orchestration/task-room-shared-http.ts"
   ],
 
   "checks": [

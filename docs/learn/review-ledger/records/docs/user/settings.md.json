@@ -184,7 +184,11 @@
 
     "src-ui/src/contexts/station-history.ts",
 
-    "src-ui/src/components/header/NavigationHistoryControls.tsx"
+    "src-ui/src/components/header/NavigationHistoryControls.tsx",
+
+    "config/feature-previews/shared-task-agents.json",
+
+    "src-server/services/projects/task-room-shared-host.ts"
   ],
 
   "checks": [
