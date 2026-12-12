@@ -1638,8 +1638,9 @@ timestamp among those records, normally when its first prompt was queued.
 Station imports a Claude background task notice as a transcript marker
 followed by a promptless turn with `metadata.trigger: "provider"`. Claude's
 tool calls, reply and usage after the notice belong to that turn. Consecutive
-notices reuse the same provider turn while it is waiting for content. A person
-prompt displaces an empty provider turn without adding a reply row. Replay
+notices reuse the same provider turn while it is waiting for content. A marker
+immediately before a provider start appears with that start when history is
+paged, even if the marker carries the previous turn ID. A person prompt displaces an empty provider turn without adding a reply row. Replay
 also ignores a late terminal for an older empty provider turn when the history
 window includes the start and its displacement. Older
 Station imports that stored a notice as prompt text show the corresponding

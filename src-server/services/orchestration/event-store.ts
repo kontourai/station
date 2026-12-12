@@ -1207,6 +1207,12 @@ const KNOWN_TURN_DISPATCH_ORIGINS_SQL = TURN_DISPATCH_ORIGINS.map(
   (origin) => `'${origin}'`,
 ).join(', ');
 const OWN_TURN_START_SQL = `method = 'turn.started' AND (CASE WHEN json_valid(payload) THEN json_extract(payload, '$.inputKind') END) IS NOT 'steer'`;
+const CLAUDE_NOTICE_START_PAIR_SQL = `
+  start.provider = 'claude' AND start.method = 'turn.started'
+  AND start.turn_id IS NOT NULL AND marker.method = 'extension.notification'
+  AND (CASE WHEN json_valid(start.payload) THEN json_extract(start.payload, '$.metadata.trigger') END) = 'provider'
+  AND (CASE WHEN json_valid(start.payload) THEN json_extract(start.payload, '$.inputKind') END) IS NOT 'steer'
+  AND (CASE WHEN json_valid(marker.payload) THEN json_extract(marker.payload, '$.namespace') END) = '${CLAUDE_TRANSCRIPT_NAMESPACE}'`;
 
 /**
  * A turn start with a typed prompt: non-blank inline text, or a prompt
@@ -14263,15 +14269,11 @@ export class EventStore {
            FROM orchestration_events start
            JOIN orchestration_events marker ON marker.thread_id = start.thread_id
              AND marker.sequence = start.sequence - 1
-           WHERE start.global_sequence = ? AND start.provider = 'claude'
-             AND marker.method = 'extension.notification'
-             AND json_valid(start.payload) AND json_valid(marker.payload)
-             AND json_extract(start.payload, '$.metadata.trigger') = 'provider'
-             AND json_extract(marker.payload, '$.namespace') = ?`,
+           WHERE start.global_sequence = ?
+             AND start.thread_id GLOB 'external:claude:*'
+             AND ${CLAUDE_NOTICE_START_PAIR_SQL}`,
           )
-          .get(rangeStart, CLAUDE_TRANSCRIPT_NAMESPACE) as
-          | { global_sequence: number }
-          | undefined;
+          .get(rangeStart) as { global_sequence: number } | undefined;
         rangeStart = marker?.global_sequence ?? rangeStart;
       }
       const olderTurnsRemain =
@@ -14466,59 +14468,48 @@ export class EventStore {
                 ) as Array<{ turn_id: string }>
             ).map((row) => row.turn_id)
           : selected.map((start) => start.turn_id);
+      const turnIds = selectedTurnIds.map(() => '?').join(', ');
+      const replayClaudeNotices = threadId.startsWith('external:claude:');
+      // An adjacent imported notice belongs to the provider start for page
+      // selection, even when the event still carries the previous turn id.
       const rows =
         !oldest || selectedTurnIds.length === 0
           ? []
           : (this.db
               .prepare(
-                `SELECT id, provider, thread_id, turn_id, method, payload, created_at, observed_at, sequence, global_sequence
-                 FROM orchestration_events
-                 WHERE thread_id = ? AND turn_id IN (${selectedTurnIds.map(() => '?').join(', ')})
-                   AND sequence ${cursor?.eventSequence !== undefined ? '>' : '>='} ?
+                `SELECT marker.id, marker.provider, marker.thread_id, marker.turn_id, marker.method,
+                        marker.payload, marker.created_at, marker.observed_at, marker.sequence, marker.global_sequence
+                 FROM orchestration_events marker
+                 WHERE marker.thread_id = ? AND marker.turn_id IN (${turnIds})
+                   AND marker.sequence > ?
+                   ${
+                     replayClaudeNotices
+                       ? `AND (marker.method != 'extension.notification' OR NOT EXISTS (
+                     SELECT 1 FROM orchestration_events start
+                     WHERE start.thread_id = marker.thread_id AND start.sequence = marker.sequence + 1
+                       AND ${CLAUDE_NOTICE_START_PAIR_SQL}
+                   ))
+                 UNION ALL
+                 SELECT marker.id, marker.provider, marker.thread_id, marker.turn_id, marker.method,
+                        marker.payload, marker.created_at, marker.observed_at, marker.sequence, marker.global_sequence
+                 FROM orchestration_events start
+                 JOIN orchestration_events marker ON marker.thread_id = start.thread_id
+                   AND marker.sequence = start.sequence - 1
+                 WHERE start.thread_id = ? AND start.turn_id IN (${turnIds})
+                   AND marker.sequence > ? AND ${CLAUDE_NOTICE_START_PAIR_SQL}`
+                       : ''
+                   }
                  ORDER BY sequence ASC LIMIT ?`,
               )
               .all(
                 threadId,
                 ...selectedTurnIds,
-                cursor?.eventSequence !== undefined ? cursor.eventSequence : 0,
+                cursor?.eventSequence ?? 0,
+                ...(replayClaudeNotices
+                  ? [threadId, ...selectedTurnIds, cursor?.eventSequence ?? 0]
+                  : []),
                 SESSION_EVENT_WINDOW_MAX_EVENTS + 1,
               ) as any[]);
-      if (
-        oldest &&
-        selectedTurnIds.length > 0 &&
-        threadId.startsWith('external:claude:')
-      ) {
-        // The attached reader uses the turn-id window. The notice that
-        // precedes its first provider start can be turnless.
-        const markers = this.db
-          .prepare(
-            `SELECT marker.id, marker.provider, marker.thread_id, marker.turn_id,
-                  marker.method, marker.payload, marker.created_at, marker.observed_at,
-                  marker.sequence, marker.global_sequence
-           FROM orchestration_events start
-           JOIN orchestration_events marker ON marker.thread_id = start.thread_id
-             AND marker.sequence = start.sequence - 1
-           WHERE start.thread_id = ? AND start.method = 'turn.started'
-             AND start.turn_id IN (${selectedTurnIds.map(() => '?').join(', ')})
-             AND marker.sequence > ? AND marker.turn_id IS NULL
-             AND start.provider = 'claude' AND marker.method = 'extension.notification'
-             AND json_valid(start.payload) AND json_valid(marker.payload)
-             AND json_extract(start.payload, '$.metadata.trigger') = 'provider'
-             AND json_extract(marker.payload, '$.namespace') = ?
-           ORDER BY marker.sequence LIMIT ?`,
-          )
-          .all(
-            threadId,
-            ...selectedTurnIds,
-            cursor?.eventSequence ?? 0,
-            CLAUDE_TRANSCRIPT_NAMESPACE,
-            SESSION_EVENT_WINDOW_MAX_EVENTS + 1,
-          );
-        if (markers.length > 0) {
-          rows.push(...markers);
-          rows.sort((left, right) => left.sequence - right.sequence);
-        }
-      }
       const rawHasMore = rows.length > SESSION_EVENT_WINDOW_MAX_EVENTS;
       const boundedRows = rows.slice(0, SESSION_EVENT_WINDOW_MAX_EVENTS);
       const latestContext = new Map<string, string>();
