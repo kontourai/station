@@ -1,0 +1,19 @@
+{
+  "revision": "0166f977645f2cbe8511c4119c9c281b3ba989a6",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Traced the duration flags, continuous serving-worker probe, writer and HTTP verification through the busy scenario. The focused tests cover a short isolated real-server fixture, pooled timing, incomplete batches and the one-hour threshold. The guide distinguishes this controlled workload from live sessions. Short tests alone give no hourly rate.","inputs":["docs/guides/testing.md","scripts/__tests__/server-scenario.test.ts","scripts/bench/server-scenario-seed.mjs","scripts/bench/server-scenario.mjs","scripts/bench/server-scenario-sustained.mjs"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the reference to the testing guide. Sustained measurement is opt-in for the existing manual server scenario. Verification routes, CI and release policy remain unchanged.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed the reference to the testing guide. Sustained measurement is opt-in for the existing manual server scenario. Verification routes, CI and release policy remain unchanged.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed the reference to the testing guide. Sustained measurement is opt-in for the existing manual server scenario. Verification routes, CI and release policy remain unchanged.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed the reference to the testing guide. Sustained measurement is opt-in for the existing manual server scenario. Verification routes, CI and release policy remain unchanged.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the reference to the testing guide. Sustained measurement is opt-in for the existing manual server scenario. Verification routes, CI and release policy remain unchanged.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed the reference to the testing guide. Sustained measurement is opt-in for the existing manual server scenario. Verification routes, CI and release policy remain unchanged.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}
