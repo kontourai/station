@@ -8293,8 +8293,12 @@ but a deployment account). Anything out of reach is `404` `session_not_found`.
   `turn-settled|idle`, `timeoutMs` is 1–50,000 (default 30,000), and
   `afterEventCursor` is allowed only with `turn-settled`. Its answer is
   `{sessionId, settled, timedOut, alreadyIdle?, state, openTurnId?,
-  settledTurn?, interruptedTurn?, eventCursor, superseded?,
-  currentSessionId?}`. `interruptedTurn` (`{turnId, sequence}`) names a turn a
+  settledTurn?, interruptedTurn?, waitingOnPerson?, eventCursor, superseded?,
+  currentSessionId?}`. `waitingOnPerson` (`{count, requests: [{requestId,
+  type?, title?}]}`, newest three, titles bounded) is present only while
+  `state` is `running` and the Session has unresolved approval or input
+  requests ([#6292](https://github.com/kontourai/station/issues/6292)): the
+  turn will not move until someone answers them. `interruptedTurn` (`{turnId, sequence}`) names a turn a
   restart-recovery abort closed, when that is the newest way a turn ended after
   the cursor. With no cursor (`idle`), it counts only while nothing is running.
   It ends a `turn-settled` wait with `settled: true` and no `settledTurn`,

@@ -638,6 +638,10 @@ Session by its `sessionId`, without creating a task.
 - `wait_session` watches exactly the Session it is given. When a newer Session
   now serves that Session's conversation the answer carries `superseded: true`
   and `currentSessionId`, so the caller can wait on the current one.
+- A running Session blocked on an unanswered approval or question carries
+  `waitingOnPerson` in each wait answer, with the requests' type and title.
+  Waiting again does not help; the calling agent should tell the person what
+  is waiting for them.
 - A delivered message is another agent's, and says so. The receiving engine is
   not given the bare text: Station puts a fixed one-line header in front of it
   ("a message from another agent Session", the sender's title, Agent and id,
