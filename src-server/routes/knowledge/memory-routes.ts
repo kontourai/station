@@ -246,7 +246,13 @@ export function createMemoryRoutes(deps: MemoryRouteDeps) {
       );
     } catch (error) {
       if (error instanceof ChatMemoryCaptureDenied)
-        return c.json({ success: false, error: error.message }, 403);
+        return c.json(
+          {
+            success: false,
+            error: 'This chat does not allow new private memories.',
+          },
+          403,
+        );
       if (error instanceof MemoryDraftConflictError)
         return c.json(
           {

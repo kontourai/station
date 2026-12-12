@@ -107,8 +107,4 @@ export class ChatMemoryPolicy {
   }
 }
 
-export class ChatMemoryCaptureDenied extends Error {
-  constructor() {
-    super('This chat does not allow new private memories.');
-  }
-}
+export class ChatMemoryCaptureDenied extends Error {}
