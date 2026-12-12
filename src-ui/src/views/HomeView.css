@@ -186,7 +186,7 @@
   gap: 3px;
 }
 .home-view__task-copy small {
-  color: var(--text-secondary);
+  color: color-mix(in srgb, var(--k-text) 50%, var(--k-text-muted));
   font-size: var(--st-body);
 }
 .home-view__task-copy strong {
@@ -209,8 +209,8 @@
 }
 .home-view__row-action {
   flex: none;
-  gap: var(--space-2);
-  padding-inline: var(--space-3);
+  gap: var(--k-space-1);
+  padding-inline: calc(var(--k-space-3) / 2);
   font-size: var(--st-body);
   font-weight: 500;
   min-width: 44px;
@@ -218,10 +218,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--border-primary);
+  border: 1px solid var(--k-line);
   border-radius: var(--radius-md);
   background: transparent;
-  color: var(--text-secondary);
+  color: color-mix(in srgb, var(--k-text) 50%, var(--k-text-muted));
   cursor: pointer;
 }
 .home-view__row-action:hover {
@@ -273,10 +273,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-4);
-  padding: var(--space-4) var(--space-2);
-  padding-inline-start: calc(var(--space-2) + var(--k-space-3));
-  border-bottom: 1px solid var(--border-primary);
+  gap: var(--k-space-2);
+  padding: var(--k-space-2) var(--k-space-1);
+  padding-inline-start: calc(var(--k-space-1) + var(--k-space-3));
+  border-bottom: 1px solid var(--k-line);
 }
 /* A recency bucket inside the Earlier tail — one level quieter than the
    lane label above it. */
