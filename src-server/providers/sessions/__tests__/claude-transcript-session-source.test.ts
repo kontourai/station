@@ -1528,7 +1528,7 @@ describe('ClaudeTranscriptSessionSource', () => {
             ...metadata,
             type: 'user',
             uuid: 'user-1',
-            promptSource: 'typed',
+            origin: { source: 'unrecognized' },
             message: { role: 'user', content: prompt },
           },
           {
@@ -1639,6 +1639,93 @@ describe('ClaudeTranscriptSessionSource', () => {
     expect(projectRuntimeEventsToMessages(events.slice(0, 3))).toMatchObject([
       { role: 'system', parts: [{ text: 'Background task update' }] },
       { role: 'system', parts: [{ text: 'Background task update' }] },
+    ]);
+  });
+
+  test('closes a displaced provider turn once across a cursor split and late durations', async () => {
+    const root = fixtureDir();
+    const directory = join(root, 'projects', 'encoded-project');
+    mkdirSync(directory, { recursive: true });
+    const transcript = join(directory, 'session-a.jsonl');
+    const base = {
+      sessionId: 'session-a',
+      cwd: '/workspace/project',
+      timestamp: '2026-07-22T00:00:00.000Z',
+    };
+    const notice = {
+      ...base,
+      type: 'user',
+      origin: { kind: 'task-notification' },
+      message: { role: 'user', content: 'Background task update' },
+    };
+    const duration = (parentUuid: string) => ({
+      ...base,
+      type: 'system',
+      subtype: 'turn_duration',
+      uuid: `done-${parentUuid}`,
+      parentUuid,
+    });
+    writeFileSync(
+      transcript,
+      [
+        { ...notice, uuid: 'notice-1' },
+        { ...notice, uuid: 'notice-2', parentUuid: 'notice-1' },
+        {
+          ...base,
+          type: 'user',
+          uuid: 'typed',
+          parentUuid: 'notice-2',
+          message: { role: 'user', content: 'My question' },
+        },
+        duration('notice-1'),
+        duration('notice-2'),
+        {
+          ...base,
+          type: 'assistant',
+          uuid: 'reply',
+          parentUuid: 'typed',
+          message: { content: [{ type: 'text', text: 'My answer' }] },
+        },
+        duration('reply'),
+      ]
+        .map(record)
+        .join(''),
+    );
+    const source = new ClaudeTranscriptSessionSource({
+      configDir: root,
+      maxEvents: 4,
+    });
+    const [session] = (await source.discover()).sessions;
+    const first = await source.read(session);
+    expect(first.hasMore).toBe(true);
+    expect(first.events.at(-1)).toMatchObject({
+      method: 'turn.completed',
+      turnId: 'notice-1',
+      metadata: { claudeProviderDisplaced: true },
+    });
+    const second = await source.read(
+      session,
+      JSON.parse(JSON.stringify(first.cursor)),
+    );
+    const events = [...first.events, ...second.events];
+    expect(
+      events
+        .filter(({ method }) => method === 'turn.completed')
+        .map(({ turnId }) => turnId),
+    ).toEqual(['notice-1', 'typed']);
+    const fresh = new ClaudeTranscriptSessionSource({ configDir: root });
+    expect(events).toEqual((await fresh.read(session)).events);
+    expect(
+      projectRuntimeEventsToMessages(events, { markEndedTurns: true }),
+    ).toMatchObject([
+      { role: 'system', parts: [{ text: 'Background task update' }] },
+      { role: 'system', parts: [{ text: 'Background task update' }] },
+      { role: 'user', parts: [{ text: 'My question' }] },
+      {
+        role: 'assistant',
+        parts: [{ text: 'My answer' }],
+        metadata: { turnId: 'typed', turnEnded: 'completed' },
+      },
     ]);
   });
 

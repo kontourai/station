@@ -121,7 +121,10 @@ import type {
   UsageTerminalFact,
 } from '@kontourai/station-contracts/usage-export';
 import { isAuthoredInputContent } from '@kontourai/station-shared/authored-input';
-import { claudeTaskNotification } from '@kontourai/station-shared/extension-transcript-markers';
+import {
+  CLAUDE_TRANSCRIPT_NAMESPACE,
+  claudeTaskNotification,
+} from '@kontourai/station-shared/extension-transcript-markers';
 import { htmlReplyReference } from '@kontourai/station-shared/html-reply-document';
 import { isSuccessfulMcpResult } from '@kontourai/station-shared/mcp-app-result';
 import {
@@ -8377,8 +8380,13 @@ export class EventStore {
       )
         return false;
       const origin = event.metadata?.origin;
-      if (origin && typeof origin === 'object' && 'kind' in origin)
-        return origin.kind === 'task-notification';
+      if (origin !== undefined)
+        return (
+          origin !== null &&
+          typeof origin === 'object' &&
+          'kind' in origin &&
+          origin.kind === 'task-notification'
+        );
       // These imports did not store the source writer version. Compare the
       // host's insertion time with the first #6120 implementation commit.
       return Boolean(
@@ -8407,12 +8415,16 @@ export class EventStore {
     );
     for (const { payload: event, threadId } of candidates) {
       if (event.method !== 'turn.started') continue;
-      const prompt = isRuntimeEventContentRef(event.prompt)
-        ? noticeHeaders.get(threadId)?.get(event.prompt.ref)
-        : event.prompt;
       const origin = event.metadata?.origin;
-      const hasOrigin =
-        origin && typeof origin === 'object' && 'kind' in origin;
+      const hasOrigin = origin !== undefined;
+      const prompt = isRuntimeEventContentRef(event.prompt)
+        ? hasOrigin &&
+          event.prompt.kind === 'string' &&
+          event.metadata?.sourceTextTruncated === true &&
+          event.metadata?.source === CLAUDE_TRANSCRIPT_NAMESPACE
+          ? event.prompt.preview
+          : noticeHeaders.get(threadId)?.get(event.prompt.ref)
+        : event.prompt;
       if (!hasOrigin && !hasLegacyClaudeNoticeShape(prompt)) continue;
       const notice = claudeTaskNotification(
         prompt,

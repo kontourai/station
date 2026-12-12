@@ -1,9 +1,13 @@
 import { join } from 'node:path';
 import { isRuntimeEventContentRef } from '@kontourai/station-contracts/runtime-event-content';
-import type { TurnStartedEvent } from '@kontourai/station-contracts/runtime-events';
+import type {
+  CanonicalRuntimeEvent,
+  TurnStartedEvent,
+} from '@kontourai/station-contracts/runtime-events';
 import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
 import { expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { boundedPrompt } from '../../../providers/tool-output-projection.js';
 import { EventStore } from '../event-store.js';
 
 const makeTempDir = trackTempDirs();
@@ -32,6 +36,15 @@ const monitorNotice = [
 const monitorNoticeWithFooter = monitorNotice.replace(
   '</task-notification>',
   "If this event is something the user would act on now, send a PushNotification. Routine or benign output doesn't need one.\n</task-notification>",
+);
+
+// Use the legacy importer's JSON-escaped 32 KiB boundary.
+const truncatedNotice = boundedPrompt(
+  notice.replace(
+    '</task-notification>',
+    `<result>${'Checked. '.repeat(5000)}</result>\n</task-notification>`,
+  ),
+  { maxBytes: 32 * 1024, source: 'claude-transcript' },
 );
 
 test.each<{
@@ -138,6 +151,41 @@ test.each<{
     metadata: { claudeTranscriptPrompt: true },
   },
   {
+    name: 'replays a legacy-size truncated notice when explicit source origin survives',
+    prompt: truncatedNotice.value,
+    observedAt: LEGACY_WRITE,
+    metadata: {
+      ...truncatedNotice.metadata,
+      origin: { kind: 'task-notification' },
+    },
+    marker: 'Background task finished',
+    spilled: true,
+  },
+  {
+    name: 'preserves the same legacy-size truncated prompt without notice origin',
+    prompt: truncatedNotice.value,
+    observedAt: LEGACY_WRITE,
+    metadata: truncatedNotice.metadata,
+    spilled: true,
+  },
+  {
+    name: 'preserves the same legacy-size truncated typed prompt despite conflicting origin',
+    prompt: truncatedNotice.value,
+    observedAt: LEGACY_WRITE,
+    metadata: {
+      ...truncatedNotice.metadata,
+      origin: { kind: 'task-notification' },
+      promptSource: 'typed',
+    },
+    spilled: true,
+  },
+  {
+    name: 'preserves an intact wrapper with an unrecognized stored origin',
+    prompt: notice,
+    observedAt: LEGACY_WRITE,
+    metadata: { origin: { source: 'unknown' } },
+  },
+  {
     name: 'accepts explicit task-notice origin on replay if a future writer provides it',
     prompt: 'Monitor reported an update',
     observedAt: CURRENT_WRITE,
@@ -225,6 +273,127 @@ test.each<{
           ...(marker ? { sender: { kind: 'provider' } } : {}),
         },
         parts: [{ text: 'The links passed.' }],
+      },
+    ]);
+  } finally {
+    reader.close();
+  }
+});
+
+test('replays both #6120 notices without a late orphan completion ending the following reply', () => {
+  const database = join(makeTempDir('claude-orphan-replay-'), 'events.sqlite');
+  const base = {
+    provider: 'claude' as const,
+    threadId: 'attached-claude-session',
+    createdAt: SOURCE_DATE,
+  };
+  const events: CanonicalRuntimeEvent[] = [
+    {
+      ...base,
+      eventId: 'notice-1',
+      method: 'extension.notification',
+      namespace: 'claude-transcript',
+      type: 'background-task-finished',
+      payload: {},
+    },
+    {
+      ...base,
+      eventId: 'attached:claude:start-1',
+      method: 'turn.started',
+      turnId: 'waiting-1',
+      metadata: { trigger: 'provider' },
+    },
+    {
+      ...base,
+      eventId: 'notice-2',
+      method: 'extension.notification',
+      turnId: 'waiting-1',
+      namespace: 'claude-transcript',
+      type: 'background-task-update',
+      payload: {},
+    },
+    {
+      ...base,
+      eventId: 'attached:claude:start-2',
+      method: 'turn.started',
+      turnId: 'waiting-2',
+      metadata: { trigger: 'provider' },
+    },
+    {
+      ...base,
+      eventId: 'typed',
+      method: 'turn.started',
+      turnId: 'typed',
+      prompt: 'My question',
+    },
+    {
+      ...base,
+      eventId: 'reply-1',
+      method: 'content.text-delta',
+      turnId: 'typed',
+      itemId: 'reply',
+      delta: 'One ',
+    },
+    {
+      ...base,
+      eventId: 'old-done-1',
+      method: 'turn.completed',
+      turnId: 'waiting-1',
+      finishReason: 'stop',
+      metadata: { trigger: 'provider' },
+    },
+    {
+      ...base,
+      eventId: 'old-done-2',
+      method: 'turn.completed',
+      turnId: 'waiting-2',
+      finishReason: 'stop',
+      metadata: { trigger: 'provider' },
+    },
+    {
+      ...base,
+      eventId: 'reply-2',
+      method: 'content.text-delta',
+      turnId: 'typed',
+      itemId: 'reply',
+      delta: 'answer',
+    },
+    {
+      ...base,
+      eventId: 'done',
+      method: 'turn.completed',
+      turnId: 'typed',
+      finishReason: 'stop',
+    },
+  ];
+  const writer = new EventStore(database);
+  try {
+    for (const event of events) writer.appendEvent(event);
+  } finally {
+    writer.close();
+  }
+  const reader = new EventStore(database);
+  try {
+    const window = reader.listEventWindowByTurn(base.threadId, {
+      turnLimit: 3,
+      direction: 'newest',
+    });
+    expect(
+      projectRuntimeEventsToMessages(
+        window.events.map(({ payload }) => payload),
+        { markEndedTurns: true },
+      ),
+    ).toMatchObject([
+      { role: 'system', parts: [{ text: 'Background task finished' }] },
+      {
+        role: 'system',
+        parts: [{ text: 'Background task update' }],
+      },
+      { role: 'user', parts: [{ text: 'My question' }] },
+      {
+        role: 'assistant',
+        parts: [{ text: 'One answer' }],
+        metadata: { turnId: 'typed', turnEnded: 'completed' },
       },
     ]);
   } finally {

@@ -1099,7 +1099,48 @@ function createRuntimeMessageProjection(
     }
   };
 
+  let waitingClaudeTurn: string | undefined;
+  const displacedClaudeTurns = new Set<string>();
   const append = (ev: CanonicalRuntimeEvent) => {
+    if (ev.provider === 'claude') {
+      const key = turnKey(ev.threadId, ev.turnId);
+      if (
+        ev.method === 'turn.started' &&
+        ev.inputKind !== 'steer' &&
+        key !== turnKey(turnSessionId, turnIdentity)
+      ) {
+        // #6120 could start another turn while the previous notice's turn
+        // was still empty. Only infer displacement within this replay range.
+        if (waitingClaudeTurn && turnSessionId === ev.threadId)
+          displacedClaudeTurns.add(waitingClaudeTurn);
+        waitingClaudeTurn =
+          ev.eventId?.startsWith('attached:claude:') &&
+          isProviderTriggeredTurn(ev) &&
+          ev.prompt === undefined &&
+          !options.partialTurnStartEventIds?.has(ev.eventId)
+            ? key
+            : undefined;
+      } else if (ev.method === 'turn.completed' && key) {
+        if (
+          displacedClaudeTurns.has(key) ||
+          (ev.eventId?.startsWith('attached:claude:') &&
+            ev.metadata?.claudeProviderDisplaced === true)
+        ) {
+          displacedClaudeTurns.add(key);
+          if (key === turnKey(turnSessionId, turnIdentity)) {
+            waitingClaudeTurn = undefined;
+            emitAssistantTurn();
+          }
+          return;
+        }
+        if (key === waitingClaudeTurn) waitingClaudeTurn = undefined;
+      } else if (
+        key === waitingClaudeTurn &&
+        ev.method !== 'extension.notification'
+      ) {
+        waitingClaudeTurn = undefined;
+      }
+    }
     if (
       ev.method === 'turn.completed' ||
       ev.method === 'turn.aborted' ||
