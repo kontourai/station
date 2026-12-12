@@ -732,6 +732,7 @@ describe('Devices with access', () => {
         ];
         renderDevices();
         expect(screen.getByText('Participate in shared Projects')).toBeTruthy();
+        expect(screen.getByText('Account: Sam')).toBeTruthy();
         fireEvent.click(
           screen.getByRole('button', {
             name: 'Change access for Windows · Chrome',
@@ -743,6 +744,9 @@ describe('Devices with access', () => {
           }),
         ).toHaveProperty('checked', true);
         expect(screen.queryByRole('radio', { name: /^Delegation/ })).toBeNull();
+        expect(
+          screen.getByRole('radio', { name: /^Standard.*separate checks/ }),
+        ).toHaveProperty('checked', false);
         expect(
           screen.getByRole('button', { name: 'Save access' }),
         ).toHaveProperty('disabled', true);

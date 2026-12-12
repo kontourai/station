@@ -50,11 +50,11 @@ const ACCESS_OPTIONS: ReadonlyArray<{
 }> = [
   { choice: 'read-only', ...DEVICE_ACCESS_LEVELS['read-only'] },
   { choice: 'delegation', ...DEVICE_ACCESS_LEVELS.delegation },
-  { choice: 'standard', ...DEVICE_ACCESS_LEVELS.standard },
   {
     choice: COLLABORATOR_MANAGEMENT_CHOICE,
     ...DEVICE_ACCESS_LEVELS['collaborator-management'],
   },
+  { choice: 'standard', ...DEVICE_ACCESS_LEVELS.standard },
 ];
 
 /** The person a device is tied to, when the Station says so. */
@@ -211,7 +211,9 @@ function AccessEditor({
                 <span className="station-access-option__detail">
                   {needsAccount
                     ? 'Only for a browser signed in to an account.'
-                    : option.detail}
+                    : accountBound && option.choice === 'standard'
+                      ? 'Adds a terminal permission. Guest access still depends on separate checks.'
+                      : option.detail}
                 </span>
               </span>
             </label>
@@ -663,8 +665,7 @@ export function StationDevices() {
       {body}
       {devices && devices.length > 0 ? (
         <p className="station-devices__footnote">
-          Removing a device or raising its access asks you to confirm with your
-          passkey.
+          If prompted, confirm the access change with your passkey.
         </p>
       ) : null}
       <AllowedAddresses stationName={stationName} admin={admin} />

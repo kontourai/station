@@ -392,9 +392,16 @@ test.describe
         await expect(guest.getByText('Still read-only')).toBeVisible();
         await expect(replyBox).toHaveCount(0);
         await devices.goto(`${live.ui}/station/devices`);
-        const changeAccess = devices.getByRole('button', {
-          name: `Change access for ${accountBoundDevices[0].name}`,
-          exact: true,
+        // Two browsers on the same computer have almost identical device names.
+        const guestDevice = devices
+          .getByRole('row')
+          .or(devices.getByRole('listitem'))
+          .filter({
+            has: devices.getByText('Account: guest.viewer', { exact: true }),
+          });
+        await expect(guestDevice).toContainText(accountBoundDevices[0].name);
+        const changeAccess = guestDevice.getByRole('button', {
+          name: /^Change access for /,
         });
         const participate = devices.getByRole('radio', {
           name: /Participate in shared Projects.*every shared Project/,
@@ -436,7 +443,7 @@ test.describe
               theme,
             );
             await expect(
-              devices.getByText('Participate in shared Projects', {
+              guestDevice.getByText('Participate in shared Projects', {
                 exact: true,
               }),
             ).toBeVisible();

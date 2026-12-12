@@ -1,3 +1,4 @@
+import { describeDeviceAccountBinding } from '@kontourai/station-connect';
 import type { PairedDevice } from '@kontourai/station-contracts';
 import { Input } from '@kontourai/ui/react';
 import { useState } from 'react';
@@ -50,6 +51,7 @@ export function DeviceName({
   onRename: (name: string) => Promise<boolean>;
 }) {
   const [draft, setDraft] = useState(device.name);
+  const account = describeDeviceAccountBinding(device);
   if (!renaming)
     return (
       <div className="station-device-name">
@@ -57,6 +59,9 @@ export function DeviceName({
           <strong>{device.name}</strong>
           {thisDevice ? <Tag>This device</Tag> : null}
         </span>
+        {account ? (
+          <bdi className="station-device-name__account">{account}</bdi>
+        ) : null}
         <span className="station-device-name__meta">
           {connectedLabel}
           {canRename ? (
