@@ -75,8 +75,6 @@ export interface ResponsiveDialogSurfaceProps {
   onPanelKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => boolean | void;
   initialFocusRef?: RefObject<HTMLElement | null>;
   initialFocusPolicy?: InitialFocusPolicy;
-  /** Respect focus a child already took while mounting. */
-  preserveInitialFocus?: boolean;
   returnFocusTarget?: HTMLElement | null;
   /** Set false when the caller restores or hands off focus on close. */
   restoreFocusOnClose?: boolean;
@@ -242,7 +240,6 @@ function ResponsiveDialogFrame({
   onPanelKeyDown,
   initialFocusRef,
   initialFocusPolicy = 'panel',
-  preserveInitialFocus = false,
   returnFocusTarget,
   restoreFocusOnClose = true,
   preserveComposerFocus = false,
@@ -305,8 +302,7 @@ function ResponsiveDialogFrame({
     if (!open || !yieldingParent) return;
     return yieldingParent.hide();
   }, [open, yieldingParent]);
-  const returnFocusRef = useRef<HTMLElement[]>([]);
-  const capturedReturnFocus = useRef(false);
+  const returnFocusRef = useRef<HTMLElement[] | null>(null);
   const restoreFrame = useRef<number | null>(null);
   const dialogHistoryId = useId();
   const dialogHistoryHost = useDialogHistoryHost();
@@ -427,33 +423,24 @@ function ResponsiveDialogFrame({
 
   useLayoutEffect(() => {
     if (!open) {
-      capturedReturnFocus.current = false;
+      returnFocusRef.current = null;
       setPreservedTextarea(null);
       return;
     }
-    const opening = !capturedReturnFocus.current;
-    if (opening) {
-      const textarea = textareaRef?.current;
-      if (
-        preserveComposerFocus &&
-        textarea &&
-        textarea === document.activeElement
-      ) {
-        capturedReturnFocus.current = true;
-        returnFocusRef.current = captureReturnFocus(textarea);
-        setPreservedTextarea(textarea);
-        return;
-      }
-      returnFocusRef.current = captureReturnFocus(returnFocusTarget);
-      capturedReturnFocus.current = true;
-    }
+    // Capture the trigger and set initial focus once per opening. Switching
+    // between a dialog and a sheet keeps the user's chosen control.
+    if (returnFocusRef.current) return;
+    const textarea = textareaRef?.current;
     if (
-      preservedTextarea ||
-      // Switching between a sheet and a dialog keeps the user's chosen control.
-      ((!opening || preserveInitialFocus) &&
-        panelRef.current?.contains(document.activeElement))
-    )
+      preserveComposerFocus &&
+      textarea &&
+      textarea === document.activeElement
+    ) {
+      returnFocusRef.current = captureReturnFocus(textarea);
+      setPreservedTextarea(textarea);
       return;
+    }
+    returnFocusRef.current = captureReturnFocus(returnFocusTarget);
     const focusInitial =
       initialFocusPolicy === 'always' ||
       (initialFocusPolicy === 'desktop' && !isMobile);
@@ -467,8 +454,6 @@ function ResponsiveDialogFrame({
     isMobile,
     returnFocusTarget,
     open,
-    preservedTextarea,
-    preserveInitialFocus,
     preserveComposerFocus,
     textareaRef,
   ]);
@@ -503,8 +488,9 @@ function ResponsiveDialogFrame({
     if (restoreFrame.current !== null)
       cancelAnimationFrame(restoreFrame.current);
     const panel = panelRef.current;
+    const targets = returnFocusRef.current ?? [];
     return () => {
-      restoreFrame.current = restoreReturnFocus(returnFocusRef.current, panel);
+      restoreFrame.current = restoreReturnFocus(targets, panel);
     };
   }, [open, restoreFocusOnClose]);
 
