@@ -1,0 +1,11 @@
+{
+  "revision": "1b3cc62db6fa1db6cad289ad00ba6da86c9b9c53",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the draft Workspace selector and Agent & model controls in Chromium at 390, 1024 and 1440 px. Tighter horizontal gaps keep the Bottom toolbar on one line with wider fallback fonts. The guide's Project choices and first-run Home behavior still hold. The historical New chat comparisons remain accurate for their recorded redesign.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Checked the draft Workspace selector and Agent & model controls in Chromium at 390, 1024 and 1440 px. Tighter horizontal gaps keep the Bottom toolbar on one line with wider fallback fonts. The guide's Project choices and first-run Home behavior still hold. The historical New chat comparisons remain accurate for their recorded redesign.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Checked the draft Workspace selector and Agent & model controls in Chromium at 390, 1024 and 1440 px. Tighter horizontal gaps keep the Bottom toolbar on one line with wider fallback fonts. The guide's Project choices and first-run Home behavior still hold. The historical New chat comparisons remain accurate for their recorded redesign.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]}
+  ]
+}
