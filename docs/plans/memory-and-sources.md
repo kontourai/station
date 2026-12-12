@@ -90,7 +90,7 @@ partial results in both themes at 390px and 1440px, plus narrow desktop panes.
 | [Project settings browser](../../src-ui/src/__tests__/project-coordination-settings.browser.test.tsx) | Production controls, routed API fixtures, draft protection and layout. |
 | [Project dispatch](../../src-server/services/projects/__tests__/project-session-context-seam.test.ts) | Text delivered to adapter boundaries. |
 | [Task learning](../../src-server/services/projects/__tests__/task-learning-promotion.test.ts) | Candidate selection, store identity and reviewed publication. [Mounted Task routes](../../src-server/runtime/routes/__tests__/runtime-routes-task-learning.test.ts) exercise completion and indexed search. |
-| [Standing Agent routes](../../src-server/routes/orchestration/__tests__/standing-agents.routes.test.ts) | Home chat admission, memory persistence and routine submission. |
+| [Standing Agent routes](../../src-server/routes/orchestration/__tests__/standing-agents.routes.test.ts) | Home chat ownership, Project identity and permissions at delivery, edited notes, independent checkpoints, duplicate triggers and interrupted delivery across a scheduler restart. |
 
 For each release, keep the exact revision, enabled previews, engines, accounts,
 inputs, observed outputs and remaining gaps with the result. Distinguish a
