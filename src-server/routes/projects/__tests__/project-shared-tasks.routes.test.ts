@@ -52,8 +52,11 @@ function fixture() {
   };
   const stopWatching = vi.fn();
   const room = {
-    watchSharedMessages: vi.fn(
-      (_taskId: string, _notify: (closed: boolean) => void) => stopWatching,
+    watchSharedTask: vi.fn(
+      (
+        _taskId: string,
+        _notify: (change: 'history' | 'document' | 'closed') => void,
+      ) => stopWatching,
     ),
     sharedHistory: vi.fn(async (_input?: { current(): Promise<boolean> }) => ({
       kind: 'available',
@@ -116,7 +119,7 @@ describe('project shared Task routes', () => {
     },
   );
 
-  test('shared history notifications carry no content and revoke before the next delivery', async () => {
+  test('shared history and Brief changes carry no content and recheck access before delivery', async () => {
     const h = fixture();
     const abort = new AbortController();
     try {
@@ -131,13 +134,17 @@ describe('project shared Task routes', () => {
       const nextFrame = async () =>
         new TextDecoder().decode((await reader.read()).value);
       expect(await nextFrame()).toBe('event: changed\ndata: {}\n\n');
-      const notify = h.room.watchSharedMessages.mock.calls[0]![1];
-      notify(false);
+      expect(await nextFrame()).toBe('event: document-changed\ndata: {}\n\n');
+      const [task, notify] = h.room.watchSharedTask.mock.calls[0]!;
+      expect(task).toBe(admission.taskId);
+      notify('document');
+      expect(await nextFrame()).toBe('event: document-changed\ndata: {}\n\n');
+      notify('history');
       expect(await nextFrame()).toBe('event: changed\ndata: {}\n\n');
       h.service.revalidate.mockRejectedValue(
         new ProjectSharedTaskRefusal('not-found'),
       );
-      notify(false);
+      notify('document');
       await expect(nextFrame()).rejects.toThrow();
     } finally {
       abort.abort();

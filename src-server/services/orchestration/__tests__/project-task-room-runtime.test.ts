@@ -2864,6 +2864,81 @@ describe('ProjectTaskRoomRuntime', () => {
     expect(unwatches()).toBe(1);
   });
 
+  test('shared listeners only see committed public changes to their own Task', async () => {
+    const { runtime } = fixture({ receipt: 'duplicate' });
+    const request = new Request('http://station');
+    const here = vi.fn();
+    const elsewhere = vi.fn();
+    const stop = runtime.watchSharedTask(task.id, here);
+    const stopOther = runtime.watchSharedTask('another-task', elsewhere);
+    try {
+      const plan = await runtime.editPlan({
+        taskId: task.id,
+        request,
+        intentId: 'private-edit',
+        desiredText: 'Private edit until saved',
+        selection: { anchor: 0, focus: 0 },
+      });
+      if (plan.kind !== 'planned') throw new Error('Expected edit plan');
+      const edit = {
+        taskId: task.id,
+        request,
+        intentId: plan.intentId,
+        intentDigest: plan.digest,
+      };
+      expect(
+        (await runtime.submitBatch({ ...edit, intentDigest: '0'.repeat(64) }))
+          .kind,
+      ).toBe('rejected');
+      expect(
+        (await runtime.submitBatch({ ...edit, intentId: 'restored-intent' }))
+          .kind,
+      ).toBe('duplicate');
+      expect(
+        (
+          await runtime.message({
+            taskId: task.id,
+            request,
+            proposalId: 'private-agent-turn',
+            text: 'private context',
+            correlationId: 'private',
+          })
+        ).kind,
+      ).toBe('committed');
+      expect(here).not.toHaveBeenCalled();
+      expect((await runtime.submitBatch(edit)).kind).toBe('committed');
+      expect(here.mock.calls).toEqual([['document']]);
+      expect(
+        (
+          await runtime.message({
+            taskId: task.id,
+            request,
+            proposalId: 'public-message',
+            text: 'public discussion',
+          })
+        ).kind,
+      ).toBe('committed');
+      expect(here.mock.calls).toEqual([['document'], ['history']]);
+      expect(elsewhere).not.toHaveBeenCalled();
+      stop();
+      expect(
+        (
+          await runtime.message({
+            taskId: task.id,
+            request,
+            proposalId: 'after-unsubscribe',
+            text: 'last message',
+          })
+        ).kind,
+      ).toBe('committed');
+      expect(here).toHaveBeenCalledTimes(2);
+    } finally {
+      stopOther();
+      stop();
+      await runtime.close();
+    }
+  });
+
   test('plans atom operations privately and settles only the exact issued receipt', async () => {
     const { runtime, settled } = fixture();
     const request = new Request('http://station');

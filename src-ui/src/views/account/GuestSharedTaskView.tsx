@@ -192,25 +192,6 @@ export function GuestSharedTaskView({
     retry: false,
     gcTime: 0,
   });
-  const refreshHistory = historyPages.refetch;
-  useEffect(() => {
-    // A Task invitation opens the Brief first. Keep the publication watch
-    // alive there too, so withdrawal clears the document without a tab switch.
-    if (!selected || !historyPages.isSuccess) return;
-    const controller = new AbortController();
-    const stream = watchProjectSharedTaskHistory(
-      apiBase,
-      selected,
-      () => {
-        if (!controller.signal.aborted) void refreshHistory();
-      },
-      requestOptions(controller.signal),
-    );
-    return () => {
-      controller.abort();
-      stream.close();
-    };
-  }, [apiBase, selected, refreshHistory, historyPages.isSuccess]);
   const history = historyPages;
   const historyProjection = projectTaskHistory(history.data?.pages ?? []);
   const document = useQuery({
@@ -241,6 +222,38 @@ export function GuestSharedTaskView({
     retry: false,
     gcTime: 0,
   });
+  const refreshHistory = historyPages.refetch;
+  const refreshDocument = document.refetch;
+  useEffect(() => {
+    // A Task invitation opens the Brief first. Keep the publication watch
+    // alive there too, so withdrawal clears the document without a tab switch.
+    if (!selected || !historyPages.isFetched || !document.isFetched) return;
+    const controller = new AbortController();
+    const stream = watchProjectSharedTaskHistory(
+      apiBase,
+      selected,
+      () => {
+        if (!controller.signal.aborted) void refreshHistory();
+      },
+      {
+        ...requestOptions(controller.signal),
+        onDocumentChanged: () => {
+          if (!controller.signal.aborted) void refreshDocument();
+        },
+      },
+    );
+    return () => {
+      controller.abort();
+      stream.close();
+    };
+  }, [
+    apiBase,
+    selected,
+    refreshHistory,
+    refreshDocument,
+    historyPages.isFetched,
+    document.isFetched,
+  ]);
   const publicationMissing =
     !!selectedShareId && tasks.isSuccess && selected === undefined;
   const scopeLost =

@@ -26,7 +26,7 @@ export function createProjectSharedTaskRoutes(deps: {
   service: ProjectSharedTaskService;
   room: Pick<
     ProjectTaskRoomRuntime,
-    'sharedHistory' | 'sharedDocument' | 'watchSharedMessages'
+    'sharedHistory' | 'sharedDocument' | 'watchSharedTask'
   >;
   scope(request: Request, slug: string): Promise<ProjectMembershipScope>;
   authority(request: Request): Promise<ProjectSharedTaskAuthority>;
@@ -239,7 +239,7 @@ export function createProjectSharedTaskRoutes(deps: {
         if (!expectedShare) return missing();
         return guarded(
           sharedTaskChangeStream(c, (notify) =>
-            deps.room.watchSharedMessages(admission.taskId, notify),
+            deps.room.watchSharedTask(admission.taskId, notify),
           ),
           admission,
           authority,

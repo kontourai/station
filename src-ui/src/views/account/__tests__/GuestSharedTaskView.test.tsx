@@ -257,9 +257,12 @@ test('a different Project’s writable room cannot authorize a guest reply', asy
   ).toBeNull();
 });
 
-test('withdrawal clears an invitation’s open Brief and draft without visiting Chat', async () => {
+test('a live Brief update preserves focus and draft until access is withdrawn', async () => {
   const publication = summary('project-a', 'alpha', 'Shared planning');
   let published = true;
+  let text = 'Friday at ten';
+  const documentShares: Array<string | null> = [];
+  let historyReads = 0;
   let stream: ReadableStreamDefaultController<Uint8Array> | undefined;
   const streamShares: Array<string | null> = [];
   vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
@@ -268,14 +271,18 @@ test('withdrawal clears an invitation’s open Brief and draft without visiting 
     if (path === '/api/account-auth/session') return account();
     if (path.endsWith('/shared-work')) return success([publication]);
     if (path === `/api/tasks/${taskId}/room`) return discoveredRoom(true);
-    if (path.endsWith('/document'))
+    if (path.endsWith('/document')) {
+      documentShares.push(url.searchParams.get('share'));
+      if (!published)
+        return Response.json({ error: 'Missing' }, { status: 404 });
       return success({
         kind: 'snapshot',
         project: project('project-a', 'alpha'),
         task: { id: taskId, createdAt: publication.task.createdAt },
-        revision: 'revision-1',
-        text: 'Friday at ten',
+        revision: 'revision-' + documentShares.length,
+        text,
       });
+    }
     if (path.endsWith('/history')) {
       if (new Headers(init?.headers).get('Accept') === 'text/event-stream') {
         streamShares.push(url.searchParams.get('share'));
@@ -288,9 +295,8 @@ test('withdrawal clears an invitation’s open Brief and draft without visiting 
           { headers: { 'Content-Type': 'text/event-stream' } },
         );
       }
-      return published
-        ? success(history('Chat message'))
-        : Response.json({ error: 'Missing' }, { status: 404 });
+      historyReads += 1;
+      return success(history('Chat message'));
     }
     throw new Error(`Unexpected fixture request ${path}`);
   });
@@ -306,13 +312,30 @@ test('withdrawal clears an invitation’s open Brief and draft without visiting 
   const composer = await screen.findByRole('textbox', {
     name: 'Reply to this Task',
   });
+  composer.focus();
   fireEvent.change(composer, { target: { value: 'Hold the release' } });
   expect(screen.getByDisplayValue('Hold the release')).toBeTruthy();
   await waitFor(() => expect(streamShares).toEqual([publication.shareId]));
-  published = false;
-  stream!.enqueue(new TextEncoder().encode('event: changed\ndata: {}\n\n'));
-  await waitFor(() => expect(onScopeLost).toHaveBeenCalledOnce());
+  const signalBrief = () =>
+    stream!.enqueue(
+      new TextEncoder().encode('event: document-changed\ndata: {}\n\n'),
+    );
+  text = 'Friday at eleven';
+  signalBrief();
+  expect(await screen.findByText('Friday at eleven')).toBeTruthy();
   expect(screen.queryByText('Friday at ten')).toBeNull();
+  expect(document.activeElement).toBe(composer);
+  expect(screen.getByDisplayValue('Hold the release')).toBe(composer);
+  expect(historyReads).toBe(1);
+  published = false;
+  signalBrief();
+  await waitFor(() => expect(onScopeLost).toHaveBeenCalledOnce());
+  expect(documentShares).toEqual([
+    publication.shareId,
+    publication.shareId,
+    publication.shareId,
+  ]);
+  expect(screen.queryByText('Friday at eleven')).toBeNull();
   expect(screen.queryByDisplayValue('Hold the release')).toBeNull();
   expect(
     screen.queryByRole('textbox', { name: 'Reply to this Task' }),

@@ -290,6 +290,9 @@ interface PersistedLiveRoomRecovery {
     readonly principal: RequestPrincipal;
   }[];
 }
+export type SharedTaskChange = 'history' | 'document' | 'closed';
+type SharedTaskListener = (change: SharedTaskChange) => void;
+
 interface RoomSubscriber {
   readonly request: Request;
   readonly emit: (event: unknown) => void;
@@ -437,10 +440,7 @@ export class ProjectTaskRoomRuntime {
   readonly #displayNames = new Map<string, string>();
   readonly #published = new Set<string>();
   readonly #unpostedAnswers = new Set<string>();
-  readonly #sharedMessageListeners = new Map<
-    string,
-    Set<(closed: boolean) => void>
-  >();
+  readonly #sharedTaskListeners = new Map<string, Set<SharedTaskListener>>();
   #closed = false;
 
   constructor(deps: ProjectTaskRoomRuntimeDeps) {
@@ -1940,19 +1940,20 @@ export class ProjectTaskRoomRuntime {
       input.id,
     );
   }
-  watchSharedMessages(taskId: string, notify: (closed: boolean) => void) {
+  // Only committed changes to public projections reach this channel. Each
+  // stream independently revalidates its exact publication before delivery.
+  watchSharedTask(taskId: string, notify: SharedTaskListener) {
     if (this.#closed) {
-      notify(true);
+      notify('closed');
       return () => {};
     }
     const listeners =
-      this.#sharedMessageListeners.get(taskId) ??
-      new Set<(closed: boolean) => void>();
-    this.#sharedMessageListeners.set(taskId, listeners);
+      this.#sharedTaskListeners.get(taskId) ?? new Set<SharedTaskListener>();
+    this.#sharedTaskListeners.set(taskId, listeners);
     listeners.add(notify);
     return () => {
       listeners.delete(notify);
-      if (!listeners.size) this.#sharedMessageListeners.delete(taskId);
+      if (!listeners.size) this.#sharedTaskListeners.delete(taskId);
     };
   }
 
@@ -2008,8 +2009,8 @@ export class ProjectTaskRoomRuntime {
       },
     });
     if (result.kind === 'committed' && !input.correlationId) {
-      for (const notify of this.#sharedMessageListeners.get(input.taskId) ?? [])
-        notify(false);
+      for (const notify of this.#sharedTaskListeners.get(input.taskId) ?? [])
+        notify('history');
     }
     if (result.kind === 'committed' || result.kind === 'duplicate') {
       const scope = this.#scope(input.taskId);
@@ -3322,9 +3323,9 @@ export class ProjectTaskRoomRuntime {
 
   async close() {
     this.#closed = true;
-    for (const listeners of this.#sharedMessageListeners.values())
-      for (const notify of listeners) notify(true);
-    this.#sharedMessageListeners.clear();
+    for (const listeners of this.#sharedTaskListeners.values())
+      for (const notify of listeners) notify('closed');
+    this.#sharedTaskListeners.clear();
     // Closing the ports settles outstanding I/O; waiting for it here first
     // would deadlock a queued request against the shutdown that releases it.
     this.#liveStateChains.clear();
@@ -4094,7 +4095,12 @@ export class ProjectTaskRoomRuntime {
     event: unknown,
   ) {
     const key = documentKey(document);
-    const chains = isDocumentNotification(event)
+    const documentEvent = isDocumentNotification(event);
+    if (documentEvent && event.kind === 'committed') {
+      for (const notify of this.#sharedTaskListeners.get(document.taskId) ?? [])
+        notify('document');
+    }
+    const chains = documentEvent
       ? this.#documentNotificationChains
       : this.#notificationChains;
     const prior = chains.get(key) ?? Promise.resolve();
@@ -4836,7 +4842,9 @@ function documentKey(scope: {
   return `${scope.projectId}\u0000${scope.taskId}\u0000${scope.documentId}`;
 }
 
-function isDocumentNotification(value: unknown): boolean {
+function isDocumentNotification(
+  value: unknown,
+): value is { type: 'document'; kind?: unknown } {
   return (
     !!value &&
     typeof value === 'object' &&
