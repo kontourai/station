@@ -98,6 +98,15 @@
   white-space: normal;
   padding: var(--k-space-1);
 }
+.account-entry__password {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max(44px, 4rem);
+  align-items: end;
+  gap: var(--k-space-1);
+}
+.account-entry__password label {
+  grid-template-columns: minmax(0, 1fr);
+}
 .account-entry__help {
   margin-inline-end: auto;
 }
@@ -154,6 +163,7 @@
   overflow-wrap: anywhere;
   user-select: all;
 }
+.account-entry__password > .button,
 .account-entry__actions > .button,
 .account-entry__passkeys .button,
 .account-entry__guest-access > .button,
@@ -297,11 +307,8 @@
   border-color: var(--st-accent);
 }
 .account-entry .page-row.account-entry__choice--return {
-  background: var(--st-accent);
-  border-color: transparent;
-}
-.account-entry__choice--return :is(.page-row__label, .page-row__chevron) {
-  color: var(--st-on-accent);
+  background: var(--st-selected);
+  border-color: var(--st-accent);
 }
 .account-entry__guest-home + .account-entry__actions,
 .account-entry__guest-access + .account-entry__actions,
