@@ -433,7 +433,7 @@
   );
 }
 .workflow-plan-panel__runtime-state--live .live-status-glyph {
-  color: var(--success-text);
+  color: var(--k-active);
 }
 
 .workflow-plan-panel__runtime-state--attention {

@@ -168,7 +168,7 @@ button.chat-status-pill {
   border-color: transparent;
 }
 .chat-status-pill[data-tone="active"] .live-status-glyph {
-  color: var(--success-text);
+  color: var(--k-active);
 }
 .chat-status-pill[data-tone="attention"] {
   border-color: color-mix(
