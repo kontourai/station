@@ -519,7 +519,7 @@ history and resolve committed message retries. It can take over only when the
 previous process is gone or its PID has provably been reused. An uncertain
 identity keeps the room closed to new writes. A takeover advances the writer
 epoch and preserves message sequence, receipts and read markers. See the
-[two-process test](../../../src-server/services/projects/project-room-writer.process.test.ts).
+[two-process test](../../../src-server/services/projects/__tests__/project-room-writer.process.test.ts).
 
 Run one Station per home on local storage. Stop the old version before upgrading.
 An older server refuses a version 3 database. All writers must see the same

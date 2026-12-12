@@ -6,9 +6,9 @@ import {
   executeOwnedProcess,
   terminateSuiteExecution,
   waitForSuiteSettlement,
-} from '../../../scripts/lib/owned-process.mjs';
-import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
-import { createProjectRoomRuntime } from './project-room-store.js';
+} from '../../../../scripts/lib/owned-process.mjs';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { createProjectRoomRuntime } from '../project-room-store.js';
 
 const makeTempDir = trackTempDirs();
 const scope = {
@@ -22,7 +22,7 @@ const first = { intentId: randomUUID(), text: 'before failover' };
 const current = () => {};
 
 const owner = `
-import { createProjectRoomRuntime } from ${JSON.stringify(new URL('./project-room-store.ts', import.meta.url).href)};
+import { createProjectRoomRuntime } from ${JSON.stringify(new URL('../project-room-store.ts', import.meta.url).href)};
 const runtime = createProjectRoomRuntime(process.argv[1]);
 const scope = ${JSON.stringify(scope)};
 const actor = ${JSON.stringify(actor)};

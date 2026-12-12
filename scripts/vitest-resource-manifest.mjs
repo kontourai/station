@@ -1740,7 +1740,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // wall-clock bounds chosen on a quiet host.
   'src-server/services/ssh/__tests__/openssh-reachability.process.test.ts',
   'src-server/services/orchestration/__tests__/planned-home-transfer-store.process.test.ts',
-  'src-server/services/projects/project-room-writer.process.test.ts',
+  'src-server/services/projects/__tests__/project-room-writer.process.test.ts',
   'src-server/services/ssh/__tests__/openssh-launch-bootstrap.test.ts',
   // #2675: runs the Windows identity probe (System32 PowerShell) against a
   // real child node.exe; it runs only on win32, in the Windows PR job.
