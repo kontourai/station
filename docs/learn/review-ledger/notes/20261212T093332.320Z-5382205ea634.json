@@ -1,0 +1,75 @@
+{
+  "revision": "e318baa42b6d7b26f5917ebf4b534cee7a38f348",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Followed the Agent editor intent from the update route through AgentService to the existing per-Agent lock. The service still owns effective overrides and the loader owns persistence. No new runtime module or dispatch path.","inputs":["docs/architecture/module-map.md","src-server/domain/config-loader-agents.ts","src-server/routes/agents/agents.ts","src-server/services/agents/agent-service.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Checked the Agent update path and the controlled stale-policy and live editor checks. The evidence classes and their owners stay the same. No provider or device qualification follows from configuration persistence.","inputs":["docs/contexts/evidence-governance/CONTEXT.md","src-server/domain/config-loader-agents.ts","src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the editor-only write precondition against the Agent persistence and command surfaces. No schedule, poller, automation authority or dispatch behavior changed.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/domain/config-loader-agents.ts","src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/design/entity-hierarchy.md","note":"Reviewed the current editor pointer and historical managed versus external design. The new test locks binding choices for a saved list. It does not introduce a new Agent class or implement the historical proposal.","inputs":["docs/design/entity-hierarchy.md","src-ui/src/__tests__/AgentEditorForm.test.tsx"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked the Agent file update seam and plugin overrides. The optional check occurs before recording operator choices, without a new plugin hook or extension contract.","inputs":["docs/design/extensibility-audit.md","src-server/domain/config-loader-agents.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Traced Runs on, the read-only model list, engine and provider fields, approval changes and the copy projection. Added the operator path and limits. Shared inference remains unavailable.","inputs":["docs/guides/agent-configuration.md","src-server/domain/config-loader-agents.ts","src-ui/src/views/agent-editor/AgentEditorModelOptionsSection.tsx","src-ui/src/views/agent-editor/AgentEditorModelSection.tsx","src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"docs/guides/commands.md","note":"Compared command persistence with the editor patch and file merge. No command field or slash command behavior changes in this update.","inputs":["docs/guides/commands.md","src-server/domain/config-loader-agents.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the provider catalog and fallback input. The Agent passes disabled for locked selections. Connection setup retains its existing default model control. Missing saved choices are now visible.","inputs":["docs/guides/connections.md","src-server/domain/config-loader-agents.ts","src-ui/src/views/agent-editor/useAgentsViewModel.ts","src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Compared the editor round trip with actual operator requests, saved preferences, reload, model inspection and phone checks. Separated configured policy from engine delivery.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/agents-editor-roundtrip.spec.ts","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the Agent update intent and the Runs on phone surface. A PageRow, existing action control and a wrapping list fit the current responsive patterns. No global breakpoint changes.","inputs":["docs/guides/responsive-ui.md","src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the existing Model connection setup and programmatic Agent updates. The new review intent is specific to the editor. Connection creation and command execution are unchanged.","inputs":["docs/guides/self-configuring-agent.md","src-server/domain/config-loader-agents.ts","src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked that the Agent list uses theme tokens and the browser test saves and restores appearance through account preferences. No new theme, palette or preference key.","inputs":["docs/guides/theming.md","src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Compared the shared model control with connection setup. The provider default field remains editable there. The new lock applies on the Agent page, outside the connection tour.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Traced the Agent PUT validation through the serialized mutation and loader. The refusal uses an existing HTTP error envelope. No route registration or environment authority change.","inputs":["docs/patterns/backend.md","src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed catalog selection, form hydration, dirty patch generation and reloading. Editor review metadata stays out of cache keys and no engine availability subscription changed.","inputs":["docs/patterns/frontend.md","src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Rechecked Agent create, list and cleanup in the smoke allowlist against the route files. Replaced stale line numbers with stable owner links. The setup probe does not call the changed Agent PUT or exercise shared inference.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/routes/agents/agents.ts","src-server/services/agents/agent-service.ts","src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Compared the PUT body, strict editor intent, missing-policy comparison and 409 refusal against actual route and loader tests. Added older-host and direct-client replacement behavior.","inputs":["docs/reference/api.md","src-server/domain/config-loader-agents.ts","src-server/routes/agents/agents.ts","src-ui/src/views/agent-editor/useAgentsViewModel.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Compared the shared declaration with schemas/agent.schema.json and the stored selection. Added its ID count and length constraints. The legacy model fallback stays separate.","inputs":["docs/reference/config.md","src-server/domain/config-loader-agents.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked setup instructions and the example definition. It relies on an existing Model connection and does not send Agent editor intent or a shared declaration.","inputs":["examples/self-configuring-agent/README.md","src-server/domain/config-loader-agents.ts","src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the linked configuration limits and historical maxSteps finding. The saved model list adds no change to steps, prompts or date validation.","inputs":["docs/architecture/abstraction-review.md","docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the configuration reference link. The new Agent declaration does not change telemetry destinations or the settings schema.","inputs":["docs/design/settings-architecture.md","docs/reference/config.md"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Distinguished the read-only saved policy and update check from shared request negotiation. No provider, room eligibility or admission implementation is claimed.","inputs":["docs/design/task-room-agent-requests.md"]},
+
+    {"path":"docs/design/terminal.md","note":"The API reference change is confined to Agent updates. The linked terminal socket credit and operator transport contract remains unchanged.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the API entry points and Project source pointer. The editor-only check does not change integration authentication, SDK defaults or the Project source API.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Reviewed the clean identity inventory and Agent configuration link. No slug alias, new engine identity or migration is introduced by shared model inspection.","inputs":["docs/plans/agent-identity-supported-surface-inventory.md","docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the Agents route in UX-03 and the product manifest. The same spec covers additional persistence and disclosure states in both themes without changing ownership or release acceptance.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/e2e-coverage-matrix.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Reviewed PR_BROWSER_SMOKE_CONTRACT against the updated rationale. Editor coverage remains in product, outside the unchanged PR smoke selection.","inputs":["docs/testing/browser-smoke.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Inspected the provider detail image and sampled the tour at 1, 2, 3 and 5 seconds. They show the Providers list, provider detail with Advanced closed and the Engines overview. Neither capture opens a missing saved model or a locked Agent picker.","inputs":["src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Inspected the provider detail image and sampled the tour at 1, 2, 3 and 5 seconds. They show the Providers list, provider detail with Advanced closed and the Engines overview. Neither capture opens a missing saved model or a locked Agent picker.","inputs":["src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Inspected the provider detail image and sampled the tour at 1, 2, 3 and 5 seconds. They show the Providers list, provider detail with Advanced closed and the Engines overview. Neither capture opens a missing saved model or a locked Agent picker.","inputs":["src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Inspected the provider detail image and sampled the tour at 1, 2, 3 and 5 seconds. They show the Providers list, provider detail with Advanced closed and the Engines overview. Neither capture opens a missing saved model or a locked Agent picker.","inputs":["src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Inspected the provider detail image and sampled the tour at 1, 2, 3 and 5 seconds. They show the Providers list, provider detail with Advanced closed and the Engines overview. Neither capture opens a missing saved model or a locked Agent picker.","inputs":["src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Inspected the provider detail image and sampled the tour at 1, 2, 3 and 5 seconds. They show the Providers list, provider detail with Advanced closed and the Engines overview. Neither capture opens a missing saved model or a locked Agent picker.","inputs":["src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Inspected the provider detail image and sampled the tour at 1, 2, 3 and 5 seconds. They show the Providers list, provider detail with Advanced closed and the Engines overview. Neither capture opens a missing saved model or a locked Agent picker.","inputs":["src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Inspected the provider detail image and sampled the tour at 1, 2, 3 and 5 seconds. They show the Providers list, provider detail with Advanced closed and the Engines overview. Neither capture opens a missing saved model or a locked Agent picker.","inputs":["src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]}
+  ]
+}

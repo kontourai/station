@@ -613,8 +613,7 @@ export function ProjectTaskRoomConversation({
         >
           <RoomAvatar name={participant.actor.label} agent />
           <div className="task-room-running__main">
-            {participant.work.workState === 'blocked' &&
-            participant.work.workName === "Answer couldn't be posted" ? (
+            {participant.work.workState === 'blocked' ? (
               <span className="task-room-running__line">
                 <strong>{participant.actor.label}</strong>
                 <span>Answer couldn't be posted</span>
@@ -646,8 +645,7 @@ export function ProjectTaskRoomConversation({
               </span>
             )}
             <span className="task-room-running__actions">
-              {participant.work.workState === 'blocked' &&
-              participant.work.workName === "Answer couldn't be posted" ? (
+              {participant.work.workState === 'blocked' ? (
                 <Button
                   variant="ghost"
                   size="sm"
