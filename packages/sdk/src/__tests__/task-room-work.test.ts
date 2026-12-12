@@ -487,6 +487,152 @@ test.each(['', 'publication', `${shareId}&share=other`])(
   },
 );
 
+test('guest requests stay on the browser origin and work without a Device resolver', async () => {
+  const {
+    fetchSharedTaskRoomCapabilities,
+    fetchSharedTaskRoomResults,
+    submitSharedTaskRoomAgentRequest,
+    withdrawSharedTaskRoomRequest,
+    TaskRoomWorkProtocolError,
+  } = await import('@kontourai/station-sdk/client');
+  const {
+    TASK_ROOM_SHARED_WORK_VERSION: version,
+    TASK_ROOM_SHARED_CONTEXT_VERSION: contextVersion,
+    TASK_ROOM_SHARED_RESULT_VERSION: resultVersion,
+  } = await import('@kontourai/station-contracts/task-room-work');
+  const base = 'https://station.test';
+  vi.stubGlobal('window', { location: { origin: base } });
+  const task = {
+    projectId: 'project',
+    taskId: 'task',
+    taskCreatedAt: incarnation,
+  };
+  const input = {
+    version,
+    expectedActorId: 'actor',
+    taskCreatedAt: incarnation,
+    operationId: 'op',
+    agentId: 'agent',
+    modelId: 'model',
+    context: {
+      version: contextVersion,
+      brief: { documentRevision: 'rev', digest: 'a'.repeat(64) },
+      results: [],
+    },
+    prompt: 'Hello',
+    target: { kind: 'new-thread' as const },
+  };
+  const options = {
+    authentication: 'omit' as const,
+    shareId,
+    isCurrent: () => true,
+    signal: new AbortController().signal,
+    timeoutMs: 15000,
+  };
+  const refusal = {
+    version,
+    kind: 'not-sent',
+    reason: 'capacity',
+    expectedActorId: 'actor',
+    ...task,
+    operationId: 'op',
+    inputDigest:
+      '9abed33a631e3318fa62e61c14fa6eb35a859f0eb980a1e3623e2c6ca459e4f2',
+  };
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(
+      response({
+        version,
+        kind: 'available',
+        contextVersion,
+        resultVersion,
+        mode: 'model-only',
+        nextTurn: 'durable',
+        agents: [
+          {
+            agentId: 'agent',
+            definitionFingerprint: `sha256:${'a'.repeat(64)}`,
+            modelIds: ['model'],
+          },
+        ],
+        context: null,
+      }),
+    )
+    .mockResolvedValueOnce(response(refusal))
+    .mockResolvedValueOnce(response(refusal))
+    .mockResolvedValueOnce(response([]));
+  vi.stubGlobal('fetch', fetcher);
+  for (const write of [
+    submitSharedTaskRoomAgentRequest,
+    withdrawSharedTaskRoomRequest,
+  ]) {
+    await expect(write(base, task, input, options)).resolves.toEqual({
+      kind: 'not-sent',
+      reason: 'capacity',
+    });
+  }
+  await expect(
+    fetchSharedTaskRoomResults(base, task, options),
+  ).resolves.toEqual([]);
+  expect(fetcher.mock.calls.map(([, init]) => init?.method)).toEqual([
+    'GET',
+    'POST',
+    'DELETE',
+    'GET',
+  ]);
+  for (const [url, init] of fetcher.mock.calls) {
+    expect(new URL(String(url)).origin).toBe(base);
+    expect(new URL(String(url)).searchParams.get('share')).toBe(shareId);
+    expect(new Headers(init?.headers).has('Authorization')).toBe(false);
+    expect(init?.redirect).toBe('error');
+    expect(init?.signal).toBeDefined();
+  }
+  fetcher.mockClear();
+  // A host-scoped request must still match a selected Device.
+  await expect(
+    fetchSharedTaskRoomCapabilities(base, task.taskId, {
+      shareId,
+      isCurrent: () => true,
+      requestScope: { apiBase: base, authorityKey: 'unresolved' },
+    }),
+  ).resolves.toMatchObject({ kind: 'unavailable' });
+  for (const destination of [
+    'https://other.test',
+    'http://station.test',
+    `${base}:7443`,
+    `${base}/nested`,
+    `${base}@other.test`,
+  ]) {
+    await expect(
+      submitSharedTaskRoomAgentRequest(destination, task, input, options),
+    ).resolves.toEqual({ kind: 'not-sent', reason: 'authority' });
+    await expect(
+      fetchSharedTaskRoomResults(destination, task, options),
+    ).rejects.toBeInstanceOf(TaskRoomWorkProtocolError);
+  }
+  for (const extra of [
+    { headers: { Authorization: 'Bearer override' } },
+    { headers: { 'X-Station-Test': 'override' } },
+    { credential: 'override' },
+    { credentialOrigin: base },
+    { requireCredential: true },
+    { requestScope: { apiBase: base, authorityKey: 'mixed' } },
+  ]) {
+    // Simulate an untyped caller adding conflicting options.
+    const mixed = { ...options };
+    Object.assign(mixed, extra);
+    await expect(
+      withdrawSharedTaskRoomRequest(base, task, input, mixed),
+    ).resolves.toEqual({ kind: 'not-sent', reason: 'authority' });
+  }
+  vi.stubGlobal('window', undefined);
+  await expect(
+    fetchSharedTaskRoomResults(base, task, options),
+  ).rejects.toBeInstanceOf(TaskRoomWorkProtocolError);
+  expect(fetcher).not.toHaveBeenCalled();
+});
+
 test('shared discovery refuses unsupported hosts before POST', async () => {
   sharedAuthority();
   const { submitSharedTaskRoomAgentRequest } = await import(

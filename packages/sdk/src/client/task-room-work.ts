@@ -320,34 +320,70 @@ export async function submitTaskRoomAgentRequest(
   );
 }
 
-export interface SharedWorkRequestOptions extends ClientRequestOptions {
+type SharedWorkAccess = {
   /** The publication the caller reviewed, retained for lookup and retries. */
   shareId: string;
-  requestScope: ApiRequestScope;
   isCurrent: () => boolean;
-}
+};
+
+export type SharedWorkRequestOptions = SharedWorkAccess &
+  (
+    | (ClientRequestOptions & {
+        requestScope: ApiRequestScope;
+        authentication?: 'required';
+      })
+    | {
+        /** Account entry uses the signed-in browser on the host's own origin. */
+        authentication: 'omit';
+        signal?: AbortSignal;
+        timeoutMs?: number | null;
+        requestScope?: never;
+        headers?: never;
+        credential?: never;
+        credentialOrigin?: never;
+        requireCredential?: never;
+      }
+  );
+
 const publicationId = z.string().uuid();
 function captureSharedOptions(
   apiBase: string,
   options: SharedWorkRequestOptions,
-): SharedWorkRequestOptions | undefined {
-  const captured = {
+): (SharedWorkRequestOptions & { redirect?: 'error' }) | undefined {
+  const { shareId, isCurrent, signal } = options;
+  if (!publicationId.safeParse(shareId).success || !isCurrent()) return;
+  if (options.authentication === 'omit') {
+    const browser = (
+      globalThis as { window?: { location?: { origin?: string } } }
+    ).window;
+    if (
+      browser?.location?.origin !== apiBase ||
+      !/^https?:\/\//.test(apiBase) ||
+      options.requestScope !== undefined ||
+      options.headers !== undefined ||
+      options.credential !== undefined ||
+      options.credentialOrigin !== undefined ||
+      options.requireCredential !== undefined
+    )
+      return;
+    return {
+      authentication: 'omit',
+      redirect: 'error',
+      shareId,
+      isCurrent,
+      signal,
+      timeoutMs: options.timeoutMs,
+    };
+  }
+  if (options.requestScope?.apiBase !== apiBase) return;
+  return {
     ...options,
+    shareId,
+    isCurrent,
+    signal,
     headers: options.headers ? { ...options.headers } : undefined,
-    requestScope: {
-      apiBase: options.requestScope.apiBase,
-      authorityKey: options.requestScope.authorityKey,
-    },
-    isCurrent: options.isCurrent,
-    signal: options.signal,
+    requestScope: { apiBase, authorityKey: options.requestScope.authorityKey },
   };
-  if (
-    !publicationId.safeParse(captured.shareId).success ||
-    captured.requestScope.apiBase !== apiBase ||
-    !captured.isCurrent()
-  )
-    return;
-  return captured;
 }
 function sharedReadOptions(
   apiBase: string,
