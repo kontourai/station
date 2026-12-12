@@ -37,6 +37,7 @@ import { GiveToAgentsPicker } from './GiveToAgentsPicker';
 import { IntegrationEnvironment } from './IntegrationEnvironment';
 import { OAuthClientSecretBinding } from './OAuthClientSection';
 import {
+  CONFIG_MESSAGES,
   configProblemMessage,
   extractPastedSecrets,
   type PastedServer,
@@ -143,6 +144,21 @@ export function AddToolServerDialog({
     setPasteIssue(undefined);
     setError(undefined);
     if (paste.current) paste.current.value = '';
+    const endpoint = value.trim();
+    if (/^https?:\/\//i.test(endpoint)) {
+      const draft = {
+        ...EMPTY,
+        transport: 'streamable-http' as const,
+        endpoint,
+      };
+      if (/\s/.test(endpoint) || toolServerConfigIssue(draft)) {
+        setPasteIssue(CONFIG_MESSAGES.address);
+        return;
+      }
+      setManual(draft);
+      setMode('form');
+      return;
+    }
     const parsed = extractPastedSecrets(value, 'tool-server');
     if (!('candidates' in parsed)) {
       setPasteIssue(parsed.error);
@@ -326,6 +342,9 @@ export function AddToolServerDialog({
   }
   const action = local ? 'Add and run a check' : 'Add and check';
   const addedStatus = added && toolServerStatus(added);
+  const nextAction =
+    added && toolServerStatus({ ...added, enabled: true }).action;
+  const needsAccount = nextAction === 'Sign in' || nextAction === 'Set up';
 
   return (
     <Dialog
@@ -379,6 +398,10 @@ export function AddToolServerDialog({
                     >
                       Turn on
                     </Button>
+                  ) : needsAccount ? (
+                    <Button variant="primary" onClick={() => onOpen(added.id)}>
+                      {nextAction}
+                    </Button>
                   ) : (
                     <Button
                       variant="primary"
@@ -425,7 +448,11 @@ export function AddToolServerDialog({
           )}
           {added.enabled === false && (
             <p className="page__subtitle">
-              Turn it on before giving it to agents.
+              {needsAccount
+                ? nextAction === 'Sign in'
+                  ? 'Turn it on, then sign in before adding it to agents.'
+                  : 'Turn it on, then finish setup before adding it to agents.'
+                : 'Turn it on before giving it to agents.'}
             </p>
           )}
           {local && added.enabled === false && (
@@ -500,6 +527,7 @@ export function AddToolServerDialog({
                         className="editor-input"
                         aria-describedby={pasteIssue ? pasteIssueId : undefined}
                         aria-invalid={pasteIssue ? true : undefined}
+                        placeholder="Paste a server address or MCP JSON"
                         autoComplete="off"
                         spellCheck={false}
                         onChange={() => setPasteIssue(undefined)}

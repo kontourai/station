@@ -37,15 +37,18 @@ const server = {
 };
 
 function mount({
+  authorization,
   failSecure = false,
   failCreate,
   catalogue,
 }: {
+  authorization?: 'awaiting-operator-consent' | 'client-id-required';
   failSecure?: boolean;
   failCreate?: boolean;
   catalogue?: RegistryItem[];
 } = {}) {
   const calls: Array<{ path: string; body: unknown }> = [];
+  const onOpen = vi.fn();
   let clientSecretLinked = false;
   const githubServer = {
     ...server,
@@ -120,6 +123,11 @@ function mount({
         case '/secret-bindings/fixture-binding/bind':
           clientSecretLinked = true;
           return Response.json({ success: true, data: { outcome: 'bound' } });
+        case '/integrations/reports/enabled':
+          return Response.json({
+            success: true,
+            data: { id: 'reports', enabled: true },
+          });
         case '/integrations/reviewed':
         case '/integrations/reports/environment':
         case '/integrations/reports/reconnect':
@@ -131,7 +139,22 @@ function mount({
               { success: false, error: 'Fixture write refused.' },
               { status: 409 },
             );
-          return Response.json({ success: true, data: server });
+          return Response.json({
+            success: true,
+            data: authorization
+              ? {
+                  ...server,
+                  transport: 'streamable-http',
+                  ...(path.endsWith('/reconnect') && {
+                    probe: {
+                      ok: false,
+                      toolCount: 0,
+                      authorization: { state: authorization },
+                    },
+                  }),
+                }
+              : server,
+          });
         default:
           throw new Error(`Unexpected fixture request: ${path}`);
       }
@@ -147,12 +170,12 @@ function mount({
         <AddToolServerDialog
           initialTab={catalogue ? 'list' : 'own'}
           onClose={vi.fn()}
-          onOpen={vi.fn()}
+          onOpen={onOpen}
         />
       </QueryClientProvider>
     </NavigationProvider>,
   );
-  return { calls, client };
+  return { calls, client, onOpen };
 }
 
 function pasteConfig(text: string) {
@@ -160,6 +183,69 @@ function pasteConfig(text: string) {
     clipboardData: { getData: () => text },
   });
 }
+
+test.each([
+  ['awaiting-operator-consent', 'Sign in', 'http://127.0.0.1:48202/mcp'],
+  ['client-id-required', 'Set up', 'https://workspace.example/mcp'],
+] as const)(
+  'pasted address requires review and routes %s to server settings',
+  async (authorization, action, endpoint) => {
+    const { calls, onOpen } = mount({ authorization });
+    pasteConfig('  ' + endpoint + '  ');
+    expect(screen.getByLabelText<HTMLInputElement>('Address').value).toBe(
+      endpoint,
+    );
+    const add = screen.getByRole<HTMLButtonElement>('button', {
+      name: 'Add and check',
+    });
+    expect(add.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'Reports' },
+    });
+    expect(calls).toEqual([]);
+    fireEvent.click(add);
+    const enable = await screen.findByRole('button', { name: 'Turn on' });
+    await waitFor(() =>
+      expect(screen.getByText(/Turn it on, then/)).toBeTruthy(),
+    );
+    expect(calls[0]).toMatchObject({
+      path: '/integrations/reviewed',
+      body: {
+        id: 'reports',
+        displayName: 'Reports',
+        transport: 'streamable-http',
+        endpoint,
+      },
+    });
+    expect(calls.map((c) => c.path)).toEqual([
+      '/integrations/reviewed',
+      '/integrations/reports/reconnect',
+    ]);
+    fireEvent.click(enable);
+    fireEvent.click(await screen.findByRole('button', { name: action }));
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith('reports');
+    expect(screen.queryByText('Give it to agents')).toBeNull();
+    expect(calls.at(-1)).toMatchObject({
+      path: '/integrations/reports/enabled',
+      body: { enabled: true },
+    });
+  },
+);
+
+test.each([
+  'https://user:private@workspace.example/mcp',
+  'https://workspace.example/mcp?code=private',
+  'https://workspace.example/mcp#private',
+  'https://workspace.example/mcp\nprivate',
+])('an unsafe address stays out of the form and requests (%#)', (endpoint) => {
+  const { calls } = mount();
+  pasteConfig(endpoint);
+  expect(screen.getByText(/can’t keep credentials/)).toBeTruthy();
+  expect(screen.getByLabelText<HTMLTextAreaElement>('Config').value).toBe('');
+  expect(screen.queryByLabelText('Address')).toBeNull();
+  expect(document.body.innerHTML).not.toContain('private');
+  expect(calls).toEqual([]);
+});
 
 test('asks which pasted server to add and runs the local check only after explicit consent', async () => {
   const { calls } = mount();
