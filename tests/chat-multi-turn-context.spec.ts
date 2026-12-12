@@ -199,18 +199,87 @@ test.describe('Multi-turn context retention', () => {
     return draft;
   }
 
+  async function withPrivateMemory(
+    api: AuthenticatedE2ERequest,
+    run: () => Promise<void>,
+  ) {
+    const preview = '/api/feature-previews/private-memory';
+    const setEnabled = async (enabled: boolean) => {
+      const response = await api.put(preview, { data: { enabled } });
+      expect(response.ok()).toBe(true);
+    };
+    await setEnabled(true);
+    try {
+      await run();
+    } finally {
+      await setEnabled(false);
+    }
+  }
+
+  test('Review opens an explicit chat memory for a decision on a narrow screen', async ({
+    request,
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const api = createAuthenticatedE2ERequest(request);
+    const { agentSlug } = await seedChat(api);
+    const marker = `AMBER-${Date.now()}`;
+    await withPrivateMemory(api, async () => {
+      const draft = await homeDraft(page, agentSlug);
+      await draft
+        .getByRole('textbox', {
+          name: 'What would you like done?',
+          exact: true,
+        })
+        .fill(`Remember: Envelope color = ${marker}`);
+      await draft.getByRole('button', { name: 'Start', exact: true }).click();
+      const notice = page.getByTestId('toast-card').filter({
+        hasText: 'Ready for review in Your knowledge.',
+      });
+      await expect(notice).toBeVisible();
+      await expect(notice).not.toContainText(marker);
+      await notice.getByRole('button', { name: 'Review' }).click();
+      await expect(page).toHaveURL(
+        (url) =>
+          url.pathname === '/settings' &&
+          url.searchParams.get('view') === 'knowledge',
+      );
+      await page.setViewportSize({ width: 390, height: 844 });
+      const review = page.getByRole('region', { name: 'Review memory' });
+      const item = review.getByRole('listitem').filter({ hasText: marker });
+      await item.getByRole('button', { name: 'Review' }).click();
+      const why = item.getByText('Why review?', { exact: true });
+      const decline = item.getByRole('button', { name: 'Don’t save' });
+      for (const control of [
+        why,
+        decline,
+        item.getByRole('button', { name: 'Remember', exact: true }),
+        item.getByRole('button', { name: 'More ways to decide' }),
+      ]) {
+        await control.click({ trial: true });
+        expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(
+          44,
+        );
+      }
+      await why.click();
+      await expect(item.getByRole('list')).toBeVisible();
+      await decline.click();
+      const decided = review.getByText(/^Decided \(\d+\)$/);
+      await decided.click();
+      expect((await decided.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      await expect(item.getByText('Not remembered')).toBeVisible();
+    });
+  });
+
   test('a new chat applies its memory choice before the first model request', async ({
     request,
     page,
   }) => {
     test.setTimeout(180_000);
     const api = createAuthenticatedE2ERequest(request);
-    const preview = '/api/feature-previews/private-memory';
     const { agentSlug, chatRequests } = await seedChat(api);
     const marker = 'SAPPHIRE-' + Date.now();
-    const enable = await api.put(preview, { data: { enabled: true } });
-    expect(enable.ok()).toBe(true);
-    try {
+    await withPrivateMemory(api, async () => {
       await page.goto('/settings?view=knowledge');
       const review = page.getByRole('region', { name: 'Review memory' });
       await review.getByRole('button', { name: 'Add memory' }).click();
@@ -286,11 +355,7 @@ test.describe('Multi-turn context retention', () => {
             .getByText(FIXTURE_REPLY, { exact: true }),
         ).toBeVisible();
       }
-    } finally {
-      expect((await api.put(preview, { data: { enabled: false } })).ok()).toBe(
-        true,
-      );
-    }
+    });
   });
 
   test('a second real turn carries the first turn as context in its request body', async ({
