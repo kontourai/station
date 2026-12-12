@@ -4,8 +4,10 @@ import {
 } from '@kontourai/station-connect';
 import type { PairedDevice } from '@kontourai/station-contracts';
 import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
+import { ActionRow } from '../../components/ActionRow';
+import { Button } from '../../components/Button';
 import { LinkedConversationHistory } from '../../components/chat/LinkedConversationHistory';
-import { PageCreateAction } from '../../components/PageCreateAction';
+import { PhoneGlyph, RefreshGlyph } from '../../components/icons/Glyph';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
 import { Tag } from '../../components/Tag';
@@ -78,10 +80,12 @@ function sectionDescription(
  */
 export function StationOverview({
   phone,
+  onOpenUpdates,
   renaming,
   onRenameDone,
 }: {
   phone: boolean;
+  onOpenUpdates: (target: 'server') => void;
   /** The Rename editor is open; the identity line in the header opened it. */
   renaming: boolean;
   onRenameDone: () => void;
@@ -100,10 +104,25 @@ export function StationOverview({
           onDone={onRenameDone}
         />
       ) : null}
-      <PageCreateAction
-        label={PAIRING_LABELS.connectDevice}
-        phone="inline"
-        onClick={() => openConnectionsModal({ mode: 'pair-host' })}
+      <ActionRow
+        label="Server controls"
+        overflowLabel="More server controls"
+        primaryFirst
+        primary={
+          <Button
+            variant="primary"
+            onClick={() => openConnectionsModal({ mode: 'pair-host' })}
+          >
+            <PhoneGlyph />
+            {PAIRING_LABELS.connectDevice}
+          </Button>
+        }
+        secondary={
+          <Button onClick={() => onOpenUpdates('server')}>
+            <RefreshGlyph />
+            Server updates
+          </Button>
+        }
       />
       <PendingAccessRequests />
       {flags.has('linked-conversation-history') ? (

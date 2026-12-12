@@ -5,8 +5,8 @@ import {
   coreUpdateScopeFromContext,
   useConnectedServerUpdateContext,
 } from '../../hooks/useConnectedServerUpdateContext';
+import { serverIdentityMatchesView } from '../../lib/serverUpdateStatus';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
-import { serverIdentityMatchesView } from '../../views/settings/coreUpdatePresentation';
 import { Dialog } from '../Dialog';
 import { desktopUpdateControlView } from '../desktop-update/desktopUpdatePresentation';
 import { useDesktopUpdateState } from '../desktop-update/useDesktopUpdateState';

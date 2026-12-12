@@ -147,6 +147,30 @@ describe('packaged local browser open', () => {
       }),
     ).rejects.toThrow('station open --print');
   });
+  test('opens the fixed management page without printing its credential', async () => {
+    const open = vi.fn().mockResolvedValue(true);
+    const stdout = vi.fn();
+    const token = 'c'.repeat(43);
+    const deps = {
+      readRegistry: () => ({
+        version: 1 as const,
+        instances: { preview: instance },
+      }),
+      isLive: () => true,
+      mintToken: vi.fn().mockResolvedValue(token),
+      open,
+      stdout,
+    };
+    await runOpenCommand(['--manage'], deps);
+    expect(open).toHaveBeenCalledWith(
+      `http://localhost:5492/station#station-ui-bootstrap=${token}`,
+    );
+    expect(JSON.stringify(stdout.mock.calls)).not.toContain(token);
+    await expect(
+      runOpenCommand(['--manage=https://other.test'], deps),
+    ).rejects.toThrow('Usage');
+    expect(deps.mintToken).toHaveBeenCalledTimes(1);
+  });
   test('requires a selection when multiple live instances exist', async () => {
     const open = vi.fn();
     await expect(
