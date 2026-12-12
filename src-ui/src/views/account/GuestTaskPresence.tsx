@@ -4,6 +4,7 @@ import { Dialog } from '../../components/Dialog';
 import { CheckGlyph, PeopleGlyph } from '../../components/icons/Glyph';
 import { RoomAvatar } from '../../components/room/RoomAvatar';
 import { StatusChip } from '../../components/StatusChip';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import type { GuestPresenceView } from './guest-task-presence';
 import './GuestTaskPresence.css';
 
@@ -15,6 +16,7 @@ export function GuestTaskPresence({ view }: { view: GuestPresenceView }) {
     pending,
   } = view;
   const count = people.length;
+  const compact = useIsMobile();
   const label = count
     ? `Here now · ${count}`
     : visible
@@ -30,16 +32,17 @@ export function GuestTaskPresence({ view }: { view: GuestPresenceView }) {
         aria-expanded={open}
         onClick={() => setOpen(true)}
       >
-        <span className="guest-presence__compact" aria-hidden="true">
-          <PeopleGlyph />
-          {count || null}
-        </span>
-        <span className="guest-presence__wide" aria-hidden="true">
-          {people.slice(0, 3).map((person) => (
-            <RoomAvatar key={person.key} name={person.label} />
-          ))}
-          {count === 0 && !visible && <PeopleGlyph />}
-          {label}
+        <span className="guest-presence__summary" aria-hidden="true">
+          {compact || (!count && !visible) ? (
+            <PeopleGlyph />
+          ) : (
+            people
+              .slice(0, 3)
+              .map((person) => (
+                <RoomAvatar key={person.key} name={person.label} />
+              ))
+          )}
+          {compact ? count || null : label}
         </span>
         {visible && <CheckGlyph />}
       </Button>

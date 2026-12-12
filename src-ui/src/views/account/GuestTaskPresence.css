@@ -3,18 +3,15 @@
   min-block-size: 44px;
   min-inline-size: 44px;
 }
-.guest-presence__wide,
+.guest-presence__summary,
 .guest-presence__people li,
 .guest-presence__self {
   display: flex;
   align-items: center;
   gap: var(--k-space-2);
 }
-.guest-presence__wide {
+.guest-presence__summary {
   white-space: nowrap;
-}
-.guest-presence__compact {
-  display: none;
 }
 .guest-presence__people {
   list-style: none;
@@ -29,14 +26,4 @@
 .guest-presence__people + .guest-presence__self {
   padding-block-start: var(--k-space-3);
   border-block-start: var(--k-border-thin) solid var(--k-line);
-}
-@media (max-width: 768px) {
-  .guest-presence__wide {
-    display: none;
-  }
-  .guest-presence__compact {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--k-space-1);
-  }
 }
