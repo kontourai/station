@@ -93,7 +93,12 @@ export function useChatStatusPill({
   onRecoveryFocus?: () => boolean;
   /** Opens this chat's Agents list (pane or phone sheet). */
   onOpenAgents?: () => void;
-}): { pill: ReactNode; statusInPill: boolean; stopInPill: boolean } {
+}): {
+  pill: ReactNode;
+  statusInPill: boolean;
+  stopInPill: boolean;
+  resyncInPill: boolean;
+} {
   const [view, setView] = useState<'loading' | 'mounted' | 'unavailable'>(
     'loading',
   );
@@ -196,14 +201,16 @@ export function useChatStatusPill({
       activeSession.conversationActivity?.openTurn?.threadId,
     ],
   );
-  const presentingApproval =
+  const showingConversationStatus =
     enabled &&
     view === 'mounted' &&
-    pendingApprovals.length > 0 &&
-    !observationUnavailable &&
     streamStatus?.kind !== 'blocked' &&
     streamStatus?.kind !== 'reconnecting' &&
     streamStatus?.kind !== 'catching-up';
+  const presentingApproval =
+    showingConversationStatus &&
+    pendingApprovals.length > 0 &&
+    !observationUnavailable;
   useEffect(() => {
     if (!presentingApproval) return;
     return claimApprovalThreads(threadIds);
@@ -241,9 +248,17 @@ export function useChatStatusPill({
     next.current = 0;
   }, [requestKey]);
 
-  if (!enabled) return { pill: null, statusInPill: false, stopInPill: false };
+  if (!enabled)
+    return {
+      pill: null,
+      statusInPill: false,
+      stopInPill: false,
+      resyncInPill: false,
+    };
   return {
     statusInPill: view !== 'unavailable',
+    resyncInPill:
+      showingConversationStatus && observationUnavailable && !!onResync,
     stopInPill: !!stopControl && view === 'mounted',
     pill: (
       <LazyBoundary

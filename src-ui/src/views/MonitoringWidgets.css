@@ -689,18 +689,27 @@
   flex: 1;
 }
 
-.search-input {
+.search-wrapper .search-input {
   width: 100%;
-  padding: 0.5rem 1rem;
-  background: var(--bg-tertiary);
-  border: 1px solid var(--border-primary);
-  border-radius: 4px;
-  color: var(--text-primary);
-  font-size: var(--st-prose);
+  padding-inline-end: calc(44px + var(--k-space-2));
 }
 
-.search-input::placeholder {
-  color: var(--text-secondary);
+@media (max-width: 768px), (pointer: coarse) {
+  .search-wrapper .search-input {
+    min-height: 44px;
+    font-size: max(var(--st-field-floor), var(--st-heading));
+  }
+
+  .search-wrapper .search-clear {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .monitoring-sessions > summary,
+  .log-details summary {
+    min-height: 44px;
+    align-content: center;
+  }
 }
 
 .search-clear {

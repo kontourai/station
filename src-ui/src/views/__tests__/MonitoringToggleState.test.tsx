@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 import { MonitoringLogControls } from '../MonitoringLogControls';
 import { MonitoringTimeControls } from '../MonitoringTimeControls';
@@ -50,6 +50,24 @@ const logProps = {
 };
 
 describe('Monitoring toggle state', () => {
+  test('log search forwards the query and clears it from the toolbar', () => {
+    const onSearchQueryChange = vi.fn();
+    render(
+      <MonitoringLogControls
+        {...logProps}
+        eventTypeFilter={[]}
+        searchQuery="agent:notes"
+        onSearchQueryChange={onSearchQueryChange}
+      />,
+    );
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search logs' }), {
+      target: { value: 'agent:review' },
+    });
+    expect(onSearchQueryChange).toHaveBeenCalledWith('agent:review');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(onSearchQueryChange).toHaveBeenLastCalledWith('');
+  });
+
   test('LIVE reports its own pressed state in both directions', () => {
     const { rerender } = render(
       <MonitoringTimeControls {...timeProps} isLiveMode />,

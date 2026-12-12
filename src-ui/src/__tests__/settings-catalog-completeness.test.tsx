@@ -2474,11 +2474,16 @@ describe('settings catalog completeness', () => {
   // `settings:theme` / `settings:accent-color` targets still reveal a row
   // rather than reporting a target that no longer exists.
   test.each([
-    ['theme', 'Theme'],
-    ['accent-color', 'Accent color'],
+    ['theme', 'Theme', 'Open Appearance', '/appearance'],
+    [
+      'accent-color',
+      'Accent color',
+      'Choose accent',
+      '/appearance?section=accent',
+    ],
   ])(
     'a recorded highlight=%s link reveals its row, which opens Appearance',
-    async (highlight, title) => {
+    async (highlight, title, label, path) => {
       navigateMock.mockClear();
       window.history.replaceState(
         {},
@@ -2495,10 +2500,10 @@ describe('settings catalog completeness', () => {
       )!;
       fireEvent.click(
         within(row).getByRole('button', {
-          name: `Open Appearance for ${title}`,
+          name: label,
         }),
       );
-      expect(navigateMock).toHaveBeenCalledWith('/appearance');
+      expect(navigateMock).toHaveBeenCalledWith(path);
     },
   );
 
@@ -2622,9 +2627,8 @@ describe('settings catalog completeness', () => {
       await screen.findByRole('checkbox', { name: 'Quiet hours' }),
     ).toBeTruthy();
     fireEvent.change(filter, { target: { value: 'text size' } });
-    expect(
-      screen.getByRole('button', { name: 'Open Appearance for Theme' }),
-    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Adjust text size' }));
+    expect(navigateMock).toHaveBeenCalledWith('/appearance?section=text');
     expect(screen.queryByRole('checkbox', { name: 'Quiet hours' })).toBeNull();
   });
 

@@ -8,9 +8,9 @@ Tasks, approvals or conversations into it.
 ## Browse Apps
 
 Enable **Apps library** in **Settings → Advanced → Feature previews**, then
-choose **Browse apps** in the **Apps** section. On a phone, open the
-navigation drawer first. The collapsed rail has no **Browse apps** button:
-**Discover** is how apps are added.
+choose **Your apps** in the **Apps** section. On a phone, open the
+navigation drawer first. Expand the rail to see **Your apps**. Use
+**Discover** to add apps.
 
 The Apps launcher searches your personal layouts by name, description, address
 and plugin. **Your Boards** lists records without a plugin source; **Plugin

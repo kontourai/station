@@ -4,7 +4,7 @@ import type {
   MotionPreference,
   ThemePreference,
 } from '@kontourai/station-contracts/device-settings';
-import { useCallback, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { Button } from '../components/Button';
 import { CheckGlyph } from '../components/icons/Glyph';
 import { PageCallout } from '../components/PageCallout';
@@ -325,6 +325,17 @@ function appliedKey(resolved: ResolvedColorTheme): string {
 }
 
 export function AppearancePage() {
+  useEffect(() => {
+    const section = new URLSearchParams(window.location.search).get('section');
+    if (section !== 'accent' && section !== 'text') return;
+    const group = document.getElementById(`appearance-${section}`);
+    const control =
+      group?.querySelector<HTMLElement>(
+        'input:checked, button[aria-pressed="true"]',
+      ) ?? group?.querySelector<HTMLElement>('input, button');
+    control?.focus();
+    group?.scrollIntoView?.({ block: 'start' });
+  }, []);
   const settings = useDeviceSettings();
   const { setDeviceSetting, setDeviceSettings } = useDeviceSettingsActions();
   const { locale } = useLocale();
@@ -471,6 +482,7 @@ export function AppearancePage() {
       <PageSection
         className="appearance__section"
         title="Text"
+        id="appearance-text"
         description={formatSettingsMessage('scopeDevice', locale)}
       >
         <TextSizeRow
@@ -611,7 +623,7 @@ export function AppearancePage() {
         </PageSection>
       )}
 
-      <PageSection className="appearance__section">
+      <PageSection id="appearance-accent" className="appearance__section">
         {family ? (
           <PageRow
             title="Accent"

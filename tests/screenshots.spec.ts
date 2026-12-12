@@ -1361,6 +1361,11 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
     name: 'Status unavailable — resync this conversation',
     exact: true,
   });
+  const recovery = page.locator('.conversation-open-recovery');
+  await expect(recovery).toBeVisible();
+  await expect(
+    recovery.getByRole('button', { name: 'Retry', exact: true }),
+  ).toHaveCount(0);
   const box = await resync.boundingBox();
   expect(box).not.toBeNull();
   expect(box!.x).toBeGreaterThanOrEqual(0);
@@ -3866,7 +3871,7 @@ function appsLibraryScreens(details = false): Screen[] {
               .getByRole('button', { name: 'Toggle menu', exact: true })
               .click();
           await page
-            .getByRole('button', { name: 'Browse apps', exact: true })
+            .getByRole('button', { name: 'Your apps', exact: true })
             .click();
           const library = page.getByRole('dialog', {
             name: 'Apps',

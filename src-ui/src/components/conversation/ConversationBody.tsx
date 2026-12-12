@@ -62,6 +62,7 @@ import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStat
 import type { useChatInput } from '../../hooks/useChatInput';
 import { useFeatureSettings } from '../../hooks/useFeatureSettings';
 import { useFollowUpAttachmentsSupport } from '../../hooks/useFollowUpAttachmentsSupport';
+import { useOverflows } from '../../hooks/useOverflows';
 import { useShareReceiver } from '../../hooks/useShareReceiver';
 import { useSTT } from '../../hooks/useSTT';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
@@ -184,6 +185,29 @@ import {
 } from './SettledConversationNotes';
 import { useConversationController } from './useConversationController';
 
+function EmptyTranscriptStatus({
+  children,
+  loadingLabel,
+}: {
+  children: React.ReactNode;
+  loadingLabel?: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const scrollable = useOverflows(ref);
+  return (
+    <div
+      ref={ref}
+      className="chat-messages chat-messages--empty"
+      role="status"
+      tabIndex={scrollable ? 0 : undefined}
+      aria-busy={loadingLabel ? true : undefined}
+      aria-label={loadingLabel}
+    >
+      {children}
+    </div>
+  );
+}
+
 const loadAgentScheduleNotes = () => import('../chat-dock/AgentScheduleNotes');
 
 const loadChatMessageList = () =>
@@ -200,13 +224,9 @@ const loadChatMessageList = () =>
  * tests/transcript-load-stability.spec.ts).
  */
 const CHAT_MESSAGE_LIST_PENDING = (
-  <div
-    className="chat-messages chat-messages--empty"
-    role="status"
-    aria-label="Loading chat"
-  >
+  <EmptyTranscriptStatus loadingLabel="Loading chat">
     <ConversationLoadingStage step="rendering" />
-  </div>
+  </EmptyTranscriptStatus>
 );
 
 const loadOutboundQueuedMessages = () =>
@@ -936,6 +956,7 @@ function LiveConversationBody({
   const {
     pill: statusPill,
     statusInPill,
+    resyncInPill,
     stopInPill,
   } = useChatStatusPill({
     activeSession,
@@ -2306,16 +2327,8 @@ function LiveConversationBody({
          * and read "No messages yet" instead — a true sentence that is not
          * the reason nothing can be sent.
          */
-        <div
-          className="chat-messages chat-messages--empty"
-          // One status region for the filler's whole life: it exists before
-          // the empty state or notice it later announces (a region created
-          // together with its text is often not read), and while loading it
-          // carries the wait itself, so the skeleton inside is not a second,
-          // nested region.
-          role="status"
-          aria-busy={showLoadingSkeleton || undefined}
-          aria-label={showLoadingSkeleton ? loadingLabel : undefined}
+        <EmptyTranscriptStatus
+          loadingLabel={showLoadingSkeleton ? loadingLabel : undefined}
         >
           {historyElisionNotice}
           {historyFailureNotice ??
@@ -2339,7 +2352,7 @@ function LiveConversationBody({
                 canSend={callerMayContinue}
               />
             ))}
-        </div>
+        </EmptyTranscriptStatus>
       )}
       {displayedTranscriptMessages.length > 0 && (
         <BoundBrowserActivityProvider
@@ -3091,8 +3104,8 @@ function LiveConversationBody({
         A slow load offers no "Start new chat": the user opened THIS chat, the
         inbox and new-chat controls stay reachable throughout, and the draft
         stays editable (`allowDraftWhileDisabled`). The exits belong to a load
-        that actually failed: the recovery notice below (Retry + Start new
-        chat) and the history-failure notice (Retry).
+        that actually failed: Resync or the recovery notice below for a failed
+        check, and the history-failure notice for a failed transcript read.
       */}
       {recoveryOpen ? (
         <LazyBoundary
@@ -3119,9 +3132,10 @@ function LiveConversationBody({
             // the read this client already makes to see the chat. Start new
             // chat follows the server's `callerAccess.startChat` (`onNewChat`
             // is already withheld when it refused).
-            onRetry: onRetryConversationOpen
-              ? () => void onRetryConversationOpen()
-              : undefined,
+            onRetry:
+              onRetryConversationOpen && !(unverifiedOpen && resyncInPill)
+                ? () => void onRetryConversationOpen()
+                : undefined,
             // The draft typed while the chat was opening goes with it, so a
             // read-only verdict does not strand that text in a dead composer.
             onStartNew: onNewChat

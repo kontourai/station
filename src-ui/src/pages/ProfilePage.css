@@ -413,3 +413,10 @@
     padding: 2rem 1.5rem;
   }
 }
+
+@media (max-width: 768px), (pointer: coarse) {
+  .profile-card__copy-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

@@ -828,11 +828,12 @@ test.describe('Settings', () => {
     await page.getByRole('link', { name: 'Appearance', exact: true }).click();
     await page
       .getByRole('button', {
-        name: 'Open Appearance for Accent color',
+        name: 'Choose accent',
         exact: true,
       })
       .click();
-    await expect(page).toHaveURL(/\/appearance$/);
+    await expect(page).toHaveURL(/\/appearance\?section=accent$/);
+    await expect(page.locator('#appearance-accent :focus')).toBeVisible();
     const swatch = page.getByRole('button', {
       name: 'Accent color #6366f1',
       exact: true,

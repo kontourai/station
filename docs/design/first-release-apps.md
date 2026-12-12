@@ -44,7 +44,7 @@ On a phone: The drawer shows the same empty Apps section above Discover.
 
 1. **APPS starts empty with one hint line and Discover. Nothing is pre-added.** _(layout; slice 1.5)_
 2. **The found-engine rows, exactly as first run draws them, naming the machine (Studio Mac).** This is the next state of the first-run Home, after usage sharing is answered. _(layout; slice 1.7)_
-3. **The apps tip, in the slot the usage-sharing card used: what an app is, Discover apps, and dismiss.** Only one card sits under the composer at a time: first usage sharing, then this tip. The Codex prompt import offer, when there is one, comes between them (`first-run-08` change 4). The tip explains where an app opens and what it can show. It names no apps because a fresh Station may have none. _(layout, copy; slice 1.8)_
+3. **On phones, Discover apps is a dismissible tip below the composer.** The drawer hides Discover until opened. Desktop Home leaves the shortcut in the sidebar. The tip follows usage sharing and any Codex prompt import offer. Only one card appears at a time. _(layout, copy, slice 1.8)_
 
 ### `apps-02` Sidebar with apps and row menu
 

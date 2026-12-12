@@ -199,7 +199,7 @@ address it gave a Board (#4405) and the collapsed rail's one dashboard button
 with its popup were retired with the old sidebar: the rail now shows each app
 as an icon. See [the quiet sidebar](#quiet-sidebar-first-release).
 
-The default-off **Apps library** preview adds **Browse apps** to this section's
+The default-off **Apps library** preview adds **Your apps** to this section's
 top, in the expanded sidebar and the phone drawer. It presents the same personal
 Layout inventory as searchable launch tiles, grouped by recorded plugin source,
 and edits metadata through the existing SDK mutations. Named creation opens the
@@ -346,7 +346,7 @@ quiet sidebar (`navigation-06`, `-07`, `-10`, `-11`). It was built behind a
   not back to the menu button; closing the drawer any other way still
   returns focus to the button.
 - Discover is the add path for apps. The default-off `apps-library` preview
-  still offers its launcher through **Browse apps** at the top of the expanded
+  still offers its launcher through **Your apps** at the top of the expanded
   Apps section and in the phone drawer, not on the rail, until the Apps
   destination replaces that preview.
 - Its footer reads the Customize items' signals on every page, the reads the

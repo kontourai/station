@@ -69,3 +69,15 @@
   font-size: var(--st-title);
   font-weight: 600;
 }
+
+@media (max-width: 768px), (pointer: coarse) {
+  .developer-tab__controls :is(input, select) {
+    min-height: 44px;
+    font-size: max(var(--st-field-floor), var(--st-heading));
+  }
+
+  .developer-tab summary {
+    min-height: 44px;
+    align-content: center;
+  }
+}

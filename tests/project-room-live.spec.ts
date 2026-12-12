@@ -196,6 +196,56 @@ test.describe
         });
     });
 
+    test('the operator can add and reopen a Library file while a contributor cannot read it', async () => {
+      const preview = '/api/feature-previews/project-library';
+      const library = `/api/projects/${SLUG}/library`;
+      const catalog = await operatorJson('/api/feature-previews');
+      expect(catalog.status).toBe(200);
+      const original = catalog.body.data.find(
+        (flag: { id: string }) => flag.id === 'project-library',
+      );
+      expect(typeof original?.enabled).toBe('boolean');
+      const enabled = await operatorJson(preview, {
+        method: 'PUT',
+        body: { enabled: true },
+      });
+      expect(enabled.status, JSON.stringify(enabled.body)).toBe(200);
+      try {
+        const page = operator.page;
+        await page.goto(`${live.ui}/projects/${SLUG}?section=sources`);
+        const section = page.locator('#section-library');
+        await expect(section.getByText('This Library is empty')).toBeVisible();
+        const chooser = page.waitForEvent('filechooser');
+        await section
+          .getByRole('button', { name: 'Add files', exact: true })
+          .click();
+        await (await chooser).setFiles({
+          name: 'notes.txt',
+          mimeType: 'text/plain',
+          buffer: Buffer.from('Notes for the next meeting'),
+        });
+        const previewFile = page.getByRole('button', {
+          name: 'Preview notes.txt',
+        });
+        await expect(previewFile).toBeVisible();
+        await page.reload();
+        await previewFile.click();
+        await expect(
+          page.getByText('Notes for the next meeting'),
+        ).toBeVisible();
+        await guestGuards();
+        const denied = await asGuest(library);
+        expect(denied.status, denied.text).toBe(404);
+        expect(denied.text).not.toContain('notes.txt');
+      } finally {
+        const restored = await operatorJson(preview, {
+          method: 'PUT',
+          body: { enabled: original.enabled },
+        });
+        expect(restored.status, JSON.stringify(restored.body)).toBe(200);
+      }
+    });
+
     test('ten channels ride one connection, and a message in the tenth marks its row without a reload', async () => {
       const guard = {
         expectedProjectId: projectId,

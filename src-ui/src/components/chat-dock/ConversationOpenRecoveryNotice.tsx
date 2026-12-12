@@ -74,15 +74,22 @@ export function ConversationOpenRecoveryNotice({
       <ActionRow
         className="conversation-open-recovery__actions"
         overflowLabel="More recovery actions"
+        primaryFirst
         primary={
           onContinue ? (
-            <Button onClick={onContinue}>Continue with another agent</Button>
-          ) : onStartNew ? (
-            <Button onClick={onStartNew}>Start new chat</Button>
+            <Button variant="primary" onClick={onContinue}>
+              Continue with another agent
+            </Button>
+          ) : onRetry ? (
+            <Button variant="primary" onClick={onRetry}>
+              Retry
+            </Button>
           ) : undefined
         }
         secondary={
-          onRetry ? <Button onClick={onRetry}>Retry</Button> : undefined
+          onContinue
+            ? onRetry && <Button onClick={onRetry}>Retry</Button>
+            : onStartNew && <Button onClick={onStartNew}>Start new chat</Button>
         }
         overflow={
           onContinue && onStartNew

@@ -141,9 +141,7 @@ function ChooserRowButton({
         </span>
         {row.detail ? (
           <>
-            {/* Real text for `textContent` (selection, find-in-page), clipped
-                from view because the layout already separates the two. */}
-            <span className="sr-only">{': '}</span>
+            {' '}
             <span id={detailId} className="region-chooser__detail">
               {row.detail}
             </span>

@@ -539,7 +539,7 @@ export function ProjectSidebarBoards({
           className="apps-library-entry"
           onClick={(event) => setLibraryTrigger(event.currentTarget)}
         >
-          Browse apps
+          Your apps
         </Button>
       )}
       {offlineNothingHeld && !collapsed && <HeldReadNote since={0} />}

@@ -798,7 +798,7 @@ for (const width of [390, 1440]) {
             .getByRole('button', { name: 'Toggle menu', exact: true })
             .click();
         await page
-          .getByRole('button', { name: 'Browse apps', exact: true })
+          .getByRole('button', { name: 'Your apps', exact: true })
           .click();
         await expect(
           page.getByRole('dialog', { name: 'Apps', exact: true }),
@@ -835,7 +835,7 @@ for (const width of [390, 1440]) {
         await page.keyboard.press('Escape');
         await expect(library).toBeHidden();
         const launcher = page.getByRole('button', {
-          name: 'Browse apps',
+          name: 'Your apps',
           exact: true,
         });
         await expect(launcher).toBeFocused();

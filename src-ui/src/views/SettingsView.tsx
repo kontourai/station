@@ -1598,7 +1598,13 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 control={
                   <span className="settings__appearance-controls">
                     <ThemeToggle />
-                    <OpenAppearanceButton forRow="Theme" />
+                    <OpenAppearanceButton
+                      section={
+                        /\b(text|font|size)\b/i.test(searchQuery)
+                          ? 'text'
+                          : 'theme'
+                      }
+                    />
                   </span>
                 }
               />
@@ -1632,8 +1638,8 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
               />
               <PageRow
                 {...settingsRow('accent-color')}
-                description="Choose an accent on the Appearance page."
-                control={<OpenAppearanceButton forRow="Accent color" />}
+                description="Set the color of buttons, links and focus outlines."
+                control={<OpenAppearanceButton section="accent" />}
               />
             </Section>
           )}

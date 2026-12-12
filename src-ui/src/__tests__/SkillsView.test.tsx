@@ -522,6 +522,7 @@ describe('SkillsView', () => {
       },
       {
         name: 'workspace-skill',
+        description: 'Check a release',
         source: 'local',
         origin: 'project',
         writable: true,
@@ -531,6 +532,12 @@ describe('SkillsView', () => {
 
     const { container } = renderEditor();
 
+    expect(
+      screen.getByRole('button', {
+        name: 'workspace-skill',
+        description: /^This workspace Check a release/,
+      }),
+    ).toBeTruthy();
     const chips = Array.from(
       container.querySelectorAll('.skill-source-chip'),
     ).map((chip) => chip.textContent);

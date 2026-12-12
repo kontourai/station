@@ -511,7 +511,7 @@ describe('the quiet sidebar', () => {
     });
     expect(customize.querySelector('.sidebar__quiet-dot')).not.toBeNull();
     // The Apps library's labelled button does not fit the icon column.
-    expect(screen.queryByRole('button', { name: 'Browse apps' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Your apps' })).toBeNull();
     // No utilities popover: Customize and Settings are on the rail itself.
     expect(
       screen.queryByRole('button', { name: 'Sidebar utilities' }),
@@ -565,7 +565,7 @@ describe('the quiet sidebar', () => {
     state.previews = [{ id: 'apps-library', enabled: true }];
     state.boards = [{ id: 'b1', slug: 'daily-brief', name: 'Daily brief' }];
     renderSidebar();
-    const browse = await screen.findByRole('button', { name: 'Browse apps' });
+    const browse = await screen.findByRole('button', { name: 'Your apps' });
     const discover = await screen.findByRole('button', { name: 'Discover' });
     expect(
       browse.compareDocumentPosition(screen.getByText('Daily brief')) &
@@ -580,13 +580,13 @@ describe('the quiet sidebar', () => {
   test('without the Apps library preview there is no launcher, only Discover', async () => {
     renderSidebar();
     await screen.findByRole('button', { name: 'Discover' });
-    expect(screen.queryByRole('button', { name: 'Browse apps' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Your apps' })).toBeNull();
   });
 
-  test('closing Apps after New Board returns focus to the Browse apps launcher', async () => {
+  test('closing Apps after New Board returns focus to the Your apps launcher', async () => {
     state.previews = [{ id: 'apps-library', enabled: true }];
     renderSidebar();
-    const browse = await screen.findByRole('button', { name: 'Browse apps' });
+    const browse = await screen.findByRole('button', { name: 'Your apps' });
     (await settingsRow()).focus();
     fireEvent.click(browse);
     const library = await screen.findByRole('dialog', { name: 'Apps' });
