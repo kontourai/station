@@ -14052,19 +14052,22 @@ export function configureRuntimeRoutes(
     }) === true;
   // A room execution can share a person’s principal without sharing their
   // audience. Its durable binding also applies after an engine change.
-  const roomProject = (session: string) => {
-    const store = context.orchestrationEventStore;
-    if (!store) return;
-    const bound = store.readProjectTaskRoomExecutionBinding(session);
-    if (bound) return bound.projectId;
-    const conversation = conversationIdForResolution(session);
-    if (conversation && conversation !== session)
-      return store.readProjectTaskRoomExecutionBinding(conversation)?.projectId;
+  const boundRoomProject = (id: string) =>
+    context.orchestrationEventStore?.readProjectTaskRoomExecutionBinding(id)
+      ?.projectId ?? roomStore.store.projectForSession(id);
+  const sharedKnowledgeScope = (session: string) => {
+    const conversation = conversationIdForResolution(session) ?? session;
+    const room =
+      boundRoomProject(session) ??
+      (conversation !== session ? boundRoomProject(conversation) : undefined);
+    const channel = standingAgents.channelKnowledgeScope(conversation);
+    if (!room) return channel;
+    return { projectId: channel && channel.projectId !== room ? null : room };
   };
   const chatMemory = new ChatMemoryPolicy(
     context.configLoader.getProjectHomeDir(),
     (id) => conversationIdForResolution(id) ?? id,
-    (id) => !roomProject(id),
+    (id) => !sharedKnowledgeScope(id),
   );
   context.app.route(
     '/api/knowledge',
@@ -14084,7 +14087,7 @@ export function configureRuntimeRoutes(
         )
           return;
         if (id === undefined) return scope.userId;
-        if (roomProject(id)) return;
+        if (sharedKnowledgeScope(id)) return;
         return ownsConversation(
           scope.userId,
           conversationIdForResolution(id) ?? id,
@@ -14210,18 +14213,18 @@ export function configureRuntimeRoutes(
     }
     return roots;
   };
-  // Both facts are immutable at provider admission. Resolve once per tool
-  // request, including searches over many roots. Check current access below.
+  // Resolve once per tool request, including multi-root search. A channel
+  // can be bound while reading, so check the audience again at delivery.
   const requestScopes = new WeakMap<
     Request,
-    { delegated: boolean; room?: string }
+    { delegated: boolean; shared?: { projectId: string | null } }
   >();
   const toolScope = (request: Request, id: string) => {
     const known = requestScopes.get(request);
     if (known) return known;
     const scope = {
       delegated: childKnowledge.isChild(id),
-      room: roomProject(id),
+      shared: sharedKnowledgeScope(id),
     };
     requestScopes.set(request, scope);
     return scope;
@@ -14237,11 +14240,14 @@ export function configureRuntimeRoutes(
     if (!authority || authority.kind === 'server') return true;
     const scoped = scopedRecallEnabled();
     if (authority.kind !== 'caller') return !scoped;
-    const { delegated, room } = toolScope(request, authority.caller.sessionId);
-    if (room && room !== projectId) return false;
+    const { delegated, shared } = toolScope(
+      request,
+      authority.caller.sessionId,
+    );
+    if (shared && shared.projectId !== projectId) return false;
     if (!scoped) {
       if (delegated) return false;
-      if (!room) return true;
+      if (!shared) return true;
     }
     if (delegated && registration && !registration.registrationId) return false;
     const caller = resolveStationControlCallerForRequest(
@@ -14358,6 +14364,7 @@ export function configureRuntimeRoutes(
   ) =>
     guardProjectResponse(response, async () => {
       const currentRoots = await context.knowledgeStoreProvider.listRoots();
+      requestScopes.delete(request);
       for (const expected of roots) {
         const current = currentRoots.find((root) => root.id === expected.id);
         if (
@@ -14654,6 +14661,7 @@ export function configureRuntimeRoutes(
               .listProjects()
               .find((candidate) => candidate.id === projectId);
             if (!project) return false;
+            requestScopes.delete(request);
             const authority = await s3Admission(request, project.slug, false);
             authority.assertCurrent();
             if (

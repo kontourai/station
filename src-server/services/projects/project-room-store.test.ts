@@ -205,9 +205,11 @@ describe('ProjectRoomStore durable boundaries', () => {
       ),
     ).toThrow('conflict');
     a.store.markStarted(scope, request.requestId, current);
+    expect(a.store.projectForSession('session')).toBeUndefined();
     b.store.bindSession(scope, request.requestId, 'session', current);
     a.close();
     a = createProjectRoomRuntime(home);
+    expect(a.store.projectForSession('session')).toBe(scope.localProjectId);
     expect(a.store.getRequest(scope, request.requestId).state).toBe('started');
     expect(() =>
       a.store.markStarted(scope, request.requestId, current),
@@ -227,6 +229,7 @@ describe('ProjectRoomStore durable boundaries', () => {
         current,
       ).publishedMessageId,
     ).toBe(reply.messageId);
+    expect(b.store.projectForSession('session')).toBe(scope.localProjectId);
     expect(b.store.getRequest(scope, request.requestId)).toMatchObject({
       state: 'published',
       publishedMessageId: reply.messageId,

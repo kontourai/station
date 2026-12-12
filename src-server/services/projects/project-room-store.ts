@@ -305,6 +305,7 @@ export class ProjectRoomStore {
       CREATE TABLE IF NOT EXISTS project_room_messages (room_id TEXT NOT NULL, seq INTEGER NOT NULL, message_id TEXT NOT NULL UNIQUE, author TEXT NOT NULL, intent_id TEXT NOT NULL, payload TEXT NOT NULL, record TEXT NOT NULL, PRIMARY KEY(room_id, seq), UNIQUE(room_id, author, intent_id)) STRICT;
       CREATE TABLE IF NOT EXISTS project_room_notes (room_id TEXT PRIMARY KEY, record TEXT NOT NULL) STRICT;
       CREATE TABLE IF NOT EXISTS project_room_requests (room_id TEXT NOT NULL, request_id TEXT NOT NULL UNIQUE, author TEXT NOT NULL, intent_id TEXT NOT NULL, payload TEXT NOT NULL, record TEXT NOT NULL, PRIMARY KEY(room_id, author, intent_id)) STRICT;
+      CREATE INDEX IF NOT EXISTS project_room_request_session ON project_room_requests(json_extract(record, '$.sessionId'));
       CREATE TABLE IF NOT EXISTS project_room_channels (room_id TEXT PRIMARY KEY, scope_key TEXT NOT NULL, name TEXT NOT NULL, record TEXT NOT NULL, UNIQUE(scope_key, name)) STRICT;`);
       // Version 2.
       this.db.exec(MESSAGE_ACTIVITY_TABLES);
@@ -347,7 +348,13 @@ export class ProjectRoomStore {
   /** At the current version with nothing to adopt, opening only reads. */
   private current() {
     try {
-      return this.pending().length === 0;
+      return (
+        !!this.db
+          .prepare(
+            "SELECT 1 FROM sqlite_schema WHERE type='index' AND name='project_room_request_session'",
+          )
+          .get() && this.pending().length === 0
+      );
     } catch {
       return false; // A missing table is repaired under the writer lock.
     }
@@ -1534,6 +1541,24 @@ export class ProjectRoomStore {
       channelId,
     );
   }
+  /** The audience survives completion and channel archival. This can only
+   * narrow a Session's access, never grant Project membership. */
+  projectForSession(sessionId: string): string | undefined {
+    const matches = this.db
+      .prepare(
+        `SELECT * FROM project_room_requests WHERE json_extract(record, '$.sessionId')=? LIMIT 2`,
+      )
+      .all(sessionId);
+    if (!matches.length) return;
+    if (matches.length !== 1) return corrupt();
+    const request = this.storedRequest(matches[0]!);
+    const channel = this.db
+      .prepare('SELECT * FROM project_room_channels WHERE room_id=?')
+      .get(request.roomId);
+    if (!channel || request.sessionId !== sessionId) return corrupt();
+    return this.storedChannel(channel).scope.localProjectId;
+  }
+
   bindSession(
     scope: ProjectMembershipScope,
     id: string,
