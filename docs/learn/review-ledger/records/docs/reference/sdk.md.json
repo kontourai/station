@@ -936,7 +936,9 @@
 
     "packages/sdk/src/query-domains/linkedConversationHistory.ts",
 
-    "packages/sdk/src/query-domains/workItems.ts"
+    "packages/sdk/src/query-domains/workItems.ts",
+
+    "packages/sdk/src/query-domains/fileSystemBrowse.ts"
   ],
 
   "checks": [
