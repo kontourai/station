@@ -5,10 +5,8 @@ import type {
   WorkspacePaneHostContract,
 } from '@kontourai/station-contracts/workspace-pane-host-contract';
 import {
-  lazy,
   type PointerEvent,
   type ReactNode,
-  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -18,13 +16,8 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
+import { PromptModal } from '../components/modals/PromptModal';
 import { useIsMobile } from '../hooks/useIsMobile';
-
-const PromptModal = lazy(() =>
-  import('../components/modals/PromptModal').then(({ PromptModal }) => ({
-    default: PromptModal,
-  })),
-);
 
 /**
  * The two contract members whose implementation is the SHELL's own chrome and
@@ -223,40 +216,6 @@ function stopAtPortal(event: PointerEvent) {
 }
 
 /**
- * The prompt dialog, on the same `Dialog` chrome as the confirm dialog: the
- * requester eyebrow, a close button, Escape and backdrop dismissal.
- */
-function HostPromptDialog({
-  request,
-  requester,
-  onSubmit,
-  onCancel,
-}: {
-  request: PanePromptRequest;
-  requester?: string;
-  onSubmit: (value: string) => void;
-  onCancel: () => void;
-}) {
-  return createPortal(
-    <div className="confirm-modal-portal" onPointerDown={stopAtPortal}>
-      <Suspense fallback={null}>
-        <PromptModal
-          isOpen
-          title={request.title}
-          label={request.label}
-          initialValue={request.initial}
-          paneHost={{ requester }}
-          confirmLabel="OK"
-          onConfirm={onSubmit}
-          onCancel={onCancel}
-        />
-      </Suspense>
-    </div>,
-    document.body,
-  );
-}
-
-/**
  * The shell's one prompt dialog, the text-input sibling of
  * `usePaneConfirmChrome` with the same lifetime rules: one dialog at a time
  * (a newer request settles the older `null`), a request settles `null` when
@@ -311,16 +270,24 @@ export function usePanePromptChrome(
     [],
   );
 
-  const promptChrome = promptRequest ? (
-    <HostPromptDialog
-      // A superseding request starts a fresh input.
-      key={JSON.stringify(promptRequest)}
-      request={promptRequest}
-      {...(requester ? { requester } : {})}
-      onSubmit={(value) => settle(value)}
-      onCancel={() => settle(null)}
-    />
-  ) : null;
+  const promptChrome = promptRequest
+    ? createPortal(
+        <div className="confirm-modal-portal" onPointerDown={stopAtPortal}>
+          <PromptModal
+            key={JSON.stringify(promptRequest)}
+            isOpen
+            title={promptRequest.title}
+            label={promptRequest.label}
+            initialValue={promptRequest.initial}
+            paneHost={{ requester }}
+            confirmLabel="OK"
+            onConfirm={settle}
+            onCancel={() => settle(null)}
+          />
+        </div>,
+        document.body,
+      )
+    : null;
 
   return { prompt, promptChrome };
 }
