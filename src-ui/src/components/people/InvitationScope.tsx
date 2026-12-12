@@ -105,7 +105,7 @@ export function InvitationScope({
       {!failure && (
         <div className="invitation-scope">
           {changed && (
-            <p role="alert">
+            <p role="status">
               Published Tasks changed. Review the list before creating the
               invitation.
             </p>
