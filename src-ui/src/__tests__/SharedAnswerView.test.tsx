@@ -1,5 +1,11 @@
 /** @vitest-environment jsdom */
-import { act, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SharedAnswerView } from '../views/share/SharedAnswerView';
 import { resetCapturedShareTokenForTests } from '../views/share/share-token';
@@ -117,7 +123,7 @@ describe('SharedAnswerView', () => {
     await screen.findByText('The shared answer.');
 
     // Expand the provenance card's detail list.
-    (screen.getByRole('button') as HTMLButtonElement).click();
+    fireEvent.click(screen.getByRole('button', { expanded: false }));
     await waitFor(() => expect(container.querySelector('dl')).toBeTruthy());
 
     for (const label of ['Routing receipt', 'Sources', 'Trust report']) {
@@ -130,7 +136,7 @@ describe('SharedAnswerView', () => {
     expect(container.textContent).not.toContain('Not captured by Station yet');
   });
 
-  it('leaks no restricted identifier into the rendered page', async () => {
+  it('shows why the server must remove private identifiers before returning provenance', async () => {
     vi.stubGlobal(
       'fetch',
       respondWith(
@@ -153,7 +159,7 @@ describe('SharedAnswerView', () => {
     );
     const { container } = render(<SharedAnswerView />);
     await screen.findByText('The shared answer.');
-    (screen.getByRole('button') as HTMLButtonElement).click();
+    fireEvent.click(screen.getByRole('button', { expanded: false }));
     await waitFor(() => expect(container.querySelector('dl')).toBeTruthy());
 
     // This asserts the SERVER is the boundary: the page renders whatever it
