@@ -188,7 +188,9 @@
 
     "config/feature-previews/shared-task-agents.json",
 
-    "src-server/services/projects/task-room-shared-host.ts"
+    "src-server/services/projects/task-room-shared-host.ts",
+
+    "src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"
   ],
 
   "checks": [
