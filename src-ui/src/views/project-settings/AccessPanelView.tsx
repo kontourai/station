@@ -12,6 +12,7 @@ import { type ReactNode, useState } from 'react';
 import { Button } from '../../components/Button';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageSection } from '../../components/PageSection';
+import { InvitationScope } from '../../components/people/InvitationScope';
 import {
   InvitationLinkReveal,
   InviteFlow,
@@ -237,6 +238,12 @@ export function AccessPanelView({
       )}
     </>
   );
+  if (invitationShareId && !link)
+    return (
+      <InvitationScope view={view} shareId={invitationShareId}>
+        {invitationForm}
+      </InvitationScope>
+    );
   if (invitationShareId) return invitationForm;
 
   return (

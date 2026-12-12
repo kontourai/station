@@ -141,9 +141,7 @@ test('creates an email-restricted invitation and reveals its link to copy', asyn
   fireEvent.change(screen.getByLabelText('Project role'), {
     target: { value: 'contributor' },
   });
-  expect(
-    screen.getByText(/cannot edit Tasks or run agents from this view/),
-  ).toBeTruthy();
+  expect(screen.getByText(/outside the guest Task view/)).toBeTruthy();
   fireEvent.click(create);
 
   const link = (await screen.findByRole('textbox', {

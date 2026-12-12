@@ -17,15 +17,6 @@ export const ROLE_NAMES: Record<ProjectMemberRole, string> = {
   owner: 'Owner',
 };
 
-/** Describe the invitation in terms of what works in the guest browser. */
-const publishedTasks = 'Can read all published Tasks in this Project.';
-export const INVITATION_ACCESS: Record<GrantableProjectRole, string> = {
-  viewer: `${publishedTasks} Cannot reply.`,
-  commenter: `${publishedTasks} Replies need browser permission.`,
-  contributor: `${publishedTasks} Adds editing and execution where supported. Guests can reply here, but cannot edit Tasks or run agents from this view.`,
-  admin: `${publishedTasks} Can manage members with browser permission. This role cannot approve devices.`,
-};
-
 /** Mirror membership administration. Ownership changes only by transfer. */
 export function canGrant(
   actor: Pick<ProjectMemberView, 'actions' | 'status'> | undefined,

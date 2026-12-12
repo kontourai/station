@@ -108,14 +108,18 @@ afterEach(() => {
   setClientCredentialResolver(undefined);
   vi.unstubAllGlobals();
 });
-function mount() {
+function mount(invitationShareId?: string) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   clients.push(client);
   return render(
     <QueryClientProvider client={client}>
-      <AccessSection slug="example" projectId="local-one" />
+      <AccessSection
+        slug="example"
+        projectId="local-one"
+        invitationShareId={invitationShareId}
+      />
     </QueryClientProvider>,
   );
 }
@@ -546,4 +550,67 @@ test('a Station without sharing offers setup and a refresh instead of an unusabl
     view: 'system',
   });
   expect(screen.getByRole('button', { name: 'Refresh access' })).toBeTruthy();
+});
+
+test('a Task invitation requires the original publication and shows only current members', async () => {
+  const current = view();
+  current.members[1]!.status = 'revoked';
+  const original = '9bacc885-381d-4d4d-9432-527405ec7317';
+  let shareId = '10745471-d0cc-498a-a44a-ae68346644ba';
+  let scope = current.scope;
+  vi.mocked(fetch).mockImplementation(async (url) => {
+    const path = new URL(String(url)).pathname;
+    if (path.endsWith('/access')) return reply(current);
+    if (path.endsWith('/shared-work'))
+      return reply([
+        {
+          version: 'station.shared-project-task/v1',
+          project: scope,
+          task: {
+            id: 'task-a',
+            title: 'Release notes',
+            status: 'ready',
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+          shareId,
+          sharedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ]);
+    throw new Error(`Unexpected request to ${path}`);
+  });
+  mount(original);
+  const retry = await screen.findByRole('button', { name: 'Check again' });
+  expect(
+    screen.queryByRole('button', { name: 'Create invitation' }),
+  ).toBeNull();
+  shareId = original;
+  scope = { ...current.scope, portableProjectId: 'different' };
+  fireEvent.click(retry);
+  await waitFor(() =>
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(([url]) => String(url).endsWith('/shared-work')),
+    ).toHaveLength(2),
+  );
+  await waitFor(() => expect(retry).toHaveProperty('disabled', false));
+  expect(screen.queryByText('Release notes')).toBeNull();
+  scope = current.scope;
+  fireEvent.click(retry);
+  fireEvent.click(await screen.findByText('1 current member'));
+  expect(screen.getByText('Owner', { selector: 'bdi' })).toBeTruthy();
+  expect(screen.queryByText('Collaborator')).toBeNull();
+  fireEvent.click(screen.getByText('1 published Task'));
+  expect(screen.getByText('Release notes')).toBeTruthy();
+  expect(screen.getByRole('radio', { name: 'Commenter' })).toHaveProperty(
+    'checked',
+    true,
+  );
+  fireEvent.click(screen.getByRole('radio', { name: 'Viewer' }));
+  expect(screen.getByText('Read-only')).toBeTruthy();
+  expect(screen.queryByText(/Reply with/)).toBeNull();
+  fireEvent.click(screen.getByRole('radio', { name: 'Project admin' }));
+  expect(
+    screen.getByText(/Manage members with browser permission/),
+  ).toBeTruthy();
 });

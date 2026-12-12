@@ -5,6 +5,7 @@ import {
   changeProjectAccess,
   getProjectAccess,
 } from '@kontourai/station-sdk/project-access-client';
+import { shareProjectTask } from '@kontourai/station-sdk/project-shared-tasks';
 import { expect } from '@playwright/test';
 import { localLabEnvironment } from '../scripts/lib/local-collaboration-process.mjs';
 import { readE2EOperatorCredential } from './helpers/e2e-operator-credential';
@@ -145,6 +146,20 @@ test.describe
       expect(enabled.kind).toBe('enabled');
       if (enabled.kind !== 'enabled')
         throw new Error('Sharing was not enabled');
+      const otherTitle = 'Published support rotation';
+      const unpublishedTitle = 'Private budget draft';
+      const other = await createTask(shared.slug, otherTitle);
+      await createTask(shared.slug, unpublishedTitle);
+      const second = await shareProjectTask(
+        live.api,
+        shared.slug,
+        {
+          project: enabled.view.scope,
+          task: { id: other.id, createdAt: other.createdAt },
+        },
+        operatorOptions,
+      );
+      expect(second.kind).toBe('shared');
       await operator.goto(
         `${live.ui}/tasks/${encodeURIComponent(sharedTask.id)}`,
       );
@@ -177,16 +192,103 @@ test.describe
       await operator
         .getByRole('button', { name: 'Share Task', exact: true })
         .click();
-      await operator.getByRole('button', { name: 'Invite a teammate' }).click();
+      const evidenceDir = process.env.STATION_GUEST_ACCEPTANCE_EVIDENCE_DIR;
+      const retainCapture = (name: string) => {
+        if (!evidenceDir) return;
+        mkdirSync(evidenceDir, { recursive: true });
+        cpSync(testInfo.outputPath(name), join(evidenceDir, name));
+      };
+      const capture = async (name: string, page: typeof operator) => {
+        await page.screenshot({
+          path: testInfo.outputPath(name),
+          fullPage: true,
+        });
+        retainCapture(name);
+      };
+      const setOperatorTheme = async (
+        page: typeof operator,
+        theme: 'light' | 'dark',
+      ) => {
+        // The operator shell restores account preferences on each navigation.
+        await page.goto(`${live.ui}/appearance`);
+        const mode = page.getByRole('radiogroup', {
+          name: 'Mode',
+          exact: true,
+        });
+        const savedTheme = page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === '/api/me/preferences' &&
+            response.request().method() === 'PATCH' &&
+            response.request().postDataJSON()?.theme === theme,
+        );
+        await mode
+          .getByText(theme === 'light' ? 'Light' : 'Dark', { exact: true })
+          .click();
+        expect(await (await savedTheme).json()).toMatchObject({
+          success: true,
+          data: { values: { theme } },
+        });
+      };
       const inviteDialog = operator.getByRole('dialog', {
         name: 'Review the launch checklist',
       });
-      await expect(inviteDialog.getByLabel('Project role')).toHaveValue(
-        'commenter',
-      );
       await expect(
-        inviteDialog.getByText(/all published Tasks in this Project/),
+        operator.getByRole('button', { name: 'Invite a teammate' }),
       ).toBeVisible();
+      const taskUrl = operator.url();
+      for (const theme of ['light', 'dark'] as const) {
+        await setOperatorTheme(operator, theme);
+        await operator.goto(taskUrl);
+        await operator
+          .getByText('Shared with Project', { exact: true })
+          .click();
+        await operator
+          .getByRole('button', { name: 'Invite a teammate' })
+          .click();
+        await expect(operator.locator('html')).toHaveAttribute(
+          'data-theme',
+          theme,
+        );
+        await inviteDialog
+          .getByText('2 published Tasks', { exact: true })
+          .click();
+        const list = inviteDialog.getByRole('list', {
+          name: 'Published Tasks',
+        });
+        await expect(list).toContainText(otherTitle);
+        await expect(list).not.toContainText(unpublishedTitle);
+        await expect(
+          list.getByRole('listitem').filter({ hasText: 'Link opens here' }),
+        ).toContainText('Review the launch checklist');
+        const commenter = inviteDialog.getByRole('radio', {
+          name: 'Commenter',
+        });
+        await expect(commenter).toBeChecked();
+        await commenter.press('ArrowLeft');
+        await expect(
+          inviteDialog.getByRole('radio', { name: 'Viewer' }),
+        ).toBeChecked();
+        await expect(
+          inviteDialog.getByText('Read-only', { exact: true }),
+        ).toBeVisible();
+        await commenter.check();
+        await expect(
+          inviteDialog.getByText(/Reply with browser permission/),
+        ).toBeVisible();
+        for (const width of [390, 1440]) {
+          await operator.setViewportSize({ width, height: 900 });
+          await expect(commenter).toBeChecked();
+          await expect(
+            inviteDialog.getByText(/all published Tasks in this Project/),
+          ).toBeVisible();
+          expect(
+            await inviteDialog.evaluate(
+              (node) => node.scrollWidth - node.clientWidth,
+            ),
+          ).toBeLessThanOrEqual(1);
+          await capture(`invite-${width}-${theme}.png`, operator);
+        }
+      }
       await inviteDialog
         .getByRole('button', { name: 'Create invitation' })
         .click();
@@ -283,24 +385,6 @@ test.describe
         expect(accountBoundDevices).toHaveLength(1);
         const admittedDeviceId = accountBoundDevices[0].id;
 
-        // Explicit caller-owned evidence retention: when the caller exports
-        // STATION_GUEST_ACCEPTANCE_EVIDENCE_DIR, each capture is copied there
-        // synchronously right after it is taken, because the canonical runner
-        // deletes passing-run Playwright output roots. Without it, captures
-        // stay in the runner-owned Playwright output as before.
-        const evidenceDir = process.env.STATION_GUEST_ACCEPTANCE_EVIDENCE_DIR;
-        const retainCapture = (name: string) => {
-          if (!evidenceDir) return;
-          mkdirSync(evidenceDir, { recursive: true });
-          cpSync(testInfo.outputPath(name), join(evidenceDir, name));
-        };
-        const capture = async (name: string, page = guest) => {
-          await page.screenshot({
-            path: testInfo.outputPath(name),
-            fullPage: true,
-          });
-          retainCapture(name);
-        };
         const readLayout = () =>
           guest.evaluate(() => {
             const surface = document.querySelector('.account-entry');
@@ -377,13 +461,13 @@ test.describe
           await expect(replyBox).toHaveCount(0);
           await checkAccess.focus();
           await expect(checkAccess).toBeFocused();
-          await capture(`guest-read-only-wide-${theme}.png`);
+          await capture(`guest-read-only-wide-${theme}.png`, guest);
           await guest.setViewportSize({ width: 390, height: 844 });
           await expect(checkAccess).toBeInViewport();
           const layout = await readLayout();
           expect(layout.horizontalOverflow).toBe(false);
           expect(layout.smallestTarget).toBeGreaterThanOrEqual(44);
-          await capture(`guest-read-only-narrow-${theme}.png`);
+          await capture(`guest-read-only-narrow-${theme}.png`, guest);
           await guest.setViewportSize({ width: 1440, height: 900 });
         }
         await reloadTheme('dark');
@@ -416,25 +500,7 @@ test.describe
         await expect(saveAccess).toBeHidden();
         // Reopen the saved grant from the server, including the mobile card.
         for (const theme of ['light', 'dark'] as const) {
-          // The operator shell restores account preferences on each navigation.
-          await devices.goto(`${live.ui}/appearance`);
-          const mode = devices.getByRole('radiogroup', {
-            name: 'Mode',
-            exact: true,
-          });
-          const savedTheme = devices.waitForResponse(
-            (response) =>
-              new URL(response.url()).pathname === '/api/me/preferences' &&
-              response.request().method() === 'PATCH' &&
-              response.request().postDataJSON()?.theme === theme,
-          );
-          await mode
-            .getByText(theme === 'light' ? 'Light' : 'Dark', { exact: true })
-            .click();
-          expect(await (await savedTheme).json()).toMatchObject({
-            success: true,
-            data: { values: { theme } },
-          });
+          await setOperatorTheme(devices, theme);
           for (const width of [390, 1440]) {
             await devices.setViewportSize({ width, height: 900 });
             await devices.goto(`${live.ui}/station/devices`);
@@ -499,9 +565,9 @@ test.describe
           'dark capture must not overflow horizontally',
         ).toBe(false);
         expect(darkLayout.palette).toBeTruthy();
-        await capture('guest-shared-task-wide-dark.png');
+        await capture('guest-shared-task-wide-dark.png', guest);
         await guest.setViewportSize({ width: 390, height: 844 });
-        await capture('guest-shared-task-narrow-dark.png');
+        await capture('guest-shared-task-narrow-dark.png', guest);
 
         await reloadTheme('light');
         await openSharedTaskContent();
@@ -514,15 +580,28 @@ test.describe
           'light capture must not overflow horizontally',
         ).toBe(false);
         expect(lightLayout.smallestTarget).toBeGreaterThanOrEqual(44);
-        await capture('guest-shared-task-narrow-light.png');
+        await capture('guest-shared-task-narrow-light.png', guest);
         await guest.setViewportSize({ width: 1440, height: 900 });
-        await capture('guest-shared-task-wide-light.png');
+        await capture('guest-shared-task-wide-light.png', guest);
 
         const guestRead = (path: string) =>
           guest.evaluate(async (requestPath) => {
             const response = await fetch(requestPath);
             return { status: response.status, body: await response.text() };
           }, path);
+        const publishedTasks = async () => {
+          const response = await guestRead(
+            `/api/projects/${shared.slug}/shared-work`,
+          );
+          expect(response.status).toBe(200);
+          return JSON.parse(response.body)
+            .data.map((entry: { task: { title: string } }) => entry.task.title)
+            .sort();
+        };
+        expect(await publishedTasks()).toEqual([
+          otherTitle,
+          'Review the launch checklist',
+        ]);
         // Exact refusal protocol, source-pinned: an account-bound device may
         // only reach the public allowlist (403
         // account_bound_device_route_forbidden for everything else, such as
@@ -609,6 +688,7 @@ test.describe
           ).status,
         ).toBe(404);
 
+        expect(await publishedTasks()).toEqual([otherTitle]);
         const session = await guest.evaluate(async () => {
           const response = await fetch('/api/account-auth/session');
           return (await response.json()).data;

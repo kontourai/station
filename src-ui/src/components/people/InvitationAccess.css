@@ -1,0 +1,109 @@
+.invitation-roles {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.invitation-roles legend {
+  padding: 0;
+  margin-block-end: var(--k-space-2);
+  font-weight: var(--st-w-medium);
+}
+
+.invitation-roles > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--k-space-2);
+}
+
+.invite-flow .invitation-roles label {
+  display: flex;
+  gap: var(--k-space-2);
+  align-items: center;
+  padding-inline: var(--k-space-2);
+  min-height: 44px;
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-control);
+  cursor: pointer;
+  font-size: var(--k-text-sm);
+}
+
+.invite-flow .invitation-roles input[type="radio"] {
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--st-accent);
+}
+
+.invitation-roles label:has(:checked) {
+  background: var(--k-panel-raised);
+  border-color: var(--st-accent);
+}
+
+.invitation-roles label:has(:focus-visible) {
+  outline: var(--k-focus-ring-width) solid var(--k-focus);
+  outline-offset: var(--k-focus-ring-offset);
+}
+
+.invitation-roles label:has(:disabled) {
+  color: var(--k-text-muted);
+  cursor: default;
+}
+
+.invitation-access {
+  display: grid;
+  gap: var(--k-space-2);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.invitation-access span {
+  display: flex;
+  gap: var(--k-space-2);
+}
+
+.invitation-access svg {
+  flex: none;
+  margin-block-start: var(--k-space-1);
+}
+
+.invitation-scope summary {
+  min-height: 44px;
+  display: flex;
+  gap: var(--k-space-2);
+  align-items: center;
+  cursor: pointer;
+  font-weight: var(--st-w-medium);
+}
+
+.invitation-scope summary svg:last-child {
+  margin-inline-start: auto;
+}
+
+.invitation-scope details[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+
+.invitation-scope ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 12rem;
+  overflow-y: auto;
+}
+
+.invitation-scope li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--k-space-2);
+  padding-block: var(--k-space-2);
+  border-block-start: var(--k-border-thin) solid var(--k-line);
+  overflow-wrap: anywhere;
+}
+
+.invitation-scope li small {
+  color: var(--k-text-muted);
+  white-space: nowrap;
+}

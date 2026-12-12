@@ -10,7 +10,8 @@ import { Checkbox } from '../Checkbox';
 import { InfoGlyph } from '../icons/Glyph';
 import { ProjectRolePicker } from './ProjectRolePicker';
 import './people.css';
-import { type GrantableProjectRole, INVITATION_ACCESS } from './projectRoles';
+import { InvitationAccess, TaskInvitationRoles } from './InvitationAccess';
+import type { GrantableProjectRole } from './projectRoles';
 
 export interface InviteRequest {
   /** Null makes a single-use link anyone signed in can accept. */
@@ -148,19 +149,30 @@ export function InviteFlow({
             </Popover>
           </div>
         )}
-        <ProjectRolePicker
-          label="Project role"
-          value={role}
-          onChange={setRole}
-          canGrant={canGrant}
-          disabled={unavailable}
-          title={readOnly ? writeDisabledReason : undefined}
-        />
-        <p role="status">
-          {assignable
-            ? INVITATION_ACCESS[role]
-            : 'You cannot assign this role. Refresh the page to check your access.'}
-        </p>
+        {fromTask ? (
+          <TaskInvitationRoles
+            role={role}
+            onChange={setRole}
+            canGrant={canGrant}
+            disabled={unavailable}
+          />
+        ) : (
+          <ProjectRolePicker
+            label="Project role"
+            value={role}
+            onChange={setRole}
+            canGrant={canGrant}
+            disabled={unavailable}
+            title={writeDisabledReason}
+          />
+        )}
+        {assignable ? (
+          <InvitationAccess role={role} />
+        ) : (
+          <p role="status">
+            You cannot assign this role. Refresh the page to check your access.
+          </p>
+        )}
         {fromTask ? (
           <details
             open={
