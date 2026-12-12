@@ -290,7 +290,15 @@
 
     "packages/cli/src/commands/device-access.ts",
 
-    "packages/cli/src/commands/prompt.ts"
+    "packages/cli/src/commands/prompt.ts",
+
+    "packages/cli/src/commands/conversation-mcp.ts",
+
+    "packages/cli/src/__tests__/conversation-mcp.test.ts",
+
+    "packages/cli/src/commands/profile-command.ts",
+
+    "src-ui/src/views/station/ConversationMcpSetup.tsx"
   ],
 
   "checks": [
