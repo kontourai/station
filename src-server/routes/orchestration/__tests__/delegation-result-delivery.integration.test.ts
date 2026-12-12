@@ -287,6 +287,7 @@ function routes(
     peerRecovery?: PeerDelegationRecovery;
     forwarder?: RemoteStationForwarder;
     peerPreviewEnabled?: boolean;
+    isRequestPrincipalCurrent?: () => boolean;
     /** The interrupt itself is refused (e.g. the task is not interruptible). */
     interruptRefused?: boolean;
     /** Holds the interrupt until the test settles it (refused or not). */
@@ -372,7 +373,8 @@ function routes(
         peerDelegationRecovery: options.peerRecovery,
         peerDelegationRecoveryEnabled: () =>
           options.peerPreviewEnabled ?? false,
-        isRequestPrincipalCurrent: () => true,
+        isRequestPrincipalCurrent:
+          options.isRequestPrincipalCurrent ?? (() => true),
         delegateTask: async (input: Parameters<typeof delegateTask>[0]) => {
           if (options.forwarder)
             return delegateTask(input, undefined, options.forwarder);
@@ -765,6 +767,20 @@ describe('delegated task result delivery (#3158)', () => {
       evidence: 'matching',
     },
     {
+      name: 'recovers the original turn after a successful create reply names an invalid Task',
+      mode: 'prepared',
+      replyLost: false,
+      malformedReceipt: 'task',
+      evidence: 'matching',
+    },
+    {
+      name: 'recovers the original turn after a create reply names an oversized turn',
+      mode: 'prepared',
+      replyLost: false,
+      malformedReceipt: 'turn',
+      evidence: 'matching',
+    },
+    {
       name: 'ignores a mismatched revision from attempt lookup',
       mode: 'prepared',
       replyLost: true,
@@ -805,8 +821,15 @@ describe('delegated task result delivery (#3158)', () => {
   ];
 
   test.each(peerRecoveryCases)('$name', async (scenario) => {
-    const { mode, replyLost, evidence, olderLookupWins, requiresProtection } =
-      scenario;
+    const {
+      mode,
+      replyLost,
+      malformedReceipt,
+      evidence,
+      olderLookupWins,
+      requiresProtection,
+    } = scenario;
+    const unconfirmed = replyLost || !!malformedReceipt;
     vi.useFakeTimers();
     const path = join(
       makeTempDir('peer-delegation-recovery-'),
@@ -846,6 +869,7 @@ describe('delegated task result delivery (#3158)', () => {
     const lookupRevision = olderLookupWins ? {} : revisionProjection;
     let credential = 'first-grant';
     let supportsAttemptSettlement = true;
+    let peerOffline = false;
     const forwarder = createRemoteStationForwarder({
       ssh: {
         list: () => [],
@@ -918,6 +942,8 @@ describe('delegated task result delivery (#3158)', () => {
     );
     const fetchPeer = vi.fn(async (request: string, init?: RequestInit) => {
       const url = new URL(request);
+      if (url.origin === apiBase && peerOffline)
+        throw new Error('runner offline');
       if (url.origin === apiBase) expect(init?.redirect).toBe('error');
       if (url.pathname === '/.well-known/station/v1') {
         return Response.json(
@@ -975,10 +1001,10 @@ describe('delegated task result delivery (#3158)', () => {
         return Response.json({
           success: true,
           data: {
-            taskId,
+            taskId: malformedReceipt === 'task' ? 'task:invalid' : taskId,
             conversationId: taskId,
             sessionId: taskId,
-            turnId,
+            turnId: malformedReceipt === 'turn' ? 'x'.repeat(513) : turnId,
             status: 'dispatched',
             target: { kind: 'agent', id: 'writer' },
             resolution: {
@@ -1035,8 +1061,10 @@ describe('delegated task result delivery (#3158)', () => {
         error: expect.stringContaining('recovery storage is unavailable'),
       });
       expect(postAttempts).toHaveLength(0);
+      let principalCurrent = true;
       const caller = routes(first, PARENT, () => 'running', {
         remoteEnvironmentId: environmentId,
+        isRequestPrincipalCurrent: () => principalCurrent,
         peerRecovery: beforeRestart,
         forwarder,
         peerPreviewEnabled: true,
@@ -1061,7 +1089,7 @@ describe('delegated task result delivery (#3158)', () => {
         clientTurnId,
         preparation,
       );
-      if (replyLost) {
+      if (unconfirmed) {
         expect(started.status).toBe(409);
         expect(await started.json()).toMatchObject({
           code: 'delegation_attempt_indeterminate',
@@ -1070,13 +1098,20 @@ describe('delegated task result delivery (#3158)', () => {
       } else {
         expect(started.status, await started.clone().text()).toBe(200);
       }
-      expect(
-        await caller.requestDelegation(
-          'do the work',
-          clientTurnId,
-          preparation,
-        ),
-      ).toMatchObject({ status: 409 });
+      peerOffline = true;
+      fetchPeer.mockClear();
+      const replay = await caller.requestDelegation(
+        'do the work',
+        clientTurnId,
+        preparation,
+      );
+      expect(replay.status).toBe(409);
+      expect(await replay.json()).toMatchObject({
+        code: 'delegation_attempt_indeterminate',
+        outcome: 'indeterminate',
+        retryable: false,
+        details: { attemptId: postAttempts[0], environmentId },
+      });
       const changed = await caller.requestDelegation(
         'different intent',
         clientTurnId,
@@ -1086,6 +1121,35 @@ describe('delegated task result delivery (#3158)', () => {
       expect(await changed.json()).toMatchObject({
         code: 'create_request_conflict',
       });
+      credential = 'other-grant';
+      const rotated = await caller.requestDelegation(
+        'do the work',
+        clientTurnId,
+        preparation,
+      );
+      expect(rotated.status).toBe(409);
+      expect(await rotated.json()).toMatchObject({
+        code: 'create_request_conflict',
+      });
+      credential = 'first-grant';
+      principalCurrent = false;
+      const revoked = await caller.requestDelegation(
+        'do the work',
+        clientTurnId,
+        preparation,
+      );
+      expect(revoked.status).toBe(403);
+      const refusal = await revoked.json();
+      expect(refusal).toMatchObject({
+        code: 'receiver_execution_authority_changed',
+      });
+      expect(JSON.stringify(refusal)).not.toContain(postAttempts[0]);
+      expect(
+        fetchPeer.mock.calls.filter(
+          ([request]) => new URL(request).origin === apiBase,
+        ),
+      ).toEqual([]);
+      peerOffline = false;
       expect(postAttempts).toHaveLength(1);
       if (olderLookupWins) {
         expect(readAttempts).toEqual(postAttempts);
@@ -1113,7 +1177,7 @@ describe('delegated task result delivery (#3158)', () => {
           {
             attemptId: postAttempts[0],
             environmentId,
-            evidence: replyLost
+            evidence: unconfirmed
               ? { state: 'unknown' }
               : { state: 'accepted', taskId, turnId, ...expectedRevision },
           },
@@ -1170,12 +1234,12 @@ describe('delegated task result delivery (#3158)', () => {
       expect(restarted.starts).toHaveLength(0);
       // Simulate the original credential becoming available again.
       credential = 'first-grant';
-      if (replyLost) await vi.advanceTimersByTimeAsync(15_000);
+      if (unconfirmed) await vi.advanceTimersByTimeAsync(15_000);
       await afterRestart.idle();
       await restarted.delivery.reconcile();
-      expect(readAttempts).toEqual(replyLost ? postAttempts : []);
+      expect(readAttempts).toEqual(unconfirmed ? postAttempts : []);
       expect(readReplies).toEqual(
-        replyLost
+        unconfirmed
           ? [
               {
                 status: 200,
@@ -1247,7 +1311,7 @@ describe('delegated task result delivery (#3158)', () => {
       ).not.toContain('the unrelated later result');
       await vi.advanceTimersByTimeAsync(60_000);
       expect(postAttempts).toHaveLength(1);
-      expect(readAttempts).toHaveLength(replyLost ? 1 : 0);
+      expect(readAttempts).toHaveLength(unconfirmed ? 1 : 0);
       expect(settlementReads).toBe(1);
       expect(restarted.starts).toHaveLength(1);
     } finally {
