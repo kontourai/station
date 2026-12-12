@@ -1496,6 +1496,104 @@ test('two paired contributors publish and refine an approved agent answer throug
     (await f.request(bob, result({ ...first, sequence: first.sequence + 1 })))
       .status,
   ).toBe(404);
+  const reviewPath = (reference: SharedResultRef, id?: string) =>
+    result(reference).replace(
+      '?',
+      `/review${id ? '/' + encodeURIComponent(id) : ''}?`,
+    );
+  const options = (person: typeof alice, body?: object) => ({
+    ...(body ? post(body) : {}),
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Station-Review-Actor': encodeURIComponent(person.principal.id),
+    },
+  });
+  const review = reviewPath(first);
+  await f.featurePreviews.setEnabled('task-review', false);
+  const disabledComments = await f.request(bob, review, options(bob));
+  expect(disabledComments.status).toBe(404);
+  expect(await disabledComments.json()).toMatchObject({
+    code: 'feature_preview_disabled',
+    previewId: 'task-review',
+  });
+  await f.featurePreviews.setEnabled('task-review', true);
+  expect(await read(bob, review, options(bob))).toEqual({
+    reference: first,
+    threads: [],
+  });
+  const comment = {
+    anchor: {
+      kind: 'text-quote',
+      start: 10,
+      end: 12,
+      exact: '10',
+      prefix: 'Friday at ',
+      suffix: '.',
+    },
+    operationId: 'clarify-time',
+    body: 'Which time zone?',
+  };
+  for (const [path, init] of [
+    [review, options(alice, comment)],
+    [review, post(comment)],
+    [
+      review,
+      options(bob, { ...comment, anchor: { ...comment.anchor, exact: '11' } }),
+    ],
+    [
+      reviewPath({ ...first, sequence: first.sequence + 1 }),
+      options(bob, comment),
+    ],
+  ] as const)
+    expect((await f.request(bob, path, init)).status).toBe(404);
+  const opened = await read<{ thread: { threadId: string } }>(
+    bob,
+    review,
+    options(bob, comment),
+  );
+  expect(opened).toMatchObject({
+    reference: first,
+    thread: {
+      anchor: comment.anchor,
+      state: 'open',
+      events: [
+        { kind: 'comment', actorId: bob.principal.id, body: comment.body },
+      ],
+    },
+  });
+  expect(await read(bob, review, options(bob, comment))).toEqual(opened);
+  const thread = reviewPath(first, opened.thread.threadId);
+  const reply = {
+    kind: 'reply',
+    operationId: 'answer-zone',
+    body: 'Denver time.',
+  };
+  expect(await read(alice, thread, options(alice, reply))).toMatchObject({
+    thread: {
+      events: [
+        { actorId: bob.principal.id },
+        { actorId: alice.principal.id, body: reply.body },
+      ],
+    },
+  });
+  expect(
+    await read(
+      bob,
+      thread,
+      options(bob, {
+        kind: 'resolved',
+        operationId: 'done',
+        reason: 'Confirmed',
+      }),
+    ),
+  ).toMatchObject({ thread: { state: 'resolved' } });
+  const reopened = await read(
+    alice,
+    thread,
+    options(alice, { kind: 'reopened', operationId: 'again' }),
+  );
+  expect(reopened).toMatchObject({ thread: { state: 'open' } });
+  expect(sent).toHaveLength(1);
   const next = await read(
     bob,
     requests,
@@ -1513,6 +1611,25 @@ test('two paired contributors publish and refine an approved agent answer throug
     record: { requesterId: bob.principal.id, thread: accepted.record.thread },
   });
   const revised = await published(alice, bob, 2);
+  expect(await read(bob, reviewPath(revised), options(bob))).toEqual({
+    reference: revised,
+    threads: [],
+  });
+  expect(
+    (
+      await f.request(
+        bob,
+        reviewPath(revised, opened.thread.threadId),
+        options(bob, reply),
+      )
+    ).status,
+  ).toBe(404);
+  expect(await read(alice, review, options(alice))).toMatchObject({
+    reference: first,
+    threads: [{ threadId: opened.thread.threadId, state: 'open' }],
+  });
+  expect(sent[1]).not.toContain(comment.body);
+  expect(sent[1]).not.toContain(reply.body);
   expect(revised.turnId).not.toEqual(first.turnId);
   expect(revised.sessionId).toBe(first.sessionId);
   expect(await read(alice, result(revised))).toEqual({
@@ -1530,6 +1647,8 @@ test('two paired contributors publish and refine an approved agent answer throug
     { role: 'viewer', status: 'active' },
     authority,
   );
+  expect((await f.request(bob, review, options(bob))).status).toBe(404);
+  expect((await f.request(bob, thread, options(bob, reply))).status).toBe(404);
   expect((await f.request(bob, result(revised))).status).toBe(404);
   // Membership still admits ordinary history. Shared answers must go through
   // the current publication and execute checks even after a role downgrade.

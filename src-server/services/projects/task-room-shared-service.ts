@@ -143,6 +143,8 @@ export function sharedTaskRequester(
   };
   return {
     current,
+    actorId,
+    shareId,
     async capabilities(): Promise<SharedWorkCapability | undefined> {
       if (!current() || !rows()) return;
       const candidates = await sources.catalog.listAgents();
