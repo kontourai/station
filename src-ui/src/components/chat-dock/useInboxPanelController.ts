@@ -16,6 +16,7 @@ import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { migrateSnoozeKey } from '../../utils/activity-snooze-store';
 import { migrateInboxDismissal } from '../../utils/inbox-dismissal-store';
 import { migrateInboxPin } from '../../utils/inbox-pin-store';
+import { describeStationFailure } from '../../utils/stationFailure';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import {
   chatTaskSessionId,
@@ -28,7 +29,6 @@ import {
   workItemOpenFailureMessage,
 } from '../../views/home/work-item-open-policy';
 import { workStatus } from '../../views/home/work-status';
-import { describeReadFailure } from '../state/describeReadFailure';
 import { moveFocusBeforeRemovingInboxRow } from './ChatDockInboxRows';
 import { useInboxScope } from './InboxScopeFilter';
 import { useInboxDismissActions } from './inbox-dismissals';
@@ -55,7 +55,6 @@ export const INBOX_STATUS_LABELS = {
 
 export interface InboxPanelControllerOptions extends WorkItemOpenHandlers {
   items: HomeWorkItem[];
-  taskQuestionsEnabled?: boolean;
   open: boolean;
   panelRef?: RefObject<HTMLElement | null>;
   status?: {
@@ -330,7 +329,8 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
       } else
         callbacks.onOpenFailed?.(workItemOpenFailureMessage(item, outcome));
     } catch (error) {
-      if (current()) callbacks.onOpenFailed?.(describeReadFailure(error));
+      if (current())
+        callbacks.onOpenFailed?.(describeStationFailure(error).body);
     }
   };
   const beforeRemoval = (action: HTMLButtonElement) => {
@@ -358,11 +358,9 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
       onActivate: (item: HomeWorkItem) => {
         void activate(item);
       },
-      onOpenTaskQuestions: options.taskQuestionsEnabled
-        ? (item: HomeWorkItem) => {
-            void activate(item, 'plan');
-          }
-        : undefined,
+      onOpenTaskQuestions: (item: HomeWorkItem) => {
+        void activate(item, 'plan');
+      },
       onSnoozeWake: (
         item: HomeWorkItem,
         wakeAt: number | null,

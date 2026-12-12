@@ -543,7 +543,7 @@ waiting on and writes the **Turn interrupted** notice. A turn it could not
 settle is retried within the boot (four attempts over about 1.75 seconds),
 then once a minute until it settles or Station stops; until it settles, its
 boundary row stays for the next boot. The conversation goes on only through a new
-turn: the person's **Continue** (preview `continue-interrupted-turn`), their
+turn: the person's **Continue**, their
 next message, or the unattended continuation below.
 
 Since an engine can only be resumed by a new turn, unattended work

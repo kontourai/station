@@ -282,6 +282,18 @@ describe('receiver-local version check', () => {
     const { checkedAt: _first, ...bound } = record!.admitted!.preparation!;
     const { checkedAt: _last, ...returned } = receipt!;
     expect(bound).toEqual(returned);
+    expect(projectDelegationAttemptClaim(record, 'attempt-1')).toEqual({
+      attemptId: 'attempt-1',
+      state: 'accepted',
+      taskId: handle.taskId,
+      turnId: handle.turnId,
+      workspaceRevision: {
+        resourceId: RESOURCE_ID,
+        scheme: 'git-commit',
+        value: head,
+        checkedAt: _first,
+      },
+    });
   });
 
   test('a different HEAD refuses before any session and records the code', async () => {

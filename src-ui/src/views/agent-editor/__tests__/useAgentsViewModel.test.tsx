@@ -1139,6 +1139,42 @@ describe('the Provider binding round-trips through Save (station#4521 item 2)', 
   });
 });
 
+test('Save carries the policy through an approval edit even when its model is unavailable', async () => {
+  const sharedTurns = {
+    version: 'station.agent-shared-turns/v1',
+    mode: 'model-only',
+    allowedModelIds: ['offline:latest'],
+  };
+  state.selectedId = 'writer';
+  state.detail = agent({
+    slug: 'writer',
+    name: 'Writer',
+    prompt: 'Write',
+    execution: { modelConnectionId: 'offline', sharedTurns },
+  });
+  const { result } = render();
+  act(() =>
+    result.current.setForm((form) => ({
+      ...form,
+      execution: { ...form.execution, approvalMode: 'ask' },
+    })),
+  );
+  await act(async () => {
+    await result.current.handleSave();
+  });
+  expect(updateAgent).toHaveBeenCalledWith(
+    'writer',
+    expect.objectContaining({
+      execution: expect.objectContaining({
+        modelConnectionId: 'offline',
+        sharedTurns,
+        approvalMode: 'ask',
+      }),
+      editorSave: { expectedSharedTurns: sharedTurns },
+    }),
+  );
+});
+
 describe('the built-in Station Agent saves its fields, not its resolved engine (station#923)', () => {
   test('an unrelated edit succeeds without submitting the projected binding', async () => {
     state.selectedId = 'station';
