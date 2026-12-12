@@ -131,6 +131,7 @@ const expectedDependencies = new Map(
     // The transcript renders the Session's checkpoint patch read-only
     // with the same viewer used by Coding and pull request review.
     'src-ui/src/components/chat/TurnChanges.tsx': 'presentation',
+    'src-ui/src/components/chat/TurnWorkPatch.tsx': 'presentation',
     'src-ui/src/components/chat-dock/useChatDockViewModel.ts': 'navigation',
     'src-ui/src/components/coding-layout/ChatCodingInspectorPanel.css':
       'presentation',

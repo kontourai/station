@@ -7,9 +7,10 @@ import { copyToClipboard } from '../../lib/clipboard';
 import { formatDateTime } from '../../utils/relativeTime';
 import { Button } from '../Button';
 import { Checkbox } from '../Checkbox';
-import { InfoGlyph } from '../icons/Glyph';
-import { ProjectRolePicker } from './ProjectRolePicker';
+import { ArrowDownGlyph, InfoGlyph, LockGlyph } from '../icons/Glyph';
+import { ProjectRolePicker, TaskInvitationRoles } from './ProjectRolePicker';
 import './people.css';
+import { InvitationAccess } from './InvitationAccess';
 import type { GrantableProjectRole } from './projectRoles';
 
 export interface InviteRequest {
@@ -30,6 +31,30 @@ export function invitationLink(
     ...(shareId ? { share: shareId } : {}),
   }).toString();
   return invite.href;
+}
+
+function InvitationAddress({
+  invitationOrigin,
+}: {
+  invitationOrigin?: string;
+}) {
+  return (
+    <div className="invite-flow__address">
+      {invitationOrigin ? (
+        <>
+          <span>Recipients sign in at</span>
+          <code>{invitationOrigin}</code>
+          <p>
+            {isLoopbackOrigin(invitationOrigin)
+              ? 'This address only works on this computer. For remote guests, change the sign-in address.'
+              : 'Recipients must be able to reach this address. Creating a link does not make this Station public.'}
+          </p>
+        </>
+      ) : (
+        <p>Configure account sign-in on this Station before creating a link.</p>
+      )}
+    </div>
+  );
 }
 
 export function InviteFlow({
@@ -57,26 +82,12 @@ export function InviteFlow({
   const { DiscardModal } = useUnsavedGuard(email.trim().length > 0);
   const readOnly = writeDisabledReason !== undefined;
   const unavailable = busy || readOnly || !invitationOrigin;
+  const assignable = canGrant(role);
+  const canInvite = !unavailable && assignable;
 
   const linkSettings = (
     <>
-      <div className="invite-flow__address">
-        {invitationOrigin ? (
-          <>
-            <span>Recipients sign in at</span>
-            <code>{invitationOrigin}</code>
-            <p>
-              {isLoopbackOrigin(invitationOrigin)
-                ? 'This address only works on this computer. Choose a reachable sign-in address before inviting someone elsewhere.'
-                : 'Recipients must be able to reach this address. Creating a link does not make this Station public.'}
-            </p>
-          </>
-        ) : (
-          <p>
-            Configure account sign-in on this Station before creating a link.
-          </p>
-        )}
-      </div>
+      <InvitationAddress invitationOrigin={invitationOrigin} />
       <Checkbox
         checked={restrictEmail}
         disabled={unavailable}
@@ -105,7 +116,7 @@ export function InviteFlow({
         className="invite-flow"
         onSubmit={(event) => {
           event.preventDefault();
-          if (invitationOrigin)
+          if (canInvite)
             void create({
               email: restrictEmail ? email.trim() : null,
               role,
@@ -138,44 +149,54 @@ export function InviteFlow({
             </Popover>
           </div>
         )}
-        <ProjectRolePicker
-          label="Project role"
-          value={role}
-          onChange={setRole}
-          canGrant={canGrant}
-          disabled={unavailable}
-          title={readOnly ? writeDisabledReason : undefined}
-        />
-        <p>
-          {
-            {
-              viewer: 'Can read shared Project work.',
-              commenter: 'Can read and reply to shared work.',
-              contributor:
-                'Can discuss, edit, and request work on approved compute.',
-              admin:
-                'Can manage Project members, approve work, and contribute.',
-            }[role]
-          }
-        </p>
+        {fromTask ? (
+          <TaskInvitationRoles
+            role={role}
+            onChange={setRole}
+            canGrant={canGrant}
+            disabled={unavailable}
+          />
+        ) : (
+          <ProjectRolePicker
+            label="Project role"
+            value={role}
+            onChange={setRole}
+            canGrant={canGrant}
+            disabled={unavailable}
+            title={writeDisabledReason}
+          />
+        )}
+        {assignable ? (
+          <InvitationAccess role={role} />
+        ) : (
+          <p role="status">
+            You cannot assign this role. Refresh the page to check your access.
+          </p>
+        )}
         {fromTask ? (
           <details
+            className="invite-flow__settings"
             open={
               !invitationOrigin ||
               isLoopbackOrigin(invitationOrigin) ||
               undefined
             }
           >
-            <summary>Link settings</summary>
-            {linkSettings}
+            <summary>
+              <LockGlyph />
+              {restrictEmail ? 'Email required' : 'Link settings'}
+              <ArrowDownGlyph />
+            </summary>
+            <div>{linkSettings}</div>
           </details>
         ) : (
           linkSettings
         )}
         <Button
           type="submit"
+          variant="primary"
           pending={busy}
-          disabled={unavailable || (restrictEmail && !email.trim())}
+          disabled={!canInvite || (restrictEmail && !email.trim())}
           title={readOnly ? writeDisabledReason : undefined}
           pendingLabel="Creating invitation…"
         >

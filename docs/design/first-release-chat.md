@@ -116,6 +116,15 @@ On a phone: Same as the Usage tab.
 
 ### `chat-07` Work tab, whole chat
 
+The **Chat workspace** preview starts in **Jump to a turn…** (#6303, #6304).
+`ChatMessageList` owns the last focused event in the current reader window.
+`TranscriptTurnBrowser` links replies and checkpoint paths to their source
+rows, and sends open decisions to the existing review sheet. It fetches
+checkpoint lists on opening Files and a single patch on demand with
+**Parallel worktree changes**. Off keeps ordinary turn navigation. The
+whole-chat Work tab below remains planned. Keep the current entry until the
+replacement covers partial history, handoffs and review by revision.
+
 On a phone: A pushed screen with the same tabs.
 
 1. **A scope switch: Whole chat and Latest answer.** These are the two scopes that matter. "Kept in Task" appears as a third segment only in a Task. _(layout; slice 4.7)_

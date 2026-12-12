@@ -109,7 +109,7 @@ import {
   consumePendingConnectionsModal,
   OPEN_CONNECTIONS_MODAL_EVENT,
 } from '../lib/connectionModalEvents';
-import { readRecentStations } from '../lib/stationSwitcher';
+import { readRecentStations } from '../lib/recentStations';
 
 test("the menu's header says the Station in use is reconnecting, and when it was last checked", async () => {
   connectionStatus = 'error';

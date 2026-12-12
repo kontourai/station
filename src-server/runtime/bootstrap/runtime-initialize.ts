@@ -25,6 +25,7 @@ import { DEFAULT_SYSTEM_PROMPT } from '../../domain/config-loader.js';
 import { readIntegrationInstanceId } from '../../domain/config-loader-storage.js';
 import type { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
 import type { MonitoringEmitter } from '../../monitoring/emitter.js';
+import { registerApiDocs } from '../../openapi/runtime.js';
 import type { ProviderSessionStartInput } from '../../providers/adapter-shape.js';
 import type { AcpAdapterOptions } from '../../providers/adapters/acp-adapter.js';
 import {
@@ -1344,8 +1345,7 @@ export async function initializeRuntime(
       routes.triggers();
       routes.mcp();
       routes.a2a();
-      routes.ui();
-      routes.doc();
+      registerApiDocs(app);
       // archive#2000: inspect Hono's live registration list only after both
       // Station and VoltAgent framework surfaces have mounted. A missing
       // capability entry is a startup error, never an implicit public route.

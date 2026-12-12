@@ -489,6 +489,7 @@ const BUNDLED_SERVER_OWNERSHIPS = new Set<BundledServerOwnership>([
  */
 const TRAY_NAVIGATION_DESTINATIONS = new Set([
   'connections',
+  'stationOverview',
   'pairedDevices',
   'coreUpdates',
   'desktopUpdates',

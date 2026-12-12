@@ -1676,6 +1676,8 @@
   border-radius: var(--k-radius-sm);
 }
 .task-room-share > div {
+  display: grid;
+  gap: var(--k-space-2);
   position: absolute;
   right: 0;
   top: 100%;
@@ -1687,6 +1689,17 @@
   border: 1px solid var(--k-line-strong);
   border-radius: var(--st-radius-card);
   box-shadow: var(--st-elev-2);
+}
+.task-room-share > div p {
+  margin: 0;
+  color: var(--k-text-muted);
+}
+.task-room-share > div summary {
+  cursor: pointer;
+  padding-block: var(--k-space-2);
+}
+.task-room-share > div .button {
+  min-height: 44px;
 }
 .task-room-count {
   margin-left: var(--k-space-2);
