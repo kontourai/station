@@ -127,6 +127,13 @@ The observations below span several revisions. They do not qualify a release.
   and no Task titles. After approval, they saw both published Tasks. After
   the operator withdrew the linked Task, the other one remained available.
   The email draft, dismissal and offline checks used a controlled transport.
+- At `4146fc5723`, the [invited administrator](../../tests/project-guest-admin-live.spec.ts)
+  journey passed in 57.7 seconds without retries. The admin saw the same
+  **Participate in shared Projects** label as the operator. Restricting
+  browser access disabled link creation. Restoring it required no new
+  pairing. The test changes Device grants through the operator API.
+  A separate Linux run passed 229 focused tests across 12 files, including
+  Chromium checks for changed model choices and retained answers.
 
 ## Three-computer checks on December 12, 2026
 

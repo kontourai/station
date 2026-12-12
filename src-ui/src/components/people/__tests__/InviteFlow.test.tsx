@@ -146,7 +146,13 @@ test('creates an email-restricted invitation and reveals its link to copy', asyn
   fireEvent.change(screen.getByLabelText('Project role'), {
     target: { value: 'contributor' },
   });
+  expect(
+    screen.getByText(
+      'Edit room notes and channels. Task briefs stay read-only.',
+    ),
+  ).toBeTruthy();
   expect(screen.getByText(/separate compute access/)).toBeTruthy();
+  expect(screen.queryByText(/Manage members/)).toBeNull();
   fireEvent.click(create);
 
   const link = (await screen.findByRole('textbox', {

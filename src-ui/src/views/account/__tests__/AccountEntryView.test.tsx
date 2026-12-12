@@ -557,7 +557,11 @@ describe('invitation entry through real account SDK requests', () => {
     mount();
     await screen.findByRole('heading', { name: 'Join Example Project' });
     expect(screen.getByText('Project admin')).toBeTruthy();
-    expect(screen.getByText(/Manage members and shared layouts/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Manage members and shared layouts. Only the operator approves browsers.',
+      ),
+    ).toBeTruthy();
     expect(screen.getByText(/separate compute access/)).toBeTruthy();
     expect(
       screen.queryByRole('button', { name: 'Accept invitation' }),
