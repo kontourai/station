@@ -34,7 +34,11 @@ const state = vi.hoisted(() => ({
   },
   revision: 1,
   configured: true,
+  connected: true,
   hidden: false,
+}));
+vi.mock('../contexts/NavigationContext', () => ({
+  useNavigation: () => ({ navigate: vi.fn() }),
 }));
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => state.scope,
@@ -54,15 +58,17 @@ vi.mock('../contexts/ProjectsContext', () => ({
 vi.mock('@kontourai/station-sdk', async (original) => ({
   ...(await original<typeof import('@kontourai/station-sdk')>()),
   usePeerCredentialsQuery: () => ({
-    data: [
-      {
-        environmentId: 'station-b',
-        updatedAt: state.revision,
-        scope: 'orchestration:operate orchestration:read',
-        label: 'Linux Studio',
-        apiBase: 'https://b.example.test',
-      },
-    ],
+    data: !state.connected
+      ? []
+      : [
+          {
+            environmentId: 'station-b',
+            updatedAt: state.revision,
+            scope: 'orchestration:operate orchestration:read',
+            label: 'Linux Studio',
+            apiBase: 'https://b.example.test',
+          },
+        ],
   }),
   useSshEnvironmentsQuery: () => ({ data: [] }),
   useDelegationOptionsQuery: () => ({
@@ -106,6 +112,7 @@ beforeEach(() => {
   state.scope.isCurrent.mockReturnValue(true);
   state.revision = 1;
   state.configured = true;
+  state.connected = true;
   state.hidden = false;
   records = [];
   actions.length = 0;
@@ -228,6 +235,18 @@ test.each([
     );
   },
 );
+test('an owner without a destination can open task connections without submitting the issue', async () => {
+  state.connected = false;
+  await expand();
+  expect(
+    screen
+      .getByRole('link', { name: 'Connect a Station for tasks' })
+      .getAttribute('href'),
+  ).toBe('/station/other-stations');
+  expect(screen.queryByRole('combobox')).toBeNull();
+  expect(actions).toEqual([]);
+});
+
 test('a missing portable identity explains setup and an unauthorized owner sees no control', async () => {
   state.configured = false;
   const view = await expand();

@@ -18,6 +18,7 @@ import { useId, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
+import { InlineLink } from '../../components/InlineLink';
 import {
   Empty,
   ErrorState,
@@ -31,6 +32,8 @@ import {
   peerStationLabel,
   selectablePeerStations,
 } from '../../utils/peerEnvironmentOptions';
+
+import { stationSectionPath } from '../station/station-sections';
 
 type Props = {
   slug: string;
@@ -215,7 +218,12 @@ function Assignments({
                 label="Checking connections and folders"
               />
             ) : !destinations.length ? (
-              <p>Open Manage Station → Other Stations to connect for tasks.</p>
+              <p>
+                <InlineLink to={stationSectionPath('stations')}>
+                  Connect a Station for tasks
+                </InlineLink>{' '}
+                to assign this issue.
+              </p>
             ) : !repos.length ? (
               <p>Prepare a Project folder for remote work first.</p>
             ) : (
