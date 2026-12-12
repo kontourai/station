@@ -14,12 +14,15 @@ import { expect, test, vi } from 'vitest';
 import { usePanePromptChrome } from '../paneHostShellChrome';
 
 function Pane({ onResult }: { onResult: (value: string | null) => void }) {
-  const { prompt, promptChrome } = usePanePromptChrome(true, 'Files');
+  const { prompt: requestPrompt, promptChrome } = usePanePromptChrome(
+    true,
+    'Files',
+  );
   return (
     <>
       <button
         type="button"
-        onClick={() => void prompt({ title: 'Name' }).then(onResult)}
+        onClick={() => void requestPrompt({ title: 'Name' }).then(onResult)}
       >
         Open prompt
       </button>
