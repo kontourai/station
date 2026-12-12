@@ -616,7 +616,7 @@ describe('Connect Station grant composition', () => {
     wire.get.mockRejectedValue(new StationHttpError(404, 'Unknown request'));
     const view = mount();
     await identify();
-    fireEvent.change(screen.getByLabelText('Name in Fleet (optional)'), {
+    fireEvent.change(screen.getByLabelText('Fleet name (optional)'), {
       target: { value: '  Office Mac  ' },
     });
     fireEvent.click(

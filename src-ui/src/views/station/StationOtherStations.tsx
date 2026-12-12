@@ -113,9 +113,8 @@ export function StationOtherStations() {
           {setupOpen ? (
             <div id="station-peer-setup">
               <p>
-                Use <code>{PEER_CREDENTIAL_COMMAND}</code> on the sending
-                Station only if you already have a delegation credential. This
-                command requires additional options and can replace a saved
+                Run <code>{PEER_CREDENTIAL_COMMAND}</code> on the sender with a
+                delegation credential and options. This can replace a saved
                 connection.
               </p>
               <Button

@@ -427,7 +427,7 @@ sending Station again before enabling that choice.
 - **Let the current Station send work to the destination** requests a separate,
   server-held delegation grant.
 
-Use **Name in Fleet** to give the task connection a short, familiar name.
+Use **Fleet name** to give the task connection a short, familiar name.
 Leave it blank to use the destination address. Another address for the
 sending Station cannot become its own destination. When a connection is
 already saved, review it in **Other Stations**. Starting setup again keeps

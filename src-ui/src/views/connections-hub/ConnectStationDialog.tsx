@@ -821,9 +821,8 @@ export function ConnectStationDialog({
                   )}
                 {selectedControllerTarget ? (
                   <p>
-                    You’re already using this Station. Choose a different
-                    Station to send work there, or use Reconnect in Stations to
-                    update this device’s access.
+                    You’re already using this Station. Choose another
+                    destination or reconnect this device from Stations.
                   </p>
                 ) : null}
                 {!scope ? (
@@ -838,12 +837,12 @@ export function ConnectStationDialog({
                 {peerSelected && peerAvailable ? (
                   <>
                     <label className="editor-field">
-                      Name in Fleet (optional)
+                      Fleet name (optional)
                       <input
                         className="editor-input"
                         value={peerName}
                         maxLength={64}
-                        placeholder="Office Mac"
+                        placeholder="Office"
                         onChange={(event) => setPeerName(event.target.value)}
                       />
                     </label>
@@ -932,9 +931,8 @@ export function ConnectStationDialog({
                 ) : null}
                 {peerNeedsRetry && !peerAuthorityRefused ? (
                   <p>
-                    The sending Station hasn’t confirmed this request. Retry
-                    uses the same request. Check the destination before starting
-                    another one.
+                    Retry to check this request again. Check the receiving
+                    Station before starting another one.
                   </p>
                 ) : null}
                 {peerAuthorityRefused ? (
