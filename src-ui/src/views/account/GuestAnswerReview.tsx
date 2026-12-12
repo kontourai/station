@@ -127,6 +127,7 @@ export function GuestAnswerReview({
   text,
   editor,
   agent,
+  readOnly = false,
   locate,
   restoreThread,
   children,
@@ -142,6 +143,7 @@ export function GuestAnswerReview({
   text: string;
   editor: ReturnType<typeof useAnswerReviewDraft>;
   agent?: ReviewAgent;
+  readOnly?: boolean;
   restoreThread?: {
     threadId: string;
     history: RefObject<HTMLFieldSetElement | null>;
@@ -193,13 +195,13 @@ export function GuestAnswerReview({
     restore.current = undefined;
   }, [open, threads]);
   useEffect(() => {
-    if (!open || !threads) return;
+    if (readOnly || !open || !threads) return;
     function capture() {
       setSelection(selectedQuote(root.current, text));
     }
     document.addEventListener('selectionchange', capture);
     return () => document.removeEventListener('selectionchange', capture);
-  }, [open, root, text, threads]);
+  }, [readOnly, open, root, text, threads]);
   function start(next: Target) {
     change(next, () => {
       setAdding(next.kind === 'comment');
@@ -221,7 +223,7 @@ export function GuestAnswerReview({
   const disabled =
     busy || !!uncertain || stale || (!body && target.kind !== 'reopened');
   async function post() {
-    if (disabled || sending.current || !open || !threads) return;
+    if (readOnly || disabled || sending.current || !open || !threads) return;
     sending.current = true;
     setBusy(true);
     const operationId = randomCorrelationId();
@@ -325,7 +327,7 @@ export function GuestAnswerReview({
   return (
     <>
       <div className="guest-agent__row guest-agent__actions">
-        {(threads || retry) && (
+        {((threads && (!readOnly || !!count)) || retry) && (
           <Button
             variant="ghost"
             aria-expanded={threads ? expanded : undefined}
@@ -342,7 +344,7 @@ export function GuestAnswerReview({
                 : 'Comments'}
           </Button>
         )}
-        {selection && threads && (
+        {!readOnly && selection && threads && (
           <Button
             variant="secondary"
             disabled={busy}
@@ -382,13 +384,13 @@ export function GuestAnswerReview({
               index={index}
               principalId={principalId}
               busy={busy}
-              start={start}
+              start={readOnly ? undefined : start}
             >
-              {current === thread ? composer : null}
+              {!readOnly && current === thread ? composer : null}
             </Thread>
           ))}
-          {composing && !current && composer}
-          {!!count && (
+          {!readOnly && composing && !current && composer}
+          {!readOnly && !!count && (
             <div className="guest-agent__row guest-agent__actions">
               {!composing && (
                 <Button
@@ -413,7 +415,7 @@ export function GuestAnswerReview({
           )}
         </section>
       )}
-      {choosing && agent && open && (
+      {!readOnly && choosing && agent && open && (
         <GuestReviewSelection
           key={JSON.stringify([
             agent.key,
@@ -453,7 +455,7 @@ function Thread({
   index: number;
   principalId: string;
   busy: boolean;
-  start(target: Target): void;
+  start?(target: Target): void;
   children: ReactNode;
 }) {
   const { threadId, events, state, anchor } = thread;
@@ -515,7 +517,7 @@ function Thread({
       {children ?? (
         <div className="guest-agent__row guest-agent__actions">
           <GuestReviewLink number={index + 1} getLink={getLink} />
-          {state === 'open' ? (
+          {!start ? null : state === 'open' ? (
             <>
               <Button
                 variant="ghost"

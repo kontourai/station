@@ -3,6 +3,7 @@
   max-inline-size: 100%;
 }
 .guest-agent__mode .segmented__option {
+  flex: 1 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;

@@ -854,6 +854,11 @@ If the [presence preview](#let-a-guest-show-who-is-here) is available, open
 **Here now** to see other guests who chose to appear. You start hidden.
 Sharing your label and showing when you type are separate choices each visit.
 
+If the last shared model is turned off, Contributors can open **Past answers**
+to read published answers and existing comments. Shared Task agents must
+stay enabled. Comments also need Task review. Switch to **Reply** to keep
+talking with teammates.
+
 To bring another Contributor to an [answer discussion](agent-configuration.md#comment-on-a-shared-answer),
 open **Ask agent → Comments** on a published answer and choose the link icon
 beside **Reply** or **Reopen**. Send the link yourself. It uses the address

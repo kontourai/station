@@ -1957,6 +1957,12 @@ also return 404. A failed response cannot establish a command's outcome.
 | GET | `/agent-results/shared` | Published answer references, Agent, model and requester IDs. |
 | GET | `/agent-results/:sessionId/:turnId` | Add `sequence`, `proposalDigest` and `contentDigest` from that reference to read the exact Markdown answer. |
 
+If no model is eligible and the current publication has earlier answers,
+a permitted reader receives `kind: "unavailable"` and `reason: "agent"`
+from `shared-capabilities`. The guest can open **Past answers**. This response
+includes no Brief or model choices. The results and comments endpoints
+check access independently on every read.
+
 See the [HTTP handlers](../../src-server/routes/orchestration/task-room-shared-http.ts)
 and [SDK retry rules](sdk.md#shared-task-agent-request-negotiation).
 

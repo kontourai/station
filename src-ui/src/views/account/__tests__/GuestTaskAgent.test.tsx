@@ -113,6 +113,9 @@ function mount({
   discussion,
   role = 'contributor',
   granted = true,
+  historyOnly = false,
+  preview = true,
+  empty = false,
   writable = true,
   origin = apiBase,
   holdAnswer,
@@ -127,6 +130,9 @@ function mount({
   discussion?: string;
   role?: string;
   granted?: boolean;
+  historyOnly?: boolean;
+  preview?: boolean;
+  empty?: boolean;
   writable?: boolean;
   origin?: string;
   holdAnswer?: Promise<void>;
@@ -187,7 +193,22 @@ function mount({
       init?.redirect !== 'error'
     )
       violations.push(path);
-    if (path.endsWith('/agent-requests/shared-capabilities'))
+    if (path.endsWith('/agent-requests/shared-capabilities')) {
+      if (!preview)
+        return Response.json(
+          {
+            success: false,
+            code: 'feature_preview_disabled',
+            previewId: 'shared-task-agents',
+          },
+          { status: 404 },
+        );
+      if (granted && historyOnly)
+        return ok({
+          version: TASK_ROOM_SHARED_WORK_VERSION,
+          kind: 'unavailable',
+          reason: 'agent',
+        });
       return granted
         ? ok({
             version: TASK_ROOM_SHARED_WORK_VERSION,
@@ -206,11 +227,13 @@ function mount({
             context: brief,
           })
         : new Response(null, { status: 404 });
+    }
     if (path.endsWith('/agent-results/shared') && !granted)
       return Response.json(
         { success: false, error: 'Shared request unavailable.' },
         { status: 404 },
       );
+    if (path.endsWith('/agent-results/shared') && empty) return ok([]);
     if (path.endsWith('/agent-results/shared'))
       return ok([
         ...(latestPublished
@@ -360,6 +383,15 @@ function mount({
         });
       });
     },
+    turnOff: async () => {
+      historyOnly = true;
+      await act(async () => {
+        await client.refetchQueries({
+          queryKey: ['guest-task-agent'],
+          type: 'active',
+        });
+      });
+    },
     downgrade: async () => {
       role = 'commenter';
       granted = false;
@@ -498,17 +530,24 @@ test.each([
   { role: 'viewer', writable: false },
   { role: 'owner', origin: 'https://station.example.test' },
   { role: 'contributor', granted: false },
+  { role: 'contributor', preview: false, historyOnly: true },
+  { role: 'commenter', historyOnly: true },
 ])(
   'keeps ordinary discussion independent of agent availability for %o',
   async (options) => {
     const result = mount(options);
     if (options.writable === false) await screen.findByText('Viewer');
     else await screen.findByText(/Can reply/);
-    if (options.granted === false)
-      await waitFor(() => expect(result.calls.length).toBe(1));
+    const checked = options.granted === false || options.preview === false;
+    if (checked) await waitFor(() => expect(result.calls.length).toBe(1));
     await waitFor(() => expect(result.client.isFetching()).toBe(0));
     expect(screen.queryByRole('button', { name: 'Ask agent' })).toBeNull();
-    if (options.granted !== false) expect(result.calls).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'Past answers' })).toBeNull();
+    if (checked)
+      expect(result.calls).toEqual([
+        expect.stringMatching(/shared-capabilities$/),
+      ]);
+    else expect(result.calls).toHaveLength(0);
     expect(result.auth).toEqual([]);
   },
 );
@@ -1324,6 +1363,132 @@ test('returning from a linked revision reopens and focuses its exact source thre
   ).toBeTruthy();
   expect(screen.queryByRole('button', { name: /Back to comments/ })).toBeNull();
   expect(result.violations).toEqual([]);
+  expect(result.commands).toEqual([]);
+});
+
+test('turning off the last model keeps the selected discussion and ordinary reply, with no request controls', async () => {
+  const review = vi.fn((_path: string, _input?: Record<string, unknown>) =>
+    ok({ reference, threads: [opening] }),
+  );
+  const result = mount({ review });
+  const reply = await screen.findByRole('textbox', {
+    name: 'Reply to this Task',
+  });
+  fireEvent.change(reply, { target: { value: 'Discuss this with the team' } });
+  await openReview();
+  await screen.findByText(fromTeammate.body);
+  await button('Select feedback');
+  const before = result.calls.length;
+  await result.turnOff();
+  expect((await button('Past answers')).getAttribute('aria-pressed')).toBe(
+    'true',
+  );
+  expect(screen.getByText(fromTeammate.body)).toBeTruthy();
+  expect(screen.getByText('Read only')).toBeTruthy();
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(
+    screen.queryByRole('button', {
+      name: /Ask agent|Refine|Add comment|Reply to thread|Resolve|Select feedback|Send to agent/,
+    }),
+  ).toBeNull();
+  expect(
+    screen.queryByText('Task brief · Shared with contributors'),
+  ).toBeNull();
+  fireEvent.click(await button('Reply'));
+  expect(
+    await screen.findByDisplayValue('Discuss this with the team'),
+  ).toBeTruthy();
+  fireEvent.click(await button('Past answers'));
+  await screen.findByText(fromTeammate.body);
+  expect(
+    result.calls
+      .slice(before)
+      .some((path) => path.endsWith('/agent-requests/shared')),
+  ).toBe(false);
+  expect(review.mock.calls.every(([, input]) => input === undefined)).toBe(
+    true,
+  );
+  expect(result.commands).toEqual([]);
+  expect(result.violations).toEqual([]);
+});
+
+test('a returning Contributor can follow an earlier feedback link and return from its revision after turn-off', async () => {
+  const linked = {
+    ...opening,
+    agentReplies: [
+      { reference: revised, agentId, requesterId: principalId, ordinals: [1] },
+    ],
+  };
+  const review = vi.fn((path: string, _input?: Record<string, unknown>) =>
+    path.includes('/updated/')
+      ? ok({ reference: revised, threads: [] })
+      : ok({ reference, threads: [linked] }),
+  );
+  const result = mount({
+    historyOnly: true,
+    revision: true,
+    discussion: await linkTarget(),
+    review,
+  });
+  await screen.findByText(fromTeammate.body);
+  expect(
+    screen
+      .getByRole('button', { name: 'Past answers' })
+      .getAttribute('aria-pressed'),
+  ).toBe('true');
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(
+    screen.queryByRole('button', {
+      name: /Refine|Reply to thread|Resolve|Add comment|Select feedback/,
+    }),
+  ).toBeNull();
+  fireEvent.click(await button('View answer 2'));
+  await screen.findByText('Updated answer');
+  fireEvent.click(await button('Back to comments on answer 1'));
+  const thread = await screen.findByRole('article', {
+    name: 'Thread 1 · open',
+  });
+  await waitFor(() => expect(document.activeElement).toBe(thread));
+  expect(within(thread).getByText(fromTeammate.body)).toBeTruthy();
+  await result.downgrade();
+  await screen.findByText('Commenter · Can reply');
+  expect(screen.queryByRole('button', { name: 'Past answers' })).toBeNull();
+  expect(screen.queryByText(fromTeammate.body)).toBeNull();
+  expect(screen.queryByText('Approved', { selector: 'strong' })).toBeNull();
+  expect(review.mock.calls.every(([, input]) => input === undefined)).toBe(
+    true,
+  );
+  expect(
+    result.calls.some((path) => path.endsWith('/agent-requests/shared')),
+  ).toBe(false);
+  expect(result.commands).toEqual([]);
+  expect(result.auth).toEqual([]);
+  expect(result.violations).toEqual([]);
+});
+
+test('past answers are lazy, tolerate a now-empty list and never load private requests', async () => {
+  const result = mount({ historyOnly: true, empty: true });
+  const open = await button('Past answers');
+  expect(result.calls).toEqual([expect.stringMatching(/shared-capabilities$/)]);
+  fireEvent.click(open);
+  await screen.findByText('No published answers.');
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(result.calls).toEqual([
+    expect.stringMatching(/shared-capabilities$/),
+    expect.stringMatching(/agent-results\/shared$/),
+  ]);
+  expect(result.commands).toEqual([]);
+});
+
+test('a changed account cannot open past answers on a previously admitted page', async () => {
+  const result = mount({ historyOnly: true });
+  const open = await button('Past answers');
+  result.switchAccount();
+  fireEvent.click(open);
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: 'Past answers' })).toBeNull(),
+  );
+  expect(result.calls).toEqual([expect.stringMatching(/shared-capabilities$/)]);
   expect(result.commands).toEqual([]);
 });
 
