@@ -478,6 +478,7 @@ import { resolveEffectiveAppSetting } from '../../domain/settings-effective.js';
 import { KnowledgeIndexAdapterRegistry } from '../../knowledge-index/index-adapter-registry.js';
 import { CONVERSATION_STORE_ADAPTER_ID } from '../../knowledge-store/adapters/conversation-store.js';
 import { createMarkdownFolderDescriptor } from '../../knowledge-store/adapters/markdown-folder.js';
+import { prepareChatMemoryCapture } from '../../knowledge-store/chat-memory-capture.js';
 import { ChatMemoryPolicy } from '../../knowledge-store/chat-memory-policy.js';
 import { isLocalKnowledgeSourceRequestCurrent } from '../../knowledge-store/knowledge-source-observation-policy.js';
 import type { KnowledgeStoreProvider } from '../../knowledge-store/knowledge-store-provider.js';
@@ -9367,7 +9368,7 @@ export function configureRuntimeRoutes(
         }
         chatMemory.initialize(owner, id, mode);
       },
-      withPrivateMemoryBrief: (c, send) => {
+      withPrivateMemoryBrief: (c, send, turn) => {
         const provider = memoryBriefProvider;
         if (!isPersonalHost || !provider) return send();
         let authority: SessionReadAuthority;
@@ -9382,6 +9383,31 @@ export function configureRuntimeRoutes(
         return withMemoryBriefRequest(
           (session) => provider(request, session),
           send,
+          turn &&
+            prepareChatMemoryCapture(
+              {
+                enabled: memoryEnabled,
+                security: context.environmentSecurityService,
+                manager: memoryRootManager,
+                review: memoryReview,
+                chatMemory,
+                store: context.orchestrationEventStore,
+                service: context.orchestrationService,
+                ownsConversation,
+                standingHome: (owner, id) =>
+                  id.startsWith('standing-agent:') ||
+                  standingAgents
+                    .inventory(owner, false)
+                    .agents.some(
+                      (agent) =>
+                        agent.host.kind === 'local' &&
+                        agent.home.conversationId === id,
+                    ),
+              },
+              request,
+              authority,
+              turn,
+            ),
         );
       },
       executeForegroundMessage: stationServerEntry((input) =>

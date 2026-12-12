@@ -60,27 +60,45 @@ type ReadMemoryBrief = (
   session: MemoryBriefSession,
 ) => Promise<MemoryBrief | null>;
 
-const memoryBriefRequest = new AsyncLocalStorage<ReadMemoryBrief>();
+interface TurnMemoryRequest {
+  read?: ReadMemoryBrief;
+  sending?: (id: string, owner: string, input: string) => void;
+}
+
+const memoryBriefRequest = new AsyncLocalStorage<TurnMemoryRequest>();
+
+export function markFreshMemoryTurn(id: string, owner: string, input: string) {
+  memoryBriefRequest.getStore()?.sending?.(id, owner, input);
+}
 
 export async function withMemoryBriefRequest<T>(
   read: ReadMemoryBrief,
   run: () => Promise<T>,
+  capture?: {
+    sending: NonNullable<TurnMemoryRequest['sending']>;
+    accepted(result: unknown): Promise<void>;
+  },
 ): Promise<T> {
-  let readForTurn: ReadMemoryBrief | undefined = read;
+  const turn: TurnMemoryRequest = { read, sending: capture?.sending };
+  let result: T;
   try {
-    return await memoryBriefRequest.run(
-      (session) => readForTurn?.(session) ?? Promise.resolve(null),
-      run,
-    );
+    result = await memoryBriefRequest.run(turn, run);
   } finally {
-    readForTurn = undefined;
+    turn.read = undefined;
+    turn.sending = undefined;
   }
+  try {
+    await capture?.accepted(result);
+  } catch {
+    // The chat was already accepted. A declined proposal must never cause a resend.
+  }
+  return result;
 }
 
 export function pendingExternalMemoryBrief(
   session: MemoryBriefSession,
 ): Promise<MemoryBrief | null> | undefined {
-  return memoryBriefRequest.getStore()?.(session);
+  return memoryBriefRequest.getStore()?.read?.(session);
 }
 
 export function privateMemoryAccess(

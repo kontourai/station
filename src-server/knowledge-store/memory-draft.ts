@@ -16,6 +16,13 @@ import { ROUTING_POLICY } from './memory-envelope.js';
 
 export class MemoryDraftConflictError extends Error {}
 
+/** Only a live, accepted, person-authored chat turn can supply this. */
+export interface ChatDraftSource {
+  sessionId: string;
+  turnId: string;
+  excerpt: string;
+}
+
 export function draftRef(owner: string, key: string) {
   return `station:memory:${createHash('sha256')
     .update(JSON.stringify([owner, key]))
@@ -28,8 +35,10 @@ export function draftClaim(
   input: MemoryDraftRequest,
   observedAt: string,
   previous?: MemoryClaim,
+  chat?: ChatDraftSource,
 ) {
   const { draft, requestKey } = input;
+  const excerpt = chat?.excerpt ?? draft.value;
   const property = 'topic' in draft ? draft.topic : previous?.property;
   if (!property || ('replaces' in draft && previous?.id !== draft.replaces))
     throw new MemoryDraftConflictError();
@@ -42,8 +51,8 @@ export function draftClaim(
     speaker: 'user',
     source: {
       ref: draftRef(owner, requestKey),
-      locator: `chars:0-${draft.value.length}`,
-      excerpt: draft.value,
+      locator: `chars:0-${excerpt.length}`,
+      excerpt,
       observedAt,
       role: 'user',
     },
@@ -63,7 +72,7 @@ export function draftClaim(
   });
 }
 
-export function draftCandidate(claim: MemoryClaim) {
+export function draftCandidate(claim: MemoryClaim, chat?: ChatDraftSource) {
   // Refer to the previous claim by id alone. Embedding its text in the new
   // proposal would leave a second copy behind when the original is erased.
   const decision = routeMemoryChange(
@@ -90,6 +99,22 @@ export function draftCandidate(claim: MemoryClaim) {
     title: titleFor(claim),
     category: MEMORY_CATEGORY,
     body,
-    provenance: { agent: 'station.private-memory' },
+    provenance: {
+      agent: 'station.private-memory',
+      ...(chat
+        ? {
+            session_id: chat.sessionId,
+            source_refs: [
+              {
+                kind: 'session-transcript' as const,
+                harness: 'station',
+                session_id: chat.sessionId,
+                transcript_ref: chat.turnId,
+                sitting_id: claim.source.ref,
+              },
+            ],
+          }
+        : {}),
+    },
   };
 }

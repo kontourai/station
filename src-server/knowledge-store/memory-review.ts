@@ -37,6 +37,7 @@ import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy'
 import { redactSecrets } from '@kontourai/station-shared/redaction';
 import type { ReviewDecision, ReviewSessionEvent } from '@kontourai/survey';
 import {
+  type ChatDraftSource,
   draftCandidate,
   draftClaim,
   draftRef,
@@ -294,6 +295,7 @@ export class MemoryReviewService {
     root: KnowledgeStoreRoot,
     assertCurrent: () => void,
     input: MemoryDraftRequest,
+    chat?: ChatDraftSource,
   ) {
     const owner = authority.userId;
     const store = new MemoryReviewStore(this.deps.home, memoryOwnerHash(owner));
@@ -316,6 +318,7 @@ export class MemoryReviewService {
         input,
         replay?.claim.source.observedAt ?? this.now().toISOString(),
         previous,
+        chat,
       );
       if (replay && replay.claim.id !== claim.id)
         throw new MemoryDraftConflictError();
@@ -339,7 +342,7 @@ export class MemoryReviewService {
           throw new MemoryDraftConflictError();
         }
       }
-      const candidate = draftCandidate(claim);
+      const candidate = draftCandidate(claim, chat);
       return this.deps.manager.propose(
         authority,
         root,
