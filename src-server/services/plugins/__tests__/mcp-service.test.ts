@@ -381,13 +381,33 @@ describe('MCPService', () => {
       },
     };
 
-    await expect(svc.migrateStoredEnv(input)).rejects.toBeInstanceOf(
-      StoredEnvMigrationError,
-    );
+    connectMCPMock.mockClear();
+    await expect(
+      svc.migrateStoredEnv({ ...input, executionReview: 'f'.repeat(64) }),
+    ).rejects.toBeInstanceOf(StoredEnvMigrationError);
+    expect(bindingAuthority.grant).not.toHaveBeenCalled();
+    expect(connectMCPMock).not.toHaveBeenCalled();
+    expect(saved).toEqual([]);
+
+    await expect(
+      svc.migrateStoredEnv({
+        ...input,
+        executionReview: svc.executionReview(
+          await svc.getIntegration(input.integrationId),
+        ),
+      }),
+    ).rejects.toBeInstanceOf(StoredEnvMigrationError);
     expect(current.storedEnvNames).toEqual(['TOKEN', 'OTHER']);
     expect(saved).toEqual([]);
 
-    await expect(svc.migrateStoredEnv(input)).resolves.toEqual({
+    await expect(
+      svc.migrateStoredEnv({
+        ...input,
+        executionReview: svc.executionReview(
+          await svc.getIntegration(input.integrationId),
+        ),
+      }),
+    ).resolves.toEqual({
       outcome: 'migrated',
       migratedEnvNames: ['OTHER', 'TOKEN'],
     });
@@ -619,9 +639,14 @@ describe('MCPService', () => {
         },
       };
 
-      await expect(service.migrateStoredEnv(input)).rejects.toBeInstanceOf(
-        StoredEnvMigrationError,
-      );
+      await expect(
+        service.migrateStoredEnv({
+          ...input,
+          executionReview: service.executionReview(
+            await service.getIntegration(input.integrationId),
+          ),
+        }),
+      ).rejects.toBeInstanceOf(StoredEnvMigrationError);
       const restored = await loader.loadIntegration('github');
       expect(restored.storedEnvNames).toEqual(['OTHER', 'TOKEN']);
       expect(restored.env).toMatchObject({
@@ -634,7 +659,14 @@ describe('MCPService', () => {
       });
       reconcile.mockRestore();
 
-      await expect(service.migrateStoredEnv(input)).resolves.toEqual({
+      await expect(
+        service.migrateStoredEnv({
+          ...input,
+          executionReview: service.executionReview(
+            await service.getIntegration(input.integrationId),
+          ),
+        }),
+      ).resolves.toEqual({
         outcome: 'migrated',
         migratedEnvNames: ['OTHER', 'TOKEN'],
       });
@@ -726,15 +758,27 @@ describe('MCPService', () => {
         },
       };
 
-      await expect(service.migrateStoredEnv(input)).rejects.toBeInstanceOf(
-        StoredEnvMigrationError,
-      );
+      await expect(
+        service.migrateStoredEnv({
+          ...input,
+          executionReview: service.executionReview(
+            await service.getIntegration(input.integrationId),
+          ),
+        }),
+      ).rejects.toBeInstanceOf(StoredEnvMigrationError);
       expect((await loader.loadIntegration('github')).secretEnvRefs).toEqual({
         TOKEN: 'token-binding',
       });
       reconcile.mockRestore();
 
-      await expect(service.migrateStoredEnv(input)).resolves.toEqual({
+      await expect(
+        service.migrateStoredEnv({
+          ...input,
+          executionReview: service.executionReview(
+            await service.getIntegration(input.integrationId),
+          ),
+        }),
+      ).resolves.toEqual({
         outcome: 'migrated',
         migratedEnvNames: ['TOKEN'],
       });
@@ -759,6 +803,7 @@ describe('MCPService', () => {
     const loader = withAtomicUpdate({
       loadIntegration: vi.fn().mockResolvedValue(current),
       saveIntegration: vi.fn().mockResolvedValue(undefined),
+      getProjectHomeDir: () => STORED_ENV_HOME,
     });
     const bindings = {
       get: vi.fn().mockResolvedValue({
@@ -794,6 +839,7 @@ describe('MCPService', () => {
     await expect(
       service.migrateStoredEnv({
         integrationId: 'github',
+        executionReview: service.executionReview(current),
         bindings: {
           TOKEN: { bindingId: 'token-binding', expectedRevision: 1 },
         },
@@ -2377,6 +2423,7 @@ describe('MCPService', () => {
       const readResource = vi.fn().mockResolvedValue({
         contents: [{ uri: 'ui://mcp-1/panel', text: '<p>secured</p>' }],
       });
+      connectMCPMock.mockClear();
       connectMCPMock.mockResolvedValueOnce({
         client: { readResource, callTool: vi.fn() },
         serverId: 'mcp-1',
@@ -2406,8 +2453,9 @@ describe('MCPService', () => {
 
       await svc.readMCPUIResource('mcp-1', 'ui://mcp-1/panel');
 
+      expect(connectMCPMock).toHaveBeenCalledOnce();
       expect(connectMCPMock).toHaveBeenCalledWith(
-        def,
+        expect.objectContaining(def),
         expect.objectContaining({
           authProvider: expect.objectContaining({
             redirectUrl:

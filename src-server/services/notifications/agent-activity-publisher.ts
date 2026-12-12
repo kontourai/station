@@ -45,6 +45,10 @@
  */
 
 import { createHash } from 'node:crypto';
+import {
+  type AllowedApprovalDecision,
+  approvalChoicesOutsideOwnerChat,
+} from '@kontourai/station-contracts/input-request';
 import type { NativePushSealedData } from '@kontourai/station-contracts/native-push';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
@@ -203,7 +207,11 @@ export interface AgentActivitySessionRow extends AgentActivitySessionFacts {
   /** ISO time of the session's latest event; fallback entry time. */
   lastEventAt?: string;
   /** Which entry into its current phase, from the event log. */
-  entry?: { key: string; at: number };
+  entry?: {
+    key: string;
+    at: number;
+    allowedDecisions?: AllowedApprovalDecision[];
+  };
   /**
    * Its completion episode's release (`finished-alert-episodes.ts`): a Done
    * entry with this key dates from the release, not the turn's end.
@@ -356,7 +364,7 @@ function endsFailed(event: CanonicalRuntimeEvent): boolean {
 function phaseEntryFromEvents(
   phase: AgentActivityPhase,
   events: readonly CanonicalRuntimeEvent[],
-): { key: string; at: number } | undefined {
+): AgentActivitySessionRow['entry'] {
   let event: CanonicalRuntimeEvent | undefined;
   let key: string | undefined;
   if (phase === 'waiting_for_approval' || phase === 'waiting_for_input') {
@@ -396,7 +404,17 @@ function phaseEntryFromEvents(
     if (event) key = `event:${event.eventId}`;
   }
   const at = event ? Date.parse(event.createdAt) : Number.NaN;
-  return key && Number.isFinite(at) ? { key, at } : undefined;
+  const allowedDecisions =
+    event?.method === 'request.opened'
+      ? approvalChoicesOutsideOwnerChat(event.allowedDecisions)
+      : undefined;
+  return key && Number.isFinite(at)
+    ? {
+        key,
+        at,
+        ...(allowedDecisions ? { allowedDecisions } : {}),
+      }
+    : undefined;
 }
 
 /**
@@ -764,6 +782,17 @@ export function wireAgentActivityPublisher(
         phase,
         enteredAt,
         entryKey,
+        ...(phase === 'waiting_for_approval' &&
+        row.entry?.allowedDecisions &&
+        !staleEntry
+          ? {
+              allowedDecisions: [
+                ...new Set(
+                  row.entry.allowedDecisions.map(({ decision }) => decision),
+                ),
+              ],
+            }
+          : {}),
         ...(phase === 'completed' &&
         (row.finishHeld === true ||
           row.finishQuiet === true ||

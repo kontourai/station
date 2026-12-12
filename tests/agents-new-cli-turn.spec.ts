@@ -3,11 +3,11 @@ import {
   type AgentConnectionRecord,
   createButton,
   deleteAgent,
+  openAgentCreationEngine,
   openChatWithAgent,
   readyAgentConnections,
   seedAgent,
   sendComposerTurn,
-  startingPoint,
   waitForSeededAgent,
 } from './helpers/agents-journey';
 import {
@@ -161,21 +161,9 @@ async function createCliAgent(
   engine: AgentConnectionRecord,
 ): Promise<string> {
   await page.goto('/agents/new');
-  await startingPoint(page, 'cli').click({ timeout: 75_000 });
-
-  // §4: nothing is bound yet, so Create refuses — the engine is the question
-  // that has not been answered, and the button says so before it is pressed.
+  await openAgentCreationEngine(page, engine.id);
   const create = createButton(page);
-  await expect(create).toBeDisabled({ timeout: 20_000 });
-
-  // §3.2: the CLIs are listed by their OWN names.
-  const engineRadio = page.getByRole('radio', {
-    name: new RegExp(`^${engine.name}\\b`),
-  });
-  await expect(engineRadio).toBeVisible();
-  await engineRadio.check();
-
-  await page.locator('#ae-name').fill(name);
+  await page.getByLabel('Name', { exact: true }).fill(name);
   await expect(create).toBeEnabled({ timeout: 20_000 });
 
   await create.click();

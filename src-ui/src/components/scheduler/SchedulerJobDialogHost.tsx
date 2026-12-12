@@ -1,15 +1,22 @@
 import { useAgentsQuery } from '@kontourai/station-sdk';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useProjects } from '../../contexts/ProjectsContext';
 import {
   type SchedulerJobDialogRequest,
   schedulerJobDialogStore,
 } from '../../contexts/scheduler-job-dialog-store';
 import { useReconcilingCatalogRefresh } from '../../hooks/useNewChatSelectionModel';
 import { useSchedulerProviders } from '../../hooks/useScheduler';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { StationUiError } from '../../utils/StationUiError';
+import { LazyBoundary } from '../LazyBoundary';
 import { useNewChatSetupReturn } from '../modals/useNewChatSetupReturn';
-import { JobFormModal } from './JobFormModal';
+
+const loadJobForm = () =>
+  import('./JobFormModal').then(({ JobFormModal }) => ({
+    default: JobFormModal,
+  }));
 
 const SETUP_PATHS = ['/agents', '/customize'];
 function SchedulerJobDialog({
@@ -48,20 +55,48 @@ function SchedulerJobDialog({
     readyToResume: ready && !checkingSetup && !agents.isError,
     allowedPaths: SETUP_PATHS,
   });
+  const { projects } = useProjects();
+  const preview = useSurfaceVisibilityFlags();
+  const projectId =
+    request.job?.projectId ?? request.prefill?.proposal?.record.job.projectId;
+  const project = projectId
+    ? {
+        id: projectId,
+        name:
+          projects.find(({ id }) => id === projectId)?.name ?? 'its project',
+      }
+    : undefined;
+  const projectProposalOff = Boolean(
+    request.prefill?.proposal && projectId && !preview.has('project-schedules'),
+  );
   return (
-    <JobFormModal
-      job={request.job}
-      prefill={request.prefill}
-      providers={providers}
-      onClose={setup.close}
-      hidden={setup.suspended}
-      setupError={setupError}
-      checkingSetup={checkingSetup}
-      interactionDisabled={setup.pending}
-      onReadinessChange={setReady}
-      onSetupAgent={(target) => {
-        setSetupError(undefined);
-        setup.begin(target);
+    <LazyBoundary
+      load={loadJobForm}
+      surface={{ id: 'automation-form', label: 'automation form' }}
+      pending={null}
+      shareAcrossMounts
+      componentProps={{
+        job: request.job,
+        editIdentity: request.jobId
+          ? { jobId: request.jobId, scope: request.authority }
+          : undefined,
+        prefill: request.prefill,
+        project,
+        providers,
+        onClose: setup.close,
+        hidden: setup.suspended,
+        setupError: projectProposalOff
+          ? new StationUiError(
+              'Turn on Project schedules to create this automation.',
+            )
+          : setupError,
+        checkingSetup,
+        interactionDisabled: setup.pending || projectProposalOff,
+        onReadinessChange: setReady,
+        onSetupAgent: (target) => {
+          setSetupError(undefined);
+          setup.begin(target);
+        },
       }}
     />
   );

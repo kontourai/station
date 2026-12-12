@@ -206,6 +206,92 @@ export interface InputRequestDecisionBody {
  */
 export type SessionGrantScope = 'server' | 'rule' | 'all';
 
+/** Decisions published by the host for one exact approval opening. */
+export type AllowedApprovalDecision =
+  | (InputRequestDecisionOption & {
+      decision: 'accept' | 'acceptForSession' | 'decline';
+      /** The unscoped grant is valid for the phone's bulk tool action. */
+      bulkToolGrant?: true;
+      requiresApprovalMode?: true;
+      /** Only the Station owner may answer through the live chat request. */
+      requiresOwnerChat?: true;
+    })
+  | { decision: 'cancel' };
+
+/** Read a choice list from a peer or an older serialized record. */
+export function readAllowedApprovalDecisions(
+  value: unknown,
+): AllowedApprovalDecision[] | undefined {
+  if (!Array.isArray(value) || value.length > 8) return undefined;
+  const result: AllowedApprovalDecision[] = [];
+  for (const option of value) {
+    if (!option || typeof option !== 'object') return undefined;
+    const {
+      decision,
+      id,
+      label,
+      effect,
+      scope,
+      sessionGrantScope,
+      bulkToolGrant,
+      requiresApprovalMode,
+      requiresOwnerChat,
+    } = option;
+    if (decision === 'cancel') {
+      result.push({ decision });
+      continue;
+    }
+    if (
+      typeof id !== 'string' ||
+      id.length === 0 ||
+      id.length > 64 ||
+      typeof label !== 'string' ||
+      label.length === 0 ||
+      label.length > 512 ||
+      (decision === 'decline'
+        ? effect !== 'deny' || scope !== 'once'
+        : effect !== 'allow' ||
+          (decision === 'accept'
+            ? scope !== 'once'
+            : decision !== 'acceptForSession' || scope !== 'session')) ||
+      (sessionGrantScope !== undefined &&
+        (scope !== 'session' ||
+          (sessionGrantScope !== 'all' &&
+            sessionGrantScope !== 'server' &&
+            sessionGrantScope !== 'rule')))
+    )
+      return undefined;
+    result.push({
+      decision,
+      id,
+      label,
+      effect,
+      scope,
+      ...(sessionGrantScope ? { sessionGrantScope } : {}),
+      ...(requiresOwnerChat === true
+        ? { requiresOwnerChat: true as const }
+        : {}),
+      ...(requiresApprovalMode === true && decision === 'acceptForSession'
+        ? { requiresApprovalMode: true as const }
+        : {}),
+      ...(bulkToolGrant === true &&
+      decision === 'acceptForSession' &&
+      !sessionGrantScope
+        ? { bulkToolGrant: true as const }
+        : {}),
+    });
+  }
+  return result;
+}
+
+export function approvalChoicesOutsideOwnerChat(
+  choices: readonly AllowedApprovalDecision[] | undefined,
+): AllowedApprovalDecision[] | undefined {
+  return choices?.filter(
+    (choice) => choice.decision === 'cancel' || !choice.requiresOwnerChat,
+  );
+}
+
 export interface InputRequestDecisionOption {
   id: string;
   label: string;

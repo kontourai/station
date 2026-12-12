@@ -17,7 +17,7 @@ import type { StagedAttachmentReference } from '@kontourai/station-contracts/att
  *   station delegate events <task-id> [--after=<cursor>] [--on=<environment>] [--json]
  *   station delegate --session=<conversation-id> <message> [--on=<environment>] [--model=<id>] [--json]
  *   station delegate continue <legacy-id> <message> [--on=<environment>] [--model=<id>] [--json] (deprecated alias)
- *   station delegate respond <task-id> <request-id> <accept|acceptForSession|decline|cancel> [--on=<environment>] [--json]
+ *   station delegate respond <task-id> <request-id> <decision> [--on=<environment>] [--json]
  *   station delegate interrupt <task-id> [--on=<environment>] [--json]
  *   station delegate wait <task-id> [--on=<environment>] [--timeout=<seconds>]
  *     [--interval=<seconds>] [--json]
@@ -128,14 +128,19 @@ import {
   type OnRequestMode,
   resolveOnRequestMode,
 } from './model-options.js';
-import { buildApprovalsRespondCommand, shellQuote } from './session-client.js';
+import {
+  type PublishedApprovalChoices,
+  terminalApprovalDecisions,
+} from './operate/keys.js';
+import {
+  approvalDecisionPlaceholder,
+  buildApprovalsRespondCommand,
+  shellQuote,
+} from './session-client.js';
 
-const VALID_DECISIONS: ApprovalDecision[] = [
-  'accept',
-  'acceptForSession',
-  'decline',
-  'cancel',
-];
+const VALID_DECISIONS = terminalApprovalDecisions().map(
+  ({ decision }) => decision,
+);
 
 /**
  * station#979 review r1 LOW fix: mirrors `session-client.ts`'s
@@ -148,10 +153,17 @@ const VALID_DECISIONS: ApprovalDecision[] = [
 function buildDelegateRespondCommand(
   taskId: string,
   requestId: string,
+  source?: PublishedApprovalChoices,
+  environmentId?: string,
 ): string {
-  return `station delegate respond ${shellQuote(taskId)} ${shellQuote(
-    requestId,
-  )} <accept|acceptForSession|decline|cancel>`;
+  const choices = approvalDecisionPlaceholder({
+    allowedDecisions: source?.allowedDecisions?.filter(
+      (choice) => choice.decision === 'cancel' || !choice.requiresApprovalMode,
+    ),
+  });
+  return choices
+    ? `station delegate respond ${shellQuote(taskId)} ${shellQuote(requestId)} ${choices}${environmentId ? ` --on=${shellQuote(environmentId)}` : ''}`
+    : 'Open the request in Station.';
 }
 
 /**
@@ -533,13 +545,8 @@ function formatStatusSummary(snapshot: DelegatedTaskSnapshot): string {
           : ''
       }`,
     );
-    // station#979: the ready-to-run command to answer it, mirroring
-    // chat/runtime's `station approvals respond` notice
-    // (session-client.ts's `printPendingRequestNotice`) — the decision
-    // itself is left as a placeholder since only the operator knows which
-    // of the four is correct.
     lines.push(
-      `Respond: ${buildDelegateRespondCommand(snapshot.taskId, snapshot.pendingRequest.id)}`,
+      `Respond: ${buildDelegateRespondCommand(snapshot.taskId, snapshot.pendingRequest.id, snapshot.pendingRequest)}`,
     );
   }
   lines.push(`Can interrupt: ${snapshot.canInterrupt}`);
@@ -698,6 +705,7 @@ async function checkOnRequestFail({
   const respondCommand = buildDelegateRespondCommand(
     taskId,
     snapshot.pendingRequest.id,
+    snapshot.pendingRequest,
   );
   if (jsonMode) {
     console.log(
@@ -1146,7 +1154,12 @@ async function runConversationContinuation(
             requestId: observed.pendingRequest.id,
             requestType: observed.pendingRequest.type ?? 'unknown',
             title: observed.pendingRequest.title ?? '',
-            respondCommand: `${buildDelegateRespondCommand(observed.taskId, observed.pendingRequest.id)} --on=${shellQuote(input.environment.id)}`,
+            respondCommand: buildDelegateRespondCommand(
+              observed.taskId,
+              observed.pendingRequest.id,
+              observed.pendingRequest,
+              input.environment.id,
+            ),
           };
       } else {
         const observed = (
@@ -1160,6 +1173,7 @@ async function runConversationContinuation(
             respondCommand: buildApprovalsRespondCommand(
               receipt.sessionId,
               observed.requestId,
+              observed,
             ),
           };
       }

@@ -103,6 +103,25 @@ describe('hit-target audit scrollers', { timeout: 60_000 }, () => {
     ).toEqual([]);
   });
 
+  it('measures a stretched link inside its positioned row', async () => {
+    await render(`
+      <style>
+        .row { position: relative; width: 160px; height: 60px; }
+        .row a::after { content: ''; position: absolute; inset: 0; }
+      </style>
+      <div id="station-row" class="row" style="margin-left:100px">
+        <a href="#station-row">Agent</a>
+      </div>
+      <button style="position:absolute;left:50px;top:0;width:44px;height:44px">Nearby</button>
+      <button style="position:absolute;left:236px;top:20px;width:44px;height:44px">Overlapping</button>
+    `);
+    await page.mouse.click(225, 50);
+    await expect.poll(() => new URL(page.url()).hash).toBe('#station-row');
+    const audit = (await page.evaluate(HIT_TARGET_AUDIT)) as HitTargetAudit;
+    expect(audit.overlaps).toEqual(['Agent / Overlapping 24x40']);
+    expect(audit.small).toEqual([]);
+  });
+
   it('a scroller clipped away entirely leaves its controls unreachable', async () => {
     expect(
       await unreachable(

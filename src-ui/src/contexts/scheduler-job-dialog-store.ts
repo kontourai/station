@@ -6,6 +6,7 @@ export type SchedulerJobDialogRequest = {
   epoch: number;
   authority: NonNullable<NewChatSetupAuthority>;
   job?: SchedulerJob;
+  jobId?: string;
   prefill?: JobFormPrefill;
 };
 let request: SchedulerJobDialogRequest | null = null;

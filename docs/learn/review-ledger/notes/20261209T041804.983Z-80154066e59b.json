@@ -1,0 +1,17 @@
+{
+  "revision": "73bb4f9825486075d8f01307dc8ee778ae387520",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the responsive surface and the shared gesture against the Full and Default height guidance. The handle is provided by the shared dialog at mount. The automation form uses startFull and the responsive surface stylesheet to open at Full height.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-surfaces.json","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the cited dialog sources against the appearance and stacking guidance. The shared phone gesture now mounts with the dialog and uses the existing panel and overlay. The initial expanded height continues to use the documented shared stylesheet.","inputs":["docs/guides/theming.md","docs/ui/responsive-surfaces.json","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the cited responsive surface delta. It keeps the phone gesture with the dialog and makes no API requests. The documented client and server ownership examples retain the same behavior.","inputs":["docs/patterns/backend.md","docs/ui/responsive-surfaces.json","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the cited responsive dialog against the shared chrome and measured inline geometry guidance. The shared surface owns the gesture and measures its panel for the two resting heights. The existing consumers keep their own styling and controls.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-surfaces.json","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the scheduled-job setup-return guidance against all five mounted authority cases. The fixture now supplies Projects and preview query results and uses the real navigation provider. The documented behavior for captured drafts, automatic return after a current catalog read and refusal to save while navigation is pending is unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/SchedulerJobDialogHost.authority.test.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the responsive surface contract in this guide. The shared dialog owns the measured phone geometry, while each consumer supplies its appearance and ordinary close behavior. The automation form still pins its actions at Full height.","inputs":["src-ui/AGENTS.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]}
+  ]
+}

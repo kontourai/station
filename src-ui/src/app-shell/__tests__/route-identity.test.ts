@@ -84,7 +84,7 @@ const REPLAYS: Array<[string, NavigationView, NavigationView]> = [
   [
     'a different Guidance tab',
     { type: 'guidance', tab: 'skills' },
-    { type: 'guidance', tab: 'commands' },
+    { type: 'guidance', tab: 'browse' },
   ],
   [
     'a different Registry tab',
@@ -114,8 +114,8 @@ const DOES_NOT_REPLAY: Array<[string, NavigationView, NavigationView]> = [
   // tab from then on, so re-keying would remount it mid-edit.
   [
     'the same agent reached with a different initial tab',
-    { type: 'agent-edit', slug: 'a', initialTab: 'basic' },
-    { type: 'agent-edit', slug: 'a', initialTab: 'tools' },
+    { type: 'agent-edit', slug: 'a', tab: 'overview' },
+    { type: 'agent-edit', slug: 'a', tab: 'tools' },
   ],
   // Selecting a row in a split pane's list is not leaving the surface.
   [
@@ -127,7 +127,7 @@ const DOES_NOT_REPLAY: Array<[string, NavigationView, NavigationView]> = [
   [
     'the same Guidance tab reached via an alias redirect',
     { type: 'guidance', tab: 'skills' },
-    { type: 'guidance', tab: 'skills', redirectFromAlias: true },
+    { type: 'guidance', tab: 'skills', filter: 'command' },
   ],
 ];
 

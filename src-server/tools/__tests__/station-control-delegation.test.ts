@@ -28,6 +28,7 @@ import {
   sessionReadAuthorityFromRequest,
 } from '@kontourai/station-contracts/tenancy';
 import { StationHttpError } from '@kontourai/station-sdk/client';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
@@ -496,6 +497,7 @@ function localDelegatedTaskService(
       method: 'request.opened',
       requestId: 'request-alpha',
       requestType: 'approval',
+      allowedDecisions: approvalDecisions({ includeCancel: true }),
     },
   ];
   const detail = { session, events };
@@ -3490,6 +3492,10 @@ describe('Station Control canonical Environment + Agent execution', () => {
         kind: 'ssh',
       },
       target: { kind: 'agent', id: 'codex' },
+      pendingRequest: {
+        id: 'request-child',
+        allowedDecisions: approvalDecisions({ includeCancel: true }),
+      },
       eventCount: 2,
       canInterrupt: true,
       resumable: false,
@@ -4420,6 +4426,7 @@ describe('Station Control canonical Environment + Agent execution', () => {
           method: 'request.opened',
           requestId: 'request-alpha',
           requestType: 'approval',
+          allowedDecisions: approvalDecisions({ includeCancel: true }),
         },
       ],
     };
@@ -4492,6 +4499,38 @@ describe('Station Control canonical Environment + Agent execution', () => {
   // digest covering them, so the server's content gate admits it.
   // docs/design/event-content-spill.md: the tool echoes the server's
   // binding (what an allow must load and the digest the gate checks).
+  test('refuses every decision while the current host has no approval choices', async () => {
+    installCurrentStationFetch();
+    const authority = hostedAuthority('alpha');
+    const service = localDelegatedTaskService('running');
+    const detail = (await service.readSession('task-alpha', authority))!;
+    Object.assign(detail.events[1]!, { allowedDecisions: undefined });
+    const { respondToDelegatedTaskRequest } = await import(
+      '../station-control-delegation.js'
+    );
+    for (const decision of [
+      'accept',
+      'acceptForSession',
+      'decline',
+      'cancel',
+    ] as const) {
+      await expect(
+        respondToDelegatedTaskRequest(
+          {
+            taskId: 'task-alpha',
+            requestId: 'request-alpha',
+            decision,
+            readAuthority: authority,
+          },
+          service as never,
+        ),
+      ).rejects.toThrow(
+        'Open the request in Station to use its current choices.',
+      );
+    }
+    expect(service.dispatchWithReceipt).not.toHaveBeenCalled();
+  });
+
   test('allows a request with spilled content by echoing the server binding', async () => {
     installCurrentStationFetch();
     const authority = hostedAuthority('alpha');
@@ -5885,12 +5924,23 @@ describe('observeDelegatedTaskEvents production summary binding (station#2843)',
     });
 
     describe('forwarded follow-ups (#484 continuation)', () => {
-      function installFollowUpPeerFetch(peerPost: () => Response) {
+      function installFollowUpPeerFetch(
+        peerPost: () => Response,
+        pendingRequest = {
+          id: 'request-alpha',
+          allowedDecisions: approvalDecisions({ includeCancel: true }),
+        } as {
+          id: string;
+          allowedDecisions?: ReturnType<typeof approvalDecisions>;
+        },
+      ) {
         fetchMock.mockImplementation(async (input) => {
           const url = String(input);
           if (url === `${CURRENT_API}/.well-known/station/v1`) {
             return json({ environmentId: 'environment-current' });
           }
+          if (url === `${REMOTE_API}/api/orchestration/delegations/task-alpha`)
+            return json({ success: true, data: { pendingRequest } });
           if (
             url ===
               `${REMOTE_API}/api/orchestration/delegations/task-alpha/continue` ||
@@ -5937,6 +5987,32 @@ describe('observeDelegatedTaskEvents production summary binding (station#2843)',
           'receiver_execution_not_offered',
         );
       });
+
+      test.each(['accept', 'acceptForSession', 'decline', 'cancel'] as const)(
+        'refuses %s when an older peer publishes no approval choices',
+        async (decision) => {
+          const peerPost = vi.fn(() =>
+            json({
+              success: true,
+              data: { requestId: 'request-alpha', status: 'resolved' },
+            }),
+          );
+          installFollowUpPeerFetch(peerPost, { id: 'request-alpha' });
+          const { respondToDelegatedTaskRequest } = await import(
+            '../station-control-delegation.js'
+          );
+          await expect(
+            respondToDelegatedTaskRequest({
+              ...followUpInput(),
+              requestId: 'request-alpha',
+              decision,
+            }),
+          ).rejects.toThrow(
+            'Open the request in Station to use its current choices.',
+          );
+          expect(peerPost).not.toHaveBeenCalled();
+        },
+      );
 
       test('keeps a receiver 403 stale refusal on a forwarded respond', async () => {
         installFollowUpPeerFetch(() =>
@@ -6520,6 +6596,47 @@ describe('bound answers to a delegated input request (delegatedInputAnswers)', (
     ).rejects.toMatchObject({ code: 'input_request_changed' });
     expect(inspected).toEqual([]);
     expect(service.dispatchWithReceipt).not.toHaveBeenCalled();
+  });
+
+  test('the task status read carries single-call scope from the recorded approval', async () => {
+    installCurrentStationFetch();
+    const service = localDelegatedTaskService('needs_input');
+    const detail = await service.readSession(
+      'task-alpha',
+      hostedAuthority('alpha'),
+    );
+    const { publishApprovalDecisions } = await import(
+      '../../services/orchestration/approval-choices.js'
+    );
+    (detail as { events: unknown[] }).events.push(
+      publishApprovalDecisions({
+        method: 'request.opened',
+        threadId: 'task-alpha',
+        createdAt: '2026-12-09T00:00:00Z',
+        title: 'Read reports',
+        provider: 'claude',
+        requestId: 'request-reports',
+        eventId: 'event-reports',
+        requestType: 'approval',
+        payload: { toolName: 'mcp__reports__read', singleCallApproval: true },
+      }),
+    );
+    const { observeDelegatedTask } = await import(
+      '../station-control-delegation.js'
+    );
+    const snapshot = await observeDelegatedTask(
+      { taskId: 'task-alpha', readAuthority: hostedAuthority('alpha') },
+      service as never,
+    );
+    expect(snapshot.pendingRequest).toMatchObject({
+      id: 'request-reports',
+      singleCallApproval: true,
+      allowedDecisions: [
+        expect.objectContaining({ decision: 'accept' }),
+        expect.objectContaining({ decision: 'decline' }),
+        { decision: 'cancel' },
+      ],
+    });
   });
 
   test('the status read reports the open request’s event id and presented question', async () => {
