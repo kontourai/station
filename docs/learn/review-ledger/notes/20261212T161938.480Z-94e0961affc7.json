@@ -1,0 +1,7 @@
+{
+  "revision": "e60772a4023a37d86cf3276fa920fd21b8b79e36",
+
+  "notes": [
+    {"path":"docs/reference/cli.md","note":"Compared the fixture reformat to the tested version. The request and exchange values, distinct identity assertions, expanded-scope refusal and no-save check are unchanged.","inputs":["packages/cli/src/__tests__/conversation-mcp.test.ts"]}
+  ]
+}
