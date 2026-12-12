@@ -3,12 +3,23 @@
 import { defaultStorage } from '@kontourai/station-connect';
 import type { AuthorityObservation } from '@kontourai/station-contracts/authority-observation';
 import type {
+  EngineAccounts,
+  EngineAccountUsage,
+} from '@kontourai/station-contracts/engine-accounts';
+import type {
   UsageRollupGroupBy,
   UsageRollupRow,
 } from '@kontourai/station-contracts/usage-rollup';
 import type { UsageRollupQuery } from '@kontourai/station-sdk/usage-rollup-query';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { setShowEstimatedCosts } from '../../lib/cost-formatting';
 import {
@@ -21,6 +32,13 @@ import { defaultUsageView } from './usage-view-model';
 const fixture = vi.hoisted(() => ({
   observation: null as AuthorityObservation | null,
   agentEnabled: true,
+  partial: false,
+  accountMode: 'unavailable' as
+    | 'unavailable'
+    | 'matched'
+    | 'unmatched'
+    | 'opted-out',
+  planReads: vi.fn(),
   projectsStatus: 'ready' as 'ready' | 'loading' | 'error',
   retryProjects: vi.fn(),
   queries: [] as UsageRollupQuery[],
@@ -42,12 +60,18 @@ const groupKeys: Record<UsageRollupGroupBy, string> = {
 function results(query: UsageRollupQuery) {
   const group = query.groupBy ?? 'provider';
   const provider = query.provider ?? 'codex';
-  const split = Boolean(query.provider);
+  const split =
+    Boolean(query.provider) &&
+    group !== 'connection' &&
+    query.credentialProfileRef === undefined;
+  const connectionId =
+    fixture.accountMode !== 'unavailable' ? 'primary' : undefined;
   const row: UsageRollupRow = {
     key: `${group}:${groupKeys[group]}`,
     stationId: 'anderson',
     provider,
     ...(group === 'project' ? { projectSlug: 'station' } : {}),
+    ...(group === 'connection' ? { connectionId } : {}),
     ...(group === 'agent'
       ? { agentId: 'reviewer', agentName: 'Build reviewer' }
       : {}),
@@ -60,13 +84,23 @@ function results(query: UsageRollupQuery) {
       pricingSnapshotId: 'published',
     },
     pricingStatus: 'priced',
-    receiptCount: split ? 1 : 2,
+    receiptCount:
+      split ||
+      (query.credentialProfileRef && fixture.accountMode === 'unmatched')
+        ? 1
+        : 2,
   };
+  if (fixture.partial && group === 'provider') {
+    delete row.inputTokens;
+    delete row.outputTokens;
+    delete row.reportedCost;
+    delete row.estimatedCost;
+  }
   return {
     rows: [row],
     coverage: [
       {
-        state: 'complete',
+        state: fixture.partial ? 'partial' : 'complete',
         providers: [{ provider: 'claude' }, { provider: 'codex' }],
       },
     ],
@@ -84,11 +118,51 @@ vi.mock('@kontourai/station-sdk/usage-rollup-query', () => ({
             refetch: fixture.retryProjects,
           };
     }
-    return { data: results(query) };
+    return { isSuccess: true, data: results(query) };
   },
   async fetchUsageRollup(query: UsageRollupQuery) {
     fixture.splitQueries.push(query);
     return results(query);
+  },
+}));
+vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
+  useEngineAccountsQuery() {
+    const data: EngineAccounts = {
+      engine: 'codex',
+      activeProfileRef: 'work',
+      accounts: [
+        {
+          ref: 'work',
+          label: 'Work',
+          authState: 'authenticated',
+          login: 'device-code',
+          providerAllowance: {
+            accountKey: 'account',
+            provider: 'OpenAI',
+            notice: 'Provider allowance',
+            noticeRevision: '1',
+            enabled: fixture.accountMode !== 'opted-out',
+          },
+        },
+      ],
+    };
+    return { isSuccess: true, data };
+  },
+  useEngineAccountUsageQuery(
+    id: string,
+    ref: string | null,
+    _scope: unknown,
+    enabled: boolean,
+  ) {
+    if (enabled) fixture.planReads(id, ref);
+    const data: EngineAccountUsage = {
+      status: 'ok',
+      fetchedAt: '2026-12-09T00:00:00Z',
+      planLabel: 'Pro',
+      windows: [],
+      exhausted: false,
+    };
+    return { isSuccess: enabled, data };
   },
 }));
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
@@ -159,6 +233,9 @@ beforeEach(() => {
   };
   setShowEstimatedCosts(true);
   fixture.agentEnabled = true;
+  fixture.partial = false;
+  fixture.accountMode = 'unavailable';
+  fixture.planReads.mockClear();
   fixture.projectsStatus = 'ready';
   fixture.retryProjects.mockClear();
   fixture.queries.length = 0;
@@ -318,7 +395,7 @@ test('Usage preference updates already mounted chat Details and Usage, keeping r
     </QueryClientProvider>,
   );
   change('Chart', 'table');
-  const table = within(screen.getByRole('table'));
+  const table = within(screen.getByRole('table', { name: 'Tokens by day' }));
   const toggle = screen.getByRole('switch', {
     name: 'Show estimated costs',
     checked: true,
@@ -346,6 +423,22 @@ test('Usage shows the local summary and cost provenance for each engine', async 
   expect(
     screen.getByText('Cost, 14 days').nextElementSibling?.textContent,
   ).toBe('$0.2500 · $0.4500 est.');
+  expect(
+    screen.getByText('All reported tokens on outside engines'),
+  ).toBeTruthy();
+  expect(screen.getByText('100% of reported tokens')).toBeTruthy();
+  expect(
+    screen.getByText('Reported cost · Station estimate at API prices'),
+  ).toBeTruthy();
+  const breakdown = within(
+    screen.getByRole('table', {
+      name: 'Outside engines, by engine and provider',
+    }),
+  );
+  expect(breakdown.getByRole('rowheader', { name: 'Codex' })).toBeTruthy();
+  expect(
+    breakdown.getByText('Reported by Codex · Station estimate · API prices'),
+  ).toBeTruthy();
   expect(screen.getByText('Show estimates')).toBeTruthy();
   expect(
     screen
@@ -369,6 +462,10 @@ test('Usage shows the local summary and cost provenance for each engine', async 
   fireEvent.click(screen.getByRole('switch', { name: 'Show estimated costs' }));
   expect(table.getByText('Reported by Claude Code')).toBeTruthy();
   expect(table.queryByText(/Station estimate/)).toBeNull();
+  expect(breakdown.queryByText(/Station estimate/)).toBeNull();
+  expect(
+    screen.queryByText('Reported cost · Station estimate at API prices'),
+  ).toBeNull();
 });
 
 test('the busiest project tile shows progress and retries a project-rollup failure', () => {
@@ -391,3 +488,63 @@ test('the busiest project tile shows progress and retries a project-rollup failu
     screen.getByText('Busiest project').nextElementSibling?.textContent,
   ).toBe('Station');
 });
+
+test('partial outside-engine records preserve missing tokens and costs', () => {
+  fixture.partial = true;
+  renderViews();
+  expect(screen.getByText('Usage coverage is incomplete.')).toBeTruthy();
+  expect(screen.getByText('Engine share unavailable')).toBeTruthy();
+  const breakdown = within(
+    screen.getByRole('table', {
+      name: 'Outside engines, by engine and provider',
+    }),
+  );
+  expect(breakdown.getAllByRole('cell', { name: 'Not reported' })).toHaveLength(
+    2,
+  );
+});
+
+test('a current subscription uses the attributed, opted-in account', async () => {
+  fixture.accountMode = 'matched';
+  renderViews();
+  const breakdown = within(
+    screen.getByRole('table', {
+      name: 'Outside engines, by engine and provider',
+    }),
+  );
+  expect(
+    await breakdown.findByRole('cell', { name: 'OpenAI · Pro' }),
+  ).toBeTruthy();
+  expect(fixture.planReads).toHaveBeenCalledWith('primary', 'work');
+  expect(fixture.splitQueries).toContainEqual(
+    expect.objectContaining({
+      connectionId: 'primary',
+      credentialProfileRef: 'work',
+      localOnly: true,
+    }),
+  );
+});
+
+test.each(['unmatched', 'opted-out'] as const)(
+  'a %s account supplies no current subscription',
+  async (mode) => {
+    fixture.accountMode = mode;
+    renderViews();
+    const breakdown = within(
+      screen.getByRole('table', {
+        name: 'Outside engines, by engine and provider',
+      }),
+    );
+    if (mode === 'unmatched') {
+      await waitFor(() =>
+        expect(fixture.splitQueries).toContainEqual(
+          expect.objectContaining({
+            credentialProfileRef: 'work',
+          }),
+        ),
+      );
+    }
+    expect(breakdown.queryByRole('cell', { name: 'OpenAI · Pro' })).toBeNull();
+    expect(fixture.planReads).not.toHaveBeenCalled();
+  },
+);

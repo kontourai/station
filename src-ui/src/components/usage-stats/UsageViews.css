@@ -196,3 +196,24 @@
   overflow-wrap: anywhere;
   font-weight: 600;
 }
+
+.usage-chart__bar[data-series="claude"] {
+  background: var(--k-caution);
+}
+
+.usage-chart__bar[data-series="muse"] {
+  background: var(--k-positive);
+}
+
+.usage-views__summary .usage-views__summary-detail {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  font-weight: normal;
+}
+
+.usage-views__outside-engines caption {
+  margin-block-end: var(--k-space-2);
+  color: var(--k-text);
+  font-weight: 600;
+  text-align: start;
+}

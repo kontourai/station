@@ -8,7 +8,12 @@ export interface UsageChartMark {
   value?: number;
   measurement: string;
   detail?: string;
-  segments?: readonly { key: string; value: number; color: number }[];
+  segments?: readonly {
+    key: string;
+    value: number;
+    color: number;
+    engine?: string;
+  }[];
   muted?: boolean;
 }
 
@@ -75,6 +80,9 @@ export function UsageViewChart({
                     className="usage-chart__bar"
                     key={segment.key}
                     data-color={segment.color % 4}
+                    data-series={
+                      'engine' in segment ? segment.engine : undefined
+                    }
                     style={
                       {
                         '--usage-bar-size': `${(segment.value / peak) * 100}%`,
