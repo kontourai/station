@@ -176,11 +176,14 @@ class RecordingEngine implements ProviderAdapterShape {
         createdAt: now,
         method,
         sessionId: input.threadId,
-        metadata: { ...input.metadata },
+        // Like the real adapters, preserve the working directory for a
+        // Project follow-up whose composer omits the workspace.
+        metadata: { ...input.metadata, cwd: input.cwd },
       } as CanonicalRuntimeEvent);
     const session: ProviderSession = {
       provider: this.provider,
       threadId: input.threadId,
+      cwd: input.cwd,
       status: 'ready',
       createdAt: now,
       updatedAt: now,
@@ -1025,6 +1028,9 @@ describe('#2493: who may start a session unconfined', () => {
       f.store.readConversationProjectScope(first.body.data.sessionId)
         ?.projectSlug,
     ).toBe('alpha');
+    expect(f.store.readSessionByThread(first.body.data.sessionId)?.cwd).toEqual(
+      expect.any(String),
+    );
     const second = await f.request(headers, path, {
       conversationId: first.body.data.conversationId,
       message: 'Remember: database = postgres',
