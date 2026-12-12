@@ -181,6 +181,23 @@ describe('operator authentication module through production HTTP composition', (
     expect((await app.request(`${origin}/api/account-auth`)).status).toBe(200);
   });
 
+  test('repeated excess session reads still consume the shared peer allowance', async () => {
+    const { app } = await harness();
+    const session = (id: string) =>
+      app.request(`${origin}/api/account-auth/session`, {
+        headers: { cookie: `fixture_account=${id}` },
+      });
+    for (let i = 0; i < 120; i++)
+      expect((await session('valid')).status).toBe(200);
+    for (let i = 0; i < 119; i++)
+      expect((await session('valid')).status).toBe(429);
+    expect((await session('second')).status).toBe(200);
+    expect((await session('valid')).status).toBe(429);
+    const blocked = await session('second');
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers.get('Retry-After'))).toBeGreaterThan(0);
+  });
+
   test('a verified session read refunds only itself, preserving failed and concurrent attempt limits', async () => {
     const { app } = await harness();
     const session = (id: string) =>
