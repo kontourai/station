@@ -22,7 +22,7 @@ import {
 } from '../../../tests/helpers/css-cascade-fixture';
 
 import { ComposerRunControl } from '../components/ComposerRunControl';
-import { AgentGlyph } from '../components/icons/Glyph';
+import { AgentIcon } from '../components/icons/AgentIcon';
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../');
 const chromiumAvailable = chromiumIsInstalled(REPO_ROOT);
@@ -39,6 +39,8 @@ const CSS = [
   '../components/project-sidebar/ProjectSidebar.css',
   '../components/ComposerChoice.css',
   '../components/ComposerRunControl.css',
+  '../components/icons/BrandIcon.css',
+  '../components/ActionOverflowMenu.css',
   '../components/chat-start/StartComposer.css',
   '../components/voice/VoiceOrb.css',
   '../components/control-surfaces.css',
@@ -400,13 +402,18 @@ describe.skipIf(!chromiumAvailable)(
   'Workspace in a narrow New chat toolbar',
   () => {
     test.each([
-      ['right dock', 1440, 392, 'Start'],
-      ['right dock with sign-in', 1440, 392, 'Sign in and start'],
-      ['bottom dock', 1024, 508, 'Start'],
-      ['Home', 390, 358, 'Start'],
+      ['right dock', 1440, 392, 'Start', false, false],
+      ['right dock with sign-in', 1440, 392, 'Sign in and start', false, false],
+      ['bottom dock', 1024, 508, 'Start', false, false],
+      ['Home', 390, 358, 'Start', false, false],
+      ['right dock with More', 1440, 392, 'Start', true, false],
+      ['right dock with both actions', 1440, 392, 'Start', true, true],
+      ['bottom dock with More', 1024, 508, 'Start', true, false],
+      ['bottom dock with another', 1024, 508, 'Start', false, true],
+      ['bottom dock with both actions', 1024, 508, 'Start', true, true],
     ] as const)(
       '%s keeps Workspace, Agent & model, and Attach visible',
-      async (surface, viewportWidth, composerWidth, startLabel) => {
+      async (surface, viewportWidth, composerWidth, startLabel, more, another) => {
         assertNoImportsSurvive(CSS);
         const browser = await chromium.launch();
         try {
@@ -426,7 +433,12 @@ describe.skipIf(!chromiumAvailable)(
             <ComposerRunControl
               label="Claude Code · Default (recommended)"
               modelLabel="Default (recommended)"
-              icon={<AgentGlyph />}
+              icon={
+                <AgentIcon
+                  agent={{ name: 'Claude Code', engineId: 'claude-code' }}
+                  size="small"
+                />
+              }
             >
               {null}
             </ComposerRunControl>,
@@ -441,11 +453,13 @@ describe.skipIf(!chromiumAvailable)(
               <span class="start-composer__tools">
                 <button type="button" class="start-composer__tool" aria-label="Attach files">+</button>
                 <button type="button" class="voice-orb" aria-label="Speak message">◉</button>
+                ${more ? '<button type="button" class="action-overflow__trigger start-composer__more" aria-label="More start options">…</button>' : ''}
                 ${select}
               </span>
               <fieldset class="composer-choices start-composer__chips">
                 ${chipMarkup}
               </fieldset>
+              ${another ? '<button type="button" class="button button--secondary">Send and start another</button>' : ''}
               <button type="submit" class="button button--primary start-composer__start">${startLabel}</button>
             </div></div>
           </div>
@@ -508,6 +522,8 @@ describe.skipIf(!chromiumAvailable)(
                   .querySelector('.composer-run-control .choice-caret')!
                   .getBoundingClientRect();
                 return {
+                  workspaceWidth: rect.width,
+                  workspaceHeight: rect.height,
                   modelWidth: model.width,
                   caretInside:
                     caret.width > 0 &&
@@ -524,6 +540,8 @@ describe.skipIf(!chromiumAvailable)(
             expect(measurement.textSpace).toBeGreaterThanOrEqual(
               measurement.textWidth,
             );
+            expect(measurement.workspaceHeight).toBeGreaterThanOrEqual(28);
+            expect(measurement.workspaceWidth).toBeGreaterThanOrEqual(140);
             expect(measurement.modelWidth).toBeGreaterThanOrEqual(44);
             expect(measurement.caretInside).toBe(true);
             expect(measurement.overlaps).toBe(false);

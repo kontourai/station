@@ -423,7 +423,8 @@
 .start-composer__tools:has(.start-composer__workspace)
   + .start-composer__chips {
   flex: 1 1 0;
-  min-width: 112px;
+  /* The Agent mark, gaps, padding and caret take 72px before the model name. */
+  min-width: 120px;
 }
 .start-composer--draft
   .start-composer__actions:has(
