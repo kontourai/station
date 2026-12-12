@@ -301,9 +301,10 @@ describe('CommandPaletteEntry (#4694)', () => {
     isMobileMock = true;
     await renderShell();
     const pill = screen.getByRole('button', {
-      name: /^Search or run a command/,
+      name: 'Search or run a command',
     });
     expect(pill.textContent).toBe('');
+    expect(pill.title).toBe('Search or run a command');
     fireEvent.click(pill);
     expect(
       screen.getByRole('dialog', { name: 'Command palette' }),

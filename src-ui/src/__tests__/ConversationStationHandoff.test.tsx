@@ -59,7 +59,9 @@ vi.mock('../hooks/useExecutionStationCatalog', () => ({
       },
     ],
   }),
-  useExecutionStationCatalog: () => ({
+}));
+vi.mock('../hooks/useStationModelCatalog', () => ({
+  useStationModelCatalog: () => ({
     stations: [],
     stationName: 'Receiver',
     loading: false,

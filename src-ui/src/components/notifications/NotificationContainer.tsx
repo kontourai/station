@@ -176,6 +176,7 @@ function ToastCard({
     label: string;
     inMenu: boolean;
     index?: number;
+    touchTarget?: boolean;
     run: () => void;
   };
   const items: ToastItem[] = [];
@@ -186,6 +187,7 @@ function ToastCard({
         label: action.label,
         inMenu: Boolean(action.inMenu),
         index,
+        touchTarget: action.touchTarget,
         run: () => runToastAction(index),
       });
     });
@@ -395,6 +397,7 @@ function ToastCard({
               tone="link"
               size="sm"
               className="toast-card__action toast-card__action--link"
+              data-touch-target={items[firstVisible]?.touchTarget || undefined}
               disabled={notification.pendingAction !== undefined}
               aria-busy={
                 (items[firstVisible]?.index !== undefined &&

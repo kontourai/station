@@ -2,7 +2,11 @@ import type { PeerStationReadiness } from '@kontourai/station-contracts/environm
 import { useQuery } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
 import { apiErrorMessage, envelopeError } from '../client/api-error-message';
-import { authenticatedFetch, rethrowDeadline } from '../client/http';
+import {
+  type ApiRequestScope,
+  authenticatedFetch,
+  rethrowDeadline,
+} from '../client/http';
 import type { QueryConfig } from '../query-core';
 /**
  * Outbound peer-credential summary (station#1123 slice 2,
@@ -42,10 +46,14 @@ interface ApiEnvelope<T> {
  * callers must treat that as "hide the section", never a hard error (see
  * `KnownEnvironmentsSection.tsx`).
  */
-export async function fetchPeerCredentials(): Promise<PeerCredentialSummary[]> {
-  const apiBase = await _getApiBase();
+export async function fetchPeerCredentials(options?: {
+  requestScope?: ApiRequestScope;
+  signal?: AbortSignal;
+}): Promise<PeerCredentialSummary[]> {
+  const apiBase = options?.requestScope?.apiBase ?? (await _getApiBase());
   const response = await authenticatedFetch(
     `${apiBase}/api/environments/peers`,
+    options,
   );
   const fallback = 'Peer credentials request failed';
   let result: ApiEnvelope<PeerCredentialSummary[]>;
@@ -64,9 +72,16 @@ export async function fetchPeerCredentials(): Promise<PeerCredentialSummary[]> {
 }
 
 export const peerCredentialQueries = {
-  list: () => ({
-    queryKey: ['peer-credentials'] as const,
-    queryFn: fetchPeerCredentials,
+  list: (requestScope?: ApiRequestScope) => ({
+    queryKey: requestScope
+      ? ([
+          'peer-credentials',
+          requestScope.apiBase,
+          requestScope.authorityKey,
+        ] as const)
+      : (['peer-credentials'] as const),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      fetchPeerCredentials({ requestScope, signal }),
     // Readiness rides on this read from the server's store, which refreshes
     // in the background whenever it is read. A short stale time keeps a
     // recovering peer's state current; pickers also re-read while open.
@@ -76,7 +91,10 @@ export const peerCredentialQueries = {
 };
 
 export function usePeerCredentialsQuery(
-  config?: QueryConfig<PeerCredentialSummary[]>,
+  config?: QueryConfig<PeerCredentialSummary[]> & {
+    requestScope?: ApiRequestScope;
+  },
 ) {
-  return useQuery({ ...peerCredentialQueries.list(), ...config });
+  const { requestScope, ...options } = config ?? {};
+  return useQuery({ ...peerCredentialQueries.list(requestScope), ...options });
 }

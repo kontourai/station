@@ -116,6 +116,12 @@ export interface PeerCredentialStoreOptions {
 /** Server-owned current-authority recheck for externally reachable mutations. */
 type PeerCredentialMutationAuthorizer = () => boolean;
 
+export class PeerDestinationExistsError extends Error {
+  constructor() {
+    super('This Station already has a saved task connection.');
+  }
+}
+
 export class PeerCredentialMutationAuthorizationError extends Error {
   constructor() {
     super('Peer credential mutation is not authorized');
@@ -322,6 +328,7 @@ export class PeerCredentialStore {
       label?: string;
     },
     authorize?: PeerCredentialMutationAuthorizer,
+    mode: 'replace-or-add' | 'add-only' = 'replace-or-add',
   ): Promise<PeerCredentialSummary> {
     const environmentId = safeEnvironmentId(input.environmentId);
     const apiBase = safeApiBase(input.apiBase);
@@ -333,6 +340,10 @@ export class PeerCredentialStore {
       const existing = document.peers.find(
         (peer) => peer.environmentId === environmentId,
       );
+      // Check inside the cross-process lock. A second approved request may
+      // have finished after the sending Station last read its inventory.
+      if (existing && mode === 'add-only')
+        throw new PeerDestinationExistsError();
       const record: StoredPeerCredential = {
         environmentId,
         apiBase,

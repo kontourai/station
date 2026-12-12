@@ -32,13 +32,13 @@ const FLEET_SURFACE = { id: 'station-fleet', label: 'Station Fleet' };
 function sectionSubtitle(section: StationSection, name: string): string {
   switch (section) {
     case 'fleet':
-      return 'See where work runs and how each Station is doing.';
+      return 'Check task access, connections and activity across your Stations.';
     case 'devices':
       return `Phones, browsers and the station CLI that can use ${name}. Kept on ${name}, so every device sees the same list.`;
     case 'people':
       return 'Who can sign in to this Station, and the role that caps what their devices can do.';
     case 'stations':
-      return 'Other Stations this Station can send work to. A separate consent from opening one.';
+      return 'For Project tasks, the other Station also needs to share the folder and have an Agent available.';
     case 'saved':
       return 'Saved in this browser only. Forgetting one removes it from this device; the Station itself is not changed.';
     default:

@@ -40,9 +40,8 @@ export const STATION_SECTION_GLYPHS: Readonly<
   ),
   saved: glyph(
     <>
-      <rect x="3" y="3" width="18" height="7" rx="2" />
-      <rect x="3" y="14" width="18" height="7" rx="2" />
-      <path d="M7 6.5h.01M7 17.5h.01" />
+      <path d="M10 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-5" />
+      <path d="M14 3h7v7M21 3 10 14" />
     </>,
   ),
 };

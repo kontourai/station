@@ -1,0 +1,7 @@
+{
+  "revision": "231e0bff1bf3e5dd209c446a87d6171fc641036b",
+
+  "notes": [
+    {"path":"docs/design/station-topology.md","note":"Reviewed the separate Device switcher and sender destination inventory against StationSaved and StationOtherStations. Removing an address does not revoke a task grant or affect another Device.","inputs":["docs/design/station-topology.md"]}
+  ]
+}

@@ -9,14 +9,17 @@
 import { freemem, totalmem } from 'node:os';
 import type { HostResourceSnapshot } from '@kontourai/station-contracts/system-status';
 import { Hono } from 'hono';
-import type { RuntimeResourcePostureProbe } from '../../services/infra/resource-posture.js';
+import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
 import { inspectWorkloadResources } from '../../services/infra/workload-resources.js';
 import { systemOps } from '../../telemetry/metrics.js';
 import { errorMessage } from '../schemas/schemas.js';
 
-interface ResourcePostureRouteDeps {
-  resourcePosture?: RuntimeResourcePostureProbe;
-}
+import type { SystemStatusDeps } from './system-route-types.js';
+
+type ResourcePostureRouteDeps = Pick<
+  SystemStatusDeps,
+  'resourcePosture' | 'stationStorage'
+>;
 
 export function createResourcePostureRoutes(deps: ResourcePostureRouteDeps) {
   const app = new Hono();
@@ -29,10 +32,17 @@ export function createResourcePostureRoutes(deps: ResourcePostureRouteDeps) {
       );
     }
     try {
-      const posture = await deps.resourcePosture.observe();
+      const [posture, storage] = await Promise.all([
+        deps.resourcePosture.observe(),
+        isOperatorInPersonNotAgent(c.req.raw)
+          ? deps.stationStorage?.()
+          : undefined,
+      ]);
+      c.header('Cache-Control', 'no-store');
       const memory = process.memoryUsage();
       const resources: HostResourceSnapshot = {
         sampledAt: Date.now(),
+        ...(storage && { storage }),
         memory: { totalBytes: totalmem(), freeBytes: freemem() },
         process: {
           pid: process.pid,
