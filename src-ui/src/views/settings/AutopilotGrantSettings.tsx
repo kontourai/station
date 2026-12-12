@@ -56,10 +56,10 @@ function useAutopilotPreviewEnabled(): boolean {
   );
 }
 
-export function useAutopilotStatus() {
+export function useAutopilotStatus(canRead: boolean) {
   const authority = useHostRequestAuthorityScope();
   const grants = useQuery({
-    enabled: Boolean(authority),
+    enabled: Boolean(canRead && authority),
     queryKey: ['autopilot-grants', authority?.apiBase, authority?.authorityKey],
     queryFn: ({ signal }) =>
       readAutopilotPayload<AutopilotListPayload>(
@@ -70,7 +70,7 @@ export function useAutopilotStatus() {
       ),
     retry: false,
   });
-  if (!authority || grants.isError) return 'Unavailable';
+  if (!canRead || !authority || grants.isError) return 'Unavailable';
   if (!grants.data) return <SkeletonBlock label="Reading Autopilot status" />;
   if (grants.data.managedBlocked) return 'Managed';
   return grants.data.data.length > 0 ? 'On' : 'Off';
