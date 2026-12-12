@@ -7,6 +7,7 @@
  * and the real bound tool server and read what crosses the app-server pipe.
  */
 import { ENGINE_CAPABILITY_MATRICES } from '@kontourai/station-contracts/engine-capability-matrix';
+import type { ResolvedAgentToolServer } from '@kontourai/station-contracts/provider';
 import { adapterToolRuleSupport } from '@kontourai/station-contracts/tool-rule-support';
 import { afterEach, expect, test, vi } from 'vitest';
 import { createStagedPreToolPolicyEvaluator } from '../../runtime/agents/pre-tool-policy.js';
@@ -30,7 +31,7 @@ import {
   withTimeout,
 } from './codex-adapter-wire-harness.js';
 
-const control = () => ({
+const control = (): ResolvedAgentToolServer => ({
   id: 'station-control',
   displayName: 'Station Control',
   transport: 'stdio',
@@ -218,7 +219,7 @@ test.each([false, true])(
     const h = harness(previewOn, undefined, {
       resolvePolicy: async () =>
         createStagedPreToolPolicyEvaluator({
-          spec: { name: 'Codex rules' },
+          spec: { name: 'Codex rules', prompt: 'Test bound tool policies.' },
           toolNameMapping: new Map(),
           projectToolPolicy: () => {
             if (blocked)

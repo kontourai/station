@@ -98,7 +98,11 @@ describe('Provider Routes', () => {
   test('POST / requires explicit Ollama capabilities before writing', async () => {
     const service = new ProviderService(
       new FileStorageAdapter(makeTempDir('station-provider-routes-')),
-      async () => ({}),
+      async () => ({
+        defaultModel: 'llama3.2',
+        invokeModel: 'llama3.2',
+        structureModel: 'llama3.2',
+      }),
     );
     const app = createProviderRoutes(service);
     const post = (fields: { capabilities?: string[] }) =>
