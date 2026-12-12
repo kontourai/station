@@ -35,7 +35,10 @@ import {
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type { ProviderInterruptTurnResult } from '../../../providers/adapter-shape.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
-import { bindStationControlRequestAuthority } from '../../../security/station-control-request-authority.js';
+import {
+  bindStationControlRequestAuthority,
+  bindStationControlRequestCurrent,
+} from '../../../security/station-control-request-authority.js';
 import {
   DelegationResultDelivery,
   type DelegationResultDeliveryPorts,
@@ -321,6 +324,10 @@ function routes(
       } as never,
       boundOperator: options.remoteEnvironmentId !== undefined,
     });
+    bindStationControlRequestCurrent(
+      c.req.raw,
+      () => options.actor === undefined || options.actor === 'verified',
+    );
     await next();
   });
   app.route(

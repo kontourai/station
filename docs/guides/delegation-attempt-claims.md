@@ -64,6 +64,20 @@ attempt ID for this record. A repeat of the same request key uses the
 original record without sending a second create. Changed intent or destination
 requires a separate operator decision. A storage refusal starts no remote work.
 
+For a new task at a specific revision, a Station Control session bound to the
+personal Station operator can call `delegate_task` with the paired
+`environmentId`, `agent`, `prompt`, a unique `clientTurnId` and
+`preparedProject: { portableProjectId, resourceId, commit }`. Supply a full
+lowercase Git commit ID. The receiver must already offer that resource and
+have the matching checkout. Omit local workspace, session, navigation and
+appearance options. Station chooses the attempt ID. A guest account or an
+unbound caller cannot request this placement.
+
+After an uncertain response, check **Remote delegations** on the calling
+Task. Keep the original key and request together. The
+[CLI's prepared request](../reference/cli.md#require-a-source-version-before-execution)
+requires its own attempt ID and uses the explicit lookup protocol.
+
 A confirmed reply can arm result delivery to the recorded parent. After a lost
 reply or restart, the sender looks up the original attempt using the same peer
 credential and address. Only an accepted claim with its initial turn can restore

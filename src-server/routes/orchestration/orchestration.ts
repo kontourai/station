@@ -5418,8 +5418,15 @@ export function createOrchestrationRoutes(
         body.target.environment?.kind === 'saved'
           ? body.target.environment.id
           : undefined;
+      const managedPreparation =
+        body.target.workspace?.kind === 'project-portable-prepared' &&
+        body.attemptId === undefined;
       const canRecoverPeer =
         !!senderRequest &&
+        (!managedPreparation ||
+          (authority?.kind === 'caller' &&
+            authority.boundOperator &&
+            stationControlRequestCurrent(c.req.raw))) &&
         !roomRequest &&
         !body.attemptId &&
         portableIntent &&
@@ -5434,11 +5441,7 @@ export function createOrchestrationRoutes(
         (existingAttempt || deps.peerDelegationRecoveryEnabled?.());
       // A prepared receiver must claim an attempt before checking the source.
       // A verified sender may reserve that id on behalf of its calling Task.
-      if (
-        body.target.workspace?.kind === 'project-portable-prepared' &&
-        body.attemptId === undefined &&
-        !shouldRecoverPeer
-      )
+      if (managedPreparation && !shouldRecoverPeer)
         return c.json(
           {
             success: false,
@@ -5598,7 +5601,11 @@ export function createOrchestrationRoutes(
                 authorizeReceiverExecution,
                 inboundDeviceKind: deps.resolveInboundDeviceKind?.(c),
                 isRequestAuthorityCurrent: () =>
-                  deps.isRequestPrincipalCurrent?.(c.req.raw) ?? false,
+                  deps.isRequestPrincipalCurrent?.(c.req.raw) === true &&
+                  (!managedPreparation ||
+                    (stationControlRequestCurrent(c.req.raw) &&
+                      (!!existingAttempt ||
+                        deps.peerDelegationRecoveryEnabled?.() === true))),
               }
             : {}),
         });

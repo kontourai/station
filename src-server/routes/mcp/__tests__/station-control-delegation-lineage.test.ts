@@ -65,16 +65,21 @@ import {
   resolveStationControlCallerForRequest,
   stationControlCallerRecordSources,
 } from '../../../runtime/mcp/station-control-caller.js';
+import { createCodexBoundToolServer } from '../../../runtime/mcp/station-control-in-process.js';
 import {
   __resetStationControlMcpTokensForTests,
   mintStationControlMcpToken,
+  revokeStationControlMcpToken,
 } from '../../../runtime/mcp/station-control-mcp-token.js';
+import { createStationControlAuthorityGuard } from '../../../security/station-control-authority-guard.js';
 import { bindStationControlRequestAuthority } from '../../../security/station-control-request-authority.js';
 import { AgentService } from '../../../services/agents/agent-service.js';
 import { isStationInternalRequest } from '../../../services/browser/browser-request-origin.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { FileDelegationAttemptClaimStore } from '../../../services/orchestration/delegation-attempt-claim-store.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
+import { EventStore } from '../../../services/orchestration/event-store.js';
+import { PeerDelegationRecovery } from '../../../services/orchestration/peer-delegation-recovery.js';
 import { RECEIVER_EXECUTION_REFUSAL_COPY } from '../../../services/projects/project-contribution-service.js';
 import { createRemoteStationForwarder } from '../../../services/remote-stations/remote-station-forwarder.js';
 import {
@@ -138,6 +143,8 @@ const ROOT_CHILD: AgentDelegationContext = createChildDelegationContext({
 const STARTED: Record<string, Record<string, unknown>> = {
   // A top-level Codex-style session.
   'session-root': { agentSlug: 'planner' },
+  'prepared-operator': { agentSlug: 'planner' },
+  'prepared-guest': { agentSlug: 'planner' },
   // A child one hop below `conversation-root`.
   'session-child': { agentSlug: 'planner', delegation: ROOT_CHILD },
   // A child already at its tree's limit (maxDepth 2).
@@ -175,6 +182,8 @@ const ENGINES: Record<string, string> = {
 };
 const CONVERSATIONS: Record<string, string> = {
   'session-root': 'conversation-root',
+  'prepared-operator': 'prepared-owner-conversation',
+  'prepared-guest': 'prepared-guest-conversation',
   'session-child': 'conversation-child',
   'session-deep': 'conversation-deep',
   'session-station': 'conversation-station',
@@ -194,9 +203,14 @@ const resolveRecord = createStationControlCallerRecordResolver(
   stationControlCallerRecordSources({
     orchestrationService: {
       resolveSessionActingPrincipal: (sessionId) =>
-        sessionId === 'session-child'
+        sessionId === 'session-child' ||
+        sessionId === 'prepared-operator' ||
+        sessionId === 'prepared-guest'
           ? {
-              id: LOCAL_OPERATOR_PRINCIPAL_ID,
+              id:
+                sessionId === 'prepared-guest'
+                  ? 'human:deployment:test:guest'
+                  : LOCAL_OPERATOR_PRINCIPAL_ID,
               source: 'session-owner',
               elevationEligible: true,
             }
@@ -336,6 +350,10 @@ let server: ReturnType<typeof serve>;
 let baseUrl: string;
 let home: string;
 let agentService: AgentService;
+let store: EventStore;
+let recoveryEnabled = false;
+let onHandshake: (() => void) | undefined;
+const peerTaskId = 'task:17798b04-a066-4e88-b8e2-9860db065ea1';
 
 beforeAll(async () => {
   const logger = {
@@ -402,6 +420,18 @@ beforeAll(async () => {
   // through the dispatch route's forwarder.
   // The peer Station itself: a separate listener recording what arrives.
   const peerApp = new Hono();
+  peerApp.get('/.well-known/station/v1', (c) => {
+    onHandshake?.();
+    return c.json({
+      environmentId: PEER_ENVIRONMENT_ID,
+      capabilities: {
+        portableExecutionOffers: true,
+        executionPreparation: true,
+        delegationAttemptClaims: true,
+        delegationAttemptSettlement: true,
+      },
+    });
+  });
   peerApp.post('/api/orchestration/*', async (c) => {
     peerReceived.push({
       path: c.req.path,
@@ -413,6 +443,33 @@ beforeAll(async () => {
     // A slow peer: hold the answer past the route's bound.
     if (peerStallMs > 0)
       await new Promise((resolve) => setTimeout(resolve, peerStallMs));
+    if (peerReceived.at(-1)!.body.attemptId) {
+      return c.json({
+        success: true,
+        data: {
+          taskId: peerTaskId,
+          conversationId: peerTaskId,
+          sessionId: peerTaskId,
+          status: 'dispatched',
+          turnId: 'original-turn',
+          target: { kind: 'agent', id: 'writer' },
+          resolution: {
+            preparation: {
+              protocol: 'station.execution-preparation/v1',
+              mode: 'existing-realization',
+              resourceId: 'git.example/team/project',
+              requested: { scheme: 'git-commit', value: 'a'.repeat(40) },
+              observed: { scheme: 'git-commit', value: 'a'.repeat(40) },
+              guarantee: 'version-matched-when-checked',
+              checkedAt: new Date().toISOString(),
+              trackedChanges: 'none',
+              untrackedFiles: 0,
+              setup: 'not-performed',
+            },
+          },
+        },
+      });
+    }
     const requestedConversation = peerReceived.at(-1)!.body.conversationId;
     return c.json({
       success: true,
@@ -493,8 +550,26 @@ beforeAll(async () => {
     '',
     createStationControlMcpRoutes({ port, resolveCallerRecord: resolveRecord }),
   );
+  store = new EventStore(join(home, 'prepared-claims.sqlite'));
+  const recovery = new PeerDelegationRecovery(
+    store.peerDelegationAttemptStore(),
+    {
+      parentIsCurrent: (request) =>
+        request.parentConversationId === 'prepared-owner-conversation',
+      arm: (owner) => store.delegationResultStore().arm(owner),
+      lookup: async () => undefined,
+      warn: (error) => {
+        throw error;
+      },
+    },
+  );
+  const guard = createStationControlAuthorityGuard({
+    resolveCaller: sources.resolveCaller,
+    isOperatorPrincipal: (id) => id === LOCAL_OPERATOR_PRINCIPAL_ID,
+  });
   app.use('/api/orchestration/delegations', async (c, next) => {
     const caller = sources.resolveCaller(c.req.raw);
+    if (caller?.sessionId.startsWith('prepared-')) return guard(c, next);
     if (caller?.sessionId === 'session-child')
       bindStationControlRequestAuthority(c.req.raw, {
         kind: 'caller',
@@ -517,6 +592,9 @@ beforeAll(async () => {
         },
         getUserId: () => LOCAL_OPERATOR_PRINCIPAL_ID,
         delegateTask,
+        peerDelegationRecovery: recovery,
+        peerDelegationRecoveryEnabled: () => recoveryEnabled,
+        isRequestPrincipalCurrent: () => true,
         executeForegroundMessage,
         stationControlDispatchScope: {
           conversationExists: () => true,
@@ -541,6 +619,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
   await new Promise<void>((resolve) => peerServer.close(() => resolve()));
+  store?.close();
   delete process.env.STATION_API_BASE;
 });
 
@@ -548,6 +627,8 @@ beforeEach(() => {
   __resetStationControlMcpTokensForTests();
   __resetStationControlStdioEntryForTests();
   peerReceived.length = 0;
+  recoveryEnabled = false;
+  onHandshake = undefined;
   delegateTask.mockClear();
   executeForegroundMessage.mockClear();
   recordPeerDelegationActivityDispatch.mockClear();
@@ -968,6 +1049,203 @@ describe('#2601 send_message continuing a conversation', () => {
     expect(result.isError).toBe(true);
     expect(result.text).toContain('delegated_tool_blocked');
     expect(executeForegroundMessage).not.toHaveBeenCalled();
+  });
+});
+
+describe('prepared Project delegation through a verified in-process tool', () => {
+  const preparedProject = {
+    portableProjectId: 'portable-project',
+    resourceId: 'git.example/team/project',
+    commit: 'a'.repeat(40),
+  };
+  async function send(
+    clientTurnId: string,
+    changes: Record<string, unknown> = {},
+    sessionId = 'prepared-operator',
+  ) {
+    const server = await createCodexBoundToolServer({
+      sessionId,
+      resolveRecord,
+      includeBrowser: false,
+      includeDevices: false,
+      stationControl: { allowedTools: ['delegate_task'] },
+      isCurrent: () => true,
+      dispatch: async () => {
+        throw new Error('Unexpected browser or Device call');
+      },
+    });
+    try {
+      const result = (await server.call(
+        'delegate_task',
+        {
+          ...DELEGATE_ARGS,
+          clientTurnId,
+          environmentId: PEER_ENVIRONMENT_ID,
+          preparedProject,
+          ...changes,
+        },
+        () => true,
+      )) as { isError?: boolean; content: Array<{ text: string }> };
+      return { error: result.isError === true, text: result.content[0]!.text };
+    } finally {
+      await server.close();
+    }
+  }
+
+  test('a bound operator sends only the selected resource and commit and retains one attempt across retries', async () => {
+    recoveryEnabled = true;
+    const first = await send('prepared-one');
+    expect(first.error, first.text).toBe(false);
+    expect(JSON.parse(first.text)).toMatchObject({
+      taskId: peerTaskId,
+      turnId: 'original-turn',
+    });
+    expect(peerReceived).toHaveLength(1);
+    const attemptId = peerReceived[0]!.body.attemptId;
+    expect(peerReceived[0]!.body).toMatchObject({
+      clientTurnId: 'prepared-one',
+      attemptId: expect.any(String),
+      target: {
+        environment: { kind: 'current' },
+        workspace: {
+          kind: 'project-portable-prepared',
+          portableProjectId: preparedProject.portableProjectId,
+          resourceId: preparedProject.resourceId,
+          preparation: {
+            protocol: 'station.execution-preparation/v1',
+            mode: 'existing-realization',
+            version: { scheme: 'git-commit', value: preparedProject.commit },
+            guarantees: ['version-matched-when-checked'],
+          },
+        },
+      },
+      delegation: { parentConversationId: 'prepared-owner-conversation' },
+    });
+    expect(
+      store
+        .peerDelegationAttemptStore()
+        .list(LOCAL_OPERATOR_PRINCIPAL_ID, 'prepared-owner-conversation')
+        .attempts,
+    ).toContainEqual(
+      expect.objectContaining({
+        attemptId,
+        evidence: expect.objectContaining({
+          state: 'accepted',
+          taskId: peerTaskId,
+          turnId: 'original-turn',
+          workspaceRevision: expect.objectContaining({
+            value: preparedProject.commit,
+          }),
+        }),
+      }),
+    );
+    const duplicate = await send('prepared-one');
+    expect(duplicate.error).toBe(true);
+    expect(JSON.parse(duplicate.text)).toMatchObject({
+      code: 'delegation_attempt_indeterminate',
+      details: { attemptId, environmentId: PEER_ENVIRONMENT_ID },
+    });
+    const changed = await send('prepared-one', {
+      preparedProject: { ...preparedProject, commit: 'b'.repeat(40) },
+    });
+    expect(changed.error).toBe(true);
+    expect(peerReceived).toHaveLength(1);
+  });
+  test('a missing receipt keeps its original attempt on a retry even after the preview closes', async () => {
+    recoveryEnabled = true;
+    peerRefusal = { status: 503, body: { success: false } };
+    const uncertain = await send('lost-receipt');
+    const attemptId = peerReceived[0]!.body.attemptId;
+    expect(attemptId).toEqual(expect.any(String));
+    const original = {
+      success: false,
+      code: 'delegation_attempt_indeterminate',
+      retryable: false,
+      details: { attemptId, environmentId: PEER_ENVIRONMENT_ID },
+    };
+    expect(JSON.parse(uncertain.text)).toMatchObject(original);
+    recoveryEnabled = false;
+    peerRefusal = undefined;
+    const replay = await send('lost-receipt');
+    expect(JSON.parse(replay.text)).toMatchObject(original);
+    expect(peerReceived).toHaveLength(1);
+  });
+
+  test('a guest or unbound operator cannot start a prepared task', async () => {
+    recoveryEnabled = true;
+    const guest = await send('guest', {}, 'prepared-guest');
+    expect(JSON.parse(guest.text)).toMatchObject({
+      success: false,
+      code: 'station_control_role_required',
+    });
+    const unbound = await callTool('prepared-operator', 'delegate_task', {
+      ...DELEGATE_ARGS,
+      environmentId: PEER_ENVIRONMENT_ID,
+      preparedProject,
+    });
+    expect(JSON.parse(unbound.text)).toMatchObject({
+      success: false,
+      code: 'station_control_assurance_insufficient',
+    });
+    expect(delegateTask).not.toHaveBeenCalled();
+    expect(peerReceived).toEqual([]);
+  });
+  test('the preview is required and prepared work cannot fall back to local, unknown or mixed targets', async () => {
+    const off = await send('off');
+    expect(JSON.parse(off.text)).toMatchObject({
+      code: 'execution_preparation_attempt_required',
+      error: expect.stringContaining('Remote delegation recovery'),
+    });
+    recoveryEnabled = true;
+    for (const changes of [
+      { environmentId: undefined },
+      { environmentId: ENVIRONMENT_ID },
+      { environmentId: 'not-a-peer' },
+      { projectPath: '/local' },
+      { sessionId: 'other' },
+      { preparedProject: { ...preparedProject, commit: 'abc' } },
+    ]) {
+      const refusal = await send('bad-target', changes);
+      expect(refusal.error, refusal.text).toBe(true);
+    }
+    expect(peerReceived).toEqual([]);
+    expect(
+      delegateTask.mock.calls.every(([input]) => namesSavedEnvironment(input)),
+    ).toBe(true);
+  });
+  test.each(['credential', 'preview'])(
+    'losing the %s during the receiver handshake prevents forwarding',
+    async (loss) => {
+      recoveryEnabled = true;
+      onHandshake = () => {
+        if (loss === 'credential')
+          revokeStationControlMcpToken('prepared-operator');
+        else recoveryEnabled = false;
+      };
+      const result = await send(`revoked-${loss}`);
+      expect(JSON.parse(result.text)).toMatchObject({
+        code: 'receiver_execution_authority_changed',
+      });
+      expect(peerReceived).toEqual([]);
+    },
+  );
+  test('a rejected commit is reported without a plain-workspace retry', async () => {
+    recoveryEnabled = true;
+    peerRefusal = {
+      status: 403,
+      body: {
+        success: false,
+        code: 'execution_preparation_version_mismatch',
+        error: 'unexpected peer text',
+      },
+    };
+    const result = await send('mismatch');
+    expect(JSON.parse(result.text)).toMatchObject({
+      success: false,
+      code: 'execution_preparation_version_mismatch',
+    });
+    expect(result.text).not.toContain('unexpected peer text');
+    expect(peerReceived).toHaveLength(1);
   });
 });
 
