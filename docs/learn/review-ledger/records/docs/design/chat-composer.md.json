@@ -392,7 +392,11 @@
 
     "src-ui/src/app-shell/after-home-paint.ts",
 
-    "src-ui/src/lib/retryableUiChunk.ts"
+    "src-ui/src/lib/retryableUiChunk.ts",
+
+    "src-server/services/agents/agent-definition-fingerprint.ts",
+
+    "src-server/services/agents/__tests__/agent-definition-fingerprint.test.ts"
   ],
 
   "checks": [

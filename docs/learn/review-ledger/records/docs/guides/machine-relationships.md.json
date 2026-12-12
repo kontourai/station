@@ -134,7 +134,13 @@
 
     "src-ui/src/utils/executionPlacement.ts",
 
-    "src-ui/src/__tests__/ConnectStationDialog.test.tsx"
+    "src-ui/src/__tests__/ConnectStationDialog.test.tsx",
+
+    "src-ui/src/views/station/useStationData.ts",
+
+    "src-ui/src/hooks/useTaskConnectionAccess.ts",
+
+    "src-server/runtime/routes/__tests__/runtime-routes-agent-audience.test.ts"
   ],
 
   "checks": [
