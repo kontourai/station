@@ -1,0 +1,13 @@
+{
+  "revision": "6626ac489ac02901314c5a48a012b747f7f39af4",
+
+  "notes": [
+    {"path":"docs/reference/session-api.md","note":"Traced the late Claude duration from its source parent identity through EventStore paging and the assistant row index. Both directions cover the earlier reply, the following reply or empty turn before and after its own terminal, and a window missing the earlier reply. Evidence is local fixture replay.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"The Session API clarification describes late completion in attached Claude history. The historical managed-chat rollout and superseded flag claims still apply.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","docs/reference/session-api.md"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed transcript rendering and inline approval claims against the new attached Claude duration branch. It settles an already emitted assistant row by session and turn identity. Managed approval delivery and trusted MCP App tool-result projection still use their existing paths.","inputs":["packages/shared/src/runtime-event-projection.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Reviewed transcript rendering and inline approval claims against the new attached Claude duration branch. It settles an already emitted assistant row by session and turn identity. Managed approval delivery and trusted MCP App tool-result projection still use their existing paths.","inputs":["packages/shared/src/runtime-event-projection.ts"]}
+  ]
+}
