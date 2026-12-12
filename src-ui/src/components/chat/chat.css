@@ -402,7 +402,12 @@
   padding-block: 0;
 }
 
-.chat-dock__body > .chat-input .chat-input__textarea-wrapper {
+/* Yield to the fixed Send row when a failure shares the dock. Keep the
+   normal draft sizing path for a dock without a failure banner. */
+.chat-dock__body
+  > .chat-dock__session-failure
+  ~ .chat-input
+  .chat-input__textarea-wrapper {
   flex-shrink: 1;
 }
 
