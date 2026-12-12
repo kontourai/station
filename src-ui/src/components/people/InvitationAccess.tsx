@@ -36,7 +36,7 @@ export function InvitationAccess({ role }: { role: GrantableProjectRole }) {
         <>
           <span>
             <EditGlyph />
-            Edit room notes and channels. Task briefs stay read-only.
+            Edit room notes and channels, but not Task briefs.
           </span>
           <span>
             <SparkleGlyph />

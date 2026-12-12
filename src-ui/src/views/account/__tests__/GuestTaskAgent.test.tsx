@@ -1550,7 +1550,7 @@ test('past answers are lazy, tolerate a now-empty list and never load private re
   const open = await button('Past answers');
   expect(result.calls).toEqual([expect.stringMatching(/shared-capabilities$/)]);
   fireEvent.click(open);
-  await screen.findByText('No published answers.');
+  await screen.findByText('Nothing published yet');
   expect(screen.queryByRole('textbox')).toBeNull();
   expect(result.calls).toEqual([
     expect.stringMatching(/shared-capabilities$/),

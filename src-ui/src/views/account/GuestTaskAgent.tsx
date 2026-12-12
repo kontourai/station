@@ -36,7 +36,7 @@ import {
 } from '../../components/icons/Glyph';
 import { RoomComposer } from '../../components/room/RoomComposer';
 import { StatusChip } from '../../components/StatusChip';
-import { SkeletonBlock } from '../../components/state';
+import { Empty, SkeletonBlock } from '../../components/state';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { AnswerHistory, PublishedAnswer } from './GuestAgentAnswers';
 import { GuestAnswerReview, useAnswerReviewDraft } from './GuestAnswerReview';
@@ -612,7 +612,7 @@ function AgentPanel({
               <SkeletonBlock label="Loading answers" />
             )}
             {publications.isSuccess && !answers.length && !following && (
-              <p role="status">No published answers.</p>
+              <Empty variant="compact" label="Nothing published yet" />
             )}
           </div>
         )}

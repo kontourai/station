@@ -585,7 +585,7 @@ function ManageModelsDialog({
             description="Your personal model stays the same."
             control={
               <Button
-                variant="danger-outline"
+                variant="danger"
                 disabled={pending}
                 onClick={() => {
                   setConfirm(true);
