@@ -14250,7 +14250,11 @@ export class EventStore {
         Math.min(50, Math.max(1, options.turnLimit)),
       );
       let rangeStart = cursor?.rangeStart ?? selected.at(-1)?.global_sequence;
-      if (cursor?.rangeStart === undefined && rangeStart !== undefined) {
+      if (
+        cursor?.rangeStart === undefined &&
+        rangeStart !== undefined &&
+        ids.some((id) => id.startsWith('external:claude:'))
+      ) {
         // An imported Claude notice immediately precedes its provider turn.
         // Include it when that turn is the oldest one selected for the window.
         const marker = this.db
@@ -14485,8 +14489,7 @@ export class EventStore {
         threadId.startsWith('external:claude:')
       ) {
         // The attached reader uses the turn-id window. The notice that
-        // precedes its provider start can be turnless or owned by an
-        // unselected earlier turn.
+        // precedes its first provider start can be turnless.
         const markers = this.db
           .prepare(
             `SELECT marker.id, marker.provider, marker.thread_id, marker.turn_id,
@@ -14497,7 +14500,7 @@ export class EventStore {
              AND marker.sequence = start.sequence - 1
            WHERE start.thread_id = ? AND start.method = 'turn.started'
              AND start.turn_id IN (${selectedTurnIds.map(() => '?').join(', ')})
-             AND marker.sequence > ?
+             AND marker.sequence > ? AND marker.turn_id IS NULL
              AND start.provider = 'claude' AND marker.method = 'extension.notification'
              AND json_valid(start.payload) AND json_valid(marker.payload)
              AND json_extract(start.payload, '$.metadata.trigger') = 'provider'
@@ -14512,8 +14515,7 @@ export class EventStore {
             SESSION_EVENT_WINDOW_MAX_EVENTS + 1,
           );
         if (markers.length > 0) {
-          const seen = new Set(rows.map((row) => row.id));
-          rows.push(...markers.filter((marker) => !seen.has(marker.id)));
+          rows.push(...markers);
           rows.sort((left, right) => left.sequence - right.sequence);
         }
       }
