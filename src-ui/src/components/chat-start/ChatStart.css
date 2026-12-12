@@ -49,6 +49,16 @@
 }
 .chat-start__setup .chat-start__recent-heading h4 {
   margin: 0;
+  font-size: var(--k-text-md);
+  line-height: var(--k-leading-normal);
+  text-wrap: balance;
+}
+.chat-start__setup .chat-start__recent-heading .button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.chat-start__setup-agent-row strong {
+  font-size: var(--k-text-sm);
 }
 .chat-start__setup-agents {
   display: flex;
@@ -153,8 +163,10 @@
    body used to shrink first and hide the banner's last buttons. */
 .new-chat-modal > .new-chat-draft__body:has(.chat-start__setup) {
   flex-shrink: 0;
+  margin-block-start: auto;
 }
 .new-chat-modal:has(.chat-start__setup) > .start-composer {
+  margin-block-start: 0;
   flex-shrink: 1;
   min-height: 0;
   overflow-y: auto;
@@ -185,7 +197,17 @@
   padding-block: clamp(0px, calc(10cqh - 2rem), var(--k-space-5));
 }
 .new-chat-modal .start-composer__destination h2 {
-  font-size: clamp(var(--k-text-lg), 6cqh, var(--k-text-2xl));
+  font-size: clamp(var(--k-text-lg), 6cqh, var(--k-text-xl));
+  text-wrap: balance;
+}
+.new-chat-modal .start-composer__destination h2 .start-composer__project {
+  color: var(--st-accent);
+}
+.new-chat-modal .start-composer__without-project {
+  text-decoration: none;
+}
+.new-chat-modal .start-composer__without-project:hover {
+  text-decoration: underline;
 }
 .new-chat-modal .start-composer__box {
   gap: clamp(var(--k-space-1), 2cqh, var(--k-space-3));
