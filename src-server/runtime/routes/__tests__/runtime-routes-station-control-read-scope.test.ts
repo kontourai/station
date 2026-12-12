@@ -35,6 +35,7 @@ import {
   AGENT_AUDIENCE_VERSION,
   MEMBER_AGENT_VIEW_VERSION,
 } from '@kontourai/station-contracts/agent';
+import { DELEGATION_PROVENANCE_METADATA_KEY } from '@kontourai/station-contracts/provider';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import { terminalScopeAllows } from '@kontourai/station-contracts/terminal-transport';
 import { MCPLocalConnectionCustody } from '@kontourai/station-shared/mcp';
@@ -442,6 +443,9 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     const eventBus = new EventBus();
     const monitoringEvents = new EventEmitter();
     const app = new Hono();
+    app.get('/.well-known/station/v1', (c) =>
+      c.json({ environmentId: 'read-scope-test' }),
+    );
     const logger = { debug() {}, info() {}, warn() {}, error() {} };
     const catalog = observeAgentRead
       ? new ConfigLoader({ projectHomeDir: home })
@@ -1829,6 +1833,174 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       success: true,
       data: [],
     });
+  });
+
+  test('delegated Knowledge uses the child’s verified Project and withholds results after disconnect', async () => {
+    const {
+      base,
+      store,
+      aProject,
+      featurePreviews,
+      knowledge,
+      home,
+      eventBus,
+      orchestration,
+    } = await setup(false, undefined, undefined, true);
+    await featurePreviews.setEnabled('scoped-recall', true);
+    const roots = await knowledge.listRoots();
+    const personal = roots.find((root) => root.scope.kind === 'personal')!;
+    const project = roots.find((root) => root.projectId === aProject.id)!;
+    const [note] = await (await knowledge.adapterFor(personal.id)).listByType(
+      'raw',
+    );
+    const parent = 'knowledge-parent';
+    const child = 'task:knowledge-child';
+    const projectScope = {
+      projectSlug: aProject.slug,
+      localProjectId: aProject.id,
+    };
+    for (const id of [parent, child, 'unscoped-child']) {
+      store.upsertSession({
+        threadId: id,
+        provider: 'claude',
+        status: 'ready',
+        createdAt: NOW,
+        updatedAt: NOW,
+      });
+      store.appendEvent({
+        eventId: id + ':start',
+        threadId: id,
+        sessionId: id,
+        provider: 'claude',
+        method: 'session.started',
+        createdAt: NOW,
+        metadata: {
+          userId: A,
+          ...(id !== 'unscoped-child' && projectScope),
+          ...(id !== parent && {
+            [DELEGATION_PROVENANCE_METADATA_KEY]: 'caller-derived',
+            taskId: id,
+            environmentId: 'read-scope-test',
+            targetKind: 'agent',
+            targetId: 'researcher',
+            delegation: {
+              mode: 'isolated-child',
+              parentConversationId: parent,
+              parentSessionId: parent,
+            },
+          }),
+        },
+      });
+    }
+    const read = (id: string) => nativeKnowledgeCaller(base, id, A);
+    const privateHit = await read('a-agent')('get_knowledge_record', {
+      rootId: personal.id,
+      id: note.id,
+    });
+    expect(privateHit.data.body).toBe(note.body);
+    const restricted = read('unscoped-child');
+    expect(
+      await restricted('search_knowledge', { query: 'knowledge body' }),
+    ).toMatchObject({ success: true, data: [] });
+    expect(
+      (
+        await restricted('get_knowledge_record', {
+          rootId: personal.id,
+          id: note.id,
+        })
+      ).success,
+    ).toBe(false);
+    const call = read(child);
+    const result = await call('search_knowledge', { query: 'knowledge body' });
+    expect(result).toMatchObject({
+      success: true,
+      data: [{ rootId: project.id, excerpt: 'A-PROJECT-NOTE knowledge body' }],
+    });
+    const delivery = store.delegationResultStore();
+    expect(delivery.knowledgeReads(child)).toEqual([
+      expect.stringMatching(/^[a-f0-9]{64}$/),
+    ]);
+    expect(
+      delivery.arm({
+        childConversationId: child,
+        taskId: child,
+        parentConversationId: parent,
+        actor: { userId: A, attribution: 'verified-bound' },
+      }),
+    ).toBe('armed');
+    const inspect = (suffix: string) =>
+      asTool(
+        { session: parent, channel: 'sdk-in-process' },
+        '/api/orchestration/delegations/knowledge-child' + suffix,
+      );
+    for (const suffix of ['', '/events']) {
+      expect(await inspect(suffix)).toMatchObject({
+        success: true,
+        data: { currentSessionId: child },
+      });
+    }
+    const unrelated = await asTool(
+      BOUND_OPERATOR,
+      '/api/orchestration/delegations/knowledge-child/events',
+    );
+    expect(unrelated).toEqual({
+      success: false,
+      error: 'Delegated result is unavailable.',
+    });
+    await featurePreviews.setEnabled('scoped-recall', false);
+    expect((await inspect('/events')).success).toBe(false);
+    expect((await call('list_knowledge_roots', {})).data).toEqual([]);
+    await featurePreviews.setEnabled('scoped-recall', true);
+    const dispatch = vi.spyOn(orchestration, 'dispatchWithReceipt');
+    await knowledge.removeRoot(project.id, project);
+    const replacement = await knowledge.createRoot({
+      scope: project.scope,
+      projectId: project.projectId,
+      adapterId: project.adapterId,
+      displayName: project.displayName,
+      storeRoot: project.storeRoot,
+    });
+    expect(replacement.id).toBe(project.id);
+    expect(replacement.registrationId).not.toBe(project.registrationId);
+    const turn = {
+      threadId: child,
+      turnId: 'private-turn',
+      provider: 'claude' as const,
+      createdAt: NOW,
+    };
+    const started = {
+      ...turn,
+      eventId: child + ':start-turn',
+      method: 'turn.started' as const,
+      prompt: 'Read the note',
+    };
+    const completed = {
+      ...turn,
+      eventId: child + ':done',
+      method: 'turn.completed' as const,
+      outputText: result.data[0].excerpt,
+      finishReason: 'stop' as const,
+    };
+    for (const event of [started, completed]) {
+      store.appendEvent(event);
+      eventBus.emit('orchestration:event', { event });
+    }
+    await vi.waitFor(() =>
+      expect(delivery.listForChild(child)[0]?.state).toBe('refused'),
+    );
+    expect(dispatch).not.toHaveBeenCalled();
+    for (const suffix of ['', '/events']) {
+      expect(await inspect(suffix)).toEqual({
+        success: false,
+        error: 'Delegated result is unavailable.',
+      });
+    }
+    const storage = new FileStorageAdapter(home);
+    await storage.deleteProject(aProject.slug);
+    await storage.createProject({ ...aProject, id: 'replacement' });
+    expect(
+      await call('search_knowledge', { query: 'knowledge body' }),
+    ).toMatchObject({ success: true, data: [] });
   });
 
   test('native Knowledge can retrieve the current Project through MCP without exposing matching personal or sibling records', async () => {

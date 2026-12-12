@@ -933,6 +933,7 @@ import {
 } from '../../services/integrations/integration-status-service.js';
 import { StationKitObservabilityHost } from '../../services/kits/kit-observability-host.js';
 import { StationKitObservabilityRegistry } from '../../services/kits/kit-observability-registry.js';
+import { delegatedKnowledge } from '../../services/knowledge/delegated-knowledge.js';
 import {
   KnowledgeDocumentImportError,
   KnowledgeDocumentImportService,
@@ -8244,6 +8245,7 @@ export function configureRuntimeRoutes(
     return new DelegationResultDelivery({
       ...deliveryPorts,
       store: eventStore.delegationResultStore(),
+      mayShareKnowledge: (...args) => childKnowledge.mayShare(...args),
       recordOutgoing: (row, delivery, recipientAnchor, markDelivered) =>
         context.orchestrationService.publishAutomaticDelegationResult(
           row,
@@ -9535,6 +9537,21 @@ export function configureRuntimeRoutes(
           requestType,
           false,
         ),
+      mayReadDelegatedResult: (c, snapshot) => {
+        const authority = stationControlRequestAuthority(c.req.raw);
+        if (!authority || authority.kind === 'server') return true;
+        const current = resolveStationControlCallerForRequest(
+          c.req.raw,
+          resolveStationControlCallerRecord,
+        );
+        return (
+          authority.kind === 'caller' &&
+          !!current &&
+          current.sessionId === authority.caller.sessionId &&
+          current.principal?.id === authority.caller.principal?.id &&
+          childKnowledge.mayReadResult(current.sessionId, snapshot)
+        );
+      },
       observeDelegatedTask: stationServerEntry(async (input) => {
         const snapshot = await observeDelegatedTask(
           { ...input, readAuthority: readAuthorityForExecution(input.userId) },
@@ -10036,12 +10053,7 @@ export function configureRuntimeRoutes(
           context.orchestrationEventStore?.readConversationProjectSlug(
             sessionId,
           );
-        if (
-          !owner ||
-          !project ||
-          context.orchestrationService.sessionDispatchFacts(sessionId)
-            .delegatedChild
-        )
+        if (!owner || !project || childKnowledge.isChild(sessionId))
           return false;
         const access = privateMemoryAccess(memoryAccessDeps, request, owner);
         if (!access || !chatMemory.allowsRead(owner, sessionId)) return false;
@@ -10063,8 +10075,7 @@ export function configureRuntimeRoutes(
           context.orchestrationEventStore?.readConversationProjectSlug(
             sessionId,
           ) !== project ||
-          context.orchestrationService.sessionDispatchFacts(sessionId)
-            .delegatedChild
+          childKnowledge.isChild(sessionId)
         )
           return false;
         let warned = warnedMemoryPitfalls.get(sessionId);
@@ -14066,10 +14077,24 @@ export function configureRuntimeRoutes(
     guardReadResponse: (request, roots, response) =>
       guardKnowledgeReadResponse(request, roots, response),
   };
+  const childKnowledge = delegatedKnowledge({
+    delegated: (id) =>
+      context.orchestrationService.sessionDispatchFacts(id).delegatedChild,
+    conversationOf: (id) => conversationIdForResolution(id) ?? id,
+    currentProjectId: currentLocalProjectId,
+    record: resolveStationControlCallerRecord,
+    mayView: (user, project) => principalMayInProject(user, project, 'view'),
+    roots: () => context.storageAdapter.listKnowledgeStoreRoots(),
+    s3Sources: (project) =>
+      projectS3SourcesEnabled() ? projectS3Sources.list(project) : [],
+    store: () => context.orchestrationEventStore?.delegationResultStore(),
+    enabled: scopedRecallEnabled,
+  });
   memoryBriefProvider = createMemoryBriefProvider({
     ...memoryAccessDeps,
     review: memoryReview,
-    sessionAllowsRead: (owner, id) => chatMemory.allowsRead(owner, id),
+    sessionAllowsRead: (owner, id) =>
+      !childKnowledge.isChild(id) && chatMemory.allowsRead(owner, id),
   });
   const memoryRootPreviewGuard = async (
     c: import('hono').Context,
@@ -14134,12 +14159,30 @@ export function configureRuntimeRoutes(
     }
     return roots;
   };
+  // The first start's provenance is immutable. Resolve it once per tool
+  // request, even for a search over many roots. Authority stays live.
+  const delegatedRequests = new WeakMap<Request, boolean>();
+  const isDelegatedRequest = (request: Request, id: string) => {
+    const known = delegatedRequests.get(request);
+    if (known !== undefined) return known;
+    const delegated = childKnowledge.isChild(id);
+    delegatedRequests.set(request, delegated);
+    return delegated;
+  };
   // A verified Project takes precedence over the owner's broader access.
   // A reused slug must never carry an old Session into another Project.
-  const inRecallScope = (request: Request, projectId?: string) => {
+  const inRecallScope = (
+    request: Request,
+    projectId?: string,
+    registration?: { registrationId?: string },
+  ) => {
     const authority = stationControlRequestAuthority(request);
-    if (!authority || authority.kind === 'server' || !scopedRecallEnabled())
-      return true;
+    if (!authority || authority.kind === 'server') return true;
+    const delegated =
+      authority.kind === 'caller' &&
+      isDelegatedRequest(request, authority.caller.sessionId);
+    if (!scopedRecallEnabled()) return !delegated;
+    if (delegated && registration && !registration.registrationId) return false;
     if (authority.kind !== 'caller') return false;
     const caller = resolveStationControlCallerForRequest(
       request,
@@ -14156,10 +14199,12 @@ export function configureRuntimeRoutes(
     if (projectId !== undefined)
       return (
         !!projectId &&
+        !!caller.projectSlug &&
         caller.projectIdSource === 'session-record' &&
-        caller.localProjectId === projectId
+        caller.localProjectId === projectId &&
+        currentLocalProjectId(caller.projectSlug) === projectId
       );
-    return !caller.localProjectId && !caller.projectSlug;
+    return !delegated && !caller.localProjectId && !caller.projectSlug;
   };
   const mayUseKnowledgeRoot = async (
     request: Request,
@@ -14174,6 +14219,7 @@ export function configureRuntimeRoutes(
       !inRecallScope(
         request,
         root.scope.kind === 'project' ? (root.projectId ?? '') : undefined,
+        root,
       )
     )
       return false;
@@ -14262,7 +14308,20 @@ export function configureRuntimeRoutes(
         )
           return false;
       }
-      return true;
+      const authority = stationControlRequestAuthority(request);
+      if (authority?.kind !== 'caller' || !roots.length) return true;
+      try {
+        return (
+          !!authority.caller.principal &&
+          childKnowledge.remember(
+            authority.caller.sessionId,
+            authority.caller.principal.id,
+            roots,
+          )
+        );
+      } catch {
+        return false;
+      }
     });
   context.app.route(
     '/api/knowledge',
@@ -14537,8 +14596,21 @@ export function configureRuntimeRoutes(
             if (!project) return false;
             const authority = await s3Admission(request, project.slug, false);
             authority.assertCurrent();
-            return sources.every((source) =>
-              isDeepStrictEqual(projectS3Sources.get(source.id), source),
+            if (
+              !sources.every((source) =>
+                isDeepStrictEqual(projectS3Sources.get(source.id), source),
+              )
+            )
+              return false;
+            const caller = stationControlRequestAuthority(request);
+            return (
+              caller?.kind !== 'caller' ||
+              (!!caller.caller.principal &&
+                childKnowledge.remember(
+                  caller.caller.sessionId,
+                  caller.caller.principal.id,
+                  sources,
+                ))
             );
           } catch {
             return false;

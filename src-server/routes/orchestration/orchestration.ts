@@ -2544,6 +2544,7 @@ export function createOrchestrationRoutes(
       input: z.infer<typeof delegationOptionsSchema>,
     ) => Promise<unknown>;
     listDelegatedTasks?: (input: DelegatedTaskListRequest) => Promise<unknown>;
+    mayReadDelegatedResult?: (c: Context, snapshot: unknown) => boolean;
     observeDelegatedTask?: (
       input: DelegatedTaskReferenceRequest,
     ) => Promise<unknown>;
@@ -6497,6 +6498,16 @@ export function createOrchestrationRoutes(
     }
   });
 
+  // A denied local result must not look like a missing endpoint. Older
+  // clients retry a 404 against the legacy Session API.
+  const refuseDelegatedResult = (c: Context, data: unknown) =>
+    deps.mayReadDelegatedResult?.(c, data) === false
+      ? c.json(
+          { success: false, error: 'Delegated result is unavailable.' },
+          403,
+        )
+      : undefined;
+
   app.get('/delegations/:taskId', async (c) => {
     if (!deps.observeDelegatedTask) {
       return c.json(
@@ -6580,6 +6591,8 @@ export function createOrchestrationRoutes(
       });
       if (settlementAttemptId && !attemptCallerCurrent())
         return refusesSettlement();
+      const refused = refuseDelegatedResult(c, data);
+      if (refused) return refused;
       // #3158: the parent read its own child at rest; that result is not
       // delivered to it again. Background observations do not consume it.
       if (!parsed.data.includeSettlement)
@@ -6661,6 +6674,8 @@ export function createOrchestrationRoutes(
         taskId: param(c, 'taskId'),
         userId: resolveActorPrincipal(deps, c).userId,
       });
+      const refused = refuseDelegatedResult(c, data);
+      if (refused) return refused;
       return c.json({ success: true, data });
     } catch (error) {
       return c.json({ success: false, error: errorMessage(error) }, 400);

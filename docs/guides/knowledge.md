@@ -85,6 +85,22 @@ source list stays unchanged. This restriction covers the registered store tools
 and Project S3 reads. It does not isolate shell tools, external providers,
 earlier transcripts or other context delivered to the model.
 
+**Delegated work.** A local child agent receives no personal brief or personal
+sources. With Scoped recall on, it can use registered sources in its verified
+Project. Before sending findings to the parent, Station checks that both
+sessions still belong to the same person and Project, that they have access,
+and that the same sources are still connected. A disconnected source or a
+disabled preview blocks the result, even after restart. Reconnecting the same
+folder creates a new registration. Start fresh work to use it.
+
+This check covers automatic local delivery and the parent agent’s
+`get_task` and `get_task_events` reads. It uses
+[registration fingerprints](../../src-server/services/knowledge/delegated-knowledge.ts)
+for the sources included in the child’s tool responses. For experimental S3
+sources it checks the local connection, without contacting AWS again. It
+cannot recall text already delivered or control shell access, remote agents
+or other tools.
+
 Task lesson review offers only stores matching both the Project ID and slug.
 A person can edit a completed Task’s decision or dead end and promote it once
 into a matching store. Agents can find the published text through direct search.
@@ -943,8 +959,8 @@ a Project with no additions keeps the existing recovery behavior.
 
 Knowledge MCP access retains the session owner's store permissions. Adding it
 because a Project store exists does not itself confine access. With Scoped recall off,
-other stores remain accessible only if the owner is allowed to use them. Project
-MCP choices are delivery defaults, not new approval or credential grants.
+ordinary agents retain the owner’s store permissions. Delegated children have
+no Knowledge tool access until Scoped recall is enabled. Project MCP choices are delivery defaults, not new approval or credential grants.
 `list_knowledge_roots` returns each Project store's durable Project ID and, when
 the verified session has a recorded Project identity, marks matching stores
 with `isCurrentProject`. The current Project ID and slug accompany that marker.
