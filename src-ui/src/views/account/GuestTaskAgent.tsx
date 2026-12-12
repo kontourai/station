@@ -31,6 +31,7 @@ import {
 import { Button } from '../../components/Button';
 import { MessageGlyph, SparkleGlyph } from '../../components/icons/Glyph';
 import { StatusChip } from '../../components/StatusChip';
+import { SkeletonBlock } from '../../components/state';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { PublishedAnswer } from './GuestAgentAnswers';
 import { GuestPendingRequests } from './GuestPendingRequests';
@@ -381,6 +382,12 @@ function AgentPanel({
   const state = status.isSuccess
     ? (status.data[0]?.state ?? pending?.status)
     : pending?.status;
+  const recoveryAction =
+    state === 'waiting'
+      ? 'withdraw'
+      : !state && pending?.uncertain === 'send' && status.isSuccess
+        ? 'send'
+        : undefined;
   const locked = busy || (!!pending && !terminal(state));
 
   async function dispatch(
@@ -547,7 +554,7 @@ function AgentPanel({
           ) : answer.isError ? (
             <Button onClick={() => void answer.refetch()}>Retry answer</Button>
           ) : (
-            <p role="status">Opening answer…</p>
+            <SkeletonBlock label="Opening answer" />
           ))}
         {refine && !refining && (
           <Button onClick={() => setRefine(undefined)}>
@@ -581,20 +588,14 @@ function AgentPanel({
                 Check request
               </Button>
             )}
-            {state === 'waiting' && (
+            {recoveryAction && (
               <Button
                 disabled={busy}
-                onClick={() => void dispatch(pending.intent, 'withdraw')}
+                onClick={() => void dispatch(pending.intent, recoveryAction)}
               >
-                Withdraw request
-              </Button>
-            )}
-            {!state && pending.uncertain === 'send' && status.isSuccess && (
-              <Button
-                disabled={busy}
-                onClick={() => void dispatch(pending.intent, 'send')}
-              >
-                Retry same request
+                {recoveryAction === 'withdraw'
+                  ? 'Withdraw request'
+                  : 'Retry same request'}
               </Button>
             )}
           </div>
