@@ -76,7 +76,7 @@ export function StationConnectionActions({
   );
   const manageAction = (
     <Button key="manage" onClick={manageStations}>
-      Manage Stations
+      Manage stations
     </Button>
   );
   return (
@@ -91,7 +91,7 @@ export function StationConnectionActions({
             ? [
                 {
                   key: 'manage',
-                  label: 'Manage Stations',
+                  label: 'Manage stations',
                   haspopup: 'dialog',
                   onSelect: manageStations,
                 },

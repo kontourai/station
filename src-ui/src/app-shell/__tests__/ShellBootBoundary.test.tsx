@@ -167,7 +167,7 @@ test('a failed initial recovery read offers a retry before opening the App', asy
   ).toBeTruthy();
   expect(screen.queryByRole('textbox', { name: 'Draft' })).toBeNull();
   expect(admission.shellAdmitsPluginBundles()).toBe(false);
-  expect(screen.getByRole('button', { name: 'Manage Stations' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Manage stations' })).toBeTruthy();
   fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
   await screen.findByRole('textbox', { name: 'Draft' });
   expect(admission.shellAdmitsPluginBundles()).toBe(true);

@@ -81,7 +81,7 @@ export function StationConnectingScreen({
 
   const manage = (
     <Button onClick={() => openConnectionsModal({ mode: 'list' })}>
-      Manage Stations
+      Manage stations
     </Button>
   );
   const hasReturnTarget =

@@ -1879,7 +1879,7 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
     expect(listFetchesAfterReload).toBe(listFetchesAfterSave);
   });
 
-  it('a slow switch names the Station it is reaching, then offers retry, going back, and Manage Stations', async () => {
+  it('a slow switch names the Station it is reaching, then offers retry, going back, and Manage stations', async () => {
     const harness = createHarness();
     harness.observationPlan.set('default', async () => OBS_DEFAULT);
     const { unmount } = renderTree(harness);
@@ -1933,13 +1933,13 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
         vi.advanceTimersByTime(7_000);
       });
 
-      // With Try again and Back to both offered, Manage Stations is the
+      // With Try again and Back to both offered, Manage stations is the
       // row's third action and waits in its menu (#3045).
       fireEvent.click(
         await screen.findByRole('button', { name: 'More Station actions' }),
       );
       fireEvent.click(
-        await screen.findByRole('menuitem', { name: 'Manage Stations' }),
+        await screen.findByRole('menuitem', { name: 'Manage stations' }),
       );
       expect(opened).toEqual([{ mode: 'list' }]);
 
