@@ -30,6 +30,7 @@ import { useTaskRoomAttachments } from '../hooks/useTaskRoomAttachments';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { describeStationFailure } from '../utils/stationFailure';
 import { useProjectTaskRoomContext } from './ProjectTaskRoomContext';
+import { TaskRoomBriefPreview } from './TaskRoomBriefPreview';
 import {
   readTaskRoomDraft,
   removeTaskRoomDraft,
@@ -160,7 +161,9 @@ export function TaskRoomComposer({
   const [preparing, setPreparing] = useState(false);
   const sendInFlight = useRef(false);
   const [includeBrief, setIncludeBrief] = useState(true);
-  const [brief, setBrief] = useState<TaskRoomContextSnapshot>();
+  const [reviewedBriefDigest, setReviewedBriefDigest] = useState<string>();
+  const [preview, setPreview] = useState<TaskRoomContextSnapshot>();
+  const [checkingBrief, setCheckingBrief] = useState(false);
   const briefSelection = useRef(0);
   const [draftOwner, setDraftOwner] = useState<string>();
   const owner = JSON.stringify([
@@ -231,7 +234,8 @@ export function TaskRoomComposer({
       setUnconfirmed(undefined);
       setUnconfirmedMessage(undefined);
       setDraftOwner(undefined);
-      setBrief(undefined);
+      setReviewedBriefDigest(undefined);
+      setPreview(undefined);
       setIncludeBrief(true);
       setRecoveryError(false);
       setShowDiscardRecovery(false);
@@ -276,6 +280,7 @@ export function TaskRoomComposer({
             recipient,
             leadingPerson,
             includeBrief,
+            reviewedBriefDigest,
             unconfirmed,
             unconfirmedMessage,
           },
@@ -293,6 +298,7 @@ export function TaskRoomComposer({
     recipient,
     leadingPerson,
     includeBrief,
+    reviewedBriefDigest,
     unconfirmed,
     unconfirmedMessage,
     scope,
@@ -305,6 +311,7 @@ export function TaskRoomComposer({
     !!recovery.saved || recovery.error || recovery.owner !== recoveryOwner;
   const locked =
     pending ||
+    checkingBrief ||
     !!unconfirmed ||
     !!unconfirmedMessage ||
     connectionChanged ||
@@ -387,18 +394,66 @@ export function TaskRoomComposer({
       briefSelection.current += 1;
       setLeadingPerson(undefined);
       setRecipient({ id: candidate.id, name: candidate.name });
-      setBrief(
-        !requests.isError && scope?.isCurrent()
-          ? (requests.data?.context ?? undefined)
-          : undefined,
-      );
+      setReviewedBriefDigest(undefined);
       setDraft(draft.slice(0, query.start) + draft.slice(query.end));
       textarea.current?.focus();
     },
   });
+  const canReviewBrief =
+    !!recipient &&
+    includeBrief &&
+    !unconfirmed &&
+    readable &&
+    !connectionChanged &&
+    scope?.isCurrent() === true;
+  const visibleBrief =
+    canReviewBrief && !requests.isError ? requests.data?.context : undefined;
+  const briefChanged =
+    reviewedBriefDigest &&
+    visibleBrief &&
+    reviewedBriefDigest !== visibleBrief.digest;
+
+  const refreshBrief = async () => {
+    const selection = ++briefSelection.current;
+    const generation = ownerGeneration.current;
+    const refreshed = await requests.refetch();
+    if (
+      !mounted.current ||
+      currentOwner.current !== owner ||
+      ownerGeneration.current !== generation ||
+      !scope?.isCurrent() ||
+      briefSelection.current !== selection
+    )
+      return;
+    if (refreshed.isError || !refreshed.data?.context) {
+      setNotice('Task brief is unavailable. Try again or uncheck the brief.');
+      return;
+    }
+    return refreshed.data.context;
+  };
+  const previewBrief = async () => {
+    if (locked || !canReviewBrief || !scope?.isCurrent()) return;
+    setCheckingBrief(true);
+    setNotice('');
+    try {
+      const saved = await refreshBrief();
+      if (saved) {
+        setReviewedBriefDigest((reviewed) => reviewed ?? saved.digest);
+        setPreview(saved);
+      }
+    } finally {
+      setCheckingBrief(false);
+    }
+  };
+  const removeBrief = () => {
+    setIncludeBrief(false);
+    setReviewedBriefDigest(undefined);
+    setPreview(undefined);
+  };
   const submit = async () => {
     if (
       !writable ||
+      checkingBrief ||
       sendInFlight.current ||
       pending ||
       (!draft.trim() &&
@@ -493,10 +548,7 @@ export function TaskRoomComposer({
           return;
         }
       }
-      const selectedAttachments =
-        unconfirmed?.attachments ??
-        unconfirmedMessage?.attachments ??
-        (await attachments.prepare());
+      let latestBrief: TaskRoomContextSnapshot | undefined;
       if (selectedRecipient) {
         const currentRecipient = options.data?.targets.find(
           (target) => target.id === selectedRecipient.id && target.ready,
@@ -513,27 +565,29 @@ export function TaskRoomComposer({
           );
           return;
         }
-        let latestBrief = brief;
         if (!unconfirmed && includeBrief) {
-          const selection = ++briefSelection.current;
-          const refreshed = await requests.refetch();
+          latestBrief = await refreshBrief();
+          if (!latestBrief || !scope.isCurrent()) return;
           if (
-            currentOwner.current !== owner ||
-            !scope.isCurrent() ||
-            briefSelection.current !== selection
-          )
-            return;
-          latestBrief = !refreshed.isError
-            ? (refreshed.data?.context ?? undefined)
-            : undefined;
-          setBrief(latestBrief);
-          if (!latestBrief) {
-            setNotice(
-              'Task brief is unavailable. Retry or uncheck Brief attached to send request text only.',
-            );
+            reviewedBriefDigest &&
+            latestBrief.digest !== reviewedBriefDigest
+          ) {
+            setPreview(latestBrief);
             return;
           }
         }
+      }
+      const selectedAttachments =
+        unconfirmed?.attachments ??
+        unconfirmedMessage?.attachments ??
+        (await attachments.prepare());
+      if (
+        !mounted.current ||
+        ownerGeneration.current !== sendGeneration ||
+        !scope.isCurrent()
+      )
+        return;
+      if (selectedRecipient) {
         const input = unconfirmed ?? {
           operationId: randomCorrelationId(),
           agentId: selectedRecipient.id,
@@ -567,6 +621,7 @@ export function TaskRoomComposer({
             },
             leadingPerson,
             includeBrief,
+            reviewedBriefDigest,
             unconfirmed: input,
           });
         } catch {
@@ -593,7 +648,7 @@ export function TaskRoomComposer({
             setDraft((current) => (current === draft ? '' : current));
             setRecipient(undefined);
             attachments.clear();
-            setBrief(undefined);
+            setReviewedBriefDigest(undefined);
             setIncludeBrief(true);
             setUnconfirmed(undefined);
             setNotice(
@@ -738,6 +793,7 @@ export function TaskRoomComposer({
               );
               setLeadingPerson(saved.leadingPerson);
               setIncludeBrief(saved.includeBrief);
+              setReviewedBriefDigest(saved.reviewedBriefDigest);
               setUnconfirmed(saved.unconfirmed);
               setUnconfirmedMessage(saved.unconfirmedMessage);
               setDraftOwner(owner);
@@ -902,6 +958,7 @@ export function TaskRoomComposer({
                 onClick={() => {
                   briefSelection.current += 1;
                   setRecipient(undefined);
+                  setReviewedBriefDigest(undefined);
                 }}
               >
                 Remove
@@ -932,14 +989,37 @@ export function TaskRoomComposer({
                 checked={includeBrief}
                 disabled={locked}
                 onChange={(event) =>
-                  setIncludeBrief(event.currentTarget.checked)
+                  event.currentTarget.checked
+                    ? setIncludeBrief(true)
+                    : removeBrief()
                 }
               />
-              <span className="task-room-brief-long">
-                Brief attached to agent requests
-              </span>
-              <span className="task-room-brief-short">Brief attached</span>
+              {recipient ? (
+                'Include brief'
+              ) : (
+                <>
+                  <span className="task-room-brief-long">
+                    Brief attached to agent requests
+                  </span>
+                  <span className="task-room-brief-short">Brief attached</span>
+                </>
+              )}
             </label>
+            {canReviewBrief && (
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-haspopup="dialog"
+                disabled={locked}
+                onClick={() => void previewBrief()}
+              >
+                {checkingBrief
+                  ? 'Loading…'
+                  : briefChanged
+                    ? 'Brief changed'
+                    : 'Preview brief'}
+              </Button>
+            )}
           </>
         }
         below={
@@ -959,7 +1039,7 @@ export function TaskRoomComposer({
                 textarea.current?.focus();
               }}
             />
-            {recipient && brief?.text.includes('Brief shortened to fit') && (
+            {visibleBrief?.text.includes('Brief shortened to fit') && (
               <p className="room-composer__status" role="status">
                 The brief exceeds 16,000 characters. A shortened version with a
                 notice will be attached.
@@ -993,6 +1073,18 @@ export function TaskRoomComposer({
             Discard draft
           </Button>
         )}
+      {preview && visibleBrief && (
+        <TaskRoomBriefPreview
+          brief={preview}
+          changed={preview.digest !== reviewedBriefDigest}
+          onClose={() => setPreview(undefined)}
+          onAccept={() => {
+            setReviewedBriefDigest(preview.digest);
+            setPreview(undefined);
+          }}
+          onRemove={removeBrief}
+        />
+      )}
       <ConfirmModal
         isOpen={showDiscardRecovery}
         title="Discard saved draft?"

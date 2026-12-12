@@ -131,3 +131,30 @@
   height: 44px;
   transform: translate(-50%, -50%);
 }
+
+.task-room-brief-preview {
+  display: grid;
+  gap: var(--k-space-3);
+  overflow-wrap: anywhere;
+}
+.task-room-brief-preview p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.task-room-brief-preview details {
+  border-top: var(--k-border-thin) solid var(--k-line);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.task-room-brief-preview summary {
+  padding-block: var(--k-space-3);
+  min-height: 44px;
+  cursor: pointer;
+}
+.task-room-brief-preview dl {
+  margin: 0;
+}
+.task-room-brief-preview dd {
+  margin: var(--k-space-1) 0 var(--k-space-3);
+  font-family: var(--k-font-mono);
+}

@@ -15,6 +15,7 @@ export interface TaskRoomDraftRecovery {
   recipient?: { id: string; name: string };
   leadingPerson?: string;
   includeBrief: boolean;
+  reviewedBriefDigest?: string;
   unconfirmed?: TaskRoomWorkInput;
   unconfirmedMessage?: {
     proposalId: string;
@@ -81,6 +82,9 @@ function entry(value: unknown): value is TaskRoomDraftRecovery {
     !!value.owner &&
     text(value.draft, 20_000) &&
     typeof value.includeBrief === 'boolean' &&
+    (value.reviewedBriefDigest === undefined ||
+      (typeof value.reviewedBriefDigest === 'string' &&
+        /^[0-9a-f]{64}$/.test(value.reviewedBriefDigest))) &&
     (value.leadingPerson === undefined || text(value.leadingPerson, 512)) &&
     (value.recipient === undefined ||
       (isRecord(value.recipient) &&

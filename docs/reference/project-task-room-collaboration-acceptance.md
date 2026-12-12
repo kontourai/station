@@ -48,6 +48,13 @@ names and the header stack at 390 and 1440 pixels in both themes. It checks
 presentation only; those fixture actors are not a real two-account browser
 journey or a deployed/native acceptance receipt.
 
+The brief review case uses two tabs of the same operator account. One tab edits
+and saves the brief. In the other, **Preview brief** reads the saved content.
+After another edit, Send must show the updated text before any delegation.
+The case supplies a selectable agent through a discovery fixture and blocks
+delegation. It checks the decision in both themes at 390 and 1440 pixels.
+It does not exercise provider delivery or an invited member's compute access.
+
 The workspace opens on **Overview**. **Conversation**, **Work chats**, **Plan**
 and **Details** remain directly accessible. The selected view is retained in
 the URL through authority re-verification; protected pane state is recreated
