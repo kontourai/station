@@ -1,0 +1,11 @@
+{
+  "revision": "f81ba71fa3ac56094bd85434a0f98c94c59d5df9",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the Agent-scoped and regular picker, the shared composer handler and foreground dispatcher, and the Claude adapter's next-turn option reporting. The change documents an offered mode applying to the reply with the current model; catalog and disabled-option behavior continue to come from the existing picker.","inputs":["docs/design/chat-composer.md"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the Claude adapter test changes against both citing pages. The test now checks Fast mode off and effort reset on the same model with a controlled SDK query, then checks a full reset. The tool-policy and agent smoke claims cite separate tool paths and real captures; the updated test establishes no additional tool-policy or live-provider coverage.","inputs":["src-server/providers/__tests__/claude-adapter.test.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the Claude adapter test changes against both citing pages. The test now checks Fast mode off and effort reset on the same model with a controlled SDK query, then checks a full reset. The tool-policy and agent smoke claims cite separate tool paths and real captures; the updated test establishes no additional tool-policy or live-provider coverage.","inputs":["src-server/providers/__tests__/claude-adapter.test.ts"]}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "revision": "f81ba71fa3ac56094bd85434a0f98c94c59d5df9",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced the picker through the composer send hook and the foreground request into execution target validation, sendTurn, and Claude turn.started effectiveModelOptions. Explicit picker settings now travel without a model override. An engine-selected request still omits reported fallback settings, and the shared sender retains its Station binding, Skill and form payloads, attachment handling and approval command. The composer design documents the corrected next-reply behavior.","inputs":["src-ui/src/lib/foregroundMessageDispatch.ts"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Traced the picker through the composer send hook and the foreground request into execution target validation, sendTurn, and Claude turn.started effectiveModelOptions. Explicit picker settings now travel without a model override. An engine-selected request still omits reported fallback settings, and the shared sender retains its Station binding, Skill and form payloads, attachment handling and approval command. The composer design documents the corrected next-reply behavior.","inputs":["src-ui/src/lib/foregroundMessageDispatch.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced the picker through the composer send hook and the foreground request into execution target validation, sendTurn, and Claude turn.started effectiveModelOptions. Explicit picker settings now travel without a model override. An engine-selected request still omits reported fallback settings, and the shared sender retains its Station binding, Skill and form payloads, attachment handling and approval command. The composer design documents the corrected next-reply behavior.","inputs":["src-ui/src/lib/foregroundMessageDispatch.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Traced the picker through the composer send hook and the foreground request into execution target validation, sendTurn, and Claude turn.started effectiveModelOptions. Explicit picker settings now travel without a model override. An engine-selected request still omits reported fallback settings, and the shared sender retains its Station binding, Skill and form payloads, attachment handling and approval command. The composer design documents the corrected next-reply behavior.","inputs":["src-ui/src/lib/foregroundMessageDispatch.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced the picker through the composer send hook and the foreground request into execution target validation, sendTurn, and Claude turn.started effectiveModelOptions. Explicit picker settings now travel without a model override. An engine-selected request still omits reported fallback settings, and the shared sender retains its Station binding, Skill and form payloads, attachment handling and approval command. The composer design documents the corrected next-reply behavior.","inputs":["src-ui/src/lib/foregroundMessageDispatch.ts"]}
+  ]
+}
