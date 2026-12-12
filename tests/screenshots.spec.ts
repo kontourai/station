@@ -1510,12 +1510,7 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
         path: testInfo.outputPath(`resync-pending-${width}.png`),
       });
       releaseOpen();
-      await expect(
-        page.getByText(
-          "Station couldn't confirm Mismatch demo chat can continue.",
-          { exact: true },
-        ),
-      ).toBeHidden();
+      await expect(recovery).toBeHidden();
       await expect(pending).toBeHidden();
       expect(openReads).toBe(1);
       const historyNotice = page.getByRole('alert').filter({
@@ -10163,6 +10158,7 @@ const SCREENS: Screen[] = [
         hasText: 'Toast with an action',
       });
       await expect(toast).toBeVisible({ timeout: 10_000 });
+      await expect(toast).not.toHaveAttribute('role', 'button');
       await expect(toast.getByRole('button', { name: 'View' })).toBeVisible();
     },
   },

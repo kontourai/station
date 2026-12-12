@@ -191,14 +191,20 @@ function ToastCard({
         run: () => runToastAction(index),
       });
     });
-    if (notification.onNavigate)
+    if (
+      notification.onNavigate &&
+      !ownActions.some((action) => action.onClick === notification.onNavigate)
+    )
       items.push({
         key: 'open-chat',
         label: 'Open chat',
         inMenu: ownActions.length > 0,
         run: navigate,
       });
-    else if (notification.metadata?.navigateTo != null)
+    else if (
+      !notification.onNavigate &&
+      notification.metadata?.navigateTo != null
+    )
       items.push({ key: 'view', label: 'View', inMenu: false, run: navigate });
     if (canTroubleshoot)
       items.push({

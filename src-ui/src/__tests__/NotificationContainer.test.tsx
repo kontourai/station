@@ -1077,6 +1077,24 @@ describe('NotificationContainer', () => {
     expect(dismissToast).toHaveBeenCalledWith('nav-2');
   });
 
+  test('a turn with its own Open action has no duplicate chat command', () => {
+    const onNavigate = vi.fn();
+    notifications = [
+      {
+        id: 'turn-open',
+        message: 'Build finished',
+        type: 'turn-activity',
+        timestamp: Date.now(),
+        dismissed: false,
+        onNavigate,
+        actions: [{ label: 'Open', onClick: onNavigate }],
+      },
+    ];
+    render(<NotificationContainer />);
+    expect(screen.getByRole('button', { name: 'Open' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+  });
+
   test('a toast with another action keeps chat navigation in the menu', () => {
     const onNavigate = vi.fn();
     const undo = vi.fn();

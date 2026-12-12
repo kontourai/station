@@ -45,6 +45,10 @@ import {
   type ColorThemeSwatch,
 } from '../lib/color-themes';
 import { resolveDensity, resolveMotion } from '../lib/display-preferences';
+import {
+  afterInitialStartup,
+  initialStartupIsActive,
+} from '../lib/startup-presentation';
 import { AccentColorPicker } from '../views/settings/AccentColorPicker';
 import { formatSettingsMessage } from '../views/settings/settings-catalog';
 import { CustomAppearanceSection } from './CustomAppearanceSection';
@@ -333,8 +337,12 @@ export function AppearancePage() {
       group?.querySelector<HTMLElement>(
         'input:checked, button[aria-pressed="true"]',
       ) ?? group?.querySelector<HTMLElement>('input, button');
-    control?.focus();
-    group?.scrollIntoView?.({ block: 'start' });
+    const reveal = () => {
+      control?.focus({ preventScroll: true });
+      group?.scrollIntoView?.({ block: 'start' });
+    };
+    if (initialStartupIsActive()) return afterInitialStartup(reveal);
+    reveal();
   }, []);
   const settings = useDeviceSettings();
   const { setDeviceSetting, setDeviceSettings } = useDeviceSettingsActions();

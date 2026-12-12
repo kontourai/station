@@ -172,11 +172,10 @@ function NotificationDeliveryPreferences() {
                 htmlFor={`${id}-start`}
                 className="settings__notification-field"
               >
-                <span>From</span>
+                <span>Quiet hours start</span>
                 <Input
                   id={`${id}-start`}
                   type="time"
-                  aria-label="Quiet hours start"
                   value={quiet.start}
                   disabled={disabled}
                   onChange={(event) => {
@@ -190,11 +189,10 @@ function NotificationDeliveryPreferences() {
                 htmlFor={`${id}-end`}
                 className="settings__notification-field"
               >
-                <span>Until</span>
+                <span>Quiet hours end</span>
                 <Input
                   id={`${id}-end`}
                   type="time"
-                  aria-label="Quiet hours end"
                   value={quiet.end}
                   disabled={disabled}
                   onChange={(event) => {

@@ -68,5 +68,5 @@
 }
 
 .project-tasks-section__view-toggle > button {
-  min-width: 44px;
+  min-width: var(--touch-target-min, 0px);
 }

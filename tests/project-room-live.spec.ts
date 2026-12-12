@@ -237,6 +237,11 @@ test.describe
         const denied = await asGuest(library);
         expect(denied.status, denied.text).toBe(404);
         expect(denied.text).not.toContain('notes.txt');
+        const content = await asGuest(
+          `${library}/uploads/content?path=notes.txt`,
+        );
+        expect(content.status, content.text).toBe(404);
+        expect(content.text).not.toContain('Notes for the next meeting');
       } finally {
         const restored = await operatorJson(preview, {
           method: 'PUT',

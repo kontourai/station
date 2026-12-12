@@ -154,6 +154,24 @@ describe('NotificationDeliverySettings', () => {
     expect(patched()).toHaveProperty('quietHours.start', '22:00');
   });
 
+  test('changing the quiet hours end keeps the start and zone', () => {
+    const quietHours = {
+      start: '22:00',
+      end: '07:00',
+      timeZone: 'Europe/Berlin',
+      allowAttention: true,
+    };
+    state.preferences.data = {
+      ...defaultNotificationPreferences(),
+      quietHours,
+    };
+    render(<NotificationDeliverySettings />);
+    fireEvent.change(screen.getByLabelText('Quiet hours end'), {
+      target: { value: '08:30' },
+    });
+    expect(patched()).toEqual({ quietHours: { ...quietHours, end: '08:30' } });
+  });
+
   test('a quiet window that would be empty is not saved', () => {
     state.preferences.data = {
       ...defaultNotificationPreferences(),

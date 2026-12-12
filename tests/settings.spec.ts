@@ -833,7 +833,10 @@ test.describe('Settings', () => {
       })
       .click();
     await expect(page).toHaveURL(/\/appearance\?section=accent$/);
-    await expect(page.locator('#appearance-accent :focus')).toBeVisible();
+    const focusedAccent = page.locator('#appearance-accent :focus');
+    await expect(focusedAccent).toBeVisible();
+    await page.reload();
+    await expect(focusedAccent).toBeVisible();
     const swatch = page.getByRole('button', {
       name: 'Accent color #6366f1',
       exact: true,
