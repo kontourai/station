@@ -1,9 +1,9 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { basename, resolve } from 'node:path';
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import {
-  openChatWithAgent,
+  ensureChatDockOpen,
   waitForSeededAgent,
 } from './helpers/agents-journey';
 import {
@@ -177,7 +177,26 @@ test.describe('Multi-turn context retention', () => {
     seededAgentSlug = agentSlug;
     await waitForSeededAgent(authenticatedRequest, agentSlug);
 
-    return { agentSlug, agentName, chatRequests };
+    return { agentSlug, chatRequests };
+  }
+
+  async function homeDraft(page: Page, agentSlug: string) {
+    await page.goto('/');
+    const draft = page
+      .getByRole('region', { name: 'Home', exact: true })
+      .getByRole('form', { name: 'Start work' });
+    await (
+      await runSetupControl(draft, (panel) =>
+        panel.getByRole('button', { name: /^Agent:/ }),
+      )
+    ).click();
+    await page
+      .getByRole('dialog', { name: 'Choose agent' })
+      .locator('[data-agent-slug="' + agentSlug + '"]')
+      .click();
+    await closeRunSetup(page);
+
+    return draft;
   }
 
   test('a new chat applies its memory choice before the first model request', async ({
@@ -213,18 +232,7 @@ test.describe('Multi-turn context retention', () => {
         ['read-only', 'Don’t remember this chat'],
         ['temporary', 'Temporary'],
       ] as const) {
-        await page.goto('/');
-        const draft = page.getByRole('form', { name: 'Start work' });
-        await (
-          await runSetupControl(draft, (panel) =>
-            panel.getByRole('button', { name: /^Agent:/ }),
-          )
-        ).click();
-        await page
-          .getByRole('dialog', { name: 'Choose agent' })
-          .locator('[data-agent-slug="' + agentSlug + '"]')
-          .click();
-        await closeRunSetup(page);
+        const draft = await homeDraft(page, agentSlug);
         const question = 'Which stationery should I use? ' + mode;
         await draft
           .getByRole('textbox', {
@@ -295,26 +303,28 @@ test.describe('Multi-turn context retention', () => {
     if (!baseURL) throw new Error('Playwright baseURL is required');
     const browserHealth = await monitorBrowserHealth(page);
 
-    const { agentSlug, agentName, chatRequests } =
-      await seedChat(authenticatedRequest);
-    await page.goto(new URL(`/agents/${agentSlug}`, baseURL).href);
-    await openChatWithAgent(page, agentName);
+    const { agentSlug, chatRequests } = await seedChat(authenticatedRequest);
+    const draft = await homeDraft(page, agentSlug);
 
-    const composer = page.getByPlaceholder(/^Type a message/);
+    const composer = page
+      .locator('#chat-dock, #chat-workspace-pane')
+      .getByPlaceholder(/^Type a message/);
     const transcript = page.getByRole('log', {
       name: 'Conversation transcript',
     });
 
     // Turn 1.
-    await expect(composer).toBeVisible({ timeout: 20_000 });
-    await composer.fill(TURN_1_TEXT);
+    await draft
+      .getByRole('textbox', { name: 'What would you like done?', exact: true })
+      .fill(TURN_1_TEXT);
     const firstDispatch = page.waitForResponse(
       (response) =>
         new URL(response.url()).pathname === '/api/orchestration/chat' &&
         response.request().method() === 'POST' &&
         response.status() === 200,
     );
-    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await draft.getByRole('button', { name: 'Start', exact: true }).click();
+    await ensureChatDockOpen(page);
     const firstHandle = (await (await firstDispatch).json()).data;
     expect(typeof firstHandle?.sessionId).toBe('string');
     expect(typeof firstHandle?.providerTurnId).toBe('string');
