@@ -855,7 +855,7 @@ If the [presence preview](#let-a-guest-show-who-is-here) is available, open
 Sharing your label and showing when you type are separate choices each visit.
 
 To bring another Contributor to an [answer discussion](agent-configuration.md#comment-on-a-shared-answer),
-open **Ask agent → Comments** on a published answer and choose **Copy link**
+open **Ask agent → Comments** on a published answer and choose the link icon
 beside **Reply** or **Reopen**. Send the link yourself. It uses the address
 of the Station you opened, so both browsers must be able to reach it.
 The recipient signs in and needs access to that Task, shared answers and

@@ -1,6 +1,6 @@
 import { Input } from '@kontourai/ui/react';
 import { useId, useRef, useState } from 'react';
-import { Button } from '../../components/Button';
+import { IconButton } from '../../components/IconButton';
 import { CheckGlyph, LinkGlyph } from '../../components/icons/Glyph';
 import { isLoopbackOrigin } from '../../lib/accountSharingOrigin';
 import { copyToClipboard } from '../../lib/clipboard';
@@ -36,17 +36,15 @@ export function GuestReviewLink({
   }
   return (
     <>
-      <Button
-        variant="ghost"
-        size="sm"
+      <IconButton
+        className="guest-review__copy"
         ref={button}
         aria-label={`Copy link to thread ${number}`}
         aria-busy={pending}
         onClick={() => void copyLink()}
       >
         {copy === 'copied' ? <CheckGlyph /> : <LinkGlyph />}
-        Copy link
-      </Button>
+      </IconButton>
       {copy &&
         (typeof copy === 'object' ? (
           <label htmlFor={field} className="guest-review__link">

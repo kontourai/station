@@ -165,6 +165,10 @@ fieldset.guest-agent__history,
 .guest-review article .guest-agent__actions .button {
   min-inline-size: 44px;
 }
+.guest-review .guest-review__copy {
+  --icon-button-size: 44px;
+  font-size: var(--k-text-lg);
+}
 .guest-review__link {
   order: 1;
   flex-basis: 100%;
