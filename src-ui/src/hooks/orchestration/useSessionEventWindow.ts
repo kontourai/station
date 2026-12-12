@@ -465,7 +465,6 @@ export function useSessionEventWindow(
   const generation = useRef(0);
   const readerKeyRef = useRef<string | undefined>(undefined);
   const cursorRef = useRef<string | undefined>(undefined);
-  const watermarkRef = useRef(0);
   const olderLoadedRef = useRef(false);
   // Where the reader is, as the transcript reports it: away from the end
   // (scrolled up, or holding a row with the end out of view) and the turn of
@@ -500,7 +499,6 @@ export function useSessionEventWindow(
   const [partialTurnStartEventIds, setPartialTurnStartEventIds] =
     useState<ReadonlySet<string>>(NO_PARTIAL_TURNS);
   eventsRef.current = events;
-  watermarkRef.current = watermark;
   reconcileRevisionRef.current = reconcileRevision;
 
   // One page can close several gaps. Keep an anchor marked partial
@@ -548,10 +546,8 @@ export function useSessionEventWindow(
   const reload = useCallback(async () => {
     if (!threadId) return;
     const revisionAtStart = reconcileRevisionRef.current;
-    if (recoveryTimerRef.current !== undefined) {
-      clearTimeout(recoveryTimerRef.current);
-      recoveryTimerRef.current = undefined;
-    }
+    clearTimeout(recoveryTimerRef.current);
+    recoveryTimerRef.current = undefined;
     const requestGeneration = generation.current;
     const stamp = {
       key: cacheKeyRef.current,
@@ -731,7 +727,6 @@ export function useSessionEventWindow(
       if (!keep) setCursor(page.nextCursor);
       else if (cut !== undefined) setCursor(undefined);
       setWatermark(page.watermark);
-      watermarkRef.current = page.watermark;
       setError(undefined);
       legacyFallbackOwedRef.current = false;
     } catch (cause) {
@@ -770,7 +765,6 @@ export function useSessionEventWindow(
           setContextBoundaries([]);
           setCursor(undefined);
           setWatermark(0);
-          watermarkRef.current = 0;
           partialRef.current = new Set();
           setPartialTurnStartEventIds(NO_PARTIAL_TURNS);
         }
@@ -986,78 +980,54 @@ export function useSessionEventWindow(
     // reports its own.
     readerPlaceRef.current = { away: false };
     pendingFloorRef.current = undefined;
-    partialRef.current = new Set();
     closedRef.current = new Set();
     heldGapsRef.current = [];
-    setPartialTurnStartEventIds(NO_PARTIAL_TURNS);
-    if (recoveryTimerRef.current !== undefined) {
-      clearTimeout(recoveryTimerRef.current);
-      recoveryTimerRef.current = undefined;
-    }
-    setEvents([]);
-    setChildObservation(undefined);
-    setSessionLineage(undefined);
-    setHandoffs([]);
-    setContextBoundaries([]);
-    setCursor(undefined);
-    setWatermark(0);
-    setMemoryContinuation(undefined);
+    clearTimeout(recoveryTimerRef.current);
+    recoveryTimerRef.current = undefined;
+    legacyFallbackOwedRef.current = false;
     setError(undefined);
     setUpgradeRequired(false);
-    // A new thread has not been read yet, whatever the previous one reported.
-    setSettled(false);
-    setSettledRevision(undefined);
-    revalidatingRef.current = false;
-    setRevalidating(false);
-    windowStampRef.current = undefined;
-    legacyFallbackOwedRef.current = false;
-    // A window this client read recently paints at once, as a settled
-    // reading; the read below revalidates and replaces it in place.
+    // Never adopt a cached child. Only a fresh read can name the current
+    // execution Session, which may already have changed through /open.
+    setChildObservation(undefined);
+
+    // Initialize the reader once, with the recent window if available.
+    // A cached paint stays settled while the server revalidates it.
     const key = cacheKeyRef.current;
-    const cached = readTranscriptWindow(key);
-    if (threadId && cached) {
-      const positionKey = readerPositionKeyRef.current;
-      const position =
-        positionKey && !hasChatMessageHash(window.location.hash)
-          ? readTranscriptReaderPosition(positionKey)
-          : undefined;
-      if (position) {
+    const cached = threadId ? readTranscriptWindow(key) : undefined;
+    const positionKey = readerPositionKeyRef.current;
+    if (cached && positionKey && !hasChatMessageHash(window.location.hash)) {
+      const position = readTranscriptReaderPosition(positionKey);
+      if (position)
         readerPlaceRef.current = { away: true, turnId: position.turnId };
-      }
-      windowStampRef.current = {
-        key,
-        generation: transcriptWindowCacheGeneration(),
-      };
-      const cachedEvents = [...cached.events];
-      eventsRef.current = cachedEvents;
-      setEvents(cachedEvents);
-      // Never the cached child: which Session is current is the server's
-      // answer now, not the one this window last saw (`/open` may already
-      // have bound a newer child, which an adopted stale id would undo).
-      setSessionLineage(cached.sessionLineage);
-      setHandoffs([...cached.handoffs]);
-      setContextBoundaries([...cached.contextBoundaries]);
-      setCursor(cached.cursor);
-      setWatermark(cached.watermark);
-      watermarkRef.current = cached.watermark;
-      setMemoryContinuation(cached.memoryContinuation);
-      partialRef.current = new Set(cached.partialTurnStartEventIds);
-      setPartialTurnStartEventIds(new Set(cached.partialTurnStartEventIds));
-      setSettled(true);
-      setSettledRevision(reconcileRevisionRef.current);
-      revalidatingRef.current = true;
-      setRevalidating(true);
     }
+    windowStampRef.current = cached
+      ? { key, generation: transcriptWindowCacheGeneration() }
+      : undefined;
+    eventsRef.current = cached ? [...cached.events] : [];
+    setEvents(eventsRef.current);
+    setSessionLineage(cached?.sessionLineage);
+    setHandoffs(cached ? [...cached.handoffs] : []);
+    setContextBoundaries(cached ? [...cached.contextBoundaries] : []);
+    setCursor(cached?.cursor);
+    setWatermark(cached?.watermark ?? 0);
+    setMemoryContinuation(cached?.memoryContinuation);
+    partialRef.current = new Set(cached?.partialTurnStartEventIds);
+    setPartialTurnStartEventIds(
+      cached ? new Set(partialRef.current) : NO_PARTIAL_TURNS,
+    );
+    setSettled(!!cached);
+    setSettledRevision(cached ? reconcileRevisionRef.current : undefined);
+    revalidatingRef.current = !!cached;
+    setRevalidating(!!cached);
     if (threadId) void reload();
     return () => {
       generation.current += 1;
       requestControllerRef.current?.abort();
       // A jump still unwinding must not start a read for a reader that is gone.
       reloadState.current = 'idle';
-      if (recoveryTimerRef.current !== undefined) {
-        clearTimeout(recoveryTimerRef.current);
-        recoveryTimerRef.current = undefined;
-      }
+      clearTimeout(recoveryTimerRef.current);
+      recoveryTimerRef.current = undefined;
       readerKeyRef.current = undefined;
     };
   }, [readerKey, reload, threadId]);
