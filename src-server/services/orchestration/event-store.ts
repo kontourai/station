@@ -434,8 +434,9 @@ import {
   type ProjectTaskRoomWriteAdmissionPort,
 } from './project-task-room-history.js';
 import {
-  bindProjectTaskRoomExecution,
+  bindRoomWithContentionRetry,
   initializeProjectTaskRoomSourceSeals,
+  isSharedTaskRoomSession,
 } from './project-task-room-source-seal.js';
 import {
   createProjectTaskRoomWorkingState,
@@ -469,6 +470,11 @@ import {
 } from './session-work-item-admission.js';
 import type { SessionWorkItemCandidate } from './session-work-item-candidate.js';
 import { SharedComputeGenerations } from './shared-compute-generations.js';
+import {
+  parseSharedTaskRoomTurn,
+  readSharedTaskRoomTurn,
+  type SharedTaskRoomTurn,
+} from './shared-task-room-turn.js';
 import {
   createSkillExperienceSnapshots,
   type SkillExperienceSnapshots,
@@ -4360,7 +4366,7 @@ export class EventStore {
       .prepare(`SELECT id, thread_id, turn_id,
       json_extract(payload, '$.metadata.${TASK_LEARNING_CONTRIBUTIONS_METADATA_KEY}') AS contributions
       FROM orchestration_events WHERE method='turn.started' AND turn_id IS NOT NULL AND json_valid(payload)
-      AND thread_id IN (SELECT session_id FROM project_task_room_execution_bindings WHERE project_id IN (${placeholders}))
+      AND thread_id IN (SELECT session_id FROM project_task_room_execution_bindings WHERE shared_scope_digest IS NULL AND project_id IN (${placeholders}))
       ORDER BY global_sequence DESC LIMIT 100`)
       .all(...projectIds) as Array<{
       id: string;
@@ -4391,7 +4397,9 @@ export class EventStore {
   ): { projectId: string; taskId: string } | undefined {
     const row = this.db
       .prepare(
-        'SELECT project_id AS projectId,task_id AS taskId FROM project_task_room_execution_bindings WHERE session_id=?',
+        `SELECT project_id AS projectId,task_id AS taskId FROM project_task_room_execution_bindings b
+        WHERE session_id=? AND shared_scope_digest IS NULL
+        AND NOT EXISTS(SELECT 1 FROM project_task_room_shared_turns t WHERE t.session_id=b.session_id)`,
       )
       .get(sessionId) as { projectId: string; taskId: string } | undefined;
     return row ? { ...row } : undefined;
@@ -4420,38 +4428,38 @@ export class EventStore {
     taskId: string;
     sessionId: string;
   }): Promise<{ kind: 'bound' | 'conflict' | 'unavailable' }> {
-    const deadline = performance.now() + SQLITE_BUSY_TIMEOUT_MS;
-    let backoff = 2;
-    for (;;) {
-      let result: ReturnType<typeof bindProjectTaskRoomExecution>;
-      let priorTimeout = SQLITE_BUSY_TIMEOUT_MS;
-      try {
-        const prior = this.db.prepare('PRAGMA busy_timeout').get() as {
-          timeout?: number;
-        };
-        if (Number.isSafeInteger(prior.timeout) && prior.timeout! >= 0)
-          priorTimeout = prior.timeout!;
-        // Room workers hold their write transaction while the main thread
-        // revalidates authorization. A synchronous SQLite wait here prevents
-        // that authorization from running. Retry only lock contention, with
-        // the same total budget, and yield so the worker can finish.
-        this.db.exec('PRAGMA busy_timeout = 0');
-        result = bindProjectTaskRoomExecution(this.db, input);
-      } catch {
-        return { kind: 'unavailable' };
-      } finally {
-        try {
-          this.db.exec(`PRAGMA busy_timeout = ${priorTimeout}`);
-        } catch {}
-      }
-      if (result.kind !== 'busy') return { kind: result.kind };
-      const remaining = deadline - performance.now();
-      if (remaining <= 0) return { kind: 'unavailable' };
-      await new Promise<void>((resolve) =>
-        setTimeout(resolve, Math.min(backoff, remaining)),
-      );
-      backoff = Math.min(backoff * 2, 64);
-    }
+    return bindRoomWithContentionRetry(this.db, SQLITE_BUSY_TIMEOUT_MS, input);
+  }
+
+  async bindSharedTaskRoomTurn(
+    input: SharedTaskRoomTurn,
+    current: () => boolean,
+  ): Promise<{ kind: 'bound' | 'conflict' | 'unavailable' }> {
+    const turn = parseSharedTaskRoomTurn(input);
+    if (!turn || typeof current !== 'function') return { kind: 'unavailable' };
+    return bindRoomWithContentionRetry(
+      this.db,
+      SQLITE_BUSY_TIMEOUT_MS,
+      {
+        projectId: turn.roomProjectId,
+        taskId: turn.thread.taskId,
+        sessionId: turn.sessionId,
+      },
+      {
+        turn,
+        current: () =>
+          turn.agent.epoch === this.eventStreamEpoch() && current() === true,
+      },
+    );
+  }
+
+  readSharedTaskRoomTurn(sessionId: string, turnId: string) {
+    return readSharedTaskRoomTurn(
+      this.db,
+      sessionId,
+      turnId,
+      this.eventStreamEpoch(),
+    );
   }
 
   /** Private working-state worker over this exact orchestration SQLite file. */
@@ -19220,7 +19228,11 @@ export class EventStore {
         .get(conversationId, threadId)
     )
       return true;
-    if (this.readProjectTaskRoomExecutionBinding(threadId)) return true;
+    if (
+      this.readProjectTaskRoomExecutionBinding(threadId) ||
+      isSharedTaskRoomSession(this.db, threadId)
+    )
+      return true;
     if (this.listOpenRequestIdsByThreads([threadId]).get(threadId)?.length)
       return true;
     if (
