@@ -131,6 +131,20 @@ function sameTokens(
   return a.length === b.length && a.every((token) => b.includes(token));
 }
 
+/** Read and operate means participation only for an account-bound browser. */
+function isParticipation(device: PairedDevice, scope: string): boolean {
+  return (
+    describeDeviceAccountBinding(device) !== null &&
+    sameTokens(parsePairingScope(scope) ?? [], PAIRING_SCOPE_PRESETS.delegation)
+  );
+}
+
+function accessLabel(device: PairedDevice, scope: string): string {
+  return isParticipation(device, scope)
+    ? DEVICE_ACCESS_LEVELS['collaborator-management'].label
+    : describeDeviceScope(scope);
+}
+
 function AccessEditor({
   device,
   capNote,
@@ -150,20 +164,26 @@ function AccessEditor({
   const accountBound = describeDeviceAccountBinding(device) !== null;
   const [openedScope] = useState(device.scope);
   const [choice, setChoice] = useState<ScopeBaseChoice | null>(() =>
-    closestBasePreset(device.scope),
+    isParticipation(device, openedScope)
+      ? COLLABORATOR_MANAGEMENT_CHOICE
+      : closestBasePreset(openedScope),
   );
   const held = parsePairingScope(openedScope) ?? [];
   const tokens = scopeAfterEdit(held, choice);
   const unchanged = sameTokens(tokens, held);
-  const replacesOthers =
-    choice === COLLABORATOR_MANAGEMENT_CHOICE && unseenTokens(held).length > 0;
+  const hasExtras = unseenTokens(held).length > 0;
+  const replacesOthers = choice === COLLABORATOR_MANAGEMENT_CHOICE && hasExtras;
+  // Delegation only differs from participation when it preserves extra grants.
+  const options =
+    accountBound && !hasExtras
+      ? ACCESS_OPTIONS.filter((option) => option.choice !== 'delegation')
+      : ACCESS_OPTIONS;
   return (
     <div className="station-access-editor">
       {capNote ? <p className="station-devices__note">{capNote}</p> : null}
       {replacesOthers ? (
-        <p className="station-devices__note">
-          Participating in shared Projects is exactly read and operate. It
-          removes the other permissions this browser holds.
+        <p role="status" className="station-devices__note">
+          Saving removes the other permissions this browser holds.
         </p>
       ) : null}
       <fieldset
@@ -171,7 +191,7 @@ function AccessEditor({
         disabled={busy}
         aria-label={`Access for ${device.name}`}
       >
-        {ACCESS_OPTIONS.map((option) => {
+        {options.map((option) => {
           const needsAccount =
             option.choice === COLLABORATOR_MANAGEMENT_CHOICE && !accountBound;
           return (
@@ -309,7 +329,7 @@ function DeviceEntry({
         person
           ? `${person.displayName}’s ${STATION_GROUP_LABELS[person.group].label} role`
           : 'A person’s role'
-      } caps this device to ${describeDeviceScope(effective)}. It was granted ${describeDeviceScope(device.scope)}.`
+      } caps this device to ${accessLabel(device, effective)}. It was granted ${accessLabel(device, device.scope)}.`
     : null;
   const nameProblem = renaming ? problem : null;
   const editorProblem = !renaming && editing ? problem : null;
@@ -330,7 +350,7 @@ function DeviceEntry({
       onRename={onRename}
     />
   );
-  const accessText = describeDeviceScope(effective ?? device.scope);
+  const accessText = accessLabel(device, effective ?? device.scope);
   const changeAccess = (
     <Button
       size="sm"

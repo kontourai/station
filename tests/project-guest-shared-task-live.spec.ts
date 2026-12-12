@@ -294,8 +294,8 @@ test.describe
           mkdirSync(evidenceDir, { recursive: true });
           cpSync(testInfo.outputPath(name), join(evidenceDir, name));
         };
-        const capture = async (name: string) => {
-          await guest.screenshot({
+        const capture = async (name: string, page = guest) => {
+          await page.screenshot({
             path: testInfo.outputPath(name),
             fullPage: true,
           });
@@ -343,19 +343,25 @@ test.describe
         const checkAccess = guest.getByRole('button', {
           name: 'Check reply access',
         });
-        const reloadTheme = async (theme: 'light' | 'dark') => {
+        const applyTheme = async (
+          page: typeof guest,
+          theme: 'light' | 'dark',
+        ) => {
           // Seed the local device preference used at boot, then check its rendered value.
-          await guest.evaluate((value) => {
+          await page.evaluate((value) => {
             localStorage.setItem(
               'station-device-settings-v1',
               JSON.stringify({ version: 2, values: { theme: value } }),
             );
           }, theme);
-          await guest.reload();
-          await expect(guest.locator('html')).toHaveAttribute(
+          await page.reload();
+          await expect(page.locator('html')).toHaveAttribute(
             'data-theme',
             theme,
           );
+        };
+        const reloadTheme = async (theme: 'light' | 'dark') => {
+          await applyTheme(guest, theme);
           await expect(
             guest.getByRole('button', { name: 'All shared Projects' }),
           ).toBeVisible({ timeout: 15_000 });
@@ -392,18 +398,40 @@ test.describe
         await expect(guest.getByText('Still read-only')).toBeVisible();
         await expect(replyBox).toHaveCount(0);
         await devices.goto(`${live.ui}/station/devices`);
-        await devices
-          .getByRole('button', {
-            name: `Change access for ${accountBoundDevices[0].name}`,
-            exact: true,
-          })
-          .click();
-        await devices
-          .getByRole('radio', { name: /Participate in shared Projects/ })
-          .check();
+        const changeAccess = devices.getByRole('button', {
+          name: `Change access for ${accountBoundDevices[0].name}`,
+          exact: true,
+        });
+        const participate = devices.getByRole('radio', {
+          name: /Participate in shared Projects.*every shared Project/,
+        });
+        await changeAccess.click();
+        await expect(
+          devices.getByRole('radio', { name: /^Read-only/ }),
+        ).toBeChecked();
+        await participate.check();
         const saveAccess = devices.getByRole('button', { name: 'Save access' });
         await saveAccess.click();
         await expect(saveAccess).toBeHidden();
+        // Reopen the saved grant from the server, including the mobile card.
+        for (const theme of ['light', 'dark'] as const) {
+          for (const width of [390, 1440]) {
+            await devices.setViewportSize({ width, height: 900 });
+            await applyTheme(devices, theme);
+            await expect(
+              devices.getByText('Participate in shared Projects', {
+                exact: true,
+              }),
+            ).toBeVisible();
+            await changeAccess.click();
+            await expect(participate).toBeChecked();
+            await expect(saveAccess).toBeDisabled();
+            await participate.focus();
+            await expect(participate).toBeFocused();
+            await expect(participate).toBeInViewport();
+            await capture(`operator-access-${width}-${theme}.png`, devices);
+          }
+        }
         await devices.close();
         await checkAccess.click();
         await replyBox.fill('Friday at 10 works for support.');

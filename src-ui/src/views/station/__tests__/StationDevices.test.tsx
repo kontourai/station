@@ -720,6 +720,63 @@ describe('Devices with access', () => {
       );
     });
 
+    it.each([false, true])(
+      'shows the saved participation grant in the list and editor (mobile %s)',
+      (mobile) => {
+        state.isMobile = mobile;
+        state.devices = [
+          device({
+            scope: [...PAIRING_SCOPE_PRESETS.delegation].reverse().join(' '),
+            principalBinding: { kind: 'account', displayName: 'Sam' },
+          }),
+        ];
+        renderDevices();
+        expect(screen.getByText('Participate in shared Projects')).toBeTruthy();
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: 'Change access for Windows · Chrome',
+          }),
+        );
+        expect(
+          screen.getByRole('radio', {
+            name: /Participate in shared Projects.*every shared Project/,
+          }),
+        ).toHaveProperty('checked', true);
+        expect(screen.queryByRole('radio', { name: /^Delegation/ })).toBeNull();
+        expect(
+          screen.getByRole('button', { name: 'Save access' }),
+        ).toHaveProperty('disabled', true);
+      },
+    );
+
+    it('preserves extra grants until the operator explicitly chooses participation', () => {
+      state.devices = [
+        device({
+          scope: [...PAIRING_SCOPE_PRESETS.delegation, 'home:control'].join(
+            ' ',
+          ),
+          principalBinding: { kind: 'account', displayName: 'Sam' },
+        }),
+      ];
+      renderDevices();
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Change access for Windows · Chrome',
+        }),
+      );
+      expect(screen.getByRole('radio', { name: /^Delegation/ })).toHaveProperty(
+        'checked',
+        true,
+      );
+      const save = screen.getByRole('button', { name: 'Save access' });
+      expect(save).toHaveProperty('disabled', true);
+      fireEvent.click(
+        screen.getByRole('radio', { name: /Participate in shared Projects/ }),
+      );
+      expect(screen.getByText(/removes the other permissions/i)).toBeTruthy();
+      expect(save).toHaveProperty('disabled', false);
+    });
+
     it('offers Participate only to a browser signed in to an account', () => {
       renderDevices();
       fireEvent.click(
