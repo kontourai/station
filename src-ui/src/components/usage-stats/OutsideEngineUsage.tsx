@@ -138,6 +138,7 @@ function AccountPlan({
         )
       : [];
   const refs = eligible.map(({ ref }) => ref);
+  const tokens = usageRowValue(row, 'tokens');
   // A connection can contain usage from several profiles over the period.
   // Only ask a provider for the current plan of the account that covers the
   // entire engine row. Account labels alone don't establish attribution.
@@ -149,6 +150,7 @@ function AccountPlan({
       query,
       row.provider,
       row.receiptCount,
+      tokens ?? null,
       connectionId,
       refs,
     ],
@@ -174,7 +176,7 @@ function AccountPlan({
         ({ rows }) =>
           rows.length === 1 &&
           rows[0].receiptCount === row.receiptCount &&
-          usageRowValue(rows[0], 'tokens') === usageRowValue(row, 'tokens'),
+          usageRowValue(rows[0], 'tokens') === tokens,
       );
       return matched.length === 1 ? matched[0] : null;
     },
