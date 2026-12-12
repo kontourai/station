@@ -1,3 +1,4 @@
+import { SESSION_STATUS_WORDS } from '@kontourai/station-contracts/session-attention';
 import {
   canonicalGitHubWorkItemRef,
   type FlowFleetAssignment,
@@ -32,7 +33,7 @@ import {
   peerStationLabel,
   selectablePeerStations,
 } from '../../utils/peerEnvironmentOptions';
-
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { stationSectionPath } from '../station/station-sections';
 
 type Props = {
@@ -51,11 +52,11 @@ const states: Record<FlowFleetAssignment['state'], string> = {
 };
 const outcomes: Record<NonNullable<FlowFleetAssignment['outcome']>, string> = {
   completed: 'Finished',
-  canceled: 'Canceled',
+  canceled: WORK_STATUS_WORDS.canceled,
   refused: 'Declined',
-  error: 'Failed',
-  aborted: 'Stopped',
-  interrupted: 'Interrupted',
+  error: WORK_STATUS_WORDS.failed,
+  aborted: SESSION_STATUS_WORDS.stopped,
+  interrupted: SESSION_STATUS_WORDS.interrupted,
   exited: 'Session ended',
 };
 
@@ -129,7 +130,7 @@ function Assignments({
       item.workItemRef &&
       canonicalGitHubWorkItemRef(item.workItemRef);
     return ref && !active.some((row) => row.workItemRef === ref)
-      ? [{ ref, title: item.title }]
+      ? [{ ref, label: `${issueLabel(ref)} · ${item.title}` }]
       : [];
   });
   if (query.isError) {
@@ -153,12 +154,13 @@ function Assignments({
     (result) => result.isError,
   );
   const waiting = peers.isPending || ssh.isPending || identity.isPending;
+  const selectedIssue = ready.find((row) => row.ref === itemId);
   const canSend = Boolean(
     !waiting &&
       !failed &&
       chosen &&
       repo &&
-      ready.some((row) => row.ref === itemId) &&
+      selectedIssue &&
       targets.some((target) => target.id === agentId),
   );
   const last = query.data?.find((row) => row.state === 'closed');
@@ -230,18 +232,28 @@ function Assignments({
               <>
                 <div className="project-tasks-section__assignment-fields">
                   <Field label="Ready issue" htmlFor={`${id}-item`}>
-                    <Select
-                      id={`${id}-item`}
-                      value={itemId}
-                      onChange={(event) => setItemId(event.target.value)}
-                    >
-                      <option value="">Choose an issue</option>
-                      {ready.map((row) => (
-                        <option key={row.ref} value={row.ref}>
-                          {issueLabel(row.ref)} · {row.title}
-                        </option>
-                      ))}
-                    </Select>
+                    <div className="project-tasks-section__issue-picker">
+                      <Select
+                        id={`${id}-item`}
+                        value={selectedIssue?.ref ?? ''}
+                        onChange={(event) => setItemId(event.target.value)}
+                      >
+                        <option value="">Choose an issue</option>
+                        {ready.map((row) => (
+                          <option key={row.ref} value={row.ref}>
+                            {row.label}
+                          </option>
+                        ))}
+                      </Select>
+                      {selectedIssue && (
+                        <span
+                          aria-hidden="true"
+                          className="control control--select project-tasks-section__issue-value"
+                        >
+                          {selectedIssue.label}
+                        </span>
+                      )}
+                    </div>
                   </Field>
                   <Field label="Station" htmlFor={`${id}-station`}>
                     <Select

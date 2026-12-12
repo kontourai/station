@@ -215,6 +215,23 @@ test('sends only the chosen references through the SDK and offers only a status 
   });
 });
 test.each([
+  ['interrupted', 'Interrupted'],
+  ['aborted', 'Stopped'],
+  ['canceled', 'Canceled'],
+  ['error', 'Failed'],
+] as const)(
+  'a closed %s assignment shows the recorded outcome without resending',
+  async (outcome, label) => {
+    records = [{ ...assignment, state: 'closed', outcome }];
+    await expand();
+    expect(screen.getByRole('status').textContent).toBe(`${label} · reviewer`);
+    expect(
+      screen.queryByRole('button', { name: /Try sending|Check status/ }),
+    ).toBeNull();
+    expect(actions).toEqual([]);
+  },
+);
+test.each([
   ['Cancel', 'cancel'],
   ['Try sending', 'retry'],
 ])(
@@ -309,6 +326,43 @@ test.skipIf(!browserAvailable)(
           );
           const issue = page.getByLabel('Ready issue');
           await issue.selectOption(ref);
+          const issueValue = page.locator(
+            '.project-tasks-section__issue-value',
+          );
+          const fullLabel = `acme/repo#12 · ${item.title}`;
+          expect(await issue.locator('option:checked').textContent()).toBe(
+            fullLabel,
+          );
+          expect(await issueValue.textContent()).toBe(fullLabel);
+          expect(await issueValue.getAttribute('aria-hidden')).toBe('true');
+          const labelLayout = await issueValue.evaluate((node) => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            const rects = Array.from(range.getClientRects());
+            const select = node.parentElement!.querySelector('select')!;
+            const box = select.getBoundingClientRect();
+            return {
+              lines: rects.length,
+              contained: rects.every(
+                (line) =>
+                  line.left >= box.left &&
+                  line.right <= box.right &&
+                  line.top >= box.top &&
+                  line.bottom <= box.bottom,
+              ),
+              clickable: rects.every(
+                (line) =>
+                  document.elementFromPoint(line.left + 1, line.top + 1) ===
+                  select,
+              ),
+            };
+          });
+          expect(labelLayout).toMatchObject({
+            contained: true,
+            clickable: true,
+          });
+          if (width === 390) expect(labelLayout.lines).toBeGreaterThan(1);
+          else expect(labelLayout.lines).toBe(1);
           const station = page.getByLabel('Station', { exact: true });
           await station.selectOption({ label: 'Linux Studio' });
           await page.getByLabel('Worker').selectOption('reviewer');

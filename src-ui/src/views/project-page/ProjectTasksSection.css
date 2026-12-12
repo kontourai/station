@@ -101,3 +101,46 @@
 .project-tasks-section__assignment-fields > * {
   min-width: 0;
 }
+
+/* A closed native select clips long issue titles. Let the same label size the
+   field, leaving the menu, keyboard, screen reader and hit area to the Select. */
+.project-tasks-section__issue-value {
+  display: none;
+}
+
+@media (forced-colors: none) {
+  .project-tasks-section__issue-picker {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .project-tasks-section__issue-picker > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+
+  .project-tasks-section__issue-picker:has(.project-tasks-section__issue-value)
+    select {
+    height: 100%;
+    color: transparent;
+  }
+
+  .project-tasks-section__issue-picker option {
+    color: var(--k-text);
+  }
+
+  .project-tasks-section__issue-value {
+    display: block;
+    position: relative;
+    align-content: center;
+    pointer-events: none;
+    background: transparent;
+    border-color: transparent;
+  }
+
+  @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+    .project-tasks-section__issue-value {
+      font-size: max(var(--st-field-floor), var(--st-heading));
+    }
+  }
+}
