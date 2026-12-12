@@ -1,0 +1,151 @@
+{
+  "revision": "6d1b0ebdb0a097a3da2aee75c8fc98a181086b9e",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the settings journey: the feature preview remains opt-in and device/person/Station scoped, while Show again clears one entry. Browser verification covered the stale checkout and its entry only.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the settings journey: the feature preview remains opt-in and device/person/Station scoped, while Show again clears one entry. Browser verification covered the stale checkout and its entry only.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Reviewed the changed shell composition. Home recovery publishes after a deferred mount in the same layout; routing, settings registration, and notification delivery are outside the change.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Reviewed the changed shell composition. Home recovery publishes after a deferred mount in the same layout; routing, settings registration, and notification delivery are outside the change.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the changed shell composition. Home recovery publishes after a deferred mount in the same layout; routing, settings registration, and notification delivery are outside the change.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the changed shell composition. Home recovery publishes after a deferred mount in the same layout; routing, settings registration, and notification delivery are outside the change.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed the new test scenario for a non-blocking degraded connection and changed reason. Existing connection selection and approval cases remain in place. Local execution was slot-blocked.","inputs":["src-ui/src/__tests__/ConnectionBannerSource.test.tsx"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Reviewed update offer and error branches. The launch announcement can be hidden by version or checkout comparison. Release-feed validation, endpoint trust, and update execution retain their existing contract. Local test execution was slot-blocked.","inputs":["src-ui/src/__tests__/CoreUpdateLaunchCheck.test.tsx"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed update offer and error branches. The launch announcement can be hidden by version or checkout comparison. Release-feed validation, endpoint trust, and update execution retain their existing contract. Local test execution was slot-blocked.","inputs":["src-ui/src/__tests__/CoreUpdateLaunchCheck.test.tsx"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Reviewed update offer and error branches. The launch announcement can be hidden by version or checkout comparison. Release-feed validation, endpoint trust, and update execution retain their existing contract. Local test execution was slot-blocked.","inputs":["src-ui/src/__tests__/CoreUpdateLaunchCheck.test.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the retained allowance wording and test expectations. Cached windows and their timestamp remain in view after hiding. No change to provider reads or historical data admission.","inputs":["src-ui/src/__tests__/EngineAccountOverview.test.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Reviewed the new checkout case and retained existing Project settings fixtures. The changes cover preview-gated warning visibility and do not alter knowledge or other settings journeys.","inputs":["src-ui/src/__tests__/ProjectSettingsView.test.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed confirmed empty Projects and cached Projects and Apps lists. Failed refreshes over retained data gain a hide action. Sidebar focus, navigation, board ownership and brand shell placement remain as documented.","inputs":["src-ui/src/__tests__/ProjectSidebar.test.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the added Project identity, retained timestamp and failure inputs to the existing pane picker. Placement, route selection, Project creation and the scenes in the historical Project walkthrough captures are unaffected by the failed-refresh control. No screenshots were recaptured for those scenes.","inputs":["src-ui/src/app-shell/ProjectLayoutRenderer.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the added Project identity, retained timestamp and failure inputs to the existing pane picker. Placement, route selection, Project creation and the scenes in the historical Project walkthrough captures are unaffected by the failed-refresh control. No screenshots were recaptured for those scenes.","inputs":["src-ui/src/app-shell/ProjectLayoutRenderer.tsx"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Reviewed update offer and error branches. The launch announcement can be hidden by version or checkout comparison. Release-feed validation, endpoint trust, and update execution retain their existing contract. Local test execution was slot-blocked.","inputs":["src-ui/src/components/CoreUpdateLaunchCheck.tsx"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed update offer and error branches. The launch announcement can be hidden by version or checkout comparison. Release-feed validation, endpoint trust, and update execution retain their existing contract. Local test execution was slot-blocked.","inputs":["src-ui/src/components/CoreUpdateLaunchCheck.tsx"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Reviewed update offer and error branches. The launch announcement can be hidden by version or checkout comparison. Release-feed validation, endpoint trust, and update execution retain their existing contract. Local test execution was slot-blocked.","inputs":["src-ui/src/components/CoreUpdateLaunchCheck.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the Station-details failure branch for an optional capability. It exposes a hide choice keyed to the running build and failure; loader retry and extension notification paths retain their contracts.","inputs":["src-ui/src/components/DeferredCapabilityBoundary.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed wording changes at the chats error displays. Search, chat placement, and mobile navigation are unchanged. The Inbox partial-refresh fingerprint remains tracked separately.","inputs":["src-ui/src/components/chat-dock/ChatPalette.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed wording changes at the chats error displays. Search, chat placement, and mobile navigation are unchanged. The Inbox partial-refresh fingerprint remains tracked separately.","inputs":["src-ui/src/components/chat-dock/ChatPalette.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed wording changes at the chats error displays. Search, chat placement, and mobile navigation are unchanged. The Inbox partial-refresh fingerprint remains tracked separately.","inputs":["src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed wording changes at the chats error displays. Search, chat placement, and mobile navigation are unchanged. The Inbox partial-refresh fingerprint remains tracked separately.","inputs":["src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed wording changes at the chats error displays. Search, chat placement, and mobile navigation are unchanged. The Inbox partial-refresh fingerprint remains tracked separately.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed wording changes at the chats error displays. Search, chat placement, and mobile navigation are unchanged. The Inbox partial-refresh fingerprint remains tracked separately.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed wording changes at the chats error displays. Search, chat placement, and mobile navigation are unchanged. The Inbox partial-refresh fingerprint remains tracked separately.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed wording changes at the chats error displays. Search, chat placement, and mobile navigation are unchanged. The Inbox partial-refresh fingerprint remains tracked separately.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the stopped-turn banner and action row. The hide choice tracks waiting recovery facts without changing retry, resume, switch-account or scheduling requests.","inputs":["src-ui/src/components/chat-dock/UsageLimitBanner.tsx"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Reviewed the stopped-turn banner and action row. The hide choice tracks waiting recovery facts without changing retry, resume, switch-account or scheduling requests.","inputs":["src-ui/src/components/chat-dock/UsageLimitBanner.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the stopped-turn banner and action row. The hide choice tracks waiting recovery facts without changing retry, resume, switch-account or scheduling requests.","inputs":["src-ui/src/components/chat-dock/UsageLimitBanner.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed retained Home work and its shared notice. Failed read identities and cached timestamps affect warning visibility; the recent-work selection and actions are unchanged.","inputs":["src-ui/src/components/home/HomeActionSection.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed confirmed empty Projects and cached Projects and Apps lists. Failed refreshes over retained data gain a hide action. Sidebar focus, navigation, board ownership and brand shell placement remain as documented.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"Reviewed confirmed empty Projects and cached Projects and Apps lists. Failed refreshes over retained data gain a hide action. Sidebar focus, navigation, board ownership and brand shell placement remain as documented.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Reviewed confirmed empty Projects and cached Projects and Apps lists. Failed refreshes over retained data gain a hide action. Sidebar focus, navigation, board ownership and brand shell placement remain as documented.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Reviewed confirmed empty Projects and cached Projects and Apps lists. Failed refreshes over retained data gain a hide action. Sidebar focus, navigation, board ownership and brand shell placement remain as documented.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed confirmed empty Projects and cached Projects and Apps lists. Failed refreshes over retained data gain a hide action. Sidebar focus, navigation, board ownership and brand shell placement remain as documented.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"examples/custom-branding/README.md","note":"Reviewed confirmed empty Projects and cached Projects and Apps lists. Failed refreshes over retained data gain a hide action. Sidebar focus, navigation, board ownership and brand shell placement remain as documented.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed confirmed empty Projects and cached Projects and Apps lists. Failed refreshes over retained data gain a hide action. Sidebar focus, navigation, board ownership and brand shell placement remain as documented.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed confirmed empty Projects and cached Projects and Apps lists. Failed refreshes over retained data gain a hide action. Sidebar focus, navigation, board ownership and brand shell placement remain as documented.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed confirmed empty Projects and cached Projects and Apps lists. Failed refreshes over retained data gain a hide action. Sidebar focus, navigation, board ownership and brand shell placement remain as documented.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the run-history refresh presentation. Hiding its warning leaves the cached list and scheduler API behavior intact.","inputs":["src-ui/src/components/scheduler/JobDetail.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the optional hide action on available-update notices. Existing download, restart, installed-version, and release-notes paths remain as documented. Historical captures show those paths at their original revision and have not been recaptured for this optional notice.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Reviewed the optional hide action on available-update notices. Existing download, restart, installed-version, and release-notes paths remain as documented. Historical captures show those paths at their original revision and have not been recaptured for this optional notice.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Reviewed the optional hide action on available-update notices. Existing download, restart, installed-version, and release-notes paths remain as documented. Historical captures show those paths at their original revision and have not been recaptured for this optional notice.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"Reviewed the optional hide action on available-update notices. Existing download, restart, installed-version, and release-notes paths remain as documented. Historical captures show those paths at their original revision and have not been recaptured for this optional notice.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"Reviewed the optional hide action on available-update notices. Existing download, restart, installed-version, and release-notes paths remain as documented. Historical captures show those paths at their original revision and have not been recaptured for this optional notice.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Reviewed the optional hide action on available-update notices. Existing download, restart, installed-version, and release-notes paths remain as documented. Historical captures show those paths at their original revision and have not been recaptured for this optional notice.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Reviewed the optional hide action on available-update notices. Existing download, restart, installed-version, and release-notes paths remain as documented. Historical captures show those paths at their original revision and have not been recaptured for this optional notice.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the optional hide action on available-update notices. Existing download, restart, installed-version, and release-notes paths remain as documented. Historical captures show those paths at their original revision and have not been recaptured for this optional notice.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the optional hide action on available-update notices. Existing download, restart, installed-version, and release-notes paths remain as documented. Historical captures show those paths at their original revision and have not been recaptured for this optional notice.","inputs":["src-ui/src/components/updates/updatesEvents.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the retained allowance wording and test expectations. Cached windows and their timestamp remain in view after hiding. No change to provider reads or historical data admission.","inputs":["src-ui/src/views/EngineAccountOverview.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the added Project identity, retained timestamp and failure inputs to the existing pane picker. Placement, route selection, Project creation and the scenes in the historical Project walkthrough captures are unaffected by the failed-refresh control. No screenshots were recaptured for those scenes.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the added Project identity, retained timestamp and failure inputs to the existing pane picker. Placement, route selection, Project creation and the scenes in the historical Project walkthrough captures are unaffected by the failed-refresh control. No screenshots were recaptured for those scenes.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Reviewed the added Project identity, retained timestamp and failure inputs to the existing pane picker. Placement, route selection, Project creation and the scenes in the historical Project walkthrough captures are unaffected by the failed-refresh control. No screenshots were recaptured for those scenes.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Reviewed the added Project identity, retained timestamp and failure inputs to the existing pane picker. Placement, route selection, Project creation and the scenes in the historical Project walkthrough captures are unaffected by the failed-refresh control. No screenshots were recaptured for those scenes.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Reviewed the added Project identity, retained timestamp and failure inputs to the existing pane picker. Placement, route selection, Project creation and the scenes in the historical Project walkthrough captures are unaffected by the failed-refresh control. No screenshots were recaptured for those scenes.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the added Project identity, retained timestamp and failure inputs to the existing pane picker. Placement, route selection, Project creation and the scenes in the historical Project walkthrough captures are unaffected by the failed-refresh control. No screenshots were recaptured for those scenes.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the added Project identity, retained timestamp and failure inputs to the existing pane picker. Placement, route selection, Project creation and the scenes in the historical Project walkthrough captures are unaffected by the failed-refresh control. No screenshots were recaptured for those scenes.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the added Project identity, retained timestamp and failure inputs to the existing pane picker. Placement, route selection, Project creation and the scenes in the historical Project walkthrough captures are unaffected by the failed-refresh control. No screenshots were recaptured for those scenes.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed retained Home work and its shared notice. Failed read identities and cached timestamps affect warning visibility; the recent-work selection and actions are unchanged.","inputs":["src-ui/src/views/home/useHomeViewModel.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed retained Home work and its shared notice. Failed read identities and cached timestamps affect warning visibility; the recent-work selection and actions are unchanged.","inputs":["src-ui/src/views/home/useHomeViewModel.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed failed refreshes over retained Tasks and worktrees. The list and manual recovery actions remain available; worktree inspection and Task operations retain their existing contract.","inputs":["src-ui/src/views/project-page/ProjectTasksSection.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed failed refreshes over retained Tasks and worktrees. The list and manual recovery actions remain available; worktree inspection and Task operations retain their existing contract.","inputs":["src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed the direct-pane catalog warning and retained answer. Existing missing-pane errors and admitted pane rendering retain their route and authority checks.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the direct-pane catalog warning and retained answer. Existing missing-pane errors and admitted pane rendering retain their route and authority checks.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the direct-pane catalog warning and retained answer. Existing missing-pane errors and admitted pane rendering retain their route and authority checks.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Reviewed the direct-pane catalog warning and retained answer. Existing missing-pane errors and admitted pane rendering retain their route and authority checks.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Reviewed the direct-pane catalog warning and retained answer. Existing missing-pane errors and admitted pane rendering retain their route and authority checks.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Reviewed the direct-pane catalog warning and retained answer. Existing missing-pane errors and admitted pane rendering retain their route and authority checks.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the direct-pane catalog warning and retained answer. Existing missing-pane errors and admitted pane rendering retain their route and authority checks.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Reviewed the direct-pane catalog warning and retained answer. Existing missing-pane errors and admitted pane rendering retain their route and authority checks.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/workspace-pane-authoring.md","note":"Reviewed the direct-pane catalog warning and retained answer. Existing missing-pane errors and admitted pane rendering retain their route and authority checks.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the direct-pane catalog warning and retained answer. Existing missing-pane errors and admitted pane rendering retain their route and authority checks.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]}
+  ]
+}
