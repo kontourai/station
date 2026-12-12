@@ -107,6 +107,23 @@ The observations below span several revisions. They do not qualify a release.
   1440 pixels. After the UI refactor at `443b03bb01`, the guest case passed
   separately, including the same checks, replies and live withdrawal.
 
+## Invitation checks on December 12, 2026
+
+- At `9e62ea59c0`, 656 focused tests passed across 29 files. Earlier
+  captures showed radio buttons above their labels and an isolated fourth
+  choice. The revised grid kept four 44-pixel targets in two rows at both
+  widths. All five Chromium cases passed together.
+- At `895f8edc15`, a verifier removed the comparison of Task titles during
+  the invitation check. The rename case failed as intended. All 18 cases
+  passed before the change and after byte-for-byte restoration.
+- Two further tests caught a request sent after the dialog closed and a
+  paused submission while offline. At `33ce3ab090`, all 132 tests in the
+  eight affected UI files passed. The five live Chromium cases passed
+  together without retries. Before sign-in, the guest saw the offered role
+  and no Task titles. After approval, they saw both published Tasks. After
+  the operator withdrew the linked Task, the other one remained available.
+  The email draft, dismissal and offline checks used a controlled transport.
+
 ## Run the local checks
 
 Use the [development setup](../guides/development.md) in a sibling worktree.
