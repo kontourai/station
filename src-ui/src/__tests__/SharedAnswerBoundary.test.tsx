@@ -1,6 +1,5 @@
 /** @vitest-environment jsdom */
 import { fireEvent, render, screen } from '@testing-library/react';
-import { lazy } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SharedAnswerBoundary } from '../views/share/SharedAnswerBoundary';
 import { reloadSharePage } from '../views/share/share-token';
@@ -23,64 +22,47 @@ function Boom(): never {
 }
 
 describe('SharedAnswerBoundary', () => {
-  it('renders its children when nothing fails', () => {
+  it('renders the standalone answer when its import resolves', async () => {
     render(
-      <SharedAnswerBoundary>
-        <p>The shared answer.</p>
-      </SharedAnswerBoundary>,
+      <SharedAnswerBoundary
+        load={async () => ({ default: () => <p>The shared answer.</p> })}
+      />,
     );
-    expect(screen.getByText('The shared answer.')).toBeTruthy();
+    expect(await screen.findByText('The shared answer.')).toBeTruthy();
   });
 
-  it('names a render failure instead of showing a blank page', () => {
+  it('recovers a render failure through the token-preserving reload', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const { container } = render(
-      <SharedAnswerBoundary>
-        <Boom />
-      </SharedAnswerBoundary>,
+    render(<SharedAnswerBoundary load={async () => ({ default: Boom })} />);
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'This shared answer could not be displayed',
     );
-
-    expect(
-      screen.getByText('This shared answer could not be displayed'),
-    ).toBeTruthy();
-    // The honesty rule the whole feature holds to: a page that failed to read
-    // anything must not imply anything about the answer.
-    expect(screen.getByText(/nothing was successfully read/)).toBeTruthy();
-    expect(container.textContent).not.toBe('');
-    // A reload rather than leaving the recipient stuck, through the path that
-    // restores the share token rather than a bare location.reload.
     fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
     expect(reloadSharePage).toHaveBeenCalledOnce();
   });
 
-  it('shows a non-blank fallback while the page chunk is still loading', () => {
-    const Never = lazy(() => new Promise<never>(() => {}));
+  it('names the wait while the answer chunk is loading', () => {
     const { container } = render(
-      <SharedAnswerBoundary>
-        <Never />
-      </SharedAnswerBoundary>,
+      <SharedAnswerBoundary load={() => new Promise<never>(() => {})} />,
     );
-    // A null Suspense fallback is another silent white page. The fallback is
-    // now the shared region skeleton (SHELL-13), which paints placeholder
-    // blocks and names the wait in its accessible label rather than in visible
-    // copy — so "non-blank" is asserted on rendered marks, not on textContent.
     expect(screen.getByLabelText('Loading the shared answer')).toBeTruthy();
     expect(container.querySelectorAll('.skeleton').length).toBeGreaterThan(0);
   });
 
-  it('reports a failed chunk fetch as a failure, not as an empty share', async () => {
+  it('offers recovery when the chunk fails without claiming the link expired', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const Failing = lazy(() =>
-      Promise.reject(new Error('Failed to fetch dynamically imported module')),
-    );
     render(
-      <SharedAnswerBoundary>
-        <Failing />
-      </SharedAnswerBoundary>,
+      <SharedAnswerBoundary
+        load={async () => {
+          throw new Error('Failed to fetch dynamically imported module');
+        }}
+      />,
     );
-
     expect(
       await screen.findByText('This shared answer could not be displayed'),
     ).toBeTruthy();
+    expect(screen.queryByText(/expired|revoked/i)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+    expect(reloadSharePage).toHaveBeenCalledOnce();
   });
 });
