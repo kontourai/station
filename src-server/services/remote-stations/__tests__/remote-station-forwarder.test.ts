@@ -13,6 +13,7 @@ import {
   isRemoteStationTarget,
   PeerStationNotReadyError,
   REMOTE_STATION_REQUEST_TIMEOUT_MS,
+  RemoteStationPeerRequiredError,
   RemoteStationTimeoutError,
   remoteStationRequestTimeoutMs,
   streamRemoteStation,
@@ -267,6 +268,22 @@ describe('RemoteStationForwarder (#2377 C2b)', () => {
       expect(() => ({ ...target.requestOptions.headers })).toThrow(
         'connection changed',
       );
+    },
+  );
+
+  test.each(['missing', 'also over SSH'])(
+    'a peer-only selection refuses a destination that is %s before opening a tunnel',
+    async (state) => {
+      const connect = vi.fn();
+      const present = state !== 'missing';
+      const forwarder = createRemoteStationForwarder({
+        ssh: { list: () => (present ? [sshView()] : []), connect },
+        peers: await realPeerStore(present),
+      });
+      await expect(
+        forwarder.resolve(ENV, undefined, { peerOnly: true }),
+      ).rejects.toBeInstanceOf(RemoteStationPeerRequiredError);
+      expect(connect).not.toHaveBeenCalled();
     },
   );
 

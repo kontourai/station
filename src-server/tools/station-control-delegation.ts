@@ -6241,6 +6241,8 @@ export async function delegateTask(
   const inboundPeer =
     portableIntent === true && isInboundDelegationPeer(input.inboundDeviceKind);
   const managedPreparation = input.peerAttemptRecovery && preparedWorkspace;
+  const peerOnly =
+    Boolean(managedPreparation) || input.expectedPeerUpdatedAt !== undefined;
   // The ONE environment resolution for this dispatch: the route never
   // resolves, so there is no second resolution to race these endpoints.
   const selectedTarget = await resolveTarget(
@@ -6249,7 +6251,7 @@ export async function delegateTask(
         input.target.environment.kind === 'saved'
           ? input.target.environment.id
           : undefined,
-      ...(managedPreparation ? { peerOnly: true } : {}),
+      ...(peerOnly ? { peerOnly } : {}),
     },
     remote,
     orchestrationService,
@@ -6258,6 +6260,11 @@ export async function delegateTask(
       throw new ReceiverExecutionRefusal(
         'execution_preparation_attempt_required',
         RECEIVER_EXECUTION_REFUSAL_COPY.execution_preparation_attempt_required,
+      );
+    if (peerOnly && error instanceof RemoteStationPeerRequiredError)
+      throw new ReceiverExecutionRefusal(
+        'receiver_execution_authority_changed',
+        RECEIVER_EXECUTION_REFUSAL_COPY.receiver_execution_authority_changed,
       );
     throw error;
   });
@@ -6404,7 +6411,7 @@ export async function delegateTask(
       ? peerGrantBinding(selectedTarget)
       : undefined;
     if (input.peerAttemptRecovery) {
-      const current = await (managedPreparation
+      const current = await (peerOnly
         ? remote?.resolve(selectedTarget.environmentId, undefined, {
             peerOnly: true,
           })
