@@ -297,10 +297,76 @@ describe('state-primitives:ratchet rejects its known-bad tree', {
     expect(result.stderr.match(/^FAIL:/gm)).toHaveLength(1);
   });
 
+  it('resolves literal dialog roles through locally aliased spreads', () => {
+    const path = 'src-ui/src/views/SpreadDialog.tsx';
+    const dir = scratchRepo({
+      script: SCRIPT,
+      libs: LIBS,
+      files: {
+        ...cleanFiles(),
+        [path]: [
+          'const role = "dialog";',
+          'const attributes = { role };',
+          'export function View() {',
+          '  const props = { ...attributes };',
+          '  return <section {...props} />;',
+          '}',
+          'export function OrdinaryRegion() {',
+          '  const attributes = { role: "region" };',
+          '  return <section {...attributes} />;',
+          '}',
+        ].join('\n'),
+      },
+    });
+    const result = runStatePrimitives(dir);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(`${path}:1: role="dialog"`);
+    expect(result.stderr).toContain('renders 1 literal dialog role(s)');
+  });
+
+  it.each([
+    ['packages/sdk/src/components/PackageDialog.tsx', 'PackageDialog', 'panel'],
+    [
+      'packages/connect/src/react/ConnectionManagerModalContent.tsx',
+      'ConnectionManagerModalContent',
+      'dialogRef',
+    ],
+  ])('allows only the sanctioned panel in %s', (path, component, ref) => {
+    const owner = [
+      `export function ${component}() {`,
+      `  return <div ref={${ref}} role="dialog" aria-modal="true" aria-labelledby={titleId} />;`,
+      '}',
+    ].join('\n');
+    const dir = scratchRepo({
+      script: SCRIPT,
+      libs: LIBS,
+      files: { ...cleanFiles(), [path]: owner },
+    });
+    const clean = runStatePrimitives(dir);
+    expect(clean.status).toBe(0);
+    expect(clean.stdout).toContain('0 literal dialog roles');
+
+    const extra =
+      'export function Extra() { return <div role="alertdialog" />; }';
+    writeFileSync(join(dir, path), `${owner}\n${extra}\n`);
+    const bad = runGuardrail(dir, SCRIPT);
+    expect(bad.status).toBe(1);
+    expect(bad.stderr).toContain(`${path}:4: role="alertdialog"`);
+    expect(bad.stderr).toContain('renders 1 literal dialog role(s)');
+
+    writeFileSync(
+      join(dir, path),
+      owner.replace('role="dialog"', 'role="alertdialog"'),
+    );
+    const changedOwner = runGuardrail(dir, SCRIPT);
+    expect(changedOwner.status).toBe(1);
+    expect(changedOwner.stderr).toContain(`${path}:2: role="alertdialog"`);
+  });
+
   it.each([
     'packages/sdk/src/components/AutoSelectModal.tsx',
     'packages/sdk/src/components/AuthStatusBadge.tsx',
-    'packages/connect/src/react/ConnectionManagerModalContent.tsx',
+    'packages/sdk/src/components/AuthRenewalDialog.tsx',
   ])('rejects a literal dialog in the migrated package consumer %s', (path) => {
     const dir = scratchRepo({
       script: SCRIPT,

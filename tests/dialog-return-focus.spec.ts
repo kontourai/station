@@ -387,6 +387,7 @@ createRoot(document.getElementById('root')).render(<Scenario />);
 `;
 
 let harnessScript = '';
+let harnessStyle = '';
 
 /** An isolated, secure origin for browser storage and ConnectionsProvider. */
 let blankOriginServer: http.Server;
@@ -406,12 +407,15 @@ test.beforeAll(async () => {
       'process.env.NODE_ENV': '"production"',
       'import.meta.env': '{"DEV":false}',
     },
-    loader: { '.css': 'empty' },
+    outdir: '/virtual',
     write: false,
     platform: 'browser',
     plugins: [workspaceConnectSource],
   });
-  harnessScript = result.outputFiles[0].text;
+  harnessScript =
+    result.outputFiles.find((file) => file.path.endsWith('.js'))?.text ?? '';
+  harnessStyle =
+    result.outputFiles.find((file) => file.path.endsWith('.css'))?.text ?? '';
   // A bundle that silently resolved to nothing would make every assertion
   // below vacuous.
   expect(harnessScript).toContain('responsive-surface-panel');
@@ -707,6 +711,33 @@ test('the SDK picker traps focus above Connect and dismisses first', async ({
   await expect(outer).toBeVisible();
   await expect(launcher).toBeFocused();
   await page.keyboard.press('Escape');
+  await expect(outer).toHaveCount(0);
+  await expect(page.locator('#shell')).toBeFocused();
+});
+
+test('the SDK picker backdrop closes only the top dialog above Connect', async ({
+  page,
+}) => {
+  await mount(page, 'connect-modal');
+  await page.addStyleTag({ content: harnessStyle });
+  await page.getByRole('button', { name: 'Manage Stations' }).click();
+  const outer = page.getByRole('dialog', { name: 'Stations', exact: true });
+  const launcher = outer.getByRole('button', { name: 'Open picker' });
+  await launcher.click();
+
+  const picker = page.getByRole('dialog', { name: 'Pick a conversation' });
+  await expect(picker).toBeVisible();
+  const backdrops = page.locator('.station-dialog-backdrop');
+  await expect(backdrops).toHaveCount(2);
+
+  await picker.getByRole('heading').click();
+  await expect(picker).toBeVisible();
+  await backdrops.last().click({ position: { x: 4, y: 4 } });
+  await expect(picker).toHaveCount(0);
+  await expect(outer).toBeVisible();
+  await expect(launcher).toBeFocused();
+
+  await backdrops.first().click({ position: { x: 4, y: 4 } });
   await expect(outer).toHaveCount(0);
   await expect(page.locator('#shell')).toBeFocused();
 });

@@ -1,10 +1,12 @@
 import {
   createDialogSurface,
   dialogBackdropClass,
-  dialogPanelAttributes,
+  dialogPanelClass,
 } from '@kontourai/station-shared/dialog-surface';
+import '@kontourai/station-shared/dialog-surface.css';
 import {
   type ReactNode,
+  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -18,6 +20,7 @@ export function PackageDialog({
   children,
   footer,
   onClose,
+  returnFocusTarget,
 }: {
   title: string;
   className: string;
@@ -25,29 +28,34 @@ export function PackageDialog({
   children: ReactNode;
   footer?: ReactNode;
   onClose: () => void;
+  returnFocusTarget?: HTMLElement;
 }) {
   const titleId = useId();
   const backdrop = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
-  const [mount] = useState(createDialogSurface);
+  const [{ mount, isolateBackground }] = useState(createDialogSurface);
   useLayoutEffect(() => {
     if (!backdrop.current || !panel.current) return;
     return mount({
       backdrop: backdrop.current,
       panel: panel.current,
       onClose: () => close.current(),
+      returnFocusTarget,
     });
-  }, [mount]);
+  }, [mount, returnFocusTarget]);
+  useEffect(isolateBackground);
 
-  const attributes = dialogPanelAttributes(titleId);
   return (
     <div ref={backdrop} className={dialogBackdropClass}>
       <div
-        {...attributes}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
         ref={panel}
-        className={`${attributes.className} ${className}`}
+        className={`${dialogPanelClass} ${className}`}
       >
         <header className="station-dialog-header">
           <h3 id={titleId} className="station-dialog-title">

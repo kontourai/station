@@ -1,5 +1,3 @@
-@import "@kontourai/station-shared/dialog-surface.css";
-
 /* Resolve the host's accent pair before the button declares its local
    tokens. Standalone defaults stay inside the modal or discovery panel. */
 :where(

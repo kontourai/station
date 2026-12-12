@@ -1,9 +1,8 @@
 import { MS_PER_HOUR, MS_PER_MINUTE } from '@kontourai/station-contracts/time';
-import { useCallback, useState } from 'react';
-import { useAuth } from '../hooks';
-import { ActionControl } from './ActionControl';
+import { type MouseEvent, useState } from 'react';
+import { useAuth } from '../hooks/context';
+import type { AuthRenewalDialog } from './AuthRenewalDialog';
 import './AuthStatusBadge.css';
-import { PackageDialog } from './PackageDialog';
 
 export function AuthStatusBadge({
   inline,
@@ -13,8 +12,21 @@ export function AuthStatusBadge({
   expanded?: boolean;
 }) {
   const { status, expiresAt, renew, isRenewing, provider } = useAuth();
-  const [showConfirm, setShowConfirm] = useState(false);
-  const closeConfirm = useCallback(() => setShowConfirm(false), []);
+  const [confirmation, setConfirmation] = useState<{
+    Dialog: typeof AuthRenewalDialog;
+    trigger: HTMLButtonElement;
+  } | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const openConfirmation = (event: MouseEvent<HTMLButtonElement>) => {
+    if (inline && !expanded) event.stopPropagation();
+    const trigger = event.currentTarget;
+    setLoadFailed(false);
+    void import('./AuthRenewalDialog').then(
+      ({ AuthRenewalDialog: Dialog }) => setConfirmation({ Dialog, trigger }),
+      () => setLoadFailed(true),
+    );
+  };
+  const closeConfirmation = () => setConfirmation(null);
   if (status === 'loading') return null;
   if (!provider || provider === 'none') return null;
 
@@ -40,56 +52,19 @@ export function AuthStatusBadge({
   const label =
     status === 'valid' || status === 'expiring' ? timeLeft() : status;
 
-  const handleRenew = () => {
-    setShowConfirm(false);
-    renew();
-  };
-
-  const confirmModal = showConfirm && (
-    <PackageDialog
-      title="Renew Authentication"
-      className="auth-renewal-dialog"
-      onClose={closeConfirm}
-      footer={
-        <>
-          <ActionControl
-            type="button"
-            onClick={() => setShowConfirm(false)}
-            variant="secondary"
-          >
-            Cancel
-          </ActionControl>
-          <ActionControl
-            type="button"
-            onClick={handleRenew}
-            disabled={isRenewing}
-            variant="primary"
-          >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <title>Open terminal</title>
-              <polyline points="4 17 10 11 4 5" />
-              <line x1="12" y1="19" x2="20" y2="19" />
-            </svg>
-            Open Terminal
-          </ActionControl>
-        </>
-      }
-    >
-      <p className="auth-renewal-description">
-        This will attempt to renew your authentication.
-        {provider ? ` Provider: ${provider}` : ''}
-      </p>
-    </PackageDialog>
+  const dialog = confirmation && (
+    <confirmation.Dialog
+      provider={provider}
+      isRenewing={isRenewing}
+      onClose={closeConfirmation}
+      onRenew={renew}
+      returnFocusTarget={confirmation.trigger}
+    />
+  );
+  const loadError = loadFailed && (
+    <span role="status">
+      Could not open authentication renewal. Reload and try again.
+    </span>
   );
 
   if (expanded) {
@@ -97,7 +72,7 @@ export function AuthStatusBadge({
       <>
         <button
           type="button"
-          onClick={() => setShowConfirm(true)}
+          onClick={openConfirmation}
           disabled={isRenewing}
           className="auth-badge auth-badge--expanded"
           style={{
@@ -122,7 +97,8 @@ export function AuthStatusBadge({
               ? `expires ${expiresAt?.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
               : status || 'click to renew'}
         </button>
-        {confirmModal}
+        {dialog}
+        {loadError}
       </>
     );
   }
@@ -134,10 +110,7 @@ export function AuthStatusBadge({
           type="button"
           className="auth-badge auth-badge--inline"
           style={{ color }}
-          onClick={(e) => {
-            e.stopPropagation();
-            setShowConfirm(true);
-          }}
+          onClick={openConfirmation}
           title={
             status === 'valid'
               ? `Auth valid — ${timeLeft()} remaining`
@@ -147,7 +120,8 @@ export function AuthStatusBadge({
           {dot}
           <span>{label}</span>
         </button>
-        {confirmModal}
+        {dialog}
+        {loadError}
       </>
     );
   }
@@ -156,7 +130,7 @@ export function AuthStatusBadge({
     <>
       <button
         type="button"
-        onClick={() => setShowConfirm(true)}
+        onClick={openConfirmation}
         disabled={isRenewing}
         title={
           status === 'valid'
@@ -180,7 +154,8 @@ export function AuthStatusBadge({
         )}
         <span style={{ color }}>{label}</span>
       </button>
-      {confirmModal}
+      {dialog}
+      {loadError}
     </>
   );
 }

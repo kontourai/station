@@ -1,5 +1,3 @@
-@import "@kontourai/station-shared/dialog-surface.css";
-
 .auto-select-dialog {
   --dialog-width: 600px;
   --dialog-background: var(--bg-primary);

@@ -7,8 +7,9 @@ import {
 import {
   createDialogSurface,
   dialogBackdropClass,
-  dialogPanelAttributes,
+  dialogPanelClass,
 } from '@kontourai/station-shared/dialog-surface';
+import '@kontourai/station-shared/dialog-surface.css';
 import {
   lazy,
   Suspense,
@@ -141,7 +142,7 @@ export function ConnectionManagerModalContent({
   const overlayRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  const [mountDialog] = useState(createDialogSurface);
+  const [{ mount, isolateBackground }] = useState(createDialogSurface);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const {
@@ -299,13 +300,16 @@ export function ConnectionManagerModalContent({
 
   useLayoutEffect(() => {
     if (isPage || !overlayRef.current || !dialogRef.current) return;
-    return mountDialog({
+    return mount({
       backdrop: overlayRef.current,
       panel: dialogRef.current,
       onClose: () => onCloseRef.current(),
       returnFocusTarget,
     });
-  }, [isPage, mountDialog, returnFocusTarget]);
+  }, [isPage, mount, returnFocusTarget]);
+  useEffect(() => {
+    if (!isPage) isolateBackground();
+  });
 
   // Move panel focus after the dialog captures its opener.
   useLayoutEffect(() => {
@@ -1179,16 +1183,18 @@ export function ConnectionManagerModalContent({
       </div>
     );
 
-  const attributes = dialogPanelAttributes(titleId);
   return (
     <div
       ref={overlayRef}
       className={`${dialogBackdropClass} station-connect-modal-overlay`}
     >
       <div
-        {...attributes}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
         ref={dialogRef}
-        className={`${attributes.className} station-connect-modal-panel${panel === 'pair-host' ? ' station-dialog-panel--sheet' : ''}`}
+        className={`${dialogPanelClass} station-connect-modal-panel${panel === 'pair-host' ? ' station-dialog-panel--sheet' : ''}`}
       >
         <div className="station-connect-modal-header">
           {panel === 'discover' && (

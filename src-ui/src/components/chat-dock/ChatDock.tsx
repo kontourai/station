@@ -7667,74 +7667,79 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               />
             )}
 
-            <LazyBoundary
-              load={loadChatDockModalStack}
-              componentProps={{
-                goalSessionId: activeSession?.currentSessionId,
-                agents,
-                projects:
-                  hasImmutableProjectScope && projectSlug
-                    ? projects.filter((project) => project.slug === projectSlug)
-                    : projects,
-                sessions,
-                showChatSettings: !chatWorkspace && showChatSettings,
-                showSessionPicker: !chatWorkspace && showSessionPicker,
-                sideChatsEnabled,
-                chatFontSize,
-                defaultFontSize,
-                showReasoning,
-                showToolDetails,
-                autoHideEnabled,
-                onReplayConversation:
-                  chatWorkspace || activeSession?.replay || !hostConversation
-                    ? undefined
-                    : handleReplayConversation,
-                replayCaptureSource:
-                  hostConversation && activeSession && !activeSession.replay
-                    ? {
-                        apiBase,
-                        agentName: activeSession.agentName,
-                        source: {
-                          threadId:
-                            activeSession.currentSessionId ?? activeSession.id,
-                          conversationId: activeSession.conversationId,
-                          agentSlug: activeSession.agentSlug,
-                          provider: activeSession.provider,
-                          model: activeSession.model,
-                        },
-                      }
-                    : undefined,
-                onCloseSettings: () => setShowChatSettings(() => false),
-                // #3310: "Summarize chat" demoted out of the transcript — this
-                // gear panel is the entry point; the card renders only once a
-                // summary exists, generation is in flight, or generation failed.
-                sessionSummary:
-                  activeSession?.conversationId && activeSession.agentSlug
-                    ? {
-                        isGenerating: generateSessionSummary.isPending,
-                        onGenerate: () =>
-                          generateSessionSummary.mutate({
+            {!chatWorkspace && (showChatSettings || showSessionPicker) && (
+              <LazyBoundary
+                load={loadChatDockModalStack}
+                componentProps={{
+                  goalSessionId: activeSession?.currentSessionId,
+                  agents,
+                  projects:
+                    hasImmutableProjectScope && projectSlug
+                      ? projects.filter(
+                          (project) => project.slug === projectSlug,
+                        )
+                      : projects,
+                  sessions,
+                  showChatSettings,
+                  showSessionPicker,
+                  sideChatsEnabled,
+                  chatFontSize,
+                  defaultFontSize,
+                  showReasoning,
+                  showToolDetails,
+                  autoHideEnabled,
+                  onReplayConversation:
+                    chatWorkspace || activeSession?.replay || !hostConversation
+                      ? undefined
+                      : handleReplayConversation,
+                  replayCaptureSource:
+                    hostConversation && activeSession && !activeSession.replay
+                      ? {
+                          apiBase,
+                          agentName: activeSession.agentName,
+                          source: {
+                            threadId:
+                              activeSession.currentSessionId ??
+                              activeSession.id,
+                            conversationId: activeSession.conversationId,
                             agentSlug: activeSession.agentSlug,
-                            conversationId: activeSession.conversationId!,
-                          }),
-                        agentSlug: activeSession.agentSlug,
-                        conversationId: activeSession.conversationId,
-                      }
-                    : undefined,
-                onCloseSessionPicker: () => {
-                  cancelReaderOpen();
-                  setShowSessionPicker(false);
-                },
-                // Discovery is not proof that a writable Session exists. The lazy
-                // controller resolves, opens, and binds this row as one command.
-                onSessionPickerSelect: openConversationForDock,
-                onChatFontSizeChange: setChatFontSize,
-                onShowReasoningChange: setShowReasoning,
-                onShowToolDetailsChange: setShowToolDetails,
-                onAutoHideChange: setAutoHideEnabled,
-              }}
-              pending={null}
-            />
+                            provider: activeSession.provider,
+                            model: activeSession.model,
+                          },
+                        }
+                      : undefined,
+                  onCloseSettings: () => setShowChatSettings(() => false),
+                  // #3310: "Summarize chat" demoted out of the transcript — this
+                  // gear panel is the entry point; the card renders only once a
+                  // summary exists, generation is in flight, or generation failed.
+                  sessionSummary:
+                    activeSession?.conversationId && activeSession.agentSlug
+                      ? {
+                          isGenerating: generateSessionSummary.isPending,
+                          onGenerate: () =>
+                            generateSessionSummary.mutate({
+                              agentSlug: activeSession.agentSlug,
+                              conversationId: activeSession.conversationId!,
+                            }),
+                          agentSlug: activeSession.agentSlug,
+                          conversationId: activeSession.conversationId,
+                        }
+                      : undefined,
+                  onCloseSessionPicker: () => {
+                    cancelReaderOpen();
+                    setShowSessionPicker(false);
+                  },
+                  // Discovery is not proof that a writable Session exists. The lazy
+                  // controller resolves, opens, and binds this row as one command.
+                  onSessionPickerSelect: openConversationForDock,
+                  onChatFontSizeChange: setChatFontSize,
+                  onShowReasoningChange: setShowReasoning,
+                  onShowToolDetailsChange: setShowToolDetails,
+                  onAutoHideChange: setAutoHideEnabled,
+                }}
+                pending={null}
+              />
+            )}
 
             {activeSession?.conversationId &&
             activeSession.conversationOpenPending ? (

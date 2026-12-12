@@ -1,10 +1,9 @@
 import {
   captureReturnFocus,
   enterDismissLayer,
-  FOCUSABLE_SELECTOR,
   handleSurfaceKey,
   restoreReturnFocus,
-  wrapTabFocus,
+  tabStops,
 } from '@kontourai/station-shared/return-focus';
 import {
   responsiveVisualViewportStyle,
@@ -13,15 +12,7 @@ import {
 
 export const dialogBackdropClass = 'station-dialog-backdrop';
 
-export function dialogPanelAttributes(titleId: string) {
-  return {
-    role: 'dialog',
-    'aria-modal': true,
-    'aria-labelledby': titleId,
-    tabIndex: -1,
-    className: 'station-dialog-panel',
-  } as const;
-}
+export const dialogPanelClass = 'station-dialog-panel';
 
 type HiddenBranch = {
   count: number;
@@ -84,7 +75,9 @@ export function createDialogSurface() {
   let returnChain: HTMLElement[] = [];
   let restoreFrame: number | undefined;
 
-  return function mount({
+  let isolateBackground = () => {};
+
+  function mount({
     backdrop,
     panel,
     onClose,
@@ -104,28 +97,27 @@ export function createDialogSurface() {
       previousTarget = returnFocusTarget;
     }
 
-    const controls = () =>
-      Array.from(
-        panel.querySelectorAll<HTMLElement>(
-          `${FOCUSABLE_SELECTOR}, details > summary:first-of-type, [contenteditable="true"]`,
-        ),
-      ).filter(
-        (element) =>
-          element.tabIndex >= 0 &&
-          element.getClientRects().length > 0 &&
-          !element.closest('[inert], [hidden], [aria-hidden="true"]'),
-      );
+    const surface = {
+      container: panel,
+      onEscape: onClose,
+      canDismiss: layer.isTop,
+      requireLayout: true,
+    };
     if (
       !panel.contains(document.activeElement) &&
       !containsHigherLayer(document.activeElement)
     ) {
-      for (const control of controls()) {
+      for (const control of tabStops(panel, surface)) {
         control.focus();
         if (panel.contains(document.activeElement)) break;
       }
       if (!panel.contains(document.activeElement)) panel.focus();
     }
-    const revealOutside = hideOutside(backdrop, layer.above());
+
+    let revealOutside: (() => void) | undefined;
+    isolateBackground = () => {
+      revealOutside ??= hideOutside(backdrop, layer.above());
+    };
 
     const viewport = visualViewportStore(window);
     const updateViewport = () => {
@@ -139,45 +131,35 @@ export function createDialogSurface() {
     updateViewport();
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return;
-      if (event.key === 'Escape') {
-        handleSurfaceKey(event, {
-          container: panel,
-          onEscape: onClose,
-          canDismiss: layer.isTop,
-        });
+      if (event.key === 'Tab' && containsHigherLayer(document.activeElement))
         return;
-      }
-      if (event.key !== 'Tab' || containsHigherLayer(document.activeElement))
-        return;
-      const stops = controls();
-      if (wrapTabFocus(event, stops)) return;
-      if (
-        !stops.length ||
-        document.activeElement === panel ||
-        !panel.contains(document.activeElement)
-      ) {
-        event.preventDefault();
-        (event.shiftKey
-          ? (stops[stops.length - 1] ?? panel)
-          : (stops[0] ?? panel)
-        ).focus();
-      }
+      handleSurfaceKey(event, surface);
     };
-    const onBackdropClick = (event: MouseEvent) => {
-      if (event.target === backdrop && layer.isTop()) onClose();
+    const onBackdropPress = (event: MouseEvent) => {
+      if (event.target !== backdrop || !layer.isTop()) return;
+      // A nested backdrop sits inside the outer focusable panel. Keep the
+      // press from focusing that panel before the inner dialog closes.
+      if (event.type === 'pointerdown') event.preventDefault();
+      else onClose();
     };
     document.addEventListener('keydown', onKeyDown);
-    backdrop.addEventListener('click', onBackdropClick);
+    backdrop.addEventListener('pointerdown', onBackdropPress);
+    backdrop.addEventListener('click', onBackdropPress);
 
     return () => {
       document.removeEventListener('keydown', onKeyDown);
-      backdrop.removeEventListener('click', onBackdropClick);
+      backdrop.removeEventListener('pointerdown', onBackdropPress);
+      backdrop.removeEventListener('click', onBackdropPress);
       unsubscribe();
       layer.leave();
-      revealOutside();
+      isolateBackground = () => {};
+      revealOutside?.();
       // Restoration waits a frame for the browser to re-admit inert branches.
       restoreFrame = restoreReturnFocus(returnChain, backdrop);
     };
-  };
+  }
+
+  // Consumers isolate in a passive effect, after child menus have registered
+  // their portals. The layout effect still captures focus and enters the layer.
+  return { mount, isolateBackground: () => isolateBackground() };
 }
