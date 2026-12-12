@@ -39,6 +39,8 @@ export const UI_BUILD_INPUT_PREFIXES = Object.freeze([
   'src-shared/',
   'packages/sdk/src/',
   'packages/connect/src/',
+  'packages/basis-pane/src/',
+  'packages/board-pane/src/',
   'packages/contracts/src/',
 ]);
 
@@ -55,7 +57,13 @@ const UI_BUILD_INPUT_FILES = Object.freeze([
 /** Does one repo-relative path feed the UI build? */
 export function isUiBuildInput(path) {
   const normalized = String(path).replaceAll('\\', '/');
-  if (!normalized) return false;
+  if (
+    !normalized ||
+    /(?:^|\/)(?:__tests__\/|AGENTS\.md$|CLAUDE\.md$)|\.(?:test|spec)\.tsx?$/.test(
+      normalized,
+    )
+  )
+    return false;
   if (UI_BUILD_INPUT_FILES.includes(normalized)) return true;
   // Trailing slashes are load-bearing: `src-ui/` must not match `src-uix/`.
   return UI_BUILD_INPUT_PREFIXES.some((prefix) =>
@@ -253,7 +261,31 @@ function measureMergeBase(baseSha) {
   // after its directory was deleted by hand.
   git(['worktree', 'add', '--force', '--detach', root, baseSha]);
   try {
-    return installBuildAndMeasure(root);
+    const measurement = installBuildAndMeasure(root);
+    // Both independently installed production builds exist only here. Keep
+    // the exact queue check authoritative, including its approval handling.
+    if (process.env.GITHUB_EVENT_NAME === 'pull_request_target') {
+      try {
+        runNpm(['run', 'install:playwright:ci'], process.cwd(), process.env);
+        runNpm(
+          [
+            'run',
+            'ui:first-paint',
+            '--',
+            join(root, DELTA_BUILD_DIR),
+            join(process.cwd(), DELTA_BUILD_DIR),
+          ],
+          process.cwd(),
+          process.env,
+        );
+      } catch (error) {
+        console.log(
+          '::warning title=Cold Home preflight::Check the probe log for a startup regression or measurement error before queueing. ' +
+            escapeCommandData(errorMessage(error)),
+        );
+      }
+    }
+    return measurement;
   } finally {
     try {
       git(['worktree', 'remove', '--force', root]);

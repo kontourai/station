@@ -411,7 +411,7 @@ jobs:
       # but GitHub bounds that queue: up to 100 jobs can be pending per
       # concurrency group, and when the queue is full any additional job is
       # cancelled. `cancel-in-progress: false` keeps the running job and
-      # `fail-fast: false` stops matrix siblings cancelling each other. PR
+      # only a failed merge-group shard cancels its siblings. PR
       # source shard work therefore never exceeds five running slots, however
       # many legs a plan has. Each row below lists legs 1-16.
       # The release-bot PR (same three-part identity as the build-ios.yml
@@ -466,7 +466,7 @@ jobs:
     # ci-workflow-contract.test.ts pins the sum.
     timeout-minutes: 70
     strategy:
-      fail-fast: false
+      fail-fast: ${{ github.event_name == 'merge_group' }}
       # One run keeps at most four shard legs in flight on every event, the
       # concurrency the twelve-runner merge-group reserve was measured against
       # (two candidates, eight shard jobs). A larger plan runs in waves (#5829).
@@ -609,6 +609,10 @@ jobs:
           echo "::error::Playwright install failed after 3 attempts"
           exit 1
 
+      - name: Stop rejected queue work
+        if: github.event_name == 'merge_group'
+        run: node scripts/check-queue-failure.mjs
+
       # The same env as fast-checks-statics' lane step, minus the scope.
       - name: Run fast-checks shard
         env:
@@ -737,6 +741,22 @@ jobs:
           tar -xzf "$archive" -C "$RUNNER_TEMP/actionlint"
           echo "$RUNNER_TEMP/actionlint" >> "$GITHUB_PATH"
 
+      - id: feedback
+        name: Classify duplicate PR feedback
+        if: github.event_name == 'pull_request_target'
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          classifier="$RUNNER_TEMP/feedback.mjs"
+          if git show "$BASE_SHA:scripts/classify-ci-change.mjs" > "$classifier" &&
+             result=$(node "$classifier" --scope browser-pr --mode candidate --before "$BASE_SHA" --after "$HEAD_SHA") &&
+             [[ "$result" == 'relevant=false' ]]; then
+            echo 'Deferring duplicate feedback to the merge queue'
+            echo 'relevant=false' >> "$GITHUB_OUTPUT"
+          fi
+
       - run: npm run dependencies:ci
 
 
@@ -796,15 +816,19 @@ jobs:
       - name: Run interactive workspace performance smoke
         run: npm run performance:workspace:smoke
 
+      - name: Stop rejected queue work
+        if: github.event_name == 'merge_group'
+        run: node scripts/check-queue-failure.mjs
+
       # Keep critical browser journeys inside the existing required check.
-      # Heavy: skipped only on an explicit pr-admission `heavy=false`
-      # (STATION_PR_HEAVY_CHECKS=when-armed, unarmed pull request).
+      # PRs defer on an explicit cheap run or a non-runtime diff. Every
+      # viable merge group still runs the complete journey set.
       # The separate manual diagnostic below depends on full-regression and
       # cannot supply pre-merge evidence when that manual job is skipped.
       # Its clean instance startup runs build:ui, including the candidate bundle
       # budget, before serving that same fresh build. Do not build it twice.
       - name: Verify critical browser journeys before merge
-        if: ${{ needs.pr-admission.outputs.heavy != 'false' }}
+        if: ${{ needs.pr-admission.outputs.heavy != 'false' && (github.event_name != 'pull_request_target' || steps.feedback.outputs.relevant != 'false') }}
         env:
           STATION_UI_BUNDLE_BUDGET: enforce
           VITE_STATION_INTERACTIVE_WORKSPACE_PERFORMANCE: '0'
