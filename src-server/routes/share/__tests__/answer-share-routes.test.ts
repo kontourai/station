@@ -230,6 +230,7 @@ describe('createAnswerShareRoutes', () => {
     expect(mint).toHaveBeenCalledWith(
       expect.objectContaining({ ownerUserId: 'alpha' }),
       authority,
+      expect.any(Function),
     );
   });
 
@@ -247,13 +248,20 @@ describe('createAnswerShareRoutes', () => {
     // from it cannot serve the share page.
     expect(JSON.stringify(body)).not.toContain('http');
     // And the service is never handed one to compose from.
+    // The body, no authority, and the held-chat admission: no origin.
     expect(service.mint).toHaveBeenCalledWith(
       expect.objectContaining({ sessionId: 'thread-1', turnId: 'turn-1' }),
+      undefined,
+      expect.any(Function),
     );
     expect(
       (service.mint as unknown as { mock: { calls: unknown[][] } }).mock
         .calls[0],
-    ).toHaveLength(1);
+    ).toHaveLength(3);
+    expect(
+      (service.mint as unknown as { mock: { calls: unknown[][] } }).mock
+        .calls[0]?.[0],
+    ).not.toHaveProperty('origin');
   });
 
   it.each([
