@@ -1,0 +1,555 @@
+import type { ProjectSharedTaskSummary } from '@kontourai/station-contracts/project-shared-task';
+import {
+  type SharedAgentRequest,
+  type SharedResultRef,
+  type SharedTaskIdentity,
+  type SharedWorkCapability,
+  type SharedWorkState,
+  TASK_ROOM_SHARED_CONTEXT_VERSION,
+  TASK_ROOM_SHARED_WORK_VERSION,
+} from '@kontourai/station-contracts/task-room-work';
+import {
+  fetchSharedTaskRoomCapabilities,
+  fetchSharedTaskRoomRequests,
+  fetchSharedTaskRoomResult,
+  fetchSharedTaskRoomResults,
+  type SharedWorkRequestOptions,
+  submitSharedTaskRoomAgentRequest,
+  withdrawSharedTaskRoomRequest,
+} from '@kontourai/station-sdk/client';
+import { randomCorrelationId } from '@kontourai/station-shared/random-id';
+import { Select } from '@kontourai/ui/react';
+import { useQuery } from '@tanstack/react-query';
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { Button } from '../../components/Button';
+import { StatusChip } from '../../components/StatusChip';
+import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
+import {
+  GuestAccountRequired,
+  requireGuestAccount,
+} from './guest-account-authority';
+import './GuestTaskAgent.css';
+
+type Entry = {
+  apiBase: string;
+  principalId: string;
+  shared: ProjectSharedTaskSummary;
+};
+type Available = Extract<SharedWorkCapability, { kind: 'available' }>;
+type Read = <T>(
+  signal: AbortSignal | undefined,
+  run: (options: SharedWorkRequestOptions) => Promise<T>,
+) => Promise<T>;
+const localQuery = { retry: false, gcTime: 0 };
+const refreshMs = 5000;
+
+// Scope drafts and settled reads to one signed-in account and publication.
+// A different browser session cannot borrow the paired Station's credentials.
+export function GuestTaskAgent({
+  enabled,
+  children,
+  ...entry
+}: Entry & { enabled: boolean; children: ReactNode }) {
+  const { apiBase, principalId, shared } = entry;
+  const id = JSON.stringify([
+    apiBase,
+    principalId,
+    shared.project,
+    shared.shareId,
+    shared.task.id,
+    shared.task.createdAt,
+  ]);
+  return (
+    <GuestAgentEntry
+      key={id}
+      id={id}
+      entry={entry}
+      enabled={
+        enabled &&
+        apiBase === window.location.origin &&
+        /^https?:\/\//.test(apiBase)
+      }
+    >
+      {children}
+    </GuestAgentEntry>
+  );
+}
+
+function GuestAgentEntry({
+  id,
+  entry,
+  enabled,
+  children,
+}: {
+  id: string;
+  entry: Entry;
+  enabled: boolean;
+  children: ReactNode;
+}) {
+  const { apiBase, principalId, shared } = entry;
+  const [asking, setAsking] = useState(false);
+  const [lost, setLost] = useState(false);
+  const active = useRef<AbortController | null>(null);
+  const allowed = enabled && !lost;
+  useLayoutEffect(() => {
+    if (!allowed) {
+      setAsking(false);
+      return;
+    }
+    const controller = new AbortController();
+    active.current = controller;
+    return () => {
+      active.current = null;
+      controller.abort();
+    };
+  }, [allowed]);
+
+  const read: Read = async (signal, run) => {
+    const current = active.current;
+    if (!current) throw new GuestAccountRequired();
+    const bound = signal
+      ? AbortSignal.any([signal, current.signal])
+      : current.signal;
+    const isCurrent = () =>
+      !bound.aborted &&
+      active.current === current &&
+      apiBase === window.location.origin;
+    const verify = async () => {
+      if (!isCurrent()) throw new GuestAccountRequired();
+      await requireGuestAccount(apiBase, principalId, bound);
+      if (!isCurrent()) throw new GuestAccountRequired();
+    };
+    try {
+      await verify();
+      const result = await run({
+        authentication: 'omit',
+        shareId: shared.shareId,
+        signal: bound,
+        timeoutMs: 15000,
+        isCurrent,
+      });
+      await verify();
+      return result;
+    } catch (error) {
+      if (isCurrent() && error instanceof GuestAccountRequired) setLost(true);
+      throw error;
+    }
+  };
+
+  const capability = useQuery({
+    ...localQuery,
+    queryKey: ['guest-task-agent', id],
+    enabled: allowed,
+    queryFn: ({ signal }) =>
+      read(signal, (options) =>
+        fetchSharedTaskRoomCapabilities(apiBase, shared.task.id, options),
+      ),
+  });
+  const offer =
+    allowed &&
+    capability.isSuccess &&
+    capability.data.kind === 'available' &&
+    capability.data.context &&
+    capability.data.agents.length
+      ? capability.data
+      : undefined;
+
+  return (
+    <>
+      {offer && (
+        <fieldset
+          className="segmented guest-agent__mode"
+          aria-label="Task action"
+        >
+          <button
+            type="button"
+            className="segmented__option"
+            aria-pressed={!asking}
+            onClick={() => setAsking(false)}
+          >
+            Reply
+          </button>
+          <button
+            type="button"
+            className="segmented__option"
+            aria-pressed={asking}
+            onClick={() => setAsking(true)}
+          >
+            Ask agent
+          </button>
+        </fieldset>
+      )}
+      <div hidden={!!offer && asking}>{children}</div>
+      {offer && (
+        <AgentPanel
+          entry={entry}
+          id={id}
+          offer={offer}
+          open={asking}
+          read={read}
+          recheck={() => void capability.refetch()}
+        />
+      )}
+    </>
+  );
+}
+
+const states: Record<SharedWorkState, string> = {
+  waiting: 'Waiting to start',
+  placing: 'Starting',
+  placed: 'Request processed',
+  refused: 'Request declined',
+  withdrawn: 'Request withdrawn',
+  unconfirmed: 'Checking progress',
+};
+type Pending = {
+  intent: SharedAgentRequest;
+  status?: SharedWorkState;
+  uncertain?: 'send' | 'withdraw';
+};
+const terminal = (state?: SharedWorkState) =>
+  state === 'placed' || state === 'withdrawn' || state === 'refused';
+
+function AgentPanel({
+  entry,
+  id,
+  offer,
+  open,
+  read,
+  recheck,
+}: {
+  entry: Entry;
+  id: string;
+  offer: Available;
+  open: boolean;
+  read: Read;
+  recheck(): void;
+}) {
+  const { apiBase, principalId, shared } = entry;
+  const task: SharedTaskIdentity = {
+    projectId: shared.project.localProjectId,
+    taskId: shared.task.id,
+    taskCreatedAt: shared.task.createdAt,
+  };
+  const [draft, setDraft] = useState('');
+  const [model, setModel] = useState<string>();
+  const [selection, setSelection] = useState<string>();
+  const [refine, setRefine] = useState<string>();
+  const [pending, setPending] = useState<Pending>();
+  const [busy, setBusy] = useState(false);
+  const sending = useRef(false);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const [notice, setNotice] = useState('');
+  const { DiscardModal } = useUnsavedGuard(!!draft.trim());
+  const models = offer.agents.flatMap((agent) =>
+    agent.modelIds.map((modelId) => ({
+      key: JSON.stringify([
+        agent.agentId,
+        modelId,
+        agent.definitionFingerprint,
+      ]),
+      agentId: agent.agentId,
+      modelId,
+    })),
+  );
+  const selectedModel =
+    model === undefined
+      ? models[0]
+      : models.find((option) => option.key === model);
+  const brief = offer.context!;
+  const publications = useQuery({
+    ...localQuery,
+    queryKey: ['guest-agent-answers', id],
+    enabled: open,
+    queryFn: ({ signal }) =>
+      read(signal, (options) =>
+        fetchSharedTaskRoomResults(apiBase, task, options),
+      ),
+    refetchInterval: refreshMs,
+  });
+  const answers = publications.isSuccess
+    ? [...publications.data].sort(
+        (a, b) => a.reference.sequence - b.reference.sequence,
+      )
+    : [];
+  const keyOf = (ref: SharedResultRef) =>
+    JSON.stringify([
+      ref.sessionId,
+      ref.turnId,
+      ref.sequence,
+      ref.proposalDigest,
+      ref.contentDigest,
+    ]);
+  const selected = answers.find(
+    ({ reference }) => keyOf(reference) === selection,
+  )?.reference;
+  const answer = useQuery({
+    ...localQuery,
+    queryKey: ['guest-agent-answer', id, selection],
+    enabled: open && !!selected,
+    queryFn: ({ signal }) =>
+      read(signal, (options) =>
+        fetchSharedTaskRoomResult(apiBase, task, selected!, options),
+      ),
+  });
+  const refining =
+    refine && refine === selection && selected && answer.isSuccess
+      ? selected
+      : undefined;
+  const status = useQuery({
+    ...localQuery,
+    queryKey: [
+      'guest-agent-status',
+      id,
+      pending?.intent.operationId,
+      pending?.uncertain,
+      pending?.status,
+    ],
+    enabled: open && !!pending && !terminal(pending.status),
+    queryFn: ({ signal }) =>
+      read(signal, (options) =>
+        fetchSharedTaskRoomRequests(apiBase, task, pending!.intent, options),
+      ),
+    refetchInterval: (query) =>
+      terminal(query.state.data?.[0]?.state) ? false : refreshMs,
+  });
+  const state = status.isSuccess
+    ? (status.data[0]?.state ?? pending?.status)
+    : pending?.status;
+  const locked = busy || (!!pending && !terminal(state));
+
+  async function dispatch(
+    intent: SharedAgentRequest,
+    action: 'send' | 'withdraw',
+  ) {
+    if (sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    setNotice('');
+    try {
+      const command =
+        action === 'send'
+          ? submitSharedTaskRoomAgentRequest
+          : withdrawSharedTaskRoomRequest;
+      const response = await read(undefined, (options) =>
+        command(apiBase, task, intent, options),
+      );
+      if (response.kind === 'not-sent') {
+        setNotice(
+          action === 'withdraw'
+            ? 'Check the request. It may have started.'
+            : 'Check the current brief and agent before trying again.',
+        );
+        recheck();
+        if (pending) void status.refetch();
+        return;
+      }
+      if (action === 'send') {
+        setDraft('');
+        setRefine(undefined);
+      }
+      if (response.kind === 'accepted') {
+        setPending({ intent, status: response.record.state });
+        void publications.refetch();
+      } else {
+        setPending({ intent, uncertain: action });
+      }
+    } catch {
+      setPending({ intent, uncertain: action });
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  }
+
+  function send() {
+    if (!selectedModel || !draft.trim() || locked || (refine && !refining))
+      return;
+    const intent: SharedAgentRequest = {
+      version: TASK_ROOM_SHARED_WORK_VERSION,
+      operationId: randomCorrelationId(),
+      expectedActorId: principalId,
+      taskCreatedAt: task.taskCreatedAt,
+      agentId: selectedModel.agentId,
+      modelId: selectedModel.modelId,
+      prompt: draft.trim(),
+      context: {
+        version: TASK_ROOM_SHARED_CONTEXT_VERSION,
+        brief: {
+          documentRevision: brief.documentRevision,
+          digest: brief.digest,
+        },
+        results: refining ? [refining] : [],
+      },
+      target: refining
+        ? {
+            kind: 'thread',
+            thread: {
+              ...task,
+              conversationId: refining.conversationId,
+              originSessionId: refining.originSessionId,
+            },
+          }
+        : { kind: 'new-thread' },
+    };
+    void dispatch(intent, 'send');
+  }
+
+  return (
+    <>
+      <section className="guest-agent" hidden={!open} aria-label="Task agent">
+        <div className="guest-agent__row">
+          <StatusChip>Text only · This Station</StatusChip>
+          {models.length === 1 ? (
+            <span>
+              {models[0].agentId} · {models[0].modelId}
+            </span>
+          ) : (
+            <Select
+              aria-label="Agent and model"
+              disabled={locked}
+              value={selectedModel?.key ?? ''}
+              onChange={(event) => setModel(event.target.value)}
+            >
+              {!selectedModel && (
+                <option value="">Choose an agent and model</option>
+              )}
+              {models.map((option) => (
+                <option key={option.key} value={option.key}>
+                  {option.agentId} · {option.modelId}
+                </option>
+              ))}
+            </Select>
+          )}
+        </div>
+        <details>
+          <summary>Task brief · Answers shared with this Project</summary>
+          <strong>{brief.title}</strong>
+          {brief.description && <p>{brief.description}</p>}
+          <pre>{brief.text}</pre>
+        </details>
+        {publications.isError && (
+          <Button onClick={() => void publications.refetch()}>
+            Retry shared answers
+          </Button>
+        )}
+        {!!answers.length && (
+          <fieldset className="guest-agent__row" aria-label="Published answers">
+            {answers.map(({ reference }, index) => {
+              const key = keyOf(reference);
+              return (
+                <Button
+                  key={key}
+                  aria-pressed={selection === key}
+                  variant={selection === key ? 'secondary' : 'ghost'}
+                  onClick={() => {
+                    setSelection(key);
+                    setRefine(undefined);
+                  }}
+                >
+                  View answer {index + 1}
+                </Button>
+              );
+            })}
+          </fieldset>
+        )}
+        {selected &&
+          (answer.isSuccess ? (
+            <>
+              <section aria-label="Published answer">
+                <pre>{answer.data}</pre>
+              </section>
+              <Button
+                variant="ghost"
+                tone="link"
+                disabled={locked}
+                onClick={() => {
+                  setRefine(refining ? undefined : selection);
+                  field.current?.focus();
+                }}
+              >
+                {refining ? 'Remove answer from request' : 'Refine this answer'}
+              </Button>
+            </>
+          ) : answer.isError ? (
+            <Button onClick={() => void answer.refetch()}>Retry answer</Button>
+          ) : (
+            <p role="status">Opening answer…</p>
+          ))}
+        {refine && !refining && (
+          <Button onClick={() => setRefine(undefined)}>
+            Remove unavailable answer
+          </Button>
+        )}
+        {pending && (
+          <div className="guest-agent__row">
+            <StatusChip role="status" running={!terminal(state)}>
+              {state
+                ? states[state]
+                : pending.uncertain === 'withdraw'
+                  ? 'Withdrawal unconfirmed'
+                  : 'Request unconfirmed'}
+            </StatusChip>
+            {!terminal(state) && (
+              <Button
+                variant="ghost"
+                onClick={() => void status.refetch()}
+                disabled={busy || status.isFetching}
+              >
+                Check request
+              </Button>
+            )}
+            {state === 'waiting' && (
+              <Button
+                disabled={busy}
+                onClick={() => void dispatch(pending.intent, 'withdraw')}
+              >
+                Withdraw request
+              </Button>
+            )}
+            {!state && pending.uncertain === 'send' && status.isSuccess && (
+              <Button
+                disabled={busy}
+                onClick={() => void dispatch(pending.intent, 'send')}
+              >
+                Retry same request
+              </Button>
+            )}
+          </div>
+        )}
+        {!locked && (
+          <>
+            <label>
+              {refining ? 'Refine the selected answer' : 'Ask about this Task'}
+              <textarea
+                ref={field}
+                aria-label="Ask about this Task"
+                placeholder={
+                  refining
+                    ? 'What should change?'
+                    : 'What would you like to know?'
+                }
+                rows={3}
+                maxLength={12000}
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+              />
+            </label>
+            <Button
+              variant="primary"
+              onClick={send}
+              disabled={
+                !draft.trim() || !selectedModel || (!!refine && !refining)
+              }
+            >
+              Send to agent
+            </Button>
+          </>
+        )}
+        {busy && <p role="status">Sending…</p>}
+        {notice && <p role="status">{notice}</p>}
+      </section>
+      <DiscardModal />
+    </>
+  );
+}
