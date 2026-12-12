@@ -1,0 +1,59 @@
+{
+  "revision": "2a9e7a715726ce3e98e143d93e1ec5993d3c9da4",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the Settings section owner, its search catalog and the sidebar tools portal. Search and Filter retain separate handlers. Neither the route nor the state owner moved.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"The new Gallery field measurements are advisory. They do not change the lane registry or promotion rules cited by Operations.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The sidebar search button now exposes its displayed shortcut. Its palette callback and the chat composer, selection and send paths are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"SectionNavigation still uses the active key by default. The All sections value is used when a caller suppresses selection during search. Developer keeps its rail and picker.","inputs":["docs/design/developer-surface.md","src-ui/src/components/SectionNavigation.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Traced the search terms to existing theme and push rows, empty search recovery to the current section and the Log Level select to the existing draft callback. Row IDs, scopes and storage did not move.","inputs":["docs/design/settings-architecture.md","src-ui/src/components/SectionNavigation.tsx","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/SystemSection.tsx","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Compared the launch triage entries for Log Level and the appearance and notification rows with the updated catalog. Search aliases add no setting or storage key.","inputs":["docs/design/settings-launch-triage.md","src-ui/src/views/settings/SystemSection.tsx","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The Settings guide adds search examples above the preview list. Tool-family activation and the preview link used in this guide are unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/android-build.md","note":"The System section keeps InstalledAppBuildProvenance and the platform condition. Only the Log Level field changed. No native build claim added.","inputs":["docs/guides/android-build.md","src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Reviewed removed raw select and legacy token allowances against the component scan. The shared control policy and its thresholds still apply.","inputs":["docs/guides/code-hygiene.md","scripts/component-style-hygiene-baseline.json"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Gallery still blocks the same accessibility and geometry checks. The added phone typography report is advisory, with no change to code quality enforcement.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Verified that System still delegates to DesktopUpdateCheck. Changing the Log Level select has no effect on desktop download policy.","inputs":["docs/guides/desktop-build.md","src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked that the update anchors and connected server update controls are unchanged. Log Level is a separate field from tray navigation.","inputs":["docs/guides/desktop-tray.md","src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Confirmed the Settings search examples leave the preview table, default choices and Station and device scopes intact. No preview was promoted by this work.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"The System field still changes only config.logLevel. Runtime ports, channel identity, launcher and build details are untouched.","inputs":["docs/guides/release-channel-ports.md","src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"Compared the Gallery measurement and review output with their browser and command tests. The notification layout test uses a real Chromium launch registered in the process-heavy set. The review output leaves the verdict unchanged.","inputs":["docs/guides/testing.md","scripts/__tests__/gallery-ui-audit.browser.test.ts","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"docs/guides/theming.md","note":"UI agent guidance now calls for both themes, scale extremes and combined previews. The token roles, theme resolution and device preference storage are unchanged.","inputs":["docs/guides/theming.md","src-ui/AGENTS.md"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the push toggle key and BrowserPushStatus. The description now applies in either state. Browser subscription and Android delivery remain separate.","inputs":["docs/guides/web-push-notifications.md","src-ui/src/views/settings/VoiceFeaturesSection.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Compared the UI instructions with the shared state and control owners. The workflow and field checks extend verification without adding another primitive.","inputs":["docs/patterns/frontend.md","src-ui/AGENTS.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The existing Settings search and deep link journeys still route to the same row IDs. New aliases add entry terms for quiet hours and appearance.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked Settings search, clearing and refocus against highlight handling. No deep link ID, route parser or target selection rule changed.","inputs":["docs/reference/settings-deep-links.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The Settings edits do not touch disclosure choices, consent persistence, telemetry save handling or startup behavior.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Verified the quiet hours and text size examples against the search catalog and rendered results. Clear search restores the prior topic and focus. The responsive picker shows All sections during filtering.","inputs":["docs/user/settings.md","src-ui/src/components/SectionNavigation.tsx","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"scripts/AGENTS.md","note":"The browser layout test is registered with the other Chromium users. Gallery field review does not add a lane or change resource admission.","inputs":["scripts/AGENTS.md","docs/guides/testing.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"src-server/AGENTS.md","note":"The testing guide change describes browser typography measurement only. Server persistence, scope and fixture expectations are unchanged.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed preview checks and entry-to-result guidance against Gallery reporting, the real notification components and focused regression tests. Static geometry is separate from save evidence.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/CLAUDE.md","note":"The UI Claude entry still imports the paired UI instructions, including the new preview and workflow checks.","inputs":["src-ui/CLAUDE.md","src-ui/AGENTS.md"]},
+
+    {"path":"tests/AGENTS.md","note":"The browser audit still runs against rendered controls. The added field check and replacement geometry test retain the fixture and test effectiveness route.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

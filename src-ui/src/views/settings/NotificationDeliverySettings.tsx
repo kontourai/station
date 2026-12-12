@@ -266,8 +266,7 @@ function NotificationDeliveryPreferences() {
                       setSurface({ ...surfacePrefs, hideContent })
                     }
                   >
-                    Hide content
-                    <span className="sr-only"> on {device.name}</span>
+                    Hide content on {device.name}
                   </Checkbox>
                 </div>
               );
