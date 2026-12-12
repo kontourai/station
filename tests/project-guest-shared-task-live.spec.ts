@@ -11,6 +11,7 @@ import { readE2EOperatorCredential } from './helpers/e2e-operator-credential';
 import { test } from './helpers/fixture-audit';
 import {
   allocateLiveStation,
+  approveGuestBrowserOnHost,
   requestGuestBrowserAccess,
   startStation,
   stationRootForLiveHome,
@@ -234,11 +235,15 @@ test.describe
           .getByRole('radio', { name: /Use guest\.viewer’s Project access/ })
           .check();
         await devices
-          .getByRole('textbox', { name: /Number shown on/ })
-          .fill(shown);
-        await devices
-          .getByRole('button', { name: 'Approve', exact: true })
+          .getByRole('button', { name: 'Continue', exact: true })
           .click();
+        await expect(
+          devices.getByText(
+            `station environment access approve ${pairingRequest.requestId} --bind-account`,
+            { exact: true },
+          ),
+        ).toBeVisible();
+        await approveGuestBrowserOnHost(live, pairingRequest.requestId, shown);
 
         await expect(
           guest.getByRole('button', { name: 'All shared Projects' }),
