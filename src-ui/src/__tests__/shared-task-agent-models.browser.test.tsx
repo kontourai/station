@@ -135,7 +135,7 @@ test.each([390, 1440])(
       const dialog = page.getByRole('dialog', { name: 'Shared Task models' });
       const other = dialog.getByRole('checkbox', { name: 'writer:7b' });
       const unavailable = dialog.getByRole('checkbox', { name: longTag });
-      const save = dialog.getByRole('button', { name: 'Save models' });
+      const save = dialog.getByRole('button', { name: 'Save', exact: true });
       await other.waitFor();
       expect(await save.isEnabled()).toBe(false);
       if (touch) await unavailable.tap();
@@ -156,6 +156,19 @@ test.each([390, 1440])(
         expect(box.width).toBeGreaterThanOrEqual(44);
         expect(box.height).toBeGreaterThanOrEqual(44);
         expect(box.x).toBeGreaterThan(bounds.x + bounds.width / 2);
+        const placement = await save.evaluate((button) => {
+          const rect = button.getBoundingClientRect();
+          const footer = button.closest('.station-dialog__footer')!;
+          const padding = Number.parseFloat(
+            getComputedStyle(footer).paddingRight,
+          );
+          return {
+            height: rect.height,
+            endGap: footer.getBoundingClientRect().right - padding - rect.right,
+          };
+        });
+        expect(placement.height).toBeGreaterThanOrEqual(touch ? 44 : 32);
+        expect(Math.abs(placement.endGap)).toBeLessThanOrEqual(1);
         expect(
           await dialog
             .getByText(longTag)

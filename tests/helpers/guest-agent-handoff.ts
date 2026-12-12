@@ -1,4 +1,7 @@
-import { isSharedResultRef } from '@kontourai/station-contracts/task-room-work';
+import {
+  isSharedResultRef,
+  TASK_ROOM_SHARED_WORK_VERSION,
+} from '@kontourai/station-contracts/task-room-work';
 import {
   changeProjectAccess,
   getProjectAccess,
@@ -345,6 +348,7 @@ export async function exerciseGuestAgentHandoff(input: {
   expect([...fragment.keys()]).toEqual(['project', 'share', 'discussion']);
   expect(fragment.get('share')).toBe(shareId);
   expect(fragment.get('discussion')).toMatch(/^[a-f0-9]{64}$/);
+  const taskBookmark = viewer.url();
   await viewer.bringToFront();
   await viewer.goto('about:blank');
   await viewer.goto(copied.href);
@@ -356,6 +360,10 @@ export async function exerciseGuestAgentHandoff(input: {
   await expect(
     linked.getByRole('button', { name: 'View answer 2' }),
   ).toBeVisible();
+  await expect(
+    viewer.getByRole('region', { name: 'Published answer' }),
+  ).toContainText(/Friday/i);
+  await expect(linked).toBeFocused();
   await capture('discussion-link.png', viewer);
   await role(viewer, 'viewer');
   expect((await read(viewer, publications)).status).toBe(404);
@@ -384,6 +392,15 @@ export async function exerciseGuestAgentHandoff(input: {
   expect(history.status).toBe(200);
   expect(history.body.data.kind).toBe('available');
   expect(JSON.stringify(history.body.data)).not.toContain('Support confirmed');
+  // Return through the guest navigation. The withdrawal check below uses
+  // the Task bookmark independently of the denied discussion link.
+  await viewer
+    .getByRole('button', { name: 'Shared Tasks', exact: true })
+    .click();
+  await viewer
+    .getByRole('button', { name: /Review the launch checklist/ })
+    .click();
+  await expect(viewer).toHaveURL(taskBookmark);
   // Only the operator can stop offering this Agent. Check a still-authorized
   // Contributor before any preview, account or role is changed.
   const settings = await operator.context().newPage();
@@ -438,7 +455,13 @@ export async function exerciseGuestAgentHandoff(input: {
     await expect(
       settings.getByRole('button', { name: 'Set up', exact: true }),
     ).toBeVisible();
-    expect((await read(guest, capability)).status).toBe(404);
+    const past = await read(guest, capability);
+    expect(past.status).toBe(200);
+    expect(past.body.data).toEqual({
+      version: TASK_ROOM_SHARED_WORK_VERSION,
+      kind: 'unavailable',
+      reason: 'agent',
+    });
     const retained = await read(guest, publications);
     expect(retained.status).toBe(200);
     expect(
@@ -449,6 +472,33 @@ export async function exerciseGuestAgentHandoff(input: {
       guest.getByRole('textbox', { name: 'Reply to this Task' }),
     ).toBeVisible();
     await expect(ask(guest)).toHaveCount(0);
+    const archive = guest.getByRole('button', { name: 'Past answers' });
+    await archive.press('Enter');
+    await guest.getByRole('button', { name: 'Answer 2 · Teammate' }).click();
+    const published = guest.getByRole('region', { name: 'Published answer' });
+    await expect(published).toContainText(/Support confirmed/i);
+    await expect(
+      guest.getByRole('button', { name: 'Refine', exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      guest.getByRole('textbox', { name: 'Ask about this Task' }),
+    ).toHaveCount(0);
+    await guest.getByRole('button', { name: 'Answer 1 · You' }).click();
+    await guest.getByRole('button', { name: 'Comments · 1' }).click();
+    await expect(published).toContainText(/Friday/i);
+    await expect(
+      guest.getByRole('article', { name: 'Thread 1 · open' }),
+    ).toContainText('Unselected note: Pineapple.');
+    await expect(
+      guest.getByRole('button', {
+        name: /Add comment|Select feedback|Resolve/,
+      }),
+    ).toHaveCount(0);
+    await capture('past-answers.png', guest);
+    await guest.getByRole('button', { name: 'Reply', exact: true }).click();
+    await expect(
+      guest.getByRole('textbox', { name: 'Reply to this Task' }),
+    ).toBeEditable();
   } finally {
     await settings.close();
   }
@@ -465,5 +515,8 @@ export async function exerciseGuestAgentHandoff(input: {
       }),
     ).toBeVisible();
     await expect(ask(page)).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Past answers' }),
+    ).toHaveCount(0);
   }
 }

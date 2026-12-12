@@ -860,8 +860,8 @@ stay enabled. Comments also need Task review. Switch to **Reply** to keep
 talking with teammates.
 
 To bring another Contributor to an [answer discussion](agent-configuration.md#comment-on-a-shared-answer),
-open **Ask agent → Comments** on a published answer and choose the link icon
-beside **Reply** or **Reopen**. Send the link yourself. It uses the address
+open **Comments** on a published answer in **Ask agent** or **Past answers**.
+Choose the thread’s link icon. Send the link yourself. It uses the address
 of the Station you opened, so both browsers must be able to reach it.
 The recipient signs in and needs access to that Task, shared answers and
 comments. Station checks the exact publication and focuses the linked thread.

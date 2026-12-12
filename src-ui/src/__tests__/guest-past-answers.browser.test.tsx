@@ -170,6 +170,17 @@ test.each([390, 1440])(
             () => document.documentElement.scrollWidth <= window.innerWidth,
           ),
         ).toBe(true);
+        const alignment = await page
+          .getByRole('group', { name: 'Task action' })
+          .evaluate((group) => {
+            const parent = group.parentElement!;
+            return (
+              parent.getBoundingClientRect().right -
+              Number.parseFloat(getComputedStyle(parent).paddingRight) -
+              group.getBoundingClientRect().right
+            );
+          });
+        expect(Math.abs(alignment)).toBeLessThanOrEqual(1);
         const link = page.getByRole('button', {
           name: 'Copy link to thread 1',
         });
