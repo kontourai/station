@@ -12,9 +12,8 @@
   <img src="tests/screenshots.baseline/room-task-thread-light-desktop.png" width="900" alt="A Station Task room for the Task Fix the Android sign-in crash. Maya Chen attaches a crash report and asks the agent Scout to find the cause. Scout answers with the cause and a Kotlin fix, and a teammate replies that it unblocks the release.">
 </picture>
 
-Agent work shouldn’t be trapped in one terminal or provider. Pick up where you
-left off, bring your team into the work, and make what your agents produce
-something you can build on together.
+*The sample above illustrates the team workflow we're building. See
+[current sharing limits](#current-sharing-limits) before inviting a teammate.*
 
 Station is an open-source workspace for running coding agents and reviewing
 their work. It runs on a computer you control and has a public SDK for plugins.
@@ -192,24 +191,28 @@ Station is in active development. Install the Nightly with one command, use a
 Nightly desktop build, or run from source. The first Stable release is in
 preparation; no Stable release is published yet.
 
-### From your first idea to what you ship
+### Start alone. Bring someone in at the decision.
 
-Plan, build, and ship with your coding agents. Start on your own, then bring
-in teammates who can make decisions with you and take the work forward
-themselves. See progress as it happens, share what you learn, and build on
-work already done.
-
-The following team experience is product direction. Current sharing limits
-are described below.
+Work privately with your coding agent. When you need a second opinion,
+publish a Task and invite a teammate to the Project. They can read the
+brief and discuss the rollout window with you right beside the work.
+You can keep working on your other Tasks without publishing them.
 
 ### Current sharing limits
 
-You can invite people to a Project and give them a role. After signing in and
-getting their browser approved, they can read the Tasks you publish for them.
-Editing Tasks and running agents from that entry aren’t available yet. Review
-and member-presence UI include Feature Previews. Pairing connects your own
-devices; it isn’t team access. Read [sharing setup and current limits](docs/guides/deployment-authentication.md)
-before inviting someone.
+Sharing is optional. On a Station with [sharing set up](docs/guides/deployment-authentication.md#invite-and-manage-people-from-a-project),
+a Task invitation opens that Task and grants a **Project role** on acceptance.
+The role covers other published Tasks in the Project too.
+
+- **Read** — your teammate signs in, accepts the invitation and gets their
+  browser approved. New browsers start read-only.
+- **Reply** — give them the Commenter role and enable **Participate in shared
+  Projects** for their browser. They can then choose **Check reply access**.
+- **Run agents or edit Tasks** — these actions are unavailable from the guest
+  view. Review and member presence include Feature Previews.
+
+Use [device pairing](docs/user/getting-started.md#connect-your-phone) to
+continue your own work on another device.
 
 Plugins reports incomplete update checks and keeps the updates it found. See the
 [plugin guide](docs/guides/plugins.md) for installation, recovery and inspection.
