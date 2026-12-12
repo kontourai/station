@@ -110,7 +110,9 @@
 
     "src-server/services/orchestration/shared-compute-generations.ts",
 
-    "src-server/services/orchestration/shared-task-room-turn.ts"
+    "src-server/services/orchestration/shared-task-room-turn.ts",
+
+    "src-ui/src/views/account/GuestPendingRequests.tsx"
   ],
 
   "checks": [
