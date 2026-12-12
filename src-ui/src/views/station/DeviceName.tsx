@@ -8,6 +8,27 @@ import { Tag } from '../../components/Tag';
 /** The longest device name the Station accepts. */
 const DEVICE_NAME_MAX_LENGTH = 64;
 
+function DeviceIdentity({
+  device,
+  thisDevice,
+}: {
+  device: PairedDevice;
+  thisDevice: boolean;
+}) {
+  const account = describeDeviceAccountBinding(device);
+  return (
+    <>
+      <span className="station-device-name__line">
+        <strong>{device.name}</strong>
+        {thisDevice ? <Tag>This device</Tag> : null}
+      </span>
+      {account ? (
+        <bdi className="station-device-name__account">{account}</bdi>
+      ) : null}
+    </>
+  );
+}
+
 /**
  * A device's name and when it connected, with an inline rename where the
  * Station would take one. The Station names a device by its browser and system
@@ -51,17 +72,10 @@ export function DeviceName({
   onRename: (name: string) => Promise<boolean>;
 }) {
   const [draft, setDraft] = useState(device.name);
-  const account = describeDeviceAccountBinding(device);
   if (!renaming)
     return (
       <div className="station-device-name">
-        <span className="station-device-name__line">
-          <strong>{device.name}</strong>
-          {thisDevice ? <Tag>This device</Tag> : null}
-        </span>
-        {account ? (
-          <bdi className="station-device-name__account">{account}</bdi>
-        ) : null}
+        <DeviceIdentity device={device} thisDevice={thisDevice} />
         <span className="station-device-name__meta">
           {connectedLabel}
           {canRename ? (

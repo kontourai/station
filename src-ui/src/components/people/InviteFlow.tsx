@@ -32,6 +32,30 @@ export function invitationLink(
   return invite.href;
 }
 
+function InvitationAddress({
+  invitationOrigin,
+}: {
+  invitationOrigin?: string;
+}) {
+  return (
+    <div className="invite-flow__address">
+      {invitationOrigin ? (
+        <>
+          <span>Recipients sign in at</span>
+          <code>{invitationOrigin}</code>
+          <p>
+            {isLoopbackOrigin(invitationOrigin)
+              ? 'This address only works on this computer. Choose a reachable sign-in address before inviting someone elsewhere.'
+              : 'Recipients must be able to reach this address. Creating a link does not make this Station public.'}
+          </p>
+        </>
+      ) : (
+        <p>Configure account sign-in on this Station before creating a link.</p>
+      )}
+    </div>
+  );
+}
+
 export function InviteFlow({
   invitationOrigin,
   fromTask = false,
@@ -57,27 +81,12 @@ export function InviteFlow({
   const { DiscardModal } = useUnsavedGuard(email.trim().length > 0);
   const readOnly = writeDisabledReason !== undefined;
   const unavailable = busy || readOnly || !invitationOrigin;
-  const canInvite = !unavailable && canGrant(role);
+  const assignable = canGrant(role);
+  const canInvite = !unavailable && assignable;
 
   const linkSettings = (
     <>
-      <div className="invite-flow__address">
-        {invitationOrigin ? (
-          <>
-            <span>Recipients sign in at</span>
-            <code>{invitationOrigin}</code>
-            <p>
-              {isLoopbackOrigin(invitationOrigin)
-                ? 'This address only works on this computer. Choose a reachable sign-in address before inviting someone elsewhere.'
-                : 'Recipients must be able to reach this address. Creating a link does not make this Station public.'}
-            </p>
-          </>
-        ) : (
-          <p>
-            Configure account sign-in on this Station before creating a link.
-          </p>
-        )}
-      </div>
+      <InvitationAddress invitationOrigin={invitationOrigin} />
       <Checkbox
         checked={restrictEmail}
         disabled={unavailable}
@@ -148,7 +157,7 @@ export function InviteFlow({
           title={readOnly ? writeDisabledReason : undefined}
         />
         <p role="status">
-          {canGrant(role)
+          {assignable
             ? INVITATION_ACCESS[role]
             : 'You cannot assign this role. Refresh the page to check your access.'}
         </p>
