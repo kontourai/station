@@ -110,7 +110,15 @@
 
     "src-ui/src/views/station/StationDevices.tsx",
 
-    "packages/connect/src/core/deviceAccessLevels.ts"
+    "packages/connect/src/core/deviceAccessLevels.ts",
+
+    "src-ui/src/components/people/InvitationAccess.tsx",
+
+    "src-ui/src/components/people/InvitationScope.tsx",
+
+    "src-ui/src/views/project-settings/AccessPanelView.tsx",
+
+    "src-ui/src/views/project-page/ProjectTaskSharingControl.tsx"
   ],
 
   "checks": [
