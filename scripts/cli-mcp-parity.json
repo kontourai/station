@@ -634,7 +634,7 @@
     },
     "mcp-clients serve": {
       "exempt": "local-host",
-      "reason": "Runs the local stdio MCP transport for a paired Station profile."
+      "reason": "Runs the local stdio MCP transport for a paired Station."
     },
     "media-tools download": {
       "exempt": "local-host",
