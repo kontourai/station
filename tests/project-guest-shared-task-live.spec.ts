@@ -10,9 +10,11 @@ import { expect, type Page } from '@playwright/test';
 import { localLabEnvironment } from '../scripts/lib/local-collaboration-process.mjs';
 import { readE2EOperatorCredential } from './helpers/e2e-operator-credential';
 import { test } from './helpers/fixture-audit';
+import { openGuestPages } from './helpers/guest-browser';
 import {
   allocateLiveStation,
   approveGuestBrowserOnHost,
+  prepareLiveStationBuild,
   requestGuestBrowserAccess,
   startStation,
   stationRootForLiveHome,
@@ -141,12 +143,13 @@ test.describe
 
     // biome-ignore lint/correctness/noEmptyPattern: Playwright requires fixture destructuring before testInfo
     test.beforeAll(async ({}, testInfo) => {
-      testInfo.setTimeout(180_000);
+      testInfo.setTimeout(240_000);
       live = await allocateLiveStation(
         'station-guest-acceptance-',
         'guest-proof',
       );
-      await startStation(live, true, {
+      await prepareLiveStationBuild(live, localLabEnvironment());
+      await startStation(live, false, {
         logFile: testInfo.outputPath(`${live.instance}.log`),
         environment: {
           ...localLabEnvironment(),
@@ -187,7 +190,7 @@ test.describe
         );
     });
 
-    test('opens a Task invitation, exchanges feedback, returns and loses revoked access', async ({
+    test('invites a Commenter and Viewer, enforces replies and clears live Chat and Brief on withdrawal', async ({
       browser,
       page: operator,
     }, testInfo) => {
@@ -371,11 +374,10 @@ test.describe
         'share',
       );
       expect(shareId).toBeTruthy();
-      const guestContext = await browser.newContext({
-        colorScheme: 'dark',
-        viewport: { width: 1440, height: 900 },
-      });
-      const guest = await guestContext.newPage();
+      const { guest, viewer, close } = await openGuestPages(
+        browser,
+        live.uiPort,
+      );
       const setGuestTheme = (theme: 'light' | 'dark') =>
         guest.evaluate((value) => {
           localStorage.setItem(
@@ -384,10 +386,11 @@ test.describe
           );
         }, theme);
       const guestAuthorization: string[] = [];
-      guest.on('request', (request) => {
-        const value = request.headers().authorization;
-        if (value) guestAuthorization.push(value);
-      });
+      for (const page of [guest, viewer])
+        page.on('request', (request) => {
+          if (request.headers().authorization)
+            guestAuthorization.push(new URL(request.url()).pathname);
+        });
       try {
         await reviewOffer(
           guest,
@@ -397,7 +400,7 @@ test.describe
           capture,
         );
         await guest.getByRole('button', { name: 'Create an account' }).click();
-        await guest.getByLabel('Username').fill('guest.viewer');
+        await guest.getByLabel('Username').fill('guest.commenter');
         await guest.getByLabel('Password').fill('Guest-acceptance-Aa1!234567');
         await guest
           .getByRole('button', { name: 'Create account and sign in' })
@@ -418,7 +421,9 @@ test.describe
           .getByRole('button', { name: 'Review', exact: true })
           .click();
         await devices
-          .getByRole('radio', { name: /Use guest\.viewer’s Project access/ })
+          .getByRole('radio', {
+            name: /Use guest\.commenter’s Project access/,
+          })
           .check();
         await devices
           .getByRole('button', { name: 'Continue', exact: true })
@@ -525,7 +530,9 @@ test.describe
             guest.getByText('Read-only', { exact: true }),
           ).toBeVisible();
           await expect(
-            guest.getByText(/Participate in shared Projects/),
+            guest.getByText(
+              'Ask the operator to check “Participate in shared Projects” for this browser.',
+            ),
           ).toBeVisible();
           await expect(replyBox).toHaveCount(0);
           await checkAccess.focus();
@@ -545,12 +552,14 @@ test.describe
         await expect(guest.getByText('Still read-only')).toBeVisible();
         await expect(replyBox).toHaveCount(0);
         await devices.goto(`${live.ui}/station/devices`);
-        // Two browsers on the same computer have almost identical device names.
+        // Browser names can be identical. Find the approved account.
         const guestDevice = devices
           .getByRole('row')
           .or(devices.getByRole('listitem'))
           .filter({
-            has: devices.getByText('Account: guest.viewer', { exact: true }),
+            has: devices.getByText('Account: guest.commenter', {
+              exact: true,
+            }),
           });
         await expect(guestDevice).toContainText(accountBoundDevices[0].name);
         const changeAccess = guestDevice.getByRole('button', {
@@ -564,7 +573,9 @@ test.describe
           devices.getByRole('radio', { name: /^Read-only/ }),
         ).toBeChecked();
         await participate.check();
-        const saveAccess = devices.getByRole('button', { name: 'Save access' });
+        const saveAccess = devices.getByRole('button', {
+          name: 'Save access',
+        });
         await saveAccess.click();
         await expect(saveAccess).toBeHidden();
         // Reopen the saved grant from the server, including the mobile card.
@@ -593,10 +604,121 @@ test.describe
         }
         await devices.close();
         await checkAccess.click();
+        await expect(replyBox).toBeEditable();
+        const invitation = await changeProjectAccess(
+          live.api,
+          shared.slug,
+          {
+            kind: 'invite',
+            scope: enabled.view.scope,
+            email: null,
+            role: 'viewer',
+            expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+          },
+          operatorOptions,
+        );
+        if (invitation.kind !== 'invited')
+          throw new Error('Viewer invitation failed');
+        const viewerLink = new URL(inviteUrl);
+        viewerLink.hash = new URLSearchParams({
+          invitation: invitation.token,
+          share: shareId!,
+        }).toString();
+        await viewer.goto(viewerLink.href);
+        await expect(viewer.getByText('Viewer', { exact: true })).toBeVisible();
+        await viewer.getByRole('button', { name: 'Create an account' }).click();
+        await viewer.getByLabel('Username').fill('guest.viewer');
+        await viewer
+          .getByLabel('Password')
+          .fill('Viewer-acceptance-Aa1!234567');
+        await viewer
+          .getByRole('button', { name: 'Create account and sign in' })
+          .click();
+        await viewer.getByRole('button', { name: 'Accept invitation' }).click();
+        const request = await requestGuestBrowserAccess(viewer);
+        const code = viewer.getByText(/^\d{3} \d{3}$/);
+        await expect(code).toBeVisible();
+        const digits = (await code.textContent())!.replaceAll(' ', '');
+        expect(digits).toBe(request.matchNumber);
+        await approveGuestBrowserOnHost(live, request.requestId, digits);
+        await expect(viewer.getByText(documentMarker)).toBeVisible({
+          timeout: 15_000,
+        });
+        const newDevices = (await listDevices()).filter(
+          (device) =>
+            device.revokedAt === null &&
+            device.principalBinding?.kind === 'account' &&
+            device.id !== admittedDeviceId,
+        );
+        expect(newDevices).toHaveLength(1);
+        // Grant both browsers participation. Only Project membership should now differ.
+        const grant = await fetch(
+          `${live.api}/api/pairing/devices/${newDevices[0].id}/scope`,
+          {
+            method: 'POST',
+            headers: operatorHeaders,
+            body: JSON.stringify({
+              scope: ['orchestration:read', 'orchestration:operate'],
+            }),
+          },
+        );
+        expect(grant.status).toBe(200);
+        await viewer.getByRole('tab', { name: 'Chat', exact: true }).click();
+        await expect(viewer.getByText(messageMarker)).toBeVisible();
+        await viewer
+          .getByRole('button', { name: 'Check reply access' })
+          .click();
+        await expect(viewer.getByText('Still read-only')).toBeVisible();
+        await expect(
+          viewer.getByRole('textbox', { name: 'Reply to this Task' }),
+        ).toHaveCount(0);
+        const principal = async (page: Page) =>
+          page.evaluate(async () => {
+            const response = await fetch('/api/account-auth/session');
+            if (!response.ok) throw new Error('Missing guest account');
+            return (await response.json()).data.principal.id as string;
+          });
+        const viewerId = await principal(viewer);
+        expect(viewerId).toBeTruthy();
+        expect(viewerId).not.toBe(await principal(guest));
+        const forbidden = await viewer.evaluate(
+          async ({ task, shareId, viewerId }) => {
+            const response = await fetch(
+              `/api/tasks/${encodeURIComponent(task.id)}/room/messages`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  proposalId: crypto.randomUUID(),
+                  text: 'Viewer reply must be refused',
+                  occurredAt: new Date().toISOString(),
+                  expectedTaskCreatedAt: task.createdAt,
+                  expectedMember: { shareId, principalId: viewerId },
+                }),
+              },
+            );
+            return { status: response.status, body: await response.json() };
+          },
+          {
+            task: { id: sharedTask.id, createdAt: sharedTask.createdAt },
+            shareId,
+            viewerId,
+          },
+        );
+        expect(forbidden).toMatchObject({
+          status: 404,
+          body: { success: false, error: 'Room not found' },
+        });
+        await expect(
+          viewer.getByText('Ask a Project admin for the Commenter role.'),
+        ).toBeVisible();
+        await capture('viewer-chat.png', viewer);
         await replyBox.fill('Friday at 10 works for support.');
         await guest.getByRole('button', { name: 'Send reply' }).click();
         await expect(
-          guest.getByText('Friday at 10 works for support.', { exact: true }),
+          guest.getByText('Friday at 10 works for support.', {
+            exact: true,
+          }),
         ).toBeVisible();
         await inviteDialog
           .getByRole('button', { name: 'Close invitation' })
@@ -621,6 +743,20 @@ test.describe
             exact: true,
           }),
         ).toBeVisible({ timeout: 15000 });
+        await expect(
+          viewer.getByText('Friday at 10 works for support.', {
+            exact: true,
+          }),
+        ).toBeVisible({ timeout: 15000 });
+        await expect(
+          viewer.getByText('Thanks. I will confirm with release engineering.', {
+            exact: true,
+          }),
+        ).toBeVisible({ timeout: 15000 });
+        await expect(
+          viewer.getByText('Viewer reply must be refused'),
+        ).toHaveCount(0);
+        await viewer.getByRole('tab', { name: 'Brief', exact: true }).click();
         await expect(replyBox).toHaveValue('One more thing');
         await replyBox.fill('');
         await guest.getByRole('tab', { name: 'Brief', exact: true }).click();
@@ -722,33 +858,46 @@ test.describe
         expect(
           new URLSearchParams(new URL(bookmark).hash.slice(1)).get('share'),
         ).toBe(shareId);
+        await expect(viewer.getByText(documentMarker)).toBeVisible();
+        const viewerBookmark = viewer.url();
         await operator
           .getByRole('button', { name: 'Revoke sharing', exact: true })
           .click();
         await expect(
           operator.getByText('Task sharing revoked.', { exact: true }),
         ).toBeVisible();
-        const expectAccessLost = async () => {
+        const expectAccessLost = async (page: Page) => {
           await expect(
-            guest.getByText(
-              'Shared Project access changed. Projects refreshed.',
+            page.getByText(
+              'Task access changed. Ask the sender for a new link.',
             ),
-          ).toBeVisible({ timeout: 15_000 });
-          await expect(guest.getByText(messageMarker)).toHaveCount(0);
-          await expect(replyBox).toHaveCount(0);
+          ).toBeVisible({
+            timeout: 15_000,
+          });
+          await expect(page.getByText(messageMarker)).toHaveCount(0);
+          await expect(page.getByText(documentMarker)).toHaveCount(0);
           await expect(
-            guest.getByRole('tab', { name: 'Brief', exact: true }),
+            page.getByRole('textbox', { name: 'Reply to this Task' }),
           ).toHaveCount(0);
           await expect(
-            guest.getByRole('button', { name: 'Refresh', exact: true }),
+            page.getByRole('tab', { name: 'Brief', exact: true }),
+          ).toHaveCount(0);
+          await expect(
+            page.getByRole('button', { name: 'Refresh', exact: true }),
           ).toBeVisible();
         };
         // Check the live Chat before navigation can clear it, then verify
         // the saved publication independently in the same browser.
-        await expectAccessLost();
-        await guest.goto('about:blank');
-        await guest.goto(bookmark);
-        await expectAccessLost();
+        await Promise.all([expectAccessLost(guest), expectAccessLost(viewer)]);
+        await capture('viewer-withdrawn.png', viewer);
+        for (const [page, url] of [
+          [guest, bookmark],
+          [viewer, viewerBookmark],
+        ] as const) {
+          await page.goto('about:blank');
+          await page.goto(url);
+          await expectAccessLost(page);
+        }
         expect(
           (
             await guestRead(
@@ -811,9 +960,9 @@ test.describe
               device.revokedAt === null &&
               device.principalBinding?.kind === 'account',
           ),
-        ).toHaveLength(1);
+        ).toHaveLength(2);
       } finally {
-        await guestContext.close();
+        await close();
       }
     });
   });
