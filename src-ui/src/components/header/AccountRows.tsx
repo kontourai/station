@@ -2,6 +2,7 @@ import { useNavigationActions } from '../../contexts/NavigationContext';
 import { StationToolLibraryProvider } from '../../views/agent-editor/ToolLibraryContext';
 import {
   ChartGlyph,
+  EditGlyph,
   QuestionGlyph,
   SettingsGlyph,
   ShieldGlyph,
@@ -26,13 +27,7 @@ export function AccountRows({
   const { navigate } = useNavigationActions();
   const go = onNavigate ?? navigate;
   const rows = [
-    [
-      'My account',
-      <span key="avatar" className="app-toolbar__overflow-initials">
-        {avatar || initials}
-      </span>,
-      '/profile',
-    ],
+    ['My account', <EditGlyph key="account" />, '/profile'],
     ['Usage & insights', <ChartGlyph key="chart" />, '/profile?section=usage'],
     [
       'Access & permissions',
@@ -45,6 +40,9 @@ export function AccountRows({
   return (
     <>
       <div className="account-menu-summary">
+        <span className="account-menu-avatar" aria-hidden="true">
+          {avatar || initials}
+        </span>
         <strong>{name}</strong>
         <StationToolLibraryProvider>
           <MyAccessPanel compact />
@@ -55,7 +53,7 @@ export function AccountRows({
           key={label}
           type="button"
           role={menu ? 'menuitem' : undefined}
-          className="menu-row"
+          className="menu-row account-menu-item"
           onClick={(event) => {
             event.stopPropagation();
             close();

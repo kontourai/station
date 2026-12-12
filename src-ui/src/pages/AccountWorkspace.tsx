@@ -3,6 +3,17 @@ import { useOwnToolAccess } from '@kontourai/station-sdk/tool-library';
 import { useState, useSyncExternalStore } from 'react';
 import { Button } from '../components/Button';
 import { useAccountIdentity } from '../components/header/AccountIdentity';
+import {
+  BellGlyph,
+  FolderGlyph,
+  InboxGlyph,
+  MonitorGlyph,
+  PeopleGlyph,
+  SettingsGlyph,
+  ShieldGlyph,
+  SunGlyph,
+  TimeGlyph,
+} from '../components/icons/Glyph';
 import { UserDetailModal } from '../components/modals/UserDetailModal';
 import { PageHeaderScope, usePageHeader } from '../components/page-frame';
 import { MyAccessPanel } from '../components/profile/MyAccessPanel';
@@ -56,8 +67,8 @@ function Identity() {
   const [lookup, setLookup] = useState(false);
   return (
     <>
-      <section className="profile-card">
-        <div className="account-line">
+      <section className="profile-card account-identity">
+        <div className="account-banner">
           <span className="account-avatar" aria-hidden="true">
             {avatar}
           </span>
@@ -75,10 +86,11 @@ function Identity() {
         <AuthStatusBadge expanded />
         {user?.alias && <PersonalPreferences key={key} />}
       </section>
-      <section className="profile-card">
+      <section className="profile-card account-links">
         <h2>Personal preferences</h2>
         <p>
-          Device time zone · {Intl.DateTimeFormat().resolvedOptions().timeZone}
+          <TimeGlyph /> Device time zone ·{' '}
+          {Intl.DateTimeFormat().resolvedOptions().timeZone}
         </p>
         {Object.entries({
           'account-preferences': 'Account preferences',
@@ -90,7 +102,14 @@ function Identity() {
             variant="ghost"
             onClick={() => navigate('/settings', { section: key })}
           >
-            {label} →
+            {key === 'appearance' ? (
+              <SunGlyph />
+            ) : key === 'notifications' ? (
+              <BellGlyph />
+            ) : (
+              <SettingsGlyph />
+            )}
+            <span>{label}</span> →
           </Button>
         ))}
       </section>
@@ -124,7 +143,18 @@ function StationView({ page }: { page: 'usage' | 'access' }) {
     return <UsageExplorer operator={operator} station={station?.name} />;
   return (
     <>
-      <nav className="account-line" aria-label="Access views">
+      {station && (
+        <div className="account-banner">
+          <span className="account-badge">
+            <ShieldGlyph />
+          </span>
+          <div>
+            <small>{station.name}</small>
+            <h2>{operator ? 'Station operator' : 'Station member'}</h2>
+          </div>
+        </div>
+      )}
+      <nav className="account-views" aria-label="Access views">
         {tabs.map((label) => (
           <Button
             key={label}
@@ -132,11 +162,20 @@ function StationView({ page }: { page: 'usage' | 'access' }) {
             aria-pressed={current === label}
             onClick={() => setTab(label)}
           >
+            {
+              {
+                'My access': <ShieldGlyph />,
+                Projects: <FolderGlyph />,
+                People: <PeopleGlyph />,
+                Devices: <MonitorGlyph />,
+                Requests: <InboxGlyph />,
+              }[label]
+            }
             {label}
           </Button>
         ))}
       </nav>
-      {current === 'My access' && <MyAccessPanel />}
+      {current === 'My access' && <MyAccessPanel projectsOnly />}
       {current === 'Projects' && (
         <section className="profile-card">
           <h2>Project memberships</h2>

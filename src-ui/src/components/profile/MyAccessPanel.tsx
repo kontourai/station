@@ -6,7 +6,13 @@ import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { SkeletonList } from '../state';
 import './MyAccessPanel.css';
-export function MyAccessPanel({ compact = false }: { compact?: boolean }) {
+export function MyAccessPanel({
+  compact = false,
+  projectsOnly = false,
+}: {
+  compact?: boolean;
+  projectsOnly?: boolean;
+}) {
   const client = useToolLibraryClient();
   const [selected, setSelected] = useState<{
     id: string;
@@ -33,11 +39,22 @@ export function MyAccessPanel({ compact = false }: { compact?: boolean }) {
     );
   return (
     <section aria-label="My access" className="tool-access-panel">
-      <h2>My access</h2>
-      <p>
-        <strong>{view.station.operator ? 'Operator' : 'Member'}</strong> on{' '}
-        {view.station.name}
-      </p>
+      {projectsOnly ? (
+        <>
+          <h2>Project permissions · {view.projects.length}</h2>
+          {!view.projects.length && (
+            <p>Roles appear here when you join a project.</p>
+          )}
+        </>
+      ) : (
+        <>
+          <h2>My access</h2>
+          <p>
+            <strong>{view.station.operator ? 'Operator' : 'Member'}</strong> on{' '}
+            {view.station.name}
+          </p>
+        </>
+      )}
       <ul>
         {view.projects.map((project) => (
           <li key={project.id}>

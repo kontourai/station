@@ -2,6 +2,7 @@ import { MS_PER_DAY } from '@kontourai/station-contracts/time';
 import { Select } from '@kontourai/ui/react';
 import { useState } from 'react';
 import { Button } from '../components/Button';
+import { SettingsGlyph } from '../components/icons/Glyph';
 import { ErrorState } from '../components/state';
 import {
   periodRange,
@@ -114,7 +115,7 @@ export function LayoutEditor({
   const { order, hidden } = layout;
   return (
     <>
-      <div className="account-line">
+      <div className="account-filters">
         <label htmlFor="usage-window">
           Period (UTC){' '}
           <Select
@@ -158,8 +159,11 @@ export function LayoutEditor({
           </Select>
         </label>
       </div>
-      <details className="profile-card">
-        <summary>Customize and save views</summary>
+      <details className="profile-card account-customize">
+        <summary>
+          <SettingsGlyph />
+          Customize and save views
+        </summary>
         {order.map((w, i) => (
           <div key={w} className="account-line">
             <label>

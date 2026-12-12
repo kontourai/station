@@ -1,3 +1,4 @@
+import { MS_PER_DAY } from '@kontourai/station-contracts/time';
 import type {
   DailyStats,
   UsageStats,
@@ -8,6 +9,16 @@ import { ActivityTimeline } from '../components/ActivityTimeline';
 import { Button } from '../components/Button';
 import { AchievementsBadge } from '../components/badges/AchievementsBadge';
 import { useAccountIdentity } from '../components/header/AccountIdentity';
+import {
+  CalendarGlyph,
+  ChartGlyph,
+  DashboardGlyph,
+  GlobeGlyph,
+  MonitorGlyph,
+  SparkleGlyph,
+  TerminalGlyph,
+  TimeGlyph,
+} from '../components/icons/Glyph';
 import { InsightsDashboard } from '../components/monitoring/InsightsDashboard';
 import { Empty, ErrorState, SkeletonBlock } from '../components/state';
 import { describeDailyHistoryGap } from '../components/usage-stats/period';
@@ -48,6 +59,69 @@ function measure(
         : (day.reportedCostUsd ?? 0) + estimate;
     }
   }
+}
+function ActivityStrip({
+  stats,
+  layout,
+  from,
+  to,
+}: {
+  stats: UsageStats;
+  layout: Layout;
+  from: string;
+  to: string;
+}) {
+  const estimates = useShowEstimatedCosts();
+  const start = Date.parse(from);
+  const length = 1 + (Date.parse(to) - start) / MS_PER_DAY;
+  if (length < 2 || length > 31) return null;
+  const days = Array.from({ length }, (_, i) => {
+    const date = new Date(start + i * MS_PER_DAY).toISOString().slice(0, 10);
+    const day = stats.byDate[date];
+    const value = day ? measure(day, layout.metric, estimates) : undefined;
+    const label =
+      day && layout.metric === 'Cost'
+        ? formatRecordedCost(day, estimates, 4)
+        : (value?.toLocaleString() ?? 'Not recorded');
+    return { date, value, label };
+  });
+  const peak = Math.max(0, ...days.map((d) => d.value ?? 0));
+  const measured = days.filter((d) => d.value !== undefined).length;
+  return (
+    <figure className="account-strip">
+      <figcaption>
+        {layout.metric}
+        <span>
+          {measured} of {length} days recorded
+        </span>
+      </figcaption>
+      <div
+        role="img"
+        aria-label={
+          layout.metric +
+          ' by day, ' +
+          measured +
+          ' of ' +
+          length +
+          ' days recorded'
+        }
+      >
+        {days.map((d) => (
+          <span
+            key={d.date}
+            title={d.date + ' · ' + d.label}
+            data-measured={d.value !== undefined}
+            style={{
+              opacity:
+                d.value === undefined
+                  ? 1
+                  : 0.25 + 0.75 * (peak ? d.value / peak : 0),
+            }}
+          />
+        ))}
+      </div>
+    </figure>
+  );
 }
 function DailyRecords({
   stats,
@@ -168,15 +242,6 @@ function Overview({ storageKey }: { storageKey: string }) {
   return (
     <>
       <LayoutEditor storageKey={storageKey} layout={layout} change={change} />
-      {stats.snapshot && (
-        <small>
-          Last rebuild ·{' '}
-          {new Date(stats.snapshot.rescannedAt).toLocaleString(undefined, {
-            timeZone: preferences.zone || undefined,
-            timeZoneName: 'short',
-          })}
-        </small>
-      )}
       {stats.snapshot?.engineUsage === 'unavailable' && (
         <p role="status">Engine usage unavailable. Totals may be incomplete.</p>
       )}
@@ -195,13 +260,21 @@ function Overview({ storageKey }: { storageKey: string }) {
             return <DailyRecords key={widget} stats={stats} layout={layout} />;
           const period = widget === 'Comparison' ? range?.previous : range;
           return (
-            <section key={widget} className="profile-card">
+            <section key={widget} className="profile-card account-summary">
               <h2>{widget === 'Comparison' ? 'Previous period' : 'Summary'}</h2>
               {period ? (
                 <>
-                  <p>
-                    {period.from} – {period.to} UTC
-                  </p>
+                  <small className="account-dates">
+                    <CalendarGlyph /> {period.from} – {period.to} UTC
+                  </small>
+                  {layout.bars && (
+                    <ActivityStrip
+                      stats={stats}
+                      layout={layout}
+                      from={period.from}
+                      to={period.to}
+                    />
+                  )}
                   <UsagePeriodSection from={period.from} to={period.to} />
                 </>
               ) : widget === 'Summary' ? (
@@ -212,6 +285,15 @@ function Overview({ storageKey }: { storageKey: string }) {
             </section>
           );
         })
+      )}
+      {stats.snapshot && (
+        <small>
+          Last rebuild ·{' '}
+          {new Date(stats.snapshot.rescannedAt).toLocaleString(undefined, {
+            timeZone: preferences.zone || undefined,
+            timeZoneName: 'short',
+          })}
+        </small>
       )}
     </>
   );
@@ -261,12 +343,20 @@ export function UsageExplorer({
   const key = JSON.stringify(['station.usage.views.v1', station, user?.alias]);
   return (
     <>
-      <p>
-        {current === 'Across Stations'
-          ? 'Authorized Station totals'
-          : (station || 'Connected Station') + ' · Station activity'}
-      </p>
-      <nav aria-label="Usage views" className="account-line">
+      <div className="account-banner">
+        <span className="account-badge">
+          {current === 'Across Stations' ? <GlobeGlyph /> : <MonitorGlyph />}
+        </span>
+        <div>
+          <small>Reporting scope</small>
+          <h2>
+            {current === 'Across Stations'
+              ? 'Across Stations'
+              : station || 'Connected Station'}
+          </h2>
+        </div>
+      </div>
+      <nav aria-label="Usage views" className="account-views">
         {views.map((v) => (
           <Button
             key={v}
@@ -274,6 +364,16 @@ export function UsageExplorer({
             aria-pressed={current === v}
             onClick={() => setView(v)}
           >
+            {
+              {
+                Overview: <DashboardGlyph />,
+                History: <TimeGlyph />,
+                Milestones: <SparkleGlyph />,
+                Breakdown: <ChartGlyph />,
+                'Across Stations': <GlobeGlyph />,
+                Diagnostics: <TerminalGlyph />,
+              }[v]
+            }
             {v}
           </Button>
         ))}

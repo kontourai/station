@@ -143,6 +143,9 @@ test('daily views filter, compare, persist and restore without exposing operator
   const page = open('?section=usage');
   expect(screen.queryByText('Breakdown')).toBeNull();
   expect(screen.getByText('43')).toBeTruthy();
+  expect(
+    screen.getByRole('img', { name: 'Messages by day, 1 of 30 days recorded' }),
+  ).toBeTruthy();
   expect(screen.queryByText('2020-01-03')).toBeNull();
   fireEvent.change(screen.getByLabelText('Daily metric'), {
     target: { value: 'Input tokens' },
