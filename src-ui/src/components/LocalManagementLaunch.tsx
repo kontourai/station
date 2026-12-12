@@ -59,18 +59,18 @@ export default function LocalManagementLaunch({
 
   if (override)
     return (
-      <main className="local-management-launch">
+      <>
         <StartupHandoff recovery />
         <h1>Local controls unavailable</h1>
         <p>This browser uses a different server address.</p>
         <p>
           Run <code>station service</code> on the host.
         </p>
-      </main>
+      </>
     );
   if (matches) return null;
   return (
-    <main className="local-management-launch">
+    <>
       <StartupHandoff recovery />
       <h1>Manage the local Station?</h1>
       <p>{window.location.host}</p>
@@ -78,6 +78,6 @@ export default function LocalManagementLaunch({
       <Button variant="primary" onClick={resetToDefault}>
         Switch to local Station
       </Button>
-    </main>
+    </>
   );
 }
