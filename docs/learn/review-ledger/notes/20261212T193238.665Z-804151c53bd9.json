@@ -1,0 +1,13 @@
+{
+  "revision": "eda7bf1ae46e82cf2c74b924e0db54eabb6d1f4d",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the newly inventoried Task sharing row against the responsive action contract. It uses the shared wrapping owner and keeps Copy link ahead of Invite in DOM order. The live test includes two widths and a phone touch floor. Inventory validation alone cannot establish browser geometry.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Inspected the Task sharing styles and the added action inventory entry. The row inherits the theme and uses spacing tokens. Its local 44px minimum remains independent of density and no motion setting changed.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Compared the Task sharing inventory entry to the shared action and dialog guidance. The implementation uses Station Button and Dialog, ResponsiveSurfaceActions and existing SDK queries. The referenced tests distinguish behavior and geometry.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"The new inventory row documents button layout only. It changes no API, service composition, approval boundary or backend ownership convention.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}
