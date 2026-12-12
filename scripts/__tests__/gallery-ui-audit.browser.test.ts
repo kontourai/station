@@ -265,6 +265,32 @@ describe('gallery finding identities', { timeout: 60_000 }, () => {
     },
   );
 
+  it('reports a last row that still sits under the dock at the end of a scroll', async () => {
+    await render(`
+      <div style="position:fixed;inset:0;overflow:auto">
+        <div style="height:1000px"></div>
+        ${control('Last row')}
+      </div>
+      <div class="chat-dock is-collapsed" style="position:fixed;inset:auto 0 0;height:55px;background:#333"></div>
+    `);
+    const row = page.getByRole('button', { name: 'Last row' });
+    await row.scrollIntoViewIfNeeded();
+    const blocked = await row.evaluate((button: GeometryElement) => {
+      const pane = button.parentElement!;
+      const { x, y, width, height } = button.getBoundingClientRect();
+      const hit = document.elementFromPoint(x + width / 2, y + height / 2);
+      return {
+        remaining: pane.scrollHeight - pane.clientHeight - pane.scrollTop,
+        dockHit: hit === document.querySelector('.chat-dock'),
+      };
+    });
+    expect(blocked).toEqual({ remaining: 0, dockHit: true });
+    const audit = await auditGalleryScreen(page, 'fixture');
+    expect(audit.findings.map(({ identity }) => identity)).toContain(
+      'hit-target:occluded-by-dock:button[Last row]',
+    );
+  });
+
   it('does not call a control clipped out by its own ancestor a dock occlusion', async () => {
     await render(
       `<div style="position:fixed;top:700px;left:10px;width:120px;height:10px;overflow:hidden"><button aria-label="Clipped" style="position:absolute;top:100px;width:100px;height:44px">Clipped</button></div><div class="chat-dock is-collapsed" style="position:fixed;left:0;right:0;bottom:0;height:55px;background:#333"></div>`,
@@ -368,7 +394,7 @@ describe('hit-target and overflow identities', { timeout: 60_000 }, () => {
   const bar =
     '<div style="position:fixed;top:0;left:0;right:0;height:50px;background:#fff;z-index:2"><button class="bar-action" aria-label="Menu" style="width:44px;height:44px">M</button></div>';
 
-  it('does not overlap a clipped scrollport tail with a dock outside its painted area', async () => {
+  it('keeps a full-width scrolling row reachable above a dock outside its painted area', async () => {
     await render(
       '<div id="clipped-pane" style="position:fixed;inset:0 0 54px;overflow:auto;background:white"><div style="height:740px"></div><button class="clipped-tail" aria-label="Clipped tail" style="display:block;box-sizing:border-box;width:390px;height:80px" onclick="this.dataset.clicked=1">Clipped tail</button><div style="height:400px"></div></div><section class="chat-dock is-collapsed" style="position:fixed;left:0;right:0;bottom:0;height:54px;background:#111;z-index:2"><button class="dock-action" aria-label="Dock action" style="display:block;box-sizing:border-box;width:390px;height:54px">Dock</button></section>',
     );
@@ -426,7 +452,7 @@ describe('hit-target and overflow identities', { timeout: 60_000 }, () => {
     expect(await tail.getAttribute('data-clicked')).toBe('1');
     expect(
       audit.findings.filter((finding) =>
-        finding.identity.startsWith('hit-target:overlap:'),
+        finding.identity.startsWith('hit-target:'),
       ),
     ).toEqual([]);
   });
