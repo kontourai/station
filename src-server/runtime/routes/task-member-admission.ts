@@ -5,6 +5,10 @@ import type {
   ProjectMemberView,
 } from '@kontourai/station-contracts/project-membership';
 import type { ProjectSharedTaskAdmission } from '../../services/projects/project-shared-task-store.js';
+import {
+  inspectSharedAgentConfiguration,
+  type SharedAgentSelection,
+} from '../../services/projects/task-room-shared-agent.js';
 
 export type TaskRoomAdmissionCapability =
   | 'discover'
@@ -13,16 +17,20 @@ export type TaskRoomAdmissionCapability =
   | 'edit-plan';
 
 export function taskRoomMemberAction(
-  capability: TaskRoomAdmissionCapability,
-): ProjectMemberAction {
+  capability: TaskRoomAdmissionCapability | 'shared-work' | 'other',
+): ProjectMemberAction | undefined {
   switch (capability) {
     case 'discover':
     case 'history-read':
       return 'view';
     case 'message-write':
       return 'discuss';
+    case 'shared-work':
+      return 'execute';
     case 'edit-plan':
       return 'edit';
+    default:
+      return undefined;
   }
 }
 
@@ -51,6 +59,7 @@ export function createTaskMemberAdmission(deps: {
     if (
       !task ||
       !share ||
+      share.taskId !== taskId ||
       share.taskCreatedAt !== task.createdAt ||
       shares.get(taskId) !== share.shareId
     )
@@ -73,23 +82,87 @@ export function createTaskMemberAdmission(deps: {
       .admissions(principalId)
       .find(
         ({ scope, member }) =>
+          member.principal.id === principalId &&
           isDeepStrictEqual(scope, share.scope) &&
           member.status === 'active' &&
           member.actions.includes(action),
       );
-    return admission && { ...admission, shareId: share.shareId };
+    return (
+      admission && {
+        ...admission,
+        shareId: share.shareId,
+        taskCreatedAt: task.createdAt,
+      }
+    );
+  }
+  function admit(
+    request: Request,
+    taskId: string,
+    action: ProjectMemberAction | undefined,
+  ) {
+    if (!action) return undefined;
+    const principalId = deps.principalId(request);
+    if (!principalId) return undefined;
+    let shares = requestShares.get(request);
+    if (!shares) {
+      shares = new Map();
+      requestShares.set(request, shares);
+    }
+    return admitPrincipal(principalId, taskId, action, shares);
   }
   return {
     admitPrincipal,
-    admit(request: Request, taskId: string, action: ProjectMemberAction) {
-      const principalId = deps.principalId(request);
-      if (!principalId) return undefined;
-      let shares = requestShares.get(request);
-      if (!shares) {
-        shares = new Map();
-        requestShares.set(request, shares);
+    async inspectSharedAgent(
+      request: Request,
+      sources: Parameters<typeof inspectSharedAgentConfiguration>[0] & {
+        // Authentication owns classification. A continuation needs an
+        // independently revocable grant which this path cannot recover.
+        captureStanding(request: Request):
+          | {
+              kind:
+                | 'provider-session'
+                | 'local-account-device'
+                | 'application-continuation';
+              principalId: string;
+              current(): boolean;
+            }
+          | undefined;
+      },
+      selection: SharedAgentSelection,
+    ) {
+      const expected = structuredClone(selection);
+      let standing: ReturnType<typeof sources.captureStanding>;
+      try {
+        standing = sources.captureStanding(request);
+      } catch {
+        return undefined;
       }
-      return admitPrincipal(principalId, taskId, action, shares);
+      if (
+        !standing ||
+        (standing.kind !== 'provider-session' &&
+          standing.kind !== 'local-account-device') ||
+        standing.principalId !== expected.expectedActorId
+      )
+        return undefined;
+      return inspectSharedAgentConfiguration(sources, expected, () => {
+        if (request.signal.aborted || standing.current() !== true)
+          return undefined;
+        const admitted = admit(
+          request,
+          expected.taskId,
+          taskRoomMemberAction('shared-work'),
+        );
+        if (
+          !admitted ||
+          admitted.member.principal.id !== expected.expectedActorId ||
+          admitted.shareId !== expected.shareId ||
+          admitted.taskCreatedAt !== expected.taskCreatedAt ||
+          !isDeepStrictEqual(admitted.scope, expected.scope)
+        )
+          return undefined;
+        return admitted.member;
+      });
     },
+    admit,
   };
 }

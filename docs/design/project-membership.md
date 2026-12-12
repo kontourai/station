@@ -200,10 +200,24 @@ in-process subscribers synchronously after a committed membership change, with
 the Project, principal and committed revision. Listener errors are isolated;
 notifications are not durable across a process failure. A stream whose captured
 admission is no longer current closes, with a 15-second idle recheck as a
-fallback. A missing or
-unshared Task is not found. Membership grants no host execution or private
-Session access. Local account and route tests exercise two principals; the
-real two-person/device journey remains unverified.
+fallback. Missing and unpublished Tasks give the same response. Membership
+grants no host execution or private Session access. The local account and
+route tests exercise two principals. Independent human use remains unverified.
+
+**Shared Task Agent configuration.** The private
+[configuration check](../../src-server/services/projects/task-room-shared-agent.ts)
+requires `execute`, the Agent's audience and an explicit model-only policy.
+It compares the current publication, member revision and account before and
+after loading the Agent. It accepts only a named, enabled Ollama connection
+with default local settings and an exact model on the allowlist. A digest
+compares saved settings, but cannot detect a revoke followed by restoration
+of identical settings. A local URL alone cannot establish where a model runs.
+
+The [focused tests](../../src-server/services/projects/__tests__/task-room-shared-agent.test.ts)
+supply the authentication decision. Application continuations remain
+unsupported. No route calls this check or starts shared Task work. Execution
+still needs durable account, Device and configuration checks, a verified
+model and confinement at dispatch.
 
 Private Sessions remain private by default. New Project work must explicitly
 record whether it is Project-shared. Sharing existing work requires a review
