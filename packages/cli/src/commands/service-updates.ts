@@ -37,8 +37,12 @@ async function updateAction(status: Record<string, unknown>, request: Request) {
       throw new Error(
         'Cannot check scheduled restarts. Check station service status.',
       );
+    // Losing the release feed cannot take away the operator's ability to
+    // cancel a previously verified restart. New requests still need it.
     if (state.applyWhenIdle === null)
-      return { kind: 'apply', version: progress.version } as const;
+      return releaseReady(status)
+        ? ({ kind: 'apply', version: progress.version } as const)
+        : undefined;
     const intent = state.applyWhenIdle;
     if (
       !record(intent) ||
@@ -62,17 +66,23 @@ async function updateAction(status: Record<string, unknown>, request: Request) {
       'rolled-back',
       'failed',
     ].includes(progress.state) &&
+    releaseReady(status) &&
     status.updateAvailable === true &&
     version(status.latestVersion)
   )
     return { kind: 'stage', version: status.latestVersion } as const;
 }
 
-function serviceReady(status: Record<string, unknown>) {
+function supportsStaging(status: Record<string, unknown>) {
   return (
     status.installKind === 'archive-service' &&
     status.applyMethod === 'service-update' &&
-    status.stagedUpdates === true &&
+    status.stagedUpdates === true
+  );
+}
+
+function releaseReady(status: Record<string, unknown>) {
+  return (
     status.selfUpdateUnavailableReason === null &&
     status.releaseCheck === 'verified'
   );
@@ -90,7 +100,7 @@ function describeStatus(status: Record<string, unknown>) {
     return 'Use the checkout on this host to update this server.';
   if (status.installKind === 'archive')
     return 'Run station upgrade on this host.';
-  if (!serviceReady(status))
+  if (!supportsStaging(status) || !releaseReady(status))
     return 'No verified staged update method. Check the installation and update policy on this host.';
   const progress = status.serviceUpdate;
   if (!record(progress) || typeof progress.state !== 'string')
@@ -114,7 +124,7 @@ export async function manageServiceUpdates(
   const status = await request(`${endpoint}?staged=1`);
   if (!record(status)) throw new Error('Invalid server update response.');
   write(describeStatus(status));
-  if (!serviceReady(status)) return;
+  if (!supportsStaging(status)) return;
   const action = await updateAction(status, request);
   if (!action) return;
   const server = identity(status.serverIdentity);
