@@ -1134,6 +1134,29 @@ function createRuntimeMessageProjection(
           return;
         }
         if (key === waitingClaudeTurn) waitingClaudeTurn = undefined;
+        if (ev.eventId?.startsWith('attached:claude:')) {
+          const currentKey = turnKey(turnSessionId, turnIdentity);
+          const rowIndex = assistantMessageIndexByTurn.get(key);
+          if (
+            !turnOpen ||
+            (currentKey ? currentKey !== key : rowIndex !== undefined)
+          ) {
+            // A duration can follow the next prompt. Settle its emitted reply
+            // in place, or omit it if the reply is outside this window.
+            const row =
+              !standingUnresolved && rowIndex !== undefined
+                ? messages[rowIndex]
+                : undefined;
+            if (row?.parts.length) {
+              row.metadata = {
+                ...row.metadata,
+                answerEligible: true,
+                ...(options.markEndedTurns ? { turnEnded: 'completed' } : {}),
+              };
+            }
+            return;
+          }
+        }
       } else if (
         key === waitingClaudeTurn &&
         ev.method !== 'extension.notification'

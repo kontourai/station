@@ -1733,9 +1733,14 @@ describe('ClaudeTranscriptSessionSource', () => {
     ]);
   });
 
-  test.each([undefined, 'newest'] as const)(
-    'pages a Claude notice with its provider turn once in direction %s',
-    async (direction) => {
+  test.each([
+    { direction: undefined, followingReply: false },
+    { direction: undefined, followingReply: true },
+    { direction: 'newest' as const, followingReply: false },
+    { direction: 'newest' as const, followingReply: true },
+  ])(
+    'replays a late Claude terminal with direction $direction and following reply $followingReply',
+    async ({ direction, followingReply }) => {
       const root = fixtureDir();
       const directory = join(root, 'projects', 'encoded-project');
       mkdirSync(directory, { recursive: true });
@@ -1784,11 +1789,27 @@ describe('ClaudeTranscriptSessionSource', () => {
           promptSource: 'typed',
           message: { role: 'user', content: 'What changed?' },
         },
+        ...(followingReply
+          ? [
+              {
+                type: 'assistant',
+                uuid: 'reply-2',
+                parentUuid: 'person-2',
+                message: { content: [{ type: 'text', text: 'The links.' }] },
+              },
+            ]
+          : []),
         {
           type: 'system',
           subtype: 'turn_duration',
           uuid: 'background-done',
           parentUuid: 'background-reply',
+        },
+        {
+          type: 'system',
+          subtype: 'turn_duration',
+          uuid: 'done-2',
+          parentUuid: followingReply ? 'reply-2' : 'person-2',
         },
       ];
       writeFileSync(
@@ -1806,7 +1827,13 @@ describe('ClaudeTranscriptSessionSource', () => {
       );
       const source = new ClaudeTranscriptSessionSource({ configDir: root });
       const [session] = (await source.discover()).sessions;
-      const { events } = await source.read(session);
+      const { events: completeEvents } = await source.read(session);
+      const events = completeEvents.slice(0, -1);
+      const followingTerminal = completeEvents.at(-1)!;
+      expect(followingTerminal).toMatchObject({
+        method: 'turn.completed',
+        turnId: 'person-2',
+      });
       expect(events.map(({ method, turnId }) => [method, turnId])).toEqual([
         ['turn.started', 'person-1'],
         ['content.text-delta', 'person-1'],
@@ -1815,6 +1842,7 @@ describe('ClaudeTranscriptSessionSource', () => {
         ['turn.started', 'notice'],
         ['content.text-delta', 'notice'],
         ['turn.started', 'person-2'],
+        ...(followingReply ? [['content.text-delta', 'person-2']] : []),
         ['turn.completed', 'notice'],
       ]);
 
@@ -1843,12 +1871,109 @@ describe('ClaudeTranscriptSessionSource', () => {
         );
         expect(older.hasMore).toBe(false);
         expect(full.events).toEqual([...older.events, ...latest.events]);
-        const messages = projectRuntimeEventsToMessages(
-          latest.events.map(({ payload }) => payload),
-        );
-        expect(messages.filter(({ role }) => role === 'system')).toMatchObject([
-          { role: 'system', parts: [{ text: 'Background task finished' }] },
-        ]);
+        const notice = [
+          'system',
+          'Background task finished',
+          undefined,
+          undefined,
+          undefined,
+        ];
+        const followingPrompt = [
+          'user',
+          'What changed?',
+          'person-2',
+          undefined,
+          undefined,
+        ];
+        const summarize = (page: typeof events, markEndedTurns: boolean) =>
+          projectRuntimeEventsToMessages(
+            page,
+            markEndedTurns ? { markEndedTurns } : undefined,
+          ).map(({ role, parts, metadata }) => [
+            role,
+            parts.map(({ text }) => text).join(''),
+            role === 'system' ? undefined : metadata?.turnId,
+            metadata?.turnEnded,
+            metadata?.answerEligible,
+          ]);
+        for (const markEnded of [false, true]) {
+          const ended = markEnded ? 'completed' : undefined;
+          const earlier = [
+            ['user', 'Check links.', 'person-1', undefined, undefined],
+            ['assistant', 'Checking.', 'person-1', ended, true],
+          ];
+          const following = followingReply
+            ? [['assistant', 'The links.', 'person-2', undefined, undefined]]
+            : [];
+          const later = [
+            notice,
+            ['assistant', 'Links checked.', 'notice', ended, true],
+            followingPrompt,
+            ...following,
+          ];
+          expect(
+            summarize(
+              older.events.map(({ payload }) => payload),
+              markEnded,
+            ),
+          ).toEqual(earlier);
+          expect(
+            summarize(
+              latest.events.map(({ payload }) => payload),
+              markEnded,
+            ),
+          ).toEqual(later);
+          expect(
+            summarize(
+              full.events.map(({ payload }) => payload),
+              markEnded,
+            ),
+          ).toEqual([...earlier, ...later]);
+
+          // The terminal can be present in a window with its owner's reply missing.
+          const followingOnly = latest.events
+            .map(({ payload }) => payload)
+            .filter(
+              ({ turnId, method }) =>
+                turnId === 'person-2' ||
+                (turnId === 'notice' && method === 'turn.completed'),
+            );
+          expect(summarize(followingOnly, markEnded)).toEqual([
+            followingPrompt,
+            ...following,
+          ]);
+          expect(summarize(followingOnly.slice(-1), markEnded)).toEqual([]);
+        }
+
+        store.appendEvent(followingTerminal);
+        const closed = store.listEventWindowByTurn(session.threadId, {
+          direction,
+          turnLimit: 2,
+        });
+        for (const markEnded of [false, true]) {
+          const ended = markEnded ? 'completed' : undefined;
+          expect(
+            summarize(
+              closed.events.map(({ payload }) => payload),
+              markEnded,
+            ),
+          ).toEqual([
+            notice,
+            ['assistant', 'Links checked.', 'notice', ended, true],
+            followingPrompt,
+            ...(followingReply || markEnded
+              ? [
+                  [
+                    'assistant',
+                    followingReply ? 'The links.' : '',
+                    'person-2',
+                    ended,
+                    true,
+                  ],
+                ]
+              : []),
+          ]);
+        }
       } finally {
         store.close();
       }
