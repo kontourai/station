@@ -394,6 +394,23 @@ test('neither a sole provider nor an external engine or profile supplies compute
   }
 });
 
+test('a saved Ollama default can confirm only the explicitly selected approved model', async () => {
+  const f = await fixture();
+  const original = await f.inspect();
+  expect(original).toBeDefined();
+  await f.providers.saveProviderConnection({
+    ...provider,
+    config: { ...provider.config, defaultModel: modelId },
+  });
+  const saved = await f.inspect();
+  expect(saved).toBeDefined();
+  expect(saved?.computeDigest).not.toBe(original?.computeDigest);
+  expect(await f.inspect({ modelId: 'other:local' })).toBeUndefined();
+  expect(await f.inspect({ modelId: '' })).toBeUndefined();
+  await f.edit({ execution: { modelConnectionId: provider.id } });
+  expect(await f.inspect()).toBeUndefined();
+});
+
 test('rejects disabled, ambiguous, remote and custom provider settings', async () => {
   const f = await fixture();
   const invalidProviders: Partial<ProviderConnectionConfig>[] = [

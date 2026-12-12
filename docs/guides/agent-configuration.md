@@ -42,7 +42,8 @@ with instructions safe for the whole audience. An answer can reflect those
 instructions. Keep secrets out of them.
 
 1. Save an enabled Ollama connection with the LLM capability and its standard
-   local endpoint. Install the model locally and check the exact tag.
+   local endpoint. Install the model locally and check the exact tag. When
+   the connection has a default model, choose that same tag explicitly.
 2. Create the Agent through the [Agent API](../reference/api.md#create-agent)
    with its Project slug, name and prompt. Include the following fields,
    substituting the connection ID and installed model tag.

@@ -40,7 +40,12 @@ const localOllama = z
       .array(z.enum(['llm', 'embedding', 'vectordb']))
       .refine((entries) => entries.includes('llm')),
     config: z
-      .object({ baseUrl: z.literal(DEFAULT_OLLAMA_BASE_URL).optional() })
+      .object({
+        baseUrl: z.literal(DEFAULT_OLLAMA_BASE_URL).optional(),
+        // Connections saves this preference even for a single installed model.
+        // It can corroborate an explicit selection, never fill one in.
+        defaultModel: z.string().optional(),
+      })
       .strict(),
   })
   .strict();
@@ -116,7 +121,12 @@ export async function resolveSharedAgentConfiguration(
       .filter((provider) => provider.id === connectionId);
     if (matches.length !== 1) return;
     const provider = localOllama.safeParse(matches[0]);
-    if (!provider.success) return;
+    if (
+      !provider.success ||
+      (provider.data.config.defaultModel !== undefined &&
+        provider.data.config.defaultModel !== model)
+    )
+      return;
     const agent = sources.generations.capture('agent', slug, spec);
     const compute = sources.generations.capture(
       'provider',

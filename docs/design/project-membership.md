@@ -194,7 +194,10 @@ composes the current account-bound Device and Project membership with the exact
 Task incarnation, share and portable Project identity. `view` admits discovery,
 history, document and presence reads; `discuss` admits messages; `edit` admits
 edit planning. The account-bound route inventory does not admit batch settlement,
-attachments, Task memory, review or agent requests in this slice. The member's
+attachments, Task memory, review or personal agent requests. The
+[Shared Task agents preview](task-room-agent-requests.md#shared-work-negotiation)
+has separate, publication-bound routes requiring `execute` and a participating
+browser. The member's
 revision is captured and rechecked, including on delivery. The service notifies
 in-process subscribers synchronously after a committed membership change, with
 the Project, principal and committed revision. Listener errors are isolated;
@@ -209,9 +212,10 @@ route tests exercise two principals. Independent human use remains unverified.
 requires `execute`, the Agent's audience and an explicit model-only policy.
 It compares the current publication, member revision and account before and
 after loading the Agent. It accepts only a named, enabled Ollama connection
-with default local settings and an exact model on the allowlist. A digest
-compares saved settings, but cannot detect a revoke followed by restoration
-of identical settings. A local URL alone cannot establish where a model runs.
+with default local settings and an exact model on the allowlist. The EventStore
+tracks Agent and provider generations across Station writes. Restoring
+identical settings through Station still invalidates the original grant.
+Offline file replacements outside Station are outside that guarantee. A local URL alone cannot establish where a model runs.
 
 For direct browser sign-in, the
 [authentication owner](../../src-server/services/identity/deployment-authentication-service.ts)
@@ -241,9 +245,10 @@ credential and grants no Project or model access.
 The [local provider tests](../../src-server/services/identity/__tests__/local-account-provider.test.ts)
 reopen both stores and check the original approval. The
 [configuration tests](../../src-server/services/projects/__tests__/task-room-shared-agent.test.ts)
-exercise a session revoked during the Agent read. No shared request route
-stores this reference or dispatches work. Execution still needs durable
-configuration checks, a verified model and confinement at dispatch.
+exercise a session revoked during the Agent read. The
+[shared requester](../../src-server/services/projects/task-room-shared-service.ts)
+retains the reference in its private journal. The inbox checks the original
+grant again before model dispatch and answer publication.
 
 Private Sessions remain private by default. New Project work must explicitly
 record whether it is Project-shared. Sharing existing work requires a review
