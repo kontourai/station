@@ -148,19 +148,6 @@
 .new-chat-draft__body:has(> .new-chat-draft__lead:only-child:empty) {
   display: none;
 }
-/* In a short desktop dock the setup list scrolls above the composer so the
-   Station row stays visible. On a phone keep setup actions together and
-   let the composer scroll when the two cannot fit. */
-@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
-  .new-chat-modal > .new-chat-draft__body:has(.chat-start__setup) {
-    flex-shrink: 0;
-  }
-  .new-chat-modal:has(.chat-start__setup) > .start-composer {
-    flex-shrink: 1;
-    min-height: 0;
-    overflow-y: auto;
-  }
-}
 .new-chat-draft__body
   .chat-start__setup:has(> .chat-start__setup-agents:empty) {
   flex-flow: row wrap;
