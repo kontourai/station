@@ -60,7 +60,10 @@ import {
 } from './station-control-delegation.js';
 import type { StationControlToolRegistry } from './station-control-mcp-server.js';
 import { registerProjectReadTools } from './station-control-project-read-tools.js';
-import { knowledgeSearchToolResult } from './station-knowledge-tools.js';
+import {
+  KNOWLEDGE_SEARCH_DESCRIPTION,
+  knowledgeSearchToolResult,
+} from './station-knowledge-tools.js';
 
 export const MONITORING_ENGINE_FILTER_VALUES = [
   'station',
@@ -1311,21 +1314,14 @@ export function registerOperationsTools(
 
   server.tool(
     'search_knowledge',
-    'Search re-resolved Knowledge records and report index health. Stale roots or excerpts need reindexing; index:null means unreported health. Fails when no embedding connection is configured.',
+    KNOWLEDGE_SEARCH_DESCRIPTION,
     {
       query: z.string().min(1).describe('Natural-language search query'),
       rootIds: z
         .array(z.string())
         .optional()
-        .describe(
-          'Knowledge store root ids to scope the search; omit to search all registered roots',
-        ),
-      topK: z
-        .number()
-        .int()
-        .positive()
-        .optional()
-        .describe('Maximum number of results (server default when omitted)'),
+        .describe('Root IDs. Omit to search all permitted roots.'),
+      topK: z.number().int().positive().optional().describe('Maximum results'),
     },
     ({ query, rootIds, topK }) =>
       knowledgeSearchToolResult(controlApiBase(), { query, rootIds, topK }),

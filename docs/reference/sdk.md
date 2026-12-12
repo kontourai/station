@@ -5668,6 +5668,27 @@ agentQueries.tools(agentSlug)                        // GET /agents/:slug/tools
 agentQueries.stats(agentSlug, conversationId)        // GET /agents/:slug/conversations/:id/stats
 ```
 
+### Search a registered file source
+
+With [Scoped recall](../guides/knowledge.md#scoped-recall-preview) enabled,
+`searchKnowledgeIndexWithReport` takes `localRegistrationId` together with one
+ID in `rootIds` for a direct record search. Check that the current Station offers
+and enables the preview before sending this option. Older hosts can ignore
+unknown options and use an embedding connection. A direct response reports
+`index.mode === 'local'`, `index.skippedRoots` and `index.scanLimitReached`.
+Display partial coverage separately from an empty result. Scores are local
+ranking weights and cannot be compared with vector distances.
+
+For indexed search, use `indexedRegistrationId` in place of
+`localRegistrationId` with one root. Verify `index.mode === 'indexed'`.
+Show `index.emptyIndex`, stale roots or stale records separately from
+a search with no matches. This option never falls back to direct search.
+
+On a host supporting Scoped recall, pass the selected root’s registration ID
+as `expectedRegistrationId` to `createKnowledgeRecord`. A changed registration
+returns HTTP 409. Reload the sources and ask the user to select a destination
+again before saving. Older hosts can ignore this option.
+
 ### `knowledgeQueries`
 
 Query factory for file-store Knowledge operations. The namespace selects a

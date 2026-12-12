@@ -9,7 +9,8 @@ import { useHomeCardDismissals } from '../../utils/home-card-dismissals';
 import { Button } from '../Button';
 import { hostLabel } from '../host-action/host-action-copy';
 import { DashboardGlyph, DocumentGlyph } from '../icons/Glyph';
-import { CodexPromptImportDialog } from '../setup/CodexPromptImportDialog';
+import { LazyBoundary } from '../LazyBoundary';
+import { SkeletonBlock } from '../state';
 import { UsageSharingPrompt } from '../UsageSharingPrompt';
 import {
   USAGE_TELEMETRY_SNOOZE_DURATION_MS,
@@ -17,6 +18,11 @@ import {
   useUsageTelemetryDisclosureState,
 } from '../UsageTelemetryDisclosure';
 import { HomeCard } from './HomeCard';
+
+const loadCodexImport = () =>
+  import('../setup/CodexPromptImportDialog').then((module) => ({
+    default: module.CodexPromptImportDialog,
+  }));
 
 /**
  * Home's one card under the composer, and never more than one. In order:
@@ -153,9 +159,6 @@ function CodexImportOffer({ onSettled }: { onSettled: () => void }) {
   const hostName = hostLabel(useDevicePresentation());
   // Read ahead of the dialog, which plans names against what already exists.
   const skills = useSkillsQuery();
-  const existing = (skills.data ?? []).map(
-    (skill: { name?: string; id: string }) => skill.name || skill.id,
-  );
   return (
     <>
       <HomeCard
@@ -167,7 +170,7 @@ function CodexImportOffer({ onSettled }: { onSettled: () => void }) {
         action={
           <Button
             onClick={() => setImporting(true)}
-            disabled={skills.isLoading}
+            disabled={skills.isLoading || importing}
           >
             Import…
           </Button>
@@ -178,16 +181,20 @@ function CodexImportOffer({ onSettled }: { onSettled: () => void }) {
           imported until you choose.
         </p>
       </HomeCard>
-      <CodexPromptImportDialog
-        open={importing}
-        // The offer is made once: closing the dialog, with or without an
-        // import, ends it. Skills › Import from Codex… stays available.
-        onClose={() => {
-          setImporting(false);
-          onSettled();
-        }}
-        existingSkillNames={existing}
-      />
+      {importing && (
+        <LazyBoundary
+          load={loadCodexImport}
+          surface={{ id: 'codex-prompt-import', label: 'Codex import' }}
+          pending={<SkeletonBlock count={1} label="Opening Codex import" />}
+          componentProps={{
+            open: true,
+            onClose: onSettled,
+            existingSkillNames: (skills.data ?? []).map(
+              (skill: { name?: string; id: string }) => skill.name || skill.id,
+            ),
+          }}
+        />
+      )}
     </>
   );
 }

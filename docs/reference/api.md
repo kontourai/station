@@ -890,6 +890,25 @@ grant; mutation routes enforce their own policy. Account-bound readers may query
 it and receive false for these operator capabilities. Missing or failed reads
 keep management controls unavailable until a successful refresh.
 
+### Scoped recall
+
+With [Scoped recall](../guides/knowledge.md#scoped-recall-preview) enabled,
+`POST /api/knowledge/index/search` accepts `query`, one ID in `rootIds` and
+either `localRegistrationId` for direct file search or `indexedRegistrationId`
+for the agent index. Supply the root’s current registration ID. A changed
+or inaccessible selection returns 409 before the query is embedded. Setting
+both options returns 400. Pinned indexed search requires an embedding
+connection (503 if unavailable). It reports `index.mode` as `indexed` and
+sets `index.emptyIndex` when the provider reports zero indexed chunks. Without an embedding
+provider, the preview also uses local search for unpinned queries. A local
+response includes `index.mode` set to `local`, `skippedRoots` and
+`scanLimitReached` in the index report. An empty selection searches no roots.
+
+`POST /api/knowledge/roots/:rootId/records` accepts `expectedRegistrationId`.
+A mismatch or a registry unable to pin that registration returns 409 before
+creation. Older hosts may ignore the field. Check preview availability
+before relying on this behavior.
+
 ## Private memory preview
 
 With the default-off `private-memory` Feature Preview enabled on a personal
@@ -1438,8 +1457,14 @@ routes, so an agent's request is refused (`403`,
   `POST /api/knowledge/roots/:rootId/records` refuses (`400`) a
   `provenance.agent` of `station-task-learning`, which is reserved.
 
-A promoted record is searchable once its store is reindexed
-(`POST /api/knowledge/index/rebuild`); promotion does not index it.
+A destination must match both the Project slug and its durable ID. Reattach
+an unbound legacy store before promoting into it. Station checks the selected
+registration again before writing on file-backed hosts.
+
+Promotion does not rebuild the embedding index. Run
+`POST /api/knowledge/index/rebuild` to include the record in semantic search.
+[Scoped recall](../guides/knowledge.md#scoped-recall-preview) can find the
+saved record directly in a supported store before a rebuild.
 
 ## Legacy Project conversation list
 

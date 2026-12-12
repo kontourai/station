@@ -274,6 +274,13 @@ export interface KnowledgeStoreAdapter {
   getLinks(
     idOrHandle: string,
   ): Promise<{ forward: KitLink[]; reverse: KitReverseLink[] }>;
+  /** Optional bounded read for direct recall. Includes retired records so
+   * the caller can apply one freshness policy across the entire batch. */
+  readRecordBatch?(limit: number): Promise<{
+    records: KitRecord[];
+    examined: number;
+    hasMore: boolean;
+  }>;
   // B.5 also adds `includeRetired?: boolean` to both list methods' options (default: excludes retired).
   listByCategory(
     category: string,

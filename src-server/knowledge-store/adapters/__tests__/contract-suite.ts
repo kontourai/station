@@ -83,6 +83,32 @@ export function runAdapterContractSuite(options: ContractSuiteOptions): void {
       rmSync(dir, { recursive: true, force: true });
     });
 
+    test('bounded reads report unfinished work and do not omit the last item at an exact limit', async () => {
+      const ids = [];
+      for (const title of ['Beta', 'Alpha']) {
+        ids.push(
+          await adapter.create({
+            type: 'raw',
+            title,
+            body: title,
+            category: 'notes',
+            provenance: { agent: 'reader-test' },
+          }),
+        );
+      }
+      ids.sort();
+      expect(await adapter.readRecordBatch!(1)).toMatchObject({
+        examined: 1,
+        hasMore: true,
+        records: [{ id: ids[0] }],
+      });
+      expect(await adapter.readRecordBatch!(2)).toMatchObject({
+        examined: 2,
+        hasMore: false,
+        records: ids.map((id) => ({ id })),
+      });
+    });
+
     test('creates a raw → compiled → concept chain with source/example links', async () => {
       const rawId = await adapter.create({
         type: 'raw',

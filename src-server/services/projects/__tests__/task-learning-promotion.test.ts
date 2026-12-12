@@ -48,6 +48,7 @@ const TASK = {
 function root(name: string): KnowledgeStoreRoot {
   return {
     id: `root:project-alpha:${name}`,
+    projectId: TASK.projectId,
     scope: { kind: 'project', projectSlug: 'alpha' },
     adapterId: 'kit-default-store',
     storeRoot: `/stores/${name}`,
@@ -321,6 +322,25 @@ const promotionInto = (rootId: string) => ({
   title: 'Storage',
   text: 'Use SQLite.',
 });
+test('a reused Project slug cannot offer or publish to a previous or unbound store', async () => {
+  const prior = { ...root('prior'), projectId: 'previous-project' };
+  const legacy = { ...root('legacy'), projectId: undefined };
+  const current = root('current');
+  const { provider, records, open } = knowledge([prior, legacy, current]);
+  open();
+  const access = accessFor(memoryWithDecision());
+  expect((await readTaskLearning(provider, access)).stores).toEqual([
+    { rootId: current.id, displayName: current.displayName },
+  ]);
+  for (const source of [prior, legacy]) {
+    expect(
+      await promoteTaskLearning(provider, access, promotionInto(source.id)),
+    ).toEqual({ kind: 'no-store' });
+  }
+  expect(records.size).toBe(1);
+  expect(records.get(current.storeRoot)?.size).toBe(0);
+});
+
 /** A provider over the same stores whose every knowledge write fails. */
 const failingWrites = (provider: KnowledgeStoreProvider) =>
   ({

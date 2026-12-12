@@ -25,6 +25,9 @@ const rootId = z.string().min(1).max(300);
 const recordId = z.string().min(1).max(200);
 const recordType = z.enum(['raw', 'compiled', 'concept', 'snapshot', 'person']);
 
+export const KNOWLEDGE_SEARCH_DESCRIPTION =
+  'Search Knowledge. Scoped recall uses text without embeddings. Report skippedRoots or scanLimitReached as partial. Reindex stale data. index:null means health unknown.';
+
 export async function knowledgeSearchToolResult(
   apiBase: string,
   input: SearchKnowledgeIndexOptions,
@@ -42,7 +45,7 @@ export async function knowledgeSearchToolResult(
 function registerKnowledgeSearchTool(server: StationControlToolRegistry) {
   server.tool(
     'search_knowledge',
-    'Search accessible Knowledge records with index health. Stale roots or excerpts need reindexing; index:null means the host did not report health. Requires an embedding connection.',
+    KNOWLEDGE_SEARCH_DESCRIPTION,
     {
       query: z.string().min(1),
       rootIds: z.array(rootId).optional(),

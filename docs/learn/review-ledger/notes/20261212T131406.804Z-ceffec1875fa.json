@@ -1,0 +1,7 @@
+{
+  "revision": "cb57bb1ac8093cf6ffe6252aaa00005eeb3cc6ec",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the module map and setup import flow from Home and Skills through the SDK. Home defers loading until Import. The dialog retains the selection count and source, review, apply and undo controls while removing duplicate copy to keep actions together. The preview, target witness, receipt and rollback contracts are unchanged.","inputs":["src-ui/src/components/setup/CodexPromptImportDialog.tsx"]}
+  ]
+}

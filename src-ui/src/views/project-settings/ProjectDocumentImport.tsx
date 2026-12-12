@@ -11,6 +11,7 @@ import {
   useResumeKnowledgeDocumentImportMutation,
 } from '@kontourai/station-sdk';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
+import { knowledgeRootIncarnationKey } from '@kontourai/station-shared/knowledge-root-identity';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useEffect, useState } from 'react';
 import { z } from 'zod/v3';
@@ -162,7 +163,7 @@ export function ProjectDocumentImport({
     window.addEventListener('storage', refresh);
     return () => window.removeEventListener('storage', refresh);
   }, [authority, projectId]);
-  const [rootId, setRootId] = useState('');
+  const [destination, setDestination] = useState<KnowledgeStoreRoot>();
   const [preview, setPreview] = useState<Preview[]>([]);
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState<string>();
@@ -181,7 +182,14 @@ export function ProjectDocumentImport({
       root.registrationId &&
       root.adapterId === 'kit-default-store',
   );
-  const target = eligible.find((root) => root.id === rootId);
+  const target =
+    sourcesAvailable && destination
+      ? eligible.find(
+          (root) =>
+            knowledgeRootIncarnationKey(root) ===
+            knowledgeRootIncarnationKey(destination),
+        )
+      : undefined;
   const savedRoot = eligible.find(
     (root) =>
       root.id === saved?.rootId && root.registrationId === saved.registrationId,
@@ -474,9 +482,13 @@ export function ProjectDocumentImport({
             <label>
               Destination store
               <select
-                value={rootId}
+                value={target?.id ?? ''}
                 disabled={!canManage || busy}
-                onChange={(event) => setRootId(event.target.value)}
+                onChange={(event) =>
+                  setDestination(
+                    eligible.find((root) => root.id === event.target.value),
+                  )
+                }
               >
                 <option value="">Choose a Project store</option>
                 {eligible.map((root) => (
@@ -486,10 +498,18 @@ export function ProjectDocumentImport({
                 ))}
               </select>
             </label>
-          ) : (
+          ) : roots.some((root) => root.adapterId === 'kit-default-store') ? (
             <p>
-              Create a Station-managed knowledge store below to import
-              documents.
+              Connect a new document library below. Older libraries only support
+              browsing here.
+            </p>
+          ) : (
+            <p>Create a document library below to import files.</p>
+          )}
+          {sourcesAvailable && destination && !target && (
+            <p role="status">
+              The destination changed. Choose a store again to keep your file
+              selection.
             </p>
           )}
           <label>
@@ -523,7 +543,11 @@ export function ProjectDocumentImport({
             disabled={!canManage || !target || !preview.length || busy}
             onClick={() => void start()}
           >
-            Import {preview.length || ''} documents
+            {preview.length === 1
+              ? 'Import 1 document'
+              : preview.length
+                ? `Import ${preview.length} documents`
+                : 'Import documents'}
           </Button>
         </>
       )}

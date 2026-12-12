@@ -1,0 +1,99 @@
+{
+  "revision": "616073a02f77a1e2d4d92af338e8d5c2c5d7829d",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Traced the picker from Customize through the scoped SDK client, route and provider. Documented explicit text and indexed modes, separate audiences, registration refresh, exclusions and copyable citation IDs. Verified the direct path in the isolated onboarding smoke.","inputs":["docs/guides/knowledge.md","packages/sdk/src/client/knowledge.ts","src-server/routes/knowledge/knowledge-index-routes.ts","src-server/services/knowledge/local-recall.ts","src-ui/src/components/KnowledgeSourceSearch.tsx","src-ui/src/views/page-layout.css","tests/knowledge-onboarding-smoke.spec.ts","src-ui/src/views/KnowledgeSearchPanel.tsx","src-ui/src/views/KnowledgeConnectionView.tsx","src-ui/src/__tests__/memory-sources.browser.test.tsx","src-server/routes/knowledge/__tests__/knowledge-index.routes.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the two mutually exclusive registration pins, missing embedder, response mode, empty index and rejection before embedding against the route and SQLite tests. Existing identity and terminal endpoints do not change.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked search options against the client and mounted route. Covered the optional indexed mode and empty index state. Existing record, graph and unpinned calls retain their signatures.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/knowledge.ts"]},
+
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Traced the picker from Customize through the scoped SDK client, route and provider. Documented explicit text and indexed modes, separate audiences, registration refresh, exclusions and copyable citation IDs. Verified the direct path in the isolated onboarding smoke.","inputs":["docs/guides/knowledge.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the two mutually exclusive registration pins, missing embedder, response mode, empty index and rejection before embedding against the route and SQLite tests. Existing identity and terminal endpoints do not change.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the two mutually exclusive registration pins, missing embedder, response mode, empty index and rejection before embedding against the route and SQLite tests. Existing identity and terminal endpoints do not change.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked search options against the client and mounted route. Covered the optional indexed mode and empty index state. Existing record, graph and unpinned calls retain their signatures.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked search options against the client and mounted route. Covered the optional indexed mode and empty index state. Existing record, graph and unpinned calls retain their signatures.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"Traced the new indexedRegistrationId option and emptyIndex report. SDK graph and canonical record reads used by the examples and media remain independent. The new picker requires a scoped host. Meeting Notes does not send either optional pin.","inputs":["packages/sdk/src/client/knowledge.ts"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"Traced the new indexedRegistrationId option and emptyIndex report. SDK graph and canonical record reads used by the examples and media remain independent. The new picker requires a scoped host. Meeting Notes does not send either optional pin.","inputs":["packages/sdk/src/client/knowledge.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Traced the new indexedRegistrationId option and emptyIndex report. SDK graph and canonical record reads used by the examples and media remain independent. The new picker requires a scoped host. Meeting Notes does not send either optional pin.","inputs":["packages/sdk/src/client/knowledge.ts"]},
+
+    {"path":"docs/guides/repository-knowledge-graph.md","note":"Traced the new indexedRegistrationId option and emptyIndex report. SDK graph and canonical record reads used by the examples and media remain independent. The new picker requires a scoped host. Meeting Notes does not send either optional pin.","inputs":["packages/sdk/src/client/knowledge.ts"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Traced the new indexedRegistrationId option and emptyIndex report. SDK graph and canonical record reads used by the examples and media remain independent. The new picker requires a scoped host. Meeting Notes does not send either optional pin.","inputs":["packages/sdk/src/client/knowledge.ts"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Traced the new indexedRegistrationId option and emptyIndex report. SDK graph and canonical record reads used by the examples and media remain independent. The new picker requires a scoped host. Meeting Notes does not send either optional pin.","inputs":["packages/sdk/src/client/knowledge.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Traced the new indexedRegistrationId option and emptyIndex report. SDK graph and canonical record reads used by the examples and media remain independent. The new picker requires a scoped host. Meeting Notes does not send either optional pin.","inputs":["packages/sdk/src/client/knowledge.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced the new indexedRegistrationId option and emptyIndex report. SDK graph and canonical record reads used by the examples and media remain independent. The new picker requires a scoped host. Meeting Notes does not send either optional pin.","inputs":["packages/sdk/src/client/knowledge.ts"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Traced the new indexedRegistrationId option and emptyIndex report. SDK graph and canonical record reads used by the examples and media remain independent. The new picker requires a scoped host. Meeting Notes does not send either optional pin.","inputs":["packages/sdk/src/client/knowledge.ts"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"Traced the new indexedRegistrationId option and emptyIndex report. SDK graph and canonical record reads used by the examples and media remain independent. The new picker requires a scoped host. Meeting Notes does not send either optional pin.","inputs":["packages/sdk/src/client/knowledge.ts"]},
+
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Reviewed the default and preview cases against the Knowledge guide, ADR, module map and Meeting Notes. Root selection is checked before embedding. Canonical records remain authoritative and rebuilding remains explicit for indexed search. The Meeting Notes example uses unpinned search.","inputs":["src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the default and preview cases against the Knowledge guide, ADR, module map and Meeting Notes. Root selection is checked before embedding. Canonical records remain authoritative and rebuilding remains explicit for indexed search. The Meeting Notes example uses unpinned search.","inputs":["src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the default and preview cases against the Knowledge guide, ADR, module map and Meeting Notes. Root selection is checked before embedding. Canonical records remain authoritative and rebuilding remains explicit for indexed search. The Meeting Notes example uses unpinned search.","inputs":["src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"Reviewed the default and preview cases against the Knowledge guide, ADR, module map and Meeting Notes. Root selection is checked before embedding. Canonical records remain authoritative and rebuilding remains explicit for indexed search. The Meeting Notes example uses unpinned search.","inputs":["src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Reviewed the default and preview cases against the Knowledge guide, ADR, module map and Meeting Notes. Root selection is checked before embedding. Canonical records remain authoritative and rebuilding remains explicit for indexed search. The Meeting Notes example uses unpinned search.","inputs":["src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"Reviewed the default and preview cases against the Knowledge guide, ADR, module map and Meeting Notes. Root selection is checked before embedding. Canonical records remain authoritative and rebuilding remains explicit for indexed search. The Meeting Notes example uses unpinned search.","inputs":["src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked expiry, TTL and retirement in direct and scoped indexed searches. Local matching, scan bound and file adapter eligibility remain as described.","inputs":["src-server/services/knowledge/local-recall.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Reviewed source, method, authority and hit checks. Matches now show excerpts and copy source and record IDs. Personal creation stays limited to a default file store.","inputs":["src-ui/src/components/KnowledgeSourceSearch.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"The new search panel uses the existing Knowledge page frame and scoped preview. The single-page layout and skeleton owner described in the design still apply.","inputs":["src-ui/src/views/KnowledgeConnectionView.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The new search panel uses the existing Knowledge page frame and scoped preview. The single-page layout and skeleton owner described in the design still apply.","inputs":["src-ui/src/views/KnowledgeConnectionView.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the added embedded modifier against the inspector and existing PageSection callers. It only applies to the new opt-in class, leaving other walkthrough layouts and their media unchanged. Inspected the new browser renders in both themes.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Reviewed the added embedded modifier against the inspector and existing PageSection callers. It only applies to the new opt-in class, leaving other walkthrough layouts and their media unchanged. Inspected the new browser renders in both themes.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the added embedded modifier against the inspector and existing PageSection callers. It only applies to the new opt-in class, leaving other walkthrough layouts and their media unchanged. Inspected the new browser renders in both themes.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Reviewed the added embedded modifier against the inspector and existing PageSection callers. It only applies to the new opt-in class, leaving other walkthrough layouts and their media unchanged. Inspected the new browser renders in both themes.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Reviewed the added embedded modifier against the inspector and existing PageSection callers. It only applies to the new opt-in class, leaving other walkthrough layouts and their media unchanged. Inspected the new browser renders in both themes.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the added embedded modifier against the inspector and existing PageSection callers. It only applies to the new opt-in class, leaving other walkthrough layouts and their media unchanged. Inspected the new browser renders in both themes.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the added embedded modifier against the inspector and existing PageSection callers. It only applies to the new opt-in class, leaving other walkthrough layouts and their media unchanged. Inspected the new browser renders in both themes.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Reviewed the added embedded modifier against the inspector and existing PageSection callers. It only applies to the new opt-in class, leaving other walkthrough layouts and their media unchanged. Inspected the new browser renders in both themes.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Reviewed the added embedded modifier against the inspector and existing PageSection callers. It only applies to the new opt-in class, leaving other walkthrough layouts and their media unchanged. Inspected the new browser renders in both themes.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Reviewed the added embedded modifier against the inspector and existing PageSection callers. It only applies to the new opt-in class, leaving other walkthrough layouts and their media unchanged. Inspected the new browser renders in both themes.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Reviewed the added embedded modifier against the inspector and existing PageSection callers. It only applies to the new opt-in class, leaving other walkthrough layouts and their media unchanged. Inspected the new browser renders in both themes.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the added embedded modifier against the inspector and existing PageSection callers. It only applies to the new opt-in class, leaving other walkthrough layouts and their media unchanged. Inspected the new browser renders in both themes.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the added embedded modifier against the inspector and existing PageSection callers. It only applies to the new opt-in class, leaving other walkthrough layouts and their media unchanged. Inspected the new browser renders in both themes.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the added embedded modifier against the inspector and existing PageSection callers. It only applies to the new opt-in class, leaving other walkthrough layouts and their media unchanged. Inspected the new browser renders in both themes.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the added embedded modifier against the inspector and existing PageSection callers. It only applies to the new opt-in class, leaving other walkthrough layouts and their media unchanged. Inspected the new browser renders in both themes.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Reviewed the added embedded modifier against the inspector and existing PageSection callers. It only applies to the new opt-in class, leaving other walkthrough layouts and their media unchanged. Inspected the new browser renders in both themes.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the embedded header, note editing, remove command, focus and explicit save. Routine admission and access requirements are unchanged.","inputs":["src-ui/src/views/standing-agents/StandingAgentInspector.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"The inspector test now checks note addition, removal, and restored focus before any save. Setup and channel behavior in Settings are unchanged.","inputs":["src-ui/src/views/standing-agents/__tests__/StandingAgentsView.test.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The isolated host saves a reviewed copy, reads it from Settings and Customize, exposes root and record IDs, and hides the picker when the preview turns off. The vault check still verifies registration only.","inputs":["tests/knowledge-onboarding-smoke.spec.ts"]}
+  ]
+}

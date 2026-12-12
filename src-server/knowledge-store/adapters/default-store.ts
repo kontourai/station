@@ -54,6 +54,7 @@ import {
   registerAliases,
   resolveRecordId,
 } from './shared/identity.js';
+import { readRecordBatch } from './shared/record-batch.js';
 import {
   assertKitRecord,
   VALID_STATUS_TRANSITIONS,
@@ -1021,6 +1022,12 @@ export class KitDefaultStoreAdapter implements KnowledgeStoreAdapter {
       }
       return records.filter((r) => r.category === category && keep(r));
     });
+  }
+
+  async readRecordBatch(limit: number) {
+    return this.files.read(() =>
+      readRecordBatch(this.listIds(), limit, (id) => this.readRecord(id)),
+    );
   }
 
   async listByType(

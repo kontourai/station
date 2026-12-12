@@ -162,6 +162,154 @@ describe('knowledge-index routes', () => {
     },
   );
 
+  test('direct search pins the registration, ranks current records and bypasses the embedding connection', async () => {
+    const actual = new KnowledgeStoreProvider(new FileStorageAdapter(dataDir));
+    const root = await actual.createRoot({
+      scope: { kind: 'personal' },
+      storeRoot: storeDir,
+      displayName: 'Notes',
+      adapterId: 'kit-default-store',
+    });
+    const adapter = await actual.adapterFor(root.id);
+    const note = {
+      type: 'raw' as const,
+      category: 'notes',
+      provenance: { agent: 'writer' },
+      title: 'Other',
+      body: 'Release-check',
+    };
+    await adapter.create({
+      ...note,
+      id: 'prior',
+      expires_at: '2020-01-01T00:00:00Z',
+    });
+    await adapter.create({ ...note, id: 'related' });
+    await adapter.create({
+      ...note,
+      id: 'release-check',
+      body: 'A different string',
+    });
+    let enabled = false;
+    const getEmbedder = vi.fn(() => embedder);
+    const app = createKnowledgeIndexRoutes({
+      store: actual,
+      indexProvider,
+      dataDir,
+      getEmbedder,
+      scopedRecallEnabled: () => enabled,
+    });
+    const search = (registrationId = root.registrationId) =>
+      app.request('/index/search', {
+        method: 'POST',
+        body: JSON.stringify({
+          rootIds: [root.id],
+          query: 'RELEASE-CHECK',
+          localRegistrationId: registrationId,
+        }),
+      });
+    expect((await search()).status).toBe(404);
+    enabled = true;
+    expect((await search('changed')).status).toBe(409);
+    const result = await search();
+    expect(result.status).toBe(200);
+    expect(await result.json()).toMatchObject({
+      index: { mode: 'local' },
+      data: [{ recordId: 'release-check' }, { recordId: 'related' }],
+    });
+    expect(getEmbedder).not.toHaveBeenCalled();
+  });
+
+  test('a pinned index query checks the selected source before embedding and returns the same current hits as agent search', async () => {
+    const root = await store.createRoot({
+      scope: { kind: 'personal' },
+      storeRoot: storeDir,
+      displayName: 'Manuals',
+      adapterId: 'kit-default-store',
+    });
+    const adapter = await store.adapterFor(root.id);
+    const note = {
+      type: 'raw' as const,
+      category: 'notes',
+      provenance: { agent: 'writer' },
+      title: 'Rollback',
+      body: 'Verify staging',
+    };
+    await adapter.create({ ...note, id: 'checklist' });
+    await adapter.create({
+      ...note,
+      id: 'expired',
+      expires_at: '2020-01-01T00:00:00Z',
+    });
+    let permitted = true;
+    let enabled = false;
+    let connected = true;
+    const app = createKnowledgeIndexRoutes({
+      store,
+      indexProvider,
+      dataDir,
+      getEmbedder: () => (connected ? embedder : null),
+      mayReadHitRoot: () => permitted,
+      scopedRecallEnabled: () => enabled,
+      guardReadResponse: async (_, roots, response) => {
+        expect(roots).toMatchObject([
+          { id: root.id, registrationId: root.registrationId },
+        ]);
+        return permitted ? response : new Response(null, { status: 403 });
+      },
+    });
+    const search = (options: Record<string, unknown> = {}) =>
+      app.request('/index/search', {
+        method: 'POST',
+        body: JSON.stringify({
+          query: note.body,
+          rootIds: [root.id],
+          indexedRegistrationId: root.registrationId,
+          ...options,
+        }),
+      });
+    const embed = vi.spyOn(embedder, 'embed');
+    expect((await search()).status).toBe(404);
+    enabled = true;
+    expect((await search({ rootIds: [] })).status).toBe(400);
+    expect(
+      (await search({ localRegistrationId: root.registrationId })).status,
+    ).toBe(400);
+    expect((await search({ indexedRegistrationId: 'obsolete' })).status).toBe(
+      409,
+    );
+    permitted = false;
+    expect((await search()).status).toBe(409);
+    permitted = true;
+    connected = false;
+    expect((await search()).status).toBe(503);
+    connected = true;
+    expect(await (await search()).json()).toMatchObject({
+      data: [],
+      index: { mode: 'indexed', emptyIndex: true },
+    });
+    expect(embed).not.toHaveBeenCalled();
+    const built = await app.request('/index/rebuild', {
+      method: 'POST',
+      body: JSON.stringify({ rootId: root.id }),
+    });
+    expect(built.status).toBe(200);
+    const pinned = await readJson<{ data: unknown[] }>(await search());
+    expect(pinned).toMatchObject({
+      data: [{ rootId: root.id, recordId: 'checklist', excerpt: note.body }],
+      index: { mode: 'indexed' },
+    });
+    expect(
+      await (await search({ indexedRegistrationId: undefined })).json(),
+    ).toMatchObject({ data: pinned.data });
+    embed.mockImplementationOnce(async () => {
+      permitted = false;
+      return [deterministicVector(note.body, 4)];
+    });
+    const revoked = await search();
+    expect(revoked.status).toBe(403);
+    expect(await revoked.text()).not.toContain(note.body);
+  });
+
   describe('POST /index/rebuild', () => {
     const makeAdditionalStoreDir = trackTempDirs();
     test('private rebuild refuses when the registry cannot pin a revision', async () => {

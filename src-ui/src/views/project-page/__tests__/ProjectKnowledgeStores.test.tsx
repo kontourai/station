@@ -21,6 +21,7 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
 }));
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
+  useFeaturePreviewsQuery: () => ({ data: [] }),
   useKnowledgeSourceCapabilitiesQuery: () => ({
     isPlaceholderData: state.placeholderPermissions,
     data: {

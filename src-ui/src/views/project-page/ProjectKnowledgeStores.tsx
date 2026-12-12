@@ -16,6 +16,7 @@ import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { InfoTip } from '../../components/InfoTip';
+import { KnowledgeSourceSearch } from '../../components/KnowledgeSourceSearch';
 import { PageRow } from '../../components/PageRow';
 import { ErrorState, Skeleton, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -82,6 +83,7 @@ function Store({
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <summary>{root.displayName}</summary>
+      {open && <KnowledgeSourceSearch root={root} />}
       {open && <StoreRecords root={root} authority={authority} />}
     </details>
   );

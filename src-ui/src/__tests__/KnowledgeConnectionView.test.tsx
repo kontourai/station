@@ -17,7 +17,11 @@ let connectionsQueryState: Record<string, unknown> = {};
 let knowledgeStatusQueryState: Record<string, unknown> = {};
 let projectsData: Array<{ slug: string; name: string }> = [];
 
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => null,
+}));
 vi.mock('@kontourai/station-sdk', () => ({
+  useFeaturePreviewsQuery: () => ({ data: [] }),
   useConnectionsQuery: () => ({
     data: connectionsQueryData,
     refetch: vi.fn(),

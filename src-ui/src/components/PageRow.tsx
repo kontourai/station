@@ -3,6 +3,7 @@ import { InlineLink } from './InlineLink';
 import { ArrowRightGlyph } from './icons/Glyph';
 
 interface PageRowProps {
+  as?: 'li' | 'div';
   label?: ReactNode;
   title?: ReactNode;
   id?: string;
@@ -41,6 +42,7 @@ interface PageRowProps {
 
 /** A domain-neutral label/description/status/control alignment primitive. */
 export function PageRow({
+  as: Row = 'div',
   label,
   title,
   id,
@@ -71,7 +73,7 @@ export function PageRow({
     .join(' ');
   const chevron = linked && !control;
   return (
-    <div
+    <Row
       id={id}
       data-catalog-id={catalogId}
       tabIndex={catalogId ? -1 : undefined}
@@ -132,6 +134,6 @@ export function PageRow({
           )}
         </div>
       )}
-    </div>
+    </Row>
   );
 }

@@ -176,6 +176,10 @@ with its feature. A new rule should have real consumers and one style owner.
   and [PageRow](../../src-ui/src/components/PageRow.tsx). The row owns its
   label, density-sensitive description and internal spacing. Compare the
   description at both densities before adding a feature override.
+- Pass one compact button or link directly to the `PageSection` actions slot.
+  It shares the title line whenever it fits, with the description underneath.
+  Larger groups wrap at the available section width. Keep phone targets at
+  least 44px tall and check the narrow pane inside a desktop window too.
 - Use `PageSectionGroup` for a named group inside a settings section. It owns
   the space above the group, heading size, and gap before its controls.
   Avoid browser-default heading margins and nested cards inside a settings card.

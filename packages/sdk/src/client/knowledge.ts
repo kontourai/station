@@ -443,7 +443,10 @@ import type {
 import { rethrowDeadline } from './request-deadline';
 
 /** Body for `POST /api/knowledge/roots/:rootId/records`. */
-export interface CreateKnowledgeRecordInput extends CreateInput {}
+export interface CreateKnowledgeRecordInput extends CreateInput {
+  /** Refuse a different registration even when the root ID was reused. */
+  expectedRegistrationId?: string;
+}
 
 /** Body for `POST /api/knowledge/roots/:rootId/records/:id/links`. */
 export interface LinkKnowledgeRecordInput {
@@ -556,6 +559,11 @@ export async function getKnowledgeGraph(
 }
 
 export interface SearchKnowledgeIndexOptions {
+  /** Direct search pinned to the one registered file source named in rootIds.
+   * Send only to a host offering the enabled Scoped recall preview. */
+  localRegistrationId?: string;
+  /** Search the agent index for one current registration. Never fall back to text. */
+  indexedRegistrationId?: string;
   query: string;
   topK?: number;
   rootIds?: string[];
@@ -577,6 +585,12 @@ export interface KnowledgeSearchResult {
 /** What `POST /api/knowledge/index/search` could not answer for the current
  * embedding connection (#2727, #2728). Only roots the caller may read appear. */
 export interface KnowledgeSearchIndexReport {
+  /** Direct Kit record search when Scoped recall is on without an embedder. */
+  mode?: 'local' | 'indexed';
+  /** No chunks exist for the selected registration in the index. */
+  emptyIndex?: boolean;
+  /** Accessible roots that direct search cannot inspect. */
+  skippedRoots?: string[];
   /** Roots indexed by another, or an unknown, embedding generation. Their
    * chunks are never searched until the root is reindexed. */
   staleRoots: Array<{
@@ -598,8 +612,8 @@ export interface KnowledgeSearchWithReport {
 
 /** `POST /api/knowledge/index/search` — embeds `options.query` server-side and
  * searches the K3 index, scoped to `options.rootIds` when supplied. Returns the
- * `NO_EMBEDDER_ERROR` 400 convention (surfaced as a thrown Error, same as every
- * other fetcher in this file) when no embedding provider connection is configured.
+ * direct search results when Scoped recall is on without an embedder.
+ * Otherwise, a missing embedding connection raises the server's 400 error.
  * Use `searchKnowledgeIndexWithReport` to learn which roots need a reindex. */
 export async function searchKnowledgeIndex(
   apiBase: string,

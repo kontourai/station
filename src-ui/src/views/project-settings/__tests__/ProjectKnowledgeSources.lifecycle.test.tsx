@@ -64,6 +64,8 @@ const authority = {
   draftRecoveryKey: 'stable-account',
 };
 
+const stagedImport = { name: 'Import 1 document' };
+
 async function prepareImport() {
   fireEvent.change(screen.getByLabelText('Destination store'), {
     target: { value: root.id },
@@ -77,6 +79,10 @@ async function prepareImport() {
     target: { files: [file] },
   });
   await screen.findByText(/SHA-256:/);
+  expect(screen.getByRole('button', stagedImport)).toHaveProperty(
+    'disabled',
+    false,
+  );
   return text;
 }
 
@@ -117,9 +123,7 @@ test('a failed source refetch with retained query data preserves the preview and
     await waitFor(() => expect(failRead).toBeTypeOf('function'));
     await waitFor(() =>
       expect(
-        screen
-          .getByRole('button', { name: 'Import 1 documents' })
-          .hasAttribute('disabled'),
+        screen.getByRole('button', stagedImport).hasAttribute('disabled'),
       ).toBe(true),
     );
     await act(async () => failRead!());
@@ -136,19 +140,24 @@ test('a failed source refetch with retained query data preserves the preview and
     expect(screen.queryByText(root.displayName)).toBeNull();
     expect(screen.queryByText(root.storeRoot)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Disconnect' })).toBeNull();
-    const submit = screen.getByRole('button', { name: 'Import 1 documents' });
+    const submit = screen.getByRole('button', stagedImport);
     expect(submit.hasAttribute('disabled')).toBe(true);
     fireEvent.click(submit);
     expect(state.upload).not.toHaveBeenCalled();
     expect(Object.values(localStorage).join('')).not.toContain(text);
     failRoots = false;
     fireEvent.click(screen.getByRole('button', { name: 'Retry sources' }));
-    await waitFor(() => expect(submit.hasAttribute('disabled')).toBe(false));
+    await waitFor(() =>
+      expect(screen.getByRole('button', stagedImport)).toHaveProperty(
+        'disabled',
+        false,
+      ),
+    );
     expect(screen.getByLabelText('Destination store')).toHaveProperty(
       'value',
       root.id,
     );
-    fireEvent.click(submit);
+    fireEvent.click(screen.getByRole('button', stagedImport));
     await waitFor(() => expect(state.upload).toHaveBeenCalledTimes(1));
     expect(state.upload.mock.calls[0][0]).toMatchObject({
       expectedRoot: root,
@@ -204,9 +213,7 @@ test.each([
   );
   expect(screen.queryByText(text)).toBeNull();
   expect(screen.queryByText(/SHA-256:/)).toBeNull();
-  expect(
-    screen.queryByRole('button', { name: 'Import 1 documents' }),
-  ).toBeNull();
+  expect(screen.queryByRole('button', stagedImport)).toBeNull();
   expect(state.upload).not.toHaveBeenCalled();
   view.rerender(
     <ProjectKnowledgeSources

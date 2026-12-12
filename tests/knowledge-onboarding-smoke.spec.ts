@@ -1,4 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -20,8 +26,7 @@ import { resolveE2EApiBase } from './helpers/e2e-target';
  * empty directory with no `.obsidian/` marker) rendering the adapter's own
  * `reason` string.
  *
- * `test.describe.serial` is deliberate: this instance's `KnowledgeStoreProvider`
- * allows exactly one personal root at a time, and the "connect an existing
+ * The Settings card shows the first ordinary personal root. The "connect an existing
  * Obsidian vault instead" affordance only renders while no personal root
  * exists yet (see `KnowledgeStoreSection.tsx`) — so the default-store test
  * runs first, cleans its own root up via the real `DELETE` route, and only
@@ -92,6 +97,149 @@ test.describe
       expect(personalRoot.id).toBe('root:personal');
       expect(personalRoot.adapterId).toBe('kit-default-store');
 
+      const previewUrl = `${API}/api/feature-previews/scoped-recall`;
+      const search = section.getByRole('searchbox', {
+        name: 'Search this source',
+      });
+      await expect(search).toHaveCount(0);
+      expect(
+        (
+          await authenticatedRequest.put(previewUrl, {
+            data: { enabled: true },
+          })
+        ).ok(),
+      ).toBe(true);
+      try {
+        await page.reload();
+        const add = section.getByRole('button', { name: 'Add note' });
+        await expect(add).toBeVisible();
+        for (const width of [390, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          const input = (await search.boundingBox())!;
+          const action = (await add.boundingBox())!;
+          expect(action.x).toBeGreaterThan(input.x + input.width);
+          expect(action.y + action.height / 2).toBeGreaterThanOrEqual(input.y);
+          expect(action.y + action.height / 2).toBeLessThanOrEqual(
+            input.y + input.height,
+          );
+          expect(action.x + action.width).toBeLessThanOrEqual(width);
+        }
+        await add.click();
+        const file = section.getByLabel(
+          'Start from a file (.md, .markdown or .txt)',
+        );
+        await file.setInputFiles({
+          name: 'too-large.md',
+          mimeType: 'text/markdown',
+          buffer: Buffer.alloc(65537),
+        });
+        await expect(
+          section.getByText(
+            'Choose a .md, .markdown or .txt file up to 64 KB.',
+          ),
+        ).toBeVisible();
+        const original = join(vaultDir, 'welcome.md');
+        const contents = readFileSync(original, 'utf8');
+        await file.setInputFiles(original);
+        await expect(
+          section.getByText('welcome.md', { exact: true }),
+        ).toBeVisible();
+        await expect(section.getByText(/Changes won’t sync/)).toBeVisible();
+        await expect(section.getByLabel('Title', { exact: true })).toHaveValue(
+          'welcome',
+        );
+        await expect(section.getByLabel('Note', { exact: true })).toHaveValue(
+          contents,
+        );
+        await section
+          .getByLabel('Title', { exact: true })
+          .fill('Deployment checklist');
+        await section
+          .getByLabel('Note', { exact: true })
+          .fill('Check rollback ticket ATLAS-1187.');
+        const created = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            response.url().endsWith('/records'),
+        );
+        await section.getByRole('button', { name: 'Save note' }).click();
+        const response = await created;
+        expect(response.status()).toBe(201);
+        const record = (await response.json()).data;
+        expect(record.id).toBeTruthy();
+        expect(record.body).toBe('Check rollback ticket ATLAS-1187.');
+        expect(readFileSync(original, 'utf8')).toBe(contents);
+        await expect(
+          section.getByText(
+            'Saved “Deployment checklist” to your personal store.',
+          ),
+        ).toBeVisible();
+        await expect(
+          section.getByText('1 match', { exact: true }),
+        ).toBeVisible();
+        await page.reload();
+        await search.fill('atlas-1187');
+        await search.press('Enter');
+        await section
+          .getByText('Deployment checklist', { exact: true })
+          .click();
+        await expect(
+          section.getByText(record.body, { exact: true }),
+        ).toBeVisible();
+        await expect(
+          section.getByText(record.id, { exact: true }),
+        ).toBeVisible();
+        await search.fill('no-such-ticket-9988');
+        await section
+          .getByRole('button', { name: 'Search', exact: true })
+          .click();
+        await expect(
+          section.getByText(
+            'Nothing in this source matches “no-such-ticket-9988”',
+          ),
+        ).toBeVisible();
+        await section.getByRole('button', { name: 'Clear search' }).click();
+        await expect(search).toHaveValue('');
+        await expect(search).toBeFocused();
+        await expect(
+          section.getByText(record.body, { exact: true }),
+        ).toHaveCount(0);
+        await page.goto('/customize/knowledge');
+        const panel = page.getByRole('region', { name: 'Search sources' });
+        await expect(panel.getByLabel('Knowledge source')).toContainText(
+          /Personal/i,
+        );
+        const lookup = panel.getByRole('searchbox');
+        await lookup.fill('atlas-1187');
+        await lookup.press('Enter');
+        await expect(panel.locator('mark')).toHaveText('ATLAS-1187');
+        await panel.getByText('Deployment checklist', { exact: true }).click();
+        await expect(panel.getByText(record.id, { exact: true })).toBeVisible();
+        await expect(
+          panel.getByText(personalRoot.id, { exact: true }),
+        ).toBeVisible();
+      } finally {
+        expect(
+          (
+            await authenticatedRequest.put(previewUrl, {
+              data: { enabled: false },
+            })
+          ).ok(),
+        ).toBe(true);
+      }
+      await page.reload();
+      await expect(
+        page.getByRole('heading', { name: /Agents can search your files/ }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('region', { name: 'Search sources' }),
+      ).toHaveCount(0);
+      await page.goto('/settings?view=knowledge');
+      await expect(
+        section.locator('.knowledge-store-section__card'),
+      ).toBeVisible();
+      await expect(search).toHaveCount(0);
+
       // Reset to an empty personal-root state for the Obsidian slice below —
       // `removeRoot` only deregisters (never deletes store files, per K2's own
       // guarantee), so this is a safe real-API cleanup call, not a mock.
@@ -117,7 +265,7 @@ test.describe
         })
         .click();
 
-      const vaultInput = section.getByPlaceholder('/path/to/vault');
+      const vaultInput = section.getByLabel('Obsidian vault path');
 
       // Honest failure: an empty directory with no .obsidian/ marker.
       await vaultInput.fill(emptyDir);

@@ -230,8 +230,8 @@ export function ProjectKnowledgeSources({
                 (root) => root.adapterId === 'kit-default-store',
               ) ? (
                 <p>
-                  A document library is connected. Add documents above, browse
-                  its records, or connect another existing library below.
+                  A document library is connected. Browse its records or connect
+                  another library below.
                 </p>
               ) : (
                 <Button

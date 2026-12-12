@@ -36,6 +36,7 @@ import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type {
   KitRecord,
+  KnowledgeStoreAdapter,
   KnowledgeStoreProvider,
   KnowledgeStoreRoot,
 } from '@kontourai/station-contracts/knowledge-store';
@@ -140,12 +141,14 @@ function taskLearningKnowledgeRecordId(
 /** The Project's stores a person can promote into: writable, Project-scoped. */
 async function projectStores(
   store: KnowledgeStoreProvider,
-  projectSlug: string,
+  access: TaskLearningAccess,
 ): Promise<KnowledgeStoreRoot[]> {
   return (await store.listRoots()).filter(
     (root) =>
       root.scope.kind === 'project' &&
-      root.scope.projectSlug === projectSlug &&
+      root.scope.projectSlug === access.projectSlug &&
+      !!access.projectId &&
+      root.projectId === access.projectId &&
       root.readPolicy === undefined &&
       root.adapterId !== CONVERSATION_STORE_ADAPTER_ID,
   );
@@ -241,6 +244,16 @@ async function promotionState(
     : { kind: 'store-gone', rootId: promotion.rootId };
 }
 
+async function withStore<T>(
+  store: KnowledgeStoreProvider,
+  root: KnowledgeStoreRoot,
+  operation: (adapter: KnowledgeStoreAdapter) => Promise<T>,
+) {
+  return store.withRootRevision
+    ? store.withRootRevision(root, operation)
+    : operation(await store.adapterFor(root.id));
+}
+
 /** The store holding this id, if any: a promotion is read back, not recorded. */
 async function findPromoted(
   store: KnowledgeStoreProvider,
@@ -249,7 +262,7 @@ async function findPromoted(
   taskId: string,
 ): Promise<{ rootId: string; record: KitRecord } | undefined> {
   for (const root of roots) {
-    const record = await (await store.adapterFor(root.id)).get(id);
+    const record = await withStore(store, root, (adapter) => adapter.get(id));
     // `get` also resolves aliases and id prefixes; only the exact id counts.
     if (record?.id === id && isTaskLearningRecord(record, taskId))
       return { rootId: root.id, record };
@@ -275,7 +288,7 @@ export async function readTaskLearning(
   store: KnowledgeStoreProvider,
   access: TaskLearningAccess,
 ): Promise<TaskLearningView> {
-  const roots = await projectStores(store, access.projectSlug);
+  const roots = await projectStores(store, access);
   const offered = access.task.status === 'done';
   const incarnation = incarnationOf(access.task);
   const candidates: TaskLearningCandidate[] = [];
@@ -398,7 +411,7 @@ export async function promoteTaskLearning(
         d.version === record.version,
     );
   if (dismissed) return { kind: 'was-dismissed' };
-  const roots = await projectStores(store, access.projectSlug);
+  const roots = await projectStores(store, access);
   const root = roots.find((r) => r.id === promotion.rootId);
   if (!root) return { kind: 'no-store' };
   const id = taskLearningKnowledgeRecordId(incarnation, record);
@@ -450,39 +463,48 @@ export async function promoteTaskLearning(
       };
     if (state.kind !== 'pending') return { kind: 'promotion-store-gone' };
     const target = state.target;
-    if (!access.isCurrent()) return { kind: 'stale' };
-    const adapter = await store.adapterFor(target.id);
-    try {
-      await adapter.create({
-        id,
-        type: 'raw',
-        title,
-        body,
-        category: CATEGORY[record.kind],
-        tags: ['task-learning', KIND_SLUG[record.kind]],
-        provenance: {
-          agent: TASK_LEARNING_PROVENANCE_AGENT,
-          ...(record.author.kind === 'session'
-            ? { session_id: record.author.sessionId }
-            : {}),
-          note: provenanceNote(access, record),
-        },
-      });
-    } catch (error) {
-      // A concurrent promotion of the same version won the create: the store
-      // refuses an existing id, so read back the record it wrote.
-      const raced = await findPromoted(store, [target], id, access.task.id);
-      if (raced) return { kind: 'already-promoted', ...raced };
-      // Another writer's record holds the id: the store will refuse every
-      // retry, so say so instead of 'try again' (review round 8).
-      const holder = await adapter.get(id);
-      if (holder?.id === id) return { kind: 'id-taken', recordId: id };
-      throw error;
-    }
-    const written = await adapter.get(id);
-    if (!written)
-      throw new Error('The promoted record could not be read back.');
-    return { kind: 'promoted', rootId: target.id, record: written };
+    return await withStore(
+      store,
+      target,
+      async (adapter): Promise<TaskLearningPromoteResult> => {
+        if (!access.isCurrent()) return { kind: 'stale' };
+        try {
+          await adapter.create({
+            id,
+            type: 'raw',
+            title,
+            body,
+            category: CATEGORY[record.kind],
+            tags: ['task-learning', KIND_SLUG[record.kind]],
+            provenance: {
+              agent: TASK_LEARNING_PROVENANCE_AGENT,
+              ...(record.author.kind === 'session'
+                ? { session_id: record.author.sessionId }
+                : {}),
+              note: provenanceNote(access, record),
+            },
+          });
+        } catch (error) {
+          // A concurrent promotion of the same version won the create: the store
+          // refuses an existing id, so read back the record it wrote.
+          const holder = await adapter.get(id);
+          if (holder?.id === id && isTaskLearningRecord(holder, access.task.id))
+            return {
+              kind: 'already-promoted',
+              rootId: target.id,
+              record: holder,
+            };
+          // Another writer's record holds the id: the store will refuse every
+          // retry, so say so instead of 'try again' (review round 8).
+          if (holder?.id === id) return { kind: 'id-taken', recordId: id };
+          throw error;
+        }
+        const written = await adapter.get(id);
+        if (!written)
+          throw new Error('The promoted record could not be read back.');
+        return { kind: 'promoted', rootId: target.id, record: written };
+      },
+    );
   } catch (error) {
     return { kind: 'store-failed', error };
   }

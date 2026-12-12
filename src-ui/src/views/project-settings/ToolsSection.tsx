@@ -62,7 +62,7 @@ export function ToolsSection({
     });
   const renderIntegration = (integration: (typeof catalog)[number]) => (
     <PageRow
-      className="project-tools__row"
+      className="project-tools__row page-row--control-inline"
       key={integration.id}
       label={
         <>
@@ -119,7 +119,7 @@ export function ToolsSection({
       }
     >
       <PageRow
-        className="project-tools__row"
+        className="project-tools__row page-row--control-inline"
         label={
           <>
             Use Knowledge{' '}

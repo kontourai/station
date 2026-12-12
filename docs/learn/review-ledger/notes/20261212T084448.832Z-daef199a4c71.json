@@ -1,0 +1,13 @@
+{
+  "revision": "c5c900209e9f3d1dae5b803ed95843dfabd2a54d",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Checked the direct and indexed search journey against the guide. Clear search restores focus on a complete miss. The editor identifies the imported copy and warns that changes do not sync. The onboarding test exercises both states. The canonical record and explicit index rebuild policy remain unchanged.","inputs":["src-ui/src/components/KnowledgeSourceSearch.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the direct and indexed search journey against the guide. Clear search restores focus on a complete miss. The editor identifies the imported copy and warns that changes do not sync. The onboarding test exercises both states. The canonical record and explicit index rebuild policy remain unchanged.","inputs":["src-ui/src/components/PersonalRecordEditor.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the direct and indexed search journey against the guide. Clear search restores focus on a complete miss. The editor identifies the imported copy and warns that changes do not sync. The onboarding test exercises both states. The canonical record and explicit index rebuild policy remain unchanged.","inputs":["src-ui/src/views/KnowledgeSearchPanel.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the direct and indexed search journey against the guide. Clear search restores focus on a complete miss. The editor identifies the imported copy and warns that changes do not sync. The onboarding test exercises both states. The canonical record and explicit index rebuild policy remain unchanged.","inputs":["tests/knowledge-onboarding-smoke.spec.ts"]}
+  ]
+}

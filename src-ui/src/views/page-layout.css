@@ -98,15 +98,39 @@
 
 .page-section__header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 1.125rem 1.25rem 1rem;
+  flex-wrap: wrap;
+  gap: var(--k-space-1) var(--k-space-3);
+  padding: var(--k-space-4) var(--k-space-5);
   border-bottom: 1px solid var(--border-primary);
 }
 
 .page-section__heading {
+  flex: 1 1 14rem;
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A short command shares the title line. Separating the description lets
+   the title and command wrap on their own merits, even in a narrow pane. */
+.page-section__header:has(
+  > .page-section__actions > :is(button, a):only-child
+) {
+  & > .page-section__heading {
+    display: contents;
+  }
+  & > .page-section__heading > .page-section__description {
+    order: 1;
+    flex-basis: 100%;
+    margin-block-start: 0;
+    max-width: none;
+    padding-inline-end: max(0px, 100% - 68ch);
+    box-sizing: border-box;
+  }
+  & > .page-section__heading > .page-section__eyebrow {
+    flex-basis: 100%;
+  }
 }
 
 .page-section__eyebrow {
@@ -137,12 +161,44 @@
 .page-section__actions {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.page-section__actions > :is(button, a) {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .page-section__body {
   padding: 1.25rem;
+}
+
+/* Inspectors already provide a frame and gutters. Keep the shared header
+   and its action wrapping without drawing a second card inside the pane. */
+.page-section--embedded {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+.page-section--embedded > .page-section__header,
+.page-section--embedded > .page-section__body {
+  padding: 0;
+  border: 0;
+}
+.page-section--embedded > .page-section__body:not(:empty) {
+  padding-block-start: var(--k-space-3);
+}
+.page-section--embedded .page-row__content {
+  flex: 1;
+}
+.page-section--embedded .page-row__content > .editor-textarea {
+  margin-block-start: var(--k-space-2);
 }
 
 .page-section-group {
@@ -234,6 +290,30 @@
   font-size: var(--st-meta);
 }
 
+.page-row--control-inline {
+  padding-block: var(--k-space-2);
+  gap: var(--k-space-3);
+  overflow-wrap: anywhere;
+}
+.page-row--control-inline .page-row__control {
+  display: flex;
+  align-items: center;
+}
+
+:is(.page__search-row, .page-row--control-inline .page-row__control)
+  > button
+  > svg:only-child {
+  width: var(--k-space-4);
+  height: var(--k-space-4);
+}
+
+:is(.page__search-row, .page-row--control-inline .page-row__control)
+  > button:not([role="switch"]) {
+  min-height: 44px;
+  min-width: 44px;
+  padding-inline: var(--k-space-2);
+}
+
 /* A row's facts line: short facts that share a line and stack on a phone. */
 .page-row__facts {
   display: flex;
@@ -312,13 +392,11 @@
 }
 
 @media (max-width: 640px) {
-  .page-section__header,
   .page-row {
     align-items: stretch;
     flex-direction: column;
   }
 
-  .page-section__actions,
   .page-row__aside,
   .page-row__control {
     width: 100%;
@@ -332,8 +410,7 @@
   .page-row__outcome {
     flex-basis: 100%;
   }
-  /* A row whose one control is a switch keeps it on the right of the text, as
-     a Settings toggle row draws it, instead of dropping it under the text. */
+  /* A compact switch or icon group stays beside the label at phone widths. */
   .page-row--control-inline {
     align-items: center;
     flex-direction: row;
@@ -352,7 +429,7 @@
     display: none;
   }
 
-  .page-section__actions > button,
+  .page-section__actions > button:not([role="switch"]),
   .page-section__actions > a,
   /* Not switches: a shared Toggle is a 36x20 track whose 44px touch target is
      its own ::before (Toggle.css). Stretching the button itself to 44px made
@@ -391,7 +468,13 @@
 .page__search-row {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+}
+.page__search-row > input {
+  flex: 1 1 5rem;
+  min-width: 0;
+  min-height: 44px;
 }
 
 .page__search-input {

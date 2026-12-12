@@ -29,6 +29,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { KnowledgeStoreProvider } from '../../../knowledge-store/knowledge-store-provider.js';
 import { __resetStationServerSelfAttestationForTests } from '../../../security/station-server-scope.js';
+import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { NotificationService } from '../../../services/notifications/notification-service.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
@@ -42,6 +43,7 @@ import {
   INTERNAL_API_TOKEN_HEADER,
   INTERNAL_PROXY_CALLER_HEADER,
 } from '../../../utils/internal-api-token.js';
+import { createLogger } from '../../../utils/logger.js';
 import {
   __resetStationControlMcpTokensForTests,
   mintStationControlMcpToken,
@@ -227,6 +229,10 @@ describe("a done Task's lessons are promoted by a person, never by an agent", ()
       error() {},
     };
     const context = deepStub({
+      featurePreviews: new FeaturePreviewRegistry(
+        homeDir,
+        createLogger({ name: 'task-learning-test' }),
+      ),
       projectSharedTasks: undefined,
       deploymentAuthentication: undefined,
       localAccounts: undefined,
@@ -550,6 +556,7 @@ describe("a done Task's lessons are promoted by a person, never by an agent", ()
     const shared = await e.createProjectStore();
     const privateRoot = await e.knowledge.createRoot({
       scope: { kind: 'project', projectSlug: PROJECT },
+      projectId: shared.projectId,
       readPolicy: { kind: 'author-private', ownerId: 'human:another-owner' },
       adapterId: 'kit-default-store',
       storeRoot: `${shared.storeRoot}-private`,

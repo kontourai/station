@@ -57,6 +57,7 @@ import { STATION_CONTROL_MCP_PATH } from '../../../routes/mcp/station-control-mc
 import { UI_NAVIGATE_AUDIENCE_FIELD } from '../../../routes/projects/ui-commands.js';
 import { __resetStationServerSelfAttestationForTests } from '../../../security/station-server-scope.js';
 import { AgentService } from '../../../services/agents/agent-service.js';
+import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { deploymentAccountPrincipal } from '../../../services/identity/deployment-authentication-service.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
@@ -67,6 +68,7 @@ import { ProjectManifestStore } from '../../../services/projects/project-manifes
 import { createProjectMembershipRuntime } from '../../../services/projects/project-membership-runtime.js';
 import { ProjectService } from '../../../services/projects/project-service.js';
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
+import { promoteTaskLearning } from '../../../services/projects/task-learning.js';
 import { terminalGatewayFor } from '../../../services/terminal/terminal-gateway.js';
 import {
   __resetStationControlStdioEntryForTests,
@@ -81,6 +83,7 @@ import {
   INTERNAL_API_TOKEN_HEADER,
   INTERNAL_PROXY_CALLER_HEADER,
 } from '../../../utils/internal-api-token.js';
+import { createLogger } from '../../../utils/logger.js';
 import { stationKnowledgeRuntimeIdentity } from '../../bootstrap/station-control-runtime-env.js';
 import { runWithAuthorizedTurnCorrelation } from '../../conversation/authorized-turn-correlation.js';
 import { RuntimeEventLog } from '../../conversation/runtime-event-log.js';
@@ -214,6 +217,7 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       bProjectId: string;
     }) => Promise<void>,
     observeAgentRead?: (request: Request) => void,
+    withoutEmbeddings = false,
   ) {
     __resetStationServerSelfAttestationForTests();
     const home = makeTempDir('station-control-read-scope-');
@@ -470,7 +474,12 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       typeof configureRuntimeRoutes
     >[0]['scopedTerminals'] = {};
     closers.push(() => scopedTerminals.sessions?.dispose());
+    const featurePreviews = new FeaturePreviewRegistry(
+      home,
+      createLogger({ name: 'scoped-recall-test' }),
+    );
     const context = deepStub({
+      featurePreviews,
       ptyAdapter: new NodePtyAdapter(),
       scopedTerminals,
       projectMembership: membership.service,
@@ -508,12 +517,15 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       agentStatus: new Map(),
       memoryAdapters: new Map([['default', memory]]),
       knowledgeStoreProvider: knowledge,
-      resolveEmbeddingProvider: () => ({
-        id: 'stub-embedder',
-        displayName: 'Stub embedder',
-        dimensions: () => 4,
-        embed: async (texts: string[]) => texts.map(() => [1, 0, 0, 0]),
-      }),
+      resolveEmbeddingProvider: () =>
+        withoutEmbeddings
+          ? null
+          : {
+              id: 'stub-embedder',
+              displayName: 'Stub embedder',
+              dimensions: () => 4,
+              embed: async (texts: string[]) => texts.map(() => [1, 0, 0, 0]),
+            },
       metricsLog: [],
       monitoringEvents,
       queryEventsFromDisk: (start: number, end: number, userId: string) =>
@@ -609,6 +621,8 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       eventBus,
       monitoringEvents,
       knowledge,
+      featurePreviews,
+      store,
       orchestration,
       home,
       memory,
@@ -1560,12 +1574,15 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     expect((await basis(BOUND_OPERATOR, 'a-chat')).success).toBe(true);
   });
 
-  test('native Knowledge reads its owner’s store through the real MCP route and refuses capture on member ingress', async () => {
-    const { base, knowledge } = await setup();
+  function nativeKnowledgeCaller(
+    base: string,
+    sessionId: string,
+    accountId: string,
+  ) {
     const port = Number(new URL(base).port);
     const custody = new MCPLocalConnectionCustody();
     closers.unshift(async () => {
-      await stopNativeKnowledgeSession('b-agent');
+      await stopNativeKnowledgeSession(sessionId);
       await custody.shutdown();
     });
     const definition = {
@@ -1580,17 +1597,17 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       custody.acquire('station-knowledge', 'managed'),
       custody,
     );
-    startNativeKnowledgeSession('b-agent');
+    startNativeKnowledgeSession(sessionId);
     beginNativeKnowledgeTurn(
-      'b-agent',
+      sessionId,
       'native-turn',
       new AbortController().signal,
     );
     const call = (name: string, input: Record<string, unknown>) =>
       runWithAuthorizedTurnCorrelation(
         {
-          accountId: B,
-          sessionId: 'b-agent',
+          accountId,
+          sessionId,
           turnId: 'native-turn',
           correlationId: 'native-correlation',
         },
@@ -1599,11 +1616,105 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
             .find((tool) => tool.name === name)!
             .execute(input);
           const text = result.content.find((item) => item.type === 'text');
-          if (!text || text.type !== 'text')
-            throw new Error('Missing tool response');
+          if (text?.type !== 'text') throw new Error('Missing tool response');
           return JSON.parse(text.text);
         },
       );
+    return call;
+  }
+
+  test('native Knowledge can retrieve the current Project through MCP without exposing matching personal or sibling records', async () => {
+    const { base, store, aProject, aTask, featurePreviews, knowledge } =
+      await setup(false, undefined, undefined, true);
+    await featurePreviews.setEnabled('scoped-recall', true);
+    const sessionId = 'project-recall';
+    store.appendEvent({
+      eventId: `${sessionId}:start`,
+      threadId: sessionId,
+      sessionId,
+      provider: 'claude',
+      method: 'session.started',
+      createdAt: NOW,
+      metadata: {
+        userId: A,
+        projectSlug: aProject.slug,
+        localProjectId: aProject.id,
+      },
+    });
+    const call = nativeKnowledgeCaller(base, sessionId, A);
+    const root = (await knowledge.listRoots()).find(
+      (root) => root.projectId === aProject.id,
+    )!;
+    const [note] = await (await knowledge.adapterFor(root.id)).listByType(
+      'raw',
+    );
+    const result = await call('search_knowledge', { query: 'knowledge body' });
+    expect(result).toMatchObject({
+      success: true,
+      index: { mode: 'local' },
+      data: [{ rootId: root.id, recordId: note.id, excerpt: note.body }],
+    });
+
+    // Use the real decision store and publication service. The authenticated
+    // room routes and completion transition have their own runtime suite.
+    const memory = store.taskMemoryStore();
+    expect(
+      memory.writeRecord({
+        taskId: aTask.id,
+        taskCreatedAt: aTask.createdAt,
+        projectId: aProject.id,
+        author: { kind: 'session', sessionId: 'a-agent' },
+        write: {
+          kind: 'decision',
+          key: 'storage',
+          text: 'Draft decision SQLITE-527',
+        },
+      }),
+    ).toMatchObject({ kind: 'recorded' });
+    const query = { query: 'SQLITE-527' };
+    expect(await call('search_knowledge', query)).toMatchObject({
+      success: true,
+      data: [],
+    });
+    const publish = () =>
+      promoteTaskLearning(
+        knowledge,
+        {
+          memory,
+          task: { ...aTask, status: 'done' },
+          projectId: aProject.id,
+          projectSlug: aProject.slug,
+          principalId: A,
+          isCurrent: () => true,
+        },
+        {
+          kind: 'decision',
+          key: 'storage',
+          version: 1,
+          rootId: root.id,
+          title: 'Storage',
+          text: 'Reviewed decision SQLITE-527',
+        },
+      );
+    const lesson = await publish();
+    if (lesson.kind !== 'promoted')
+      throw new Error(`Promotion failed: ${lesson.kind}`);
+    expect((await publish()).kind).toBe('already-promoted');
+    expect(await call('search_knowledge', query)).toMatchObject({
+      success: true,
+      data: [
+        {
+          rootId: root.id,
+          recordId: lesson.record.id,
+          excerpt: 'Reviewed decision SQLITE-527',
+        },
+      ],
+    });
+  });
+
+  test('native Knowledge reads its owner’s store through the real MCP route and refuses capture on member ingress', async () => {
+    const { base, knowledge } = await setup();
+    const call = nativeKnowledgeCaller(base, 'b-agent', B);
     const roots = await call('list_knowledge_roots', {});
     expect(roots.success).toBe(true);
     expect(roots.data).toEqual([
@@ -1762,6 +1873,135 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     expect((await asTool('raw-token', '/api/knowledge/roots')).code).toBe(
       'station_control_caller_required',
     );
+  });
+
+  test('local recall finds a fresh capture through mounted agent routes without an embedder or rebuild', async () => {
+    const { featurePreviews, home, knowledge } = await setup(
+      false,
+      undefined,
+      undefined,
+      true,
+    );
+    const search = () =>
+      asTool(BOUND_OPERATOR, '/api/knowledge/index/search', {
+        method: 'POST',
+        body: JSON.stringify({ query: 'RELEASE-887' }),
+      });
+    expect((await search()).success).toBe(false);
+    await featurePreviews.setEnabled('scoped-recall', true);
+    const personal = (await knowledge.listRoots()).find(
+      (root) => root.scope.kind === 'personal',
+    )!;
+    const created = await asTool(
+      BOUND_OPERATOR,
+      `/api/knowledge/roots/${encodeURIComponent(personal.id)}/records`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          type: 'raw',
+          title: 'Release',
+          body: 'See release-887 for details.',
+          category: 'notes',
+          provenance: { agent: 'fixture' },
+        }),
+      },
+    );
+    expect(created.success).toBe(true);
+    const result = await search();
+    expect(result).toMatchObject({
+      success: true,
+      index: { mode: 'local', skippedRoots: [], scanLimitReached: false },
+      data: [
+        {
+          recordId: created.data.id,
+          rootId: personal.id,
+          excerpt: 'See release-887 for details.',
+        },
+      ],
+    });
+    const reopened = new KnowledgeStoreProvider(new FileStorageAdapter(home));
+    expect(
+      await (await reopened.adapterFor(personal.id)).get(created.data.id),
+    ).toMatchObject({ body: result.data[0].excerpt });
+  });
+
+  test('scoped recall confines all three operator agent channels to the recorded Project, including explicit reads and writes', async () => {
+    const { featurePreviews, store, knowledge, aProject, base } = await setup();
+    const roots = await knowledge.listRoots();
+    const own = roots.find((root) => root.projectId === aProject.id)!;
+    const other = roots.find(
+      (root) => root.scope.kind === 'project' && root.id !== own.id,
+    )!;
+    const otherRecords = await (
+      await knowledge.adapterFor(other.id)
+    ).listByType('raw');
+    for (const session of ['a-scoped', 'a-legacy']) {
+      store.appendEvent({
+        eventId: `${session}:start`,
+        threadId: session,
+        sessionId: session,
+        provider: 'claude',
+        method: 'session.started',
+        createdAt: NOW,
+        metadata: {
+          userId: A,
+          projectSlug: aProject.slug,
+          ...(session === 'a-scoped' && { localProjectId: aProject.id }),
+        },
+      });
+    }
+    const list = '/api/knowledge/roots';
+    const path = `${list}/${encodeURIComponent(other.id)}/records`;
+    const scoped = { session: 'a-scoped', channel: 'sdk-in-process' } as const;
+    expect((await asTool(scoped, list)).data).toHaveLength(3);
+    await featurePreviews.setEnabled('scoped-recall', true);
+    expect((await asOperatorUi(base, list)).data).toHaveLength(3);
+    expect(
+      (await asTool({ ...scoped, session: 'a-legacy' }, list)).data,
+    ).toEqual([]);
+    expect((await asTool(BOUND_OPERATOR, list)).data).toEqual([
+      expect.objectContaining({ scope: { kind: 'personal' } }),
+    ]);
+    for (const channel of [
+      'sdk-in-process',
+      'http-header-token',
+      'url-token',
+    ] as const) {
+      const caller = { session: scoped.session, channel };
+      expect((await asTool(caller, list)).data).toEqual([
+        expect.objectContaining({ id: own.id }),
+      ]);
+      expect(
+        (await asTool(caller, `${path}/${otherRecords[0].id}`)).success,
+      ).toBe(false);
+      expect(
+        (
+          await asTool(caller, path, {
+            method: 'POST',
+            body: JSON.stringify({
+              type: 'raw',
+              title: 'Wrong Project',
+              body: 'text',
+              category: 'notes',
+              provenance: { agent: 'fixture' },
+            }),
+          })
+        ).success,
+      ).toBe(false);
+      expect(
+        (
+          await asTool(caller, '/api/knowledge/index/search', {
+            method: 'POST',
+            body: JSON.stringify({ query: 'knowledge', rootIds: [other.id] }),
+          })
+        ).data,
+      ).toEqual([]);
+    }
+    expect(
+      await (await knowledge.adapterFor(other.id)).listByType('raw'),
+    ).toEqual(otherRecords);
+    await featurePreviews.setEnabled('scoped-recall', false);
+    expect((await asTool(scoped, list)).data).toHaveLength(3);
   });
 
   test('search_knowledge: B’s agent finds only roots B may read; the personal store is the operator’s', async () => {

@@ -11,8 +11,9 @@ for the implementation contract.
 Add **Station Knowledge** in an agent’s Tools tab to read and capture records.
 The Station role includes it by default. This small MCP contains
 `list_knowledge_roots`, `list_knowledge_records`, `get_knowledge_record`,
-`add_knowledge_record`, and `search_knowledge`. Search needs an embedding
-connection; listing and reading records do not.
+`add_knowledge_record`, and `search_knowledge`. Search normally needs an embedding
+connection. [Scoped recall](#scoped-recall-preview) adds direct text search.
+Listing and reading records work without embeddings.
 The default-off [S3 feature](#experimental-read-only-s3-prefixes) adds
 `list_project_s3_sources`, `list_project_s3_objects` and `read_project_s3_object`
 when enabled.
@@ -49,6 +50,59 @@ existing support limits, including ACP’s refusal of individual selections.
 The [data tool registrations](../../src-server/tools/station-knowledge-tools.ts)
 and [native caller bridge](../../src-server/runtime/mcp/station-knowledge-native-tools.ts)
 own these paths.
+
+## Scoped recall preview
+
+Turn on **Scoped recall** in Settings → Advanced → Feature previews.
+In **Customize → Knowledge**, choose a personal or Project store under
+**Search sources**. Try a distinctive phrase from a record. **Text** reads
+current file records directly. With a search model, **Agent index** sends
+the query to that model and searches the same index used by the CLI and
+Knowledge tools. The results reflect your access. A particular agent can
+have narrower access.
+
+Expand a match to see its source and record IDs or **Copy citation**. An
+empty or outdated index can miss records. Try **Text** on a file store or
+run `./station knowledge reindex --root <id>`. After reconnecting a source,
+choose **Refresh** and select it again. The picker excludes conversations,
+author-private roots and older stores without registration IDs.
+
+You can also search a file store directly from **Your knowledge** or an
+expanded Project knowledge store.
+
+In a default personal file store, choose **Add note** to type a note or
+select a Markdown or text file up to 64 KiB. Review and edit the copy before
+saving. Station writes the copy to your personal store and searches for its
+record ID. The original stays unchanged and later edits do not sync. This
+is a searchable reference for agents with access. It does not add a rule
+to future conversations.
+
+The preview also narrows the Knowledge tools. Project agents can list, read,
+search and capture only in stores attached to their recorded Project ID, subject
+to the existing permissions. Start a new chat if the old one only has a slug.
+Agents without a Project can use permitted personal roots. The operator's own
+source list stays unchanged. This restriction covers the registered store tools
+and Project S3 reads. It does not isolate shell tools, external providers,
+earlier transcripts or other context delivered to the model.
+
+Task lesson review offers only stores matching both the Project ID and slug.
+A person can edit a completed Task’s decision or dead end and promote it once
+into a matching store. Agents can find the published text through direct search.
+A draft stays in Task memory until someone promotes it.
+
+Without embeddings, the CLI and agent search use text matching on current
+default-file and Obsidian Kit records. An exact ID or alias ranks ahead of
+title and body matches. Direct searches exclude retired and expired records.
+They examine up to 1,000 records using up to 16 distinct query terms, with
+a 1,024-character query limit and no metadata filters. Station lists record IDs and
+reads each candidate file at most once per search. Skipped sources and a
+reached limit mean results are partial. Conversation history and author-private
+records have separate access paths. Plain Markdown in an Obsidian vault
+does not automatically become a Kit record.
+
+With an embedding connection, normal agent and CLI searches still use the
+index. Turning off the preview restores the original tool scope and embedding
+requirement. See the [rollout and evidence plan](../plans/memory-and-sources.md).
 
 ## Two layers: store vs. index
 
@@ -543,16 +597,23 @@ Scope it to one root with `--root`, same flag as `reindex`:
 
 Each result names the matched record's root, title, category, score, and a text excerpt — the same
 `POST /api/knowledge/index/search` route the Ask tab (below) and the `search_knowledge` station-control
-MCP tool both call. The route re-reads each record through its adapter and
-returns the current title/category with the indexed excerpt and score.
+MCP tool both call. With [Scoped recall](#scoped-recall-preview) and no
+embedder, the CLI reports a local text search on standard error and warns
+when sources were skipped or the record limit was reached.
+
+For an indexed search, the route re-reads each record through its adapter
+and returns the current title and category with the indexed excerpt and score.
+The following rules apply to indexed hits.
 
 - A missing or inaccessible record is omitted.
 - An excerpt is returned only while the re-read record's body still contains it
   as a chunk. A title or category edit keeps the hit; a body edit that removes
   the indexed text withholds it. Withheld records are counted in
   `index.staleRecords`, and the CLI warns about them. Reindex to search them again.
-- A retired record is still returned while its body is unchanged; the route
-  does not check lifecycle status. Open the source record for its lifecycle.
+- With Scoped recall on, Station excludes retired and expired records from
+  indexed results too. With the preview off, an indexed excerpt can still
+  match an unchanged record after retirement or expiry. Open the source
+  record to check its status.
 - Hits the caller may not read, and withheld hits, do not shrink the answer.
   The route reads further down the ranking, up to 1,000 hits, until it has
   `topK` results. If it stops at that bound first, `index.scanLimitReached` is
@@ -814,15 +875,14 @@ with a temporary model and no approval hooks cannot receive Project additions;
 a Project with no additions keeps the existing recovery behavior.
 
 Knowledge MCP access retains the session owner's store permissions. Adding it
-because a Project store exists does not restrict it exclusively to that Project;
+because a Project store exists does not itself confine access. With Scoped recall off,
 other stores remain accessible only if the owner is allowed to use them. Project
 MCP choices are delivery defaults, not new approval or credential grants.
 `list_knowledge_roots` returns each Project store's durable Project ID and, when
 the verified session has a recorded Project identity, marks matching stores
 with `isCurrentProject`. The current Project ID and slug accompany that marker.
 For a question about this Project, use its marked store rather than a similarly
-named policy from another accessible Project. This is source orientation, not
-read confinement. Legacy sessions without a recorded Project ID receive no
+named policy from another accessible Project. The marker is a hint. The [Scoped recall preview](#scoped-recall-preview) separately enforces Project scope. Legacy sessions without a recorded Project ID receive no
 current-Project hint. A caller revoked during hint resolution receives a refusal
 instead of the already-read roots.
 

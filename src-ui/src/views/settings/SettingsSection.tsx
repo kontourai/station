@@ -25,11 +25,7 @@ export function SettingsSection({
   return (
     <PageSection
       id={id}
-      className={
-        action
-          ? 'settings__section settings__section--with-action'
-          : 'settings__section'
-      }
+      className="settings__section"
       title={
         <>
           <span className="settings__section-icon" aria-hidden="true">

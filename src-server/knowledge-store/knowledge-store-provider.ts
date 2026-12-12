@@ -563,6 +563,9 @@ export class KnowledgeStoreProvider implements KnowledgeStoreProviderContract {
       getLinks: (idOrHandle: string) => adapter.getLinks(idOrHandle),
       listByCategory: (category, options) =>
         adapter.listByCategory(category, options),
+      ...(adapter.readRecordBatch && {
+        readRecordBatch: adapter.readRecordBatch.bind(adapter),
+      }),
       listByType: (type, options) => adapter.listByType(type, options),
     };
   }
