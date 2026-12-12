@@ -1,6 +1,4 @@
-import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import { canonicalJson } from '@kontourai/relay';
 import {
   isSharedAgentRequest,
   isSharedThreadRef,
@@ -8,21 +6,32 @@ import {
   type SharedContextSnapshot,
   type SharedTaskIdentity,
   type SharedThreadRef,
+  type SharedWorkState,
 } from '@kontourai/station-contracts/task-room-work';
 import {
   captureSharedTaskRoomContext,
   type PublishedTaskRoomContext,
 } from './task-room-context.js';
+import {
+  digest,
+  INFERENCE_SPACE,
+  type RetainedSharedTurn,
+  restoreSharedTurn,
+  sharedWorkState,
+  TERMINAL_SPACE,
+} from './task-room-shared-placement.js';
 
 const MAX_ORIGINAL_BYTES = 64 * 1024;
-const INFERENCE_SPACE = ' '.repeat(192 * 1024);
-const TERMINAL_SPACE = ' '.repeat(4 * 1024);
 
 export interface SharedReservationBinding {
   actorId: string;
   shareId: string;
   thread: SharedThreadRef;
   standing: object;
+  agent: object;
+  compute: object;
+  definitionFingerprint: string;
+  computeDigest: string;
 }
 
 /** The server's admission owner supplies the closed binding schema and live checks. */
@@ -36,7 +45,7 @@ export interface SharedReservationRequest<B extends SharedReservationBinding> {
   readContext(): Promise<PublishedTaskRoomContext | undefined>;
 }
 
-interface Original<B> {
+export interface SharedOriginal<B> {
   ordinal: number;
   binding: B;
   intent: SharedAgentRequest;
@@ -50,11 +59,11 @@ export type SharedReservationOutcome<B> =
       reason: 'access' | 'input' | 'capacity' | 'conflict' | 'context';
     }
   | { kind: 'unconfirmed' }
-  | ({ kind: 'reserved'; replayed: boolean } & Original<B>);
-
-function digest(value: unknown): string {
-  return createHash('sha256').update(canonicalJson(value)).digest('hex');
-}
+  | ({
+      kind: 'reserved';
+      replayed: boolean;
+      state: SharedWorkState;
+    } & SharedOriginal<B>);
 
 function sameTask(a: SharedTaskIdentity, b: SharedTaskIdentity): boolean {
   return (
@@ -79,7 +88,7 @@ function matches(
 }
 
 function bound<B extends SharedReservationBinding>(
-  request: SharedReservationRequest<B>,
+  request: Pick<SharedReservationRequest<B>, 'validBinding'>,
   value: unknown,
   intent: SharedAgentRequest,
 ): value is B {
@@ -93,19 +102,17 @@ function bound<B extends SharedReservationBinding>(
 }
 
 function restore<B extends SharedReservationBinding>(
-  request: SharedReservationRequest<B>,
+  request: Pick<SharedReservationRequest<B>, 'validBinding'>,
   raw: unknown,
-  ordinal: number,
-): Original<B> | undefined {
+  prior: RetainedSharedTurn<B>[],
+): RetainedSharedTurn<B> | undefined {
+  const ordinal = prior.length + 1;
   if (!raw || typeof raw !== 'object' || Object.keys(raw).length !== 4) return;
   const row = raw as Record<string, unknown>;
   if (
-    row.inferenceSpace !== INFERENCE_SPACE ||
-    row.terminalSpace !== TERMINAL_SPACE ||
     !row.original ||
     typeof row.original !== 'object' ||
     Object.keys(row.original).length !== 5 ||
-    row.originalDigest !== digest(row.original) ||
     Buffer.byteLength(JSON.stringify(row.original)) > MAX_ORIGINAL_BYTES
   )
     return;
@@ -124,11 +131,55 @@ function restore<B extends SharedReservationBinding>(
     context,
   );
   if (!captured || !isDeepStrictEqual(captured, context)) return;
-  return { ordinal, binding, intent, inputDigest, context: captured };
+  return restoreSharedTurn(
+    row,
+    { ordinal, binding, intent, inputDigest, context: captured },
+    prior,
+  );
 }
 
-function key(actorId: string, taskId: string, operationId: string): string {
-  return JSON.stringify([actorId, taskId, operationId]);
+function compatibleThread<B extends SharedReservationBinding>(
+  turns: readonly RetainedSharedTurn<B>[],
+  binding: B,
+  intent: SharedAgentRequest,
+) {
+  return turns.every(({ original }) => {
+    const previous = original.binding;
+    if (!isDeepStrictEqual(previous.thread, binding.thread)) return true;
+    if (intent.target.kind === 'new-thread') return false;
+    return (
+      previous.shareId === binding.shareId &&
+      original.intent.agentId === intent.agentId &&
+      original.intent.modelId === intent.modelId &&
+      previous.definitionFingerprint === binding.definitionFingerprint &&
+      previous.computeDigest === binding.computeDigest &&
+      isDeepStrictEqual(previous.agent, binding.agent) &&
+      isDeepStrictEqual(previous.compute, binding.compute)
+    );
+  });
+}
+
+export function restoreSharedJournal<B extends SharedReservationBinding>(
+  request: Pick<SharedReservationRequest<B>, 'validBinding'>,
+  rows: readonly unknown[],
+): RetainedSharedTurn<B>[] | undefined {
+  const turns: RetainedSharedTurn<B>[] = [];
+  const identities = new Set<string>();
+  for (const row of rows) {
+    const item = restore(request, row, turns);
+    if (!item) return;
+    const { binding, intent } = item.original;
+    if (!compatibleThread(turns, binding, intent)) return;
+    const id = JSON.stringify([
+      binding.actorId,
+      binding.thread.taskId,
+      intent.operationId,
+    ]);
+    if (identities.has(id)) return;
+    identities.add(id);
+    turns.push(item);
+  }
+  return turns;
 }
 
 /** Called under the journal mutation lock, before any mutable source is consulted. */
@@ -137,33 +188,31 @@ export async function prepareSharedReservation<
 >(
   request: SharedReservationRequest<B>,
   selection: Pick<SharedReservationRequest<B>, 'actorId' | 'task' | 'intent'>,
-  rows: readonly unknown[],
+  turns: RetainedSharedTurn<B>[],
   full: boolean,
 ): Promise<SharedReservationOutcome<B>> {
   const { intent, task, actorId } = selection;
   if (!isSharedAgentRequest(intent) || !matches(intent, task, actorId))
     return { kind: 'refused', reason: 'input' };
-  const originals = new Map<string, Original<B>>();
-  for (const [index, row] of rows.entries()) {
-    const item = restore(request, row, index + 1);
-    if (!item) return { kind: 'unconfirmed' };
-    const id = key(
-      item.binding.actorId,
-      item.binding.thread.taskId,
-      item.intent.operationId,
-    );
-    if (originals.has(id)) return { kind: 'unconfirmed' };
-    originals.set(id, item);
-  }
   const inputDigest = digest(intent);
-  const previous = originals.get(key(actorId, task.taskId, intent.operationId));
+  const previous = turns.find(
+    ({ original }) =>
+      original.binding.actorId === actorId &&
+      original.binding.thread.taskId === task.taskId &&
+      original.intent.operationId === intent.operationId,
+  );
   if (previous) {
     if (
-      !sameTask(previous.binding.thread, task) ||
-      previous.inputDigest !== inputDigest
+      !sameTask(previous.original.binding.thread, task) ||
+      previous.original.inputDigest !== inputDigest
     )
       return { kind: 'refused', reason: 'conflict' };
-    return { kind: 'reserved', replayed: true, ...previous };
+    return {
+      kind: 'reserved',
+      replayed: true,
+      state: sharedWorkState(previous),
+      ...previous.original,
+    };
   }
   if (full) return { kind: 'refused', reason: 'capacity' };
   const binding = structuredClone(await request.capture());
@@ -173,12 +222,14 @@ export async function prepareSharedReservation<
     request.current(structuredClone(binding), structuredClone(intent)) !== true
   )
     return { kind: 'refused', reason: 'access' };
+  if (!compatibleThread(turns, binding, intent))
+    return { kind: 'refused', reason: 'conflict' };
   const source = structuredClone(await request.readContext());
   const context =
     source && captureSharedTaskRoomContext(task, intent.context, source);
   if (!context) return { kind: 'refused', reason: 'context' };
   const original = {
-    ordinal: rows.length + 1,
+    ordinal: turns.length + 1,
     binding,
     intent,
     inputDigest,
@@ -186,13 +237,18 @@ export async function prepareSharedReservation<
   };
   if (Buffer.byteLength(JSON.stringify(original)) > MAX_ORIGINAL_BYTES)
     return { kind: 'refused', reason: 'capacity' };
-  return { kind: 'reserved', replayed: false, ...original };
+  return { kind: 'reserved', replayed: false, state: 'waiting', ...original };
 }
 
 export function sharedReservationRow<B>(
   reservation: Extract<SharedReservationOutcome<B>, { kind: 'reserved' }>,
 ) {
-  const { kind: _kind, replayed: _replayed, ...original } = reservation;
+  const {
+    kind: _kind,
+    replayed: _replayed,
+    state: _state,
+    ...original
+  } = reservation;
   return {
     original,
     originalDigest: digest(original),

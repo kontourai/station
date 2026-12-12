@@ -87,10 +87,36 @@ while returning a replay leaves the outcome unconfirmed.
 A shared original fits in 64 KiB of compact JSON. Each reservation also sets
 aside 192 KiB for later inference input and 4 KiB for its terminal outcome.
 All rows and padding count toward the existing 4 MiB and 256-request limits.
-Even an otherwise empty journal therefore holds at most 20 such reservations.
+An otherwise empty journal has space for at most 20 waiting reservations.
+Placement and settlement replace their reserved space with actual bytes.
 There is no automatic retirement. The [journal tests](../../src-server/services/projects/__tests__/task-room-shared-reservation.test.ts)
 use real files and controlled authority and publication sources. They do not
 establish live access, inbox placement, shared history settlement or inference.
+
+The [placement owner](../../src-server/services/projects/task-room-shared-placement.ts)
+uses the same lock for withdrawal, placement, dispatch and settlement. The
+requester can withdraw a waiting operation until placement commits. A thread
+keeps its share, Agent and provider generations and selected model. A different
+approval needs a different thread. Earlier unsettled work in the same thread
+holds placement, while other threads can advance independently.
+
+Once those earlier operations have settled, placement reads each published
+answer by its exact reference. It retains the ordered bytes with a separate
+inference digest bound to the original reservation. A missing publication
+holds the next turn. There is no implicit human transcript or private Session
+history. A verified cancellation or failure contributes no answer. Oversize
+history records a refusal without trimming. A trusted receiver can attest a
+terminal disposition even after the original requester loses access, without
+receiving any prompt or answer in return.
+
+Only the caller that commits the dispatch marker can receive a one-time
+receipt for the matching attempt. The receipt itself grants no authority. The marker is durable before the lock is
+released. A lost acknowledgement leaves dispatch unconfirmed and blocks
+another attempt. An authoritative settlement can release the next turn.
+The [placement tests](../../src-server/services/projects/__tests__/task-room-shared-placement.test.ts)
+exercise these transitions with controlled server checks. Actual inference,
+the final provider access check, inbox integration and restart scheduling are
+outside this journal.
 
 ## Owners and transport
 

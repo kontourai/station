@@ -43,6 +43,10 @@ const brief = createTaskRoomContext(task, {
 const bindingSchema = z
   .object({
     actorId: z.string(),
+    agent: z.object({ generation: z.number() }).strict(),
+    compute: z.object({ generation: z.number() }).strict(),
+    definitionFingerprint: z.string(),
+    computeDigest: z.string(),
     shareId: z.string(),
     thread: z.custom<SharedThreadRef>(isSharedThreadRef),
     standing: z.object({ id: z.string() }).strict(),
@@ -93,6 +97,10 @@ function request(
     capture: async () => ({
       actorId,
       shareId: 'share',
+      agent: { generation: 1 },
+      compute: { generation: 1 },
+      definitionFingerprint: 'authored',
+      computeDigest: 'approved',
       thread,
       standing: { id: `standing-${actorId}` },
     }),

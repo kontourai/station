@@ -22,7 +22,14 @@ import {
 import type { ReceiverExecutionEffectAdmission } from '../orchestration/session-command-module.js';
 import { validTaskRoomContext } from './task-room-context.js';
 import {
+  advanceSharedTurn,
+  type SharedAdvanceOutcome,
+  type SharedAdvanceRequest,
+  type SharedTransition,
+} from './task-room-shared-placement.js';
+import {
   prepareSharedReservation,
+  restoreSharedJournal,
   type SharedReservationBinding,
   type SharedReservationOutcome,
   type SharedReservationRequest,
@@ -390,13 +397,78 @@ export class TaskRoomWorkModule {
   ): Promise<SharedReservationOutcome<B>> {
     const { task, actorId, intent } = request;
     const captured = structuredClone({ task, actorId, intent });
-    let outcome: SharedReservationOutcome<B>;
+    return this.changeShared<SharedReservationOutcome<B>>(
+      async (rows, full) => {
+        const turns = restoreSharedJournal(request, rows);
+        if (!turns) return { outcome: { kind: 'unconfirmed' } };
+        const outcome = await prepareSharedReservation(
+          request,
+          captured,
+          turns,
+          full,
+        );
+        if (outcome.kind !== 'reserved') return { outcome };
+        const { binding, intent } = outcome;
+        return {
+          outcome,
+          current: () =>
+            request.current(
+              structuredClone(binding),
+              structuredClone(intent),
+            ) === true,
+          ...(outcome.replayed
+            ? {}
+            : { rows: [...rows, sharedReservationRow(outcome)] }),
+        };
+      },
+      { kind: 'refused', reason: 'access' },
+      { kind: 'refused', reason: 'capacity' },
+    );
+  }
+
+  /** A winning dispatch receipt leaves the lock before the caller can start inference. */
+  async advanceShared<B extends SharedReservationBinding>(
+    request: SharedAdvanceRequest<B>,
+  ): Promise<SharedAdvanceOutcome<B>> {
+    const command = structuredClone(request.command);
+    const action = { ...request.action };
+    if (action.kind === 'settle')
+      action.publication = structuredClone(action.publication);
+    return this.changeShared<SharedAdvanceOutcome<B>>(
+      async (rows) => {
+        const turns = restoreSharedJournal(request, rows);
+        if (!turns) return { outcome: { kind: 'unconfirmed' } };
+        return advanceSharedTurn(
+          {
+            command,
+            action,
+            validBinding: request.validBinding,
+            current: request.current.bind(request),
+          },
+          turns,
+          rows,
+        );
+      },
+      { kind: 'denied', reason: 'access' },
+      { kind: 'unconfirmed' },
+    );
+  }
+
+  private async changeShared<T>(
+    transition: (
+      rows: readonly unknown[],
+      full: boolean,
+    ) => Promise<SharedTransition<T>>,
+    lostAccess: T,
+    capacity: T,
+  ): Promise<T | { kind: 'unconfirmed' }> {
     const denied = new TaskRoomWorkAuthorityChangedError();
     try {
       await mkdir(dirname(this.file), { recursive: true, mode: 0o700 });
       const release = await acquireFileMutationLockAsync(
         `${this.file}.mutation`,
       );
+      let decision: SharedTransition<T>;
       try {
         const limits = {
           maxBytes: MAX_BYTES,
@@ -410,47 +482,34 @@ export class TaskRoomWorkModule {
           ),
         );
         const shared = store.shared ?? [];
-        outcome = await prepareSharedReservation(
-          request,
-          captured,
+        decision = await transition(
           shared,
           store.records.length + shared.length >= MAX_REQUESTS,
         );
-        if (outcome.kind !== 'reserved') return outcome;
-        if (!outcome.replayed) {
-          const { binding, intent } = outcome;
+        if (decision.rows) {
           const next: Store = {
             ...store,
             version: SHARED_STORE_VERSION,
-            shared: [...shared, sharedReservationRow(outcome)],
+            shared: [...decision.rows],
           };
           if (Buffer.byteLength(JSON.stringify(next, null, 2)) > MAX_BYTES)
-            return { kind: 'refused', reason: 'capacity' };
+            return capacity;
           await publishJsonFileWithOwnedLock(this.file, next, {
             ...limits,
             assertCurrent() {
-              if (
-                request.current(
-                  structuredClone(binding),
-                  structuredClone(intent),
-                ) !== true
-              )
-                throw denied;
+              if (!decision.current?.()) throw denied;
             },
           });
         }
       } finally {
         await release();
       }
-      return request.current(
-        structuredClone(outcome.binding),
-        structuredClone(outcome.intent),
-      ) === true
-        ? outcome
-        : { kind: 'unconfirmed' };
+      if (decision.current && !decision.current())
+        return { kind: 'unconfirmed' };
+      return decision.outcome;
     } catch (error) {
       // A lost acknowledgement or a failed recheck after durable replay cannot prove absence.
-      if (error === denied) return { kind: 'refused', reason: 'access' };
+      if (error === denied) return lostAccess;
       return { kind: 'unconfirmed' };
     }
   }
