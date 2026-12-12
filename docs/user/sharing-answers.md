@@ -10,12 +10,12 @@ can read that answer, without signing in, until it expires or you revoke it.
    **Provenance**.
 2. In the **Provenance** dialog, choose **Share answer**.
 3. Station creates a link that expires in 7 days. **Copy link** copies the
-   same link again while the dialog is open. If the browser blocks copying,
-   select the link and copy it yourself before closing the dialog.
+   same link while the details stay expanded. If the browser blocks copying,
+   copy it yourself before collapsing the details or closing the dialog.
 
-If Station says the link only works on this computer, open Station at an
-address the reader can reach and create a new link there. A `localhost` link
-points to the reader's own computer.
+Open Station at an address the reader can reach before sharing. A
+`localhost` address points to the reader’s computer. This does not restrict
+who can use the token. If you replace a link, revoke the old one in Settings.
 
 **Share answer** appears on answers with provenance in a browser using
 `http` or `https`. To share from the desktop or phone app, open Station in
@@ -41,8 +41,8 @@ says the answer is no longer available.
 
 ## Revoke a link
 
-Open **Settings → Privacy & sharing → Shared answers**. Find the **Live**
-link by label and creation time. Expand **Turn** to check the full identifier.
+Open **Settings → Privacy & sharing → Shared answers**. Match the **Live**
+link number to the one shown when you copied it. Expand **Turn** to check the full identifier.
 Choose **Revoke**, then **Confirm**. Reopening the link now shows **Revoked**
 and hides the answer. People who already opened it may still have a copy.
 

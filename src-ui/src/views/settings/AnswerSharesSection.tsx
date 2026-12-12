@@ -6,7 +6,7 @@ import {
   useAnswerSharesQuery,
   useRevokeAnswerShareMutation,
 } from '@kontourai/station-sdk';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { StatusChip } from '../../components/StatusChip';
@@ -59,6 +59,7 @@ function ShareRow({ share }: { share: AnswerShareSummary }) {
     }
   }, [confirming]);
   const live = share.state === 'active';
+  const link = `Link ${share.id.slice(-8)}`;
   return (
     <div className="answer-shares__row">
       <div className="answer-shares__body">
@@ -67,7 +68,7 @@ function ShareRow({ share }: { share: AnswerShareSummary }) {
             {STATE_LABEL[share.state]}
           </StatusChip>
           <span className="answer-shares__name">
-            {share.label ?? 'Shared answer'}
+            {share.label ? `${share.label} · ${link}` : link}
           </span>
         </div>
         <div className="answer-shares__meta answer-shares__dates">
@@ -96,7 +97,7 @@ function ShareRow({ share }: { share: AnswerShareSummary }) {
       {live && (
         <ActionRow
           className="answer-shares__actions"
-          label={`Link for turn ${share.turnId}`}
+          label={link}
           overflowLabel="More link actions"
           secondary={
             confirming && (
@@ -127,7 +128,7 @@ function ShareRow({ share }: { share: AnswerShareSummary }) {
               <Button
                 ref={revokeControl}
                 pending={busy}
-                aria-label={`Revoke share of turn ${share.turnId}`}
+                aria-label={`Revoke ${link}`}
                 onClick={() => setConfirming(true)}
               >
                 Revoke
@@ -141,7 +142,29 @@ function ShareRow({ share }: { share: AnswerShareSummary }) {
 }
 
 export function AnswerSharesSection() {
-  const shares = useAnswerSharesQuery();
+  const shares = useAnswerSharesQuery({
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+  });
+  const { data, refetch, dataUpdatedAt, isError } = shares;
+  // Ask Station for the actual state at the next expiry. Allow for clock
+  // skew and cap long timers (the API accepts lifetimes up to 90 days).
+  useEffect(() => {
+    if (isError || !data || !dataUpdatedAt) return;
+    let next = Infinity;
+    for (const share of data) {
+      if (share.state !== 'active') continue;
+      const expiry = Date.parse(share.expiresAt);
+      if (Number.isFinite(expiry)) next = Math.min(next, expiry);
+    }
+    if (!Number.isFinite(next)) return;
+    const remaining = next - Date.now();
+    const timer = window.setTimeout(
+      () => void refetch({ cancelRefetch: false }),
+      remaining > 0 ? Math.min(remaining + 100, 2_147_483_647) : 30_000,
+    );
+    return () => window.clearTimeout(timer);
+  }, [data, refetch, dataUpdatedAt, isError]);
 
   return (
     <SettingsSection icon="⚯" title="Shared answers" id="section-answer-shares">
@@ -161,7 +184,7 @@ export function AnswerSharesSection() {
           />
         )}
 
-        {shares.data?.length === 0 && (
+        {!isError && shares.data?.length === 0 && (
           <Empty
             variant="compact"
             label="Nothing shared yet"
@@ -169,9 +192,10 @@ export function AnswerSharesSection() {
           />
         )}
 
-        {shares.data?.map((share) => (
-          <ShareRow key={share.id} share={share} />
-        ))}
+        {!isError &&
+          shares.data?.map((share) => (
+            <ShareRow key={share.id} share={share} />
+          ))}
       </div>
     </SettingsSection>
   );

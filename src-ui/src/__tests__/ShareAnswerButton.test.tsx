@@ -38,7 +38,7 @@ const { ShareAnswerButton } = await import(
   '../components/chat/ShareAnswerButton'
 );
 
-const share = { expiresAt: '2030-08-08T12:00:00.000Z' };
+const share = { id: 'example-a1b2c3d4', expiresAt: '2030-08-08T12:00:00.000Z' };
 const observation = [{ eventId: 'e1', method: 'turn.completed' }];
 
 function envelope(overrides: Record<string, unknown> = {}) {
@@ -195,7 +195,9 @@ describe('ShareAnswerButton', () => {
     fireEvent.click(screen.getByRole('button'));
 
     expect(
-      await screen.findByText(/Share link copied\. Expires .*2030/),
+      await screen.findByText(
+        /Share link copied\. Link a1b2c3d4 · Expires .*2030/,
+      ),
     ).toBeTruthy();
     // The link stays rendered — a self-dismissing notification would take the
     // only copy of the token with it.
@@ -274,9 +276,13 @@ describe('ShareAnswerButton', () => {
       />
     );
     const { rerender } = render(renderShare('first'));
-    expect(screen.getByText(/only works on this computer/)).toBeTruthy();
+    expect(
+      screen.getByText(/Anyone with the link.*reader’s own computer/),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Share answer/ }));
-    await screen.findByText(/Copy this link now. Expires .*2030/);
+    await screen.findByText(
+      /Copy this link now. Link a1b2c3d4 · Expires .*2030/,
+    );
     const link = screen.getByLabelText('Answer link').textContent;
     fireEvent.click(screen.getByRole('button', { name: /Copy link/ }));
     await screen.findByText(/Share link copied/);

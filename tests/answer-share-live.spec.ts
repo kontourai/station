@@ -152,7 +152,7 @@ test('an unpaired reader can open exactly one chat answer until revocation or ex
     const dialog = operator.getByRole('dialog', { name: 'Provenance' });
     const share = dialog.getByRole('button', { name: /^Share answer \(turn / });
     await expect(
-      dialog.getByText(/only works on this computer/i),
+      dialog.getByText(/Anyone with the link.*reader’s own computer/),
     ).toBeVisible();
     await dialog.screenshot({
       path: testInfo.outputPath('before-sharing.png'),
@@ -201,6 +201,8 @@ test('an unpaired reader can open exactly one chat answer until revocation or ex
       },
     });
     const { sessionId, turnId } = result.answer;
+    const label = `Link ${result.share.id.slice(-8)}`;
+    await expect(dialog.getByText(label, { exact: false })).toBeVisible();
     expect(
       Date.parse(result.share.expiresAt) - Date.parse(result.share.createdAt),
     ).toBe(ANSWER_SHARE_DEFAULT_TTL_MS);
@@ -270,74 +272,91 @@ test('an unpaired reader can open exactly one chat answer until revocation or ex
       }
     }
 
-    await operator.goto(`${live.ui}/settings`);
-    await operator
-      .getByRole('link', { name: 'Privacy & sharing', exact: true })
-      .click();
     const settings = operator.locator('#section-answer-shares');
-    await expect(
-      settings.getByRole('button', { name: /^Revoke share of turn / }),
-    ).toHaveCount(1);
-    await expect(settings.getByText('Live', { exact: true })).toBeVisible();
     const revoke = settings.getByRole('button', {
-      name: `Revoke share of turn ${turnId}`,
+      name: `Revoke ${label}`,
       exact: true,
     });
-    for (const width of [1440, 390]) {
-      await operator.setViewportSize({ width, height: 844 });
-      const details = settings
-        .locator('summary')
-        .filter({ hasText: turnId.slice(-8) });
-      await details.click();
-      await expect(settings.getByText(turnId, { exact: true })).toBeVisible();
-      await details.click();
-      await revoke.press('Enter');
-      const cancel = settings.getByRole('button', {
-        name: 'Cancel',
+    for (const theme of ['light', 'dark'] as const) {
+      await operator.goto(`${live.ui}/appearance`);
+      const mode = operator.getByRole('radiogroup', {
+        name: 'Mode',
         exact: true,
       });
-      const confirm = settings.getByRole('button', {
-        name: 'Confirm',
-        exact: true,
-      });
-      await expect(cancel).toBeFocused();
-      const group = settings.getByRole('group', {
-        name: `Link for turn ${turnId}`,
-      });
-      const bounds = await group.evaluate((node) => {
-        const [first, last] = node.querySelectorAll('button');
-        const a = first.getBoundingClientRect();
-        const b = last.getBoundingClientRect();
-        const row = node.parentElement!.getBoundingClientRect();
-        return {
-          height: Math.min(a.height, b.height),
-          gap: b.left - a.right,
-          edge: Math.abs(row.right - b.right),
-          right: row.right,
-        };
-      });
-      expect(bounds.height).toBeGreaterThanOrEqual(44);
-      expect(bounds.gap).toBeGreaterThanOrEqual(0);
-      expect(bounds.edge).toBeLessThanOrEqual(1);
-      expect(bounds.right).toBeLessThanOrEqual(width);
-      await expect(confirm).toBeVisible();
-      await settings.evaluate((node) =>
-        node.scrollIntoView({ block: 'center', behavior: 'instant' }),
+      const saved = operator.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === '/api/me/preferences' &&
+          response.request().method() === 'PATCH' &&
+          response.request().postDataJSON()?.theme === theme,
       );
-      for (const theme of ['light', 'dark']) {
-        await operator
-          .locator('html')
-          .evaluate(
-            (root, value) => root.setAttribute('data-theme', value),
-            theme,
-          );
+      await mode
+        .getByText(theme === 'light' ? 'Light' : 'Dark', { exact: true })
+        .click();
+      expect(await (await saved).json()).toMatchObject({
+        success: true,
+        data: { values: { theme } },
+      });
+      await operator.goto(`${live.ui}/settings`);
+      await expect(operator.locator('html')).toHaveAttribute(
+        'data-theme',
+        theme,
+      );
+      await operator
+        .getByRole('link', { name: 'Privacy & sharing', exact: true })
+        .click();
+      await expect(
+        settings.getByRole('button', { name: /^Revoke Link / }),
+      ).toHaveCount(1);
+      await expect(settings.getByText('Live', { exact: true })).toBeVisible();
+      for (const width of [1440, 390]) {
+        await operator.setViewportSize({ width, height: 844 });
+        const details = settings
+          .locator('summary')
+          .filter({ hasText: turnId.slice(-8) });
+        await details.click();
+        await expect(settings.getByText(turnId, { exact: true })).toBeVisible();
+        await details.click();
+        await revoke.press('Enter');
+        const cancel = settings.getByRole('button', {
+          name: 'Cancel',
+          exact: true,
+        });
+        const confirm = settings.getByRole('button', {
+          name: 'Confirm',
+          exact: true,
+        });
+        await expect(cancel).toBeFocused();
+        const group = settings.getByRole('group', {
+          name: label,
+        });
+        const bounds = await group.evaluate((node) => {
+          const [first, last] = node.querySelectorAll('button');
+          const a = first.getBoundingClientRect();
+          const b = last.getBoundingClientRect();
+          const row = node.parentElement!.getBoundingClientRect();
+          return {
+            height: Math.min(a.height, b.height),
+            gap: b.left - a.right,
+            edge: Math.abs(row.right - b.right),
+            right: row.right,
+          };
+        });
+        expect(bounds.height).toBeGreaterThanOrEqual(44);
+        expect(bounds.gap).toBeGreaterThanOrEqual(0);
+        expect(bounds.edge).toBeLessThanOrEqual(1);
+        expect(bounds.right).toBeLessThanOrEqual(width);
+        await expect(confirm).toBeVisible();
+        await settings.evaluate((node) =>
+          node.scrollIntoView({ block: 'center', behavior: 'instant' }),
+        );
         await settings.screenshot({
           animations: 'disabled',
           path: testInfo.outputPath(`settings-${width}-${theme}.png`),
         });
+        await cancel.press('Enter');
+        await expect(revoke).toBeFocused();
       }
-      await cancel.press('Enter');
-      await expect(revoke).toBeFocused();
+      await operator.setViewportSize({ width: 1440, height: 844 });
     }
     await revoke.click();
     await settings
@@ -347,7 +366,7 @@ test('an unpaired reader can open exactly one chat answer until revocation or ex
     await expect(revoke).toHaveCount(0);
 
     // The reader already received the first copy. Revocation governs new reads.
-    const reopened = await reader.newPage();
+    const reopened = page;
     const revoked = await openLink(reopened, permalink, 403);
     expect(revoked).toMatchObject({
       state: 'refused',
@@ -366,13 +385,25 @@ test('an unpaired reader can open exactly one chat answer until revocation or ex
       {
         sessionId,
         turnId,
-        ttlMs: 1,
+        ttlMs: 8_000,
       },
     );
-    await expect
-      .poll(() => Date.now())
-      .toBeGreaterThanOrEqual(Date.parse(short.share.expiresAt));
-    const expiredPage = await reader.newPage();
+    await operator.reload();
+    const shortRevoke = settings.getByRole('button', {
+      name: `Revoke Link ${short.share.id.slice(-8)}`,
+    });
+    await expect(shortRevoke).toBeVisible();
+    const secondLink = answerSharePermalink(live.ui, short.token);
+    expect(await openLink(page, secondLink, 200)).toMatchObject({
+      state: 'ok',
+      share: { id: short.share.id },
+    });
+    await expect(article).toHaveText(ANSWER);
+    await expect(settings.getByText('Expired', { exact: true })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(shortRevoke).toHaveCount(0);
+    const expiredPage = page;
     const expired = await openLink(
       expiredPage,
       answerSharePermalink(live.ui, short.token),

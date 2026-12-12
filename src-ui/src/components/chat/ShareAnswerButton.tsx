@@ -62,7 +62,7 @@ export function ShareAnswerButton({
   );
 }
 
-type LinkReceipt = { permalink: string; expiresAt: string };
+type LinkReceipt = { id: string; permalink: string; expiresAt: string };
 
 function ShareAction({
   ids,
@@ -111,6 +111,7 @@ function ShareAction({
         // The backend may sit behind a UI proxy. Only the browser knows
         // which origin serves the reader page.
         void copy({
+          id: result.share.id,
           permalink: answerSharePermalink(origin.origin, result.token),
           expiresAt: result.share.expiresAt,
         });
@@ -123,9 +124,10 @@ function ShareAction({
     <span className="share-answer">
       <span className="share-answer__row">
         <span className="share-answer__status">
-          {origin.verified && isLoopbackOrigin(origin.origin)
-            ? 'This link only works on this computer.'
-            : origin.verified && 'Anyone with the link can read this answer.'}
+          {origin.verified && 'Anyone with the link can read this answer.'}
+          {origin.verified &&
+            isLoopbackOrigin(origin.origin) &&
+            ' This address points to the reader’s own computer.'}
         </span>
         <Button
           variant="secondary"
@@ -175,8 +177,8 @@ function ShareAction({
               : minted.copied
                 ? 'Share link copied.'
                 : 'Copy this link now.'}{' '}
-            Expires {formatDateTime(minted.expiresAt, 'in 7 days')}. Revoke in
-            Settings.
+            Link {minted.id.slice(-8)} · Expires{' '}
+            {formatDateTime(minted.expiresAt, 'in 7 days')}. Revoke in Settings.
           </span>
           {/* Shown once and never re-fetchable: the server stores only a
               digest of the token, so this element is the only place the link
