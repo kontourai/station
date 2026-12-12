@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import {
+  isFullGitCommit,
   parseVerifiedWorkspaceRevision,
   type ResourceVersion,
   type VerifiedWorkspaceRevision,
 } from '@kontourai/station-contracts/execution-preparation';
 import { isPrincipalRef } from '@kontourai/station-contracts/principal';
+import { isObjectRecord } from '@kontourai/station-contracts/record-guard';
 import type {
   TaskRemoteDelegation,
   TaskRemoteDelegations,
@@ -80,6 +82,36 @@ interface AttemptViewRow {
   verified_revision_json: string | null;
 }
 
+function parseStoredRevisionJson(value: string | null): unknown {
+  if (value === null) return undefined;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return undefined;
+  }
+}
+
+function readRequiredRevision(
+  value: string | null,
+): PeerDispatchBinding['preparation'] {
+  const data = parseStoredRevisionJson(value);
+  if (!isObjectRecord(data)) return undefined;
+  const { resourceId, version } = data;
+  if (
+    typeof resourceId !== 'string' ||
+    resourceId.length === 0 ||
+    resourceId.length > 512 ||
+    !isObjectRecord(version) ||
+    version.scheme !== 'git-commit' ||
+    !isFullGitCommit(version.value)
+  )
+    return undefined;
+  return {
+    resourceId,
+    version: { scheme: version.scheme, value: version.value },
+  };
+}
+
 function attemptEvidence(
   row: AttemptViewRow,
 ): TaskRemoteDelegation['evidence'] {
@@ -96,7 +128,7 @@ function attemptEvidence(
   };
   if (row.verified_revision_json) {
     const revision = parseVerifiedWorkspaceRevision(
-      JSON.parse(row.verified_revision_json),
+      parseStoredRevisionJson(row.verified_revision_json),
     );
     if (revision) evidence.workspaceRevision = revision;
   }
@@ -116,6 +148,7 @@ function fromRow(row: AttemptRow): PeerDispatchAttempt {
   const principal: unknown = row.principal_json
     ? JSON.parse(row.principal_json)
     : undefined;
+  const preparation = readRequiredRevision(row.required_revision_json);
   return {
     attemptId: row.attempt_id,
     actor: {
@@ -128,9 +161,7 @@ function fromRow(row: AttemptRow): PeerDispatchAttempt {
     environmentId: row.environment_id,
     grantBinding: row.grant_binding,
     intentDigest: row.intent_digest,
-    ...(row.required_revision_json
-      ? { preparation: JSON.parse(row.required_revision_json) }
-      : {}),
+    ...(preparation ? { preparation } : {}),
   };
 }
 
@@ -196,8 +227,13 @@ export function createPeerDelegationAttemptStore(
     'UPDATE peer_delegation_attempts SET checked_at = ? WHERE attempt_id = ?',
   );
   const finish = db.prepare(
-    `UPDATE peer_delegation_attempts SET finished = ?, verified_revision_json = ?
-     WHERE attempt_id = ? AND finished = 0`,
+    `UPDATE peer_delegation_attempts
+     SET finished = @outcome, verified_revision_json = @revision
+     WHERE attempt_id = @attemptId
+       AND (finished = 0 OR (
+         finished = ${ATTEMPT_ARMED} AND @outcome = ${ATTEMPT_ARMED}
+         AND verified_revision_json IS NULL AND @revision IS NOT NULL
+       ))`,
   );
   const list = db.prepare(`
     WITH recent AS (
@@ -297,11 +333,11 @@ export function createPeerDelegationAttemptStore(
       outcome: 'armed' | 'refused',
       revision?: VerifiedWorkspaceRevision,
     ) =>
-      finish.run(
-        outcome === 'refused' ? ATTEMPT_REFUSED : ATTEMPT_ARMED,
-        revision ? JSON.stringify(revision) : null,
+      finish.run({
+        outcome: outcome === 'refused' ? ATTEMPT_REFUSED : ATTEMPT_ARMED,
+        revision: revision ? JSON.stringify(revision) : null,
         attemptId,
-      ),
+      }),
   };
 }
 
@@ -382,7 +418,8 @@ export class PeerDelegationRecovery {
         const required = attempt.preparation;
         const verified =
           required &&
-          workspaceRevision?.resourceId === required.resourceId &&
+          workspaceRevision &&
+          workspaceRevision.resourceId === required.resourceId &&
           workspaceRevision.scheme === required.version.scheme &&
           workspaceRevision.value === required.version.value
             ? workspaceRevision

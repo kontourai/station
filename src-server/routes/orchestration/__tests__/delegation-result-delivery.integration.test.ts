@@ -775,10 +775,31 @@ describe('delegated task result delivery (#3158)', () => {
       replyLost: false,
       evidence: 'matching',
     },
+    {
+      name: 'retains a prepared reply after an older runner confirms the turn without revision evidence',
+      mode: 'prepared',
+      replyLost: false,
+      evidence: 'matching',
+      olderLookupWins: true,
+    },
+    {
+      name: 'ignores a lower guarantee returned for a protected prepared request',
+      mode: 'prepared',
+      replyLost: true,
+      evidence: 'matching',
+      requiresProtection: true,
+    },
+    {
+      name: 'ignores a create receipt that claims setup was performed',
+      mode: 'prepared',
+      replyLost: false,
+      evidence: 'invalid-receipt',
+    },
   ];
 
   test.each(peerRecoveryCases)('$name', async (scenario) => {
-    const { mode, replyLost, evidence } = scenario;
+    const { mode, replyLost, evidence, olderLookupWins, requiresProtection } =
+      scenario;
     vi.useFakeTimers();
     const path = join(
       makeTempDir('peer-delegation-recovery-'),
@@ -797,12 +818,14 @@ describe('delegated task result delivery (#3158)', () => {
             protocol: EXECUTION_PREPARATION_PROTOCOL,
             mode: 'existing-realization',
             version,
-            guarantees: ['version-matched-when-checked'],
+            guarantees: requiresProtection
+              ? ['version-matched-when-checked', 'protected-during-execution']
+              : ['version-matched-when-checked'],
           }
         : undefined;
     const checkedAt = new Date().toISOString();
     const revision =
-      evidence === 'absent'
+      evidence === 'absent' || evidence === 'invalid-receipt'
         ? undefined
         : {
             resourceId,
@@ -811,7 +834,9 @@ describe('delegated task result delivery (#3158)', () => {
             checkedAt,
           };
     const revisionProjection = revision ? { workspaceRevision: revision } : {};
-    const expectedRevision = evidence === 'matching' ? revisionProjection : {};
+    const expectedRevision =
+      evidence === 'matching' && !requiresProtection ? revisionProjection : {};
+    const lookupRevision = olderLookupWins ? {} : revisionProjection;
     let credential = 'first-grant';
     let supportsAttemptSettlement = true;
     const forwarder = createRemoteStationForwarder({
@@ -869,7 +894,7 @@ describe('delegated task result delivery (#3158)', () => {
                 state: 'accepted',
                 taskId,
                 turnId,
-                ...revisionProjection,
+                ...lookupRevision,
               }
             : { attemptId: input.attemptId, state: 'none' };
         },
@@ -936,6 +961,10 @@ describe('delegated task result delivery (#3158)', () => {
           'the unrelated later result',
         );
         if (replyLost) throw new Error('acceptance reply lost');
+        if (olderLookupWins) {
+          beforeRestart.start();
+          await beforeRestart.idle();
+        }
         return Response.json({
           success: true,
           data: {
@@ -956,7 +985,10 @@ describe('delegated task result delivery (#3158)', () => {
                 checkedAt,
                 trackedChanges: 'none',
                 untrackedFiles: 0,
-                setup: 'not-performed',
+                setup:
+                  evidence === 'invalid-receipt'
+                    ? 'performed'
+                    : 'not-performed',
               },
             },
           },
@@ -1048,7 +1080,27 @@ describe('delegated task result delivery (#3158)', () => {
         code: 'create_request_conflict',
       });
       expect(postAttempts).toHaveLength(1);
-      expect(readAttempts).toHaveLength(0);
+      if (olderLookupWins) {
+        expect(readAttempts).toEqual(postAttempts);
+        expect(readReplies).toEqual([
+          {
+            status: 200,
+            body: {
+              success: true,
+              data: {
+                attemptId: postAttempts[0],
+                state: 'accepted',
+                taskId,
+                turnId,
+              },
+            },
+          },
+        ]);
+        readAttempts.length = 0;
+        readReplies.length = 0;
+      } else {
+        expect(readAttempts).toHaveLength(0);
+      }
       expect(beforeRestart.store.list(OWNER, PARENT)).toEqual({
         attempts: [
           {
@@ -1068,6 +1120,7 @@ describe('delegated task result delivery (#3158)', () => {
         beforeRestart.store.list(OWNER, 'another-parent').attempts,
       ).toEqual([]);
 
+      beforeRestart.stop();
       first.delivery.stop();
       await first.delivery.idle();
       open.splice(open.indexOf(first), 1);
@@ -1126,7 +1179,7 @@ describe('delegated task result delivery (#3158)', () => {
                     state: 'accepted',
                     taskId,
                     turnId,
-                    ...revisionProjection,
+                    ...lookupRevision,
                   },
                 },
               },
@@ -1191,10 +1244,57 @@ describe('delegated task result delivery (#3158)', () => {
       expect(settlementReads).toBe(1);
       expect(restarted.starts).toHaveLength(1);
     } finally {
+      beforeRestart.stop();
       afterRestart?.stop();
       await afterRestart?.idle();
       vi.unstubAllGlobals();
       vi.useRealTimers();
+    }
+  });
+
+  test('a prepared request without an attempt key never connects a saved SSH profile or dispatches to the current Station', async () => {
+    const connect = vi.fn(async () => {
+      throw new Error('SSH must not be contacted');
+    });
+    const sshProfile = {
+      id: 'ssh-profile',
+      environmentId: 'environment-ssh',
+      verifiedProjectPath: '/fixture',
+    };
+    const forwarder = createRemoteStationForwarder({
+      ssh: {
+        list: () => [{ profile: sshProfile } as SshEnvironmentView],
+        connect,
+      },
+      peers: { get: () => null },
+    });
+    const fetchStation = vi.fn(async (input: string) => {
+      if (new URL(input).pathname !== '/.well-known/station/v1')
+        throw new Error('unexpected delegation request');
+      return Response.json({ environmentId: 'environment-sender' });
+    });
+    vi.stubGlobal('fetch', fetchStation);
+    try {
+      const h = setup();
+      for (const environment of ['environment-ssh', 'environment-sender']) {
+        const response = await routes(h, PARENT, () => 'running', {
+          remoteEnvironmentId: environment,
+          forwarder,
+          peerPreviewEnabled: true,
+        }).requestDelegation('do the work', randomUUID(), {
+          protocol: EXECUTION_PREPARATION_PROTOCOL,
+          mode: 'existing-realization',
+          version: { scheme: 'git-commit', value: 'a'.repeat(40) },
+          guarantees: ['version-matched-when-checked'],
+        });
+        expect(response.status).toBe(403);
+        expect(await response.json()).toMatchObject({
+          code: 'execution_preparation_attempt_required',
+        });
+      }
+      expect(connect).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 

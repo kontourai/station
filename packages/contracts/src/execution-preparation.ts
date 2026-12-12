@@ -133,6 +133,10 @@ export function verifiedWorkspaceRevisionFromReceipt(
     receipt.mode !== 'existing-realization' ||
     receipt.guarantee !== 'version-matched-when-checked' ||
     receipt.trackedChanges !== 'none' ||
+    receipt.setup !== 'not-performed' ||
+    typeof receipt.untrackedFiles !== 'number' ||
+    !Number.isSafeInteger(receipt.untrackedFiles) ||
+    receipt.untrackedFiles < 0 ||
     !isObjectRecord(receipt.requested) ||
     !isObjectRecord(receipt.observed) ||
     receipt.requested.scheme !== receipt.observed.scheme ||
