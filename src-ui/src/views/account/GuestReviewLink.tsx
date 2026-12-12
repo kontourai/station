@@ -49,6 +49,7 @@ export function GuestReviewLink({
         (typeof copy === 'object' ? (
           <label htmlFor={field} className="guest-review__link">
             Copy link manually
+            {isLoopbackOrigin(copy.manual) && ' · This computer only'}
             <Input
               id={field}
               readOnly

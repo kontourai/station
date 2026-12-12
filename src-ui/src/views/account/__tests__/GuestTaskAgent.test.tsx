@@ -842,6 +842,29 @@ test('a newly refused review clears the discussion and leaves the clipboard unto
   expect(result.commands).toEqual([]);
 });
 
+test('retrying comments clears the failed copy warning without replaying a copy', async () => {
+  const writeText = vi.fn();
+  vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+  let available = true;
+  const result = mount({
+    review: () =>
+      available
+        ? ok({ reference, threads: [opening] })
+        : Response.json({ success: false, error: 'Offline' }, { status: 503 }),
+  });
+  await openReview();
+  available = false;
+  fireEvent.click(await button('Copy link to thread 1'));
+  await screen.findByText('This discussion is unavailable.');
+  expect(screen.queryByText(fromTeammate.body)).toBeNull();
+  available = true;
+  fireEvent.click(await button('Retry comments'));
+  await screen.findByText(fromTeammate.body);
+  expect(screen.queryByText('This discussion is unavailable.')).toBeNull();
+  expect(writeText).not.toHaveBeenCalled();
+  expect(result.commands).toEqual([]);
+});
+
 test('clipboard refusal exposes only the member link for manual copying', async () => {
   vi.stubGlobal('navigator', { ...navigator, clipboard: undefined });
   const result = mount({ review: () => ok({ reference, threads: [opening] }) });
@@ -850,7 +873,7 @@ test('clipboard refusal exposes only the member link for manual copying', async 
   copy.focus();
   fireEvent.click(copy);
   const input = await screen.findByRole('textbox', {
-    name: 'Copy link manually',
+    name: 'Copy link manually · This computer only',
   });
   expect(input).toHaveProperty('readOnly', true);
   expect(input).toHaveProperty(
