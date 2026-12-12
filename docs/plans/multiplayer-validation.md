@@ -33,10 +33,12 @@ accounts for capacity by requester and handles uncertain outcomes after
 restart. Those are useful tests for a team sharing one host. This comparison
 comes from source and release notes. We have no comparative usability timing.
 
-Station's next demonstration should let the teammate ask an agent to revise
-that exact checklist. Show both people who asked, what the agent could see,
-who paid and which revision changed. Keep this part out of the demo until
-shared execution, attribution and recovery pass together.
+The [development pilot](#discussion-links-and-past-answers-on-december-12-2026)
+adds a second step. Select one comment, see what the model will receive
+and open its revision from the original thread. Include the model turning
+off and the discussion staying readable. The run used a local model.
+Keep cost attribution, unassisted setup and live restart recovery out of
+release claims until each is measured.
 
 ## Evidence by journey
 
@@ -54,7 +56,7 @@ first-time user evidence.**
 | Work concurrently | [Personal room fixture](../reference/project-task-room-collaboration-acceptance.md) with two paired devices. The [typing pilot](#selected-feedback-and-typing-on-december-12-2026) checked focus and privacy while a draft was open. | Two accounts send while one is reading. Preserve draft, focus, position and attribution. Observe simultaneous edits and stale revisions separately. |
 | Withdraw access | Open Chat and Brief cleared on two computers. Saved links and history were refused. Membership was removed separately. [Account lab](../guides/local-collaboration-lab.md) covers session changes. | Repeat on a suspended phone and while typing, queued and running. Check the affected stream, delayed result and reopened link. Another authorized person's work continues. |
 | Resume after interruption | Personal room persistence and local account restart checks | Interrupt a real request before and after acknowledgement. Reconnect, restart and upgrade. Verify one effect, the original author and result, or an explicit unknown outcome. |
-| Hand off to an agent | [Shared request negotiation](../design/task-room-agent-requests.md#shared-work-negotiation) and [SDK](../../packages/sdk/src/client/task-room-work.ts). The opt-in [two-account journey](../reference/project-task-room-collaboration-acceptance.md#shared-agent-extension) requires local Ollama. | Two independent people refine the same published answer through a real model. A Project Room request or personal turn cannot substitute. |
+| Hand off to an agent | The [two-account journey](../reference/project-task-room-collaboration-acceptance.md#shared-agent-extension) used a real local model. Both accounts read the same published revision. After model removal the remaining Contributor could still open both answers. | Two independent people refine the same published answer through a real model. A Project Room request or personal turn cannot substitute. |
 | Comment on a published answer | [Two accounts sent one selected note](#selected-feedback-and-typing-on-december-12-2026) and opened the resulting revision with keyboard and emulated touch. | Check whether people can find the earlier discussion and choose exactly which feedback an Agent should receive. |
 | Approve a shared decision | [Shared approval plan](https://github.com/kontourai/station/issues/4139) | Two eligible people answer one pending decision. Observe one effect and the same actor and outcome for both. |
 | Reuse a lesson | [Project memory](../../src-server/services/projects/project-memory-store.ts) is owner-only | Deliberately publish a correction. Show its source in a second person's fresh Task, then remove it. Private notes and another Project stay separate. |
