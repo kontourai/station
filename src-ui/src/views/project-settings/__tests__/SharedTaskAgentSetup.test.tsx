@@ -314,7 +314,7 @@ test('offers recovery for unavailable, remote, ambiguous or uninstalled models',
   expect(await screen.findByText("Couldn't load models")).toBeTruthy();
   state.refuseModels = false;
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-  expect(await screen.findByText('No local Ollama connection')).toBeTruthy();
+  expect(await screen.findByText('Connect Ollama')).toBeTruthy();
   state.providers = [
     {
       ...local,
@@ -332,7 +332,7 @@ test('offers recovery for unavailable, remote, ambiguous or uninstalled models',
   fireEvent.click(screen.getByRole('button', { name: 'Refresh models' }));
   await screen.findByLabelText('Ollama connection');
   pick('Ollama connection', 'local');
-  expect(screen.getByText('No matching local model')).toBeTruthy();
+  expect(screen.getByText('Set up a local model')).toBeTruthy();
   expect(create()).toHaveProperty('disabled', true);
   state.providers = [local];
   fireEvent.click(screen.getByRole('button', { name: 'Refresh models' }));

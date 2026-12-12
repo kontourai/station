@@ -140,7 +140,9 @@
 
     "src-ui/src/hooks/useTaskConnectionAccess.ts",
 
-    "src-server/runtime/routes/__tests__/runtime-routes-agent-audience.test.ts"
+    "src-server/runtime/routes/__tests__/runtime-routes-agent-audience.test.ts",
+
+    "src-server/services/projects/shared-task-presence.ts"
   ],
 
   "checks": [

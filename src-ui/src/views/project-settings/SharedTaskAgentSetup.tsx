@@ -441,7 +441,7 @@ function SetupDialog({
           ) : providers.length === 0 ? (
             <Empty
               variant="compact"
-              label="No local Ollama connection"
+              label="Connect Ollama"
               description={<>Enable local Ollama in {connections}.</>}
               action={refresh}
             />
@@ -468,7 +468,7 @@ function SetupDialog({
               {provider && tags.length === 0 ? (
                 <Empty
                   variant="compact"
-                  label="No matching local model"
+                  label="Set up a local model"
                   description={
                     <>
                       Install a model in Ollama and check the default in{' '}

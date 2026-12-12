@@ -18,7 +18,13 @@
 
     "src-ui/src/App.tsx",
 
-    "src-ui/src/app-shell/routing.ts"
+    "src-ui/src/app-shell/routing.ts",
+
+    "src-server/services/projects/shared-task-presence.ts",
+
+    "src-ui/src/views/account/GuestTaskPresence.tsx",
+
+    "src-ui/src/views/account/guest-task-presence.ts"
   ],
 
   "checks": []

@@ -206,7 +206,13 @@
 
     "src-server/runtime/tools/lsp-tools.ts",
 
-    "src-server/services/lsp/lsp-pool-service.ts"
+    "src-server/services/lsp/lsp-pool-service.ts",
+
+    "src-server/routes/projects/shared-task-presence.ts",
+
+    "src-server/services/projects/shared-task-presence.ts",
+
+    "src-server/routes/projects/__tests__/shared-task-presence.test.ts"
   ],
 
   "checks": [

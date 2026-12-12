@@ -2768,6 +2768,20 @@ neither authority nor settlement. There is no Allow for
 Task choice. Persistence, first-winner arbitration and chat timeout behavior
 belong to later runtime lanes (#4139).
 
+### Shared Task guest presence
+
+[`@kontourai/station-contracts/project-shared-task`](../../packages/contracts/src/project-shared-task.ts)
+declares `ProjectSharedTaskPresence` with version
+`station.shared-task-presence/v1`. Each `people` entry holds a
+publication-specific `key` and `label`. The recipient's `selfLabel` is
+available when `canPublish` is true. Neither field grants access.
+
+`ProjectSharedTaskPresenceCommand` carries `generation`, a fresh `visitId`
+for `show`, and the same visit plus its `leaseId` for `renew` and `hide`.
+An old generation cannot authorize a new publication. The [HTTP route](api.md#shared-task-presence)
+checks the exact signed account and scope separately. Presence stays out of
+durable Task room records and has no message, cursor or typing field.
+
 ## Immutable Task output review
 
 `@kontourai/station-contracts/project-task-room` defines
