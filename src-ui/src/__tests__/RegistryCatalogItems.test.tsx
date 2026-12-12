@@ -34,6 +34,9 @@ describe('RegistryCatalogCard glyph (issue #691)', () => {
       />,
     );
     expect(screen.getByText('📋')).toBeTruthy();
+    expect(
+      screen.getByText('Available').classList.contains('status-chip'),
+    ).toBe(true);
   });
 
   test('falls back to deterministic initials on the integrations tab when no icon is declared', () => {

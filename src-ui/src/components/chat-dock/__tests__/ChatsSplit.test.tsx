@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -10,6 +11,7 @@ import {
 import { useState } from 'react';
 import { expect, test, vi } from 'vitest';
 import { KeyboardShortcutsProvider } from '../../../contexts/KeyboardShortcutsContext';
+import { deviceSettingsStore } from '../../../lib/device-settings-store';
 import type { HomeWorkItem } from '../../../views/home/home-view-model';
 import { ChatsSplit } from '../ChatsSplit';
 
@@ -89,6 +91,41 @@ test('Option arrows follow the displayed chats and Command J advances through th
   fireEvent.keyDown(document.body, { key: '\\', ...primary });
   expect(screen.queryByRole('complementary', { name: 'Chats' })).toBeNull();
   expect(open()).toBe('Second decision');
+  fireEvent.keyDown(document.body, { key: 'ArrowDown', altKey: true });
+  expect(open()).toBe('Second decision');
   fireEvent.click(screen.getByRole('button', { name: /Show chats/ }));
   expect(screen.getByRole('complementary', { name: 'Chats' })).toBeTruthy();
+});
+
+test('the footer follows configured shortcuts and hides unbound hints', async () => {
+  const previous = deviceSettingsStore.get('shortcutOverrides');
+  try {
+    render(<Workspace />);
+    act(() =>
+      deviceSettingsStore.set('shortcutOverrides', {
+        ...previous,
+        'chats.previous': null,
+        'chats.next': { key: 'x', modifiers: ['alt'] },
+        'chats.toggleList': null,
+      }),
+    );
+    const next = screen.getByText('Next chat');
+    expect(next.querySelector('kbd')?.textContent).toMatch(/[Xx]/);
+    expect(screen.queryByText('Previous chat')).toBeNull();
+    expect(screen.queryByText('Not set')).toBeNull();
+    fireEvent.keyDown(document.body, { key: 'x', altKey: true });
+    await waitFor(() =>
+      expect(
+        screen.getByRole('article', { name: 'Open chat' }).textContent,
+      ).toBe('Idle chat'),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide chats' }));
+    fireEvent.keyDown(document.body, { key: 'x', altKey: true });
+    expect(screen.getByRole('article', { name: 'Open chat' }).textContent).toBe(
+      'Idle chat',
+    );
+  } finally {
+    act(() => deviceSettingsStore.set('shortcutOverrides', previous));
+  }
 });

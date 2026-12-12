@@ -188,6 +188,7 @@ function Harness({
             <aside aria-label="Sidebar chats">
               <ChatSidebarSlot name="tools" />
               <ChatSidebarSlot name="ungrouped" />
+              <ChatSidebarSlot name="start:workshop" />
             </aside>
           )}
           <ChatWorkspaceLists
@@ -402,6 +403,24 @@ test('the sidebar status filter persists into the phone Chats panel', async () =
   expect(phone.queryByRole('button', { name: /second selection/i })).toBeNull();
   await user.click(phone.getByRole('button', { name: 'Clear filters' }));
   expect(phone.getByRole('button', { name: /second selection/i })).toBeTruthy();
+});
+
+test('the Chats route suppresses compact sidebar rows and keeps project New chat', async () => {
+  mount('shared', async () => true);
+  const sidebar = within(
+    screen.getByRole('complementary', { name: 'Sidebar chats' }),
+  );
+  expect(
+    await sidebar.findByRole('button', { name: /second selection/i }),
+  ).toBeTruthy();
+  act(() => navigationStore.navigate('/chats/second'));
+  expect(
+    sidebar.queryByRole('button', { name: /second selection/i }),
+  ).toBeNull();
+  expect(sidebar.queryByRole('button', { name: 'Search chats' })).toBeNull();
+  expect(
+    sidebar.getByRole('button', { name: 'New chat in Workshop' }),
+  ).toBeTruthy();
 });
 
 test('a resolved side chat follows its parent in the sidebar and palette', async () => {
@@ -703,7 +722,7 @@ for (const layout of ['desktop', 'mobile'] as const) {
       ).toBeNull();
       await user.clear(screen.getByRole('searchbox'));
       await user.type(screen.getByRole('searchbox'), 'missing');
-      expect(screen.getByRole('button', { name: 'Clear filter' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Clear search' })).toBeTruthy();
       expect(
         screen.queryByRole('button', {
           name: /^First selection\b/,

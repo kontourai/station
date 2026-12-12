@@ -179,6 +179,7 @@ function ChatDockInboxPanelImpl({
   // Offline, an empty list is not "Nothing here yet": it is the last one this
   // browser saw, and the held-read note above already says so.
   const online = useOnline();
+  const searchProject = scope.projectChoices.get(scope.effectiveValue);
 
   return (
     <aside
@@ -231,7 +232,11 @@ function ChatDockInboxPanelImpl({
         {sync && online && (sync.failed || sync.refresh?.recovering) ? (
           <ErrorState
             variant="compact"
-            title="Couldn’t refresh the chats."
+            title={
+              items.length || sync.heldSince
+                ? 'Couldn’t refresh the chats.'
+                : 'Couldn’t load your chats'
+            }
             onRetry={
               sync.refresh && sync.retryable !== false
                 ? () => sync.refresh?.run(true)
@@ -259,8 +264,16 @@ function ChatDockInboxPanelImpl({
           query.trim() ? (
           <FilteredEmpty
             query={query}
-            noun="chats"
-            onClear={() => setQuery('')}
+            title={
+              searchProject
+                ? `No chats match “${query.trim()}” in ${searchProject.label}`
+                : `No chats match “${query.trim()}”`
+            }
+            clearLabel={searchProject ? 'Search all projects' : 'Clear search'}
+            onClear={() => {
+              if (searchProject) scope.onChange('all');
+              else setQuery('');
+            }}
           />
         ) : (
           !hasAnyItems && (

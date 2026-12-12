@@ -1,6 +1,7 @@
 import type { RegistryCatalogTab } from '@kontourai/station-sdk';
 import { Button } from '../Button';
 import { IntegrationGlyph } from '../icons/IntegrationGlyph';
+import { StatusChip } from '../StatusChip';
 import { Tag } from '../Tag';
 import {
   type RegistryLayoutAction,
@@ -216,7 +217,7 @@ function RegistryItemHeading({
           <div className="page__card-desc">{item.description}</div>
         )}
       </div>
-      <span className={`page__tag${installed ? ' page__tag--accent' : ''}`}>
+      <StatusChip tone={installed ? 'positive' : 'neutral'}>
         {tab === 'layouts'
           ? (item.lifecycle?.state ?? 'Available')
           : installed
@@ -224,7 +225,7 @@ function RegistryItemHeading({
             : getRegistrySkillInstallRefusal(tab, item)
               ? 'Unavailable'
               : 'Available'}
-      </span>
+      </StatusChip>
     </div>
   );
 }

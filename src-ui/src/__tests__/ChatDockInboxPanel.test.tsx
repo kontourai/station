@@ -96,6 +96,38 @@ describe('ChatDockInboxPanel', () => {
     vi.restoreAllMocks();
   });
 
+  it('searches across projects without discarding the search text', () => {
+    deviceSettingsStore.set(
+      'inboxScope',
+      'project:["station:local","workshop"]',
+    );
+    const local = {
+      ...items[0],
+      projectSlug: 'workshop',
+      projectLabel: 'Workshop',
+    };
+    const other = {
+      ...items[1],
+      projectSlug: 'studio',
+      projectLabel: 'Studio',
+    };
+    renderPanel({ items: [local, other] });
+    const search = screen.getByRole<HTMLInputElement>('searchbox', {
+      name: 'Search chats',
+    });
+    fireEvent.change(search, { target: { value: other.title } });
+    expect(
+      screen.getByText(`No chats match “${other.title}” in Workshop`),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Search all projects' }),
+    );
+    expect(search.value).toBe(other.title);
+    expect(
+      screen.getByRole('button', { name: new RegExp(`^${other.title}`) }),
+    ).toBeTruthy();
+  });
+
   it('opens a Task’s Plan from its question count', () => {
     const navigate = vi
       .spyOn(navigationStore, 'navigate')
@@ -1118,6 +1150,24 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
   });
 
   describe('resync', () => {
+    it('offers retry when the first load of chats fails', () => {
+      const retry = vi.fn();
+      renderPanel({
+        items: [],
+        sync: {
+          failed: true,
+          pending: false,
+          updating: false,
+          refresh: { phase: 'idle', recovering: false, run: retry },
+        },
+      });
+      expect(screen.getByRole('alert').textContent).toContain(
+        'Couldn’t load your chats',
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(retry).toHaveBeenCalledExactlyOnceWith(true);
+    });
+
     it('says the list is the last known one when its read failed, and Refresh re-reads it', () => {
       const onRefresh = vi.fn();
       renderPanel({
