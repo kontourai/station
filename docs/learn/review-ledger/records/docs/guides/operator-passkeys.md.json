@@ -58,7 +58,11 @@
 
     "src-server/runtime/routes/__tests__/runtime-routes-project-sharing-step-up.test.ts",
 
-    "src-server/services/connections/route-publications.ts"
+    "src-server/services/connections/route-publications.ts",
+
+    "src-ui/src/views/project-settings/AccessSection.tsx",
+
+    "src-ui/src/views/project-settings/__tests__/AccessSection.test.tsx"
   ],
 
   "checks": [
