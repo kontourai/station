@@ -431,7 +431,8 @@ function ResponsiveDialogFrame({
       setPreservedTextarea(null);
       return;
     }
-    if (!capturedReturnFocus.current) {
+    const opening = !capturedReturnFocus.current;
+    if (opening) {
       const textarea = textareaRef?.current;
       if (
         preserveComposerFocus &&
@@ -448,7 +449,8 @@ function ResponsiveDialogFrame({
     }
     if (
       preservedTextarea ||
-      (preserveInitialFocus &&
+      // Switching between a sheet and a dialog keeps the user's chosen control.
+      ((!opening || preserveInitialFocus) &&
         panelRef.current?.contains(document.activeElement))
     )
       return;

@@ -624,9 +624,17 @@ test.describe
         const accept = changed.getByRole('button', {
           name: 'Use updated brief',
         });
+        await expect(changed).toBeFocused();
+        await draft.keyboard.press('Shift+Tab');
+        await expect(accept).toBeFocused();
         for (const width of [390, 1440]) {
           await draft.setViewportSize({ width, height: 900 });
-          await accept.focus();
+          // Wait for the responsive layer to commit before checking focus.
+          await expect
+            .poll(() =>
+              changed.evaluate((node) => !!node.closest('[data-sheet]')),
+            )
+            .toBe(width === 390);
           await expect(accept).toBeFocused();
           await expect(accept).toBeInViewport();
           await expect(
@@ -643,7 +651,7 @@ test.describe
           if (target)
             copyFileSync(testInfo.outputPath(filename), join(target, filename));
         }
-        await accept.press('Enter');
+        await draft.keyboard.press('Enter');
         await expect(changed).toBeHidden();
         await expect(message).toHaveValue('Check staffing for this time.');
         expect(attempts).toBe(0);
