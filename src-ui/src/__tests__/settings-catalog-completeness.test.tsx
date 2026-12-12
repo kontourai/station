@@ -877,24 +877,27 @@ describe('settings catalog completeness', () => {
   test.each([
     ['https://desk.example:4443/path', 'desk.example'],
     ['invalid address', undefined],
-  ] as const)('shows the Station row without URL.parse for %s', async (url, host) => {
-    overviewPreviewEnabled = true;
-    activeOverviewUrl = url;
-    window.history.replaceState({}, '', '/settings');
-    class WebViewURL extends URL {}
-    Object.defineProperty(WebViewURL, 'parse', { value: undefined });
-    vi.stubGlobal('URL', WebViewURL);
-    try {
-      const overview = await renderSettings();
-      const row = (await screen.findByText('Connected')).closest('tr');
-      if (!row) throw new Error('Station row missing');
-      const endpoint = row.querySelector('.settings-overview__endpoint');
-      expect(endpoint?.textContent).toBe(host);
-      overview.unmount();
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
+  ] as const)(
+    'shows the Station row without URL.parse for %s',
+    async (url, host) => {
+      overviewPreviewEnabled = true;
+      activeOverviewUrl = url;
+      window.history.replaceState({}, '', '/settings');
+      class WebViewURL extends URL {}
+      Object.defineProperty(WebViewURL, 'parse', { value: undefined });
+      vi.stubGlobal('URL', WebViewURL);
+      try {
+        const overview = await renderSettings();
+        const row = (await screen.findByText('Connected')).closest('tr');
+        if (!row) throw new Error('Station row missing');
+        const endpoint = row.querySelector('.settings-overview__endpoint');
+        expect(endpoint?.textContent).toBe(host);
+        overview.unmount();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
 
   test('the Settings landing groups cards by scope and opens their owning pages', async () => {
     overviewPreviewEnabled = true;
