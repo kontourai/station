@@ -170,11 +170,11 @@ describe('Header chrome accessibility', () => {
   });
 });
 
-test('the header displays the project name while layout navigation retains its slug', () => {
+test('the header displays the project name while layout navigation retains its slug', async () => {
   breadcrumb = { projectSlug: 'demo', layoutSlug: 'tasks' };
   render(<Header onNavigate={onNavigate} />);
   expect(screen.getByRole('link', { name: 'Demo Project' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Switch layout' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Switch layout' }));
   fireEvent.click(screen.getByRole('menuitem', { name: 'Coding' }));
   expect(setLayout).toHaveBeenCalledWith('demo', 'coding');
 });

@@ -11,7 +11,6 @@ import { MenuGlyph, SidebarGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { CommandPaletteEntry } from './CommandPaletteEntry';
 import { HeaderActions } from './HeaderActions';
-import { LayoutSwitcher } from './LayoutSwitcher';
 import { RegionToolbarControls } from './RegionToolbarControls';
 import { useHeaderViewModel } from './useHeaderViewModel';
 import '../control-surfaces.css';
@@ -19,6 +18,11 @@ import './Header.css';
 
 const loadNavigationHistoryControls = () =>
   import('./NavigationHistoryControls');
+
+const loadLayoutSwitcher = () =>
+  import('./LayoutSwitcher').then(({ LayoutSwitcher }) => ({
+    default: LayoutSwitcher,
+  }));
 
 /**
  * A direct pane route's name, from the same pane-catalog query the route view
@@ -194,9 +198,19 @@ export function Header({
                   >
                     ›
                   </span>
-                  <LayoutSwitcher
-                    projectSlug={breadcrumb.projectSlug}
-                    layoutSlug={breadcrumb.layoutSlug}
+                  <LazyBoundary
+                    load={loadLayoutSwitcher}
+                    componentProps={{
+                      projectSlug: breadcrumb.projectSlug,
+                      layoutSlug: breadcrumb.layoutSlug,
+                    }}
+                    surface={{ id: 'layout-switcher', label: 'layouts' }}
+                    pending={
+                      <span className="app-toolbar__breadcrumb-current">
+                        {breadcrumb.layoutSlug}
+                      </span>
+                    }
+                    shareAcrossMounts
                   />
                 </>
               )}
