@@ -61,9 +61,18 @@ own overlay positioning/background and panel colors. The shared markers do not
 by themselves produce a complete visual dialog.
 
 On a phone, `Dialog` defaults to a bottom sheet that leaves a gap above the
-panel. File rename and independent review use the `modal-overlay` overlay and
-`modal-dialog` panel classes to keep their inset, centered placement. Both
-placements use the shared visual-viewport containment and scrollable body.
+panel. Pane-host text prompts use that sheet. File rename and independent review
+use the `modal-overlay` and `modal-dialog` classes to stay inset and centered.
+Chat settings also stays centered with `modal-overlay` and its own compact
+panel. Both placements use shared visual-viewport containment and a scrollable
+body. If a file or pane-host prompt fails to load, its dialog
+offers Retry and Cancel. Escape also cancels, and dismissal returns focus to
+the invoking control when it is still present.
+
+The modal-family ceiling dropped from 10 to 4. Chat settings, text prompts,
+and independent review moved onto `Dialog`. Add machine, Import skills, and
+Editor add already used `Dialog` and moved their local body classes onto the
+shared body.
 
 Use `startFull` on a dismissible `Dialog` whose phone form should open at full
 height with its footer visible. Its body scrolls within the docked sheet.

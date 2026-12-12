@@ -15,11 +15,9 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { LazyBoundary } from '../components/LazyBoundary';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
+import { LazyPromptModal } from '../components/modals/LazyPromptModal';
 import { useIsMobile } from '../hooks/useIsMobile';
-
-const loadPrompt = () => import('../components/modals/PromptModal');
 
 /**
  * The two contract members whose implementation is the SHELL's own chrome and
@@ -232,9 +230,12 @@ export function usePanePromptChrome(
   requester?: string,
 ): PanePromptChrome {
   const [promptRequest, setPromptRequest] = useState<
-    (PanePromptRequest & { origin: HTMLElement | null }) | null
+    (PanePromptRequest & { id: number; origin: HTMLElement | null }) | null
   >(null);
-  const resolveRef = useRef<((value: string | null) => void) | null>(null);
+  const pending = useRef<{
+    id: number;
+    resolve: ((value: string | null) => void) | null;
+  }>({ id: 0, resolve: null });
   const live = usePlacementLiveness(active);
 
   const prompt = useCallback(
@@ -244,34 +245,36 @@ export function usePanePromptChrome(
           resolve(null);
           return;
         }
-        resolveRef.current?.(null);
-        resolveRef.current = resolve;
+        pending.current.resolve?.(null);
+        const id = ++pending.current.id;
+        pending.current.resolve = resolve;
         const origin =
           document.activeElement instanceof HTMLElement
             ? document.activeElement
             : null;
-        setPromptRequest({ ...request, origin });
+        setPromptRequest({ ...request, id, origin });
       }),
     [live],
   );
 
-  const settle = useCallback((value: string | null) => {
-    resolveRef.current?.(value);
-    resolveRef.current = null;
+  const settle = (id: number, value: string | null) => {
+    if (pending.current.id !== id) return;
+    pending.current.resolve?.(value);
+    pending.current.resolve = null;
     setPromptRequest(null);
-  }, []);
+  };
 
   useEffect(() => {
     if (active) return;
-    resolveRef.current?.(null);
-    resolveRef.current = null;
+    pending.current.resolve?.(null);
+    pending.current.resolve = null;
     setPromptRequest(null);
   }, [active]);
   // Unmount only: a cleanup on every re-run would cancel an open prompt.
   useEffect(
     () => () => {
-      resolveRef.current?.(null);
-      resolveRef.current = null;
+      pending.current.resolve?.(null);
+      pending.current.resolve = null;
     },
     [],
   );
@@ -279,25 +282,16 @@ export function usePanePromptChrome(
   const promptChrome = promptRequest
     ? createPortal(
         <div className="confirm-modal-portal" onPointerDown={stopAtPortal}>
-          <LazyBoundary
-            key={JSON.stringify([
-              promptRequest.title,
-              promptRequest.label,
-              promptRequest.initial,
-            ])}
-            load={loadPrompt}
-            pending={null}
-            shareAcrossMounts
-            componentProps={{
-              title: promptRequest.title,
-              label: promptRequest.label,
-              initialValue: promptRequest.initial,
-              returnFocusTarget: promptRequest.origin,
-              paneHost: { requester },
-              confirmLabel: 'OK',
-              onConfirm: settle,
-              onCancel: () => settle(null),
-            }}
+          <LazyPromptModal
+            key={promptRequest.id}
+            title={promptRequest.title}
+            label={promptRequest.label}
+            initialValue={promptRequest.initial}
+            returnFocusTarget={promptRequest.origin}
+            paneHost={{ requester }}
+            confirmLabel="OK"
+            onConfirm={(value) => settle(promptRequest.id, value)}
+            onCancel={() => settle(promptRequest.id, null)}
           />
         </div>,
         document.body,

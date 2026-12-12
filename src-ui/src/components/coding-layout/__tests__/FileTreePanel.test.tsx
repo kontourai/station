@@ -111,6 +111,32 @@ function renderPanel(onFileSelect = vi.fn()) {
 }
 
 describe('FileTreePanel', () => {
+  test('a rejected rename prompt can be canceled and returns focus to the file row', async () => {
+    vi.doMock('../../modals/PromptModal', () => {
+      throw new Error('Prompt chunk unavailable');
+    });
+    try {
+      renderPanel();
+      const file = screen.getByRole('button', { name: /app\.ts/ });
+      file.focus();
+      fireEvent.contextMenu(file);
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Rename' }));
+
+      const dialog = await screen.findByRole('dialog', { name: 'Rename' });
+      expect(dialog.contains(document.activeElement)).toBe(true);
+      expect(
+        within(dialog).getByText("Couldn't load the prompt."),
+      ).toBeTruthy();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+      expect(screen.queryByRole('dialog', { name: 'Rename' })).toBeNull();
+      await waitFor(() => expect(document.activeElement).toBe(file));
+      expect(renameMutate).not.toHaveBeenCalled();
+    } finally {
+      vi.doUnmock('../../modals/PromptModal');
+    }
+  });
+
   test('reuses filtering for menu changes and refreshes results when search or tree changes', () => {
     const filter = vi.spyOn(treeFilter, 'filterTree');
     const onFileSelect = vi.fn();

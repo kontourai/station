@@ -4,7 +4,7 @@ import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import './PromptModal.css';
 
-interface PromptModalProps {
+export interface PromptModalProps {
   title: string;
   /** Label shown above the input. */
   label?: string;

@@ -29,6 +29,7 @@ export interface ConfirmModalProps {
   cancelLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
+  returnFocusTarget?: HTMLElement | null;
   variant?: 'danger' | 'warning' | 'default';
   /**
    * `alertdialog` when the prompt interrupts to guard something — unsaved
@@ -85,6 +86,7 @@ export function ConfirmModal({
   error = null,
   eyebrow,
   overlayClassName,
+  returnFocusTarget,
 }: ConfirmModalProps) {
   const messageId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -152,6 +154,7 @@ export function ConfirmModal({
         // guard — which is itself intercepting a navigation — from pushing a
         // history entry while it decides whether that navigation may proceed.
         historyMode="none"
+        returnFocusTarget={returnFocusTarget}
         footer={
           <>
             <Button

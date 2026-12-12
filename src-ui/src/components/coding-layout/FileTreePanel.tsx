@@ -12,8 +12,8 @@ import { copyToClipboard } from '../../lib/clipboard';
 import { useCodingFilesContext } from '../../providers/context/CodingFilesContextProvider';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
-import { LazyBoundary } from '../LazyBoundary';
 import { ConfirmModal } from '../modals/ConfirmModal';
+import { LazyPromptModal } from '../modals/LazyPromptModal';
 import { activeTerminalWriter } from './activeTerminal';
 import './FileTreePanel.css';
 import { parseWorkspaceOpenFilePreviewIntent } from '@kontourai/station-contracts/workspace-file-preview';
@@ -32,8 +32,6 @@ import {
 } from '../ContextMenu';
 import { Empty, ErrorState, SkeletonList } from '../state';
 import { filterTree } from './fileTreeFilter';
-
-const loadPrompt = () => import('../modals/PromptModal');
 
 const EMPTY_TREE: FileEntry[] = [];
 
@@ -546,28 +544,28 @@ export function FileTreePanel({
       )}
 
       {prompt && (
-        <LazyBoundary
-          load={loadPrompt}
-          pending={null}
-          shareAcrossMounts
-          componentProps={{
-            returnFocusTarget: prompt.origin,
-            title:
-              prompt.mode === 'rename'
-                ? 'Rename'
-                : prompt.mode === 'create-folder'
-                  ? 'New folder'
-                  : 'New file',
-            label: prompt.mode === 'rename' ? 'New name' : 'Name',
-            initialValue: prompt.mode === 'rename' ? prompt.entry?.name : '',
-            placeholder:
-              prompt.mode === 'create-folder' ? 'components' : 'file.ts',
-            confirmLabel: prompt.mode === 'rename' ? 'Rename' : 'Create',
-            validate: (value) =>
-              value.includes('/') ? 'Name cannot contain a slash' : null,
-            onConfirm: confirmPrompt,
-            onCancel: () => setPrompt(null),
-          }}
+        <LazyPromptModal
+          returnFocusTarget={prompt.origin}
+          title={
+            prompt.mode === 'rename'
+              ? 'Rename'
+              : prompt.mode === 'create-folder'
+                ? 'New folder'
+                : 'New file'
+          }
+          label={prompt.mode === 'rename' ? 'New name' : 'Name'}
+          initialValue={prompt.mode === 'rename' ? prompt.entry?.name : ''}
+          placeholder={
+            prompt.mode === 'create-folder' ? 'components' : 'file.ts'
+          }
+          confirmLabel={prompt.mode === 'rename' ? 'Rename' : 'Create'}
+          validate={(value) =>
+            value.includes('/') ? 'Name cannot contain a slash' : null
+          }
+          onConfirm={confirmPrompt}
+          onCancel={() =>
+            setPrompt((current) => (current === prompt ? null : current))
+          }
         />
       )}
 
