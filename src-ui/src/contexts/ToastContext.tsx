@@ -40,6 +40,7 @@ export type ToastDismissReason = 'closed' | 'scope';
 type ToastAction = {
   label: string;
   onClick: () => unknown;
+  touchTarget?: boolean;
   /** `danger` is an approval's Deny: the secondary shape in the danger ink. */
   variant?: 'primary' | 'secondary' | 'danger';
   /**
