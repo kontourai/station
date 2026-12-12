@@ -275,8 +275,8 @@ import { WorkspaceStationState } from '../notifications/StationConditions';
 import { SkillShortcutRegistrar } from '../SkillShortcutRegistrar';
 import { SplitPaneCompanion } from '../SplitPaneLayout';
 import { ErrorState, SkeletonBlock } from '../state';
+import { ActiveWorkBackground } from './ActiveWorkBackground';
 import type { ActiveWorkPanel } from './ActiveWorkContextFrame';
-import { ActiveWorkModalBoundary } from './ActiveWorkModalBoundary';
 import {
   BackgroundDraftStart,
   type BackgroundDraftStartRequest,
@@ -6222,7 +6222,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               ].join('|')}
               selectFiles={chatInput.selectAttachmentFiles}
             >
-              <ActiveWorkModalBoundary
+              <ActiveWorkBackground
                 active={Boolean(
                   isCommandLauncherOpen ||
                     isDelegationLauncherOpen ||
@@ -7476,7 +7476,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     </div>
                   </>
                 )}
-              </ActiveWorkModalBoundary>
+              </ActiveWorkBackground>
               {activeWorkPanel && activeSession?.projectSlug && isMobile && (
                 <LazyBoundary
                   load={loadActiveWorkContextFrame}
