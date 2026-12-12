@@ -1,6 +1,12 @@
 /** @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { GuestDeviceOnboarding } from '../GuestDeviceOnboarding';
 
@@ -437,7 +443,7 @@ test.each(['retained', 'revoked', 'replaced'] as const)(
       finish(
         success(
           outcome === 'retained'
-            ? [current]
+            ? [view('Another Project', 'another'), current]
             : outcome === 'replaced'
               ? [{ ...current, id: 'replacement-id' }]
               : [],
@@ -447,11 +453,12 @@ test.each(['retained', 'revoked', 'replaced'] as const)(
       expect(screen.queryByText(/Former name/)).toBeNull();
       expect(requests).not.toContain('/api/projects/example');
       if (outcome === 'retained') {
-        fireEvent.click(
-          screen.getByRole('button', {
-            name: 'Browse shared Tasks · Current name',
-          }),
-        );
+        const choices = within(screen.getByRole('list')).getAllByRole('button');
+        expect(choices.map((choice) => choice.textContent)).toEqual([
+          'Browse shared Tasks · Current name',
+          'Another Project',
+        ]);
+        fireEvent.click(choices[0]);
         await screen.findByText(
           'Tasks are not currently shared from this Project.',
         );

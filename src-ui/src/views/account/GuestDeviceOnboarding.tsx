@@ -14,7 +14,7 @@ import { IconButton } from '../../components/IconButton';
 import { ArrowLeftGlyph, RefreshGlyph } from '../../components/icons/Glyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { PageRow } from '../../components/PageRow';
-import { useIsPageFramed } from '../../components/page-frame';
+import { PageFrameActions, useIsPageFramed } from '../../components/page-frame';
 import { MyAccessPanel } from '../../components/profile/MyAccessPanel';
 import { Empty, SkeletonList } from '../../components/state';
 import {
@@ -32,6 +32,8 @@ import {
   GuestApprovalRequired,
   requireGuestAccount,
 } from './guest-account-authority';
+
+import '../page-layout.css';
 
 const loadSharedTasks = () =>
   import('./GuestSharedTaskView').then(({ GuestSharedTaskView }) => ({
@@ -272,13 +274,22 @@ export function GuestDeviceOnboarding({
     );
   }
 
+  const visibleProjects = projects.data.filter(
+    (project) => project.slug !== hiddenProject,
+  );
   const returnProject =
     previousProject &&
-    projects.data.find(
+    visibleProjects.find(
       (project) =>
         project.id === previousProject.id &&
         project.slug === previousProject.slug,
     );
+  const choices = returnProject
+    ? [
+        returnProject,
+        ...visibleProjects.filter((project) => project !== returnProject),
+      ]
+    : visibleProjects;
   const focusedTask = Boolean(selected && work?.shareId);
   const backToProjects = () => {
     openWork();
@@ -334,15 +345,13 @@ export function GuestDeviceOnboarding({
       )}
       {!selected && (
         <>
-          <div className="account-entry__guest-heading">
-            <div>
-              <h2
-                id="shared-projects-title"
-                className={framed ? 'sr-only' : undefined}
-              >
-                Available Projects
-              </h2>
-            </div>
+          <h2
+            id="shared-projects-title"
+            className={framed ? 'sr-only' : undefined}
+          >
+            Available Projects
+          </h2>
+          <PageFrameActions>
             <IconButton
               aria-label="Refresh"
               onClick={() => {
@@ -352,44 +361,47 @@ export function GuestDeviceOnboarding({
             >
               <RefreshGlyph />
             </IconButton>
-          </div>
+          </PageFrameActions>
           {notice && <p role="alert">{notice}</p>}
           {previousProject && <p role="status">This Task is unavailable.</p>}
           {work && !selected && (
             <p role="status">This Project is unavailable to this account.</p>
           )}
-          {projects.data.length === 0 ? (
+          {choices.length === 0 ? (
             <Empty
               variant="compact"
               label="Projects are not currently shared with this account."
             />
           ) : (
             <ul className="account-entry__project-list">
-              {projects.data
-                .filter((project) => project.slug !== hiddenProject)
-                .map((project) => (
-                  <li
-                    key={project.id}
-                    ref={(element) => {
-                      if (element) projectRows.current.set(project.id, element);
-                      else projectRows.current.delete(project.id);
-                    }}
-                  >
-                    <PageRow
-                      title={
-                        project === returnProject
-                          ? `Browse shared Tasks · ${project.name}`
-                          : project.name
-                      }
-                      description={
-                        project === returnProject
-                          ? undefined
-                          : project.description
-                      }
-                      onSelect={() => openWork({ projectId: project.id })}
-                    />
-                  </li>
-                ))}
+              {choices.map((project) => (
+                <li
+                  key={project.id}
+                  ref={(element) => {
+                    if (element) projectRows.current.set(project.id, element);
+                    else projectRows.current.delete(project.id);
+                  }}
+                >
+                  <PageRow
+                    className={
+                      project === returnProject
+                        ? 'account-entry__choice account-entry__choice--return'
+                        : 'account-entry__choice'
+                    }
+                    title={
+                      project === returnProject
+                        ? `Browse shared Tasks · ${project.name}`
+                        : project.name
+                    }
+                    description={
+                      project === returnProject
+                        ? undefined
+                        : project.description
+                    }
+                    onSelect={() => openWork({ projectId: project.id })}
+                  />
+                </li>
+              ))}
             </ul>
           )}
         </>

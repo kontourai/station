@@ -476,11 +476,21 @@ export function AccountEntryView({
       </Button>
     ) : undefined;
 
+  const stationAddress = (
+    <span className="account-entry__address">
+      Station address <bdi>{new URL(apiBase).origin}</bdi>
+    </span>
+  );
   const accountControls = (
     <>
       {passkeyPanel}
       {endpoint('logout') && (
-        <Button disabled={busy} onClick={() => void signOut()}>
+        <Button
+          variant="ghost"
+          className="account-entry__sign-out"
+          disabled={busy}
+          onClick={() => void signOut()}
+        >
           Sign out
         </Button>
       )}
@@ -518,12 +528,14 @@ export function AccountEntryView({
         <PageFrame
           routeIdentity="account-entry"
           spec={{
-            eyebrow: 'Station',
+            eyebrow: guestHome
+              ? 'Station'
+              : (descriptor.data?.displayName ?? 'Station'),
             title: pageTitle(),
-            subtitle: `${descriptor.data?.displayName ?? 'Your Station account'} · ${new URL(apiBase).host}`,
+            subtitle: stationAddress,
             width: 'narrow',
             body: 'flow',
-            className: sharedTask
+            className: guestHome
               ? 'page-frame--mobile-inline-actions'
               : undefined,
           }}
@@ -649,6 +661,7 @@ export function AccountEntryView({
               {destination?.projectId && !invitation ? (
                 <details className="account-entry__task-account">
                   <summary>Account · {session.data.principal.display}</summary>
+                  {stationAddress}
                   {accountControls}
                 </details>
               ) : (

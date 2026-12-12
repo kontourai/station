@@ -34,6 +34,7 @@ import {
   useIsPageFramed,
   usePageHeader,
 } from '../../components/page-frame';
+import { StatusChip } from '../../components/StatusChip';
 import { Empty, SkeletonBlock, SkeletonList } from '../../components/state';
 import { Tabs, tabElementId, tabPanelElementId } from '../../components/Tabs';
 import { navigationStore } from '../../contexts/navigation-store';
@@ -366,8 +367,13 @@ export function GuestSharedTaskView({
                 }}
               >
                 <PageRow
+                  className="account-entry__choice"
                   title={summary.task.title}
-                  description={taskStatusLabel(summary.task.status)}
+                  status={
+                    <StatusChip>
+                      {taskStatusLabel(summary.task.status)}
+                    </StatusChip>
+                  }
                   onSelect={() => {
                     selectShare(summary.shareId);
                     setTab('Brief');

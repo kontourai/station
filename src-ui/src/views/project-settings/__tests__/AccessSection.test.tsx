@@ -719,10 +719,12 @@ test('a Task invitation requires the original publication and shows only current
     'checked',
     true,
   );
+  const replyCondition = 'The operator enables replies per browser';
+  expect(screen.getByText(replyCondition)).toBeTruthy();
   fireEvent.click(screen.getByRole('radio', { name: 'Viewer' }));
   expect(screen.getByText('Read-only')).toBeTruthy();
   expect(screen.getByText(/messages and files in Project rooms/)).toBeTruthy();
-  expect(screen.queryByText(/Reply with/)).toBeNull();
+  expect(screen.queryByText(replyCondition)).toBeNull();
   fireEvent.click(screen.getByRole('radio', { name: 'Project admin' }));
   expect(screen.getByText(/Manage members and shared layouts/)).toBeTruthy();
   const create = screen.getByRole('button', { name: 'Create invitation' });

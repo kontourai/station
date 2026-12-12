@@ -28,7 +28,7 @@ export function InvitationAccess({ role }: { role: GrantableProjectRole }) {
       ) : (
         <span>
           <MessageGlyph />
-          Reply with browser permission
+          The operator enables replies per browser
         </span>
       )}
       {(role === 'contributor' || role === 'admin') && (
