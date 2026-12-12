@@ -42,7 +42,7 @@ const STATE_LABEL: Record<RequestCardState, string> = {
   pending: 'Waiting for you',
   answered: 'Answered',
   declined: 'Declined',
-  cancelled: 'Cancelled',
+  cancelled: 'Canceled',
 };
 
 /**

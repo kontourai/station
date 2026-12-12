@@ -360,7 +360,7 @@ test('sparse usage keeps measured counts and derives lower-bound tool outcomes f
   const strip = within(
     screen.getByRole('region', { name: 'Tool call outcomes' }),
   );
-  for (const label of ['Succeeded', 'Failed', 'Cancelled', 'No result'])
+  for (const label of ['Succeeded', 'Failed', 'Canceled', 'No result'])
     expect(strip.getByText(label).nextElementSibling?.textContent).toBe(
       'At least 1',
     );

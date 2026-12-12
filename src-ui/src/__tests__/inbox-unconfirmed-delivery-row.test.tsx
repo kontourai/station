@@ -142,11 +142,11 @@ beforeEach(() => {
 });
 
 describe('the inbox row flag for an unconfirmed delivery (#5398)', () => {
-  it('shows Done with the flag, and Check asks Station about that message', async () => {
+  it('shows Idle with the flag, and Check asks Station about that message', async () => {
     recheck.mockResolvedValueOnce('started');
     const { container } = renderRow({ [CONVERSATION]: chatState(UNCONFIRMED) });
     expect(container.querySelector('.inbox-row__word')?.textContent).toBe(
-      'Done',
+      'Idle',
     );
     expect(
       container
