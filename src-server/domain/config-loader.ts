@@ -112,6 +112,7 @@ import {
   assertLockedSettingsUnchanged,
   overlayManagedAppSettings,
 } from './managed-settings.js';
+import type { SharedComputePublication } from './shared-compute-publication.js';
 import { validator } from './validator.js';
 
 const logger = createLogger({ name: 'config-loader' });
@@ -221,6 +222,7 @@ function relativePath(parent: string, child: string): string | null {
 }
 
 export interface ConfigLoaderOptions {
+  sharedComputePublication?: SharedComputePublication;
   projectHomeDir?: string;
   watchFiles?: boolean;
   /**
@@ -309,6 +311,7 @@ export class ConfigLoader {
     () => Pick<ToolDef, 'command' | 'args' | 'env'>
   >();
   private readonly integrationSources: IntegrationDefinitionSource[];
+  private readonly sharedComputePublication?: SharedComputePublication;
   private readonly pluginAgentAdmission?: ConfigLoaderOptions['pluginAgentAdmission'];
 
   constructor(options: ConfigLoaderOptions = {}) {
@@ -317,6 +320,7 @@ export class ConfigLoader {
     this.enforceHomeSchema = options.enforceHomeSchema === true;
     this.integrationSources = [...(options.integrationSources ?? [])];
     this.pluginAgentAdmission = options.pluginAgentAdmission;
+    this.sharedComputePublication = options.sharedComputePublication;
     this.homeSchemaReady = this.enforceHomeSchema
       ? ensureStationHomeSchema(this.projectHomeDir)
       : Promise.resolve();
@@ -603,6 +607,7 @@ export class ConfigLoader {
           this.projectHomeDir,
           spec,
           signal,
+          this.sharedComputePublication,
         );
         return {
           result: created,
@@ -631,6 +636,7 @@ export class ConfigLoader {
           slug,
           updates,
           options,
+          this.sharedComputePublication,
         );
         return {
           result: updated,
@@ -666,6 +672,7 @@ export class ConfigLoader {
           slug,
           updater,
           signal,
+          this.sharedComputePublication,
         );
         return {
           result: updated,
@@ -686,7 +693,11 @@ export class ConfigLoader {
     await this.withInternalAgentWrite(
       join(this.projectHomeDir, 'agents', slug, 'agent.json'),
       async () => {
-        await deleteAgentConfig(this.projectHomeDir, slug);
+        await deleteAgentConfig(
+          this.projectHomeDir,
+          slug,
+          this.sharedComputePublication,
+        );
         return { result: undefined, expectedContentSignature: null };
       },
     );
@@ -703,7 +714,12 @@ export class ConfigLoader {
     await this.withInternalAgentWrite(
       join(this.projectHomeDir, 'agents', slug, 'agent.json'),
       async () => {
-        await saveAgentConfig(this.projectHomeDir, slug, spec);
+        await saveAgentConfig(
+          this.projectHomeDir,
+          slug,
+          spec,
+          this.sharedComputePublication,
+        );
         return {
           result: undefined,
           expectedContentSignature: this.agentConfigContentSignature(spec),

@@ -128,6 +128,10 @@ interface JsonFileWriteOptions extends JsonSerializationOptions {
   beforeCommit?: () => void | Promise<void>;
   /** Synchronous admission immediately before the atomic rename is invoked. */
   assertCurrent?: () => void;
+  /** Under the lock, prepare from exact serialized bytes before rename.
+   * A returned callback runs synchronously after publication. Its failure
+   * propagates to the owner, leaving the already committed file in place. */
+  beginPublication?: (serialized: string) => (() => void) | undefined;
 }
 
 function serializeJsonFile(
@@ -169,6 +173,7 @@ export async function publishJsonFileWithOwnedLock(
     | 'label'
     | 'beforeCommit'
     | 'assertCurrent'
+    | 'beginPublication'
     | 'indent'
     | 'trailingNewline'
   >,
@@ -189,8 +194,9 @@ export async function publishJsonFileWithOwnedLock(
     } finally {
       await descriptor.close();
     }
-    if (options?.assertCurrent) {
-      options.assertCurrent();
+    const finish = options?.beginPublication?.(serialized);
+    if (options?.assertCurrent || finish) {
+      options?.assertCurrent?.();
       renameSync(temporaryPath, path);
     } else {
       await renameAsync(temporaryPath, path);
@@ -203,6 +209,7 @@ export async function publishJsonFileWithOwnedLock(
     try {
       fsyncDirectorySync(dirname(path));
     } catch {}
+    finish?.();
   } catch (error) {
     operationError = error;
   }
@@ -252,7 +259,10 @@ export async function mutateJsonFile<T>(
   path: string,
   fallback: T,
   update: (current: T) => T,
-  options?: Pick<JsonFileWriteOptions, 'maxBytes' | 'label' | 'assertCurrent'>,
+  options?: Pick<
+    JsonFileWriteOptions,
+    'maxBytes' | 'label' | 'assertCurrent' | 'beginPublication'
+  >,
 ): Promise<T> {
   await mkdirAsync(dirname(path), { recursive: true, mode: 0o700 });
   const release = await acquireFileMutationLockAsync(`${path}.mutation`);

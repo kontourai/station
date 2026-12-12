@@ -154,7 +154,11 @@ export function createRuntimeServiceBundle(
 ) {
   const storageAdapter =
     factories.createStorageAdapter?.(context.projectHomeDir) ??
-    new FileStorageAdapter(context.configLoader.getProjectHomeDir());
+    new FileStorageAdapter(
+      context.configLoader.getProjectHomeDir(),
+      undefined,
+      context.orchestrationEventStore.sharedComputeGenerations(),
+    );
   const agentPluginLoader = context.agentPluginLoader;
   let connectionService: ConnectionService | undefined;
   // The default ConnectionService owns this monitor and disposes it with the
