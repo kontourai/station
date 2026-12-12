@@ -8,6 +8,7 @@ import { Select } from '@kontourai/ui/react';
 import { useState } from 'react';
 import { Button } from '../components/Button';
 import {
+  canAddPersonalNote,
   canSearchText,
   SourceSearch,
 } from '../components/KnowledgeSourceSearch';
@@ -28,6 +29,7 @@ function selection(root: Registered) {
 }
 
 export function KnowledgeSearchPanel({ authority, indexReady }: PanelProps) {
+  const [editing, setEditing] = useState(false);
   const query = useKnowledgeRootsQuery({
     requestScope: authority,
     requireRequestScope: true,
@@ -46,7 +48,11 @@ export function KnowledgeSearchPanel({ authority, indexReady }: PanelProps) {
       title="Search sources"
       region
       actions={
-        <Button variant="ghost" onClick={refresh} disabled={query.isFetching}>
+        <Button
+          variant="ghost"
+          onClick={refresh}
+          disabled={editing || query.isFetching}
+        >
           Refresh
         </Button>
       }
@@ -61,6 +67,8 @@ export function KnowledgeSearchPanel({ authority, indexReady }: PanelProps) {
         <Skeleton variant="block" />
       ) : roots.length ? (
         <SourcePicker
+          editing={editing}
+          onEditingChange={setEditing}
           roots={roots}
           authority={authority}
           indexReady={indexReady}
@@ -76,10 +84,16 @@ export function KnowledgeSearchPanel({ authority, indexReady }: PanelProps) {
 }
 
 function SourcePicker({
+  editing,
+  onEditingChange,
   roots,
   authority,
   indexReady,
-}: PanelProps & { roots: Registered[] }) {
+}: PanelProps & {
+  roots: Registered[];
+  editing: boolean;
+  onEditingChange: (editing: boolean) => void;
+}) {
   const [selected, setSelected] = useState(() =>
     selection(
       roots.find(
@@ -100,6 +114,7 @@ function SourcePicker({
     <div className="knowledge-source-picker">
       <Select
         aria-label="Knowledge source"
+        disabled={editing}
         title={root && label(root)}
         value={root ? selected : ''}
         onChange={(event) => {
@@ -124,7 +139,8 @@ function SourcePicker({
         <p role="status">Choose a search model to use the index.</p>
       ) : (
         <SourceSearch
-          key={JSON.stringify([selected, indexReady])}
+          key={selected}
+          onEditingChange={onEditingChange}
           rootId={root.id}
           registrationId={root.registrationId}
           authority={authority}
@@ -134,7 +150,7 @@ function SourcePicker({
             indexReady &&
             root.adapterId !== MARKDOWN_FOLDER_ADAPTER_ID
           }
-          canAddNote={false}
+          canAddNote={canAddPersonalNote(root)}
         />
       )}
     </div>

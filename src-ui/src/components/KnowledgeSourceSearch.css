@@ -43,13 +43,14 @@
   gap: var(--k-space-2);
 }
 .knowledge-source-picker > .select {
-  flex: 1 1 16rem;
+  flex: 1 1 6rem;
   min-width: 0;
   max-width: 100%;
 }
 .knowledge-source-picker select {
   width: 100%;
   min-height: 44px;
+  padding-inline-start: var(--k-space-2);
   text-overflow: ellipsis;
 }
 .knowledge-source-picker > .knowledge-source-search {
@@ -59,8 +60,13 @@
   min-width: 0;
   flex-basis: 100%;
 }
+/* Keep the two selectors together when the search controls wrap. */
+.knowledge-source-picker .knowledge-source-search > .select {
+  flex-basis: auto;
+  max-width: 100%;
+}
 .knowledge-source-picker .knowledge-source-search > search {
-  flex: 2 1 22rem;
+  flex: 2 1 18rem;
 }
 .knowledge-source-search mark {
   background: color-mix(in srgb, var(--k-focus) 25%, transparent);
