@@ -412,7 +412,11 @@
 
     "src-ui/src/__tests__/station-history-chooser.browser.test.tsx",
 
-    "src-ui/src/hooks/useStationModelCatalog.ts"
+    "src-ui/src/hooks/useStationModelCatalog.ts",
+
+    "src-ui/src/components/conversation/AutopilotPostureControl.tsx",
+
+    "src-ui/src/views/settings/__tests__/AutopilotGrantSettings.test.tsx"
   ],
 
   "checks": [
