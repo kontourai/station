@@ -126,6 +126,12 @@ export class FeaturePreviewRegistry {
         'Compare connected Stations for Project tasks. Set how many incoming tasks can run at once or pause new work.',
     });
     this.rememberConsumer({
+      id: 'navigation-history',
+      label: 'Back and Forward',
+      description:
+        'Move between recently visited pages from the desktop toolbar.',
+    });
+    this.rememberConsumer({
       id: 'ops-cockpit',
       label: 'Ops Cockpit',
       description:

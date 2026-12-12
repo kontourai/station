@@ -43,6 +43,7 @@ type AgentLike = {
   toolsConfig?: Partial<AgentTools>;
   delegation?: AgentDelegationPolicy;
   execution?: {
+    sharedTurns?: AgentFormData['execution']['sharedTurns'];
     agentConnectionId?: string;
     /** `null` is how the catalog projection spells "explicitly none". */
     modelConnectionId?: string | null;
@@ -176,6 +177,14 @@ export function formFromAgent(agent: AgentLike): AgentFormData {
     toolsOriginal: agent.toolsConfig,
     ...(agent.delegation ? { delegation: agent.delegation } : {}),
     execution: {
+      ...(agent.execution?.sharedTurns && {
+        sharedTurns: structuredClone(agent.execution.sharedTurns),
+        // A legacy display fallback is not an authored execution model.
+        savedModelBinding: {
+          modelId: agent.execution.modelId,
+          modelConnectionId: agent.execution.modelConnectionId,
+        },
+      }),
       agentConnectionId: agent.execution?.agentConnectionId || '',
       modelConnectionId: agent.execution?.modelConnectionId || '',
       runtimeOptions: agent.execution?.runtimeOptions || {},
@@ -197,7 +206,7 @@ export function formFromAgent(agent: AgentLike): AgentFormData {
 
 /**
  * The one safe copy projection. It intentionally omits identity, ownership,
- * provenance, delegation, commands, UI metadata, credentials, tool
+ * provenance, delegation, shared model consent, commands, UI metadata, credentials, tool
  * environment values, and the unattended tool opt-in; a copied Agent starts
  * with its own defaults for those.
  */
@@ -363,7 +372,7 @@ function buildToolsPayload(
  * update filters undefined values), which is wrong for a deliberate switch to
  * Station: the binding would survive a save that visibly said otherwise.
  */
-function buildExecutionPayload(form: AgentFormData) {
+function buildExecutionPayload(form: AgentFormData, creating = false) {
   const runtimeOptions =
     Object.keys(form.execution.runtimeOptions).length > 0
       ? form.execution.runtimeOptions
@@ -373,6 +382,10 @@ function buildExecutionPayload(form: AgentFormData) {
       ? form.execution.modelOptions
       : undefined;
   const execution = {
+    ...(!creating &&
+      form.execution.sharedTurns && {
+        sharedTurns: form.execution.sharedTurns,
+      }),
     // The detail read projects the built-in Agent's live Station setting so
     // the Engine row can state what will run. That projection is display
     // state, not an Agent field: never submit it back through the write seam.
@@ -383,8 +396,14 @@ function buildExecutionPayload(form: AgentFormData) {
           ),
         }
       : {}),
-    modelConnectionId: form.execution.modelConnectionId || undefined,
-    modelId: form.modelId || undefined,
+    ...(!creating &&
+    form.execution.sharedTurns &&
+    form.execution.savedModelBinding
+      ? form.execution.savedModelBinding
+      : {
+          modelConnectionId: form.execution.modelConnectionId || undefined,
+          modelId: form.modelId || undefined,
+        }),
     runtimeOptions,
     modelOptions,
     // archive#3530: nothing in this editor sets this, but this object is an
@@ -453,7 +472,7 @@ export function buildAgentPayload(
     // `project` uses below — so switching an Agent from an external engine TO
     // Station actually removes the binding instead of leaving the server's
     // merge to keep it.
-    execution: buildExecutionPayload(form),
+    execution: buildExecutionPayload(form, options.isCreating),
     icon: form.icon || undefined,
     skills: form.skills.length > 0 ? form.skills : undefined,
     ...(form.project
@@ -496,18 +515,22 @@ export function buildAgentUpdatePayload(
     Object.keys(form.toolSourceConsent ?? {}).length > 0
   )
     patch.tools = next.tools ?? {};
-  return {
-    ...patch,
-    ...(Object.hasOwn(patch, 'tools')
-      ? {
-          editorSave: {
-            expectedTools: saved.toolsOriginal ?? null,
-            sourceReview: form.toolSourceReview,
-            sourceConsent: form.toolSourceConsent,
-          },
-        }
-      : {}),
+  const editingExecution = Object.hasOwn(patch, 'execution');
+  const review = {
+    ...(Object.hasOwn(patch, 'tools') && {
+      expectedTools: saved.toolsOriginal ?? null,
+      sourceReview: form.toolSourceReview,
+      sourceConsent: form.toolSourceConsent,
+    }),
+    ...(editingExecution &&
+      saved.execution.sharedTurns && {
+        expectedSharedTurns: saved.execution.sharedTurns,
+      }),
   };
+  // An empty intent means this editor saw no policy. A raw API edit has no intent.
+  return editingExecution || Object.hasOwn(patch, 'tools')
+    ? { ...patch, editorSave: review }
+    : patch;
 }
 
 export function groupAgentToolsByServer(agentTools: Tool[]) {

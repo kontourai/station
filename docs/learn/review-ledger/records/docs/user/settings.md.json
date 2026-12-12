@@ -186,7 +186,11 @@
 
     "config/feature-previews/linked-conversation-history.json",
 
-    "src-ui/src/views/station/FleetMap.tsx"
+    "src-ui/src/views/station/FleetMap.tsx",
+
+    "src-ui/src/contexts/station-history.ts",
+
+    "src-ui/src/components/header/NavigationHistoryControls.tsx"
   ],
 
   "checks": [

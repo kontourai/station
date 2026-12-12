@@ -367,14 +367,14 @@ Re-audit the handlers before widening this list.
 | POST `/integrations/:id/tools/apply` | [tools.ts](../../src-server/routes/agents/tools.ts):999 | Persists disabled-tool policy and reloads configuration. |
 | POST `/integrations/:id/enabled` | [tools.ts](../../src-server/routes/agents/tools.ts):908 | Persists enabled state and reloads configuration. |
 | POST `/api/skills/local` | [skills.ts](../../src-server/routes/agents/skills.ts):145 | Creates local skill package files. |
-| POST `/agents` | [agents.ts](../../src-server/routes/agents/agents.ts):362 | Saves a definition with deferred configuration activation. |
+| POST `/agents` | [agents.ts](../../src-server/routes/agents/agents.ts) | Saves a definition with deferred configuration activation. |
 | GET `/integrations`, `/integrations/:id` | [tools.ts](../../src-server/routes/agents/tools.ts):342,460 | Reads configuration, status and tool catalog. |
 | DELETE `/integrations/:id` (run-owned) | [tools.ts](../../src-server/routes/agents/tools.ts):869 | Deletes the integration and releases its runtime resources. |
 | GET `/api/skills`, `/api/skills/:name` | [skills.ts](../../src-server/routes/agents/skills.ts):97,116 | Reads installed skills and package metadata. |
 | DELETE `/api/skills/:name` (run-owned) | [skills.ts](../../src-server/routes/agents/skills.ts):324 | Removes owned skill files. |
-| GET `/agents` | [agents.ts](../../src-server/routes/agents/agents.ts):261 | Lists the agent catalog. |
-| GET `/api/agents`, `/api/agents/:slug` | [enriched-agents.ts](../../src-server/routes/agents/enriched-agents.ts):973,999 | Reads enriched agent configuration. |
-| DELETE `/agents/:slug` (run-owned) | [agents.ts](../../src-server/routes/agents/agents.ts):557 | Deletes configuration with deferred activation. |
+| GET `/agents` | [agents.ts](../../src-server/routes/agents/agents.ts) | Lists the agent catalog. |
+| GET `/api/agents`, `/api/agents/:slug` | [enriched-agents.ts](../../src-server/routes/agents/enriched-agents.ts) | Reads enriched agent configuration. |
+| DELETE `/agents/:slug` (run-owned) | [agents.ts](../../src-server/routes/agents/agents.ts) | Deletes configuration with deferred activation. |
 
 Integration activation uses configuration reload/rollback
 ([tools.ts](../../src-server/routes/agents/tools.ts):268 and
@@ -600,8 +600,8 @@ no body schema. The probe sends no PUT requests.
 | `POST /integrations/:id/enabled` | `src-server/routes/agents/tools.ts:908` | `integrationEnabledSchema`, `runtime.ts:300`; `{ enabled: true }`. |
 | `POST /api/skills/local` | `src-server/routes/agents/skills.ts:145` | `localSkillCreateSchema`, `src-server/routes/schemas/schema-definitions/content.ts:76`; string `name`/`body`, description; omitted `global` uses the local package scope. |
 | `GET /api/skills/:name` | `src-server/routes/agents/skills.ts:116` | Required name parameter; `getSkill` resolves the package path. |
-| `POST /agents` | `src-server/routes/agents/agents.ts:362` | `agentCreateSchema`, `content.ts:437`, then `validator.validateAgentSpec` (`src-server/domain/validator.ts:92`, managed prompt guard `:132`); name/slug/model/prompt, execution binding and Auto mode, selected skill and MCP servers. Additional Agent fields pass through to the real service/loader; the route checks selected skill names. |
-| `DELETE /agents/:slug` | `src-server/routes/agents/agents.ts:557` | Required slug; service refuses reserved identities or referenced Agents. |
+| `POST /agents` | [Agent routes](../../src-server/routes/agents/agents.ts) | The [creation schema](../../src-server/routes/schemas/schema-definitions/content.ts) checks the name and optional slug, model and prompt. The route checks skill names. The [validator](../../src-server/domain/validator.ts) checks the complete Agent before persistence. |
+| `DELETE /agents/:slug` | [Agent routes](../../src-server/routes/agents/agents.ts) | Required slug; service refuses reserved identities or referenced Agents. |
 | `DELETE /api/skills/:name` | `src-server/routes/agents/skills.ts:324` | Required name; service requires a writable, owned package. |
 | `DELETE /integrations/:id` | `src-server/routes/agents/tools.ts:869` | Required ID; built-ins and contributed definitions cannot be deleted. Removing the integration also removes its stored disable policy. |
 

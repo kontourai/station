@@ -12078,11 +12078,11 @@ export class EventStore {
   }
 
   /**
-   * Mirrors {@link firstTurnStartedWithPrompt}, batched. The JSON prompt
-   * predicate must read `payload` for every `turn.started` row to evaluate
-   * it, so this stays a plain per-row CTE (not two-phase) scoped to
-   * `method = 'turn.started'` — the same cost the single-thread version
-   * already paid per thread, just issued once via `thread_id IN (...)`.
+   * Keep evaluating the prompt predicate on every start, including malformed
+   * later rows. SQLite takes the other columns from the row with the single
+   * MIN aggregate (https://sqlite.org/lang_select.html#bareagg). The writer
+   * assigns strictly increasing sequences per thread, so the winner is unique.
+   * This avoids ranking and copying every eligible payload into a window.
    */
   private fetchFirstTurnStartedWithPrompt(
     threadIds: readonly string[],
@@ -12095,14 +12095,12 @@ export class EventStore {
       const placeholders = chunk.map(() => '?').join(', ');
       const rows = this.db
         .prepare(
-          `WITH ranked AS (
-             SELECT id, provider, thread_id, turn_id, method, payload, created_at, observed_at, sequence, global_sequence,
-               ROW_NUMBER() OVER (PARTITION BY thread_id ORDER BY sequence ASC) AS rn
-             FROM orchestration_events
-             WHERE thread_id IN (${placeholders}) AND method = 'turn.started'
-               AND ${PROMPTED_TURN_SQL}
-           )
-           SELECT * FROM ranked WHERE rn = 1`,
+          `SELECT id, provider, thread_id, turn_id, method, payload, created_at, observed_at,
+                  MIN(sequence) AS sequence, global_sequence
+           FROM orchestration_events INDEXED BY idx_events_history_projection
+           WHERE thread_id IN (${placeholders}) AND method = 'turn.started'
+             AND ${PROMPTED_TURN_SQL}
+           GROUP BY thread_id`,
         )
         .all(...chunk) as any[];
       for (const row of rows) {
