@@ -1340,8 +1340,6 @@ export function ChatInputArea({
       }
       const available = body.clientHeight - others;
       const transcriptSpace = available - (needed + closedFailure + yielding);
-      const keepFailure =
-        closedFailure > 0 && available >= needed + closedFailure;
       const priority = transcriptSpace < -0.5;
       body.toggleAttribute(
         'data-composer-retry-action',
@@ -1350,14 +1348,15 @@ export function ChatInputArea({
           root.querySelector('.chat-input__queued-retry-actions') !== null,
       );
       if (priority) {
-        body.setAttribute(
-          'data-composer-priority',
-          keepFailure ? 'keep-failure' : '',
-        );
-        // The send-failure line shows only now, and it is part of what the
-        // composer needs.
+        // Measure with the send-failure line visible before reserving room
+        // for the closed banner. The draft keeps its floor ahead of Details.
+        body.setAttribute('data-composer-priority', '');
         needed = measure();
       }
+      const keepFailure =
+        closedFailure > 0 && available >= needed + closedFailure;
+      if (priority && keepFailure)
+        body.setAttribute('data-composer-priority', 'keep-failure');
       // The reservation never exceeds what the dock can give: past that point
       // Send staying on screen outranks the draft's two-line floor.
       const granted = Math.max(

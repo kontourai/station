@@ -111,7 +111,7 @@ const composerFixture = `
         <div id="transcript" className="chat-messages" style={{flex:'1 1 0',minHeight:0,overflow:'auto',overflowAnchor:'none'}}><div style={{height:3000}}>Transcript</div></div>
         <output aria-label="Sent message" hidden={!sent}>{sent}</output>
         <output aria-label="Model selection focus" hidden={!selection}>{selection}</output>
-        <ChatInputArea activity={<><AgentScheduleNotes conversationId="fixture" refreshKey="settled"/><ScrollToBottomButton onClick={noop}/></>} agentSlug="station" sessionId="fixture" input={input} textareaRef={textareaRef} attachments={[]} disabled={false} turnInFlight={!!busy} busyFollowUp={busy} busySteeringKind="native" busySteeringUnavailableReason={busy==='queue' ? 'The engine is finishing this turn.' : undefined} onQueueFollowUp={busy ? async()=>{setSent('queue');setInput('')} : undefined} modelSupportsAttachments={false} fontSize={14} dockHeight={600} apiBase="http://station.test" canModelSelect={models.length>0} availableModels={phoneBoard ? [opus] : models} modelFavoriteCatalog={phoneBoard ? [opus, ...otherModels] : undefined} agentLabel={phoneBoard ? 'Coder' : undefined} executionEngineLabel={phoneBoard ? 'Claude Code' : undefined} modelAgentChoices={phoneBoard ? {agents,onSelect:noop} : undefined} modelAgentSlug={phoneBoard ? 'coder-0' : undefined} currentModel={models.length ? model : undefined} currentModelSource={window.composerFixtureReset ? 'session override' : undefined} acpSessionModes={modes} acpCurrentModeId={sessionMode} onAcpSessionModeChange={setSessionMode} modelQuery={pickerOpen ? '' : null} commandQuery={null} slashCommands={[]} onInputChange={setInput} onSend={async(intent)=>{setSent(intent??input);setInput('')}} onCancel={noop} onClearInput={noop} selectAttachmentFiles={noop} onRemoveAttachment={noop} onClearAttachments={noop} onModelSelect={(choice)=>{setSelection(document.activeElement===textareaRef.current ? 'draft focused' : 'draft blurred');setModel(choice.id);setPickerOpen(false)}} onModelReset={noop} onModelClose={()=>setPickerOpen(false)} onModelOpen={()=>setPickerOpen(true)} onModelRuntimeOptionChange={noop} onApprovalModeChange={noop} onCommandSelect={noop} onCommandClose={noop} onHistoryUp={noop} onHistoryDown={noop} onShowStats={noop} updateFromInput={noop} closeAll={()=>setPickerOpen(false)}/>
+        <ChatInputArea sendFailureNotice={window.sendFailureNotice} activity={<><AgentScheduleNotes conversationId="fixture" refreshKey="settled"/><ScrollToBottomButton onClick={noop}/></>} agentSlug="station" sessionId="fixture" input={input} textareaRef={textareaRef} attachments={[]} disabled={false} turnInFlight={!!busy} busyFollowUp={busy} busySteeringKind="native" busySteeringUnavailableReason={busy==='queue' ? 'The engine is finishing this turn.' : undefined} onQueueFollowUp={busy ? async()=>{setSent('queue');setInput('')} : undefined} modelSupportsAttachments={false} fontSize={14} dockHeight={600} apiBase="http://station.test" canModelSelect={models.length>0} availableModels={phoneBoard ? [opus] : models} modelFavoriteCatalog={phoneBoard ? [opus, ...otherModels] : undefined} agentLabel={phoneBoard ? 'Coder' : undefined} executionEngineLabel={phoneBoard ? 'Claude Code' : undefined} modelAgentChoices={phoneBoard ? {agents,onSelect:noop} : undefined} modelAgentSlug={phoneBoard ? 'coder-0' : undefined} currentModel={models.length ? model : undefined} currentModelSource={window.composerFixtureReset ? 'session override' : undefined} acpSessionModes={modes} acpCurrentModeId={sessionMode} onAcpSessionModeChange={setSessionMode} modelQuery={pickerOpen ? '' : null} commandQuery={null} slashCommands={[]} onInputChange={setInput} onSend={async(intent)=>{setSent(intent??input);setInput('')}} onCancel={noop} onClearInput={noop} selectAttachmentFiles={noop} onRemoveAttachment={noop} onClearAttachments={noop} onModelSelect={(choice)=>{setSelection(document.activeElement===textareaRef.current ? 'draft focused' : 'draft blurred');setModel(choice.id);setPickerOpen(false)}} onModelReset={noop} onModelClose={()=>setPickerOpen(false)} onModelOpen={()=>setPickerOpen(true)} onModelRuntimeOptionChange={noop} onApprovalModeChange={noop} onCommandSelect={noop} onCommandClose={noop} onHistoryUp={noop} onHistoryDown={noop} onShowStats={noop} updateFromInput={noop} closeAll={()=>setPickerOpen(false)}/>
         </div>
       </ChatWorkspacePreviewContext.Provider>;
     }
@@ -659,9 +659,14 @@ test('Agent & model keeps touch focus, restores focus during model selection, an
   }
 });
 
-test.each([390, 1440])(
-  'keeps the draft and failure Details reachable in a short dock at %ipx',
-  async (width) => {
+test.each([
+  [390, false],
+  [1440, false],
+  [390, true],
+  [1440, true],
+] as const)(
+  'keeps the draft and failure Details reachable at %ipx with send notice %s',
+  async (width, withNotice) => {
     const { browser, page, errors } = await scrollBrowserFixture(
       composerFixture,
       [deviceSettingsStub, controls],
@@ -671,9 +676,10 @@ test.each([390, 1440])(
         isMobile: width === 390,
       },
       async (page) => {
-        await page.addInitScript(() =>
-          Reflect.set(window, 'composerFixtureFailure', true),
-        );
+        await page.addInitScript((notice) => {
+          Reflect.set(window, 'composerFixtureFailure', true);
+          if (notice) Reflect.set(window, 'sendFailureNotice', 'Send failed');
+        }, withNotice);
       },
     );
     try {
@@ -711,9 +717,21 @@ test.each([390, 1440])(
         }, height);
       // At the tighter height the transcript's padding has to give way so
       // the whole closed failure banner and the draft floor fit together.
+      const floor = await draft.evaluate((field) => field.style.minHeight);
+      expect(parseFloat(floor)).toBeGreaterThan(0);
       for (const height of [fit + 26, fit + 2]) {
         await resize(height);
-        await summary.click({ trial: true, timeout: 2000 });
+        if (withNotice && height === fit + 2) {
+          await dock
+            .locator('.chat-input__send-failure')
+            .waitFor({ timeout: 2000 });
+          await summary.waitFor({ state: 'hidden', timeout: 2000 });
+          expect(await draft.evaluate((field) => field.style.minHeight)).toBe(
+            floor,
+          );
+        } else {
+          await summary.click({ trial: true, timeout: 2000 });
+        }
         await draft.click({ trial: true, timeout: 2000 });
         await send.click({ trial: true, timeout: 2000 });
         expect(
@@ -736,7 +754,10 @@ test.each([390, 1440])(
             document.documentElement.dataset.theme = theme;
           }, theme);
           await dock.screenshot({
-            path: resolve(captures, `failure-dock-${width}-${theme}.png`),
+            path: resolve(
+              captures,
+              `failure-dock-${width}-${withNotice ? 'notice-' : ''}${theme}.png`,
+            ),
             animations: 'disabled',
           });
         }
@@ -744,7 +765,7 @@ test.each([390, 1440])(
       await resize(fit - 48);
       await summary.waitFor({ state: 'hidden', timeout: 2000 });
       await send.click({ trial: true, timeout: 2000 });
-      await resize(fit + 2);
+      await resize(fit + (withNotice ? 40 : 2));
       await summary.click();
       await expect.poll(() => banner.locator('details[open]').count()).toBe(1);
       await draft.fill('Retry after reading Details');

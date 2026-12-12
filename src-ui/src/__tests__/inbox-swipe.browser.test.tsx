@@ -956,7 +956,7 @@ test('desktop compact Inbox swipe follows the desktop gesture toggle', async () 
     await mount(page, true, false, false);
     await swipe(cdp, page, -90);
     expect(await page.locator('.inbox-row__swipe-actions').count()).toBe(0);
-    await mount(page, false, false, true);
+    await mount(page, true, false, true);
     await swipe(cdp, page, -90);
     const tray = page.locator('.inbox-row__swipe-actions').first();
     await expectBrowser(tray).toBeVisible();
