@@ -14249,7 +14249,27 @@ export class EventStore {
         0,
         Math.min(50, Math.max(1, options.turnLimit)),
       );
-      const rangeStart = cursor?.rangeStart ?? selected.at(-1)?.global_sequence;
+      let rangeStart = cursor?.rangeStart ?? selected.at(-1)?.global_sequence;
+      if (cursor?.rangeStart === undefined && rangeStart !== undefined) {
+        // An imported Claude notice immediately precedes its provider turn.
+        // Include it when that turn is the oldest one selected for the window.
+        const marker = this.db
+          .prepare(
+            `SELECT marker.global_sequence
+           FROM orchestration_events start
+           JOIN orchestration_events marker ON marker.thread_id = start.thread_id
+             AND marker.sequence = start.sequence - 1
+           WHERE start.global_sequence = ? AND start.provider = 'claude'
+             AND marker.method = 'extension.notification'
+             AND json_valid(start.payload) AND json_valid(marker.payload)
+             AND json_extract(start.payload, '$.metadata.trigger') = 'provider'
+             AND json_extract(marker.payload, '$.namespace') = ?`,
+          )
+          .get(rangeStart, CLAUDE_TRANSCRIPT_NAMESPACE) as
+          | { global_sequence: number }
+          | undefined;
+        rangeStart = marker?.global_sequence ?? rangeStart;
+      }
       const olderTurnsRemain =
         cursor?.rangeStart !== undefined
           ? cursor.olderTurnsRemain === true

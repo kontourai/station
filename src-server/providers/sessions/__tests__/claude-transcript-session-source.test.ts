@@ -1714,7 +1714,8 @@ describe('ClaudeTranscriptSessionSource', () => {
         .map(({ turnId }) => turnId),
     ).toEqual(['notice-1', 'typed']);
     const fresh = new ClaudeTranscriptSessionSource({ configDir: root });
-    expect(events).toEqual((await fresh.read(session)).events);
+    const [freshSession] = (await fresh.discover()).sessions;
+    expect(events).toEqual((await fresh.read(freshSession)).events);
     expect(
       projectRuntimeEventsToMessages(events, { markEndedTurns: true }),
     ).toMatchObject([
