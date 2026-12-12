@@ -1,0 +1,7 @@
+{
+  "revision": "c4e7def91d4ad744bd1fa174e8e6c426b66ee849",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Reviewed the Station switcher after the fleet integration. The label includes the space between Switch to and on this device. Saved Station selection, retry actions, access and device enrollment still use the shared anchored menu.","inputs":["src-ui/src/components/header/StationSwitcherMenu.tsx"]}
+  ]
+}
