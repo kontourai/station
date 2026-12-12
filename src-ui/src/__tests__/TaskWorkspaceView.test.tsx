@@ -286,7 +286,7 @@ vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
   // #5869: what the Task chat's Station says about its mark.
   readSessionAutomationHold: async (_apiBase: string, sessionId: string) => {
     chatHold.reads.push(sessionId);
-    return { ruleStarted: chatHold.held, held: chatHold.held };
+    return { held: chatHold.held };
   },
 }));
 vi.mock('@kontourai/station-sdk/task-outputs', () => ({
@@ -1431,7 +1431,9 @@ describe('TaskWorkspaceView', () => {
     ).toBeNull();
     const marker = await within(block).findByTestId('automation-chat-marker');
     expect(within(marker).getByText('Automation chat')).toBeTruthy();
-    expect(marker.textContent).toContain('Keep working in this chat.');
+    expect(marker.textContent).toContain(
+      'An automation rule started this chat, so its work stays here.',
+    );
     expect(marker.textContent).not.toContain('approve');
     // A rule that states no approval mode asks, as the runtime reads it.
     expect(detail(block, 'Approval')).toBe('Asks before acting');

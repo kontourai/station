@@ -400,7 +400,7 @@ describe('an approval answered away from a chat an automation rule started (#586
         const path = String(url);
         if (path.endsWith('/automation-hold')) {
           holdReads.push(path);
-          return ok({ ruleStarted: held, held });
+          return ok({ held });
         }
         return ok({ ...open, reference: answered });
       }),
@@ -454,12 +454,14 @@ describe('an approval answered away from a chat an automation rule started (#586
     expect(screen.queryByTestId('automation-chat-marker')).toBeNull();
   });
 
-  test('a chat with no Task is never asked about a hold', async () => {
+  // A continuation or a delegate of a rule's chat has an ordinary Session
+  // id, so every chat is asked; Station's answer decides.
+  test('a chat with an ordinary Session id is asked, and shows the mark Station gives', async () => {
     const holdReads = stubStation(true, reference);
     wrap(<ExactRequestInline reference={reference} conversationRow />);
-    await screen.findByRole('button', { name: 'Approve once' });
-    await act(async () => {});
-    expect(holdReads).toEqual([]);
-    expect(screen.queryByTestId('automation-chat-marker')).toBeNull();
+    expect(await screen.findByTestId('automation-chat-marker')).toBeTruthy();
+    expect(holdReads).toEqual([
+      'https://station.test/api/orchestration/sessions/session-a/automation-hold',
+    ]);
   });
 });

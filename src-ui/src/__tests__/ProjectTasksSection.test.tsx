@@ -1649,7 +1649,7 @@ describe('ProjectTasksSection', () => {
   /** #5869: a Task an automation rule started is not started again here. */
   describe('a Task an automation started, with the new item triggers preview', () => {
     const REASON =
-      'An automation started this Task, so its work stays in this chat.';
+      'An automation rule started this Task, so its work stays in the rule’s chat.';
     beforeEach(() => {
       tasks[0] = { ...tasks[0], createdBy: 'automation-rule' };
     });

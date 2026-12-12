@@ -1,3 +1,4 @@
+import { AUTOMATION_CHAT_HELD_REASON } from '@kontourai/station-contracts/automation';
 import { surfaceDeepLink } from '@kontourai/station-contracts/surface-deep-link';
 import { requestCenterChatPage } from '../../app-shell/chat-placement';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
@@ -253,7 +254,6 @@ import {
 } from '../../workspace-panes/agents/childWorkSelectors';
 import { agentRunnability } from '../agent-runnability';
 import {
-  AUTOMATION_TASK_SUCCESSOR_REASON,
   AutomationChatHeldContext,
   useAutomationChatHold,
 } from '../automationNewItems';
@@ -1609,9 +1609,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const inventoryProjectId = inventoryProjectSlug
     ? projects.find((project) => project.slug === inventoryProjectSlug)?.id
     : undefined;
-  // #5869: a Task an automation rule started keeps its work in this chat
-  // (`ruleStarted`), and nothing copies the chat elsewhere (`held`). Read
-  // from this chat's own Station.
+  // #5869: a chat an automation rule started, or one its Agent delegated
+  // to, keeps its work here: nothing continues it in another conversation
+  // and nothing copies it elsewhere. Read from this chat's own Station for
+  // the Session on screen, whatever its id (a continuation's is not a
+  // Task's).
   const automationHold = useAutomationChatHold(
     hostConversation && activeSession && !activeSession.replay
       ? (activeOrchestrationSession?.threadId ??
@@ -1623,11 +1625,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       ...(requestAuthority ? { requestScope: requestAuthority } : {}),
     },
   );
-  const automationTaskChat = automationHold.ruleStarted;
   const automationChatHeld = automationHold.held;
+  const automationHeldReason = automationChatHeld
+    ? AUTOMATION_CHAT_HELD_REASON
+    : undefined;
   const conversationBoundaryDialogs = useConversationBoundaryDialogs({
-    ...(automationTaskChat
-      ? { successorBlockedReason: AUTOMATION_TASK_SUCCESSOR_REASON }
+    ...(automationHeldReason
+      ? { successorBlockedReason: automationHeldReason }
       : {}),
     apiBase,
     activeSession: hostConversation ? activeSession : null,
@@ -2610,12 +2614,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const taskQuestionsEnabled = previewFlags.has('inbox-task-questions');
   // #5869: a new Task from a held chat would carry its content into another
   // Task; so would saving it to a Project.
-  const turnIntoTask =
+  const turnIntoTaskOffered = Boolean(
     hostConversation &&
-    activeSession &&
-    !activeSession.replay &&
-    !importedSessionId &&
-    !automationChatHeld
+      activeSession &&
+      !activeSession.replay &&
+      !importedSessionId,
+  );
+  const turnIntoTask =
+    turnIntoTaskOffered && activeSession && !automationChatHeld
       ? () =>
           activeSession.taskShaping
             ? updateChat(activeSessionId!, { taskShaping: false })
@@ -2755,7 +2761,18 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             onSelect: turnIntoTask,
           },
         ]
-      : []),
+      : turnIntoTaskOffered && automationHeldReason
+        ? [
+            {
+              key: 'turn-into-task',
+              group: 'chat' as const,
+              label: 'New Task from this',
+              disabled: true,
+              disabledReason: automationHeldReason,
+              onSelect: () => {},
+            },
+          ]
+        : []),
     ...(saveToProject
       ? [
           {
@@ -2765,7 +2782,18 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             onSelect: saveToProject,
           },
         ]
-      : []),
+      : turnIntoTaskOffered && continueInProjectEnabled && automationHeldReason
+        ? [
+            {
+              key: 'continue-in-project',
+              group: 'chat' as const,
+              label: 'Save to Project…',
+              disabled: true,
+              disabledReason: automationHeldReason,
+              onSelect: () => {},
+            },
+          ]
+        : []),
     ...panelActions,
     ...(hostConversation &&
     activeSession?.conversationId &&
@@ -2897,7 +2925,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     : undefined;
   const sideChatMenuOffer = sideChatMenuRow({
     previewOn: sideChatsEnabled,
-    canFork: conversationCanMutate && !automationChatHeld,
+    canFork: conversationCanMutate,
+    ...(automationHeldReason ? { heldReason: automationHeldReason } : {}),
     relation: sideChatRelation.state,
     conversationId: activeSession?.conversationId,
     // What this tab knows now. A reopened chat's rows are read by its
@@ -4711,6 +4740,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               }
             : undefined,
           saveToProject,
+          ...(automationHeldReason && turnIntoTaskOffered
+            ? {
+                withheld: {
+                  reason: automationHeldReason,
+                  turnIntoTask: true,
+                  saveToProject: continueInProjectEnabled,
+                },
+              }
+            : {}),
           stationTools: addStationTools
             ? { pending: stationToolsPending, onSelect: addStationTools }
             : undefined,
@@ -4967,13 +5005,17 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   if (
     latestFork &&
     latestFork.chatId === activeSession?.id &&
-    workspaceConversation &&
-    !automationChatHeld
+    workspaceConversation
   )
     previewActions.unshift({
       key: 'fork',
       label: 'New chat from here',
-      onSelect: () => handleForkFromTurn(latestFork.turn),
+      ...(automationHeldReason
+        ? { disabled: true, disabledReason: automationHeldReason }
+        : {}),
+      onSelect: () => {
+        if (!automationHeldReason) handleForkFromTurn(latestFork.turn);
+      },
     });
   const previewChanges =
     previewChangeCount > 0 &&
@@ -6138,6 +6180,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               : (activeSession?.title ?? 'Chat')
                     }
                     showMeta={activeComparison !== undefined}
+                    automationHeld={
+                      automationChatHeld &&
+                      !showNewChatModal &&
+                      !showOpeningIdentity
+                    }
                     meta={
                       !showNewChatModal && !showOpeningIdentity && activeSession
                         ? [
@@ -6211,6 +6258,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       showNewChatModal || showOpeningIdentity
                         ? undefined
                         : activeSession?.sentFromApp
+                    }
+                    automationHeld={
+                      automationChatHeld &&
+                      !showNewChatModal &&
+                      !showOpeningIdentity
                     }
                     inboxToolsHostRef={setMobileInboxToolsHost}
                     showDrawerToggle={false}
@@ -6492,6 +6544,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                           parentChat={
                             chatWorkspace ? undefined : sideChatParentLink
                           }
+                          automationHeld={automationChatHeld}
                           onClose={removeSession}
                         />
                       ) : null

@@ -11,6 +11,7 @@ import {
   type EngineDescriptor,
 } from '../../utils/engine';
 import { engineChipLabel } from '../badges/EngineChip';
+import { AutomationChatChip } from '../AutomationChatMarker';
 import { FlowGatedChip } from '../flow/FlowGatedChip';
 import { AgentIcon } from '../icons/AgentIcon';
 import { useChildChatTrail } from './ChildChatNavigationContext';
@@ -49,6 +50,8 @@ interface ChatDockActiveIdentityProps {
   originLabel?: string;
   originProvider?: string;
   onDetails?: () => void;
+  /** #5869: an automation chat; shows the "Automation chat" chip. */
+  automationHeld?: boolean;
   agent?: AgentData;
   /**
    * Human label for the model this chat runs, from
@@ -107,6 +110,7 @@ export function ChatDockActiveIdentity({
   parentChat,
   onDetails,
   onClose,
+  automationHeld = false,
 }: ChatDockActiveIdentityProps) {
   const childTrail = useChildChatTrail();
   const closeTabShortcut = useShortcutDisplay('dock.closeTab');
@@ -286,6 +290,7 @@ export function ChatDockActiveIdentity({
         </button>
       )}
       {session.flowRun && <FlowGatedChip binding={session.flowRun} />}
+      {automationHeld && <AutomationChatChip />}
       {/* #1536 F: "Copy ID" was a 44px labelled button inside the identity
           row, competing with the title for the same pixels. It is a row of the
           dock header's More menu now (`useDockCopyActions`), which reports the

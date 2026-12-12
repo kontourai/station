@@ -1,3 +1,4 @@
+import { AUTOMATION_CHAT_HELD_REASON } from '@kontourai/station-contracts/automation';
 import { flowRunDisplayIdentity } from '@kontourai/station-contracts';
 import {
   type OrchestrationSessionSummary,
@@ -321,8 +322,8 @@ export function MutableSessionDetail({
     Number.isFinite(createdAtMs) ? relativeTime(createdAtMs, Date.now()) : null,
   ];
 
-  // #5869: a held chat's content stays in it, so its record offers no new
-  // Task built from it.
+  // #5869: a held chat's content stays in it, so its record lists New Task
+  // disabled, with the reason.
   const automationChatHeld = useAutomationChatHold(
     session.threadId,
     connection,
@@ -331,6 +332,17 @@ export function MutableSessionDetail({
   const delegationProjectSlug =
     session.delegation?.projectSlug ?? session.projectSlug;
   const menuActions = [
+    ...(chatOpenTarget && automationChatHeld
+      ? [
+          {
+            key: 'turn-into-task',
+            label: 'New Task from this',
+            disabled: true,
+            disabledReason: AUTOMATION_CHAT_HELD_REASON,
+            onSelect: () => {},
+          },
+        ]
+      : []),
     ...(chatOpenTarget && !automationChatHeld
       ? [
           {

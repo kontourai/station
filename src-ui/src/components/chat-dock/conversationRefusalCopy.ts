@@ -1,4 +1,8 @@
 import {
+  AUTOMATION_CHAT_HELD_CODE,
+  AUTOMATION_CHAT_HELD_MESSAGE,
+} from '@kontourai/station-contracts/automation';
+import {
   CONVERSATION_FORK_REFUSAL_CODES,
   CONVERSATION_HANDOFF_PREDECESSOR_BUSY_CODE,
   CONVERSATION_HANDOFF_REFUSAL_CODES,
@@ -35,7 +39,10 @@ const REFUSAL_COPY: Readonly<Record<string, string>> = {
   [CONVERSATION_FORK_REFUSAL_CODES.sideChatOtherProject]:
     'A side chat stays in its chat’s Project. Fork the chat to take it elsewhere.',
   [CONVERSATION_FORK_REFUSAL_CODES.automationHeld]:
-    'An automation rule started this chat, and its approval applies only here, so it can’t be copied.',
+    AUTOMATION_CHAT_HELD_MESSAGE,
+  // #5869: the code every other refusal of a held chat carries (handoff,
+  // share, Add to Task), in the same words.
+  [AUTOMATION_CHAT_HELD_CODE]: AUTOMATION_CHAT_HELD_MESSAGE,
   [CONVERSATION_HANDOFF_PREDECESSOR_BUSY_CODE]:
     'The current agent is still working. Wait for it to finish, then try again.',
   [CONVERSATION_HANDOFF_REFUSAL_CODES.idempotencyConflict]:

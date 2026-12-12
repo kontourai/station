@@ -3,6 +3,7 @@ import {
   type Ref,
   type RefObject,
   useContext,
+  useId,
   useImperativeHandle,
   useRef,
   useState,
@@ -27,6 +28,42 @@ const loadConnectedAttachUserInputToTaskButton = () =>
   }));
 const ANSWER_TASK_LABEL = 'Add to Task';
 const ANSWER_TASK_UNAVAILABLE = 'Add to Task is unavailable.';
+
+/**
+ * #5869: rows a held chat's Station refuses for it (an automation chat).
+ * Listed disabled, with the one reason, where the person looks for them.
+ */
+export interface WithheldTurnActions {
+  reason: string;
+  addToTask?: boolean;
+  fork?: boolean;
+  regenerate?: boolean;
+  editAndResend?: boolean;
+}
+
+function withheldRow(
+  key: string,
+  label: string,
+  reason: string,
+  reasonId: string,
+  itemRole: 'menuitem' | undefined,
+) {
+  return (
+    <button
+      key={key}
+      type="button"
+      role={itemRole}
+      aria-disabled="true"
+      aria-describedby={reasonId}
+      className="turn-footer__withheld-item"
+    >
+      <span>{label}</span>
+      <span id={reasonId} className="turn-footer__withheld-reason">
+        {reason}
+      </span>
+    </button>
+  );
+}
 
 const loadConnectedAttachAnswerToTaskButton = () =>
   import('./AttachAnswerToTaskButton').then((module) => ({
@@ -126,6 +163,7 @@ export interface TurnActionsMenuProps {
    * sheet's title.
    */
   inline?: boolean;
+  withheld?: WithheldTurnActions;
 }
 
 /** Lazy per-turn overflow, using the same focus primitive as app header menus. */
@@ -138,7 +176,9 @@ export default function TurnActionsMenu({
   reasoning,
   handleRef,
   inline = false,
+  withheld,
 }: TurnActionsMenuProps) {
+  const withheldId = useId();
   const [view, setView] = useState<
     'closed' | 'menu' | 'picker' | 'provenance' | 'reasoning'
   >('closed');
@@ -157,7 +197,12 @@ export default function TurnActionsMenu({
     (reasoning && reasoningWordCount > 0 ? 1 : 0) +
     (taskTarget ? 1 : 0) +
     (onRegenerate ? 1 : 0) +
-    (forkSource && onForkFromTurn ? 1 : 0);
+    (forkSource && onForkFromTurn ? 1 : 0) +
+    (withheld
+      ? Number(Boolean(withheld.addToTask)) +
+        Number(Boolean(withheld.regenerate)) +
+        Number(Boolean(withheld.fork))
+      : 0);
   const { position, place } = useFixedMenuPlacement(triggerRef, open, {
     ...TURN_MENU_PLACEMENT,
     rowCount,
@@ -227,6 +272,15 @@ export default function TurnActionsMenu({
             () => setView('reasoning'),
           )
         : null,
+      withheld?.addToTask && !taskAction
+        ? withheldRow(
+            'task-withheld',
+            ANSWER_TASK_LABEL,
+            withheld.reason,
+            `${withheldId}-task`,
+            itemRole,
+          )
+        : null,
       inline && taskAction ? (
         <div key="task" className="message-details__task-row">
           <span aria-hidden="true" className="message-details__task-measure">
@@ -247,12 +301,29 @@ export default function TurnActionsMenu({
             onRegenerate();
           })
         : null,
+      withheld?.regenerate && !onRegenerate
+        ? withheldRow(
+            'regenerate-withheld',
+            'Regenerate',
+            withheld.reason,
+            `${withheldId}-regenerate`,
+            itemRole,
+          )
+        : null,
       forkSource && onForkFromTurn
         ? item('fork', 'Fork from here…', () => {
             close();
             onForkFromTurn(forkSource);
           })
-        : null,
+        : withheld?.fork
+          ? withheldRow(
+              'fork-withheld',
+              'Fork from here…',
+              withheld.reason,
+              `${withheldId}-fork`,
+              itemRole,
+            )
+          : null,
     ];
   };
 
@@ -389,6 +460,7 @@ export interface UserMessageActionsMenuProps {
   inline?: boolean;
   /** Opens the menu from the bubble it belongs to (a right-click on it). */
   handleRef?: Ref<OverflowMenuHandle>;
+  withheld?: WithheldTurnActions;
 }
 
 /** Overflow for a user bubble: fork or a new-chat seed (#2216). Copy is the
@@ -403,7 +475,9 @@ export function UserMessageActionsMenu({
   taskTarget,
   inline = false,
   handleRef,
+  withheld,
 }: UserMessageActionsMenuProps) {
+  const withheldId = useId();
   // 'picker': the Task dialog is open and this owner stays mounted (with the
   // menu hidden) until it settles, exactly as the answer menu does.
   const [view, setView] = useState<'closed' | 'menu' | 'picker'>('closed');
@@ -422,7 +496,12 @@ export function UserMessageActionsMenu({
     (canFork ? 1 : 0) +
     (newChatFromMessage ? 1 : 0) +
     (onRewindToHere ? 1 : 0) +
-    (onDiscardUnsent ? 1 : 0);
+    (onDiscardUnsent ? 1 : 0) +
+    (withheld
+      ? Number(Boolean(withheld.addToTask && !inline)) +
+        Number(Boolean(withheld.editAndResend)) +
+        Number(Boolean(withheld.fork))
+      : 0);
   const { position, place } = useFixedMenuPlacement(triggerRef, open, {
     ...TURN_MENU_PLACEMENT,
     rowCount,
@@ -474,6 +553,16 @@ export function UserMessageActionsMenu({
             )}
           />
         )}
+        {!pinsToTask &&
+          !inline &&
+          withheld?.addToTask &&
+          withheldRow(
+            'task-withheld',
+            'Add to Task',
+            withheld.reason,
+            `${withheldId}-task`,
+            itemRole,
+          )}
         {onEditAndResend &&
           item('Edit and resend', () => {
             close();
@@ -481,6 +570,15 @@ export function UserMessageActionsMenu({
             closeSheet();
             onEditAndResend();
           })}
+        {!onEditAndResend &&
+          withheld?.editAndResend &&
+          withheldRow(
+            'edit-withheld',
+            'Edit and resend',
+            withheld.reason,
+            `${withheldId}-edit`,
+            itemRole,
+          )}
         {canFork &&
           forkSource &&
           onForkFromTurn &&
@@ -488,6 +586,15 @@ export function UserMessageActionsMenu({
             close();
             onForkFromTurn(forkSource);
           })}
+        {!canFork &&
+          withheld?.fork &&
+          withheldRow(
+            'fork-withheld',
+            'Fork from here…',
+            withheld.reason,
+            `${withheldId}-fork`,
+            itemRole,
+          )}
         {newChatFromMessage &&
           item('New chat from this message', () => {
             close();

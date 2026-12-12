@@ -14,6 +14,7 @@
  * the view model is fixed to one active conversation.
  */
 
+import { AUTOMATION_CHAT_HELD_REASON } from '@kontourai/station-contracts/automation';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   cleanup,
@@ -46,8 +47,10 @@ const contentArea = vi.hoisted(() => ({
 }));
 const previews = vi.hoisted(() => ({ ids: [] as string[] }));
 const viewSession = vi.hoisted(() => ({ current: null as unknown }));
+/** The Session on screen: a Task's own, or a continuation of it. */
+const sessionId = { current: 'task-auto-1' };
 const hold = vi.hoisted(() => ({
-  current: { ruleStarted: false, held: false },
+  current: { held: false },
   reads: [] as string[],
 }));
 
@@ -269,7 +272,7 @@ function session(): ChatSession {
     agentSlug: 'station',
     agentName: 'Station',
     conversationId: 'conversation-auto',
-    currentSessionId: 'task-auto-1',
+    currentSessionId: sessionId.current,
     status: 'idle',
     messages: [],
     input: '',
@@ -309,8 +312,7 @@ async function renderPane(): Promise<AreaProps> {
   return props;
 }
 
-const REASON =
-  'An automation started this Task, so its work stays in this chat.';
+const REASON = AUTOMATION_CHAT_HELD_REASON;
 
 /** The dock's More menu, opened as a person would, by its labels. */
 async function moreMenuLabels(): Promise<string[]> {
@@ -324,8 +326,9 @@ async function moreMenuLabels(): Promise<string[]> {
 
 beforeEach(() => {
   previews.ids = ['github-automation-new-items', 'continue-in-project'];
-  hold.current = { ruleStarted: false, held: false };
+  hold.current = { held: false };
   hold.reads = [];
+  sessionId.current = 'task-auto-1';
   contentArea.held = undefined;
   window.localStorage.clear();
   window.history.replaceState({}, '', '/?dock=open');
@@ -343,7 +346,7 @@ afterEach(() => {
 /** Renders the pane and waits until the chat's own Session has been read. */
 async function renderAfterHoldRead(): Promise<AreaProps> {
   await renderPane();
-  await waitFor(() => expect(hold.reads).toContain('task-auto-1'));
+  await waitFor(() => expect(hold.reads).toContain(sessionId.current));
   await waitFor(() => expect(contentArea.held).toBe(hold.current.held));
   return contentArea.props!;
 }
@@ -358,7 +361,7 @@ describe('a chat of a Task an automation started', () => {
     'with the preview %s, a held chat offers nothing that continues or copies it, and says why',
     async (_label, ids) => {
       previews.ids = [...ids];
-      hold.current = { ruleStarted: true, held: true };
+      hold.current = { held: true };
       await renderAfterHoldRead();
       await waitFor(() =>
         expect(contentArea.props?.onForkFromTurn).toBeUndefined(),
@@ -371,35 +374,16 @@ describe('a chat of a Task an automation started', () => {
       // The message actions (Add to Task, Share, New chat from this message)
       // read the held flag the pane hands down.
       expect(contentArea.held).toBe(true);
+      // The refused rows stay in the menu, disabled, with the one reason.
       const labels = await moreMenuLabels();
-      expect(labels.some((label) => label.includes('New Task from this'))).toBe(
-        false,
-      );
-      expect(labels.some((label) => label.includes('Save to Project'))).toBe(
-        false,
-      );
+      expect(labels).toContain(`New Task from this${REASON}`);
+      expect(labels).toContain(`Save to Project…${REASON}`);
+      // The chip beside the title says why.
+      expect(
+        screen.getByTestId('automation-chat-chip').getAttribute('title'),
+      ).toBe(REASON);
     },
   );
-
-  test('a rule-started chat with no mark keeps its own work but may still be copied', async () => {
-    hold.current = { ruleStarted: true, held: false };
-    await renderAfterHoldRead();
-    await waitFor(() =>
-      expect(contentArea.props?.secondaryActions?.handoffDisabledReason).toBe(
-        REASON,
-      ),
-    );
-    const props = contentArea.props!;
-    expect(props.onOpenAgentHandoff).toBeUndefined();
-    expect(typeof props.onForkFromTurn).toBe('function');
-    expect(typeof props.onResendFromMessage).toBe('function');
-    expect(contentArea.held).toBe(false);
-    expect(
-      (await moreMenuLabels()).some((label) =>
-        label.includes('New Task from this'),
-      ),
-    ).toBe(true);
-  });
 
   test.each(PREVIEW_STATES)(
     'with the preview %s, any other chat keeps every action',
@@ -418,6 +402,26 @@ describe('a chat of a Task an automation started', () => {
       expect(labels.some((label) => label.includes('Save to Project'))).toBe(
         true,
       );
+      expect(screen.queryByTestId('automation-chat-chip')).toBeNull();
     },
   );
+
+  // A continuation's Session id is not a Task's; the dock still asks
+  // Station about it and keeps the held chat's gates.
+  test('a continuation Session of a held chat keeps its gates', async () => {
+    sessionId.current =
+      'task-auto-1:session:0b8f2a7e-5c1d-4e7a-9f3b-2d6c8e1a4b5f';
+    hold.current = { held: true };
+    await renderAfterHoldRead();
+    await waitFor(() =>
+      expect(contentArea.props?.onForkFromTurn).toBeUndefined(),
+    );
+    expect(hold.reads).toEqual([sessionId.current]);
+    expect(contentArea.held).toBe(true);
+    expect(contentArea.props?.secondaryActions?.handoffDisabledReason).toBe(
+      REASON,
+    );
+    expect(screen.getByTestId('automation-chat-chip')).toBeTruthy();
+    expect(await moreMenuLabels()).toContain(`New Task from this${REASON}`);
+  });
 });

@@ -35,6 +35,15 @@ export interface ChatActionsInput {
   coordinator?: readonly DockMoreAction[];
   turnIntoTask?: { shaping: boolean; onSelect: () => void };
   saveToProject?: () => void;
+  /**
+   * #5869: rows this chat would offer but its Station refuses for it (an
+   * automation chat), listed disabled with the one reason.
+   */
+  withheld?: {
+    reason: string;
+    turnIntoTask: boolean;
+    saveToProject: boolean;
+  };
   /** Station tools from chat: attach Station tools to this chat's Agent. */
   stationTools?: { pending: boolean; onSelect: () => void };
   inventory?: {
@@ -200,6 +209,18 @@ export function buildChatActions(
           : 'New task from this',
       onSelect: turnIntoTask.onSelect,
     });
+  } else if (
+    input.withheld?.turnIntoTask &&
+    (!workspacePreview || input.projectSlug)
+  ) {
+    rows.push({
+      key: 'turn-into-task',
+      group: 'chat',
+      label: workspacePreview ? 'Turn into Task' : 'New task from this',
+      disabled: true,
+      disabledReason: input.withheld.reason,
+      onSelect: () => {},
+    });
   }
   if (input.saveToProject && (!workspacePreview || !input.projectSlug)) {
     rows.push({
@@ -207,6 +228,18 @@ export function buildChatActions(
       group: 'chat',
       label: workspacePreview ? 'Move to a project…' : 'Save to Project…',
       onSelect: input.saveToProject,
+    });
+  } else if (
+    input.withheld?.saveToProject &&
+    (!workspacePreview || !input.projectSlug)
+  ) {
+    rows.push({
+      key: 'continue-in-project',
+      group: 'chat',
+      label: workspacePreview ? 'Move to a project…' : 'Save to Project…',
+      disabled: true,
+      disabledReason: input.withheld.reason,
+      onSelect: () => {},
     });
   }
   if (input.stationTools) {

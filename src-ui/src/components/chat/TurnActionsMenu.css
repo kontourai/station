@@ -58,3 +58,19 @@
   color: inherit;
   font: inherit;
 }
+
+/* #5869: a row the chat's Station refuses for an automation chat. It stays
+   in the menu, disabled, with its reason under the label. */
+.turn-footer__withheld-item {
+  display: block;
+  width: 100%;
+  padding: var(--k-space-2) var(--k-space-3);
+  text-align: left;
+  color: var(--text-tertiary);
+  cursor: default;
+}
+
+.turn-footer__withheld-reason {
+  display: block;
+  font-size: var(--k-text-sm);
+}

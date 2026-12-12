@@ -1483,7 +1483,6 @@ function AutomationMandateSection({
   const requestScope = useHostRequestAuthorityScope();
   const { held } = useAutomationChatHold(sessionId, {
     apiBase,
-    taskBound: true,
     ...(requestScope ? { requestScope } : {}),
   });
   const fields = mandate.event.fields;

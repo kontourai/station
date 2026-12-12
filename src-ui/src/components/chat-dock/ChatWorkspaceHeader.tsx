@@ -12,6 +12,7 @@ import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
 import { regionLabel } from '../../regions/region-model';
 import { useRegionChromeSlots } from '../../workspace-panes/RegionChromeSlots';
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
+import { AutomationChatChip } from '../AutomationChatMarker';
 import {
   AgentGlyph,
   ArrowDownGlyph,
@@ -47,6 +48,8 @@ interface ChatWorkspaceHeaderProps {
   meta?: string;
   showMeta?: boolean;
   parentChat?: SideChatParentLink;
+  /** #5869: an automation chat; shows the "Automation chat" chip. */
+  automationHeld?: boolean;
   isMobile: boolean;
   fullscreen: boolean;
   paletteOpen: boolean;
@@ -325,6 +328,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
             {!isMobile && <ArrowDownGlyph />}
           </button>
         )}
+        {props.automationHeld && <AutomationChatChip />}
         {details && (
           <button
             ref={details.trigger}

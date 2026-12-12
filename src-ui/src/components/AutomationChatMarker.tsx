@@ -1,3 +1,4 @@
+import { AUTOMATION_CHAT_HELD_REASON } from '@kontourai/station-contracts/automation';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { useAutomationChatHold } from './automationNewItems';
 import { StatusChip } from './StatusChip';
@@ -9,18 +10,33 @@ import './AutomationChatMarker.css';
  * sheets, and wherever an approval is answered away from its chat (its inbox
  * row, the attention card, the notification list, the request inspection).
  * Driven by the server's hold read (`AutomationChatHold.held`). It is an
- * ordinary state, not a warning, and says what the person can still do.
+ * ordinary state, not a warning.
  */
 export function AutomationChatMarker({ held }: { held: boolean }) {
   if (!held) return null;
   return (
     <p className="automation-chat-marker" data-testid="automation-chat-marker">
       <StatusChip tone="neutral">Automation chat</StatusChip>
-      <span>
-        An automation rule started this chat, so its work stays here. Keep
-        working in this chat.
-      </span>
+      <span>{AUTOMATION_CHAT_HELD_REASON}</span>
     </p>
+  );
+}
+
+/**
+ * #5869: the same state in a chat's own header, beside its other state,
+ * where the actions it withholds are listed. The reason is its hover text
+ * and is read out with the chip.
+ */
+export function AutomationChatChip() {
+  return (
+    <span
+      className="automation-chat-chip"
+      data-testid="automation-chat-chip"
+      title={AUTOMATION_CHAT_HELD_REASON}
+    >
+      <StatusChip tone="neutral">Automation chat</StatusChip>
+      <span className="sr-only">{AUTOMATION_CHAT_HELD_REASON}</span>
+    </span>
   );
 }
 

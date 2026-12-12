@@ -8,7 +8,6 @@ import type {
 } from '@kontourai/station-sdk';
 import { type ReactNode, useId, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
-import { AUTOMATION_TASK_SUCCESSOR_REASON } from '../../components/automationNewItems';
 import { Button } from '../../components/Button';
 import { DetailHeader } from '../../components/DetailHeader';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
@@ -78,10 +77,15 @@ const KEPT_REASON_TEXT: Record<
   failed: 'cleaning it up failed',
 };
 
+/** #5869: why a Task an automation rule started is not dispatched again here. */
+const AUTOMATION_TASK_DISPATCH_REASON =
+  'An automation rule started this Task, so its work stays in the rule’s chat.';
+
 /**
  * The detail pane of the Tasks section. The section's own heading is the
  * page's, so the record titles inside it are one level down.
  */
+
 export function TaskDetailPane({ children }: { children: ReactNode }) {
   return (
     <DetailPaneContext.Provider value={{ inDetailPane: true }}>
@@ -281,7 +285,7 @@ export function LocalTaskDetail({
           role="status"
           id={dispatchReasonId}
         >
-          {AUTOMATION_TASK_SUCCESSOR_REASON}
+          {AUTOMATION_TASK_DISPATCH_REASON}
         </div>
       ) : null}
       {!automationStarted && block === 'no-agent' && (

@@ -1,3 +1,4 @@
+import { AUTOMATION_CHAT_HELD_REASON } from '@kontourai/station-contracts/automation';
 import { ChatHttpError } from '@kontourai/station-sdk/client';
 import { PreviewProvider } from '../contexts/PreviewContext';
 // @vitest-environment jsdom
@@ -39,7 +40,7 @@ const agents = vi.hoisted(() => ({
 // #5869: what the chat's Station says about its Session, read to withhold a
 // new Task built from a held chat.
 const station = vi.hoisted(() => ({
-  hold: { ruleStarted: false, held: false },
+  hold: { held: false },
   reads: [] as string[],
 }));
 
@@ -227,7 +228,7 @@ beforeEach(() => {
   resetSequencedLiveEventsForTests();
   attention.items = [];
   receipts.data = [];
-  station.hold = { ruleStarted: false, held: false };
+  station.hold = { held: false };
   station.reads = [];
   interruptOrchestrationTurn.mockClear();
   acknowledge.mockClear();
@@ -258,16 +259,13 @@ describe('a Task an automation rule started (#5869)', () => {
     await act(async () => {});
   };
 
-  test('a held chat offers no new Task built from it', async () => {
-    station.hold = { ruleStarted: true, held: true };
+  test('a held chat lists New Task disabled, with the reason', async () => {
+    station.hold = { held: true };
     await openRecord();
-    expect(moreMenuLabels()).toEqual(['Copy session ID']);
-  });
-
-  test('a rule-started chat with no mark still offers it', async () => {
-    station.hold = { ruleStarted: true, held: false };
-    await openRecord();
-    expect(moreMenuLabels()).toEqual(['New Task from this', 'Copy session ID']);
+    expect(moreMenuLabels()).toEqual([
+      `New Task from this${AUTOMATION_CHAT_HELD_REASON}`,
+      'Copy session ID',
+    ]);
   });
 
   test('any other chat still offers it', async () => {
