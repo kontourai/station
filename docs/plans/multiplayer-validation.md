@@ -55,7 +55,8 @@ first-time user evidence.**
 | Withdraw access | Open Chat and Brief cleared on two computers. Saved links and history were refused. Membership was removed separately. [Account lab](../guides/local-collaboration-lab.md) covers session changes. | Repeat on a suspended phone and while typing, queued and running. Check the affected stream, delayed result and reopened link. Another authorized person's work continues. |
 | Resume after interruption | Personal room persistence and local account restart checks | Interrupt a real request before and after acknowledgement. Reconnect, restart and upgrade. Verify one effect, the original author and result, or an explicit unknown outcome. |
 | Hand off to an agent | [Shared request negotiation](../design/task-room-agent-requests.md#shared-work-negotiation) and [SDK](../../packages/sdk/src/client/task-room-work.ts). The opt-in [two-account journey](../reference/project-task-room-collaboration-acceptance.md#shared-agent-extension) requires local Ollama. | Two independent people refine the same published answer through a real model. A Project Room request or personal turn cannot substitute. |
-| Review and approve | [Review and comment work](https://github.com/kontourai/station/issues/4137) and [shared approval plan](https://github.com/kontourai/station/issues/4139) | Bind a review to one version. Two eligible people answer a pending decision. Observe one effect and the same actor and outcome for both. |
+| Comment on a published answer | [Two accounts reviewed the same version](#answer-comments-on-december-12-2026) with a real model, keyboard and touch emulation. | Check whether people can find the earlier discussion and choose exactly which feedback an Agent should receive. |
+| Approve a shared decision | [Shared approval plan](https://github.com/kontourai/station/issues/4139) | Two eligible people answer one pending decision. Observe one effect and the same actor and outcome for both. |
 | Reuse a lesson | [Project memory](../../src-server/services/projects/project-memory-store.ts) is owner-only | Deliberately publish a correction. Show its source in a second person's fresh Task, then remove it. Private notes and another Project stay separate. |
 | Run ongoing work | [Project schedules](../user/automations.md#project-schedules) act for their creator | Show requester, runner, funding and tool account. Exhaust the budget and remove the creator. Work must pause or use an explicitly accepted transfer. |
 | Join remotely | Separate [transport and enrollment profiles](../guides/local-collaboration-lab.md) | Join on a different network from a clean browser, then a physical phone. Test an unreachable address, a sleeping host and a resumed connection. Record each transport separately. |
@@ -241,6 +242,28 @@ the Viewer receives a participating browser grant. The rest of the journey
 checked discussion, Brief updates and withdrawal. The preview was off during
 withdrawal. The run does not demonstrate an interrupted lease expiring across
 machines, a suspended phone, or two people completing onboarding without help.
+
+## Answer comments on December 12, 2026
+
+At `b6af8bd331`, the [automated guest journey](../reference/project-task-room-collaboration-acceptance.md#shared-agent-extension)
+passed in eight minutes with zero retries. An isolated macOS Station served
+separate accounts in Chromium on Linux and Windows. Both read the same
+Friday 11 am answer from `qwen3.6:27b` on Windows through a private tunnel.
+
+| Action | What the other account saw |
+| --- | --- |
+| The writer selected the plain text and posted “Please credit Support.” using Enter. | The reviewer saw the quote and comment on Answer 1. |
+| The reviewer tapped **Reply**. The writer resolved the thread and the reviewer reopened it. | The other browser showed each change. The open discussion fit at 390 and 1440 pixels in both themes. |
+| The reviewer chose **Refine this answer** and supplied new instructions. | Answer 2 began with “Support confirmed” in the same Agent thread. The new version had no comments. Returning to Answer 1 restored the discussion. |
+| The operator changed the reviewer's role to Viewer. | The affected browser lost answer and review access. The writer could still ask the Agent. |
+
+The operator set up the Agent through Project settings. Browser approval used
+the host CLI. The API configured the provider, roles and previews. Touch was
+emulated. This run covers member comments and a separate refinement. It does
+not establish selected feedback delivery, physical phone use or unassisted
+onboarding. [Mounted requests](../../src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts)
+also checked that a held response could not release comments after a preview
+cycle or a downgrade.
 
 ## Run the local checks
 

@@ -185,7 +185,7 @@ in Project settings and checks the saved audience, connection and model.
 | Both promoted to Contributor | Each account can open **Ask agent**. One asks about the edited Brief. Both read the same published answer naming Friday at 11. |
 | [Quote and reply](../../tests/helpers/guest-answer-review.ts) | The writer selects the answer in **Plain text** and uses Enter on **Quote selection** and **Post comment**. The reviewer taps **Comments**, sees the same quote and note, then taps **Reply** and **Post reply**. The writer sees the reply. |
 | Resolve and reopen | The writer resolves with a reason. The reviewer sees the reason and reopens by touch. Both see the reopened thread. Capture both browsers at 390 and 1440 pixels without horizontal overflow. Use light mode for the writer and dark mode for the reviewer. |
-| Second person refines | The reviewer chooses **Refine this answer** and writes a new request. Both see the same revision with a new turn and requester in the original Agent thread. Its comments are empty. Selecting **Original** restores the note and reply. |
+| Second person refines | The reviewer chooses **Refine this answer** and writes a new request. Both see the same revision with a new turn and requester in the original Agent thread. Its comments are empty. Selecting **Answer 1** restores the original note and reply. |
 | Roles restored | The demoted Viewer loses the answer and comments. The remaining Contributor retains answer access. Both can still read the Brief after both previews are disabled. |
 
 Separately, the [member route suite](../../src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts)
