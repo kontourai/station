@@ -402,7 +402,15 @@
 
     "src-ui/src/components/chat-dock/useFleetPlacement.ts",
 
-    "src-ui/src/__tests__/FleetPlacement.browser.test.tsx"
+    "src-ui/src/__tests__/FleetPlacement.browser.test.tsx",
+
+    "src-ui/src/components/chat/ConversationHistory.tsx",
+
+    "src-ui/src/components/chat/StationHistoryChooser.tsx",
+
+    "src-ui/src/connections/history-profile.ts",
+
+    "src-ui/src/__tests__/station-history-chooser.browser.test.tsx"
   ],
 
   "checks": [
