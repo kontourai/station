@@ -159,6 +159,7 @@ export interface ToolCallGroup<P extends ToolCallLike = ToolCallLike> {
    * these calls may never have run, and a reader who does not open the batch
    * would otherwise be told nothing (station#1569 item 3). */
   unresolvedCount: number;
+  unknownOutcomeCount: number;
   /** How many of this run's calls are waiting on an explicit grant. Same
    * collapsed-visible duty as `failedCount`: collapsing 2+ calls would
    * otherwise hide Allow once / Deny behind the sheet. */
@@ -272,7 +273,8 @@ type CallBucket =
   | 'retried'
   | 'failed'
   | 'done'
-  | 'no-result';
+  | 'no-result'
+  | 'outcome-unknown';
 
 /** The one count a call adds to its batch header, by precedence. */
 function callBucket(call: ClassifiedToolCall): CallBucket {
@@ -285,7 +287,9 @@ function callBucket(call: ClassifiedToolCall): CallBucket {
   if (call.phase === 'done') return 'done';
   // Ended unresolved, or started with no outcome in a turn that is over:
   // its row reads "No result recorded".
-  return 'no-result';
+  return call.part.state === 'outcome-unknown'
+    ? 'outcome-unknown'
+    : 'no-result';
 }
 
 /** Joins per-kind segments the way the owner-supplied examples read: plain
@@ -379,6 +383,7 @@ export function classifyToolCallRun<P extends ToolCallLike>(
   }
   const count = (bucket: CallBucket) => buckets.get(bucket) ?? 0;
   const unresolvedCount = count('no-result');
+  const unknownOutcomeCount = count('outcome-unknown');
   const awaitingApprovalCount = count('awaiting');
   // A call with no observed outcome at all (started, no terminal — the
   // durable projection's `state: 'call'`, e.g. the open turn's running call
@@ -436,6 +441,7 @@ export function classifyToolCallRun<P extends ToolCallLike>(
     failedCount,
     recoveredCount,
     unresolvedCount,
+    unknownOutcomeCount,
     awaitingApprovalCount,
     deniedCount,
     cancelledCount,

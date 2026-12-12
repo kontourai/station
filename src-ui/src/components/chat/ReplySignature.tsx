@@ -76,7 +76,7 @@ export function ReplySignature({
         <span
           title={
             cost.includes(' est.')
-              ? 'Estimated at API prices. Subscription billing may differ.'
+              ? 'Estimated at API prices. Flat-rate subscriptions bill separately.'
               : undefined
           }
         >

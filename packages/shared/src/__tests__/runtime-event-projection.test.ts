@@ -3483,7 +3483,11 @@ describe('projectRuntimeEventsToMessages — calls in a live open turn', () => {
 
   it('projects an outcome-less call in the live open turn as running, with its start', () => {
     const messages = projectRuntimeEventsToMessages(openTurn(), {
-      liveOpenTurn: { threadId: 't1', turnId: 'live' },
+      liveOpenTurn: {
+        threadId: 't1',
+        turnId: 'live',
+        runningCallIds: new Set(['busy', 'done']),
+      },
     });
     expect(callState(messages, 'busy')).toMatchObject({
       state: 'running',
@@ -3500,14 +3504,22 @@ describe('projectRuntimeEventsToMessages — calls in a live open turn', () => {
 
   it('keeps the call unproven when the live turn is a different one', () => {
     const messages = projectRuntimeEventsToMessages(openTurn(), {
-      liveOpenTurn: { threadId: 't1', turnId: 'other' },
+      liveOpenTurn: {
+        threadId: 't1',
+        turnId: 'other',
+        runningCallIds: new Set(['busy']),
+      },
     });
     expect(callState(messages, 'busy')?.state).toBe('call');
   });
 
   it('keeps the call unproven when the live turn belongs to another session', () => {
     const messages = projectRuntimeEventsToMessages(openTurn(), {
-      liveOpenTurn: { threadId: 't2', turnId: 'live' },
+      liveOpenTurn: {
+        threadId: 't2',
+        turnId: 'live',
+        runningCallIds: new Set(['busy', 'done']),
+      },
     });
     expect(callState(messages, 'busy')?.state).toBe('call');
   });
@@ -3517,7 +3529,13 @@ describe('projectRuntimeEventsToMessages — calls in a live open turn', () => {
       openTurn([
         ev({ method: 'turn.completed', turnId: 'live', finishReason: 'stop' }),
       ]),
-      { liveOpenTurn: { threadId: 't1', turnId: 'live' } },
+      {
+        liveOpenTurn: {
+          threadId: 't1',
+          turnId: 'live',
+          runningCallIds: new Set(['busy', 'done']),
+        },
+      },
     );
     expect(callState(messages, 'busy')?.state).toBe('call');
   });
@@ -3525,7 +3543,13 @@ describe('projectRuntimeEventsToMessages — calls in a live open turn', () => {
   it("keeps the call unproven when the open turn's session already exited", () => {
     const messages = projectRuntimeEventsToMessages(
       openTurn([ev({ method: 'session.exited' })]),
-      { liveOpenTurn: { threadId: 't1', turnId: 'live' } },
+      {
+        liveOpenTurn: {
+          threadId: 't1',
+          turnId: 'live',
+          runningCallIds: new Set(['busy', 'done']),
+        },
+      },
     );
     expect(callState(messages, 'busy')?.state).toBe('call');
   });
