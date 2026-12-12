@@ -4348,11 +4348,17 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // registered by `chrome` (`useDockShellChrome`), not here.
   useChatDockKeyboardShortcuts({
     sessions,
-    activeSessionId:
-      importedSessionId || isChildReaderOpen ? null : activeSessionId,
+    closeTabVisible:
+      isPaneOpen &&
+      !readerCovered &&
+      (!isFullscreenPlacement || fullscreenOnScreen),
     activeSession:
       importedSessionId || isChildReaderOpen ? null : activeSession,
-    onCloseCurrent: importedSessionId ? closeImportedSession : undefined,
+    onCloseCurrent: importedSessionId
+      ? closeImportedSession
+      : activeSession && !showOpeningIdentity
+        ? () => removeSession(activeSession.id)
+        : undefined,
     onNewChat: openNewChatDirect,
     setShowSessionPicker,
     onOpenChatPalette: chatWorkspace ? openChatPalette : undefined,

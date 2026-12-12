@@ -357,8 +357,8 @@ const EDITING_CHORD_SIGNATURES = new Map(
 );
 
 /**
- * #4383: a Station command bound to a text-editing chord (Ctrl+X close,
- * Ctrl+C cancel, a configured Ctrl+Z undo) must not take the chord from the
+ * #4383: a Station command bound to a text-editing chord (Ctrl+C cancel,
+ * a configured Ctrl+Z undo) must not take the chord from the
  * place the user is editing. Inside a text field every editing chord belongs
  * to the field; and Copy/Cut belong to any live text selection, so copying
  * transcript text never cancels a running turn.
@@ -380,6 +380,8 @@ function editingChordOwnsKey(
     effectiveChordSignature(shortcut),
   );
   if (!editingId) return false;
+  if (shortcut.id === 'dock.closeTab' && editingId === 'editing.cut')
+    return true;
   if (isTextEntryTarget(targetElement)) return true;
   if (editingId !== 'editing.copy' && editingId !== 'editing.cut') return false;
   const selection = ownerDocument.getSelection?.();
@@ -446,6 +448,7 @@ export function shouldIgnoreShortcut(
   }
   return Boolean(
     shortcut.id.startsWith('dock.') &&
+      shortcut.id !== 'dock.closeTab' &&
       targetElement?.matches(DOCK_TEXT_ENTRY_SELECTOR) &&
       (shortcut.id !== 'dock.openConversation' ||
         !targetElement.closest(
@@ -621,11 +624,12 @@ export function KeyboardShortcutsProvider({
   }, []);
 
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
+    const dispatchKey = (e: KeyboardEvent, onlyId?: string) => {
       const shortcuts = orderShortcuts(shortcutsRef.current.values());
       let reserved: Map<string, string> | null = null;
       const eventKey = normalizeShortcutKey(e.key);
       for (const registered of shortcuts) {
+        if (onlyId && registered.id !== onlyId) continue;
         const shortcut = resolveShortcut(registered);
         if (
           shortcut.disabled ||
@@ -664,6 +668,11 @@ export function KeyboardShortcutsProvider({
       }
     };
 
+    const handleKeyDown = (event: KeyboardEvent) => dispatchKey(event);
+    const handleNativeClose = (event: Event) => {
+      if (event instanceof KeyboardEvent) dispatchKey(event, 'dock.closeTab');
+    };
+
     const handlePageScreenshot = (event: KeyboardEvent) => {
       if (
         !(event.target instanceof Element) ||
@@ -683,9 +692,14 @@ export function KeyboardShortcutsProvider({
     };
     window.addEventListener('keydown', handlePageScreenshot, true);
     window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('station:desktop-close-tab', handleNativeClose);
     return () => {
       window.removeEventListener('keydown', handlePageScreenshot, true);
       window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener(
+        'station:desktop-close-tab',
+        handleNativeClose,
+      );
     };
   }, [resolveShortcut, reservedChords]);
 

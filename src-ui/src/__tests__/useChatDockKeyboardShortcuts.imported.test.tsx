@@ -1,33 +1,13 @@
 /** @vitest-environment jsdom */
-import { renderHook } from '@testing-library/react';
-import { expect, test, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, expect, test, vi } from 'vitest';
+import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
+import { useChatDockKeyboardShortcuts } from '../hooks/useChatDockKeyboardShortcuts';
 
-const state = vi.hoisted(() => ({
-  handlers: new Map<string, () => void>(),
-  remove: vi.fn(),
-  cancel: vi.fn(),
-  create: vi.fn(),
-}));
-vi.mock('../hooks/useKeyboardShortcut', () => ({
-  useKeyboardShortcut: (
-    id: string,
-    _key: string,
-    _mods: unknown,
-    _description: string,
-    handler: () => void,
-  ) => {
-    state.handlers.set(id, handler);
-  },
-}));
+const state = vi.hoisted(() => ({ cancel: vi.fn() }));
+
 vi.mock('../contexts/ActiveChatsContext', () => ({
-  useActiveChatActions: () => ({
-    initChat: state.create,
-    removeChat: state.remove,
-    addEphemeralMessage: vi.fn(),
-  }),
-}));
-vi.mock('../contexts/NavigationContext', () => ({
-  useNavigation: () => ({ selectedAgent: null, setActiveChat: vi.fn() }),
+  useActiveChatActions: () => ({ addEphemeralMessage: vi.fn() }),
 }));
 vi.mock('../hooks/useActiveChatSessions', () => ({
   useCancelMessage: () => state.cancel,
@@ -36,32 +16,106 @@ vi.mock('../hooks/useActiveChatSessionMessaging', () => ({
   describeStopTurnOutcome: () => '',
 }));
 
-import { useChatDockKeyboardShortcuts } from '../hooks/useChatDockKeyboardShortcuts';
+beforeEach(() => state.cancel.mockClear());
 
-test('reader shortcuts close or replace the visible conversation without stopping a hidden chat', () => {
-  state.handlers.clear();
-  state.remove.mockClear();
-  state.cancel.mockClear();
-  state.create.mockClear();
-  const close = vi.fn();
-  const newChat = vi.fn();
-  renderHook(() =>
-    useChatDockKeyboardShortcuts({
-      sessions: [{ id: 'background-chat' }],
-      activeSessionId: null,
-      activeSession: null,
-      setShowSessionPicker: vi.fn(),
-      focusSession: vi.fn(),
-      onCloseCurrent: close,
-      onNewChat: newChat,
-    }),
+function Dock({
+  onCloseCurrent,
+  closeTabVisible,
+  onNewChat,
+}: {
+  onCloseCurrent?: () => void;
+  closeTabVisible: boolean;
+  onNewChat: () => void;
+}) {
+  useChatDockKeyboardShortcuts({
+    sessions: [{ id: 'background-chat' }, { id: 'other-chat' }],
+    activeSession: null,
+    closeTabVisible,
+    onCloseCurrent,
+    onNewChat,
+    setShowSessionPicker: vi.fn(),
+    focusSession: vi.fn(),
+  });
+  return (
+    <>
+      <button type="button">Transcript</button>
+      <textarea aria-label="Composer" defaultValue="Draft text" />
+    </>
   );
-  state.handlers.get('dock.closeTab')!();
+}
+
+function mountShortcuts(onCloseCurrent?: () => void, closeTabVisible = true) {
+  const onNewChat = vi.fn();
+  const isMac = navigator.platform.toUpperCase().includes('MAC');
+
+  render(
+    <KeyboardShortcutsProvider>
+      <Dock
+        onCloseCurrent={onCloseCurrent}
+        closeTabVisible={closeTabVisible}
+        onNewChat={onNewChat}
+      />
+    </KeyboardShortcutsProvider>,
+  );
+  return {
+    onNewChat,
+    press: (target: HTMLElement, key: string, type = 'keydown') =>
+      fireEvent(
+        target,
+        new KeyboardEvent(type, {
+          key,
+          metaKey: isMac,
+          ctrlKey: !isMac,
+          bubbles: true,
+          cancelable: true,
+        }),
+      ),
+  };
+}
+
+test('Cut yields in the composer and transcript while Close tab uses the primary W chord', () => {
+  const close = vi.fn();
+  const { press } = mountShortcuts(close);
+  const composer = screen.getByRole<HTMLTextAreaElement>('textbox');
+  const transcript = screen.getByRole('button', { name: 'Transcript' });
+
+  composer.focus();
+  composer.select();
+  expect(press(composer, 'x')).toBe(true);
+  expect(close).not.toHaveBeenCalled();
+
+  transcript.focus();
+  expect(press(transcript, 'x')).toBe(true);
+  expect(close).not.toHaveBeenCalled();
+
+  composer.focus();
+  expect(press(composer, 'w')).toBe(false);
   expect(close).toHaveBeenCalledOnce();
-  expect(state.remove).not.toHaveBeenCalled();
-  state.handlers.get('dock.cancel')!();
-  expect(state.cancel).not.toHaveBeenCalled();
-  state.handlers.get('dock.newChat')!();
-  expect(newChat).toHaveBeenCalledOnce();
-  expect(state.create).not.toHaveBeenCalled();
 });
+
+test('the native close request is consumed by the visible reader and leaves background work running', () => {
+  const close = vi.fn();
+  const { onNewChat, press } = mountShortcuts(close);
+  const transcript = screen.getByRole('button', { name: 'Transcript' });
+
+  expect(press(transcript, 'w', 'station:desktop-close-tab')).toBe(false);
+  expect(close).toHaveBeenCalledOnce();
+  press(transcript, 'c');
+  expect(state.cancel).not.toHaveBeenCalled();
+  press(transcript, 't');
+  expect(onNewChat).toHaveBeenCalledOnce();
+});
+
+test.each([
+  { case: 'no open chat', visible: true, close: undefined },
+  { case: 'a hidden chat', visible: false, close: vi.fn() },
+])(
+  'the native close request falls through with $case',
+  ({ visible, close }) => {
+    const { press } = mountShortcuts(close, visible);
+    const transcript = screen.getByRole('button', { name: 'Transcript' });
+
+    expect(press(transcript, 'w', 'station:desktop-close-tab')).toBe(true);
+    if (close) expect(close).not.toHaveBeenCalled();
+  },
+);

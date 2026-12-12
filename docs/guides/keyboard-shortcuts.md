@@ -95,6 +95,14 @@ field: a Station command bound to the same chord does not run. Copy and cut
 also stay with any selected text elsewhere on the page, so copying part of a
 transcript does not cancel a running turn.
 
+## Close a chat tab
+
+In the Station desktop app, press **⌘W** on macOS or **Ctrl+W** on Windows
+and Linux to close the visible chat tab. On macOS, **⌘W** falls back to the
+normal window-close behavior when Chat has no tab to close or the shortcut
+is unavailable. In a browser, use the chat’s **Close** button if the browser
+captures the shortcut.
+
 ## Return in chat
 
 Choose **Chat settings → Return in chat** on each device. Automatic uses Return

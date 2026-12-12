@@ -7,6 +7,8 @@ mod android_dns;
 #[cfg(not(mobile))]
 mod bundled_server_state;
 mod channel_ports_generated;
+#[cfg(target_os = "macos")]
+mod chat_close_shortcut;
 #[cfg(not(mobile))]
 mod desktop_companion;
 #[cfg(any(target_os = "windows", target_os = "macos"))]
@@ -15668,6 +15670,11 @@ If a stable instance is running, this launch will focus its window and exit.",
 
     let app = builder
         .setup(move |app| {
+            #[cfg(target_os = "macos")]
+            chat_close_shortcut::install(
+                app.handle().clone(),
+                objc2::MainThreadMarker::new().expect("Tauri setup runs on the main thread"),
+            );
             {
                 let app = app.handle().clone();
                 let _ = tauri::async_runtime::spawn_blocking(move || {
