@@ -300,6 +300,23 @@ accepting their timings. Missing data or a failed request fails the scenario;
 there are no pass/fail latency thresholds. This measures server HTTP reads,
 not browser rendering or engine invocation.
 
+For a populated home, run `npm run perf:server-scenario -- --busy` (#6305).
+It adds 500 completed turns to each of 120 other sessions. The seed verifies
+251,000 events across the same 1,000 sessions, including each session start.
+In `fixture`, `events` counts the primary history and `totalEvents` covers the home.
+After the usual phases, `concurrentReads` runs 120 rounds. Each starts a
+20-turn window for the next populated session and a public handshake, adding
+a session list read every tenth round starting with the first. A round waits
+for all its responses. The runner checks the latest completed turn and the
+handshake contract and Station identity. A failure invalidates the run.
+
+Read `concurrentReads.handshakeMs` for the sample count, nearest-rank p50 and
+p99, and maximum round-trip time. The phase's `latencyMs` covers the entire
+batch. Client JSON parsing and scheduling can affect those observations.
+Compare them with the serving process's event-loop delay. This workload
+measures overlapping reads on a seeded home. It does not stream live turns,
+measure browser interactions or establish hourly stall rates.
+
 Receipts and bounded server logs land under
 `.kontourai/server-scenario/<exact-source-SHA>/<run-id>/`. A receipt records the
 source SHA, harness identity and server bundle digest, hardware/Node/load,

@@ -23,8 +23,10 @@ test('real-server scenario records observed phases and reads seeded images and s
   expect(receipt.fixture).toMatchObject({
     sessions: 5,
     events: 121,
+    totalEvents: 125,
     images: 20,
   });
+  expect(receipt.phases.concurrentReads).toBeUndefined();
   expect(receipt.phases.sessionDetail.eventCount).toBe(121);
   expect(receipt.phases.eventWindow).toMatchObject({
     imageCount: 20,
@@ -48,4 +50,29 @@ test('real-server scenario records observed phases and reads seeded images and s
   expect(
     JSON.parse(readFileSync(join(out, 'receipt.json'), 'utf8')).outcome,
   ).toBe('completed');
+}, 180_000);
+
+test('busy scenario serves populated histories and concurrent public handshakes', async () => {
+  const receipt = await runServerScenario({
+    out: makeTempDir('busy-server-scenario-'),
+    sessions: 5,
+    turns: 2,
+    images: 1,
+    busy: { histories: 3, turns: 23, rounds: 11 },
+    idleMs: 100,
+    allowDirty: true,
+  });
+  expect(receipt.fixture.totalEvents).toBe(5 + 4 * (2 + 3 * 23));
+  const phase = receipt.phases.concurrentReads;
+  expect(phase).toMatchObject({
+    requests: 24,
+    windowReads: 11,
+    listReads: 2,
+    handshakeMs: { samples: 11 },
+  });
+  const latency = phase.handshakeMs!;
+  expect(latency.p50).toBeGreaterThan(0);
+  expect(latency.p99).toBeGreaterThanOrEqual(latency.p50);
+  expect(latency.max).toBe(latency.p99);
+  expect(receipt.cleanup.settled).toBe(true);
 }, 180_000);

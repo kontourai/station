@@ -42,35 +42,18 @@ function png(index) {
     chunk('IEND', Buffer.alloc(0)),
   ]);
 }
-try {
-  for (let i = 0; i < options.sessions; i += 1) {
-    const id = i === 0 ? threadId : `perf-session-${i}`;
-    store.upsertSession({
-      ...base,
-      updatedAt: createdAt,
-      threadId: id,
-      status: 'ready',
-    });
-    store.appendEvent({
-      ...base,
-      threadId: id,
-      eventId: `${id}-start`,
-      method: 'session.started',
-      sessionId: id,
-      metadata: { userId: principal.id, agentSlug: 'perf-deterministic' },
-    });
-  }
+function seedHistory(threadId, prefix, turns, images) {
   // A deterministic engine event tape, using the same canonical ingress and
   // attachment projection as live writers. No adapter or model is invoked.
-  for (let i = 0; i < options.turns; i += 1) {
-    const turnId = `perf-turn-${i}`;
+  for (let i = 0; i < turns; i += 1) {
+    const turnId = `${prefix}-turn-${i}`;
     const event = {
       ...base,
       createdAt: new Date(Date.parse(createdAt) + (i + 1) * 1000).toISOString(),
       threadId,
       turnId,
     };
-    const image = i >= options.turns - options.images;
+    const image = i >= turns - images;
     const bytes = image ? png(i) : undefined;
     store.appendEvent({
       ...event,
@@ -108,6 +91,31 @@ try {
       outputText: `Deterministic answer ${i}.`,
     });
   }
+}
+try {
+  for (let i = 0; i < options.sessions; i += 1) {
+    const id = i === 0 ? threadId : `perf-session-${i}`;
+    store.upsertSession({
+      ...base,
+      updatedAt: createdAt,
+      threadId: id,
+      status: 'ready',
+    });
+    store.appendEvent({
+      ...base,
+      threadId: id,
+      eventId: `${id}-start`,
+      method: 'session.started',
+      sessionId: id,
+      metadata: { userId: principal.id, agentSlug: 'perf-deterministic' },
+    });
+  }
+  seedHistory(threadId, 'perf', options.turns, options.images);
+  const { histories, turns } = options.busy ?? { histories: 0, turns: 0 };
+  for (let i = 1; i <= histories; i += 1) {
+    const id = `perf-session-${i}`;
+    seedHistory(id, id, turns, 0);
+  }
   const events = store.listEventPage(threadId, {
     afterSequence: 0,
     limit: 1 + options.turns * 4,
@@ -123,12 +131,21 @@ try {
     attachments.every((image) => image.blobRef && !image.dataUrl),
     'real writer must externalize image bytes',
   );
+  const ids = store
+    .readSessions()
+    .map((s) => s.threadId)
+    .filter((id) => id.startsWith('perf-'));
+  const { events: totalEvents } = store.readSessionsHistoryFootprint(ids);
+  assert.equal(
+    totalEvents,
+    options.sessions + 4 * (options.turns + histories * turns),
+    'total seeded events',
+  );
   console.log(
     JSON.stringify({
-      sessions: store
-        .readSessions()
-        .filter((s) => s.threadId.startsWith('perf-')).length,
+      sessions: ids.length,
       events: events.length,
+      totalEvents,
       images: attachments.length,
       threadId,
     }),
