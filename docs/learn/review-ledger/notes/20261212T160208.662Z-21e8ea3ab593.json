@@ -1,0 +1,9 @@
+{
+  "revision": "eb06075532b8e5042d09ed4c34d36934cefaaba6",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Verified the Settings table against both preview guides. Private memory remains off by default, preserves history and saved data when disabled, and has no effect on tool permissions. The new entry names the owner controls, both chat menus and the personal host limit.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Verified the Settings table against both preview guides. Private memory remains off by default, preserves history and saved data when disabled, and has no effect on tool permissions. The new entry names the owner controls, both chat menus and the personal host limit.","inputs":["docs/user/settings.md"]}
+  ]
+}
