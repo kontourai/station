@@ -206,6 +206,11 @@ export async function exerciseGuestAgentHandoff(input: {
   await role(viewer, 'viewer');
   expect((await read(viewer, publications)).status).toBe(404);
   expect((await read(guest, publications)).status).toBe(200);
+  await expect(ask(viewer)).toHaveCount(0, { timeout: 15000 });
+  await expect(
+    viewer.getByRole('region', { name: 'Published answer' }),
+  ).toHaveCount(0);
+  await expect(ask(guest)).toBeVisible();
   await role(guest, 'commenter');
   await choice(false);
   for (const page of [guest, viewer]) {
