@@ -670,10 +670,11 @@ test.each([390, 1440])(
         hasTouch: width === 390,
         isMobile: width === 390,
       },
-      (page) =>
-        page.addInitScript(() =>
+      async (page) => {
+        await page.addInitScript(() =>
           Reflect.set(window, 'composerFixtureFailure', true),
-        ),
+        );
+      },
     );
     try {
       await page.addStyleTag({ content: cascade });
@@ -752,11 +753,12 @@ test.each([
       composerFixture,
       [deviceSettingsStub, controls],
       { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
-      (page) =>
-        page.addInitScript((count) => {
+      async (page) => {
+        await page.addInitScript((count) => {
           Reflect.set(window, 'composerFixtureModels', true);
           Reflect.set(window, 'phoneModelBoard', count);
-        }, count),
+        }, count);
+      },
     );
     try {
       await page.addStyleTag({ content: cascade });
