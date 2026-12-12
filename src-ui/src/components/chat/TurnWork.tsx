@@ -5,7 +5,7 @@ import {
   useFeaturePreviewsQuery,
 } from '@kontourai/station-sdk';
 import { useQueries } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useContext, useState } from 'react';
 import { Button } from '../Button';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import {
@@ -13,13 +13,12 @@ import {
   ArrowRightGlyph,
   DiffGlyph,
   DocumentGlyph,
-  MenuGlyph,
   MessageGlyph,
   TimeGlyph,
 } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { Empty, ErrorState, SkeletonList } from '../state';
-import { useApprovalSheet } from './ApprovalSheetContext';
+import { ApprovalSheetContext } from './ApprovalSheetContext';
 import type { ChatTurnPatchTarget } from './ChatTurnPatchContext';
 import type { TranscriptTurnLandmark } from './transcriptTurnLandmarks';
 import {
@@ -51,7 +50,7 @@ export function TurnWork({
 }) {
   const [view, setView] = useState<View>('Turns');
   const [failed, setFailed] = useState(false);
-  const sheet = useApprovalSheet();
+  const sheet = useContext(ApprovalSheetContext);
   const turns = workTurns(landmarks, work.rows);
   const first = work.ready ? newDestination(work, turns) : undefined;
   const decision = work.requests.find((request) => request.approvalId);
@@ -100,7 +99,7 @@ export function TurnWork({
             ) : name === 'Replies' ? (
               <MessageGlyph />
             ) : (
-              <MenuGlyph />
+              <TimeGlyph />
             )}
             {name}
           </Button>

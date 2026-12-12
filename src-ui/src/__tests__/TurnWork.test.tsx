@@ -9,6 +9,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { ApprovalSheetContext } from '../components/chat/ApprovalSheetContext';
 import { TranscriptTurnBrowser } from '../components/chat/TranscriptTurnBrowser';
 import type { ChildTranscriptRow } from '../components/chat/transcript-child-work';
 import { transcriptTurnLandmarks } from '../components/chat/transcriptTurnLandmarks';
@@ -32,7 +33,11 @@ const { files, review, scope, station, sheet } = vi.hoisted(() => ({
       checkpointRestore: { state: 'allowed' },
     },
   },
-  sheet: { show: vi.fn(() => true) },
+  sheet: {
+    insideSheet: false,
+    show: vi.fn(() => true),
+    check: vi.fn(async () => 'pending' as const),
+  },
 }));
 vi.mock('@kontourai/station-sdk/client', () => ({
   getConversationTurnDirectory: async () => null,
@@ -65,9 +70,6 @@ vi.mock('../contexts/AuthorityPersistenceContext', () => ({
 }));
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => new Set(),
-}));
-vi.mock('../components/chat/ApprovalSheetContext', () => ({
-  useApprovalSheet: () => sheet,
 }));
 
 const rows: ChildTranscriptRow[] = ['One', 'Two', 'Other'].flatMap(
@@ -171,7 +173,9 @@ function mount(props: Parameters<typeof Browser>[0] = {}) {
   });
   const app = (p: Parameters<typeof Browser>[0]) => (
     <QueryClientProvider client={client}>
-      <Browser {...p} />
+      <ApprovalSheetContext.Provider value={sheet}>
+        <Browser {...p} />
+      </ApprovalSheetContext.Provider>
     </QueryClientProvider>
   );
   const view = render(app(props));
@@ -245,6 +249,24 @@ test('leaving a visible chat freezes the last event before an appended answer, i
   expect(screen.queryByText('First new message')).toBeNull();
   expect(files).not.toHaveBeenCalled();
 });
+
+test('keeps the twelve most recent visits and evicts the least recently read chat', () => {
+  const events = tape.slice(0, 1);
+  const { update } = mount({ reader: 'recent-0', events });
+  for (let i = 1; i < 12; i++) update({ reader: `recent-${i}`, events });
+
+  update({ reader: 'recent-0', events: tape.slice(0, 2) });
+  click('First new message');
+  expect(jump).toHaveBeenCalledWith(0, 'r0');
+
+  update({ reader: 'recent-12', events });
+  update({ reader: 'recent-0' });
+  click('First new message');
+  expect(jump).toHaveBeenLastCalledWith(1, 'p1');
+  update({ reader: 'recent-1' });
+  expect(screen.queryByText('First new message')).toBeNull();
+});
+
 test('returning focus reveals the first reply received while away, even without a new render', () => {
   const reader = 'window-focus';
   const { update } = mount({ reader, events: tape.slice(0, 1) });

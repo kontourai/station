@@ -9,13 +9,12 @@ import {
   useRef,
   useState,
 } from 'react';
-import {
-  TRANSCRIPT_WINDOW_CACHE_MAX_ENTRIES,
-  transcriptWindowCacheGeneration,
-} from '../../hooks/orchestration/transcriptWindowCache';
+import { transcriptWindowCacheGeneration } from '../../hooks/orchestration/transcriptWindowCache';
 
 export type VisitEvents = readonly { event: CanonicalRuntimeEvent }[];
 type Boundary = { eventId: string; threadId: string };
+// Visit markers outlive evicted transcript pages but stay local to this window.
+const MAX_RECENT_VISITS = 12;
 const visits = new Map<string, Boundary>();
 
 function readable(event: CanonicalRuntimeEvent) {
@@ -88,7 +87,7 @@ export function useTurnVisit(
     if (!last?.eventId) return;
     visits.delete(scope);
     visits.set(scope, { eventId: last.eventId, threadId: last.threadId });
-    if (visits.size > TRANSCRIPT_WINDOW_CACHE_MAX_ENTRIES) {
+    if (visits.size > MAX_RECENT_VISITS) {
       for (const oldest of visits.keys()) {
         visits.delete(oldest);
         break;
