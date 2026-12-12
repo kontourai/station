@@ -494,9 +494,9 @@ const loadAgentsSheet = () =>
     default: module.ChatAgentsSheet,
   }));
 const loadRunningWork = () =>
-  import('../../workspace-panes/AgentsWorkspacePane').then(
-    ({ AgentsWorkspacePane }) => ({ default: AgentsWorkspacePane }),
-  );
+  import('../../workspace-panes/AgentsWorkspacePane').then((module) => ({
+    default: module.AgentsWorkspacePane,
+  }));
 
 /**
  * The session context card (inline beside the transcript) and its sheet
