@@ -450,6 +450,7 @@ describe('an approval pick as a server-ordered command (#2436)', () => {
     cleanup();
     activeChatsStore.removeChat(SESSION_ID);
     stationConfig.current = undefined;
+    vi.unstubAllGlobals();
     vi.clearAllMocks();
   });
 
@@ -974,6 +975,11 @@ describe('an approval pick as a server-ordered command (#2436)', () => {
   test.each([false, true])(
     'sends options alone on replies using the picker with agent scope %s',
     async (agentEngineScoped) => {
+      vi.stubGlobal('matchMedia', () => ({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }));
       startedSession();
       activeChatsStore.updateChat(SESSION_ID, {
         model: modelX.id,
