@@ -38,6 +38,7 @@ import type {
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import { Hono } from 'hono';
+import { ChatMemoryPolicy } from '../../../knowledge-store/chat-memory-policy.js';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { confinementProvidersForTests } from '../../../__test-utils__/confinement-providers.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -312,6 +313,17 @@ async function fixture(
 ) {
   vi.stubEnv('STATION_HOSTED_TENANT_REGISTRY_FILE', undefined);
   const root = makeTempDir('station-confinement-');
+  const chatMemory = new ChatMemoryPolicy(root, (id) => id);
+  const initializeChatMemory = vi.fn(
+    (
+      _context: unknown,
+      owner: string,
+      id: string,
+      mode: 'read-only' | 'temporary',
+    ) => {
+      chatMemory.set(owner, id, mode);
+    },
+  );
   const projectRecord: ProjectConfig | undefined = project
     ? {
         id: 'project-alpha',
@@ -462,6 +474,7 @@ async function fixture(
       eventBus,
       logger: { debug: vi.fn() },
       getUserId: () => 'operator',
+      initializeChatMemory,
       resolveAgentDispatchActor: createAgentDispatchActorResolver(),
       executeForegroundMessage: (input: { userId: string }) =>
         executeExecutionTargetMessage(
@@ -568,6 +581,8 @@ async function fixture(
 
   return {
     root,
+    chatMemory,
+    initializeChatMemory,
     chatDefaults,
     operator,
     pair,
@@ -796,6 +811,44 @@ describe('#2493: who may start a session unconfined', () => {
     // An external sender drives it: it must never act (or elevate) as the
     // operator.
     expect(f.service.resolveSessionActingPrincipal(sessionId)).toBeUndefined();
+  });
+
+  test('the first person-authored turn carries the private mode only to the new local chat', async () => {
+    const f = await fixture();
+    const headers = f.bearer(f.operator.credential);
+    const path = '/api/orchestration/chat/with-private-memory';
+    const body = {
+      message: 'go',
+      target: { environment: { kind: 'current' }, agent: 'claude-agent' },
+      initialChatMemoryMode: 'temporary',
+    };
+    const unreported = await f.request(headers, path, body);
+    expect(unreported.status, unreported.text).toBe(403);
+    expect(f.initializeChatMemory).not.toHaveBeenCalled();
+    const composer = { ...headers, 'x-station-client-origin': '1;web' };
+    const reply = await f.request(composer, path, body);
+    expect(reply.status, reply.text).toBe(200);
+    const id = reply.body.data.conversationId;
+    const owner = f.service.sessionRecordedOwnerId(id);
+    expect(owner).toBeTruthy();
+    expect(f.initializeChatMemory).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      owner,
+      id,
+      'temporary',
+    );
+    expect(f.chatMemory.allowsRead(owner!, id)).toBe(false);
+    expect(f.claude.turns).toHaveLength(1);
+    expect(f.claude.turns[0]).not.toHaveProperty('initialChatMemoryMode');
+    const override = await f.request(composer, path, {
+      ...body,
+      conversationId: id,
+      initialChatMemoryMode: 'read-only',
+    });
+    expect(override.status, override.text).not.toBe(200);
+    expect(f.initializeChatMemory).toHaveBeenCalledTimes(1);
+    expect(f.claude.turns).toHaveLength(1);
+    expect(f.chatMemory.allowsRead(owner!, id)).toBe(false);
   });
 
   test('a caller-supplied confinement, stamp or grant in the body is ignored', async () => {

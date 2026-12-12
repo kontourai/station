@@ -72,8 +72,10 @@ export const CONTRIBUTOR_COMMANDS: readonly string[] = [
 export function bundledAvailabilityNote(): string[] {
   return [
     'Not available in the packaged client — these manage a Station checkout:',
-    `  ${CONTRIBUTOR_COMMANDS.join(', ')}`,
+    `  ${CONTRIBUTOR_COMMANDS.filter((command) => command !== 'service').join(', ')}`,
     'Run them from the repo root as `./station <command>`.',
+    'For an installed local service, run station service in a terminal,',
+    'or use station service status|start|stop. Install and uninstall need a checkout.',
     'Local pairing offer/approval is supported with an existing Station home:',
     '  station environment offer | station environment access list|approve|deny',
     'Use `station environment access request` or `station setup existing <name> <host-url> --pair` from this client.',

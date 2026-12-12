@@ -63,8 +63,8 @@ partial results in both themes at 390px and 1440px, plus narrow desktop panes.
    key for recovery. Check repeated wakes, simultaneous routines, permission
    changes and an interrupted delivery. Keep private home chats separate from
    the narrower context used for external replies.
-5. **Bring existing sources.** Add read-only plain folders and ordinary
-   Obsidian Markdown before write-back. Test unchanged files byte for byte.
+5. **Bring existing sources.** [Live Markdown folders](../guides/knowledge.md#search-a-live-folder-or-obsidian-vault) cover read-only plain folders and ordinary
+   Obsidian Markdown. Keep the byte-for-byte check for unchanged files.
    Extend to repositories, Notion, Confluence, Drive, GitHub, Linear, MCP and
    custom providers through explicit read, search, citation, change and write
    capabilities. Verify live permissions, pagination, incremental refresh,
@@ -83,14 +83,18 @@ partial results in both themes at 390px and 1440px, plus narrow desktop panes.
 
 | Evidence | What it can establish |
 | --- | --- |
-| [Onboarding smoke](../../tests/knowledge-onboarding-smoke.spec.ts) | Browser and isolated host, personal Markdown copy, direct record lookup, source picker, citation IDs, empty result and preview toggle. Vault connection alone leaves ordinary Markdown recall unverified. |
-| [Mounted routes](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts) | Caller and Project checks through the local server. Native MCP search before and after publishing a Task decision. No model reasoning. |
+| [Onboarding smoke](../../tests/knowledge-onboarding-smoke.spec.ts) | Browser and isolated host, personal Markdown copy, direct record lookup, source picker, citation IDs, empty result and preview toggle. The live folder journey checks an ordinary vault note, a change on disk and disconnect separately from the writable Kit connection. |
+| [Mounted routes](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts) | Caller and Project checks through the local server. Native MCP search before and after publishing a Task decision, live folder reads, scope, preview disable and disconnect. No model reasoning. |
 | [Source and inspector browser](../../src-ui/src/__tests__/memory-sources.browser.test.tsx) | Production picker, search and Standing Agent note controls with fixture data, hit testing and keyboard focus in both themes. |
 | [Index route](../../src-server/routes/knowledge/__tests__/knowledge-index.routes.test.ts) | Pinned and ordinary search over the same SQLite index with a deterministic embedding fixture. |
 | [Project settings browser](../../src-ui/src/__tests__/project-coordination-settings.browser.test.tsx) | Production controls, routed API fixtures, draft protection and layout. |
+| [Private memory decisions](../../src-server/routes/knowledge/__tests__/memory-review.routes.test.ts) | Operator proposals, approval, rejection, correction, stale replacements and what reaches the next brief. |
+| [First send](../../src-server/routes/orchestration/__tests__/approval-confinement.routes.test.ts) | Recorded choice before dispatch, person-authored requests, refusals and retries. |
+| [Chat controls](../../src-ui/src/components/chat-dock/__tests__/ChatMemoryDialog.browser.test.tsx) | Keyboard selection, touch targets, saved setting and focus return in both themes. |
+| [Brief delivery](../../src-server/routes/chat/__tests__/chat-primary-stream.memory-brief.test.ts) | Changes to access, review and chat preferences between retrieval and the Station engine invocation. |
 | [Project dispatch](../../src-server/services/projects/__tests__/project-session-context-seam.test.ts) | Text delivered to adapter boundaries. |
 | [Task learning](../../src-server/services/projects/__tests__/task-learning-promotion.test.ts) | Candidate selection, store identity and reviewed publication. [Mounted Task routes](../../src-server/runtime/routes/__tests__/runtime-routes-task-learning.test.ts) exercise completion and indexed search. |
-| [Standing Agent routes](../../src-server/routes/orchestration/__tests__/standing-agents.routes.test.ts) | Home chat admission, memory persistence and routine submission. |
+| [Standing Agent routes](../../src-server/routes/orchestration/__tests__/standing-agents.routes.test.ts) | Home chat ownership, Project identity and permissions at delivery, edited notes, independent checkpoints, duplicate triggers and interrupted delivery across a scheduler restart. |
 
 For each release, keep the exact revision, enabled previews, engines, accounts,
 inputs, observed outputs and remaining gaps with the result. Distinguish a

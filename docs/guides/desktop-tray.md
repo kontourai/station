@@ -1,14 +1,28 @@
 # Desktop tray
 
-Station's desktop shell implements a native menubar/tray item for its own local
-runtime. It reads shared, secret-free saved-Station metadata from
+The menu bar or system tray controls the **local Station server** for this
+desktop app. Check the server state and owner at the top of the menu. Choose
+**Refresh server status** to check again without waiting for the next poll.
+
+- **Built-in server** runs with Desktop. Choose **Restart built-in server…**
+  while it is running or after it exhausts automatic retries. The action is
+  disabled during startup, shutdown and retry, and for failures that require
+  fixing the home or managed policy. Quitting Desktop stops this server.
+- **Installed service** can keep running after Desktop quits. Choose **Start
+  installed service** or **Stop installed service…** when offered. See
+  [service actions](#service-actions-and-cli-parity) for installation limits.
+
+Stop and Restart ask for confirmation because they can interrupt work on
+other devices. Desktop checks the local target again before acting. If it
+changed, check the new status and choose the action again.
+
+Desktop reads shared, secret-free saved-Station metadata from
 `$STATION_ROOT/config/profiles.json`, selects the unique local entry whose
 `localService.baseDir` owns this Desktop channel's admitted `STATION_HOME`, and
 then validates that runtime's exact `service/<instance-id>.json` manifest. It
 never guesses from `service/default.json`, filename order, or the shared global
 default, so selecting another channel or a remote Station cannot retarget tray
-service actions. For a Desktop-owned sidecar, it reports the built-in backend
-but does not offer service controls. Desktop sidecars and installed services
+service actions. Desktop sidecars and installed services
 claim the home through the same registry protocol, so a service
 that starts while this app's sidecar holds the home refuses with a remedy,
 and quitting never signals a service-owned backend. Startup
@@ -77,10 +91,11 @@ conservative health display: it verifies the instance ID but does not replace
 the CLI's full SHA/boot-ID health proof. Use `station service status --json` as
 the authoritative diagnosis.
 
-The running, stopped, and unhealthy tray silhouettes are embedded PNG template
-assets. macOS decodes the dedicated `@2x` variants for a sharp menubar icon;
-Linux and Windows decode the matching 1x variants. Menu and icon mutations are
-marshalled through Tauri's main thread.
+The tray keeps the channel icon and adds a green check for Running, a
+gray square for Stopped or a red warning triangle for Unhealthy. The plain
+icon appears while checking, during transitions and when no service is
+installed. Open the menu for the text status, including Starting, Restarting
+and Stopping. Tauri changes the icon on the main thread when the badge changes.
 
 ## Pending access requests
 
@@ -93,16 +108,28 @@ tray tells you it expired or was already handled.
 
 ## Menu and endpoint actions
 
-The tray separates identity, health, and destinations instead of compressing
-them into one passive backend row. An attached service exposes two explicit
-actions: **Open Station UI (port N)** opens its validated UI listener and
-**Open API docs (port N)** opens Swagger UI at `/ui` on its validated API
-listener. A Desktop-owned sidecar exposes its API-docs port and labels the UI
-as the desktop app because there is no second browser UI listener to claim.
-**Devices with access** counts the devices and clients connected now
-("Devices with access: 1 device · 1 client") and opens that list in the
-Station window; it reads "unavailable" when the count cannot be read
-([tray](../../src-desktop/src/tray.rs)).
+| Choose | Destination |
+| --- | --- |
+| Manage local Station… | The installed service's Station overview in your browser. Choose **Connect a device** to invite a phone or computer. |
+| Manage selected Station… | With the built-in server, Desktop opens the overview for the selected connection. Check the Station name before pairing. |
+| Devices with access | The device list. The menu count shows currently connected devices and clients when available. |
+| Installed service updates… | The service's own update settings in your browser, even when Desktop has a different connection selected. |
+| Desktop app updates… | The Desktop updater, which also updates the built-in server. |
+| Connected server updates… | With a built-in backend, the update settings for the selected connection. |
+| More → Open API docs | A single-use sign-in to the local [Swagger UI](../reference/endpoints.md) or the production OpenAPI JSON. |
+| More → Refresh server status | Recheck local ownership and health. |
+
+**Open Station UI (port N)** opens the attached service's validated UI
+listener. If the browser needs a fresh sign-in, run `station open --manage`
+on that host. A built-in server uses the desktop window.
+
+### Without Desktop
+
+Run [`station service`](../reference/cli.md#interactive-station-service-menu)
+on the host, including over SSH. Connect a device by QR code, review its
+request, manage access or check updates. A supported installer-managed service
+can download a verified release and schedule a restart after active turns
+finish. Use `station service status` if the server cannot start.
 
 The desktop app's **More actions** menu includes **Open desktop tray** on
 desktop targets. macOS and Windows ask the native status item to reveal its
@@ -172,13 +199,19 @@ desktop server as the target.
 
 1. In an authorized disposable setup, install a user service and launch the desktop shell. Record time to Running; ten seconds is the poll interval, not a bound on startup plus identity probes.
 2. Choose Open Station UI and confirm the browser opens the owned runtime manifest's displayed UI port, not another channel's UI port.
-3. Choose Open API docs and confirm Swagger UI opens at `/ui` on the displayed API port.
+3. Choose More → Open API docs and confirm the displayed API port serves Swagger UI at `/ui` or, in production mode, the JSON document at `/doc`.
+   Open Manage local Station and confirm pairing and update controls are visible. Select a different connection in Desktop and verify Installed service updates still opens the original service's settings.
 4. From the desktop app's More actions menu, choose Open desktop tray. On macOS or Windows, confirm the native menu appears; on Linux, record the explicit unsupported notice and confirm the normal indicator still opens.
-5. Choose Stop. Confirm the tray moves through Stopped, `station service status --json` reports the unit inactive, and a macOS service does not relaunch through KeepAlive.
+5. Choose Stop and cancel. Confirm the server stays running. Choose Stop again and confirm the action. Confirm the tray moves through Stopped, `station service status --json` reports the unit inactive, and a macOS service does not relaunch through KeepAlive.
 6. Choose Start. Confirm the service becomes Running, UI opens successfully, and `station service status --json` is healthy.
 7. Change the manifest to an unreachable or mismatched endpoint in a disposable service home. Confirm the tray shows Unhealthy rather than Stopped.
 8. On macOS, repeat Stop/Start after unloading the LaunchAgent and record that Start bootstraps then kickstarts it; record the menubar icon rendering at native scale.
 9. On a supported Linux desktop, repeat steps 1–7 and record the tray implementation/environment result. Linux indicator support is best-effort across desktop shells; document a missing indicator as a limitation, not a passing verification.
+
+Separately, on a disposable Desktop-owned server, choose Restart and cancel.
+Check that the boot ID stays the same. Confirm a second restart and check
+that the boot ID changes, the channel stays the same and the menu returns
+to Running. Selecting a remote Station must never redirect that restart.
 
 The desktop release workflow is the cross-platform compile lane (macOS, Linux,
 and Windows). `npm run verify:desktop-rust` is the local pure Rust/state test

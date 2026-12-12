@@ -1,4 +1,7 @@
-import type { KnowledgeStoreRoot } from '@kontourai/station-contracts/knowledge-store';
+import {
+  type KnowledgeStoreRoot,
+  MARKDOWN_FOLDER_ADAPTER_ID,
+} from '@kontourai/station-contracts/knowledge-store';
 import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import {
   type ApiRequestScope,
@@ -13,6 +16,7 @@ import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { copyToClipboard } from '../lib/clipboard';
 import { userFacingErrorMessage } from '../utils/errorText';
 import { Button } from './Button';
+import { DisclosureToggle } from './DisclosureToggle';
 import { CopyGlyph, SearchGlyph } from './icons/Glyph';
 import { PersonalRecordEditor } from './PersonalRecordEditor';
 import { ErrorState, FilteredEmpty } from './state';
@@ -21,7 +25,11 @@ import './KnowledgeSourceSearch.css';
 export function canSearchText(root: KnowledgeStoreRoot) {
   return (
     !root.readPolicy &&
-    ['kit-default-store', 'kit-obsidian-store'].includes(root.adapterId)
+    [
+      'kit-default-store',
+      'kit-obsidian-store',
+      MARKDOWN_FOLDER_ADAPTER_ID,
+    ].includes(root.adapterId)
   );
 }
 
@@ -111,9 +119,11 @@ export function SourceSearch({
     ? 'Nothing indexed yet.'
     : result?.index?.staleRoots?.length || result?.index?.staleRecords
       ? 'Index out of date. Rebuild to include changed records.'
-      : result?.index?.scanLimitReached
-        ? 'Partial results. Search reached its record limit.'
-        : null;
+      : result?.index?.incompleteRoots?.length
+        ? 'Partial results. Some files couldn’t be read.'
+        : result?.index?.scanLimitReached
+          ? 'Partial results. Search reached its record limit.'
+          : null;
   const submit = () => {
     if (text && !search.isPending) search.mutate(text);
   };
@@ -246,6 +256,7 @@ function SearchHit({
   text: string;
 }) {
   const [copied, setCopied] = useState<boolean>();
+  const [showIds, setShowIds] = useState(false);
   const start = hit.excerpt.toLowerCase().indexOf(text.toLowerCase());
   return (
     <details>
@@ -264,9 +275,6 @@ function SearchHit({
         </p>
       </summary>
       <div className="page__search-row">
-        <code>{hit.rootId}</code>
-        <span aria-hidden="true">/</span>
-        <code>{hit.recordId}</code>
         <Button
           variant="ghost"
           onClick={async () =>
@@ -280,10 +288,21 @@ function SearchHit({
           <CopyGlyph />
           Copy citation
         </Button>
+        <DisclosureToggle
+          expanded={showIds}
+          onToggle={() => setShowIds(!showIds)}
+        >
+          Source IDs
+        </DisclosureToggle>
         {copied !== undefined && (
           <span role="status">{copied ? 'Copied' : 'Couldn’t copy'}</span>
         )}
       </div>
+      {showIds && (
+        <div>
+          <code>{hit.rootId}</code> / <code>{hit.recordId}</code>
+        </div>
+      )}
     </details>
   );
 }

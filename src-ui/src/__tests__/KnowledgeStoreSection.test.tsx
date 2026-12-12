@@ -59,7 +59,10 @@ const navigateMock = vi.fn(
     navigationStore.navigate(...args),
 );
 vi.mock('../contexts/ApiBaseContext', () => ({
-  useHostRequestAuthorityScope: () => null,
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'http://station.test',
+    authorityKey: 'owner',
+  }),
 }));
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: navigateMock }),

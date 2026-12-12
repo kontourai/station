@@ -904,6 +904,18 @@ provider, the preview also uses local search for unpinned queries. A local
 response includes `index.mode` set to `local`, `skippedRoots` and
 `scanLimitReached` in the index report. An empty selection searches no roots.
 
+For the `markdown-folder` adapter, send the operator-selected `storeRoot` to
+`POST /api/knowledge/roots/validate`. Return its `folderIdentity` as
+`expectedFolderIdentity` with that path to `POST /api/knowledge/roots`.
+A missing or changed identity returns 409. The server pins the opaque
+`folderIdentity` and rechecks it when serving file content. Keep this field in
+the observed registration for disconnect. Folder records are read-only.
+Use `localRegistrationId` for pinned search. An indexed folder query or a
+folder-specific rebuild returns 400. Rebuilding all roots skips folders.
+Unpinned mixed queries combine live text matches with indexed results.
+`index.incompleteRoots` identifies partially readable sources. A search
+limited to an unavailable folder returns 503. See [live folder limits](../guides/knowledge.md#search-a-live-folder-or-obsidian-vault).
+
 `POST /api/knowledge/roots/:rootId/records` accepts `expectedRegistrationId`.
 A mismatch or a registry unable to pin that registration returns 409 before
 creation. Older hosts may ignore the field. Check preview availability
@@ -919,6 +931,26 @@ body is limited to 1 MiB. Matching retries return the same proposal ID, while
 a conflicting key returns 409 with `REQUEST_KEY_CONFLICT`. `GET
 /api/knowledge/memory/proposals` is the explicit owner-authorized proposal
 query. Pending proposals do not appear in ordinary record lists or search.
+
+The operator can also post `{requestKey, draft: {topic, value}}` to
+`/api/knowledge/memory/proposals` or use `{replaces, value}` in the draft
+to correct a reviewed claim by ID. The key is 1–128 characters, topic 1–80
+and value 1–2,000. A new topic can create the private root. Success returns
+201 with `data.id`. A conflicting key, duplicate topic, stale target or
+competing correction returns 409. Approval requires a separate decision.
+
+For chat preferences, `GET /api/knowledge/memory/chat-modes` returns
+`data.modes` on supported personal hosts. With the preview on, the owner
+can read or update `/api/knowledge/memory/chats/:conversationId` with
+`GET` or `PUT`. Send `{mode}` and read `data.mode`. The values are
+`normal`, `read-only` and `temporary`. A missing route or disabled preview
+returns 404. Access to another person's chat is refused.
+
+To start a restricted chat, post the foreground message with
+`initialChatMemoryMode` set to `read-only` or `temporary` to
+`/api/orchestration/chat/with-private-memory`. Only a new, person-authored
+chat on this Station can use this path. If the request fails, never retry
+on the ordinary chat endpoint. Preserve the message key and the selection.
 
 `GET /api/knowledge/memory/erasure-preview?kind=record|proposal&id=<id>`
 returns the target's `{ kind, id, title }` without changing it. It does not
@@ -947,7 +979,8 @@ delivery-time recheck, advertised by the `privateMemoryReview` handshake flag
 - `GET /api/knowledge/memory/recall?q=&limit=` returns `{ entries, withheld, notes }`.
   Entries carry the Kit's display `text`, `review.label`
   (`confirmed`, `corrected`, `in-review`, `unreviewed`), `review.routing` (`not-evaluated`, `uncontested` or `routed`), the source
-  excerpt, and `replaces`, `replacedBy` and `conflictsWith`.
+  excerpt, and `replaces`, `replacedBy` and `conflictsWith`. A current reviewed
+  claim eligible for an owner correction has `canCorrect: true`.
 - `GET /api/knowledge/memory/brief[?includeUnreviewed=1]` returns the
   brief new chats get (`text` is `null` when nothing qualifies; at most 6,144 bytes).
 - `GET /api/knowledge/memory/measurement` returns `station.memory-measurement/1`:

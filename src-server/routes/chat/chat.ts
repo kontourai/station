@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { MemoryBrief } from '../../knowledge-store/memory-brief-provider.js';
 import { NativeMemoryContinuityUnavailableError } from '../../services/orchestration/native-memory-continuity.js';
 import { projectToolContext } from './project-tool-context.js';
 /**
@@ -223,9 +224,7 @@ export function createChatRoutes(ctx: ChatRuntimeContext) {
     // The memory brief reserved for this turn, if any: it is settled by the stream
     // (delivered when the agent is invoked) or, if the turn never reaches the stream,
     // abandoned below so the conversation can be briefed on a retry.
-    let memoryBriefDelivery:
-      | { delivered(): void; abandoned(): void }
-      | undefined;
+    let memoryBriefDelivery: MemoryBrief | undefined;
     let briefHandedToStream = false;
     try {
       if (trustedRelay && relayHandoff && !turnCorrelation)

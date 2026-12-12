@@ -57,6 +57,7 @@ import {
   environmentId,
   executionProfileAgentId,
 } from '@kontourai/station-contracts/execution-target';
+import type { InitialChatMemoryMode } from '@kontourai/station-contracts/knowledge-memory';
 import { MANAGED_POLICY_ENGINE_REFUSED_CODE } from '@kontourai/station-contracts/managed-policy-engines';
 import type {
   OrchestrationEngineStartWaitFrame,
@@ -1370,6 +1371,12 @@ export const foregroundMessageSchema = foregroundMessageObjectSchema
     clientObservation: z.unknown().optional(),
   })
   .superRefine(requireForegroundBody);
+// A distinct route prevents an older host from silently stripping a privacy choice.
+const initialMemoryMessageSchema = foregroundMessageObjectSchema
+  .extend({
+    initialChatMemoryMode: z.enum(['read-only', 'temporary']),
+  })
+  .superRefine(requireForegroundBody);
 const delegatedForegroundMessageSchema = foregroundMessageObjectSchema
   .extend({
     delegation: agentDelegationContextSchema,
@@ -1676,6 +1683,8 @@ interface DelegateTaskRequest {
 }
 
 interface ForegroundMessageRequest extends CoordinatorForegroundTurnContext {
+  initialChatMemoryMode?: InitialChatMemoryMode;
+  initializeChatMemory?: (id: string) => void;
   /** #4827: see `ForegroundMessageInput.personAuthored`. */
   personAuthored?: true;
   skillExperience?: SkillExperienceStartInputV1;
@@ -2471,6 +2480,12 @@ export function createOrchestrationRoutes(
     executeForegroundMessage?: (
       input: ForegroundMessageRequest,
     ) => Promise<unknown>;
+    initializeChatMemory?: (
+      context: Context,
+      owner: string,
+      id: string,
+      mode: InitialChatMemoryMode,
+    ) => void;
     withPrivateMemoryBrief?: (
       context: Context,
       send: () => Promise<unknown>,
@@ -3352,6 +3367,7 @@ export function createOrchestrationRoutes(
         delegationAttestation?: string;
         automaticBackground?: true;
         whenBusy?: 'queue';
+        initialChatMemoryMode?: InitialChatMemoryMode;
         clientObservation?: unknown;
       };
       if (!body.clientTurnId)
@@ -3672,6 +3688,25 @@ export function createOrchestrationRoutes(
         // Only the join wait a same-key retry may spend; never the send.
         joinWaitSignal: c.req.raw.signal,
       } as ForegroundMessageRequest;
+      if (body.initialChatMemoryMode) {
+        const mode = body.initialChatMemoryMode;
+        const initialize = deps.initializeChatMemory;
+        if (
+          !initialize ||
+          !foregroundRequest.personAuthored ||
+          resolvedTarget.environment.kind !== 'current'
+        )
+          return c.json(
+            {
+              success: false,
+              error:
+                'Private memory requires a new personal chat on this Station.',
+            },
+            403,
+          );
+        foregroundRequest.initializeChatMemory = (id) =>
+          initialize(c, userId, id, mode);
+      }
       // Not a delegation or an automatic background send.
       const reopenForSender = () => {
         if (
@@ -3734,7 +3769,7 @@ export function createOrchestrationRoutes(
       // and whom placement would accept (`submit` refuses anyone else); any
       // other send goes on to the dispatch, which answers it as before.
       const followUp =
-        deps.threadInbox && !clientObservation
+        deps.threadInbox && !clientObservation && !body.initialChatMemoryMode
           ? inboxFollowUpOf(body, {
               delegated: Boolean(claimedDelegation || delegation),
               remote: resolvedTarget.environment.kind !== 'current',
@@ -4176,6 +4211,11 @@ export function createOrchestrationRoutes(
   };
   app.post('/chat', validate(foregroundMessageSchema), (c) =>
     handleForegroundMessage(c, { composer: true }),
+  );
+  app.post(
+    '/chat/with-private-memory',
+    validate(initialMemoryMessageSchema),
+    (c) => handleForegroundMessage(c, { composer: true }),
   );
   app.post('/chat/delegated', validate(delegatedForegroundMessageSchema), (c) =>
     handleForegroundMessage(c),

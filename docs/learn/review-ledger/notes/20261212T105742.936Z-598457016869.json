@@ -1,0 +1,15 @@
+{
+  "revision": "5b6cf4b07e36ff5a91090642dca5629afb381af9",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reviewed the split between FeaturePreviewsSection and FeaturePreviewFilters against the Settings guide and preview rules. Only the enabled overview loads the toolbar. The section anchor, switches, confirmed writes and refresh recovery stay in the section, including while the toolbar loads. Filtering remains local and Clear filters restores search focus.","inputs":["src-ui/src/views/settings/FeaturePreviewsSection.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the toolbar inventory move to FeaturePreviewFilters against the responsive UI and frontend control recipes. The same Select, native search ref and shared controls keep both fields at 44px in Chromium across three widths and both themes. Unchanged styling, hosted settings and API contracts.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the toolbar inventory move to FeaturePreviewFilters against the responsive UI and frontend control recipes. The same Select, native search ref and shared controls keep both fields at 44px in Chromium across three widths and both themes. Unchanged styling, hosted settings and API contracts.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the toolbar inventory move to FeaturePreviewFilters against the responsive UI and frontend control recipes. The same Select, native search ref and shared controls keep both fields at 44px in Chromium across three widths and both themes. Unchanged styling, hosted settings and API contracts.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the toolbar inventory move to FeaturePreviewFilters against the responsive UI and frontend control recipes. The same Select, native search ref and shared controls keep both fields at 44px in Chromium across three widths and both themes. Unchanged styling, hosted settings and API contracts.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

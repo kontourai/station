@@ -1857,6 +1857,19 @@ first: `unsupported` means the host predates the routes or never serves them
 there is no memory, or you may not read it), `invalid` or `unavailable`. A decision
 request carries no reviewer: the host decides who is reviewing from the request.
 
+Use `propose({requestKey, draft: {topic, value}})` for an owner-written
+memory or `draft: {replaces, value}` to correct a current reviewed claim.
+Both return the proposal ID in `id` and require a separate review decision.
+Call `chatModes()` when opening a new chat’s memory picker. An incomplete
+response refuses the choice. Pass `initialChatMemoryMode` on the first
+`sendExecutionMessage` only. The `InitialChatMemoryMode` contract accepts
+`read-only` and `temporary`. Omit the field for Normal. Preserve the key and
+mode when retrying a confirmed undelivered message.
+For a recorded chat, `chatMode(conversationId)` and
+`setChatMode(conversationId, mode)` return the server-confirmed `{mode}`.
+See [private memory](api.md#private-memory-preview) for availability and
+the first-message route.
+
 ### Project memory client
 
 `listProjectMemory`, `getProjectMemoryNote`, `createProjectMemoryNote`,
@@ -5676,6 +5689,11 @@ ID in `rootIds` for a direct record search. Check that the current Station offer
 and enables the preview before sending this option. Older hosts can ignore
 unknown options and use an embedding connection. A direct response reports
 `index.mode === 'local'`, `index.skippedRoots` and `index.scanLimitReached`.
+For `markdown-folder`, pass `validateKnowledgeRoot`’s `folderIdentity` back
+as `expectedFolderIdentity` to `createKnowledgeRoot` with the same path.
+If the folder changes, check it again before connecting. Use direct search. Show `index.incompleteRoots` when
+some files could not be read. Unpinned searches can include both live
+folders and indexed stores. Preserve server order in combined results.
 Display partial coverage separately from an empty result. Scores are local
 ranking weights and cannot be compared with vector distances.
 

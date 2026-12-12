@@ -16,6 +16,7 @@ import {
   closeFixtureServer,
   startOllamaFixture,
 } from './helpers/ollama-fixture';
+import { closeRunSetup, runSetupControl } from './helpers/run-setup';
 
 /**
  * archive#4537 item 3: multi-turn context retention, UNCOVERED anywhere per
@@ -124,16 +125,7 @@ test.describe('Multi-turn context retention', () => {
     fixtureServer = null;
   });
 
-  test('a second real turn carries the first turn as context in its request body', async ({
-    page,
-    request,
-    baseURL,
-  }) => {
-    const authenticatedRequest = createAuthenticatedE2ERequest(request);
-    test.setTimeout(300_000);
-    if (!baseURL) throw new Error('Playwright baseURL is required');
-    const browserHealth = await monitorBrowserHealth(page);
-
+  async function seedChat(authenticatedRequest: AuthenticatedE2ERequest) {
     suspended = await enabledLlmConnections(authenticatedRequest);
     await setConnectionsEnabled(authenticatedRequest, suspended, false);
     const chatRequests: CapturedChatBody[] = [];
@@ -185,6 +177,126 @@ test.describe('Multi-turn context retention', () => {
     seededAgentSlug = agentSlug;
     await waitForSeededAgent(authenticatedRequest, agentSlug);
 
+    return { agentSlug, agentName, chatRequests };
+  }
+
+  test('a new chat applies its memory choice before the first model request', async ({
+    request,
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const api = createAuthenticatedE2ERequest(request);
+    const preview = '/api/feature-previews/private-memory';
+    const { agentSlug, chatRequests } = await seedChat(api);
+    const marker = 'SAPPHIRE-' + Date.now();
+    const enable = await api.put(preview, { data: { enabled: true } });
+    expect(enable.ok()).toBe(true);
+    try {
+      await page.goto('/settings?view=knowledge');
+      const review = page.getByRole('region', { name: 'Review memory' });
+      await review.getByRole('button', { name: 'Add memory' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Add memory' });
+      await dialog.getByLabel('Topic').fill('Preferred stationery');
+      await dialog.getByLabel('What should Station remember?').fill(marker);
+      await dialog.getByRole('button', { name: 'Send for review' }).click();
+      await review
+        .getByRole('listitem')
+        .filter({ hasText: marker })
+        .getByRole('button', { name: 'Review' })
+        .click();
+      await review
+        .getByRole('button', { name: 'Remember', exact: true })
+        .click();
+      await expect(review.getByText('Saved.', { exact: true })).toBeVisible();
+
+      for (const [mode, label] of [
+        ['read-only', 'Don’t remember this chat'],
+        ['temporary', 'Temporary'],
+      ] as const) {
+        await page.goto('/');
+        const draft = page.getByRole('form', { name: 'Start work' });
+        await (
+          await runSetupControl(draft, (panel) =>
+            panel.getByRole('button', { name: /^Agent:/ }),
+          )
+        ).click();
+        await page
+          .getByRole('dialog', { name: 'Choose agent' })
+          .locator('[data-agent-slug="' + agentSlug + '"]')
+          .click();
+        await closeRunSetup(page);
+        const question = 'Which stationery should I use? ' + mode;
+        await draft
+          .getByRole('textbox', {
+            name: 'What would you like done?',
+            exact: true,
+          })
+          .fill(question);
+        await draft.getByRole('button', { name: 'More start options' }).click();
+        await page.getByRole('menuitem', { name: 'Private memory' }).click();
+        await page.getByRole('radio', { name: label }).click();
+        await page.getByRole('button', { name: 'Use for this chat' }).click();
+        const start = page.getByRole('region', {
+          name: 'New chat',
+          exact: true,
+        });
+        await expect(
+          start.getByRole('button', { name: 'Reset private memory to Normal' }),
+        ).toBeVisible();
+        const dispatch = page.waitForResponse(
+          (r) =>
+            r.request().method() === 'POST' &&
+            new URL(r.url()).pathname.startsWith('/api/orchestration/chat'),
+        );
+        await start.getByRole('button', { name: 'Start', exact: true }).click();
+        const response = await dispatch;
+        expect(new URL(response.url()).pathname).toBe(
+          '/api/orchestration/chat/with-private-memory',
+        );
+        expect(response.request().postDataJSON().initialChatMemoryMode).toBe(
+          mode,
+        );
+        expect(response.status(), await response.text()).toBe(200);
+        const { sessionId } = (await response.json()).data;
+        const setting = await api.get(
+          '/api/knowledge/memory/chats/' + encodeURIComponent(sessionId),
+        );
+        expect(await setting.json()).toEqual({ success: true, data: { mode } });
+        const matches = () =>
+          chatRequests.filter((body) =>
+            body.messages?.some(
+              (m) => m.role === 'user' && messageText(m).includes(question),
+            ),
+          );
+        await expect.poll(() => matches().length, { timeout: 30_000 }).toBe(1);
+        expect(JSON.stringify(matches()[0]).includes(marker)).toBe(
+          mode === 'read-only',
+        );
+        await expect(
+          page
+            .getByRole('log', { name: 'Conversation transcript' })
+            .getByText(FIXTURE_REPLY, { exact: true }),
+        ).toBeVisible();
+      }
+    } finally {
+      expect((await api.put(preview, { data: { enabled: false } })).ok()).toBe(
+        true,
+      );
+    }
+  });
+
+  test('a second real turn carries the first turn as context in its request body', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    const authenticatedRequest = createAuthenticatedE2ERequest(request);
+    test.setTimeout(300_000);
+    if (!baseURL) throw new Error('Playwright baseURL is required');
+    const browserHealth = await monitorBrowserHealth(page);
+
+    const { agentSlug, agentName, chatRequests } =
+      await seedChat(authenticatedRequest);
     await page.goto(new URL(`/agents/${agentSlug}`, baseURL).href);
     await openChatWithAgent(page, agentName);
 

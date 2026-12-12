@@ -66,9 +66,13 @@ built-in default-file and Obsidian adapters implement the checked-in Kit record
 contract; the conversation adapter is a read-only projection of Session history.
 Personal and Project are scope tags, not a universal uniqueness or authorization proof:
 the registry can allocate suffixed personal IDs, and the conversation root also has
-personal scope. The Settings card shows the first ordinary personal root the
-operator can read, excluding author-private memory and read-only conversation
-history. The Settings catalog calls this row `personal`; it uses the
+personal scope. Settings shows the first writable personal store alongside connected
+[Markdown folders](../../../src-server/knowledge-store/adapters/markdown-folder.ts).
+The folder adapter checks the selected directory identity at registration
+and each read. It projects ordinary text files into read-only records.
+[Scoped recall](../../../src-server/services/knowledge/local-recall.ts) can
+search them without sending their contents to a vector or graph index.
+Settings keeps private memory and conversation history separate. The Settings catalog calls this row `personal`; it uses the
 operator-owned root registry through the Knowledge API. Root removal clears
 the cached adapter. File storage registers newly allocated root IDs
 with create-only conflict checks; concurrent providers cannot overwrite a registered
@@ -113,12 +117,24 @@ person's Survey decisions and review-time events in
 [`MemoryReviewStore`](../../../src-server/knowledge-store/memory-review-store.ts), one
 atomic file per owner beside the Corpus store. The reviewer kind comes only from
 [`memoryReviewerKindForRequest`](../../../src-server/security/memory-reviewer-kind.ts).
-The first turn of a new Station-engine chat reads the brief through
-[`createMemoryBriefProvider`](../../../src-server/knowledge-store/memory-brief-provider.ts),
-which repeats the route's authority, access and delivery checks. The public client is
-`createPrivateMemoryClient` in the SDK;
-[review route tests](../../../src-server/routes/knowledge/__tests__/memory-review.routes.test.ts)
-pin the rules above, including the refusals.
+For a new chat,
+[`createMemoryBriefProvider`](../../../src-server/knowledge-store/memory-brief-provider.ts)
+reserves the owner's confirmed brief. Before dispatch it reopens the private root,
+checks access again and compares the reviewed text with the reservation.
+[Station chat](../../../src-server/routes/chat/chat-primary-stream.ts) and
+[external engine dispatch](../../../src-server/services/orchestration/orchestration-service.ts)
+check the current owner, preview and chat policy at invocation. For Claude Code,
+Codex and ACP, only the owner's first typed turn in a fresh local session qualifies.
+Station keeps the brief out of the authored message and replay metadata. Engines
+may keep it in their own conversation history.
+
+The SDK client is `createPrivateMemoryClient`.
+[Review route tests](../../../src-server/routes/knowledge/__tests__/memory-review.routes.test.ts)
+cover reviewer authority.
+[Station chat tests](../../../src-server/routes/chat/__tests__/chat-primary-stream.memory-brief.test.ts)
+check the composed input and receipt.
+[Project session tests](../../../src-server/services/projects/__tests__/project-session-context-seam.test.ts)
+inspect what Station sends to recording adapters for the external engines.
 
 The separate [Neo4j graph routes](../../../src-server/routes/knowledge/neo4j-graph-routes.ts)
 require current access to the exact registered root. Graph and shortest-path

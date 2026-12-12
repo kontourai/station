@@ -6,7 +6,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import {
   type AuthenticatedE2ERequest,
   expect,
@@ -186,6 +186,7 @@ test.describe
         await expect(
           section.getByText(record.body, { exact: true }),
         ).toBeVisible();
+        await section.getByRole('button', { name: 'Source IDs' }).click();
         await expect(
           section.getByText(record.id, { exact: true }),
         ).toBeVisible();
@@ -214,6 +215,7 @@ test.describe
         await lookup.press('Enter');
         await expect(panel.locator('mark')).toHaveText('ATLAS-1187');
         await panel.getByText('Deployment checklist', { exact: true }).click();
+        await panel.getByRole('button', { name: 'Source IDs' }).click();
         await expect(panel.getByText(record.id, { exact: true })).toBeVisible();
         await expect(
           panel.getByText(personalRoot.id, { exact: true }),
@@ -245,6 +247,150 @@ test.describe
       // guarantee), so this is a safe real-API cleanup call, not a mock.
       const deletion = await deleteRoot(authenticatedRequest, 'root:personal');
       expect(deletion.success).toBe(true);
+    });
+
+    test('a live Markdown folder coexists with personal notes, follows edits and disconnects without changing files', async ({
+      page,
+      authenticatedRequest,
+    }, testInfo) => {
+      const section = page.locator('#section-knowledge');
+      const original = join(vaultDir, 'welcome.md');
+      const before = readFileSync(original);
+      const previewUrl = `${API}/api/feature-previews/scoped-recall`;
+      const setPreview = async (enabled: boolean) =>
+        expect(
+          (
+            await authenticatedRequest.put(previewUrl, { data: { enabled } })
+          ).ok(),
+        ).toBe(true);
+      await setPreview(true);
+      try {
+        await page.goto('/settings?view=knowledge');
+        await section
+          .getByRole('button', { name: 'Create recommended store' })
+          .click();
+        const add = section.getByRole('button', { name: 'Add note' });
+        await expect(add).toBeVisible();
+        await section.getByRole('button', { name: 'Connect folder' }).click();
+        const path = section.getByLabel('Folder on this Station');
+        const connect = section.getByRole('button', {
+          name: 'Connect read only',
+        });
+        const check = section.getByRole('button', { name: 'Check folder' });
+        await expect(path).toBeFocused();
+        await path.fill(vaultDir);
+        await path.press('Escape');
+        await check.click();
+        await expect(connect).toBeEnabled();
+        await path.fill(emptyDir);
+        await path.press('Escape');
+        await expect(connect).toBeDisabled();
+        await check.click();
+        await expect(
+          section.getByText('Choose a folder with Markdown or text files.'),
+        ).toBeVisible();
+        await expect(connect).toBeDisabled();
+        await path.fill(vaultDir);
+        await path.press('Escape');
+        await check.click();
+        await connect.click();
+        const folder = section.getByRole('region', {
+          name: basename(vaultDir),
+        });
+        await expect(folder.getByText('Read only')).toBeVisible();
+        await expect(
+          folder.getByRole('button', { name: 'Add note' }),
+        ).toHaveCount(0);
+        await expect(add).toBeVisible();
+        const lookup = folder.getByRole('searchbox');
+        await lookup.fill('smoke-test');
+        await lookup.press('Enter');
+        await expect(folder.getByText('welcome.md')).toBeVisible();
+        await expect(folder.locator('mark')).toHaveText('smoke-test');
+        expect(readFileSync(original)).toEqual(before);
+        const after = Buffer.from('# Welcome\n\nNew release code PINE-463.\n');
+        writeFileSync(original, after);
+        await lookup.press('Enter');
+        await expect(
+          folder.getByText(/Nothing in this source matches/),
+        ).toBeVisible();
+        for (const theme of ['light', 'dark'] as const) {
+          await page.emulateMedia({
+            colorScheme: theme,
+            reducedMotion: 'reduce',
+          });
+          await page.reload();
+          await expect(page.locator('html')).toHaveAttribute(
+            'data-theme',
+            theme,
+          );
+          await lookup.fill('pine-463');
+          await lookup.press('Enter');
+          await expect(folder.locator('mark')).toHaveText('PINE-463');
+          await folder.getByText('welcome.md').click();
+          const copy = folder.getByRole('button', { name: 'Copy citation' });
+          await expect(copy).toBeVisible();
+          const sourceIds = folder.getByRole('button', { name: 'Source IDs' });
+          await expect(sourceIds).toHaveAttribute('aria-expanded', 'false');
+          for (const width of [390, 1440]) {
+            await page.setViewportSize({ width, height: 960 });
+            await lookup.focus();
+            await expect(lookup).toBeFocused();
+            for (const item of [
+              lookup,
+              copy,
+              sourceIds,
+              folder.getByRole('button', { name: 'Disconnect' }),
+            ]) {
+              await item.click({ trial: true });
+              const box = (await item.boundingBox())!;
+              expect(box.x).toBeGreaterThanOrEqual(0);
+              expect(box.x + box.width).toBeLessThanOrEqual(width);
+              if (width === 390) expect(box.height).toBeGreaterThanOrEqual(44);
+            }
+            const title = await folder
+              .getByText(basename(vaultDir), { exact: true })
+              .boundingBox();
+            const remove = await folder
+              .getByRole('button', { name: 'Disconnect' })
+              .boundingBox();
+            expect(remove!.x).toBeGreaterThanOrEqual(title!.x + title!.width);
+            await expect
+              .poll(() =>
+                folder.evaluate((el) => el.scrollWidth <= el.clientWidth),
+              )
+              .toBe(true);
+            await page.screenshot({
+              path: testInfo.outputPath(
+                `markdown-folder-${theme}-${width}.png`,
+              ),
+              animations: 'disabled',
+            });
+          }
+        }
+        await folder.getByRole('button', { name: 'Disconnect' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Disconnect folder?' });
+        await dialog.getByRole('button', { name: 'Cancel' }).click();
+        await expect(folder).toBeVisible();
+        await folder.getByRole('button', { name: 'Disconnect' }).click();
+        await dialog
+          .getByRole('button', { name: 'Disconnect', exact: true })
+          .click();
+        await expect(folder).toHaveCount(0);
+        await expect(add).toBeVisible();
+        expect((await fetchRoots(authenticatedRequest)).data).toEqual([
+          expect.objectContaining({
+            id: 'root:personal',
+            adapterId: 'kit-default-store',
+          }),
+        ]);
+        expect(readFileSync(original)).toEqual(after);
+        expect(
+          (await deleteRoot(authenticatedRequest, 'root:personal')).success,
+        ).toBe(true);
+      } finally {
+        await setPreview(false);
+      }
     });
 
     test('connecting an existing Obsidian vault is honest about a bad path and real about a good one', async ({

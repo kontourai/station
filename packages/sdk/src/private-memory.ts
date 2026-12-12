@@ -5,6 +5,7 @@ import {
   type MemoryBrief,
   type MemoryDecisionRequest,
   type MemoryDecisionResult,
+  type MemoryDraftRequest,
   type MemoryMeasurement,
   type MemoryQueue,
   type MemoryRecall,
@@ -115,6 +116,11 @@ export function createPrivateMemoryClient(options: ClientOptions) {
   const chat = (conversationId: string) =>
     `${base}/chats/${encodeURIComponent(conversationId)}`;
   return {
+    /** Stage an operator statement for review. Keep requestKey stable until the draft changes. */
+    propose: async (input: MemoryDraftRequest, signal?: AbortSignal) =>
+      read<{ id: string }>(
+        await mutateJson(`${base}/proposals`, 'POST', request(signal), input),
+      ),
     /** Probe only on opening the picker. A partial or older host cannot honor every choice. */
     chatModes: async (signal?: AbortSignal) => {
       const data = await read<{ modes: ChatMemoryMode[] }>(

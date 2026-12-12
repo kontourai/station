@@ -160,11 +160,16 @@ describe('desktop startup readiness static boundary', () => {
 
   it('source-only wiring: connects service convergence and failed-probe invalidation', () => {
     const tray = read('src-desktop/src/tray.rs');
+    const dispatch = rustBlock(tray, 'fn dispatch_server_control(');
+    expect(shape(dispatch)).toContain(
+      shape(`Ok(ServerControl::Installed(action, _)) => match context.service {
+        Some(service) => run_service_action(&app, action, service),`),
+    );
     const action = rustBlock(tray, 'fn run_service_action(');
     expect(shape(action)).toContain(
       shape(`converge_service_action(
-      || crate::invalidate_home_ownership(&app),
-      || { let _ = update_once(&app); },
+      || crate::invalidate_home_ownership(app),
+      || { let _ = update_once(app); },
       thread::sleep,
     );`),
     );

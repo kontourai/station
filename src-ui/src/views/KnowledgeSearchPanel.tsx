@@ -1,4 +1,7 @@
-import type { KnowledgeStoreRoot } from '@kontourai/station-contracts/knowledge-store';
+import {
+  type KnowledgeStoreRoot,
+  MARKDOWN_FOLDER_ADAPTER_ID,
+} from '@kontourai/station-contracts/knowledge-store';
 import { useKnowledgeRootsQuery } from '@kontourai/station-sdk';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { Select } from '@kontourai/ui/react';
@@ -126,7 +129,11 @@ function SourcePicker({
           registrationId={root.registrationId}
           authority={authority}
           mode={direct ? 'local' : 'indexed'}
-          allowIndex={direct && indexReady}
+          allowIndex={
+            direct &&
+            indexReady &&
+            root.adapterId !== MARKDOWN_FOLDER_ADAPTER_ID
+          }
           canAddNote={false}
         />
       )}

@@ -336,6 +336,22 @@ export function ProjectDocumentImport({
       setError(userFacingErrorMessage(cause));
     }
   }
+  if (
+    !saved &&
+    !preview.length &&
+    !preparing &&
+    !error &&
+    (!eligible.length || !canManage)
+  ) {
+    if (!canManage || !sourcesAvailable) return null;
+    return (
+      <p>
+        {roots.some((root) => root.adapterId === 'kit-default-store')
+          ? 'Connect a new library to import files. Older libraries only support browsing.'
+          : 'Create a document library to import files.'}
+      </p>
+    );
+  }
   return (
     <section aria-label="Import documents" className="project-sources__form">
       <h3>Import documents</h3>
@@ -498,14 +514,7 @@ export function ProjectDocumentImport({
                 ))}
               </select>
             </label>
-          ) : roots.some((root) => root.adapterId === 'kit-default-store') ? (
-            <p>
-              Connect a new document library below. Older libraries only support
-              browsing here.
-            </p>
-          ) : (
-            <p>Create a document library below to import files.</p>
-          )}
+          ) : null}
           {sourcesAvailable && destination && !target && (
             <p role="status">
               The destination changed. Choose a store again to keep your file

@@ -21,6 +21,7 @@ import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycl
 import { FileStorageConflictError } from '../domain/project-file-transactions.js';
 import { assertExistingPathInside } from '../utils/path-containment.js';
 import { resolveHomeDir } from '../utils/paths.js';
+import type { ChatMemoryPolicy } from './chat-memory-policy.js';
 import { ReadOnlyStoreError } from './errors.js';
 import type {
   KnowledgeStoreProvider,
@@ -99,6 +100,7 @@ export class MemoryRootManager {
     private readonly persistence: KnowledgeStoreRootPersistence,
     home: string,
     private readonly enabled: () => boolean,
+    private readonly chatMemory?: ChatMemoryPolicy,
   ) {
     this.home = resolve(home);
     store.registerAdapter({
@@ -385,10 +387,21 @@ export class MemoryRootManager {
   ): Promise<string> {
     const capturedCandidate = structuredClone(candidate);
     const capturedEvidence = structuredClone(evidence);
-    return this.withOwner(authority, root, assertCurrent, (adapter) =>
-      adapter.proposeCreate(capturedCandidate, proposerId, capturedEvidence, {
-        requestKey,
-      }),
+    const capture = this.chatMemory?.captureGuard(
+      authority.userId,
+      capturedCandidate,
+    );
+    return this.withOwner(
+      authority,
+      root,
+      () => {
+        assertCurrent();
+        capture?.();
+      },
+      (adapter) =>
+        adapter.proposeCreate(capturedCandidate, proposerId, capturedEvidence, {
+          requestKey,
+        }),
     );
   }
 }

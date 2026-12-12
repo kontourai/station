@@ -1,12 +1,15 @@
 import { unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { decodeEnvelope } from '@kontourai/flow-agents/memory-envelope';
 import {
   INJECTED_MEMORY_CLOSE,
   INJECTED_MEMORY_OPEN,
 } from '@kontourai/flow-agents/memory-marker';
 import type { KnowledgeStoreRoot } from '@kontourai/station-contracts/knowledge-store';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
+import { Hono } from 'hono';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { createPrivateMemoryClient } from '../../../../packages/sdk/src/private-memory.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import {
@@ -15,6 +18,7 @@ import {
   OWNER,
 } from '../../../knowledge-store/__tests__/memory-claim-fixtures.js';
 import { KnowledgeStoreProvider } from '../../../knowledge-store/knowledge-store-provider.js';
+import { createMemoryBriefProvider } from '../../../knowledge-store/memory-brief-provider.js';
 import { MemoryReviewService } from '../../../knowledge-store/memory-review.js';
 import { MemoryRootManager } from '../../../knowledge-store/memory-root.js';
 import { createMemoryRoutes } from '../memory-routes.js';
@@ -563,6 +567,28 @@ test('the brief leaves out sealed memory and unreviewed memory unless asked', as
   expect(withUnreviewed.text).not.toContain('weekly');
   // Memory shared only with someone else is not briefed to this person.
   expect(withUnreviewed.text).not.toContain('Sam');
+  for (const name of ['Sam', 'weekly']) {
+    const [hidden] = (await h.json(await h.get(`/memory/recall?q=${name}`)))
+      .entries;
+    await h.post(`/memory/queue/${hidden.itemId}/decision`, {
+      outcome: 'accept',
+    });
+    const [reviewed] = (await h.json(await h.get(`/memory/recall?q=${name}`)))
+      .entries;
+    expect(reviewed).toMatchObject({
+      review: { label: 'confirmed' },
+      canCorrect: false,
+    });
+    const write = await h.post('/memory/proposals', {
+      requestKey: `forbidden-${name}`,
+      draft: {
+        replaces: reviewed.claimId,
+        value: 'A correction cannot widen visibility',
+      },
+    });
+    expect(write.status).toBe(409);
+  }
+  expect((await h.json(await h.get('/memory/brief'))).entries).toEqual([]);
 });
 
 test('review time and routed share are measured per run', async () => {
@@ -901,4 +927,205 @@ test('a decision response the delivery guard refuses is not delivered', async ()
     outcome: 'hold',
   });
   expect(response.status).toBe(403);
+});
+
+test('a private draft reaches a fresh chat only after review, and an approved correction survives restart', async () => {
+  const home = makeTempDir('station-memory-draft-');
+  vi.stubEnv('STATION_HOME', home);
+  const start = () => {
+    const persistence = new FileStorageAdapter(home);
+    const manager = new MemoryRootManager(
+      new KnowledgeStoreProvider(persistence),
+      persistence,
+      home,
+      () => true,
+    );
+    const review = new MemoryReviewService({ manager, home });
+    const access = {
+      manager,
+      review,
+      enabled: () => true,
+      mayReadRoot: async (_: Request, root: KnowledgeStoreRoot) =>
+        root.readPolicy?.ownerId === OWNER,
+      guardReadResponse: async (
+        _: Request,
+        _roots: readonly KnowledgeStoreRoot[],
+        response: Response,
+      ) => response,
+    };
+    const app = new Hono().route(
+      '/api/knowledge',
+      createMemoryRoutes({
+        ...access,
+        authority: () => ({ scope: owner, assertCurrent: () => {} }),
+        reviewerKind: () => 'human',
+      }),
+    );
+    vi.stubGlobal(
+      'fetch',
+      (input: string | URL | Request, init?: RequestInit) =>
+        app.request(String(input), init),
+    );
+    const provider = createMemoryBriefProvider({
+      ...access,
+      authority: () => owner,
+      isRequestCurrent: () => true,
+    });
+    const turn = async (conversationId: string, relayOwner = OWNER) => {
+      const brief = await provider(new Request('http://station.test/chat'), {
+        conversationId,
+        relayOwner,
+      });
+      brief?.delivered();
+      return brief;
+    };
+    return {
+      turn,
+      client: createPrivateMemoryClient({ apiBase: 'http://station.test' }),
+    };
+  };
+  try {
+    const { client, turn } = start();
+    await expect(client.queue()).rejects.toMatchObject({ status: 404 });
+    const input = {
+      requestKey: 'new',
+      draft: { topic: 'Coffee', value: 'I prefer espresso' },
+    };
+    const [first, retry] = await Promise.all([
+      client.propose(input),
+      client.propose(input),
+    ]);
+    expect(first.id).toBeTruthy();
+    expect(retry.id).toBe(first.id);
+    await expect(
+      client.propose({ ...input, draft: { ...input.draft, value: 'changed' } }),
+    ).rejects.toMatchObject({ status: 409 });
+    const queue = await client.queue();
+    expect(queue.items).toHaveLength(1);
+    const original = queue.items[0]!;
+    expect(original).toMatchObject({
+      status: 'pending',
+      proposed: {
+        proposalId: first.id,
+        speaker: 'user',
+        source: { excerpt: input.draft.value },
+      },
+    });
+    expect((await turn('pending'))?.entries).toBe(0);
+    await client.decide(original.itemId, { outcome: 'accept' });
+    expect((await turn('first'))?.text).toContain('I prefer espresso');
+    const correction = {
+      requestKey: 'change',
+      draft: { replaces: original.proposed.claimId, value: 'I prefer tea' },
+    };
+    await client.propose(correction);
+    const replacement = (await client.queue()).items[0]!;
+    expect(replacement).toMatchObject({
+      status: 'pending',
+      current: { value: 'I prefer espresso' },
+      proposed: { source: { excerpt: 'I prefer tea' } },
+    });
+    const waiting = await turn('waiting');
+    expect(waiting?.text).toContain('I prefer espresso');
+    expect(waiting?.text).not.toContain('I prefer tea');
+    await client.decide(replacement.itemId, { outcome: 'accept' });
+    expect(await turn('waiting')).toBeNull();
+    const restarted = start();
+    expect(await restarted.client.propose(correction)).toEqual({
+      id: replacement.proposed.proposalId,
+    });
+    const fresh = await restarted.turn('fresh');
+    expect(fresh?.text).toContain('I prefer tea');
+    expect(fresh?.text).not.toContain('espresso');
+    expect(await restarted.turn('stranger', 'human:other')).toBeNull();
+    const [originalResult] = (await restarted.client.recall('espresso'))
+      .entries;
+    expect(originalResult).toMatchObject({
+      canCorrect: false,
+      replacedBy: [
+        { claimId: replacement.proposed.claimId, label: 'confirmed' },
+      ],
+    });
+    expect((await restarted.client.recall('tea')).entries[0]).toMatchObject({
+      canCorrect: true,
+      replaces: [{ claimId: original.proposed.claimId }],
+    });
+    await expect(
+      restarted.client.propose({ ...correction, requestKey: 'stale' }),
+    ).rejects.toMatchObject({ status: 409 });
+    const next = {
+      requestKey: 'next',
+      draft: {
+        replaces: replacement.proposed.claimId,
+        value: 'I prefer juice',
+      },
+    };
+    await restarted.client.propose(next);
+    const third = (await restarted.client.queue()).items[0]!;
+    expect(third.current?.value).toBe('I prefer tea');
+    await restarted.client.decide(third.itemId, { outcome: 'reject' });
+    expect((await restarted.turn('after-reject'))?.text).toContain(
+      'I prefer tea',
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test('drafts refuse forged source, reviewer, audience and stale targets and cannot be staged by agents', async () => {
+  const h = await setup();
+  const input = {
+    requestKey: 'draft',
+    draft: { topic: 'Tone', value: 'Short replies' },
+  };
+  const path = '/memory/proposals';
+  for (const extra of [
+    { source: { ref: 'session:1' } },
+    { visibility: { kind: 'public' } },
+    { reviewerKind: 'human' },
+    { topic: ' ' },
+    { value: ' ' },
+    { value: INJECTED_MEMORY_OPEN },
+  ]) {
+    expect(
+      (await h.post(path, { ...input, draft: { ...input.draft, ...extra } }))
+        .status,
+    ).toBe(400);
+  }
+  expect((await h.post(path, input, h.as('agent'))).status).toBe(403);
+  expect((await h.post(path, input, h.as('human', null))).status).toBe(403);
+  expect(
+    (
+      await h.post(path, {
+        ...input,
+        draft: { replaces: `sha256:${'1'.repeat(64)}`, value: 'Unknown' },
+      })
+    ).status,
+  ).toBe(409);
+  h.state.enabled = false;
+  expect((await h.post(path, input)).status).toBe(404);
+  h.state.enabled = true;
+  expect(await h.json(await h.get(path))).toEqual([]);
+  expect((await h.post(path, input)).status).toBe(201);
+  const [proposal] = await h.json(await h.get(path));
+  expect(proposal.proposer_id).toBe(OWNER);
+  expect(decodeEnvelope(proposal.candidate.body)).toMatchObject({
+    agreement: null,
+    claim: {
+      source: { role: 'user', excerpt: input.draft.value },
+      visibility: { kind: 'restricted', audiences: [OWNER] },
+    },
+  });
+  const [pending] = (await h.json(await h.get('/memory/queue'))).items;
+  await h.post(
+    `/memory/queue/${pending.itemId}/decision`,
+    { outcome: 'accept' },
+    h.as('agent'),
+  );
+  expect(
+    (await h.json(await h.get('/memory/brief?includeUnreviewed=1'))).entries,
+  ).toEqual([]);
+  expect((await h.post(path, { ...input, requestKey: 'copy' })).status).toBe(
+    409,
+  );
 });

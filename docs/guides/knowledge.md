@@ -61,7 +61,7 @@ the query to that model and searches the same index used by the CLI and
 Knowledge tools. The results reflect your access. A particular agent can
 have narrower access.
 
-Expand a match to see its source and record IDs or **Copy citation**. An
+Expand a match and choose **Source IDs** or **Copy citation**. An
 empty or outdated index can miss records. Try **Text** on a file store or
 run `./station knowledge reindex --root <id>`. After reconnecting a source,
 choose **Refresh** and select it again. The picker excludes conversations,
@@ -91,7 +91,7 @@ into a matching store. Agents can find the published text through direct search.
 A draft stays in Task memory until someone promotes it.
 
 Without embeddings, the CLI and agent search use text matching on current
-default-file and Obsidian Kit records. An exact ID or alias ranks ahead of
+default-file records, Obsidian Kit records and connected notes folders. An exact ID or alias ranks ahead of
 title and body matches. Direct searches exclude retired and expired records.
 They examine up to 1,000 records using up to 16 distinct query terms, with
 a 1,024-character query limit and no metadata filters. Station lists record IDs and
@@ -100,9 +100,47 @@ reached limit mean results are partial. Conversation history and author-private
 records have separate access paths. Plain Markdown in an Obsidian vault
 does not automatically become a Kit record.
 
-With an embedding connection, normal agent and CLI searches still use the
-index. Turning off the preview restores the original tool scope and embedding
-requirement. See the [rollout and evidence plan](../plans/memory-and-sources.md).
+With a search model, agents and the CLI use the index for indexed sources
+and read connected Markdown folders directly. A folder-only search stays local.
+A mixed search sends the query to the model and alternates matches from the
+two lists. A whole phrase or exact file ID puts the text match first. Filters
+and queries longer than 1,024 characters skip folders in mixed searches.
+Turning off the preview hides connected folders, keeps their registrations
+and restores the original tool scope and embedding requirement.
+See the [rollout and evidence plan](../plans/memory-and-sources.md).
+
+### Search a live folder or Obsidian vault
+
+With **Scoped recall** on, choose a folder on the Station host. The folder
+can coexist with a store for saved notes. Choose a dedicated notes folder.
+People with access will see future edits and new files in its subfolders.
+
+| Who should find the notes? | Where to connect |
+| --- | --- |
+| You and your personal agents | **Settings → Your knowledge → Markdown folders → Connect folder**. Check the folder, then choose **Connect read only**. |
+| Project members and agents with access to that Project | **Project settings → Sources → Connect an existing library on this Station**. Select **Markdown folder · read only**, check the source, then choose **Share folder**. |
+
+Search for a distinctive phrase in the folder row. Expand a result for its
+relative path and citation. A citation follows edits at the same path.
+Renaming a file changes its ID. A missing or replaced folder requires a new
+connection. **Disconnect** leaves the files in place. Earlier messages can
+still contain excerpts.
+
+Station reads UTF-8 `.md`, `.markdown` and `.txt` files up to 64 KiB each.
+Each folder read stops at 8 MiB or 1,000 files and uses the directory scan's
+entry, depth and local `.gitignore` rules. Hidden entries, links and build
+folders are excluded. Partial results can indicate an unreadable file or
+a scan limit. Narrow the folder or fix the files and search again.
+
+Station checks the folder identity on each read, including after restart.
+It refuses the user home itself and any folder containing or inside Station
+data. The folder adapter never writes files or sends file bodies for indexing.
+Agents can receive matching text through Knowledge tools. A read-only
+connection does not restrict shell access or other tools. Connecting the
+same folder separately to a Project shares those notes with that Project.
+Each registration has its own audience and disconnect action. Disabling
+the preview blocks future folder reads. An open chat may retain its existing
+tools and previous results.
 
 ## Two layers: store vs. index
 
@@ -273,11 +311,44 @@ Corpus provides a cascade preview, but Station does not show it yet.
 Erasure remains unavailable until index cleanup and recovery are fenced
 ([#4593](https://github.com/kontourai/station/issues/4593)).
 
+### Choose what a chat remembers
+
+On a personal Station with **Private memory** on, choose **More start
+options → Private memory** before you start a chat. The composer shows your
+selection. Remove it to return to Normal. In an existing chat, choose
+**More → Private memory**. A saved choice follows the conversation when you
+change engines or restart Station.
+
+| Choice | Use confirmed private memories | Allow new private memories from this chat |
+| --- | --- | --- |
+| Normal | Yes | Yes |
+| Don’t remember this chat | Yes | No |
+| Temporary | No | No |
+
+All three keep chat history. The choice applies to future private memory
+requests. It cannot withdraw context already sent to an engine. Project
+instructions, Task state, ordinary sources, shell access and the engine's own
+history are separate. You can still write a memory yourself in Settings.
+
+If Station cannot confirm delivery of the first message, it checks the
+original send. After confirmed non-delivery, **Retry** keeps the same
+choice and message key. A host that cannot use the choice cannot start the
+chat with it.
+
 ### Review, recall and brief
 
-With the preview on, **Settings → Your knowledge → Your
-saved memories** does three things with what your agents have
-learned about you and your work:
+In **Settings → Your knowledge → Your saved memories**, choose **Add
+memory**, enter a topic and a statement, and choose **Send for review**.
+Open **Review** and choose **Remember** or **Don’t save**. Station uses
+your words as evidence and creates your private store on the first draft.
+
+To replace something, search for it and choose **Correct**. Edit the
+statement, send it for review, then compare the two versions. **Keep
+current** leaves the old version active. **Use new** changes what future
+briefings include. Both versions remain searchable with links to each
+other. Only the current reviewed version offers **Correct**.
+
+For memories from other sources:
 
 - **You check the doubtful ones.** Station asks you only when a new memory
   disagrees with an older one, replaces something Station remembers, came from a
@@ -294,11 +365,14 @@ learned about you and your work:
   The external session must have a recorded owner that matches your signed-in
   identity. Station labels the brief as background. It leaves out unreviewed,
   rejected, superseded, inferred and hidden claims. The entry budget is 6 KB.
-  Disabling the preview stops future delivery.
+  Before sending the first turn, Station checks your access again and
+  compares the brief with the current reviewed entries. If access changed,
+  the preview is off or the entries changed, your message goes ahead
+  without the reserved brief. Earlier turns remain in the engine’s history.
 
-Only you, signed in at this Station, can approve a memory. If an agent or another
-device tries, Station saves it as a note and the memory keeps waiting for you. A
-replacement reaches new chats only after you confirm it. The exact list of who
+Only the owner at the host or on a qualifying paired device can confirm a
+memory. An agent’s review is recorded as a note and the memory keeps
+waiting for you. A replacement reaches new chats only after you confirm it. The exact list of who
 counts is in the [threat model](../security/remote-access-threat-model.md).
 
 How it works, for integrators:
@@ -361,8 +435,8 @@ Known limits:
   several people could see is therefore queued too: you decide it, and it still
   shows in search meanwhile. The envelope's own record of its source is ignored,
   because it cannot be checked. Real source custody is the Surface work above.
-- **Replacements aren't checked.** Search shows what a memory replaces, but
-  Station doesn't yet confirm that the replacement is valid.
+- **Corrections.** Owner-written replacements must target a current reviewed
+  claim. An external producer’s proposed link alone cannot confirm a correction.
 - **External engines.** Station attaches the brief to the model input for a new
   local session. The typed message, Station's replay input and repository files
   exclude the brief. Station redacts known credential formats before delivery.
@@ -660,7 +734,7 @@ Station user actually gets a knowledge store in the first place, without reading
 
 **Your knowledge** in Settings is an operator-managed personal store on
 the connected Station. Settings search and the published registry identify
-this row as personal. The card displays the first ordinary personal root
+this row as personal. The card displays the first ordinary personal store alongside connected [Markdown folders](#search-a-live-folder-or-obsidian-vault)
 returned by the server. It skips author-private memory roots and the read-only
 `root:conversations` root. The registry permits multiple personal roots, and
 the card keeps using the first eligible one. Agent access still depends on
@@ -675,9 +749,9 @@ location to `{dataDir}/knowledge/personal` (typically `<STATION_HOME>/knowledge/
 built-in Kit default-store adapter. Once it exists, the section shows its location, display name, and
 adapter instead of the create action.
 
-**Connecting an existing Obsidian vault.** Instead of creating a fresh store, you can connect a vault
-you already keep in Obsidian, via the "Connect an existing Obsidian vault instead" affordance (only
-offered while there is no personal knowledge store yet — this form stops offering creation once it finds a personal root). Enter the vault's path, then run "Validate" before "Connect" becomes available. Validation
+**Connecting an Obsidian Kit store.** For ordinary notes, use [Markdown folders](#search-a-live-folder-or-obsidian-vault). For a writable Kit store, connect a vault
+you already keep in Obsidian, via **Connect a writable Obsidian store** (with Scoped recall off, **Connect an existing Obsidian vault instead**). This is only
+offered until you have a writable personal store. Enter the vault's path, then run "Validate" before "Connect" becomes available. Validation
 checks that the path exists, is a directory, and looks like a real vault (it has an `.obsidian/`
 folder, or is simply non-empty). An honest failure — a missing path, a path that isn't a directory,
 or an empty directory with no `.obsidian/` marker — is shown as a named error with the real reason
