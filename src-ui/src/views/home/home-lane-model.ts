@@ -80,7 +80,7 @@ export { isTerminalLifecycle };
  */
 export const LIVE_LANE_LABELS: Record<LiveLaneId, string> = {
   needsYou: WORK_STATUS_WORDS.needsYou,
-  running: 'Running',
+  running: WORK_STATUS_WORDS.working,
   idle: WORK_STATUS_WORDS.idle,
 };
 

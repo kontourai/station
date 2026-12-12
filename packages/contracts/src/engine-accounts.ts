@@ -68,6 +68,8 @@ export interface EngineAccounts {
   allowed?: { signIn: boolean };
 }
 export interface EngineAccountUsageWindow {
+  /** Set only for a provider observation known to cover the whole account. */
+  scope?: 'account';
   id: string;
   label: string;
   usedPercent: number;

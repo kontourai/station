@@ -10,6 +10,7 @@ import {
 import { isPlainLeftClick } from '../../utils/attentionOpen';
 import { relativeTimeAgo } from '../../utils/relativeTime';
 import { durationText, runInstant } from '../../utils/runTime';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { PageSection } from '../PageSection';
@@ -28,46 +29,33 @@ import { useDeepLinkRunFocus } from './useDeepLinkRunFocus';
 import { useRunOutput } from './useRunOutput';
 import './JobDetail.css';
 
-/** A run's tone as the shared chip says it: green fine, red failed, amber waiting on you. */
 const RUN_TONE = {
-  ok: 'positive',
+  idle: 'neutral',
   fail: 'negative',
   attention: 'caution',
   pending: 'active',
 } as const;
 
-/**
- * `RunStatus` is a 7-member tri-state, not a boolean: only `completed` is a
- * genuine success and only `failed`/`cancelled` are genuine failures. Every
- * other value (`queued`, `starting`, `running`, `waiting_for_approval`) is
- * still in flight — none of them are a failure, and rendering them as one
- * (the previous `status === 'completed' ? ok : fail` check did exactly that)
- * shows an in-progress or user-actionable run as already broken.
- *
- * `waiting_for_approval` is singled out as its own "attention" tone rather
- * than folded into "pending": it is the one state where the run is stalled
- * on *this user*, not on the system, so it reads differently from "still
- * running" at a glance.
- */
+/** A completed or canceled run is at rest. Only a failure uses the error tone. */
 function runStatusVisual(status: RunStatus): {
-  tone: 'ok' | 'fail' | 'pending' | 'attention';
+  tone: 'idle' | 'fail' | 'pending' | 'attention';
   label: string;
 } {
   switch (status) {
     case 'completed':
-      return { tone: 'ok', label: 'Completed' };
+      return { tone: 'idle', label: WORK_STATUS_WORDS.idle };
     case 'failed':
-      return { tone: 'fail', label: 'Failed' };
+      return { tone: 'fail', label: WORK_STATUS_WORDS.failed };
     case 'cancelled':
-      return { tone: 'fail', label: 'Cancelled' };
+      return { tone: 'idle', label: WORK_STATUS_WORDS.canceled };
     case 'waiting_for_approval':
-      return { tone: 'attention', label: 'Waiting for approval' };
+      return { tone: 'attention', label: WORK_STATUS_WORDS.needsYou };
     case 'queued':
       return { tone: 'pending', label: 'Queued' };
     case 'starting':
       return { tone: 'pending', label: 'Starting' };
     case 'running':
-      return { tone: 'pending', label: 'Running' };
+      return { tone: 'pending', label: WORK_STATUS_WORDS.working };
     default: {
       // Exhaustive by construction: adding a RunStatus without deciding its
       // tone is a COMPILE error here, not a silent default. That matters

@@ -22,6 +22,7 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
   expect(git.status, git.stderr).toBe(0);
   mkdirSync(join(cwd, 'scripts'));
   mkdirSync(join(cwd, 'src-ui/src/views'), { recursive: true });
+  mkdirSync(join(cwd, 'src-ui/src/components/status'), { recursive: true });
   const baseline = join(cwd, 'scripts/ui-copy-style-baseline.json');
   const view = join(cwd, 'src-ui/src/views/Sync.tsx');
   const run = (...args: string[]) =>
@@ -34,7 +35,11 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
     });
   writeFileSync(
     view,
-    'export const V = () => <p>Station reconciled the run. Loading...</p>;',
+    'export const V = () => <p>Station reconciled the run. Loading...</p>; export const Control = () => <><span>running</span><button>Done</button></>;',
+  );
+  writeFileSync(
+    join(cwd, 'src-ui/src/views/EngineHealth.tsx'),
+    'export const Health = () => <span>Needs attention</span>;',
   );
   // The test file is excluded even though it holds the same copy.
   writeFileSync(
@@ -69,8 +74,8 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
     'export const V = () => <p>Station reconciled the authority — again. Loading...</p>;',
   );
   writeFileSync(
-    join(cwd, 'src-ui/src/views/New.tsx'),
-    'export const N = () => <Row description="Fixed in station#1234." />;',
+    join(cwd, 'src-ui/src/components/status/New.tsx'),
+    'export const N = () => <><Row description="Fixed in station#1234." /><span aria-label="Stopped" /></>;',
   );
   const grown = run();
   expect(grown.error).toBeUndefined();
@@ -78,7 +83,8 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
   for (const expected of [
     'src-ui/src/views/Sync.tsx: jargon:authority (+1)',
     'src-ui/src/views/Sync.tsx: em-dash (+1)',
-    'src-ui/src/views/New.tsx: issue-ref (+1)',
+    'src-ui/src/components/status/New.tsx: issue-ref (+1)',
+    'src-ui/src/components/status/New.tsx: retired-work-status (+1)',
     '"Station reconciled the authority — again. Loading..."',
     'do not widen the baseline. See docs/guides/ui-copy.md.',
   ]) {
@@ -91,10 +97,12 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
   const refused = run('--update');
   expect(refused.status, refused.stdout).toBe(1);
   expect(refused.stderr).toContain('Refusing to write a baseline that grows');
-  expect(refused.stderr).toContain('src-ui/src/views/New.tsx: issue-ref (+1)');
+  expect(refused.stderr).toContain(
+    'src-ui/src/components/status/New.tsx: issue-ref (+1)',
+  );
   expect(
     JSON.parse(readFileSync(baseline, 'utf8')).files[
-      'src-ui/src/views/New.tsx'
+      'src-ui/src/components/status/New.tsx'
     ],
   ).toBeUndefined();
 
@@ -103,7 +111,10 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
   expect(JSON.parse(readFileSync(baseline, 'utf8'))).toEqual({
     version: 1,
     files: {
-      'src-ui/src/views/New.tsx': { 'issue-ref': 1 },
+      'src-ui/src/components/status/New.tsx': {
+        'issue-ref': 1,
+        'retired-work-status': 1,
+      },
       'src-ui/src/views/Sync.tsx': {
         'ascii-ellipsis': 1,
         'em-dash': 1,
@@ -126,7 +137,10 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
     view,
     'export const V = () => <button title="Agent & model" />;',
   );
-  writeFileSync(join(cwd, 'src-ui/src/views/New.tsx'), 'export {};');
+  writeFileSync(
+    join(cwd, 'src-ui/src/components/status/New.tsx'),
+    'export {};',
+  );
   expect(run().status).toBe(0);
 
   const hook = 'src-ui/src/hooks/useAgentModelLabel.ts';
