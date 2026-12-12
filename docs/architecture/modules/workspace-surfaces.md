@@ -778,6 +778,16 @@ shows publication-specific labels. The service retains visits in memory and
 rechecks both the observer and each visible person. Ordinary Task room joins,
 past message authors and Project membership never populate this roster.
 
+Only the [human reply box](../../../src-ui/src/views/account/GuestTaskReply.tsx)
+signals typing. After a separate opt-in for a visible visit, the client sends
+a boolean on focused edits, at most once every 2.5 seconds while typing
+continues. It stops on blur, send, empty text or 2.5 seconds of inactivity.
+Restored drafts, Agent prompts and answer comments do not signal. The
+server expires activity after five seconds independently of the 30-second
+visit. The [account check](../../../src-ui/src/views/account/guest-account-authority.ts)
+can group simultaneous checks for the same host and person only before
+dispatch. A check after a response always needs a fresh read.
+
 Immutable output review uses the same room history, rather than a second
 feedback journal. [TaskOutputModule](../../../src-server/services/projects/task-output-module.ts)
 validates fresh version targets against retained output and Task/Project identity;

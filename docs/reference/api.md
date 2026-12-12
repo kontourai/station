@@ -1349,6 +1349,7 @@ checks the account, approved browser, membership, Task incarnation and share.
 | GET | Direct account session, matching approved Device with `orchestration:read`, Project `view` | Other people who chose to appear in this publication |
 | POST `show` | Same plus `orchestration:operate` and a current participating Device | Start a 30-second visit and return its `leaseId` |
 | POST `renew` | Same person, browser, session, publication, generation and live lease | Extend this visit for another 30 seconds |
+| POST `typing` | Same checks as renewal plus Project `discuss` and `X-Station-Typing: 1` | Set or clear this visit’s activity without extending the visit |
 | POST `hide` | Same checks as renewal | End this visit. A second visible tab can keep the person visible. |
 
 POST accepts up to 2 KiB of JSON. Send `{ command, generation, visitId }` for
@@ -1359,13 +1360,30 @@ Neither a GET nor a subscription publishes a person.
 A successful response wraps `data` in `{ success: true, data }`. Its version is
 `station.shared-task-presence/v1`. It includes `shareId`, `generation`,
 `canPublish` and `people` with opaque `key` and `label` pairs. A publisher
-can preview `selfLabel` before consenting. Only show and renew return a
-lease ID. The [service](../../src-server/services/projects/shared-task-presence.ts)
+can preview `selfLabel` before consenting. Show, renew and typing return the
+visit’s `leaseId`. The [service](../../src-server/services/projects/shared-task-presence.ts)
 counts each person once across visits and excludes the reader. A label such as
 **Participant 123** applies to this publication. It cannot identify a message
-author, a Device or a member in another Task. No draft or typing state is sent.
+author, a Device or a member in another Task.
 
-The [history watch](#shared-task-updates) accepts the same optional header.
+**Optional typing indicators.** Include `X-Station-Typing: 1` on presence
+GET and POST to receive the following optional fields. Without this header
+the original roster shape is unchanged and the typing command is unavailable.
+
+| Field | When it appears |
+| --- | --- |
+| `canType: true` | The caller can publish presence and has `discuss`. Ask separately before sharing typing. |
+| `people[].typing: true` | At least one visible visit for this person has current typing activity. Even read-only observers can see it. |
+
+After consent and a successful `show`, send exactly
+`{ command: 'typing', generation, visitId, leaseId, sequence, typing }`.
+Use a positive safe integer `sequence` that increases across starts, refreshes
+and stops within the visit. Older and equal values are refused. Send `true`
+while editing a reply and `false` on stop. Never send draft text or cursor
+positions. A missed stop expires five seconds after the last accepted `true`.
+No typing activity enters Task history.
+
+The [history watch](#shared-task-updates) accepts the optional `X-Station-Presence` header.
 Eligible subscribers get `presence-available` on admission and
 `presence-changed` when a fresh GET is due. A refresh hint also arrives on
 the 10-second sweep while others are visible. `presence-unavailable` clears

@@ -360,7 +360,9 @@ The optional [Shared Task presence preview](deployment-authentication.md#let-a-g
 lets a signed-in guest see who chose to appear in one publication. Showing
 their own label requires a participating browser. A Viewer can do this
 without gaining permission to post a message. One person on two approved
-browsers appears once while either visit is visible.
+browsers appears once while either visit is visible. Each visit starts with
+**Show when I’m typing** off. Only guests who can reply can turn it on.
+Hiding one tab leaves the other tab’s visibility and typing choice intact.
 
 The guest entry also mounts Project access controls. Administration requires
 the appropriate current membership plus a separately approved Device
