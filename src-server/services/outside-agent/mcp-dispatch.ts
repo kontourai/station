@@ -14,6 +14,7 @@ import {
   stationControlToolListable,
   stationControlToolPolicy,
 } from '../../tools/station-control-policy.js';
+import { registerProjectActivityListTool } from '../../tools/station-control-project-activity-tools.js';
 import { registerProjectReadTools } from '../../tools/station-control-project-read-tools.js';
 import {
   registerActiveWorkTool,
@@ -68,7 +69,10 @@ export function createOutsideMcpDispatch(input: {
   const catalog = new Set(['list_projects', 'get_project']);
   const { layoutStorage, listActiveWork, searchConversations } = input;
   if (layoutStorage) catalog.add('list_project_layouts');
-  if (listActiveWork) catalog.add('list_active_work');
+  if (listActiveWork) {
+    catalog.add('list_active_work');
+    catalog.add('list_project_activity');
+  }
   if (searchConversations) catalog.add('search_conversations');
   const admitted = (name: string, grant: Records['grant']): boolean => {
     const policy = stationControlToolPolicy(name);
@@ -206,12 +210,25 @@ export function createOutsideMcpDispatch(input: {
     }),
   });
   if (listActiveWork) {
+    const reader =
+      (name: 'list_project_activity' | 'list_active_work') =>
+      (args: Parameters<typeof listActiveWork>[1]) =>
+        listActiveWork(
+          caller(name),
+          args,
+          () => {
+            caller(name);
+          },
+          name,
+        );
     registerActiveWorkTool(
       registry,
-      (args) =>
-        listActiveWork(caller('list_active_work'), args, () => {
-          caller('list_active_work');
-        }),
+      reader('list_active_work'),
+      MAX_OUTSIDE_ACTIVE_WORK_CURSOR,
+    );
+    registerProjectActivityListTool(
+      registry,
+      reader('list_project_activity'),
       MAX_OUTSIDE_ACTIVE_WORK_CURSOR,
     );
   }
