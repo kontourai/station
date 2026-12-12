@@ -293,6 +293,7 @@ describe('dispatchForeground target', () => {
         projectSlug: 'alpha',
         requestedModel: undefined,
         model: undefined,
+        providerOptions: { effort: 'high', fastMode: true },
       }),
     );
 
@@ -307,7 +308,7 @@ describe('dispatchForeground target', () => {
       baseInput({
         agentSlug: 'opencode',
         requestedModel: null,
-        requestedProviderOptions: { mode: 'plan', effort: 'high' },
+        requestedProviderOptions: { mode: 'plan' },
       }),
     );
     expect(dispatchedTarget().model).toEqual({ options: { mode: 'plan' } });
