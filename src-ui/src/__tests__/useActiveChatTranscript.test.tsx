@@ -6266,11 +6266,26 @@ describe('useActiveChatTranscript — calls of the open turn', () => {
         },
       ],
     });
+    const state = activeChatsStore.getSnapshot()[id];
     const session: ChatSession = {
-      ...baseSession,
-      ...activeChatsStore.getSnapshot()[id],
-      agentSlug: agentId('codex'),
       id,
+      conversationId: id,
+      agentSlug: agentId('codex'),
+      agentName: 'Codex',
+      title: 'Open call',
+      source: 'manual',
+      status: turnOpen ? 'sending' : 'idle',
+      input: '',
+      attachments: [],
+      queuedMessages: [],
+      inputHistory: [],
+      messages: [],
+      createdAt: 1,
+      updatedAt: 1,
+      orchestrationSessionStarted: true,
+      conversationActivity: state.conversationActivity,
+      orchestrationTurnOpen: state.orchestrationTurnOpen,
+      openTurnId: state.openTurnId,
     };
     const view = renderHook(() =>
       useActiveChatTranscript(`http://${id}.test`, session),
