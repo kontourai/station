@@ -82,9 +82,7 @@ export async function exerciseAnswerReview(
     await toggle(reviewer).tap();
     await expect(comments(reviewer)).toBeVisible();
     await expect(comments(reviewer).getByRole('article')).toHaveCount(0);
-    await reviewer
-      .getByRole('button', { name: 'Answer 1 · Teammate' })
-      .tap();
+    await reviewer.getByRole('button', { name: 'Answer 1 · Teammate' }).tap();
     await expect(toggle(reviewer)).toHaveAccessibleName('Comments · 1');
     await toggle(reviewer).tap();
     await expect(thread(reviewer, 'open')).toContainText(note);
