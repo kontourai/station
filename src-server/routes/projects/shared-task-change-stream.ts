@@ -1,12 +1,14 @@
 import type { Context } from 'hono';
 import type { SharedTaskChange } from '../../services/orchestration/project-task-room-runtime.js';
 import { sseKeepalive, streamSSE } from '../sse-response.js';
+import type { presenceFor } from './shared-task-presence.js';
 
 // Initial invalidations close the read/subscribe gap, including reconnects.
 // Coalesce each projection independently while the receiver is busy.
 export function sharedTaskChangeStream(
   c: Context,
   watch: (notify: (change: SharedTaskChange) => void) => () => void,
+  presence?: ReturnType<typeof presenceFor>,
 ) {
   return streamSSE(c, async (stream) => {
     let closed = false;
@@ -26,13 +28,25 @@ export function sharedTaskChangeStream(
         wake?.();
       }
     });
+    const unwatchPresence = presence?.watch((hint) => {
+      if (hint === 'presence-unavailable') {
+        pending.delete('presence-available');
+        pending.delete('presence-changed');
+      }
+      pending.add(hint);
+      wake?.();
+    });
     const stopPings = sseKeepalive(stream);
     try {
       while (!closed && !signal.aborted && !stream.aborted) {
         const event = pending.values().next().value;
         if (event) {
           pending.delete(event);
-          await stream.writeSSE({ event, data: '{}' });
+          const hint =
+            event.startsWith('presence-') && !presence?.current()
+              ? 'presence-unavailable'
+              : event;
+          await stream.writeSSE({ event: hint, data: '{}' });
         } else {
           await new Promise<void>((resolve) => {
             wake = resolve;
@@ -42,6 +56,7 @@ export function sharedTaskChangeStream(
       }
     } finally {
       stopPings();
+      unwatchPresence?.();
       unwatch();
       signal.removeEventListener('abort', stop);
     }

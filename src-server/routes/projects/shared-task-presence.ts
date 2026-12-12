@@ -1,0 +1,133 @@
+import { isDeepStrictEqual } from 'node:util';
+import type { ProjectSharedTaskPresence } from '@kontourai/station-contracts/project-shared-task';
+import type { Hono } from 'hono';
+import { z } from 'zod/v3';
+import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
+import { guardProjectResponse } from '../../services/projects/project-response-guard.js';
+import type {
+  ProjectSharedTaskAuthority,
+  ProjectSharedTaskService,
+} from '../../services/projects/project-shared-task-service.js';
+import type { ProjectSharedTaskAdmission } from '../../services/projects/project-shared-task-store.js';
+import type { createSharedTaskPresence } from '../../services/projects/shared-task-presence.js';
+
+type Host = ReturnType<typeof createSharedTaskPresence>;
+const uuid = z.string().uuid();
+const visit = z.object({ generation: uuid, visitId: uuid });
+const command = z.discriminatedUnion('command', [
+  visit.extend({ command: z.literal('show') }).strict(),
+  visit.extend({ command: z.literal('renew'), leaseId: uuid }).strict(),
+  visit.extend({ command: z.literal('hide'), leaseId: uuid }).strict(),
+]);
+
+// Optional on the history stream. Older clients, a disabled host, or a
+// mismatched account must never interfere with ordinary shared content.
+export function presenceFor(
+  host: Host | undefined,
+  request: Request,
+  admission: ProjectSharedTaskAdmission,
+) {
+  const header = request.headers.get('X-Station-Presence');
+  if (!host || !header || header.length > 8192) return;
+  try {
+    const query = new URL(request.url).searchParams;
+    if (query.size !== 1 || query.get('share') !== admission.shareId) return;
+    const expected = JSON.parse(decodeURIComponent(header));
+    const principalId = expected?.principalId;
+    const task = { id: admission.taskId, createdAt: admission.taskCreatedAt };
+    const scope = { project: admission.scope, task, principalId };
+    if (typeof principalId !== 'string' || !isDeepStrictEqual(expected, scope))
+      return;
+    return host.open(request, { ...scope, shareId: admission.shareId });
+  } catch {
+    return;
+  }
+}
+
+export function registerSharedTaskPresence(
+  app: Hono,
+  deps: {
+    presence?: Host;
+    service: ProjectSharedTaskService;
+    scope(
+      request: Request,
+      slug: string,
+    ): Promise<ProjectSharedTaskAdmission['scope']>;
+    authority(request: Request): Promise<ProjectSharedTaskAuthority>;
+  },
+) {
+  app.on(['GET', 'POST'], '/:slug/shared-work/:taskId/presence', async (c) => {
+    const request = c.req.raw;
+    c.header('Cache-Control', 'no-store');
+    const refused = () =>
+      c.json(
+        { success: false, error: 'Shared Task presence unavailable' },
+        404,
+      );
+    try {
+      if (!deps.presence?.enabled()) return refused();
+      const authority = await deps.authority(request);
+      const admission = await deps.service.admitRead(
+        await deps.scope(request, c.req.param('slug')),
+        c.req.param('taskId'),
+        authority,
+      );
+      const reader = presenceFor(deps.presence, request, admission);
+      if (!reader) return refused();
+      let data: ProjectSharedTaskPresence | 'capacity' | undefined;
+      if (request.method === 'POST') {
+        if (
+          request.headers
+            .get('content-type')
+            ?.split(';')[0]
+            ?.trim()
+            .toLowerCase() !== 'application/json'
+        )
+          return refused();
+        const body = await readBoundedRequestBody(request, 2048);
+        if (body.status !== 'ok') return refused();
+        const apply = await reader.prepare(
+          command.parse(JSON.parse(body.body)),
+        );
+        if (!apply) return refused();
+        await deps.service.revalidate(admission, authority);
+        data = await deps.service.withCurrentSummaries(
+          [
+            {
+              project: admission.scope,
+              task: {
+                id: admission.taskId,
+                createdAt: admission.taskCreatedAt,
+              },
+              shareId: admission.shareId,
+            },
+          ],
+          apply,
+        );
+        if (data === 'capacity')
+          return c.json(
+            { success: false, error: 'Shared Task presence is busy' },
+            429,
+          );
+      } else data = reader.snapshot();
+      if (!data) return refused();
+      const snapshot = data;
+      return guardProjectResponse(
+        Response.json({ success: true, data }),
+        async () => {
+          try {
+            await deps.service.revalidate(admission, authority);
+            return isDeepStrictEqual(
+              snapshot,
+              reader.snapshot(snapshot.leaseId),
+            );
+          } catch {
+            return false;
+          }
+        },
+      );
+    } catch {
+      return refused();
+    }
+  });
+}
