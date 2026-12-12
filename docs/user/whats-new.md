@@ -266,4 +266,3 @@ Nightly desktop `0.2.0-nightly.20261208.1` · Nightly for Android `0.2.0-nightly
 - [#6003](https://github.com/kontourai/station/pull/6003) fix(plugins): skip Station's storage folders when scanning plugin prompt files
 - [#5991](https://github.com/kontourai/station/pull/5991) fix(worktrees): a conversation's worktree and branch are kept when its Session exits (#5957)
 - [#5992](https://github.com/kontourai/station/pull/5992) fix(ui): a jump behind a dialog closes it, and Back and Forward pass a closed dialog's entry (#5965, #5976)
-

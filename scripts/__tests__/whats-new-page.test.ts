@@ -184,11 +184,15 @@ describe("What's new projection", () => {
 
   test('renders twice to the same bytes', () => {
     const entries = [entry()];
-    expect(
-      renderWhatsNewMarkdown({ entries, githubRepo: 'kontourai/station' }),
-    ).toBe(
+    const page = renderWhatsNewMarkdown({
+      entries,
+      githubRepo: 'kontourai/station',
+    });
+    expect(page).toBe(
       renderWhatsNewMarkdown({ entries, githubRepo: 'kontourai/station' }),
     );
+    expect(page.endsWith('\n')).toBe(true);
+    expect(page.endsWith('\n\n')).toBe(false);
   });
 });
 

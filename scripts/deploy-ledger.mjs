@@ -571,6 +571,8 @@ export function renderWhatsNewMarkdown({ entries, githubRepo }) {
       lines.push('');
     }
   }
+  // git diff --check rejects a blank line at EOF. Slice separators stay.
+  if (lines.at(-1) === '') lines.pop();
   return `${lines.join('\n')}\n`;
 }
 
