@@ -245,6 +245,34 @@ test('leaving a visible chat freezes the last event before an appended answer, i
   expect(screen.queryByText('First new message')).toBeNull();
   expect(files).not.toHaveBeenCalled();
 });
+test('returning focus reveals the first reply received while away, even without a new render', () => {
+  const reader = 'window-focus';
+  const { update } = mount({ reader, events: tape.slice(0, 1) });
+  vi.mocked(document.hasFocus).mockReturnValue(false);
+  fireEvent(window, new Event('blur'));
+  update({ reader, events: tape.slice(0, 2) });
+  update({ reader });
+  expect(screen.queryByText('First new message')).toBeNull();
+  vi.mocked(document.hasFocus).mockReturnValue(true);
+  fireEvent(window, new Event('focus'));
+  click('First new message');
+  expect(jump).toHaveBeenCalledWith(0, 'r0');
+});
+
+test('a hidden document cannot advance the visit even if it keeps focus', () => {
+  const reader = 'background-tab';
+  const { update } = mount({ reader, events: tape.slice(0, 2) });
+  const visibility = vi.spyOn(document, 'visibilityState', 'get');
+  visibility.mockReturnValue('hidden');
+  fireEvent(document, new Event('visibilitychange'));
+  update({ reader });
+  expect(screen.queryByText('First new message')).toBeNull();
+  visibility.mockReturnValue('visible');
+  fireEvent(document, new Event('visibilitychange'));
+  click('First new message');
+  expect(jump).toHaveBeenCalledWith(1, 'p1');
+});
+
 test('returns to the next engine prompt, and offers earlier history if the boundary has dropped out', () => {
   const view = mount({ reader: 'handoff', events: tape.slice(0, 2) });
   view.unmount();

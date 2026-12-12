@@ -2,12 +2,17 @@ import {
   type CanonicalRuntimeEvent,
   isProviderTriggeredTurn,
 } from '@kontourai/station-contracts/runtime-events';
-import { useLayoutEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import {
   TRANSCRIPT_WINDOW_CACHE_MAX_ENTRIES,
   transcriptWindowCacheGeneration,
 } from '../../hooks/orchestration/transcriptWindowCache';
-import { useDocumentFocused } from '../../hooks/useDocumentFocused';
 
 export type VisitEvents = readonly { event: CanonicalRuntimeEvent }[];
 type Boundary = { eventId: string; threadId: string };
@@ -53,14 +58,14 @@ export function useTurnVisit(
   isCurrent: () => boolean,
   element: { current: HTMLElement | null },
 ) {
-  const focused = useDocumentFocused();
   const scope = key && JSON.stringify([transcriptWindowCacheGeneration(), key]);
   const active = useRef<string | undefined>(undefined);
   const [visit, setVisit] = useState<{ scope: string; previous?: Boundary }>();
-  useLayoutEffect(() => {
+  const observe = useCallback(() => {
     if (
       !scope ||
-      !focused ||
+      document.visibilityState !== 'visible' ||
+      !document.hasFocus() ||
       !visible ||
       !element.current?.clientHeight ||
       !isCurrent()
@@ -89,6 +94,21 @@ export function useTurnVisit(
         break;
       }
     }
-  }, [scope, events, focused, visible, ready, isCurrent, element]);
+  }, [scope, events, visible, ready, isCurrent, element]);
+  useLayoutEffect(observe, [observe]);
+  const check = useEffectEvent(observe);
+  // Only an open preview reader needs window events. Recheck its latest
+  // transcript on return even when the stream has already stopped.
+  useLayoutEffect(() => {
+    if (!scope || !visible) return;
+    window.addEventListener('focus', check);
+    window.addEventListener('blur', check);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      window.removeEventListener('focus', check);
+      window.removeEventListener('blur', check);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [scope, visible]);
   return visit?.scope === scope ? visit?.previous : undefined;
 }
