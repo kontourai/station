@@ -300,7 +300,6 @@ import {
   ChatPaneFileDropBoundary,
   isChatPaneFileDropEnabled,
 } from './ChatPaneFileDropBoundary';
-import { ChatRenameDialog } from './ChatRenameDialog';
 import { ChatWorkspaceHeader } from './ChatWorkspaceHeader';
 import type { ComposerActionsMenuProps } from './ComposerActionsMenu';
 import { ConversationPickerRecovery } from './ConversationPickerRecovery';
@@ -543,6 +542,10 @@ const loadDockStartComposer = () =>
 const loadContinueInProject = () =>
   import('./ContinueInProjectDialog').then((module) => ({
     default: module.ContinueInProjectDialog,
+  }));
+const loadChatRename = () =>
+  import('./ChatRenameDialog').then((module) => ({
+    default: module.ChatRenameDialog,
   }));
 const loadChatMemory = () => import('./ChatMemoryDialog');
 const loadChatDockModalStack = () =>
@@ -7575,16 +7578,19 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             {chatWorkspace &&
               renameTrigger &&
               activeSession?.conversationId && (
-                <ChatRenameDialog
+                <LazyBoundary
                   key={activeSession.conversationId}
-                  conversationId={activeSession.conversationId}
-                  agentSlug={activeSession.agentSlug}
-                  title={activeSession.title}
-                  returnFocusTarget={renameTrigger}
-                  onRename={(title) =>
-                    handleTitleUpdate(activeSession.id, title)
-                  }
-                  onClose={() => setRenameTrigger(null)}
+                  load={loadChatRename}
+                  componentProps={{
+                    conversationId: activeSession.conversationId,
+                    agentSlug: activeSession.agentSlug,
+                    title: activeSession.title,
+                    returnFocusTarget: renameTrigger,
+                    onRename: (title) =>
+                      handleTitleUpdate(activeSession.id, title),
+                    onClose: () => setRenameTrigger(null),
+                  }}
+                  pending={null}
                 />
               )}
 

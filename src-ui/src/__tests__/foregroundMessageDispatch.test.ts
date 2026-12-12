@@ -62,6 +62,30 @@ describe('dispatchForeground target', () => {
     attachmentQueueImported.mockClear();
   });
 
+  test('a restricted first send pins a private Project chat to this Station and refuses a background or existing send', async () => {
+    const input = baseInput({
+      initialChatMemoryMode: 'read-only',
+      projectSlug: 'alpha',
+    });
+    await dispatchForeground(input);
+    expect(sendExecutionMessage.mock.calls[0][1]).toMatchObject({
+      initialChatMemoryMode: 'read-only',
+      target: {
+        environment: { kind: 'current' },
+        workspace: { projectSlug: 'alpha' },
+      },
+    });
+    for (const unsupported of [
+      { automaticBackground: true },
+      { conversationId: 'existing' },
+      { executionOnCurrentStation: false },
+    ]) {
+      await expect(
+        dispatchForeground({ ...input, ...unsupported }),
+      ).rejects.toThrow(/private memory/);
+    }
+    expect(sendExecutionMessage).toHaveBeenCalledTimes(1);
+  });
   // `expectedEngine` is judged against THIS Station's catalog, so it travels
   // only when the request is addressed to this Station explicitly. A Project
   // turn without explicit placement resolves to the Project's configured

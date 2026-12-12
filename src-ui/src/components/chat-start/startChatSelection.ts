@@ -78,6 +78,7 @@ export type StartChatArguments = [
   /** The Permissions chip's pick, queued on the chat that opens. */
   approvalMode?: ApprovalMode,
   autopilot?: import('../../lib/newChatIntent').StartAutopilot,
+  initialChatMemoryMode?: import('@kontourai/station-contracts/knowledge-memory').InitialChatMemoryMode,
 ];
 
 export function readStartChatSelection([
@@ -101,6 +102,7 @@ export function readStartChatSelection([
   ambientContext,
   approvalMode,
   autopilot,
+  initialChatMemoryMode,
 ]: StartChatArguments) {
   return {
     agent,
@@ -122,8 +124,12 @@ export function readStartChatSelection([
     initialFiles,
     ambientContext,
     permissions:
-      approvalMode || autopilot
-        ? { queuedApprovalMode: approvalMode, startAutopilot: autopilot }
+      approvalMode || autopilot || initialChatMemoryMode
+        ? {
+            queuedApprovalMode: approvalMode,
+            startAutopilot: autopilot,
+            ...(initialChatMemoryMode ? { initialChatMemoryMode } : {}),
+          }
         : undefined,
   };
 }

@@ -31,6 +31,7 @@ import {
   useHomeStartProject,
   useStartSelection,
 } from '../../hooks/useStartSelection';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import {
   dispatchNewChatIntent,
   type NewChatHandoff,
@@ -227,6 +228,7 @@ export function HomeStartComposer({
 }) {
   const { namespace } = useAuthorityPersistence();
   const currentStationKey = useHomeAutopilotStation();
+  const previewFlags = useSurfaceVisibilityFlags();
   const { setDockState, isDockOpen, activeChat } = useNavigation();
   const dockDraftOpen = useDockNewChatDraftOpen();
   // An open dock showing a chat or its New chat draft has a composer of its
@@ -971,6 +973,17 @@ export function HomeStartComposer({
         onClearProject={() => chooseProject(GLOBAL_CONTEXT)}
         onOpenProject={(trigger) => setMenu({ kind: 'project', trigger })}
         overflowActions={[
+          ...(previewFlags.has('private-memory') &&
+          stationFor(agent) === 'current'
+            ? [
+                {
+                  key: 'private-memory',
+                  label: 'Private memory',
+                  haspopup: 'dialog' as const,
+                  onSelect: () => handOff({ kind: 'memory' }),
+                },
+              ]
+            : []),
           {
             key: 'skills',
             label: 'Use a visual skill',

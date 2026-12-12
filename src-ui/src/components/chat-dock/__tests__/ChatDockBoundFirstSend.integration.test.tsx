@@ -482,6 +482,7 @@ const firstSend = vi.hoisted(() => ({
   bodies: [] as Array<Record<string, any>>,
   /** The held start carries a file whose upload never finishes. */
   heldFile: false,
+  memory: undefined as 'temporary' | undefined,
 }));
 vi.mock('@kontourai/station-sdk/client', async (importOriginal) => {
   const actual =
@@ -605,6 +606,10 @@ vi.mock('../../modals/NewChatModal', async () => {
             undefined,
             undefined,
             files,
+            undefined,
+            undefined,
+            undefined,
+            firstSend.memory,
           );
       }, []);
       return <section aria-label="New chat picker" />;
@@ -717,6 +722,7 @@ beforeEach(() => {
   firstSend.bodies.length = 0;
   firstSend.answer = 'admitted';
   firstSend.heldFile = false;
+  firstSend.memory = undefined;
   memoryOutbox();
   resetStartChoicesForTests();
   resetRecordNewChatDefaultForTests();
@@ -805,6 +811,25 @@ describe('the verdict belongs to the send that was dispatched', () => {
 });
 
 describe('the first-run default follows the dock’s first send', () => {
+  test('the dock carries the picker’s memory choice from selection to the real composer send, then consumes it', async () => {
+    firstSend.memory = 'temporary';
+    await signInAndStart();
+    expect(firstSend.bodies[0]).toMatchObject({
+      message: DRAFT,
+      initialChatMemoryMode: 'temporary',
+      automaticBackground: false,
+    });
+    await waitFor(() =>
+      expect(
+        Object.values(activeChatsStore.getSnapshot()).find(
+          (chat) => chat.conversationId === firstSend.bodies[0]?.conversationId,
+        ),
+      ).toMatchObject({
+        orchestrationSessionStarted: true,
+        initialChatMemoryMode: undefined,
+      }),
+    );
+  });
   test('an admitted first send records the engine as the default, for the account that was signed in to', async () => {
     firstSend.answer = 'admitted';
     await signInAndStart();

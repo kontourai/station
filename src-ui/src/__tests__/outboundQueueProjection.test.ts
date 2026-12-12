@@ -277,6 +277,19 @@ describe('outboundQueueProjection (station#1224 restart hydration)', () => {
     ).toMatchObject({ heldElsewhere: true, heldByClosedWindow: true });
   });
 
+  it('retains the private choice without inventing a conversation for an unanswered first send', () => {
+    projectOutboundQueueEntries([
+      {
+        ...turn('private', 'session-gone', 'retry this'),
+        conversationId: 'session-gone',
+        initialChatMemoryMode: 'temporary',
+        status: 'failed',
+      },
+    ]);
+    const chat = activeChatsStore.getSnapshot()['session-gone'];
+    expect(chat?.initialChatMemoryMode).toBe('temporary');
+    expect(chat?.conversationId).toBeUndefined();
+  });
   it('restores the Project a chat was sending in when only its row survived', () => {
     projectOutboundQueueEntries([
       {

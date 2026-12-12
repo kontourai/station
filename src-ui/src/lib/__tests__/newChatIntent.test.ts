@@ -133,6 +133,13 @@ describe('an unreadable selection is said, never started on defaults', () => {
     expect(intent.initialPrompt).toBe('Keep me');
   });
 
+  test('the memory hand-off opens the controls without starting', () => {
+    const intent = readNewChatIntent(
+      event({ handoff: { kind: 'memory' }, initialPrompt: 'My draft' }),
+    );
+    expect(intent.handoff).toEqual({ kind: 'memory' });
+    expect(intent.startWithDefault).not.toBe(true);
+  });
   test('a readable selection starts as sent', () => {
     const intent = readNewChatIntent(
       event({

@@ -39,15 +39,21 @@ const choices = {
 
 export default function ChatMemoryDialog({
   conversationId,
+  draft,
   authority,
   returnFocusTarget,
   onClose,
 }: {
-  conversationId: string;
   authority: ChatMemoryAuthority;
   returnFocusTarget: HTMLElement;
   onClose: () => void;
-}) {
+} & (
+  | { conversationId: string; draft?: never }
+  | {
+      conversationId?: never;
+      draft: { mode: ChatMemoryMode; onPick: (mode: ChatMemoryMode) => void };
+    }
+)) {
   const group = useId();
   const [choice, setChoice] = useState<ChatMemoryMode>();
   const client = createPrivateMemoryClient({
@@ -60,9 +66,13 @@ export default function ChatMemoryDialog({
       'chat',
       authority.apiBase,
       authority.authorityKey,
-      conversationId,
+      conversationId ?? { draft: draft?.mode ?? 'normal' },
     ],
-    (signal) => client.chatMode(conversationId, signal),
+    async (signal) => {
+      if (!draft) return client.chatMode(conversationId, signal);
+      await client.chatModes(signal);
+      return { mode: draft.mode };
+    },
     {
       retry: false,
       keepPreviousData: false,
@@ -72,9 +82,13 @@ export default function ChatMemoryDialog({
       cancelWhenInactive: true,
     },
   );
-  const save = useApiMutation((mode: ChatMemoryMode) =>
-    client.setChatMode(conversationId, mode),
-  );
+  const save = useApiMutation(async (mode: ChatMemoryMode) => {
+    if (draft) {
+      draft.onPick(mode);
+      return;
+    }
+    await client.setChatMode(conversationId, mode);
+  });
   const error = save.error ?? read.error;
   const status =
     error instanceof PrivateMemoryRequestError ? error.status : undefined;
@@ -104,7 +118,7 @@ export default function ChatMemoryDialog({
                 });
             }}
           >
-            Save
+            {draft ? 'Use for this chat' : 'Save'}
           </Button>
         )
       }

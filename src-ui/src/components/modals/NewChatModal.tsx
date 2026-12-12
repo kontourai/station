@@ -2,6 +2,7 @@ import type { StationConnection } from '../../connections/station-connection';
 import { useConversationStartTarget } from '../../hooks/useConversationStartTarget';
 import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
 import './TaskChatStart.css';
+import type { InitialChatMemoryMode } from '@kontourai/station-contracts/knowledge-memory';
 import type { ProjectRunLocations } from '@kontourai/station-contracts/project';
 import type { InstalledSkillExperienceV1 } from '@kontourai/station-contracts/skill-experience';
 import {
@@ -132,6 +133,7 @@ import {
   type CodingChatContextDraft,
   composeStartMessage,
 } from '../coding-layout/chatContextDraft';
+import { LazyBoundary } from '../LazyBoundary';
 import '../chat-start/ChatStart.css';
 import { useDialogHistoryHost } from '../DialogHistoryHost';
 import { registerDialogHistory } from '../dialog-history';
@@ -195,6 +197,7 @@ const StartPickerMenus = React.lazy(() =>
 /** Re-exported for callers that imported it from here before it moved. */
 export { ContextPickerOptions };
 
+const loadChatMemory = () => import('../chat-dock/ChatMemoryDialog');
 const NO_PROJECT_ACCENTS: ReadonlyMap<string, string> = new Map();
 const START_ANOTHER_SHORTCUT = 'chat.startAnother';
 const UNCONFIRMED_START_REASON =
@@ -867,6 +870,18 @@ export function NewChatModal({
       environmentId,
       selectedProject?.defaultEnvironment,
     );
+  const [memoryMode, setMemoryMode] = useState<InitialChatMemoryMode>();
+  const [memoryTrigger, setMemoryTrigger] = useState<HTMLElement>();
+  const memoryAvailable =
+    previewFlags.has('private-memory') &&
+    requestAuthority?.isCurrent() &&
+    !shaping &&
+    !experience &&
+    stationIdForEnvironment(startEnvironmentId) === 'current';
+  const memoryBlocked =
+    memoryMode && !memoryAvailable
+      ? 'Choose a chat on this Station or reset private memory.'
+      : undefined;
   const worktreeBaseNoteForEnvironment = (environmentId: string | undefined) =>
     worktreeBaseNoteForStation(
       selectionModel.projectChatDefaults,
@@ -909,6 +924,7 @@ export function NewChatModal({
           : undefined,
       ),
     clearDraft: () => {
+      setMemoryMode(undefined);
       setPrompt('');
       setStartFiles([]);
       setSelectedDraftContextIds([]);
@@ -944,6 +960,16 @@ export function NewChatModal({
     // the new chat's composer to review, as an Agent-row start always did.
     const sendInitialMessage =
       composer && Boolean(prompt.trim()) && !experience;
+    if (
+      memoryMode &&
+      (memoryBlocked ||
+        stationIdForEnvironment(choice?.environmentId) !== 'current')
+    ) {
+      setSelectFeedback(
+        'Choose a chat on this Station or reset private memory.',
+      );
+      return;
+    }
     if (options.another && (!startAnotherOffered || !canStart)) return;
     if (composer && addedModels.length && !sendInitialMessage) return;
     if (
@@ -1204,7 +1230,7 @@ export function NewChatModal({
           tail: ReturnType<typeof startTailFor>,
           engineDefault = defaultEffectiveModel,
         ): StartChatArguments => {
-          return [
+          const args: StartChatArguments = [
             agent,
             projectSlug,
             projectName,
@@ -1221,6 +1247,8 @@ export function NewChatModal({
             modelChoice?.providerType,
             ...tail,
           ];
+          if (memoryMode) args[20] = memoryMode;
+          return args;
         };
         const ambientContext = shaping ? TASK_SHAPING_INSTRUCTION : undefined;
         const args = argsFor(
@@ -1674,6 +1702,11 @@ export function NewChatModal({
   );
   useEffect(() => {
     if (!handoff || handoffRan.current || !showStart) return;
+    if (handoff.kind === 'memory') {
+      handoffRan.current = true;
+      if (promptRef.current) setMemoryTrigger(promptRef.current);
+      return;
+    }
     if (handoff.kind === 'skills') {
       handoffRan.current = true;
       setSkillsOpen(true);
@@ -1851,6 +1884,7 @@ export function NewChatModal({
     selectionModel.refetchProjectChatDefaults,
   );
   const canStart =
+    !memoryBlocked &&
     !worktreeBaseNote &&
     unconfirmedPrompt !== prompt &&
     (Boolean(prompt.trim()) || Boolean(experience) || contextSelected) &&
@@ -2384,6 +2418,22 @@ export function NewChatModal({
         )}
       </div>
 
+      {showStart && memoryTrigger && memoryAvailable && requestAuthority && (
+        <LazyBoundary
+          load={loadChatMemory}
+          componentProps={{
+            authority: requestAuthority,
+            returnFocusTarget: memoryTrigger,
+            draft: {
+              mode: memoryMode ?? 'normal',
+              onPick: (choice) =>
+                setMemoryMode(choice === 'normal' ? undefined : choice),
+            },
+            onClose: () => setMemoryTrigger(undefined),
+          }}
+          pending={null}
+        />
+      )}
       {showStart ? (
         <>
           <div className="chat-start__body new-chat-draft__body">
@@ -2644,7 +2694,23 @@ export function NewChatModal({
             onOpenProject={(trigger) =>
               setChipMenu({ kind: 'project', trigger })
             }
+            memory={
+              memoryMode
+                ? { mode: memoryMode, onRemove: () => setMemoryMode(undefined) }
+                : undefined
+            }
             overflowActions={[
+              ...(memoryAvailable
+                ? [
+                    {
+                      key: 'private-memory',
+                      label: 'Private memory',
+                      haspopup: 'dialog' as const,
+                      onSelect: (trigger: HTMLElement) =>
+                        setMemoryTrigger(trigger),
+                    },
+                  ]
+                : []),
               ...(startAnotherOffered && isMobile
                 ? [
                     {
@@ -2692,6 +2758,7 @@ export function NewChatModal({
             }
             canStart={canStart}
             startUnavailableReason={
+              memoryBlocked ??
               worktreeBaseNote ??
               (unconfirmedPrompt === prompt
                 ? UNCONFIRMED_START_REASON
