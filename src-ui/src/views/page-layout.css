@@ -39,6 +39,10 @@
 /* ── Mobile responsive ── */
 @media (max-width: 768px), (pointer: coarse),
   (max-height: 540px) and (pointer: coarse) {
+  .page-select-wrap__value.control {
+    font-size: max(var(--st-field-floor), var(--st-heading));
+  }
+
   .page__grid,
   .page__card-grid {
     grid-template-columns: 1fr;
@@ -1073,6 +1077,43 @@
    provider, Add engine). */
 .page-measure {
   max-inline-size: 44rem;
+}
+
+/* A closed native select clips long labels. Let the same label size the
+   field, leaving the menu, keyboard, screen reader and hit area to the Select. */
+.page-select-wrap__value {
+  display: none;
+}
+
+@media (forced-colors: none) {
+  .page-select-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .page-select-wrap > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+
+  .page-select-wrap:has(.page-select-wrap__value) select {
+    height: 100%;
+    color: transparent;
+  }
+
+  .page-select-wrap option {
+    color: var(--k-text);
+  }
+
+  .page-select-wrap__value {
+    display: block;
+    position: relative;
+    align-content: center;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+    background: transparent;
+    border-color: transparent;
+  }
 }
 
 /* The one select look (index.css, `select` and `.editor-select`) is a drawn

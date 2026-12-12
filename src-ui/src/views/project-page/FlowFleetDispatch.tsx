@@ -232,7 +232,7 @@ function Assignments({
               <>
                 <div className="project-tasks-section__assignment-fields">
                   <Field label="Ready issue" htmlFor={`${id}-item`}>
-                    <div className="project-tasks-section__issue-picker">
+                    <div className="page-select-wrap">
                       <Select
                         id={`${id}-item`}
                         value={selectedIssue?.ref ?? ''}
@@ -248,7 +248,7 @@ function Assignments({
                       {selectedIssue && (
                         <span
                           aria-hidden="true"
-                          className="control control--select project-tasks-section__issue-value"
+                          className="control control--select page-select-wrap__value"
                         >
                           {selectedIssue.label}
                         </span>

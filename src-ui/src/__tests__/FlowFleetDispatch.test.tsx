@@ -326,9 +326,7 @@ test.skipIf(!browserAvailable)(
           );
           const issue = page.getByLabel('Ready issue');
           await issue.selectOption(ref);
-          const issueValue = page.locator(
-            '.project-tasks-section__issue-value',
-          );
+          const issueValue = page.locator('.page-select-wrap__value');
           const fullLabel = `acme/repo#12 · ${item.title}`;
           expect(await issue.locator('option:checked').textContent()).toBe(
             fullLabel,
@@ -363,6 +361,11 @@ test.skipIf(!browserAvailable)(
           });
           if (width === 390) expect(labelLayout.lines).toBeGreaterThan(1);
           else expect(labelLayout.lines).toBe(1);
+          await page.emulateMedia({ forcedColors: 'active' });
+          expect(await issueValue.isVisible()).toBe(false);
+          expect(await issue.isVisible()).toBe(true);
+          expect(await issue.inputValue()).toBe(ref);
+          await page.emulateMedia({ forcedColors: 'none' });
           const station = page.getByLabel('Station', { exact: true });
           await station.selectOption({ label: 'Linux Studio' });
           await page.getByLabel('Worker').selectOption('reviewer');
