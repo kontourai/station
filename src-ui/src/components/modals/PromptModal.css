@@ -21,7 +21,6 @@
   background: var(--bg-input, var(--bg-secondary));
   border: 1px solid var(--border-primary);
   border-radius: 6px;
-  outline: none;
 }
 
 .dialog-prompt__input:focus {

@@ -231,7 +231,7 @@
 }
 
 .review-request-fields [role="alert"] {
-  color: var(--text-secondary);
+  color: var(--k-text-muted);
   font-size: var(--st-prose);
   line-height: 1.6;
 }
