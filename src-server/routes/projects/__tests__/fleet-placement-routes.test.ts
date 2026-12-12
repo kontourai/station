@@ -80,13 +80,23 @@ function harness() {
           ? [
               {
                 profile: {
-                  id: 'ssh-profile',
+                  schemaVersion: 1,
+                  id: '48dc49ac-e4ea-467b-aead-4ead1ea73246',
+                  hostAlias: 'box',
+                  remoteProjectPath: '/srv/project',
+                  remotePort: 48101,
+                  launchMode: 'attach',
+                  hostIdentity: null,
+                  workerProtocolVersion: null,
+                  createdAt: new Date(now).toISOString(),
+                  updatedAt: new Date(now).toISOString(),
+                  lastConnectedAt: null,
                   name: 'SSH Box',
                   environmentId: 'one',
                   verifiedProjectPath: '/srv/project',
                   remoteHome: '/home/box',
                 },
-                state: { phase: 'disconnected' },
+                state: { phase: 'disconnected', reason: 'stopped' },
               },
             ]
           : [],
