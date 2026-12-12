@@ -32,6 +32,16 @@ CREATE TABLE IF NOT EXISTS task_review_threads (
   CHECK (anchor_kind != 'block' OR quote IS NOT NULL),
   CHECK ((anchor_kind = 'region') = (artifact_kind = 'capture') OR anchor_kind = 'whole')
 );
+-- Replayed on each EventStore open. Absence of a binding keeps every existing
+-- thread private, including a personal answer with identical Session and turn IDs.
+CREATE TABLE IF NOT EXISTS task_review_shared_answers (
+  thread_id TEXT PRIMARY KEY NOT NULL REFERENCES task_review_threads(thread_id),
+  target TEXT NOT NULL CHECK (json_valid(target) AND length(target) <= 8192)
+);
+CREATE TRIGGER IF NOT EXISTS task_review_shared_answers_no_update BEFORE UPDATE ON task_review_shared_answers
+BEGIN SELECT RAISE(ABORT, 'task review is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS task_review_shared_answers_no_delete BEFORE DELETE ON task_review_shared_answers
+BEGIN SELECT RAISE(ABORT, 'task review is append-only'); END;
 CREATE TABLE IF NOT EXISTS task_review_events (
   thread_id TEXT NOT NULL REFERENCES task_review_threads(thread_id),
   ordinal INTEGER NOT NULL CHECK (ordinal >= 1),     -- 1 = the opening comment

@@ -431,6 +431,33 @@ export interface TaskReviewListRequest {
 }
 export type TaskReviewListResponse = TaskReviewResponse<TaskReviewView>;
 
+/** Member comments are scoped by the server to one immutable published answer. */
+export type SharedAnswerReviewAnchor = Extract<
+  TaskReviewAnchor,
+  { kind: 'text-quote' | 'whole' }
+>;
+export type SharedAnswerReviewCreate = TaskReviewReplyRequest & {
+  readonly anchor: SharedAnswerReviewAnchor;
+};
+export type SharedAnswerReviewAppend =
+  | ({ readonly kind: 'reply' } & TaskReviewReplyRequest)
+  | ({ readonly kind: 'resolved' } & Required<TaskReviewResolveRequest>)
+  | ({ readonly kind: 'reopened' } & TaskReviewReopenRequest);
+export type SharedAnswerReviewEvent = {
+  readonly actorId: string;
+  readonly createdAt: string;
+} & (
+  | { readonly kind: 'comment' | 'reply'; readonly body: string }
+  | { readonly kind: 'resolved'; readonly reason: string }
+  | { readonly kind: 'reopened'; readonly reason?: string }
+);
+export interface SharedAnswerReviewThread {
+  readonly threadId: string;
+  readonly anchor: SharedAnswerReviewAnchor;
+  readonly state: 'open' | 'resolved';
+  readonly events: readonly SharedAnswerReviewEvent[];
+}
+
 /** All mutation operation ids are client-issued and stable across retries. */
 export interface TaskReviewCreateThreadRequest {
   readonly artifact: TaskReviewArtifactRef;
@@ -1002,6 +1029,43 @@ export function parseTaskReviewReopenRequest(
 ): TaskReviewReopenRequest | null {
   return parseTaskReviewResolveRequest(value);
 }
+export function parseSharedAnswerReviewCreate(
+  value: unknown,
+): SharedAnswerReviewCreate | null {
+  if (!isRecord(value) || !onlyKeys(value, ['anchor', 'body', 'operationId']))
+    return null;
+  const anchor = parseTaskReviewAnchor(value.anchor);
+  const reply = parseTaskReviewReplyRequest({
+    body: value.body,
+    operationId: value.operationId,
+  });
+  return reply && (anchor?.kind === 'whole' || anchor?.kind === 'text-quote')
+    ? { ...reply, anchor }
+    : null;
+}
+
+export function parseSharedAnswerReviewAppend(
+  value: unknown,
+): SharedAnswerReviewAppend | null {
+  if (!isRecord(value)) return null;
+  const { kind, ...payload } = value;
+  if (kind === 'reply') {
+    const reply = parseTaskReviewReplyRequest(payload);
+    return reply ? { kind, ...reply } : null;
+  }
+  if (kind === 'resolved') {
+    const resolved = parseTaskReviewResolveRequest(payload);
+    return resolved?.reason
+      ? { kind, operationId: resolved.operationId, reason: resolved.reason }
+      : null;
+  }
+  if (kind === 'reopened') {
+    const reopened = parseTaskReviewReopenRequest(payload);
+    return reopened ? { kind, ...reopened } : null;
+  }
+  return null;
+}
+
 export function parseTaskReviewSendRequest(
   value: unknown,
 ): TaskReviewSendRequest | null {
