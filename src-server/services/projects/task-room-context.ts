@@ -1,10 +1,17 @@
 import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
+import { canonicalJson } from '@kontourai/relay';
+import { isWellFormedUnicode } from '@kontourai/station-contracts/task-graph';
 import {
+  type SharedContextSelection,
+  type SharedContextSnapshot,
+  type SharedTaskIdentity,
   TASK_ROOM_CONTEXT_VERSION,
+  TASK_ROOM_SHARED_CONTEXT_VERSION,
   type TaskRoomContextSnapshot,
 } from '@kontourai/station-contracts/task-room-work';
 
-type Scope = { taskId: string; projectId: string; taskCreatedAt: string };
+type Scope = SharedTaskIdentity;
 type TaskRoomContextSource = Pick<
   TaskRoomContextSnapshot,
   'title' | 'description' | 'documentRevision' | 'text'
@@ -82,4 +89,59 @@ export function formatTaskRoomPrompt(
   context: TaskRoomContextSnapshot,
 ): string {
   return `${prompt}\n\n---\n# Task brief: ${context.title}\n\n${context.description}\n\n${context.text}`;
+}
+
+export type PublishedTaskRoomContext = Pick<
+  SharedContextSnapshot,
+  'brief' | 'results'
+>;
+
+/** Check the publisher's exact response, including order and any shortening notice. */
+export function captureSharedTaskRoomContext(
+  scope: Scope,
+  selection: SharedContextSelection,
+  source: unknown,
+): SharedContextSnapshot | undefined {
+  if (
+    !source ||
+    typeof source !== 'object' ||
+    !('brief' in source) ||
+    !('results' in source)
+  )
+    return;
+  const { brief, results } = source;
+  if (
+    !validTaskRoomContext(brief, scope) ||
+    brief.digest !== selection.brief.digest ||
+    brief.documentRevision !== selection.brief.documentRevision ||
+    !Array.isArray(results) ||
+    results.length !== selection.results.length
+  )
+    return;
+  for (const [index, result] of results.entries()) {
+    const expected = selection.results[index];
+    if (
+      !expected ||
+      expected.projectId !== scope.projectId ||
+      expected.taskId !== scope.taskId ||
+      expected.taskCreatedAt !== scope.taskCreatedAt ||
+      !result ||
+      Object.keys(result).length !== 2 ||
+      !isDeepStrictEqual(result.reference, expected) ||
+      typeof result.markdown !== 'string' ||
+      !isWellFormedUnicode(result.markdown) ||
+      createHash('sha256').update(result.markdown).digest('hex') !==
+        expected.contentDigest
+    )
+      return;
+  }
+  const published = {
+    version: TASK_ROOM_SHARED_CONTEXT_VERSION,
+    brief,
+    results,
+  } as const;
+  return {
+    ...published,
+    digest: createHash('sha256').update(canonicalJson(published)).digest('hex'),
+  };
 }

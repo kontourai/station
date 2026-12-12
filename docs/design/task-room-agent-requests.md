@@ -65,6 +65,33 @@ contract or SDK tests.
 See the
 [SDK reference](../reference/sdk.md#shared-task-agent-request-negotiation).
 
+### Private shared reservation
+
+The [request journal](../../src-server/services/projects/task-room-work-module.ts)
+can reserve one shared operation for its original actor and Task. This internal
+method has no route or execution caller. It requires the server's closed
+admission validator, a synchronous check of the original standing and an
+authorized reader of published content. The journal does not grant access.
+
+The first reservation promotes the same file to `station.task-room-work-store/v5`.
+It preserves personal records and holds shared rows outside personal lists,
+reply admissions and publication lookups. Older readers reject v5. Under the
+file lock, the [reservation owner](../../src-server/services/projects/task-room-shared-reservation.ts)
+checks the submitted request digest, binds the Task and thread, and saves the
+selected Brief and ordered published answers. It checks each published byte
+digest and retains a separate digest of the combined context. Retry uses the
+stored binding and bytes without refreshing an edited Brief or substituting
+a newer answer. Changed intent conflicts. Lost authority after publication or
+while returning a replay leaves the outcome unconfirmed.
+
+A shared original fits in 64 KiB of compact JSON. Each reservation also sets
+aside 192 KiB for later inference input and 4 KiB for its terminal outcome.
+All rows and padding count toward the existing 4 MiB and 256-request limits.
+Even an otherwise empty journal therefore holds at most 20 such reservations.
+There is no automatic retirement. The [journal tests](../../src-server/services/projects/__tests__/task-room-shared-reservation.test.ts)
+use real files and controlled authority and publication sources. They do not
+establish live access, inbox placement, shared history settlement or inference.
+
 ## Owners and transport
 
 The [work module](../../src-server/services/projects/task-room-work-module.ts)
