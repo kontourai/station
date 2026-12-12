@@ -3,8 +3,8 @@
  *
  * Attributes normalized gzip growth by comparing the candidate's entry bundle
  * with its merge base. Runs on same-repository PRs in the report-only
- * ui-bundle-delta job. The browser gate on merge groups measures cold Home
- * requests and encoded bytes separately (station#6061).
+ * ui-bundle-delta job. Reuse both builds to preview cold Home requests and
+ * bytes before the authoritative queue comparison (station#6061).
  *
  * Scoping runs before dependency installation. If a measurement fails,
  * the job reports why in a notice.
@@ -29,7 +29,7 @@ import { measureEntryBundle } from './ui-bundle-budget.mjs';
 
 /**
  * Everything the Vite build reads, from `vite.config.ts`: root `src-ui`, the
- * `@shared` alias, and the three workspace packages aliased straight to their
+ * `@shared` alias, and the workspace packages aliased straight to their
  * TypeScript sources. Manifests and patches are inputs too — a dependency
  * bump changes the bundle without touching a single source file.
  */
@@ -195,11 +195,10 @@ function git(args, options = {}) {
 
 /**
  * Bounds a hang, not the measured cost (hosted runners: ~48s install, ~19s
- * build per side). Four npm steps at this bound must fit inside the job's
- * 30-minute timeout, so a hang ends in this script's notice rather than in
- * the job being killed red with nothing said.
+ * build per side). Two installs, two builds, Chromium and the probe have
+ * 24 minutes combined, leaving six for setup and cleanup in the PR job.
  */
-const STEP_TIMEOUT_MS = 6 * 60 * 1000;
+const STEP_TIMEOUT_MS = 4 * 60 * 1000;
 
 function runNpm(args, cwd, env) {
   const npm = npmInvocation(args);
