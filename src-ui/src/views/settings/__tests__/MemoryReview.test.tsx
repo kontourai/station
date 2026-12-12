@@ -3,6 +3,7 @@ import type { MemoryQueue } from '@kontourai/station-contracts/knowledge-memory'
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -329,27 +330,106 @@ test('the first memory can be retried without creating a second draft or decidin
   expect(writes[1]?.body).toEqual(writes[0]?.body);
 });
 
+const recalled = () =>
+  reply({
+    success: true,
+    data: {
+      entries: [
+        {
+          ...view('old', 'Postgres', 'We use Postgres.'),
+          canCorrect: true,
+          review: { label: 'confirmed' },
+          replaces: [],
+          replacedBy: [],
+          conflictsWith: [],
+        },
+      ],
+      notes: [],
+    },
+  });
+
+test.each([
+  ['queue', 403],
+  ['queue', 404],
+  ['recall', 401],
+  ['recall', 404],
+] as const)(
+  'a %s refresh refused with %i clears private results, counts and the open correction',
+  async (resource, status) => {
+    let response = 200;
+    const read = (ok: () => Response) =>
+      response === 200 ? ok() : reply({ success: false }, response);
+    let restored = false;
+    const queue = () =>
+      reply({
+        success: true,
+        data: restored ? { items: [], recallableWithoutReview: 0 } : QUEUE,
+      });
+    const calls = host({
+      queue: () => (resource === 'queue' ? read(queue) : queue()),
+      recall: () => (resource === 'recall' ? read(recalled) : recalled()),
+    });
+    mount();
+    const client = clients[0]!;
+    await screen.findByText(/3 more memories/);
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Correct' }));
+    const editor = await screen.findByLabelText('What’s changed?');
+    fireEvent.change(editor, { target: { value: 'Private edit' } });
+    const refresh = (code: number) =>
+      act(async () => {
+        response = code;
+        await client.invalidateQueries({ queryKey: ['memory', resource] });
+      });
+    await refresh(503);
+    await screen.findByText(
+      resource === 'queue'
+        ? "Couldn't load the queue"
+        : 'Couldn’t search memory',
+    );
+    expect(screen.getByDisplayValue('Private edit')).toBeTruthy();
+    await refresh(status);
+    await screen.findByText('Private memory is unavailable');
+    expect(screen.queryByRole('dialog', { hidden: true })).toBeNull();
+    expect(screen.queryByText(/Postgres|MySQL|3 more memories/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add memory' })).toBeNull();
+    for (const key of ['queue', 'recall']) {
+      expect(client.getQueriesData({ queryKey: ['memory', key] })).toEqual([]);
+    }
+    response = 200;
+    restored = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await screen.findByText('Nothing is waiting for you');
+    expect(screen.queryByDisplayValue('Private edit')).toBeNull();
+    expect(screen.queryByText(/Postgres|MySQL/)).toBeNull();
+    expect(calls.filter((call) => call.method === 'POST')).toEqual([]);
+  },
+);
+
+test('a refused correction closes the editor and clears the previous memory', async () => {
+  const calls = host({
+    queue: () => reply({ success: true, data: QUEUE }),
+    recall: recalled,
+    proposals: () => reply({ success: false }, 403),
+  });
+  mount();
+  fireEvent.click(await screen.findByRole('button', { name: 'Search' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Correct' }));
+  fireEvent.change(await screen.findByLabelText('What’s changed?'), {
+    target: { value: 'MariaDB' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Send for review' }));
+  await screen.findByText('Private memory is unavailable');
+  expect(screen.queryByDisplayValue('MariaDB')).toBeNull();
+  expect(screen.queryByText(/Postgres|MySQL|3 more memories/)).toBeNull();
+  expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1);
+});
+
 test('correcting a search result binds it to the current claim and a change of owner discards unsent words', async () => {
   const calls = host({
     queue: () =>
       reply({ success: true, data: { items: [], recallableWithoutReview: 0 } }),
-    recall: () =>
-      reply({
-        success: true,
-        data: {
-          entries: [
-            {
-              ...view('old', 'Postgres', 'We use Postgres.'),
-              canCorrect: true,
-              review: { label: 'confirmed' },
-              replaces: [],
-              replacedBy: [],
-              conflictsWith: [],
-            },
-          ],
-          notes: [],
-        },
-      }),
+    recall: recalled,
     proposals: () => reply({ success: true, data: { id: 'proposal' } }, 201),
   });
   const panel = mount();

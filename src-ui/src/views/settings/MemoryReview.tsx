@@ -14,7 +14,8 @@ import {
 } from '@kontourai/station-sdk';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { Input } from '@kontourai/ui/react';
-import { useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
@@ -251,17 +252,58 @@ export function MemoryReview() {
   );
   if (!enabled || !scope?.isCurrent()) return null;
   return (
-    <MemoryReviewPanel
+    <MemoryReviewAccess
       key={JSON.stringify([scope.apiBase, scope.authorityKey])}
       scope={scope}
     />
   );
 }
 
+type ReviewScope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
+
+function refusedAccess(error: unknown): error is PrivateMemoryRequestError {
+  return (
+    error instanceof PrivateMemoryRequestError &&
+    [401, 403, 404].includes(error.status)
+  );
+}
+
+function MemoryReviewAccess({ scope }: { scope: ReviewScope }) {
+  const cache = useQueryClient();
+  const [blocked, setBlocked] = useState(false);
+  // A refusal invalidates the whole review, including inactive searches.
+  // Unmount the editor before evicting its queries so Retry starts clean.
+  useEffect(() => {
+    if (!blocked) return;
+    for (const resource of ['queue', 'recall'])
+      cache.removeQueries({
+        queryKey: ['memory', resource, scope.apiBase, scope.authorityKey],
+      });
+  }, [blocked, cache, scope.apiBase, scope.authorityKey]);
+  if (blocked)
+    return (
+      <ErrorState
+        variant="compact"
+        title="Private memory is unavailable"
+        action={<Button onClick={() => setBlocked(false)}>Retry</Button>}
+      />
+    );
+  return (
+    <MemoryReviewPanel
+      scope={scope}
+      onFailure={(error) => {
+        if (refusedAccess(error)) setBlocked(true);
+      }}
+    />
+  );
+}
+
 function MemoryReviewPanel({
   scope,
+  onFailure,
 }: {
-  scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
+  scope: ReviewScope;
+  onFailure: (error: unknown) => void;
 }) {
   const [draft, setDraft] = useState<MemoryRecallEntry | null | undefined>(
     undefined,
@@ -290,6 +332,7 @@ function MemoryReviewPanel({
     {
       enabled: supported && support.isSuccess,
       retry: false,
+      gcTime: 0,
       staleTime: 0,
       cancelWhenInactive: true,
     },
@@ -306,6 +349,7 @@ function MemoryReviewPanel({
     {
       enabled: supported && support.isSuccess && submitted !== null,
       retry: false,
+      gcTime: 0,
       staleTime: 0,
       cancelWhenInactive: true,
     },
@@ -327,6 +371,8 @@ function MemoryReviewPanel({
       });
     },
     {
+      evictSettledVariables: true,
+      onError: onFailure,
       onSuccess: (result) => {
         // "Not sure" already shows its own badge, so it needs no message.
         const message = result.promoted
@@ -340,11 +386,20 @@ function MemoryReviewPanel({
     },
   );
 
-  const refused =
-    queue.error instanceof PrivateMemoryRequestError &&
-    queue.error.failure === 'not-available'
+  // The first queue read returns 404 until the operator creates a memory.
+  // A later 404 can mean access was revoked while viewing the same root.
+  const missing =
+    refusedAccess(queue.error) && queue.error.status === 404 && !queue.data;
+  const refusal =
+    !missing && refusedAccess(queue.error)
       ? queue.error
-      : null;
+      : refusedAccess(recall.error)
+        ? recall.error
+        : null;
+  useEffect(() => {
+    if (refusal) onFailure(refusal);
+  }, [refusal, onFailure]);
+  if (refusal) return null;
   const pending = queue.data?.items.filter((item) => item.status === 'pending');
   const decidedItems = queue.data?.items.filter(
     (item) => item.status === 'decided',
@@ -353,7 +408,7 @@ function MemoryReviewPanel({
     <section aria-label="Review memory" className="memory-review">
       <div className="memory-review__card-head">
         <h3>Your saved memories</h3>
-        {supported && support.isSuccess && refused?.status !== 403 && (
+        {supported && support.isSuccess && (
           <Button onClick={() => setDraft(null)}>Add memory</Button>
         )}
       </div>
@@ -361,6 +416,7 @@ function MemoryReviewPanel({
         <MemoryDraft
           client={client}
           entry={draft}
+          onFailure={onFailure}
           onClose={() => setDraft(undefined)}
           onProposed={() => {
             setDraft(undefined);
@@ -382,16 +438,8 @@ function MemoryReviewPanel({
             </p>
           )}
           {queue.isFetching && !queue.data && <SkeletonList count={2} />}
-          {refused && (
-            <Empty
-              label={
-                refused.status === 403
-                  ? 'Private memory is unavailable'
-                  : 'Nothing saved yet'
-              }
-            />
-          )}
-          {queue.isError && !refused && (
+          {missing && <Empty label="Nothing saved yet" />}
+          {queue.isError && !missing && (
             <ErrorState
               title="Couldn't load the queue"
               action={
@@ -411,7 +459,7 @@ function MemoryReviewPanel({
                   busy={decide.isPending}
                   onOpen={() => {
                     setLastNote(null);
-                    void client.open(item.itemId).catch(() => undefined);
+                    void client.open(item.itemId).catch(onFailure);
                   }}
                   onDecide={(outcome, correctedValue) =>
                     decide.mutate({

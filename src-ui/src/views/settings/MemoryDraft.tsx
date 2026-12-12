@@ -31,11 +31,13 @@ function problem(error: unknown) {
 export function MemoryDraft({
   entry,
   client,
+  onFailure,
   onClose,
   onProposed,
 }: {
   entry: MemoryRecallEntry | null;
   client: PrivateMemoryClient;
+  onFailure: (error: unknown) => void;
   onClose: () => void;
   onProposed: () => void;
 }) {
@@ -51,6 +53,7 @@ export function MemoryDraft({
     {
       invalidateKeys: [['memory']],
       evictSettledVariables: true,
+      onError: onFailure,
       onSuccess: onProposed,
     },
   );
