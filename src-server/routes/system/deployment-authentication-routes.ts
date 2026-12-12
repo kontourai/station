@@ -38,7 +38,10 @@ export function createDeploymentAuthenticationRoutes(
 ) {
   const app = new Hono();
   const attempts = new RuntimeAuthFailureLimiter({ maxFailures: 120 });
-  const sessionReads = new RuntimeAuthFailureLimiter({ maxFailures: 120 });
+  // Live guests verify both sides of a protected read. Allow two such
+  // operations per second on average, charged only after authentication.
+  // Pending, failed and excess checks retain the smaller shared peer limit.
+  const sessionReads = new RuntimeAuthFailureLimiter({ maxFailures: 240 });
   const sessionReservations = new WeakMap<
     Request,
     { peer: string; release(): void }
