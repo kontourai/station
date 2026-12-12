@@ -27,15 +27,17 @@ import {
   type ConnectedServerUpdateContext,
   coreUpdateScopeFromContext,
 } from '../../hooks/useConnectedServerUpdateContext';
+import {
+  isArchiveInstall,
+  SERVICE_UPDATE_IN_FLIGHT,
+  serverIdentityMatchesView,
+} from '../../lib/serverUpdateStatus';
 import { describeStationFailure } from '../../utils/stationFailure';
 import {
   ComparisonMessage,
   comparisonMetadata,
   deriveComparisonView,
   formatCheckTime,
-  isArchiveInstall,
-  SERVICE_UPDATE_IN_FLIGHT,
-  serverIdentityMatchesView,
   serverUpdateBadge,
   serviceProgressIsHistory,
   serviceUpdateDownload,
