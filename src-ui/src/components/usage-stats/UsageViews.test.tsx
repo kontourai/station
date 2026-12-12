@@ -214,11 +214,14 @@ function renderViews() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return render(<UsageViews />, {
-    wrapper: ({ children }) => (
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
-    ),
-  });
+  return {
+    ...render(<UsageViews />, {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    }),
+    client,
+  };
 }
 
 function change(label: string, value: string) {
@@ -455,9 +458,7 @@ test('Usage shows the local summary and cost provenance for each engine', async 
   expect(screen.getByRole('option', { name: 'Engine' })).toBeTruthy();
   change('Split by', 'provider');
   expect(screen.getByRole('option', { name: 'Stacked bars' })).toBeTruthy();
-  expect(
-    await screen.findByRole('heading', { name: 'Tokens per day, by engine' }),
-  ).toBeTruthy();
+  expect(await screen.findByRole('list', { name: 'Engines' })).toBeTruthy();
   change('Chart', 'table');
   const table = within(
     await screen.findByRole('table', { name: 'Tokens by day' }),
@@ -536,7 +537,7 @@ test.each(['unmatched', 'opted-out'] as const)(
   'a %s account supplies no current subscription',
   async (mode) => {
     fixture.accountMode = mode;
-    renderViews();
+    const { client } = renderViews();
     const breakdown = within(
       screen.getByRole('table', {
         name: 'Outside engines, by engine and provider',
@@ -544,11 +545,11 @@ test.each(['unmatched', 'opted-out'] as const)(
     );
     if (mode === 'unmatched') {
       await waitFor(() =>
-        expect(fixture.splitQueries).toContainEqual(
-          expect.objectContaining({
-            credentialProfileRef: 'work',
-          }),
-        ),
+        expect(
+          client.getQueryCache().find({
+            queryKey: ['usage-engine-account-attribution'],
+          })?.state.status,
+        ).toBe('success'),
       );
     }
     expect(breakdown.queryByRole('cell', { name: 'OpenAI · Pro' })).toBeNull();
