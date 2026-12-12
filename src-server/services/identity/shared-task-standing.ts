@@ -20,10 +20,6 @@ export const sharedTaskStandingReference = z
   })
   .strict();
 
-export type SharedTaskStandingReference = z.infer<
-  typeof sharedTaskStandingReference
->;
-
 interface StandingOwners {
   accounts: DeploymentAuthenticationService;
   pairing: DevicePairingService;

@@ -52,6 +52,27 @@ the idle recheck remains as a fallback. See the
 exact leaves and independent Device-scope requirements. The browser invitation
 entry uses room discovery to determine whether to show a reply box.
 
+### Let a guest show who is here
+
+On a personal Station, enable **Settings → Advanced → Feature previews →
+Shared Task presence**. Guests already reading a Task can reopen it to check
+availability. The [presence endpoint](../reference/api.md#shared-task-presence)
+requires direct sign-in and a matching approved browser. The account provider
+must support current session checks and session references. A personal token
+or an application continuation cannot substitute for that sign-in.
+
+- A guest with Project **View** and a read-only browser can open **Here now**
+  when another guest is visible.
+- With **Participate in shared Projects**, the guest can open **Show me here**
+  or **Here now**, review the label next to **You**, then choose **Show me here**
+  inside the dialog. A Viewer still cannot reply.
+- **Hide me** ends that visit. Hiding the tab or going offline stops renewals.
+  A disconnected visit can remain visible for up to 30 seconds. Reopening
+  starts hidden. Turning the preview off clears visits and leaves the Task shared.
+
+This preview is separate from the Task workspace's **Task collaboration**
+display setting. Neither choice changes Project roles or Device grants.
+
 ## Enable local accounts without email
 
 Choose this built-in configuration instead of an authentication module:
@@ -539,8 +560,11 @@ The collaborator profile admits account controls, the person's own personal
 access tokens (`GET`/`POST /api/access/tokens`, `DELETE
 /api/access/tokens/:tokenId`), membership-filtered Project
 catalogue/detail reads, and bounded reads of explicitly published shared Tasks:
-the shared-work list, history, document and publication receipt. Sending a
-human reply uses the separately authorized Task room message route. The [account-bound Device gate](../../src-server/runtime/bootstrap/account-bound-device-gate.ts)
+the shared-work list, history, document and publication receipt.
+[Guest presence](#let-a-guest-show-who-is-here) has its own GET and POST
+on the exact publication. Only a direct account session with a participating
+Device may change its own visibility. Sending a human reply uses the
+separately authorized Task room message route. The [account-bound Device gate](../../src-server/runtime/bootstrap/account-bound-device-gate.ts)
 admits those specific paths; the
 [shared Task routes](../../src-server/routes/projects/project-shared-tasks.ts)
 independently require current membership and publication. A member's
@@ -814,6 +838,8 @@ the number with the operator. Opening this screen sends no request. Once
 approved, a Project link opens that Project. A Task link opens its Brief.
 Choose **Chat** to read the discussion. Your own replies are marked **You**.
 When replies are enabled, you can send one from either tab.
+If the [presence preview](#let-a-guest-show-who-is-here) is available, open
+**Here now** to see other guests who chose to appear. You start hidden.
 
 Choose **Shared Tasks** to go back to this Project, then **All shared
 Projects** to switch Projects. Select a name to open it. The Task always

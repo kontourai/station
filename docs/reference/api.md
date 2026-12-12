@@ -1333,6 +1333,54 @@ waiting for a heartbeat. No final content or reason is sent. On disconnect,
 read again against that publication before treating it as current. Network
 loss can also end a stream.
 
+### Shared Task presence
+
+On a personal Station, the **Shared Task presence** preview is off by default.
+The [guest endpoint](../../src-server/routes/projects/shared-task-presence.ts)
+uses `/api/projects/:slug/shared-work/:taskId/presence?share=<publication-id>`.
+Send exactly one `share` query parameter. Supply `X-Station-Presence` as
+`encodeURIComponent(JSON.stringify({ project, task: { id, createdAt }, principalId }))`.
+Use the exact Project scope and Task from the shared listing and the signed-in
+account ID. These values identify the expected visit. Station independently
+checks the account, approved browser, membership, Task incarnation and share.
+
+| Request | Required access | Result |
+| --- | --- | --- |
+| GET | Direct account session, matching approved Device with `orchestration:read`, Project `view` | Other people who chose to appear in this publication |
+| POST `show` | Same plus `orchestration:operate` and a current participating Device | Start a 30-second visit and return its `leaseId` |
+| POST `renew` | Same person, browser, session, publication, generation and live lease | Extend this visit for another 30 seconds |
+| POST `hide` | Same checks as renewal | End this visit. A second visible tab can keep the person visible. |
+
+POST accepts up to 2 KiB of JSON. Send `{ command, generation, visitId }` for
+`show`, using the generation from GET and a new visit UUID. Include the
+returned `leaseId` on `renew` and `hide`. Renew every 10 seconds while visible.
+Neither a GET nor a subscription publishes a person.
+
+A successful response wraps `data` in `{ success: true, data }`. Its version is
+`station.shared-task-presence/v1`. It includes `shareId`, `generation`,
+`canPublish` and `people` with opaque `key` and `label` pairs. A publisher
+can preview `selfLabel` before consenting. Only show and renew return a
+lease ID. The [service](../../src-server/services/projects/shared-task-presence.ts)
+counts each person once across visits and excludes the reader. A label such as
+**Participant 123** applies to this publication. It cannot identify a message
+author, a Device or a member in another Task. No draft or typing state is sent.
+
+The [history watch](#shared-task-updates) accepts the same optional header.
+Eligible subscribers get `presence-available` on admission and
+`presence-changed` when a fresh GET is due. A refresh hint also arrives on
+the 10-second sweep while others are visible. `presence-unavailable` clears
+the roster. Each frame carries only `{}`. Losing access to the underlying
+publication can end the stream. Clear presence on disconnect and wait for
+a new admission. An older host or a disabled preview leaves the ordinary
+Brief and Chat watch unchanged.
+
+A disabled preview returns 404 with `code: 'feature_preview_disabled'` and
+`previewId: 'shared-task-presence'`. Unknown routes, stale visits and denied
+requests can also return 404. Earlier authentication gates can refuse access
+first. A full publication or exhausted lease capacity returns 429 on show.
+The service permits two live visits per person and 32 people per publication.
+Withdrawing and sharing again requires fresh consent. Restart clears all visits.
+
 ## Task room attachments
 
 Personal Task rooms expose these authenticated routes:
@@ -1893,6 +1941,33 @@ also return 404. A failed response cannot establish a command's outcome.
 
 See the [HTTP handlers](../../src-server/routes/orchestration/task-room-shared-http.ts)
 and [SDK retry rules](sdk.md#shared-task-agent-request-negotiation).
+
+### Shared answer comments
+
+Enable **Task review** alongside **Shared Task agents**. The account,
+browser and Project checks above apply even to reads. Start with the exact
+answer URL and append `/review` before the query string. Supply only
+`share`, `sequence`, `proposalDigest` and `contentDigest`, once each. Send
+`X-Station-Review-Actor: <encoded-id>` on every call, using
+`encodeURIComponent(principalId)` for the signed-in account. The header
+checks that the account still matches. It grants no access.
+
+Paths below are relative to `/api/tasks/:taskId/room/agent-results/:sessionId/:turnId`.
+Success returns HTTP 200 with `{success: true, data}`.
+
+| Method | Path | JSON body | `data` |
+| --- | --- | --- | --- |
+| GET | `/review` | — | `{reference, threads}` |
+| POST | `/review` | `SharedAnswerReviewCreate` | `{reference, thread}` |
+| POST | `/review/:threadId` | `SharedAnswerReviewAppend` | `{reference, thread}` |
+
+The [commands](contracts.md#shared-answer-comments) cover only that published
+answer. A disabled preview returns 404 with `feature_preview_disabled`. A
+mismatched account, selection or publication returns a generic 404.
+The [response guard](../../src-server/services/projects/project-response-guard.ts)
+rechecks access and preview state as it releases the uncached body. A response
+can stop after the 200 headers. [Read the thread again](sdk.md#shared-answer-comments)
+before acting on an uncertain write.
 
 ## Personal Task room agent requests
 
@@ -10218,6 +10293,9 @@ current authority before receipt/index and submission commits; a Project change
 or revocation during execution cannot redirect publication to its replacement.
 
 ### Anchored feedback
+
+For Project members reviewing a published answer, use the separate
+[shared answer comments](#shared-answer-comments) routes.
 
 Personal runtimes mount review routes under `/api/tasks/:taskId/review`, using
 Task room request authority. Reads require `orchestration:read`; comment

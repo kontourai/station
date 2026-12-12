@@ -82,6 +82,28 @@ endpoints, provider credentials, model options and runtime options.
 Changes to a selection require a fresh thread. See the
 [access checks](../plans/multiplayer-access-control.md#release-conditions-for-shared-agent-work).
 
+### Comment on a shared answer
+
+On a personal Station, [set up a shared Agent](#inspect-shared-task-models)
+and enable **Task review** alongside **Shared Task agents** in **Settings →
+Advanced → Feature previews**. Publish the Task and invite a **Contributor**.
+In **Devices → Change access**, allow **Participate in shared Projects** on
+their approved browser. This choice applies across that browser's Projects.
+Viewers and Commenters cannot read shared answers or their comments.
+
+As a Contributor, open **Ask agent** and choose a numbered answer.
+
+| To | Choose |
+| --- | --- |
+| Comment on the answer | **Comments** → write a note → **Post comment** |
+| Quote a passage | Select text → **Quote selection** → write a note → **Post comment**. For repeated text, select the occurrence in **Plain text**. |
+| Respond to a teammate | **Reply** → write a response → **Post reply** |
+| Close or revisit a thread | **Resolve** → give a reason → **Resolve thread**, or **Reopen** → **Reopen thread** |
+
+Resolving a thread leaves the Task status unchanged. To ask the Agent for a change,
+choose **Refine this answer** and write the request. Station keeps comments
+on the version you reviewed. Choose **Original** to return to its discussion.
+
 ### MCP Tool Configuration
 
 In **Customize › Agents**, open an Agent and choose **Tools**. Use **Add tool

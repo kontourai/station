@@ -522,18 +522,35 @@ revision chips remain separate. Structured answer refs preserve Session and
 turn IDs independently, and summary revisions remain numeric at the boundary.
 
 [TaskReviewStore](../../../src-server/services/orchestration/task-review-store.ts),
-accessed through `EventStore.taskReviewStore()`, owns three append-only SQLite
-tables from [migration 023](../../../src-server/domain/migrations/023-task-review.ts):
-threads, ordered events and capture metadata. Each write is one `BEGIN IMMEDIATE`
-transaction with synchronous person-grant, Task and scope rechecks, shared
-event parsing and transition admission, idempotency and refusing bounds. Person-only thread/comment/reply
-checks exist in both store validation and SQLite. Task id
-plus creation time fences both reads and writes. Batch send records commit
-atomically; agent replies and `recordSendFailed` require the active delivery key.
-SQLite also rejects summary revisions with leading zeros and agent replies
-without an earlier same-thread sent key; active-key retirement remains contract
-admission's responsibility.
-Admission folds full event history, preserving Sent on a person follow-up.
+accessed through `EventStore.taskReviewStore()`, owns four append-only SQLite
+tables from [migration 023](../../../src-server/domain/migrations/023-task-review.ts).
+They hold threads, ordered events, capture metadata and shared answer bindings.
+Each write uses one `BEGIN IMMEDIATE` transaction to recheck the person grant,
+Task and scope, enforce event transitions and limits, and deduplicate operations.
+Both the store and SQLite require a person to open a thread, comment or
+reply. The Task ID and creation time scope both reads and writes.
+
+Batch send records commit atomically. Agent replies and `recordSendFailed`
+require the active delivery key. SQLite rejects summary revisions with leading
+zeros and Agent replies without an earlier send on the same thread and key.
+The contract checks the full history to reject retired keys and preserve
+Sent when a person follows up.
+
+On each EventStore open, migration 023 ensures `task_review_shared_answers`
+exists. Each row binds one thread ID to canonical `{shareId, reference}` JSON
+in the thread creation transaction. Existing threads stay private. SQL filters
+by this binding before loading events. Personal lists, direct lookups and Send
+exclude bound threads. Shared reviews use the same per-Task capacity limits.
+
+For [shared comments](../../reference/api.md#shared-answer-comments),
+`TaskReviewModule` opens the exact publication and checks its Markdown digest.
+It checks new and stored quotes against the normalized text. The store rechecks access
+before commit and scopes operation IDs to the author. The
+[HTTP handlers](../../../src-server/routes/orchestration/task-room-shared-http.ts)
+recheck the account, Device, membership, publication and previews while
+releasing the response. The [member route suite](../../../src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts)
+covers lost authority between response headers and body.
+
 [TaskBrowserCapture](../../../src-server/services/projects/task-browser-capture.ts)
 composes `workspace-commit-pin`, the Browser registry's `captureScreenshot`,
 `task-capture-blob-store` and the metadata store. It resolves the Task's stored

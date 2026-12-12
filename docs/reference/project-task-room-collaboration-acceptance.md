@@ -30,7 +30,9 @@ a different account. Reopen the used invitation and choose **Open shared
 Projects** with Enter. Reloading must leave the Viewer in the Project list
 without showing the invitation or its former Task.
 The Viewer can reopen the member link without another
-invitation or approval. Both browsers get participation permission. A Viewer
+invitation or approval. The [presence check](#guest-presence) runs while the
+Viewer's browser is still read-only. Both browsers then get participation
+permission. A Viewer
 must see who can change their role, have no reply field and receive
 `404 Room not found` for a well-formed write to the visible Task.
 The Commenter sends a reply and keeps an unsent draft through the
@@ -146,21 +148,50 @@ is `NOT_VERIFIED`, never a substitute PASS.
 
 The [revision evidence composition suite](../../src-server/services/orchestration/__tests__/project-task-room-revision-evidence-bridge.test.ts) and composed Task Review routes own exact plan-reference freezing. Saving alone no longer publishes an immutable revision link; the [freeze policy](../decisions/revision-evidence-freeze-policy.md) separates those outcomes.
 
+## Guest presence
+
+The [guest presence check](../../tests/helpers/guest-task-presence.ts) uses
+the operator API to enable the preview and reloads both guest browsers.
+It checks a publication shared by two accounts, separately from the Task
+workspace's automatic room announcement.
+
+1. A participating Commenter types a draft and opens **Show me here** with
+   Enter. The dialog must show **Hidden** and a three-digit participant label.
+   The read-only Viewer must see neither the participant nor a publish action.
+2. The Commenter confirms. The Viewer must see **Here now · 1** within
+   15 seconds and find the same label in the list. No draft text may appear.
+3. **Hide me** must close the Viewer's open list and remove the count.
+   Escape must restore focus to the Commenter's trigger and preserve the draft.
+4. The Commenter shows the label again. Disabling the preview must clear both
+   controls within 15 seconds and leave the reply box editable.
+
+See the [three-computer result](../plans/multiplayer-validation.md#guest-presence-on-december-12-2026)
+for the tested revision and limits. The [presence route tests](../../src-server/routes/projects/__tests__/shared-task-presence.test.ts)
+exercise expiry with a controlled clock. The live case ends presence explicitly.
+
 ## Shared agent extension
 
 Leave `STATION_GUEST_AGENT_PILOT_MODEL` unset for the ordinary guest journey.
 To exercise [two real model requests](../../tests/helpers/guest-agent-handoff.ts),
 set it to an exact installed local Ollama tag for the guest suite. Use an
 isolated Station, approved compute and synthetic content. The operator API sets
-the provider, preview and roles. The operator creates the Agent in Project
-settings and checks the saved audience, connection and model.
+the provider, roles and both previews (`shared-task-agents` and `task-review`).
+The operator [creates the Agent](../guides/agent-configuration.md#inspect-shared-task-models)
+in Project settings and checks the saved audience, connection and model.
 
 | Step | Required observation |
 | --- | --- |
 | Preview off, then on | The disabled host identifies the preview. The Viewer and Commenter still cannot discover models or read answers when it is enabled. |
 | Both promoted to Contributor | Each account can open **Ask agent**. One asks about the edited Brief. Both read the same published answer naming Friday at 11. |
-| Second person refines | **Refine this answer** keeps the original thread, changes the turn and attributes the new answer to the other requester. Both browsers read the same revision. |
-| Roles restored | The demoted Viewer loses answer access while the remaining Contributor retains it. Both can still read the Brief after the preview is disabled. |
+| [Quote and reply](../../tests/helpers/guest-answer-review.ts) | The writer selects the answer in **Plain text** and uses Enter on **Quote selection** and **Post comment**. The reviewer taps **Comments**, sees the same quote and note, then taps **Reply** and **Post reply**. The writer sees the reply. |
+| Resolve and reopen | The writer resolves with a reason. The reviewer sees the reason and reopens by touch. Both see the reopened thread. Capture both browsers at 390 and 1440 pixels without horizontal overflow. Use light mode for the writer and dark mode for the reviewer. |
+| Second person refines | The reviewer chooses **Refine this answer** and writes a new request. Both see the same revision with a new turn and requester in the original Agent thread. Its comments are empty. Selecting **Answer 1** restores the original note and reply. |
+| Roles restored | The demoted Viewer loses the answer and comments. The remaining Contributor retains answer access. Both can still read the Brief after both previews are disabled. |
+
+Separately, the [member route suite](../../src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts)
+checks rejection of mismatched actors, quotes and answer references, withheld
+response bodies after a preview cycle or role downgrade, and exclusion of
+comments from ordinary refinement.
 
 Report the model, host, actual browser locations, assistance, revision and
 outcome. This extension cannot establish unassisted setup or two human users.

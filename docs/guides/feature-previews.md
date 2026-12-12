@@ -130,6 +130,13 @@ the disabled branch may continue the existing core behavior with the preview
 work omitted. Document and test that fallback explicitly. A direct request
 for the preview-only capability receives a refusal rather than empty success.
 
+For example, [Shared Task presence](../reference/api.md#shared-task-presence)
+adds optional hints to an existing history stream. With the preview off,
+ordinary Brief and Chat updates continue without a roster or renewal timer.
+A direct GET or POST to the presence route returns the disabled response.
+The [route tests](../../src-server/routes/projects/__tests__/shared-task-presence.test.ts)
+check both paths and the removal of a queued hint after access changes.
+
 ### Disabled HTTP refusal
 
 Use **404** with Station's `success: false` / string `error` envelope, plus
