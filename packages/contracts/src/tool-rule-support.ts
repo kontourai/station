@@ -39,7 +39,19 @@ export const RESERVED_BUILTIN_SERVER_IDS: readonly string[] = Object.freeze([
 export function adapterToolRuleSupport(
   engineId: string,
   pattern: string,
+  boundToolPreviewEnabled = false,
 ): RuleCoverage {
+  if (engineId === 'codex') {
+    // Bound calls carry the Station-owned server identity. Native Codex calls
+    // and authored MCP calls never pass through this policy path.
+    return boundToolPreviewEnabled &&
+      (pattern === '*' ||
+        /^(?:mcp\/(?:station-browser|station-control)\/|mcp__(?:station-browser|station-control)__|(?:station-browser|station-control)_).+/.test(
+          pattern,
+        ))
+      ? 'permission-hook'
+      : 'unsupported';
+  }
   const kind = pattern.startsWith('mcp/')
     ? 'mcpPath'
     : RESERVED_BUILTIN_SERVER_IDS.some(

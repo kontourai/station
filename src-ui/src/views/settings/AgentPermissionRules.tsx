@@ -15,6 +15,7 @@ import {
 } from '../../components/icons/Glyph';
 import { StatusChip } from '../../components/StatusChip';
 import type { AgentData } from '../../contexts/AgentsContext';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 
 type EngineConnections = NonNullable<
   ReturnType<typeof useEngineConnectionsQuery>['data']
@@ -27,7 +28,10 @@ const RULE_STATUS = {
   unknown: { label: 'Unknown', tone: 'neutral', Icon: InfoGlyph },
 } as const;
 
-function ruleSupportDetail(matrix: EngineCapabilityMatrix | undefined) {
+function ruleSupportDetail(
+  matrix: EngineCapabilityMatrix | undefined,
+  boundToolPreviewEnabled: boolean,
+) {
   if (!matrix) return 'Connect this agent’s engine to check rule support.';
   switch (matrix.toolPolicy.state) {
     case 'native':
@@ -38,7 +42,9 @@ function ruleSupportDetail(matrix: EngineCapabilityMatrix | undefined) {
         'Rules apply when the engine asks Station to approve a tool.'
       );
     case 'unsupported':
-      return 'This engine manages its own tool approvals.';
+      return boundToolPreviewEnabled && matrix.toolPolicy.boundToolPreview
+        ? matrix.toolPolicy.boundToolPreview.coverageLimit
+        : 'This engine manages its own tool approvals.';
   }
 }
 
@@ -49,6 +55,7 @@ export function AgentPermissionRules({
   agents: readonly AgentData[];
   engines: EngineConnections;
 }) {
+  const previews = useSurfaceVisibilityFlags();
   if (!agents.length)
     return <Empty variant="compact" label="Add an agent to view its rules" />;
   return (
@@ -61,6 +68,13 @@ export function AgentPermissionRules({
           connectionId && !connection
             ? undefined
             : resolveEngineCapabilityMatrix(connectionId, connection);
+        const preview =
+          matrix?.toolPolicy.state === 'unsupported'
+            ? matrix.toolPolicy.boundToolPreview
+            : undefined;
+        const boundToolPreviewEnabled = preview
+          ? previews.has(preview.id)
+          : false;
         const rules = agent.toolsConfig?.autoApprove ?? [];
         return (
           <div
@@ -72,7 +86,7 @@ export function AgentPermissionRules({
                 {agent.name}
               </InlineLink>
               <InfoTip label={`${agent.name}’s rule support`}>
-                {ruleSupportDetail(matrix)}
+                {ruleSupportDetail(matrix, boundToolPreviewEnabled)}
               </InfoTip>
             </h5>
             {rules.length ? (
@@ -86,7 +100,11 @@ export function AgentPermissionRules({
                   const { label, tone, Icon } =
                     RULE_STATUS[
                       matrix
-                        ? adapterToolRuleSupport(matrix.engineId, rule)
+                        ? adapterToolRuleSupport(
+                            matrix.engineId,
+                            rule,
+                            boundToolPreviewEnabled,
+                          )
                         : 'unknown'
                     ];
                   return (

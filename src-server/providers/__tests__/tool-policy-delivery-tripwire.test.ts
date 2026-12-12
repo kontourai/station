@@ -436,6 +436,10 @@ describe('tool-policy delivery declaration tripwire (station#2245)', () => {
     for (const { delivery } of adapters) {
       const source = adapterSource(delivery.adapterModule);
       expect(managedPreToolSeamCalls(source)).toEqual([]);
+      if (delivery.state === 'unsupported' && delivery.boundToolPreview) {
+        const { hook } = delivery.boundToolPreview;
+        expect(adapterWiring(source).calledNames.has(hook), hook).toBe(true);
+      }
       if (delivery.state === 'partial') {
         const wiring = adapterWiring(source);
         expect(

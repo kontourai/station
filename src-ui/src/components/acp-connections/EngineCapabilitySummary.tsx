@@ -1,6 +1,7 @@
 import {
   type BuiltInToolCategory,
   type EngineCapabilityMatrix,
+  toolPolicyDeliveryExplanation,
   UNKNOWN_ENGINE_DURABILITY,
 } from '@kontourai/station-contracts/engine-capability-matrix';
 import type { ProviderDurabilityProfile } from '@kontourai/station-contracts/provider';
@@ -170,7 +171,9 @@ export function deriveGatingSummary(matrix: EngineCapabilityMatrix): string {
       return policy.coverageLimit ? `${base} ${policy.coverageLimit}` : base;
     }
     case 'unsupported':
-      return "Station does not gate this engine's tool calls.";
+      return policy.boundToolPreview
+        ? toolPolicyDeliveryExplanation(policy)
+        : "Station does not gate this engine's tool calls.";
   }
 }
 

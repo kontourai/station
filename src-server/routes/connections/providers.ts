@@ -160,6 +160,16 @@ export function createProviderRoutes(
       const body = restoreLegacyProviderSecrets(
         getBody(c) as ProviderConnectionConfig,
       );
+      if (body.type === 'ollama' && body.capabilities === undefined) {
+        return c.json(
+          {
+            success: false,
+            error: 'Specify capabilities for the Ollama connection.',
+            persisted: false,
+          },
+          400,
+        );
+      }
       const result = await mutate(async (beginMutation) => {
         const duplicate = providerService.findDuplicateConnection(
           body.type,

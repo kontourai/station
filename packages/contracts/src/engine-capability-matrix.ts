@@ -196,6 +196,12 @@ export type ToolPolicyDelivery =
       state: 'unsupported';
       /** Known adapter module, if this is a declared engine rather than unknown. */
       adapterModule?: string;
+      /** A separate pre-dispatch path available only on eligible preview sessions. */
+      boundToolPreview?: {
+        id: 'codex-bound-browser-device-tools';
+        hook: 'approveBoundTool';
+        coverageLimit: string;
+      };
     };
 
 export type ExternalToolPolicyDelivery =
@@ -762,6 +768,8 @@ export function toolPolicyDeliveryLabel(
       ? 'Station approvals partly apply'
       : 'Station auto-approvals only';
   }
+  if (delivery.boundToolPreview)
+    return 'Station approvals depend on tool delivery';
   return 'Station approvals do not apply';
 }
 
@@ -787,6 +795,9 @@ export function toolPolicyDeliveryExplanation(
         : undefined,
     ].filter(Boolean);
     return limits.join(' ');
+  }
+  if (delivery.boundToolPreview) {
+    return 'Codex handles its own approvals. With the Codex browser and device tools preview, Station checks rules on eligible bound tools.';
   }
   return "This engine handles its own approvals; Station's rules aren't used.";
 }
@@ -1103,8 +1114,16 @@ export const ENGINE_CAPABILITY_MATRICES: Record<
     skills: { state: 'unsupported' },
     commands: { state: 'unsupported' },
     modelSelection: { state: 'session', channel: 'flag' },
-    // The app-server adapter has no Station pre-tool interception seam.
-    toolPolicy: { state: 'unsupported', adapterModule: 'codex-adapter' },
+    toolPolicy: {
+      state: 'unsupported',
+      adapterModule: 'codex-adapter',
+      boundToolPreview: {
+        id: 'codex-bound-browser-device-tools',
+        hook: 'approveBoundTool',
+        coverageLimit:
+          'Rules apply to eligible Station browser and Station Control tools, including devices.',
+      },
+    },
     // `codex-adapter.ts` sends `{type:'image', url:'data:...'}` entries in the
     // `turn/start` input array. Documents are separately refused there
     // (`rejectFileAttachments`), which is why only images are declared here.
