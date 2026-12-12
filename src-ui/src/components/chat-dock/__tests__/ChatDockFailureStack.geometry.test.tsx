@@ -214,7 +214,9 @@ describe.skipIf(!chromiumAvailable || wslQuarantinedHost)(
           expect(hit).toBe(true);
           await page.locator('summary').click({ timeout: 2000 });
           expect(
-            await page.locator('details').evaluate((details) => details.open),
+            await page
+              .locator('details')
+              .evaluate((details) => details.hasAttribute('open')),
           ).toBe(true);
         } finally {
           await page.close();
