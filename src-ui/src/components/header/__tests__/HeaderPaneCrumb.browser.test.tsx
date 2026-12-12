@@ -13,6 +13,7 @@
  */
 
 import { resolve } from 'node:path';
+import AxeBuilder from '@axe-core/playwright';
 import { chromium } from '@playwright/test';
 import { cleanup, render } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -32,6 +33,16 @@ const css = [
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
   .join('\n');
 
+const shortcut = vi.hoisted(() => ({ display: '' }));
+vi.mock('../../../contexts/KeyboardShortcutsContext', async (original) => ({
+  ...(await original<
+    typeof import('../../../contexts/KeyboardShortcutsContext')
+  >()),
+  useOptionalShortcutRegistry: () => ({
+    getDisplay: (id: string) =>
+      id === 'command-palette' ? shortcut.display : '',
+  }),
+}));
 vi.mock('../../../contexts/AgentsContext', () => ({ useAgents: () => [] }));
 vi.mock('../HeaderActions', () => ({ HeaderActions: () => null }));
 vi.mock('../RegionToolbarControls', () => ({
@@ -326,5 +337,54 @@ test('Windows startup owns a drag region until the toolbar mounts', async () => 
     ).toBe('Close');
   } finally {
     await page.close();
+  }
+});
+
+test('clearing the shortcut leaves the search button named without a keycap', () => {
+  shortcut.display = 'Not set';
+  try {
+    const header = render(
+      <Header currentView={PANE} onNavigate={() => undefined} />,
+    );
+    const label = 'Search or run a command';
+    const entry = header.getByRole('button', { name: label });
+    expect(entry.title).toBe(label);
+    expect(entry.querySelector('kbd')).toBeNull();
+  } finally {
+    shortcut.display = '';
+  }
+});
+
+test('the visible search label and its shortcut match the accessible name', async () => {
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 120 },
+  });
+  try {
+    const page = await context.newPage();
+    shortcut.display = 'Ctrl+K';
+    await page.setContent(
+      `<!doctype html><html data-theme="light"><head><style>${css}</style></head><body>${await headerMarkup(PANE)}</body></html>`,
+    );
+    const entry = page.getByRole('button', {
+      name: 'Search or run a command Ctrl+K',
+      exact: true,
+    });
+    expect(await entry.locator('kbd').isVisible()).toBe(true);
+    expect(
+      await entry.locator('.app-toolbar__palette-entry-label').isVisible(),
+    ).toBe(true);
+    const evidence = process.env.STATION_UI_EVIDENCE_DIR;
+    if (evidence)
+      await page.screenshot({ path: `${evidence}/palette-shortcut.png` });
+    const rule = 'label-content-name-mismatch';
+    const audit = await new AxeBuilder({ page })
+      .include('.app-toolbar__palette-entry')
+      .withRules([rule])
+      .analyze();
+    expect(audit.violations).toEqual([]);
+    expect(audit.passes.map((pass) => pass.id)).toEqual([rule]);
+  } finally {
+    shortcut.display = '';
+    await context.close();
   }
 });
