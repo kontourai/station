@@ -26,7 +26,10 @@ The waiting Commenter must see **Can reply** and an editable composer
 without a reload or another click.
 
 A third browser accepts a Viewer invitation to the same publication with
-a different account. The Viewer can reopen the member link without another
+a different account. Reopen the used invitation and choose **Open shared
+Projects** with Enter. Reloading must leave the Viewer in the Project list
+without showing the invitation or its former Task.
+The Viewer can reopen the member link without another
 invitation or approval. Both browsers get participation permission. A Viewer
 must see who can change their role, have no reply field and receive
 `404 Room not found` for a well-formed write to the visible Task.
@@ -43,7 +46,9 @@ the Brief. Both must see the change within 15 seconds without reloading.
 The Commenter's unsent text and keyboard focus must survive the update.
 Before saving, the Commenter cancels navigation and keeps the draft.
 A later withdrawal must clear the view even with an unsent reply, without
-asking whether to discard it.
+asking whether to discard it. After a fresh access check, the Viewer can
+choose **Browse shared Tasks** to find the other publication. Losing Project
+membership must also remove that action and the Project name.
 
 | When the operator chooses **Revoke sharing** | What must disappear before navigation |
 | --- | --- |

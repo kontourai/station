@@ -587,15 +587,12 @@ test('an unshared Task hides a concurrently delivered document snapshot', async 
       return new Response(null, { status: 500 });
     }),
   );
-  mount();
+  const { onScopeLost } = mount();
   fireEvent.click(
     await screen.findByRole('button', { name: 'Shared planning' }),
   );
-  expect(
-    await screen.findByText(
-      'This Task is no longer shared. Shared Tasks were refreshed.',
-    ),
-  ).toBeTruthy();
+  await waitFor(() => expect(onScopeLost).toHaveBeenCalledOnce());
+  expect(screen.queryByText('Shared planning')).toBeNull();
   expect(screen.queryByText('Must be hidden')).toBeNull();
   expect(
     screen.queryByRole('region', { name: 'Shared planning shared content' }),

@@ -776,6 +776,29 @@ test.describe
         await expect(viewer.getByText(documentMarker)).toBeVisible({
           timeout: 15_000,
         });
+        // A returning viewer may reopen the original one-use invitation.
+        // Offer only the signed-in account's catalogue. Refreshing it must
+        // stay there instead of restoring the consumed link from this tab.
+        await viewer.goto(viewerLink.href);
+        await expect(viewer.getByText('Invitation unavailable')).toBeVisible();
+        await expect(viewer.getByText(documentMarker)).toHaveCount(0);
+        await expect(
+          viewer.getByRole('button', { name: 'Accept invitation' }),
+        ).toHaveCount(0);
+        await viewer
+          .getByRole('button', { name: 'Open shared Projects' })
+          .press('Enter');
+        const currentProject = viewer.getByRole('button', {
+          name: 'Release planning',
+          exact: true,
+        });
+        await expect(currentProject).toBeVisible();
+        await expect(viewer).toHaveURL(new URL('/account', live.ui).href);
+        await viewer.reload();
+        await expect(currentProject).toBeVisible();
+        await expect(viewer.getByText(documentMarker)).toHaveCount(0);
+        await expect(viewer.getByText('Invitation unavailable')).toHaveCount(0);
+
         // A member link opens the same publication without creating a new
         // invitation, membership, or approval request.
         await viewer.goto('about:blank');
@@ -1112,14 +1135,25 @@ test.describe
         ).toBeVisible();
         const expectAccessLost = async (page: Page) => {
           await expect(
-            page.getByText(
-              'Task access changed. Ask the sender for a new link.',
-            ),
+            page.getByText('This Task is unavailable.', { exact: true }),
           ).toBeVisible({
             timeout: 15_000,
           });
           await expect(page.getByText(messageMarker)).toHaveCount(0);
           await expect(page.getByText(documentMarker)).toHaveCount(0);
+          await expect(
+            page.getByText('Review the launch checklist', { exact: true }),
+          ).toHaveCount(0);
+          await expect(
+            page.getByText(
+              /Can reply|^(Viewer|Commenter|Read-only|Still read-only)$/,
+            ),
+          ).toHaveCount(0);
+          await expect(
+            page.getByRole('button', {
+              name: 'Browse shared Tasks · Release planning',
+            }),
+          ).toBeVisible();
           await expect(page.getByRole('dialog')).toHaveCount(0);
           await expect(
             page.getByRole('textbox', { name: 'Reply to this Task' }),
@@ -1135,6 +1169,18 @@ test.describe
         // the saved publication independently in the same browser.
         await Promise.all([expectAccessLost(guest), expectAccessLost(viewer)]);
         await capture('viewer-withdrawn.png', viewer);
+        await viewer
+          .getByRole('button', {
+            name: 'Browse shared Tasks · Release planning',
+          })
+          .press('Enter');
+        await expect(
+          viewer.getByRole('button', { name: otherTitle, exact: true }),
+        ).toBeVisible();
+        await expect(
+          viewer.getByText('Review the launch checklist', { exact: true }),
+        ).toHaveCount(0);
+        await expect(viewer.getByText(documentMarker)).toHaveCount(0);
         for (const [page, url] of [
           [guest, bookmark],
           [viewer, viewerBookmark],
@@ -1185,6 +1231,10 @@ test.describe
           ),
         ).toBeVisible();
         expect((await guestRead('/api/account-auth/session')).status).toBe(200);
+        await expect(
+          guest.getByRole('button', { name: /Browse shared Tasks/ }),
+        ).toHaveCount(0);
+        await expect(guest.getByText(/Release planning/)).toHaveCount(0);
         // The SAME admitted Device id must still be present, still active
         // (revokedAt null) and still account-bound after the membership
         // revocation — the account was not substituted and the Device was

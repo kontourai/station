@@ -87,8 +87,12 @@ export function GuestDeviceOnboarding({
   const [pairingDismissed, setPairingDismissed] = useState(false);
   const projectRows = useRef(new Map<string, HTMLLIElement>());
   const [work, setWork] = useState(destination);
+  // Keep only the Project identity for a return link in a fresh catalogue.
+  const [previousProject, setPreviousProject] =
+    useState<Pick<MemberProjectView, 'id' | 'slug'>>();
   const openWork = useCallback(
     (next?: SharedWorkDestination) => {
+      setPreviousProject(undefined);
       setWork(next);
       rememberSharedWork(next);
       onWorkChange?.(next);
@@ -268,6 +272,13 @@ export function GuestDeviceOnboarding({
     );
   }
 
+  const returnProject =
+    previousProject &&
+    projects.data.find(
+      (project) =>
+        project.id === previousProject.id &&
+        project.slug === previousProject.slug,
+    );
   const focusedTask = Boolean(selected && work?.shareId);
   const backToProjects = () => {
     openWork();
@@ -343,6 +354,7 @@ export function GuestDeviceOnboarding({
             </IconButton>
           </div>
           {notice && <p role="alert">{notice}</p>}
+          {previousProject && <p role="status">This Task is unavailable.</p>}
           {work && !selected && (
             <p role="status">This Project is unavailable to this account.</p>
           )}
@@ -364,8 +376,16 @@ export function GuestDeviceOnboarding({
                     }}
                   >
                     <PageRow
-                      title={project.name}
-                      description={project.description}
+                      title={
+                        project === returnProject
+                          ? `Browse shared Tasks · ${project.name}`
+                          : project.name
+                      }
+                      description={
+                        project === returnProject
+                          ? undefined
+                          : project.description
+                      }
                       onSelect={() => openWork({ projectId: project.id })}
                     />
                   </li>
@@ -403,9 +423,16 @@ export function GuestDeviceOnboarding({
               onScopeLost: () => {
                 openWork();
                 setNotice(
-                  'Task access changed. Ask the sender for a new link.',
+                  work?.shareId ? undefined : 'Project access changed.',
                 );
-                void projects.refetch();
+                if (work?.shareId)
+                  setPreviousProject({ id: selected.id, slug: selected.slug });
+                // Drop the previous list before fetching so a revoked or
+                // replaced Project cannot appear during the account check.
+                void client.resetQueries({
+                  queryKey: ['guest-projects', apiBase, principalId],
+                  exact: true,
+                });
               },
             }}
             pending={<SkeletonList count={1} label="Opening shared Tasks" />}

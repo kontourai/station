@@ -369,7 +369,7 @@ describe('TaskRoomEditorPane', () => {
         text: 'older query text',
       },
       isError: true,
-      status: 'Reload the brief to try again.',
+      status: 'This brief is read-only until it refreshes.',
     },
   ])(
     'keeps stream text visible but revokes edit/save authority after $label query truth',
@@ -1198,10 +1198,10 @@ describe('TaskRoomEditorPane', () => {
     mocks.document.isError = true;
     rerender(<TaskRoomEditorPane taskId="task-1" />);
     expect(screen.getByRole('alert').textContent).toBe(
-      'Couldn’t load the latest brief.',
+      "Couldn't load the latest brief",
     );
     expect(screen.getByRole('status').textContent).toBe(
-      'Reload the brief to try again.',
+      'This brief is read-only until it refreshes.',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Reload brief' }));
     expect(mocks.document.refetch).toHaveBeenCalledOnce();

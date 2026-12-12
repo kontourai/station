@@ -33,6 +33,10 @@ import {
 } from 'vitest';
 import { deviceSettingsStore } from '../../../lib/device-settings-store';
 import { AccountEntryPage, AccountEntryView } from '../AccountEntryView';
+import {
+  INVITATION_STATE_KEY,
+  readAccountEntryContinuation,
+} from '../account-entry-continuation';
 
 // The browser's WebAuthn boundary: the page's own requests stay real.
 const webauthn = vi.hoisted(() => ({
@@ -547,6 +551,70 @@ describe('invitation entry through real account SDK requests', () => {
       screen.queryByRole('button', { name: 'Accept invitation' }),
     ).toBeNull();
   });
+  test.each([
+    { signedInAlready: true, approved: true },
+    { signedInAlready: false, approved: true },
+    { signedInAlready: true, approved: false },
+  ])(
+    'leaves a refused invitation for the current account (signed in: $signedInAlready, browser approved: $approved)',
+    async ({ signedInAlready, approved }) => {
+      const previous = window.location.href;
+      signedIn = signedInAlready;
+      deviceReady = approved;
+      previewFails = true;
+      try {
+        window.history.replaceState(
+          null,
+          '',
+          `/account/join#invitation=${invitation}&share=previous-publication`,
+        );
+        mount(readAccountEntryContinuation());
+        const open = await screen.findByRole('button', {
+          name: 'Open shared Projects',
+        });
+        expect(sessionStorage.getItem(INVITATION_STATE_KEY)).not.toBeNull();
+        expect(calls.some(({ path }) => path === '/api/projects')).toBe(false);
+        fireEvent.click(open);
+        expect(window.location.pathname).toBe('/account');
+        expect(window.location.hash).toBe('');
+        expect(sessionStorage.getItem(INVITATION_STATE_KEY)).toBeNull();
+        if (!signedInAlready) {
+          await enterCredentials();
+          expect(
+            screen.queryByRole('button', { name: 'Create an account' }),
+          ).toBeNull();
+          expect(calls.some(({ path }) => path === '/api/projects')).toBe(
+            false,
+          );
+          fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+        }
+        if (approved) {
+          await screen.findByRole('heading', { name: 'Available Projects' });
+          expect(screen.getByText('Example Project')).toBeTruthy();
+        } else {
+          await screen.findByRole('button', {
+            name: 'Request access for this browser',
+          });
+          expect(screen.queryByText('Example Project')).toBeNull();
+        }
+        expect(calls.some(({ path }) => path === '/api/projects')).toBe(true);
+        expect(
+          calls.some(
+            ({ path }) =>
+              path.endsWith('/accept-invitation') ||
+              path.endsWith('/pairing/access-request') ||
+              path.startsWith('/api/projects/'),
+          ),
+        ).toBe(false);
+        expect(
+          calls.every(({ headers }) => !headers.has('authorization')),
+        ).toBe(true);
+      } finally {
+        window.history.replaceState(null, '', previous);
+      }
+    },
+  );
+
   test('the production page boots under StrictMode with its own query provider', async () => {
     render(
       <StrictMode>

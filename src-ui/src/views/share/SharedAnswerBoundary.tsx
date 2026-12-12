@@ -27,7 +27,11 @@ export function SharedAnswerBoundary({
       unavailable={() => (
         <main
           aria-label="Shared answer"
-          style={{ maxWidth: '42rem', margin: 'auto', padding: '2rem 1rem' }}
+          style={{
+            maxWidth: '42rem',
+            margin: 'auto',
+            padding: 'var(--k-space-6) var(--k-space-4)',
+          }}
         >
           <section role="alert">
             <h2>This shared answer could not be displayed</h2>

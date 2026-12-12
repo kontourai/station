@@ -358,6 +358,20 @@ export function AccountEntryView({
       mutation.reset();
     }
   }
+  function openSharedProjects() {
+    if (!invitation || busy) return;
+    // A used link cannot prove who joined. Forget just this invitation and
+    // ask the current account for its own catalogue, with no Task selected.
+    clearAccountEntryContinuation(invitation);
+    rememberSharedWork();
+    setDestination(undefined);
+    setInvitation(undefined);
+    setEmail('');
+    setName('');
+    changeMode('sign-in');
+    void client.resetQueries({ queryKey: ['account', apiBase, 'session'] });
+  }
+
   async function join() {
     if (!invitation) return;
     setError(undefined);
@@ -555,11 +569,25 @@ export function AccountEntryView({
           ) : invitation && mode !== 'reset' && preview.isError ? (
             <ErrorState
               title="Invitation unavailable"
-              description="It may have expired, been accepted, or been cancelled. Ask the inviter for a new link."
+              description="Invitations are single-use. If you haven’t joined yet, ask the sender for a new link."
               action={
-                <Button onClick={() => void preview.refetch()}>
-                  Check invitation again
-                </Button>
+                <div className="account-entry__shared-state">
+                  <Button
+                    variant="primary"
+                    disabled={busy}
+                    onClick={openSharedProjects}
+                  >
+                    Open shared Projects
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    tone="link"
+                    disabled={busy}
+                    onClick={() => void preview.refetch()}
+                  >
+                    Check invitation again
+                  </Button>
+                </div>
               }
             />
           ) : session.isPending ? (

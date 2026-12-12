@@ -377,6 +377,102 @@ test.each(['Project list', 'member link'])(
   },
 );
 
+test.each(['retained', 'revoked', 'replaced'] as const)(
+  'withdrawal offers only a freshly admitted Project (membership %s)',
+  async (outcome) => {
+    const oldUrl = window.location.href;
+    const previous = view('Former name', 'example');
+    const current = view('Current name', 'example');
+    const shareId = '11111111-1111-4111-8111-111111111111';
+    let finish!: (response: Response) => void;
+    const refresh = new Promise<Response>((resolve) => {
+      finish = resolve;
+    });
+    let reads = 0;
+    let listings = 0;
+    const requests: string[] = [];
+    vi.stubGlobal('fetch', async (input: string) => {
+      const path = new URL(input).pathname;
+      requests.push(path);
+      if (path === '/api/account-auth/session') return account(principalA);
+      if (path === '/api/projects')
+        return ++reads === 1 ? success([previous]) : refresh;
+      if (path === '/api/projects/example/shared-work') {
+        listings++;
+        return success([]);
+      }
+      if (path === '/api/projects/example') return success(current);
+      if (path === '/api/tool-library/access')
+        return Response.json({
+          success: true,
+          principalId: principalA,
+          data: {
+            principalId: principalA,
+            station: { operator: false, name: 'Pilot' },
+            projects: [{ ...current, role: 'viewer', canManageAgents: false }],
+          },
+        });
+      throw new Error(`Unexpected recovery request ${path}`);
+    });
+    window.history.replaceState(
+      null,
+      '',
+      `/account#project=${previous.id}&share=${shareId}`,
+    );
+    try {
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <GuestDeviceOnboarding
+            apiBase={apiA}
+            principalId={principalA}
+            destination={{ projectId: previous.id, shareId }}
+            onAccountRequired={vi.fn()}
+          />
+        </QueryClientProvider>,
+      );
+      await waitFor(() => expect(reads).toBe(2));
+      expect(screen.queryByText(/Former name|Browse shared Tasks/)).toBeNull();
+      expect(window.location.hash).toBe('');
+      expect(listings).toBe(1);
+      finish(
+        success(
+          outcome === 'retained'
+            ? [current]
+            : outcome === 'replaced'
+              ? [{ ...current, id: 'replacement-id' }]
+              : [],
+        ),
+      );
+      await screen.findByText('This Task is unavailable.');
+      expect(screen.queryByText(/Former name/)).toBeNull();
+      expect(requests).not.toContain('/api/projects/example');
+      if (outcome === 'retained') {
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: 'Browse shared Tasks · Current name',
+          }),
+        );
+        await screen.findByText(
+          'Tasks are not currently shared from this Project.',
+        );
+        expect(listings).toBe(2);
+        expect(window.location.hash).toBe('#project=example-id');
+        expect(screen.queryByText('This Task is unavailable.')).toBeNull();
+      } else {
+        expect(
+          screen.queryByRole('button', { name: /Browse shared Tasks/ }),
+        ).toBeNull();
+        expect(listings).toBe(1);
+      }
+      expect(requests.some((path) => path.includes('/shared-work/'))).toBe(
+        false,
+      );
+    } finally {
+      window.history.replaceState(null, '', oldUrl);
+    }
+  },
+);
+
 test('a failed Project check only asks for a retry, never another approval', async () => {
   vi.stubGlobal('fetch', async () => new Response(null, { status: 429 }));
   render(

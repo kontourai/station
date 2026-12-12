@@ -740,7 +740,7 @@ export function TaskRoomEditorPane({
         : possibleEffect
           ? 'This edit may already be saved. Retry it or reload the brief before editing again.'
           : document.isError
-            ? 'Reload the brief to try again.'
+            ? 'This brief is read-only until it refreshes.'
             : document.data?.kind === 'gap'
               ? 'The brief is out of date. Reload it before editing.'
               : document.data?.kind === 'unavailable'
@@ -795,7 +795,7 @@ export function TaskRoomEditorPane({
         </p>
       ) : null}
       {document.isError ? (
-        <p role="alert">Couldn’t load the latest brief.</p>
+        <p role="alert">Couldn't load the latest brief</p>
       ) : null}
       {!editing && (
         <div className="task-room-brief-rendered">

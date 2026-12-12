@@ -796,6 +796,11 @@ A new invitation fragment received in an already open tab replaces the current
 entry and clears its form state. An earlier acceptance finishing afterward clears
 only its own saved continuation, never the newly received invitation.
 
+Already joined through a single-use link? Choose **Open shared Projects**
+if the invitation is unavailable. Station clears that invitation from this tab
+and checks your current account and browser. You can also bookmark a member
+link to return directly to a shared Task.
+
 On a local username and password invitation, choose **Existing account** or
 **Create an account**. Creating an account signs you in. Check the Project and
 role, then choose **Accept invitation**. Email verification and external
@@ -809,7 +814,9 @@ When replies are enabled, you can send one from either tab.
 
 Choose **Shared Tasks** to go back to this Project, then **All shared
 Projects** to switch Projects. Select a name to open it. The Task always
-opens on Brief, including when you return from the list.
+opens on Brief, including when you return from the list. When a Task
+becomes unavailable, Station checks access again. Choose **Browse shared
+Tasks** beside the Project name to see what remains available.
 
 Open **My access** to see your role and available actions. Project admins
 can manage invitations under **People and access**. When allowed, they can
