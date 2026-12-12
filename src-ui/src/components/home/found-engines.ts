@@ -224,6 +224,7 @@ function count(total: number): string {
 export function foundEnginesLede(
   rows: readonly FoundEngine[],
   hostName: string,
+  canStart = false,
 ): string | undefined {
   if (rows.length === 0) return undefined;
   const found = `Station found ${count(rows.length)} coding ${
@@ -238,6 +239,8 @@ export function foundEnginesLede(
   ).length;
   const runnable =
     signedIn + rows.filter((row) => row.step === 'sign-in-not-checked').length;
+  // A provider can power Station's own agent without a local coding engine.
+  if (canStart && !runnable) return `${found}. Ready to chat.`;
   // One engine is "it"; two or more are "them", so the words follow the count.
   const only = rows.length === 1;
   const off = rows.filter((row) => row.step === 'off').length;

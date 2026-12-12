@@ -40,7 +40,7 @@ import './FoundEngines.css';
 import './HomeSlotNarrow.css';
 
 /** What Station found, read once for the lede and the list beside it. */
-export function useFoundEngines(enabled = true) {
+export function useFoundEngines(enabled = true, canStart = false) {
   const connections = useEngineConnectionsQuery({ enabled });
   const systemStatus = useSystemStatus();
   const recheckEngines = useEngineRecheck();
@@ -86,7 +86,7 @@ export function useFoundEngines(enabled = true) {
       await connections.refetch();
       return seen;
     },
-    lede: foundEnginesLede(rows, hostName),
+    lede: foundEnginesLede(rows, hostName, canStart),
   };
 }
 

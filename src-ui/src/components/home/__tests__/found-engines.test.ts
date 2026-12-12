@@ -336,6 +336,22 @@ describe('foundEnginesLede', () => {
     );
   });
 
+  test('a provider can start a chat before any discovered engine is added', () => {
+    const suggestions = buildFoundEngines({
+      connections: [],
+      detected: [
+        detected({ name: 'Codex' }),
+        detected({ name: 'Claude Code' }),
+      ],
+    });
+    expect(foundEnginesLede(suggestions, 'Studio Mac', true)).toBe(
+      'Station found two coding engines on Studio Mac. Ready to chat.',
+    );
+    expect(foundEnginesLede(suggestions, 'Studio Mac', false)).toBe(
+      'Station found two coding engines on Studio Mac. Add one to start.',
+    );
+  });
+
   test('with an engine already added but off, and another to add, the lede says to turn one on too', () => {
     const rows = buildFoundEngines({
       connections: [
