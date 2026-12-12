@@ -6,6 +6,7 @@ export const WORK_STATUS_WORDS = {
   needsYou: 'Needs you',
   idle: SESSION_STATUS_WORDS.idle,
   archived: 'Archived',
+  canceled: 'Canceled',
   failed: SESSION_STATUS_WORDS.failed,
   cutOff: SESSION_STATUS_WORDS.cutOff,
 } as const;

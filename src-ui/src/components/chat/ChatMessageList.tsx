@@ -45,10 +45,9 @@ import { isShallowEqual } from '../../utils/isShallowEqual';
 import type { OwnerAttribution } from '../../utils/ownerAttribution';
 import {
   chatWaitsOnUser,
-  requestAttentionKind,
   requestsWaitingOnUser,
 } from '../../utils/waiting-approvals';
-import { attentionWord } from '../../views/home/work-status';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import { AgentIcon } from '../icons/AgentIcon';
@@ -3409,16 +3408,12 @@ function ChatMessageListComponent({
                             suppressActivity={suppressActivity}
                             hideProgressSilence={progressSilenceShownElsewhere}
                             statusLabel={
-                              waitingApprovalCount > 0
-                                ? requestAttentionKind(activeSession) ===
-                                  'answer'
-                                  ? attentionWord('answer')
-                                  : 'Waiting for approval'
-                                : activeSession.orchestrationStatus ===
-                                      'awaiting-approval' &&
-                                    chatWaitsOnUser(activeSession)
-                                  ? attentionWord('waiting')
-                                  : undefined
+                              waitingApprovalCount > 0 ||
+                              (activeSession.orchestrationStatus ===
+                                'awaiting-approval' &&
+                                chatWaitsOnUser(activeSession))
+                                ? WORK_STATUS_WORDS.needsYou
+                                : undefined
                             }
                             attributionAgent={streamingAttributionAgent}
                             owner={owner}

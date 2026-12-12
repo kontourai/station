@@ -1,5 +1,4 @@
 import type { ConversationTurnActivity } from '@kontourai/station-contracts/orchestration';
-import { SESSION_STATUS_WORDS } from '@kontourai/station-contracts/session-attention';
 import type { ChatActivityHint } from '../../contexts/active-chats-state';
 import type { ChatStreamStatus } from '../../hooks/orchestration/useChatStreamStatus';
 import {
@@ -11,6 +10,7 @@ import { formatToolName } from '../../utils/chat-progress';
 import { openTurnStartedAtMs } from '../../utils/conversation-activity';
 import { parseEpochMs } from '../../utils/parseEpochMs';
 import { turnToolsRunning } from '../../utils/turn-tools-running';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { receivedDeliveryLabel } from '../chat/deliveryLabels';
 import type { LiveStatusGlyphKind, LiveStatusTone } from './LiveStatusGlyph';
 
@@ -140,7 +140,7 @@ export function deriveChatStatus(
       kind: 'approval',
       tone: 'attention',
       glyph: 'approval',
-      label: SESSION_STATUS_WORDS.approval,
+      label: WORK_STATUS_WORDS.needsYou,
       count: input.approvalCount > 1 ? input.approvalCount : undefined,
       details: [],
       action: 'reveal-approval',
@@ -151,7 +151,7 @@ export function deriveChatStatus(
       kind: 'answer',
       tone: 'attention',
       glyph: 'attention',
-      label: SESSION_STATUS_WORDS.answer,
+      label: WORK_STATUS_WORDS.needsYou,
       count: input.inputCount! > 1 ? input.inputCount : undefined,
       details: [],
       action: 'reveal-approval',
@@ -196,7 +196,7 @@ export function deriveChatStatus(
       kind: 'waiting',
       tone: 'attention',
       glyph: 'attention',
-      label: 'Waiting on you',
+      label: WORK_STATUS_WORDS.needsYou,
       clockFrom,
       details: [],
       action: undefined,
@@ -222,9 +222,7 @@ export function deriveChatStatus(
   }
   const details: ChatStatus['details'] = [];
   const running = turnToolsRunning(activity);
-  const runningLabel = input.showRunningTool
-    ? SESSION_STATUS_WORDS.running
-    : 'Working';
+  const runningLabel = WORK_STATUS_WORDS.working;
   const runningTool =
     input.showRunningTool && running
       ? activity?.runningTools?.at(-1)

@@ -6,7 +6,7 @@
  * by the real view model's `getHeaderBreadcrumb`), and Chromium lays that
  * markup out with `index.css` and the header sheets.
  *
- * Checked: a pane route names its project and pane ("Demo Project / Browser")
+ * Checked: a pane route names its project and pane ("Demo Project › Browser")
  * at desktop and phone width, the pane name is shown whole on a phone, and a
  * project route keeps its crumb a desktop affordance (its own identity header
  * names it on a phone).
@@ -159,7 +159,7 @@ for (const theme of ['dark', 'light'] as const) {
     test(`a pane route's top bar names its project and pane (${width}px, ${theme})`, async () => {
       const facts = await crumb(headerMarkup(PANE), width, theme, 'pane-crumb');
       expect(facts.crumbShown).toBe(true);
-      expect(facts.text).toBe('Demo Project / Browser');
+      expect(facts.text).toBe('Demo Project › Browser');
       expect(facts.currentName).toBe('page');
       expect(facts.currentWhole).toBe(true);
     });
@@ -222,7 +222,7 @@ test('reserves the Windows caption area in the header that sits at the top right
           element.style.marginInlineStart = '216px';
         });
         const search = toolbar.getByRole('button', {
-          name: 'Search or jump to…',
+          name: 'Search or run a command',
         });
         expect(await search.isVisible()).toBe(true);
         expect(

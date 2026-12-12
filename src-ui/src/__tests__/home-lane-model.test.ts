@@ -83,7 +83,7 @@ describe('ready local delegation completion', () => {
 
     const read = { ...result, unread: false };
     expect(partition([read]).idle).toEqual([read]);
-    expect(grouped([read], 'Open')).toEqual([read]);
+    expect(grouped([read], 'Idle')).toEqual([read]);
   });
 });
 

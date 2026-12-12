@@ -4,6 +4,7 @@ import { ActionRow } from '../components/ActionRow';
 import { Button } from '../components/Button';
 import { InboxTaskRow } from '../components/chat-dock/ChatDockInboxRows';
 import { useSwipeActions } from '../hooks/useSwipeActions';
+import { WORK_STATUS_WORDS } from '../utils/work-status-words';
 import {
   type HomeWorkItem,
   TASK_AWAITS_ANSWER_LABEL,
@@ -186,7 +187,9 @@ function InboxStory({
       <h2>{proposed ? 'Proposed inbox' : 'Current inbox'}</h2>
       <div className="chat-dock-inbox storyboard-inbox">
         <div className="chat-dock-inbox__scroll">
-          <h3>Needs attention · {visible.length}</h3>
+          <h3>
+            {WORK_STATUS_WORDS.needsYou} · {visible.length}
+          </h3>
           {visible.map((example) => (
             <StoryRow
               key={example.id}

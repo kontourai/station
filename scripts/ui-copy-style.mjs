@@ -40,6 +40,8 @@
  *   other attribute values are examples or identifiers, not shown names, and
  *   are not read.
  * - `title-case`: consecutive capitalized copy words, excluding named products.
+ * - `retired-work-status`: a case-sensitive status label that the shared
+ *   work vocabulary replaces.
  * - `title-dup`: a JSX element whose literal `title` equals its own
  *   non-empty literal visible text. The tooltip repeats what is already on
  *   screen. An icon-only control's `title` matching its `aria-label` is not
@@ -144,6 +146,13 @@ const SLUG_IN_TEXT =
 const SLUG = {
   test: (text) => SLUG_ALONE.test(text) || SLUG_IN_TEXT.test(text),
 };
+const RETIRED_WORK_STATUS =
+  /^(?:Running|Needs attention|Stopped|Done)(?:$| ·|:| \(\d+\)$)/;
+// These owners render work lifecycle. Setup, health and automation labels
+// have their own vocabulary, including Needs attention and Done.
+const WORK_STATUS_PATH =
+  /^src-ui\/src\/(?:components\/(?:status|inbox-row|chat|chat-dock(?!\/TerminalRunNotes\.tsx$)|flow|scheduler)\/|components\/(?:TaskPlanProgress\.tsx|room\/RoomAgentActivity\.tsx|home\/HomeCoordinatorCard\.tsx|project-sidebar\/ProjectSidebarRow\.tsx)$|views\/(?:home\/work-status\.ts|project-page\/(?:taskStatusPresentation\.ts|ProjectRoomCoordinator\.tsx|ProjectTaskBoard\.tsx))$|workspace-panes\/AgentsWorkspacePane\.tsx$|utils\/child-work-display\.ts$)/;
+const DONE_ACTION = /^(?:text:(?:button|Button))$/;
 const VISIBLE_NAME_KEY =
   /^(?:text:|attr:(?:title|label)$|prop:(?:title|label)$)/;
 
@@ -310,6 +319,13 @@ export function inspectUiCopyStyle(file, source) {
     ast,
   })) {
     for (const kind of styleKinds(text)) findings.push({ kind, text });
+    if (
+      WORK_STATUS_PATH.test(file) &&
+      !key.startsWith('literal:') &&
+      RETIRED_WORK_STATUS.test(text) &&
+      !(text === 'Done' && DONE_ACTION.test(key))
+    )
+      findings.push({ kind: 'retired-work-status', text });
     if (VISIBLE_NAME_KEY.test(key) && SLUG.test(text))
       findings.push({ kind: 'slug', text });
   }

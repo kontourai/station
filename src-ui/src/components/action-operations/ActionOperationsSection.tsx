@@ -90,7 +90,7 @@ function useBrowserOnline(): boolean {
 }
 function statusLabel(operation: ActionOperation): string {
   return operation.status === 'cancelled'
-    ? 'Cancelled'
+    ? 'Canceled'
     : operation.status[0]!.toUpperCase() + operation.status.slice(1);
 }
 

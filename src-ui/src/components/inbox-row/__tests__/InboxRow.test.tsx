@@ -235,7 +235,14 @@ describe('the row says exactly what the ladder says', () => {
 
   it('without its facts a row says only what its label says', () => {
     renderRow({ item: rowFor().item, facts: undefined });
-    expect(statusText()).toBe('Running');
+    expect(statusText()).toBe('Working');
+  });
+
+  it('draws a square for a canceled row', () => {
+    renderRow(rowFor({ lifecycleState: 'canceled' }));
+    expect(statusText()).toBe('Canceled');
+    const icon = screen.getByTestId('inbox-row-status').querySelector('svg');
+    expect(icon?.querySelector('path')?.getAttribute('d')).toBe('M4 4h8v8H4z');
   });
 
   it('a needs-approval row shows the status and opens the chat; it offers no inline decision', () => {
@@ -246,7 +253,7 @@ describe('the row says exactly what the ladder says', () => {
       pendingReview: true,
     });
     renderRow(row, { onActivate, onSnoozeWake: vi.fn() });
-    expect(statusText()).toBe('Needs approval');
+    expect(statusText()).toBe('Needs you');
     expect(screen.queryByRole('button', { name: /approve|deny/i })).toBeNull();
     screen
       .getByRole('button', { name: /^Migrate sessions table.*station/ })
@@ -317,11 +324,11 @@ describe('the row says exactly what the ladder says', () => {
 describe('what a screen reader and a ticking clock each get', () => {
   it('names the visible status and describes the compact running duration', () => {
     renderRow(rowFor());
-    expect(statusText()).toBe('Running · Bash');
+    expect(statusText()).toBe('Working · Bash');
     expect(screen.getByText('1m').getAttribute('aria-hidden')).toBe('true');
     expect(
       screen.getByRole('button', {
-        name: /^Migrate sessions table.*Running · Bash.*station/,
+        name: /^Migrate sessions table.*Working · Bash.*station/,
         description: 'Running for 1 minute',
       }),
     ).toBeTruthy();
@@ -1787,7 +1794,7 @@ it('renders the answer rung for an input request after server projection', () =>
       pendingReview: false,
     }),
   );
-  expect(statusText()).toBe('Needs input');
+  expect(statusText()).toBe('Needs you');
 });
 
 describe('a collapsed inbox section that holds the open chat', () => {

@@ -15,12 +15,12 @@ describe('StatusGlyph', () => {
     const cases = [
       ['Needs attention', 'Needs you', '!', 'attention'],
       ['Failed', 'Failed', '×', 'danger'],
-      ['Stopped', 'Stopped', '■', 'muted'],
-      ['Running', 'Running', '●', 'active'],
+      ['Stopped', 'Canceled', '■', 'muted'],
+      ['Running', 'Working', '●', 'active'],
       ['Ready', 'Idle', '○', 'muted'],
       ['Draft', 'Draft', '◇', 'muted'],
       ['Unanswerable', 'Read only', '?', 'warning'],
-      ['Completed', 'Done', '✓', 'success'],
+      ['Completed', 'Idle', '○', 'muted'],
     ] as const;
     expect(Object.keys(STATUS_GLYPH_BY_STATE)).toEqual(
       cases.map(([state]) => state),
