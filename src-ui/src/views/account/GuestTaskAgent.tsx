@@ -36,6 +36,7 @@ import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { PublishedAnswer } from './GuestAgentAnswers';
 import { GuestAnswerReview, useAnswerReviewDraft } from './GuestAnswerReview';
 import { GuestPendingRequests } from './GuestPendingRequests';
+import type { ReviewRequest } from './GuestReviewSelection';
 import {
   GuestAccountRequired,
   requireGuestAccount,
@@ -401,11 +402,19 @@ function AgentPanel({
         : undefined;
   const locked = busy || (!!pending && !terminal(state));
 
+  function selectAnswer(key: string) {
+    if (key === selection) return;
+    editor.change({ kind: 'comment' }, () => {
+      setSelection(key);
+      setRefine(undefined);
+    });
+  }
+
   async function dispatch(
     intent: SharedAgentRequest,
     action: 'send' | 'withdraw',
   ) {
-    if (sending.current) return;
+    if (sending.current) return false;
     sending.current = true;
     setBusy(true);
     setNotice('');
@@ -425,9 +434,9 @@ function AgentPanel({
         );
         recheck();
         if (pending) void status.refetch();
-        return;
+        return false;
       }
-      if (action === 'send') {
+      if (action === 'send' && !intent.review) {
         setDraft('');
         setRefine(undefined);
       }
@@ -443,39 +452,49 @@ function AgentPanel({
       sending.current = false;
       setBusy(false);
     }
+    return true;
   }
 
-  function send() {
-    if (!selectedModel || !draft.trim() || locked || (refine && !refining))
-      return;
+  async function send(request?: ReviewRequest) {
+    const chosen = request ? originalModel : selectedModel;
+    const prompt = request?.prompt ?? draft.trim();
+    const answerRef = request ? selected : refining;
+    if (
+      !chosen ||
+      !prompt ||
+      locked ||
+      (request ? !answerRef || !answer.isSuccess : refine && !refining)
+    )
+      return false;
     const intent: SharedAgentRequest = {
       version: TASK_ROOM_SHARED_WORK_VERSION,
       operationId: randomCorrelationId(),
       expectedActorId: principalId,
       taskCreatedAt: task.taskCreatedAt,
-      agentId: selectedModel.agentId,
-      modelId: selectedModel.modelId,
-      prompt: draft.trim(),
+      agentId: chosen.agentId,
+      modelId: chosen.modelId,
+      prompt,
+      ...(request ? { review: request.review } : {}),
       context: {
         version: TASK_ROOM_SHARED_CONTEXT_VERSION,
         brief: {
           documentRevision: brief.documentRevision,
           digest: brief.digest,
         },
-        results: refining ? [refining] : [],
+        results: answerRef ? [answerRef] : [],
       },
-      target: refining
+      target: answerRef
         ? {
             kind: 'thread',
             thread: {
               ...task,
-              conversationId: refining.conversationId,
-              originSessionId: refining.originSessionId,
+              conversationId: answerRef.conversationId,
+              originSessionId: answerRef.originSessionId,
             },
           }
         : { kind: 'new-thread' },
     };
-    void dispatch(intent, 'send');
+    return dispatch(intent, 'send');
   }
 
   return (
@@ -526,14 +545,7 @@ function AgentPanel({
                   aria-pressed={selection === key}
                   disabled={editor.busy}
                   variant={selection === key ? 'secondary' : 'ghost'}
-                  onClick={() => {
-                    if (key !== selection) {
-                      editor.change({ kind: 'comment' }, () => {
-                        setSelection(key);
-                        setRefine(undefined);
-                      });
-                    }
-                  }}
+                  onClick={() => selectAnswer(key)}
                 >
                   Answer {index + 1} ·{' '}
                   {requesterId === principalId ? 'You' : 'Teammate'}
@@ -562,6 +574,21 @@ function AgentPanel({
                 root={root}
                 text={answer.data}
                 editor={editor}
+                agent={
+                  originalModel && { ...originalModel, brief, locked, send }
+                }
+                locate={({ reference, agentId, requesterId }) => {
+                  const key = keyOf(reference);
+                  const index = answers.findIndex(
+                    (item) =>
+                      item.agentId === agentId &&
+                      item.requesterId === requesterId &&
+                      keyOf(item.reference) === key,
+                  );
+                  return index < 0
+                    ? undefined
+                    : { number: index + 1, open: () => selectAnswer(key) };
+                }}
               >
                 {originalModel ? (
                   <Button
@@ -654,7 +681,7 @@ function AgentPanel({
             </label>
             <Button
               variant="primary"
-              onClick={send}
+              onClick={() => void send()}
               disabled={
                 !draft.trim() || !selectedModel || (!!refine && !refining)
               }

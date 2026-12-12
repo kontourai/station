@@ -26,9 +26,20 @@ import {
   useState,
 } from 'react';
 import { Button } from '../../components/Button';
-import { CheckGlyph, MessageGlyph } from '../../components/icons/Glyph';
+import {
+  CheckGlyph,
+  MessageGlyph,
+  RefreshGlyph,
+  SparkleGlyph,
+} from '../../components/icons/Glyph';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
+import { GuestReviewSelection, type ReviewAgent } from './GuestReviewSelection';
 import type { GuestAgentRead } from './GuestTaskAgent';
+
+type AgentReply = NonNullable<SharedAnswerReviewThread['agentReplies']>[number];
+type LocateReply = (
+  reply: AgentReply,
+) => { number: number; open(): void } | undefined;
 
 type Quote = Extract<SharedAnswerReviewAnchor, { kind: 'text-quote' }>;
 type Target =
@@ -111,6 +122,8 @@ export function GuestAnswerReview({
   root,
   text,
   editor,
+  agent,
+  locate,
   children,
 }: {
   apiBase: string;
@@ -122,9 +135,14 @@ export function GuestAnswerReview({
   root: RefObject<HTMLElement | null>;
   text: string;
   editor: ReturnType<typeof useAnswerReviewDraft>;
+  agent?: ReviewAgent;
+  locate: LocateReply;
   children: ReactNode;
 }) {
   const visit = useId();
+  const [adding, setAdding] = useState(false);
+  const add = useRef<HTMLButtonElement>(null);
+  const [choosing, setChoosing] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [selection, setSelection] = useState<Quote>();
   const field = useRef<HTMLTextAreaElement>(null);
@@ -152,6 +170,7 @@ export function GuestAnswerReview({
   }, [open, root, text, threads]);
   function start(next: Target) {
     change(next, () => {
+      setAdding(next.kind === 'comment');
       setExpanded(true);
       setSelection(undefined);
       window.requestAnimationFrame(() => field.current?.focus());
@@ -198,6 +217,7 @@ export function GuestAnswerReview({
             ),
       );
       setDraft(empty);
+      setAdding(false);
     } catch {
       // A failed acknowledgement never makes the same draft sendable again.
       setDraft({ ...draft, uncertain: true });
@@ -210,9 +230,20 @@ export function GuestAnswerReview({
   const [label, action] = labels[target.kind];
   const newThread = target.kind === 'comment';
   const count = threads?.length;
+  const composing =
+    !newThread || !count || adding || target.quote || !!draft.text || uncertain;
+  function cancel() {
+    change(empty.target, () => {
+      setAdding(false);
+      window.requestAnimationFrame(() =>
+        (add.current ?? field.current)?.focus(),
+      );
+    });
+  }
   const unavailable =
     reviews.error instanceof StationHttpError &&
     [401, 403, 404].includes(reviews.error.status);
+  const retry = reviews.isError && !unavailable;
   const composer = (
     <div className="guest-review__editor">
       {target.kind === 'comment' && target.quote && (
@@ -251,12 +282,8 @@ export function GuestAnswerReview({
             {action}
           </Button>
         )}
-        {(!newThread || target.quote || uncertain) && (
-          <Button
-            variant="ghost"
-            disabled={busy}
-            onClick={() => change(empty.target)}
-          >
+        {(!newThread || count || target.quote || uncertain) && (
+          <Button variant="ghost" disabled={busy} onClick={cancel}>
             {uncertain ? 'Start fresh' : 'Cancel'}
           </Button>
         )}
@@ -266,14 +293,21 @@ export function GuestAnswerReview({
   return (
     <>
       <div className="guest-agent__row">
-        {threads && (
+        {(threads || retry) && (
           <Button
             variant="ghost"
-            aria-expanded={expanded}
-            aria-controls={visit}
-            onClick={() => setExpanded(!expanded)}
+            aria-expanded={threads ? expanded : undefined}
+            aria-controls={threads ? visit : undefined}
+            onClick={() =>
+              retry ? void reviews.refetch() : setExpanded(!expanded)
+            }
           >
-            <MessageGlyph /> Comments{count ? ` · ${count}` : ''}
+            <MessageGlyph />{' '}
+            {retry
+              ? 'Retry comments'
+              : count
+                ? `Comments · ${count}`
+                : 'Comments'}
           </Button>
         )}
         {selection && threads && (
@@ -284,11 +318,6 @@ export function GuestAnswerReview({
             onClick={() => start({ kind: 'comment', quote: selection })}
           >
             Quote selection
-          </Button>
-        )}
-        {reviews.isError && !unavailable && (
-          <Button variant="ghost" onClick={() => void reviews.refetch()}>
-            Retry comments
           </Button>
         )}
         {!(selection && threads) && children}
@@ -304,6 +333,7 @@ export function GuestAnswerReview({
             <Thread
               key={thread.threadId}
               thread={thread}
+              locate={locate}
               index={index}
               principalId={principalId}
               busy={busy}
@@ -312,8 +342,49 @@ export function GuestAnswerReview({
               {current === thread ? composer : null}
             </Thread>
           ))}
-          {(newThread || !current) && composer}
+          {composing && !current && composer}
+          {!!count && (
+            <div className="guest-agent__row">
+              {!composing && (
+                <Button
+                  ref={add}
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => start({ kind: 'comment' })}
+                >
+                  <MessageGlyph /> Add comment
+                </Button>
+              )}
+              {agent && threads.some((thread) => thread.state === 'open') && (
+                <Button
+                  variant="secondary"
+                  disabled={busy || agent.locked}
+                  onClick={() => setChoosing(true)}
+                >
+                  <SparkleGlyph /> Choose comments
+                </Button>
+              )}
+            </div>
+          )}
         </section>
+      )}
+      {choosing && agent && open && (
+        <GuestReviewSelection
+          key={JSON.stringify([
+            agent.key,
+            agent.brief.digest,
+            agent.brief.documentRevision,
+          ])}
+          agent={agent}
+          principalId={principalId}
+          threads={threads ?? []}
+          text={text}
+          refresh={async () => {
+            const checked = await reviews.refetch();
+            return checked.isSuccess ? checked.data : undefined;
+          }}
+          close={() => setChoosing(false)}
+        />
       )}
     </>
   );
@@ -321,6 +392,7 @@ export function GuestAnswerReview({
 
 function Thread({
   thread,
+  locate,
   index,
   principalId,
   busy,
@@ -328,6 +400,7 @@ function Thread({
   children,
 }: {
   thread: SharedAnswerReviewThread;
+  locate: LocateReply;
   index: number;
   principalId: string;
   busy: boolean;
@@ -338,19 +411,53 @@ function Thread({
   return (
     <article aria-label={`Thread ${index + 1} · ${state}`}>
       {anchor.kind === 'text-quote' && <blockquote>{anchor.exact}</blockquote>}
-      {events.map((event, i) => (
-        <p key={`${event.createdAt}-${i}`}>
-          <strong>{event.actorId === principalId ? 'You' : 'Teammate'}</strong>
-          {event.kind === 'resolved' && (
-            <>
-              {' '}
-              <CheckGlyph /> Resolved
-            </>
-          )}
-          {event.kind === 'reopened' && ' reopened this thread'}
-          <span>{'body' in event ? event.body : event.reason}</span>
-        </p>
-      ))}
+      {events.map((event, i) => {
+        const actor = event.actorId === principalId ? 'You' : 'Teammate';
+        const key = `${event.createdAt}-${i}`;
+        return 'body' in event ? (
+          <p key={key}>
+            <strong>{actor}</strong>
+            <span>{event.body}</span>
+          </p>
+        ) : (
+          <div key={key} className="guest-review__transition">
+            {event.kind === 'resolved' ? <CheckGlyph /> : <RefreshGlyph />}
+            <span>
+              {actor}
+              {event.kind === 'resolved'
+                ? ' resolved this thread'
+                : ' reopened this thread'}
+            </span>
+            {event.reason && <span>{event.reason}</span>}
+          </div>
+        );
+      })}
+      {thread.agentReplies?.map((reply) => {
+        const publication = locate(reply);
+        return (
+          publication && (
+            <div
+              className="guest-agent__row guest-review__publication"
+              key={reply.reference.sequence}
+            >
+              <span>
+                <SparkleGlyph /> <strong>{reply.agentId}</strong> ·{' '}
+                {reply.requesterId === principalId
+                  ? 'Requested by you'
+                  : 'Requested by teammate'}
+              </span>
+              <Button
+                tone="link"
+                variant="ghost"
+                disabled={busy}
+                onClick={publication.open}
+              >
+                View answer {publication.number}
+              </Button>
+            </div>
+          )
+        );
+      })}
       {children ?? (
         <div className="guest-agent__row">
           {state === 'open' ? (

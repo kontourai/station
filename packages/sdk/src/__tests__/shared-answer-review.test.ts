@@ -217,3 +217,58 @@ test('uncertain writes are never automatically replayed, including wrong answer,
   ).rejects.toThrow('lost response');
   expect(transport).toHaveBeenCalledTimes(5);
 });
+
+const revision = {
+  ...reference,
+  sequence: 3,
+  turnId: 'revised',
+  proposalDigest: 'c'.repeat(64),
+  contentDigest: 'd'.repeat(64),
+};
+const reply = {
+  reference: revision,
+  agentId: 'editor',
+  requesterId: actorId,
+  ordinals: [1],
+};
+test('published replies remain separate from human history, even after resolution', async () => {
+  const result = { ...resolved, agentReplies: [reply] };
+  transport.mockResolvedValueOnce(ok({ reference, threads: [result] }));
+  expect(await fetchSharedAnswerReview(...target, options)).toEqual([result]);
+});
+
+test.each(
+  [
+    [reply, reply],
+    [{ ...reply, reference }],
+    [
+      {
+        ...reply,
+        reference: { ...revision, taskCreatedAt: '2026-11-02T00:00:00.000Z' },
+      },
+    ],
+    [{ ...reply, reference: { ...revision, projectId: 'another' } }],
+    [{ ...reply, reference: { ...revision, taskId: 'another' } }],
+    [{ ...reply, reference: { ...revision, originSessionId: 'another' } }],
+    [{ ...reply, reference: { ...revision, conversationId: 'another' } }],
+    [{ ...reply, reference: { ...revision, sequence: 1 } }],
+    [{ ...reply, reference: { ...revision, turnId: reference.turnId } }],
+    [{ ...reply, reference: { ...revision, contentDigest: 'invalid' } }],
+    [{ ...reply, ordinals: [] }],
+    [{ ...reply, ordinals: [1, 1] }],
+    [{ ...reply, ordinals: [2] }],
+    [{ ...reply, ordinals: [3] }],
+    [{ ...reply, requesterId: '' }],
+    [{ ...reply, prompt: 'private' }],
+  ].map((agentReplies) => ({ agentReplies })),
+)(
+  'rejects forged, ambiguous or non-comment reply links %#',
+  async ({ agentReplies }) => {
+    transport.mockResolvedValueOnce(
+      ok({ reference, threads: [{ ...resolved, agentReplies }] }),
+    );
+    await expect(fetchSharedAnswerReview(...target, options)).rejects.toThrow(
+      TaskRoomWorkProtocolError,
+    );
+  },
+);

@@ -8,9 +8,10 @@ import {
   type SharedAnswerReviewCreate,
   type SharedAnswerReviewThread,
 } from '@kontourai/station-contracts/task-review';
-import type {
-  SharedResultRef,
-  SharedTaskIdentity,
+import {
+  isSharedResultRef,
+  type SharedResultRef,
+  type SharedTaskIdentity,
 } from '@kontourai/station-contracts/task-room-work';
 import { z } from 'zod/v3';
 import { envelopeError } from './api-error-message';
@@ -55,9 +56,23 @@ const event = z.union([
     .strict(),
 ]);
 const id = z.string().uuid();
+const reply = z
+  .object({
+    reference: z.custom<SharedResultRef>(isSharedResultRef),
+    agentId: text(160),
+    requesterId: actor,
+    ordinals: z
+      .array(z.number().int().positive().max(limits.eventsPerThread))
+      .min(1)
+      .max(8)
+      .refine((items) => new Set(items).size === items.length),
+  })
+  .strict();
+
 const thread = z
   .object({
     threadId: id,
+    agentReplies: z.array(reply).optional(),
     anchor: z.custom<SharedAnswerReviewAnchor>((value) => {
       const anchor = parseTaskReviewAnchor(value);
       return anchor?.kind === 'whole' || anchor?.kind === 'text-quote';
@@ -83,6 +98,40 @@ const list = z
     (threads) =>
       new Set(threads.map((item) => item.threadId)).size === threads.length,
   );
+
+// A reply points forward to a publication in this conversation. Its
+// ordinals index the full history, including resolve and reopen events.
+function matchesReplies(
+  original: SharedResultRef,
+  thread: SharedAnswerReviewThread,
+) {
+  const turns = new Set<string>();
+  const sequences = new Set<number>();
+  for (const reply of thread.agentReplies ?? []) {
+    const next = reply.reference;
+    const key = JSON.stringify([next.sessionId, next.turnId]);
+    if (
+      next.taskId !== original.taskId ||
+      next.projectId !== original.projectId ||
+      next.taskCreatedAt !== original.taskCreatedAt ||
+      next.conversationId !== original.conversationId ||
+      next.originSessionId !== original.originSessionId ||
+      next.sequence <= original.sequence ||
+      (next.sessionId === original.sessionId &&
+        next.turnId === original.turnId) ||
+      turns.has(key) ||
+      sequences.has(next.sequence) ||
+      !reply.ordinals.every((ordinal) => {
+        const item = thread.events[ordinal - 1];
+        return item?.kind === 'comment' || item?.kind === 'reply';
+      })
+    )
+      return false;
+    turns.add(key);
+    sequences.add(next.sequence);
+  }
+  return true;
+}
 
 function invalid(): never {
   throw new TaskRoomWorkProtocolError('Invalid shared answer review.');
@@ -130,7 +179,11 @@ async function request(
     !target.matches(parsed.data.data.reference)
   )
     invalid();
-  return parsed.data.data;
+  const value = parsed.data.data;
+  const threads = 'threads' in value ? value.threads : [value.thread];
+  if (!threads.every((item) => matchesReplies(target.captured, item)))
+    invalid();
+  return value;
 }
 
 /** Only the signed-in account on the publishing Station can review an answer. */

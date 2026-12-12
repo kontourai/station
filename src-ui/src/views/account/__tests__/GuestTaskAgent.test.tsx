@@ -714,6 +714,7 @@ test('switching to a revision asks before discarding a draft and posts only to t
   fireEvent.click(await button('Ask agent'));
   fireEvent.click(await button('Answer 1 · Teammate'));
   fireEvent.click(await button('Comments · 1'));
+  fireEvent.click(await button('Add comment'));
   fireEvent.change(
     screen.getByRole('textbox', { name: 'Comment on this answer' }),
     { target: { value: 'Only for the original' } },
@@ -751,6 +752,7 @@ test('an account change before posting removes comments and blocks the write', a
   fireEvent.click(await button('Ask agent'));
   fireEvent.click(await button('Answer 1 · Teammate'));
   fireEvent.click(await button('Comments · 1'));
+  fireEvent.click(await button('Add comment'));
   fireEvent.change(
     screen.getByRole('textbox', { name: 'Comment on this answer' }),
     { target: { value: 'Just for this account' } },
@@ -764,4 +766,212 @@ test('an account change before posting removes comments and blocks the write', a
   );
   expect(screen.queryByText(fromTeammate.body)).toBeNull();
   expect(post).not.toHaveBeenCalled();
+});
+
+const selectedBody = '  Keep 11:00, please.\nThanks!  ';
+const discussion = {
+  ...opening,
+  events: [
+    fromTeammate,
+    {
+      kind: 'resolved',
+      actorId: principalId,
+      createdAt: fromTeammate.createdAt,
+      reason: 'Old reason',
+    },
+    {
+      kind: 'reopened',
+      actorId: principalId,
+      createdAt: fromTeammate.createdAt,
+    },
+    {
+      kind: 'reply',
+      actorId: principalId,
+      createdAt: fromTeammate.createdAt,
+      body: selectedBody,
+    },
+  ],
+};
+async function openReview() {
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('Answer 1 · Teammate'));
+  fireEvent.click(await button('Comments · 1'));
+}
+async function chooseReply() {
+  fireEvent.click(await button('Choose comments'));
+  const check = await screen.findByRole('checkbox', { name: /Keep 11:00/ });
+  expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+  expect(await button('Preview request')).toHaveProperty('disabled', true);
+  fireEvent.click(check);
+  fireEvent.click(await button('Preview request'));
+  const prompt = await screen.findByRole('textbox', {
+    name: 'Instructions for agent',
+  });
+  fireEvent.change(prompt, { target: { value: 'Reconcile the timeline.' } });
+  return prompt;
+}
+
+test('explicit preview sends only checked events to the original agent and keeps unrelated drafts through withdrawal', async () => {
+  const result = mount({
+    availableModels: ['other', modelId],
+    review: () => ok({ reference, threads: [discussion] }),
+  });
+  await openReview();
+  fireEvent.change(field(), { target: { value: 'Unrelated question' } });
+  fireEvent.click(await button('Add comment'));
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'Comment on this answer' }),
+    { target: { value: 'Unposted draft' } },
+  );
+  const prompt = await chooseReply();
+  const dialog = screen.getByRole('dialog');
+  expect(dialog.textContent).toContain('editor · local-model');
+  expect(dialog.textContent).toContain(
+    `Selected review comments:\n1. ${JSON.stringify(selectedBody)}`,
+  );
+  expect(dialog.textContent).not.toContain(fromTeammate.body);
+  expect(dialog.textContent).not.toContain('Old reason');
+  fireEvent.keyDown(prompt, { key: 'Enter' });
+  expect(result.commands).toEqual([]);
+  fireEvent.click(await button('Send comments to agent'));
+  fireEvent.click(await button('Withdraw request'));
+  await screen.findByText('Request withdrawn');
+  expect(result.commands).toHaveLength(1);
+  expect(result.commands[0]).toMatchObject({
+    agentId,
+    modelId,
+    expectedActorId: principalId,
+    prompt: 'Reconcile the timeline.',
+    target: { kind: 'thread', thread },
+    context: {
+      results: [reference],
+      brief: { documentRevision: 'v1', digest: brief.digest },
+    },
+    review: [{ threadId: reviewId, ordinal: 4, body: selectedBody }],
+  });
+  expect(JSON.stringify(result.commands)).not.toContain('Unposted draft');
+  expect(field()).toHaveProperty('value', 'Unrelated question');
+  expect(
+    screen.getByRole('textbox', { name: 'Comment on this answer' }),
+  ).toHaveProperty('value', 'Unposted draft');
+  expect(result.violations).toEqual([]);
+});
+
+test.each(['resolved', 'edited'])(
+  'a %s comment on the final read clears the preview and cannot dispatch stale text',
+  async (mode) => {
+    let thread = discussion;
+    const result = mount({
+      review: () => ok({ reference, threads: [thread] }),
+    });
+    await openReview();
+    await chooseReply();
+    thread =
+      mode === 'resolved'
+        ? {
+            ...discussion,
+            state: 'resolved',
+            events: [...discussion.events, discussion.events[1]],
+          }
+        : {
+            ...discussion,
+            events: [
+              ...discussion.events.slice(0, 3),
+              { ...fromTeammate, kind: 'reply', body: 'Changed' },
+            ],
+          };
+    fireEvent.click(await button('Send comments to agent'));
+    await screen.findByText('Comments changed. Choose again.');
+    expect(
+      screen.queryByRole('button', { name: 'Send comments to agent' }),
+    ).toBeNull();
+    expect(await button('Preview request')).toHaveProperty('disabled', true);
+    expect(result.commands).toEqual([]);
+  },
+);
+
+test('a published reply is attributed once, opens only the exact revision and never becomes a selectable comment', async () => {
+  const linked = {
+    ...opening,
+    agentReplies: [
+      { reference: revised, agentId, requesterId: principalId, ordinals: [1] },
+    ],
+  };
+  const result = mount({
+    revision: true,
+    review: (path) =>
+      path.includes('/updated/')
+        ? ok({ reference: revised, threads: [] })
+        : ok({ reference, threads: [linked] }),
+  });
+  await openReview();
+  expect(screen.getByText(/Requested by you/)).toBeTruthy();
+  fireEvent.click(await button('Choose comments'));
+  const choices = await screen.findAllByRole('checkbox');
+  expect(choices).toHaveLength(1);
+  fireEvent.click(choices[0]);
+  fireEvent.click(await button('Cancel'));
+  fireEvent.click(await button('View answer 2'));
+  await screen.findByText('Revision 1');
+  await screen.findByText('Updated answer');
+  expect(screen.queryByRole('button', { name: 'View answer 2' })).toBeNull();
+  fireEvent.click(await button('Answer 1 · Teammate'));
+  fireEvent.click(await button('Comments · 1'));
+  fireEvent.click(await button('Choose comments'));
+  expect(await screen.findByRole('checkbox')).toHaveProperty('checked', false);
+  expect(result.commands).toEqual([]);
+});
+
+test('a reply with a different exact digest has no publication shortcut', async () => {
+  const linked = {
+    ...opening,
+    agentReplies: [
+      {
+        reference: { ...revised, proposalDigest: 'd'.repeat(64) },
+        agentId,
+        requesterId: principalId,
+        ordinals: [1],
+      },
+    ],
+  };
+  mount({ revision: true, review: () => ok({ reference, threads: [linked] }) });
+  await openReview();
+  await button('Choose comments');
+  expect(screen.queryByRole('button', { name: 'View answer 2' })).toBeNull();
+});
+
+test('a single oversized UTF-8 comment cannot enter the send preview', async () => {
+  const oversized = {
+    ...opening,
+    events: [{ ...fromTeammate, body: '月'.repeat(3000) }],
+  };
+  const result = mount({
+    review: () => ok({ reference, threads: [oversized] }),
+  });
+  await openReview();
+  fireEvent.click(await button('Choose comments'));
+  fireEvent.click(await screen.findByRole('checkbox'));
+  await screen.findByText('Select fewer or shorter comments.');
+  expect(await button('Preview request')).toHaveProperty('disabled', true);
+  expect(result.commands).toEqual([]);
+});
+
+test('existing discussion keeps one Add comment action until requested and restores focus on cancel', async () => {
+  mount({ review: () => ok({ reference, threads: [discussion] }) });
+  await openReview();
+  expect(
+    screen.queryByRole('textbox', { name: 'Comment on this answer' }),
+  ).toBeNull();
+  expect(field()).toBeTruthy();
+  fireEvent.click(await button('Add comment'));
+  const composer = await screen.findByRole('textbox', {
+    name: 'Comment on this answer',
+  });
+  await waitFor(() => expect(document.activeElement).toBe(composer));
+  fireEvent.click(await button('Cancel'));
+  const add = await button('Add comment');
+  await waitFor(() => expect(document.activeElement).toBe(add));
+  expect(
+    screen.queryByRole('textbox', { name: 'Comment on this answer' }),
+  ).toBeNull();
 });
