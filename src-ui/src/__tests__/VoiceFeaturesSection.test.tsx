@@ -33,13 +33,18 @@ vi.mock('../hooks/useFeatureSettings', () => ({
   }),
 }));
 
+const selectSpeech = vi.fn();
 vi.mock('../contexts/VoiceProviderContext', () => ({
   useVoiceProviderContext: () => ({
-    availableSTT: [],
+    availableSTT: [
+      { id: 'browser', name: 'Browser', isSupported: true },
+      { id: 'local', name: 'Station (local)', isSupported: true },
+      { id: 'missing', name: 'Offline', isSupported: false },
+    ],
     availableTTS: [],
-    activeSTT: null,
+    activeSTT: { id: 'browser' },
     activeTTS: null,
-    setSTTProvider: vi.fn(),
+    setSTTProvider: selectSpeech,
     setTTSProvider: vi.fn(),
   }),
 }));
@@ -126,6 +131,22 @@ describe('VoiceFeaturesSection / NotificationsSection — one native switch per 
   beforeEach(() => {
     toggleFeature.mockClear();
     toggleProvider.mockClear();
+  });
+
+  test('only available voice services can be selected and changes reach the correct provider', () => {
+    renderRows();
+    const input = screen.getByRole('combobox', {
+      name: 'Speech-to-text (microphone input)',
+    });
+    expect(input).toHaveProperty('value', 'browser');
+    expect(
+      screen.getByRole('option', { name: 'Offline (not available)' }),
+    ).toHaveProperty('disabled', true);
+    expect(
+      screen.getByRole('combobox', { name: 'Text-to-speech service' }),
+    ).toHaveProperty('disabled', true);
+    fireEvent.change(input, { target: { value: 'local' } });
+    expect(selectSpeech).toHaveBeenCalledWith('local');
   });
 
   for (const { label, name, spy } of ROWS) {

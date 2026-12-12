@@ -24,7 +24,6 @@ import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState, useSyncExternalStore } from 'react';
 import { agentRunnability } from '../../components/agent-runnability';
 import { Button } from '../../components/Button';
-import { InlineLink } from '../../components/InlineLink';
 import { useStationConditions } from '../../components/notifications/StationConditions';
 import { openStationDetails } from '../../components/notifications/stationDetailsEvents';
 import { PageCallout } from '../../components/PageCallout';
@@ -505,11 +504,11 @@ function CustomizeSummary() {
   ];
   return (
     <PageRow
-      title="Agents, engines, tools and knowledge live in Customize"
-      description={["For the Station you're on", ...counts]
+      title="Customize"
+      to="/customize"
+      description={['Agents, engines, tools and knowledge', ...counts]
         .filter(Boolean)
         .join(' · ')}
-      control={<InlineLink to="/customize">Open Customize</InlineLink>}
     />
   );
 }

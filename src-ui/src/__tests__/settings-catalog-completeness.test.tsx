@@ -2613,6 +2613,21 @@ describe('settings catalog completeness', () => {
     expect(screen.queryByLabelText('Defaults for')).toBeNull();
   });
 
+  test('finds quiet hours and text size from the names people see', async () => {
+    window.history.replaceState({}, '', '/settings?view=chat');
+    await renderSettings();
+    const filter = screen.getByRole('searchbox', { name: 'Filter settings' });
+    fireEvent.change(filter, { target: { value: 'quiet hours' } });
+    expect(
+      await screen.findByRole('checkbox', { name: 'Quiet hours' }),
+    ).toBeTruthy();
+    fireEvent.change(filter, { target: { value: 'text size' } });
+    expect(
+      screen.getByRole('button', { name: 'Open Appearance for Theme' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: 'Quiet hours' })).toBeNull();
+  });
+
   test('keeps the Settings filter focused while a result editor loads', async () => {
     overviewPreviewEnabled = true;
     configSnapshot = {
@@ -2662,10 +2677,15 @@ describe('settings catalog completeness', () => {
     expect(screen.getByRole('status').textContent).toContain(
       'No settings match',
     );
-    fireEvent.change(
-      screen.getByRole('searchbox', { name: 'Filter settings' }),
-      { target: { value: '' } },
-    );
+    const picker = screen.getByRole('combobox', {
+      name: 'Settings section',
+    }) as HTMLSelectElement;
+    expect(picker.selectedOptions[0]?.text).toBe('All sections');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(picker.selectedOptions[0]?.text).toBe('Appearance');
+    const search = screen.getByRole('searchbox', { name: 'Filter settings' });
+    expect(document.activeElement).toBe(search);
+    expect(search).toHaveProperty('value', '');
     expect(container.querySelector('#section-appearance')).toBeTruthy();
     expect(container.querySelector('#section-agent-runs')).toBeNull();
   });

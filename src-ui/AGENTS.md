@@ -57,6 +57,10 @@ Applies to `src-ui`, `packages/basis-pane` and `packages/board-pane`.
 
 - Render loading, empty, error with retry/refetch, and partial (failed or pending reads) states.
 - Render at 390px and 1440px in both themes. Inspect the PNGs at native size for clipped values, uneven insets and crowded actions. Check keyboard focus in context.
+- Walk the task from its real entry point to the saved or visible result. Compare a shipped sibling. Remove repeated choices, explanations and wrappers. Keep one primary action and a clear way to cancel or recover.
+- For preview changes, check the default and enabled paths. Exercise related previews together in a temporary home. Verify the rendered switches after reload and record which paths actually ran. Graduated previews no longer have switches.
+- For fields and dense rows, check long values and Compact at 125% in the narrowest supported container. Check editable phone text at 90% too (16px minimum). Review Gallery’s [field measurements](../docs/guides/testing.md#gallery-product-assertions) and open folded controls yourself.
+- Use [test-audit](../.agents/skills/test-audit/SKILL.md) to choose a regression that reaches the changed behavior. Record what failed before, what passed after and what remains unverified. Run [deslop](../.agents/skills/deslop/SKILL.md) on the staged diff before review.
 - Use these owners. Pane packages import published packages (`@kontourai/station-sdk` and its subpaths, `@kontourai/ui/react`, `@kontourai/station-contracts`), never `src-ui` modules.
 
 | Pattern | Shell (`src-ui`) | Pane packages |

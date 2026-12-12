@@ -202,7 +202,7 @@ function AppsTip({
   return (
     <HomeCard
       testId="apps-tip"
-      title="Apps give Station a screen for one job"
+      title="Add an app to your sidebar"
       icon={<DashboardGlyph />}
       iconTone="accent"
       dismissLabel="Dismiss the apps tip"
@@ -214,8 +214,7 @@ function AppsTip({
       }
     >
       <p>
-        Each app adds a screen of its own to Station. They use your projects,
-        chats and agents.
+        Each app gives you a dedicated view of your projects, chats or agents.
       </p>
     </HomeCard>
   );
