@@ -1,0 +1,7 @@
+{
+  "revision": "975261c55ed85130012cc75970684be53381561d",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Reviewed the desktop keycap assertion after the footer began loading independently. It waits for the existing footer before comparing the row, footer and Escape keycaps.","inputs":["src-ui/src/__tests__/CommandPalette.test.tsx"]}
+  ]
+}
