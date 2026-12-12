@@ -53,7 +53,9 @@ export function OutsideEngineUsage({
                   {engineDisplayLabel(row.provider) ?? row.provider}
                 </th>
                 <td>
-                  {(row.provider === 'claude' || row.provider === 'codex') &&
+                  {(row.provider === 'claude' ||
+                    row.provider === 'codex' ||
+                    row.provider === 'muse') &&
                   row.receiptCount > 0 ? (
                     <Subscription
                       key={row.provider}
@@ -132,7 +134,7 @@ function AccountPlan({
           (account) =>
             account.ref !== null &&
             account.authState === 'authenticated' &&
-            account.providerAllowance?.enabled,
+            (row.provider === 'muse' || account.providerAllowance?.enabled),
         )
       : [];
   const refs = eligible.map(({ ref }) => ref);
@@ -195,9 +197,10 @@ function AccountPlan({
     Boolean(account),
   );
   const plan = account && usage.isSuccess ? usage.data.planLabel : undefined;
-  return plan && account?.providerAllowance
+  if (!plan || !account) return '—';
+  return account.providerAllowance
     ? `${account.providerAllowance.provider} · ${plan}`
-    : '—';
+    : plan;
 }
 
 export function usageCostSource(
