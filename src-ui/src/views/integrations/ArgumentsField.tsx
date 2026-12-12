@@ -214,7 +214,7 @@ export function ArgumentsField({
         </div>
         {multiline && (
           <p className="editor-field-hint" id={id + '-multiline'}>
-            Use Raw JSON to edit an argument that contains a line break.
+            Edit arguments with line breaks in Raw JSON.
           </p>
         )}
         {error && (
