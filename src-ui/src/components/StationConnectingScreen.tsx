@@ -57,10 +57,9 @@ function savedName(connection: SavedConnection): string {
 }
 
 /**
- * What the app shows while the selected Station is being verified, instead of
- * anonymous placeholder cards: which Station, which step, and, once it has
- * taken longer than a Station should, a way to retry, go back, or manage
- * Stations rather than waiting out the request deadline.
+ * The selected Station and its current step. Access and data loading offer
+ * actions after a delay. Recovery offers them as soon as the check starts so
+ * an operator who could already leave the wait can still do so.
  *
  * The caller keys this on the Station and step, so each wait starts fresh.
  * On a cold launch the launch presentation covers this screen; it is held
@@ -68,16 +67,12 @@ function savedName(connection: SavedConnection): string {
  * lands on these actions instead of a splash that waits out the deadline.
  */
 export function StationConnectingScreen({
-  step,
+  stage,
   onRetry,
-  answered = false,
 }: {
-  /** The current step, e.g. "Checking Station access". */
-  step: string;
+  stage: 'access' | 'data' | 'recovery' | 'recovery-failed';
   /** Restarts the step; omitted where the step cannot be restarted. */
   onRetry?: () => void;
-  /** The Station already answered and only its data is still loading. */
-  answered?: boolean;
 }) {
   const { activeConnection, connections, setActiveConnection } =
     useConnections();
@@ -92,18 +87,22 @@ export function StationConnectingScreen({
   const [now, setNow] = useState(Date.now);
   const [leaving, setLeaving] = useState(false);
   const [backError, setBackError] = useState<string | null>(null);
+  const checkingRecovery = stage === 'recovery' || stage === 'recovery-failed';
   useEffect(() => {
+    if (checkingRecovery) return;
     const timer = window.setInterval(() => setNow(Date.now()), 1_000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [checkingRecovery]);
   const slow = now - startedAt >= STATION_CONNECTING_SLOW_MS;
+  const showActions = slow || checkingRecovery;
   // What the Station is doing, by name: the cold-launch splash shows this as
   // its one line, and later preparing stages keep it as their title.
-  const title = answered ? `Opening ${name}` : `Connecting to ${name}`;
+  const title =
+    stage === 'access' ? `Connecting to ${name}` : `Opening ${name}`;
   useLayoutEffect(() => rememberPreparingStation(title), [title]);
   useLayoutEffect(
-    () => (slow ? undefined : retainInitialStartup(`${title}…`)),
-    [slow, title],
+    () => (showActions ? undefined : retainInitialStartup(`${title}…`)),
+    [showActions, title],
   );
 
   const previous = readRecentStations()
@@ -139,46 +138,48 @@ export function StationConnectingScreen({
   };
 
   const manageStations = () => openConnectionsModal({ mode: 'list' });
-  const labelled = [
-    onRetry && (
-      <Button key="retry" variant="primary" onClick={retry}>
-        Try again
-      </Button>
-    ),
-    previous && (
-      <Button key="back" disabled={leaving} onClick={goBack}>
-        {leaving ? 'Switching…' : `Back to ${previousName}`}
-      </Button>
-    ),
+  const retryAction = onRetry && (
+    <Button key="retry" variant="primary" onClick={retry}>
+      {stage === 'recovery-failed' ? 'Retry' : 'Try again'}
+    </Button>
+  );
+  const backAction = previous && (
+    <Button disabled={leaving} onClick={goBack}>
+      {leaving ? 'Switching…' : `Back to ${previousName}`}
+    </Button>
+  );
+  const manageAction = (
     <Button key="manage" onClick={manageStations}>
       Manage Stations
-    </Button>,
-  ].filter(Boolean);
+    </Button>
+  );
 
-  const message = !slow
-    ? `${step}…`
-    : answered
+  const message = {
+    access: slow
+      ? `Still no answer from ${name}. It may be offline or unreachable from this device.`
+      : 'Checking Station access…',
+    data: slow
       ? `${name} answered, but is still loading its data.`
-      : `Still no answer from ${name}. It may be offline or unreachable from this device.`;
+      : 'Loading Station data…',
+    recovery: 'Checking Station recovery…',
+    'recovery-failed': 'Unable to check Station recovery',
+  }[stage];
 
   return (
     <StationPreparingSurface
       title={title}
       host={host && host !== name ? host : undefined}
       message={message}
-      busy={!slow}
+      busy={!showActions}
     >
-      {slow && (
-        // Two labelled actions at most (#3045): retrying and going back are
-        // the likely next steps, so Manage Stations takes a button only
-        // when one of them is unavailable and otherwise waits in the menu.
+      {showActions && (
         <ActionRow
           className="station-connecting__actions"
           overflowLabel="More Station actions"
-          primary={labelled[0]}
-          secondary={labelled[1]}
+          primary={retryAction ?? manageAction}
+          secondary={backAction ?? (retryAction && manageAction)}
           overflow={
-            labelled.length > 2
+            retryAction && backAction
               ? [
                   {
                     key: 'manage',

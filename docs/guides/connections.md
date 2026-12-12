@@ -562,6 +562,11 @@ request deadline. In the desktop and phone apps, a Station that answered but is
 still loading its data says so after six seconds and offers **Back to** and
 **Manage Stations**.
 
+While the app checks Station recovery, **Back to** is available when there is
+a previous Station, and **Manage Stations** opens your saved Stations. If the
+check fails, **Retry** runs it again. When both **Back to** and **Retry** are
+shown, **Manage Stations** is under **More Station actions**.
+
 Forget a Station on this device from its row's **More actions** menu under
 **Stations you can open** on the Station page, and confirm. The current Station
 cannot be forgotten here. On the desktop app, Stations other channels or

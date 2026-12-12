@@ -12,6 +12,7 @@ import {
   useState,
 } from 'react';
 import { Button } from '../components/Button';
+import { StationConnectingScreen } from '../components/StationConnectingScreen';
 import { ErrorState, SkeletonBlock } from '../components/state';
 import {
   useApiBase,
@@ -124,27 +125,29 @@ export function ShellBootBoundary({
   if (canOpenApp && openedConnection !== connection)
     setOpenedConnection(connection);
 
-  if (!showApp && !recoveryFailed)
-    return <SkeletonBlock label="Loading Station" />;
+  if (!showApp)
+    return (
+      <StationConnectingScreen
+        key={connection}
+        stage={recoveryFailed ? 'recovery-failed' : 'recovery'}
+        onRetry={recoveryFailed ? () => void recovery.refetch() : undefined}
+      />
+    );
 
   return (
     <>
       {recoveryFailed && (
         <ErrorState
-          variant={showApp ? 'compact' : 'prominent'}
+          variant="compact"
           title="Unable to check Station recovery"
           action={
             <Button onClick={() => void recovery.refetch()}>Retry</Button>
           }
         />
       )}
-      {showApp && (
-        <RequiredSlotRecoveryKernel
-          enterSafeMode={() => setRenderRecovery(true)}
-        >
-          {children}
-        </RequiredSlotRecoveryKernel>
-      )}
+      <RequiredSlotRecoveryKernel enterSafeMode={() => setRenderRecovery(true)}>
+        {children}
+      </RequiredSlotRecoveryKernel>
       {admitBundles && pluginBootstrap}
     </>
   );

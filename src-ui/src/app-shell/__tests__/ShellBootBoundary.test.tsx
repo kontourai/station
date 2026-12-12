@@ -19,11 +19,16 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../../contexts/ApiBaseContext', () => ({
-  useApiBase: () => ({ apiBase, connectionId: 'station' }),
-  useHostRequestAuthorityScope: () =>
-    mocks.authorityKey
+  useApiBase: () => {
+    const { apiBase, activeConnection } = stationConnect.useConnections();
+    return { apiBase, connectionId: activeConnection?.id };
+  },
+  useHostRequestAuthorityScope: () => {
+    const { apiBase } = stationConnect.useConnections();
+    return mocks.authorityKey
       ? { apiBase, authorityKey: mocks.authorityKey }
-      : undefined,
+      : undefined;
+  },
 }));
 
 vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
@@ -43,10 +48,12 @@ vi.mock('../../components/chat-dock/ChatDock', () => ({
 let ShellBootBoundary: typeof import('../ShellBootBoundary').ShellBootBoundary;
 let admission: typeof import('../shellBootAdmission');
 let reactQuery: typeof import('@tanstack/react-query');
+let stationConnect: typeof import('@kontourai/station-connect');
 beforeEach(async () => {
   // Each case starts a fresh document's module state.
   vi.resetModules();
   reactQuery = await import('@tanstack/react-query');
+  stationConnect = await import('@kontourai/station-connect');
   admission = await import('../shellBootAdmission');
   ({ ShellBootBoundary } = await import('../ShellBootBoundary'));
   mocks.authorityKey = 'initial';
@@ -63,6 +70,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -88,17 +96,27 @@ function BrokenPane(): never {
   throw new Error('Late pane failed');
 }
 
-function renderShell() {
+function createConnections() {
+  const store = new stationConnect.ConnectionStore();
+  const station = store.add('Studio', apiBase);
+  store.setActive(station.id);
+  return store;
+}
+
+function renderShell(store = createConnections()) {
   const { QueryClient, QueryClientProvider } = reactQuery;
+  const { ConnectionsProvider } = stationConnect;
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   const shell = (children: ReactNode = <AppProbe />) => (
-    <QueryClientProvider client={client}>
-      <ShellBootBoundary pluginBootstrap={<span>Plugin discovery</span>}>
-        {children}
-      </ShellBootBoundary>
-    </QueryClientProvider>
+    <ConnectionsProvider store={store} seedDefault={false}>
+      <QueryClientProvider client={client}>
+        <ShellBootBoundary pluginBootstrap={<span>Plugin discovery</span>}>
+          {children}
+        </ShellBootBoundary>
+      </QueryClientProvider>
+    </ConnectionsProvider>
   );
   const view = render(shell());
   return (children?: ReactNode) => view.rerender(shell(children));
@@ -149,10 +167,49 @@ test('a failed initial recovery read offers a retry before opening the App', asy
   ).toBeTruthy();
   expect(screen.queryByRole('textbox', { name: 'Draft' })).toBeNull();
   expect(admission.shellAdmitsPluginBundles()).toBe(false);
+  expect(screen.getByRole('button', { name: 'Manage Stations' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   await screen.findByRole('textbox', { name: 'Draft' });
   expect(admission.shellAdmitsPluginBundles()).toBe(true);
 });
+
+test.each(['pending', 'failed'])(
+  'can return to the previous Station while the selected Station’s recovery check is %s',
+  async (state) => {
+    const store = createConnections();
+    const previous = store.add('Office', 'http://office.example.test');
+    const { recordStationUse } = await import('../../lib/stationSwitcher');
+    recordStationUse(previous.id);
+    let finishRecovery!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => {
+      finishRecovery = resolve;
+    });
+    mocks.fetchRecovery.mockImplementation((url: string) =>
+      url.startsWith(previous.url) ? recoveryResponse(false) : pending,
+    );
+
+    try {
+      renderShell(store);
+      await waitFor(() =>
+        expect(mocks.fetchRecovery).toHaveBeenCalledWith(
+          `${apiBase}/api/plugins/safe-mode`,
+          expect.anything(),
+        ),
+      );
+      if (state === 'failed') {
+        finishRecovery(new Response(null, { status: 503 }));
+        await screen.findByText('Unable to check Station recovery');
+      }
+      expect(screen.queryByRole('textbox', { name: 'Draft' })).toBeNull();
+      expect(admission.shellAdmitsPluginBundles()).toBe(false);
+      fireEvent.click(screen.getByRole('button', { name: 'Back to Office' }));
+      await screen.findByRole('textbox', { name: 'Draft' });
+      expect(store.getActive()?.id).toBe(previous.id);
+    } finally {
+      finishRecovery(recoveryResponse(false));
+    }
+  },
+);
 
 test('the first scoped recovery read preserves the mounted App and its draft', async () => {
   mocks.authorityKey = undefined;
