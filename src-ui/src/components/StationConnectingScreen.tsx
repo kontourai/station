@@ -1,7 +1,4 @@
-import {
-  type SavedConnection,
-  useConnections,
-} from '@kontourai/station-connect';
+import { useConnections } from '@kontourai/station-connect';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import {
   SEEDED_STATION_CONNECTION_NAME,
@@ -13,9 +10,8 @@ import {
   retainInitialStartup,
 } from '../lib/startup-presentation';
 import { readRecentStations } from '../lib/stationSwitcher';
-import { describeStationFailure } from '../utils/stationFailure';
-import { ActionRow } from './ActionRow';
 import { Button } from './Button';
+import { LazyBoundary } from './LazyBoundary';
 import { StationPreparingSurface } from './StationPreparingSurface';
 import './StationConnectingScreen.css';
 
@@ -35,26 +31,10 @@ function hostOf(url: string | undefined): string {
   }
 }
 
-function canSwitchTo(connection: SavedConnection): boolean {
-  return !(
-    connection.injected &&
-    (connection.injectedStatus === 'stopped' ||
-      connection.injectedStatus === 'failed' ||
-      connection.injectedStatus === 'starting')
-  );
-}
-
-/**
- * A saved name. The seeded placeholder names no machine, and the machine name
- * the header shows for it comes from that Station's own status, which is not
- * readable from here, so it is called what it is to the person.
- */
-function savedName(connection: SavedConnection): string {
-  const name = connection.name?.trim();
-  return name && name !== SEEDED_STATION_CONNECTION_NAME
-    ? name
-    : 'previous Station';
-}
+const loadStationConnectionActions = () =>
+  import('./StationConnectionActions').then((module) => ({
+    default: module.StationConnectionActions,
+  }));
 
 /**
  * The selected Station and its current step. Access and data loading offer
@@ -72,18 +52,14 @@ export function StationConnectingScreen({
   | { step: string; answered?: boolean; recovery?: never }
   | { recovery: string; step?: never; answered?: never }
 )) {
-  const { activeConnection, connections, setActiveConnection } =
-    useConnections();
+  const { activeConnection } = useConnections();
   const displayName = useActiveStationName();
   const host = hostOf(activeConnection?.url);
   const name =
     (displayName && displayName !== SEEDED_STATION_CONNECTION_NAME
       ? displayName
       : host) || 'Station';
-  const connectionId = activeConnection?.id;
   const [slow, setSlow] = useState(false);
-  const [leaving, setLeaving] = useState(false);
-  const [backError, setBackError] = useState<string | null>(null);
   useEffect(() => {
     if (recovery || slow) return;
     const timer = window.setInterval(
@@ -103,53 +79,19 @@ export function StationConnectingScreen({
     [showActions, title],
   );
 
-  const previous = readRecentStations()
-    .map((id) => connections.find((connection) => connection.id === id))
-    .find(
-      (connection): connection is SavedConnection =>
-        connection !== undefined &&
-        connection.id !== connectionId &&
-        canSwitchTo(connection),
-    );
-  const previousName = previous ? savedName(previous) : '';
-
-  const goBack = () => {
-    if (!previous || leaving) return;
-    setLeaving(true);
-    setBackError(null);
-    // The toast layer lives in the tree this screen stands in for, so a
-    // failure is shown here.
-    setActiveConnection(previous.id).catch((error: unknown) => {
-      setLeaving(false);
-      setBackError(
-        `Could not switch to ${previousName}: ${describeStationFailure(error).body}`,
-      );
-    });
-  };
-  const manageStations = () => openConnectionsModal({ mode: 'list' });
-  const retryAction = onRetry && (
-    <Button
-      key="retry"
-      variant="primary"
-      onClick={() => {
-        setSlow(false);
-        setBackError(null);
-        onRetry();
-      }}
-    >
-      {recovery ? 'Retry' : 'Try again'}
-    </Button>
-  );
-  const backAction = previous && (
-    <Button disabled={leaving} onClick={goBack}>
-      {leaving ? 'Switching…' : `Back to ${previousName}`}
-    </Button>
-  );
-  const manageAction = (
-    <Button key="manage" onClick={manageStations}>
+  const manage = (
+    <Button onClick={() => openConnectionsModal({ mode: 'list' })}>
       Manage Stations
     </Button>
   );
+  const hasReturnTarget =
+    recovery && readRecentStations().some((id) => id !== activeConnection?.id);
+  const retry =
+    onRetry &&
+    (() => {
+      setSlow(false);
+      onRetry();
+    });
 
   const message =
     recovery ??
@@ -166,31 +108,21 @@ export function StationConnectingScreen({
       message={message}
       busy={!showActions}
     >
-      {showActions && (
-        <ActionRow
-          className="station-connecting__actions"
-          overflowLabel="More Station actions"
-          primary={retryAction ?? manageAction}
-          secondary={backAction ?? (retryAction && manageAction)}
-          overflow={
-            retryAction && backAction
-              ? [
-                  {
-                    key: 'manage',
-                    label: 'Manage Stations',
-                    haspopup: 'dialog',
-                    onSelect: manageStations,
-                  },
-                ]
-              : []
-          }
-        />
-      )}
-      {backError && (
-        <p className="station-connecting__error" role="alert">
-          {backError}
-        </p>
-      )}
+      {showActions &&
+        (slow || retry || hasReturnTarget ? (
+          <LazyBoundary
+            load={loadStationConnectionActions}
+            componentProps={{
+              onRetry: retry,
+              retryLabel: recovery ? 'Retry' : 'Try again',
+            }}
+            pending={manage}
+            unavailable={() => manage}
+            shareAcrossMounts
+          />
+        ) : (
+          manage
+        ))}
     </StationPreparingSurface>
   );
 }

@@ -1920,8 +1920,9 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
       const callsBefore = harness.observationCalls.filter(
         (call) => call.apiBase === urlB,
       ).length;
+      const retry = await screen.findByRole('button', { name: 'Try again' });
       await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+        fireEvent.click(retry);
       });
       // Retrying restarts the read and the wait.
       expect(
@@ -1935,7 +1936,7 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
       // With Try again and Back to both offered, Manage Stations is the
       // row's third action and waits in its menu (#3045).
       fireEvent.click(
-        screen.getByRole('button', { name: 'More Station actions' }),
+        await screen.findByRole('button', { name: 'More Station actions' }),
       );
       fireEvent.click(
         await screen.findByRole('menuitem', { name: 'Manage Stations' }),
