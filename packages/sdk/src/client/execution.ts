@@ -102,6 +102,8 @@ interface ForegroundMessageFields extends CoordinatorForegroundTurnContext {
 export interface ForegroundMessageReceipt {
   conversationId: string;
   sessionId: string;
+  /** Only on the fresh foreground response when Station confirmed a pending proposal. */
+  privateMemory?: 'pending-review';
   /** Exact provider identity required for accepted outbound settlement. */
   providerTurnId: string;
   target: { kind: 'agent'; id: AgentId };

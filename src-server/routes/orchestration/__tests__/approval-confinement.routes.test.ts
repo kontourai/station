@@ -43,7 +43,10 @@ import { confinementProvidersForTests } from '../../../__test-utils__/confinemen
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { keyedTurnRequest } from '../../../__test-utils__/turn-admission-fixture.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
-import { prepareChatMemoryCapture } from '../../../knowledge-store/chat-memory-capture.js';
+import {
+  type ChatMemoryTurn,
+  prepareChatMemoryCapture,
+} from '../../../knowledge-store/chat-memory-capture.js';
 import { ChatMemoryPolicy } from '../../../knowledge-store/chat-memory-policy.js';
 import { KnowledgeStoreProvider } from '../../../knowledge-store/knowledge-store-provider.js';
 import { withMemoryBriefRequest } from '../../../knowledge-store/memory-brief-provider.js';
@@ -327,7 +330,7 @@ async function fixture(
       id: string,
       mode: 'read-only' | 'temporary',
     ) => {
-      chatMemory.set(owner, id, mode);
+      chatMemory.initialize(owner, id, mode);
     },
   );
   const projectRecord: ProjectConfig | undefined = project
@@ -498,7 +501,7 @@ async function fixture(
       withPrivateMemoryBrief: (
         c: { req: { raw: Request } },
         send: () => Promise<unknown>,
-        turn?: { message: string; conversationId?: string },
+        turn?: ChatMemoryTurn,
       ) =>
         withMemoryBriefRequest(
           async () => null,
@@ -889,8 +892,10 @@ describe('#2493: who may start a session unconfined', () => {
     const send = () => f.request(headers, '/api/orchestration/chat', body);
     const first = await send();
     expect(first.status, first.text).toBe(200);
+    expect(first.body.data.privateMemory).toBe('pending-review');
     const replay = await send();
     expect(replay.status, replay.text).toBe(200);
+    expect(replay.body.data).not.toHaveProperty('privateMemory');
     expect(f.claude.turns).toHaveLength(1);
     const root = await f.manager.findRoot(f.owner, () => {});
     expect(root).toBeTruthy();
@@ -926,6 +931,17 @@ describe('#2493: who may start a session unconfined', () => {
       'human',
     );
     expect((await brief()).text).toContain('Friday');
+    const duplicate = await f.request(headers, '/api/orchestration/chat', {
+      ...body,
+      clientTurnId: 'different-request-same-topic',
+      message: 'Remember: release day = Tuesday',
+    });
+    expect(duplicate.status, duplicate.text).toBe(200);
+    expect(duplicate.body.data).not.toHaveProperty('privateMemory');
+    expect((await brief()).text).toContain('Friday');
+    expect(
+      await f.manager.listProposals(f.owner, root!, () => {}),
+    ).toHaveLength(1);
   });
 
   test('a replay cannot capture a turn from a read-only chat after returning to normal', async () => {
@@ -945,6 +961,8 @@ describe('#2493: who may start a session unconfined', () => {
     f.chatMemory.set(f.owner.userId, conversationId, 'normal');
     const retry = await send();
     expect(retry.status, retry.text).toBe(200);
+    expect(first.body.data).not.toHaveProperty('privateMemory');
+    expect(retry.body.data).not.toHaveProperty('privateMemory');
     expect(f.claude.turns).toHaveLength(2);
     expect(await f.manager.findRoot(f.owner, () => {})).toBeNull();
   });
@@ -1029,6 +1047,7 @@ describe('#2493: who may start a session unconfined', () => {
       target: { environment: { kind: 'current' }, agent: 'claude-agent' },
     });
     expect(reply.status, reply.text).toBe(200);
+    expect(reply.body.data).not.toHaveProperty('privateMemory');
     expect(f.claude.turns).toHaveLength(1);
     expect(await f.manager.findRoot(f.owner, () => {})).toBeNull();
   });

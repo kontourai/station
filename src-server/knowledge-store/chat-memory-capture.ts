@@ -17,12 +17,18 @@ import {
 } from './memory-review.js';
 import type { MemoryRootManager } from './memory-root.js';
 
+export interface ChatMemoryTurn {
+  message: string;
+  conversationId?: string;
+  onPending(): void;
+}
+
 interface CaptureDeps {
   enabled(): boolean;
   security: CurrentRuntimeRequestPrincipalSecurity;
   chatMemory: Pick<ChatMemoryPolicy, 'read'>;
   manager: Pick<MemoryRootManager, 'ensureRoot'>;
-  review: Pick<MemoryReviewService, 'proposeDraft'>;
+  review: Pick<MemoryReviewService, 'proposeDraft' | 'queue'>;
   store:
     | Pick<
         EventStore,
@@ -54,7 +60,7 @@ export function prepareChatMemoryCapture(
   deps: CaptureDeps,
   request: Request,
   scope: SessionReadAuthority,
-  turn: { message: string; conversationId?: string },
+  turn: ChatMemoryTurn,
 ) {
   if (scope.mode !== 'personal') return;
   const owner = scope.userId;
@@ -121,13 +127,23 @@ export function prepareChatMemoryCapture(
             .update(JSON.stringify([owner, sessionId, result.providerTurnId]))
             .digest('hex');
         const root = await deps.manager.ensureRoot(scope, assertCurrent);
-        await deps.review.proposeDraft(
+        const proposalId = await deps.review.proposeDraft(
           scope,
           root,
           assertCurrent,
           { requestKey, draft },
           { sessionId, turnId: result.providerTurnId, excerpt: turn.message },
         );
+        const queue = await deps.review.queue(scope, root, assertCurrent);
+        assertCurrent();
+        if (
+          queue.items.some(
+            (item) =>
+              item.proposed.proposalId === proposalId &&
+              item.status === 'pending',
+          )
+        )
+          turn.onPending();
       },
     };
   } catch {

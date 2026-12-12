@@ -62,6 +62,8 @@ import {
 } from '../contexts/active-chats-store';
 import { conversationOpenPhase } from '../contexts/conversation-open-policy';
 import { useManagedApprovalCeiling } from '../contexts/ManagedPolicyContext';
+import { useNavigationOptional } from '../contexts/NavigationContext';
+import { useToast } from '../contexts/ToastContext';
 import { personalApprovalMode } from '../lib/account-preference-values';
 import {
   type ObservedAgentCatalog,
@@ -372,6 +374,8 @@ export function useSendMessage(
   } = useActiveChatActions();
   const { clearStreamingMessage: clearStreamingState } = useStreamingMessage();
   const invalidate = useInvalidateQuery();
+  const showToast = useToast(true)?.showToast;
+  const navigate = useNavigationOptional()?.navigate;
   const queryClient = useQueryClient();
   const accountPreferences = useAccountPreferences();
   const managedCeiling = useManagedApprovalCeiling().ceiling;
@@ -1732,6 +1736,43 @@ export function useSendMessage(
           invalidate(['orchestration-sessions']);
           invalidate(conversationQueries.inventory().queryKey);
         }
+        if (
+          receipt.privateMemory === 'pending-review' &&
+          station.host &&
+          requestScope?.apiBase === hostApiBase &&
+          requestScope.isCurrent()
+        ) {
+          // A notice is local to the initiating Station and owner. An observer
+          // failure must never turn an accepted chat into a request to resend.
+          try {
+            for (const resource of ['queue', 'recall', 'proposals'])
+              void invalidate([
+                'memory',
+                resource,
+                hostApiBase,
+                requestScope.authorityKey,
+              ]);
+            showToast?.(
+              'Ready for review in Your knowledge.',
+              undefined,
+              8000,
+              navigate
+                ? [
+                    {
+                      label: 'Review',
+                      variant: 'primary',
+                      onClick: () => {
+                        if (requestScope.isCurrent())
+                          navigate('/settings', { view: 'knowledge' });
+                      },
+                    },
+                  ]
+                : undefined,
+            );
+          } catch {
+            // The review remains available in Settings.
+          }
+        }
         options?.onAdmission?.('accepted');
         options?.onAccepted?.(receipt);
         onActiveSessionChange?.(sessionId);
@@ -2497,6 +2538,8 @@ export function useSendMessage(
       clearStreamingState,
       handleSlashCommand,
       invalidate,
+      showToast,
+      navigate,
       queryClient,
       onActiveSessionChange,
       onError,

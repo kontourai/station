@@ -133,6 +133,7 @@ import {
   ORCHESTRATION_STREAM_REPLAY_MAX_SERIALIZED_BYTES,
   ORCHESTRATION_STREAM_RESUME_GAP_THRESHOLD,
 } from '../../constants.js';
+import type { ChatMemoryTurn } from '../../knowledge-store/chat-memory-capture.js';
 import { PROVIDER_PROVEN_FINISH_REASONS } from '../../providers/finish-reason-authority.js';
 import { providerFailure } from '../../providers/provider-failure.js';
 import type {
@@ -2489,7 +2490,7 @@ export function createOrchestrationRoutes(
     withPrivateMemoryBrief?: (
       context: Context,
       send: () => Promise<unknown>,
-      turn?: { message: string; conversationId?: string },
+      turn?: ChatMemoryTurn,
     ) => Promise<unknown>;
     /**
      * #2601: the delegation context a dispatch stamps on the session it
@@ -3954,6 +3955,9 @@ export function createOrchestrationRoutes(
           forwarded: resolvedTarget.environment.kind !== 'current',
         });
       reopenForSender();
+      // Keep the notice on this response only. A retry gets the durable chat
+      // handle, even if the owner has already decided the proposal.
+      let pendingMemory = false;
       const data = await runForegroundCreateClaim(
         deps.delegationAttemptClaimStore?.createRequests,
         foregroundRequest,
@@ -3974,6 +3978,9 @@ export function createOrchestrationRoutes(
                   ? {
                       message: request.message,
                       conversationId: request.conversationId,
+                      onPending: () => {
+                        pendingMemory = true;
+                      },
                     }
                   : undefined,
               )
@@ -4013,7 +4020,12 @@ export function createOrchestrationRoutes(
           hasAttachments: Boolean(body.attachments?.length),
         });
       }
-      return c.json({ success: true, data });
+      return c.json({
+        success: true,
+        data: pendingMemory
+          ? { ...data, privateMemory: 'pending-review' }
+          : data,
+      });
     } catch (failure) {
       let error = failure;
       const ceilingFailure = managedApprovalCeilingFailure(c, error);
