@@ -1,0 +1,9 @@
+{
+  "revision": "2fe5fc6848c8ba90e7963700da812fc73b8a3aed",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"The changed Overview and Permissions guidance preserves the Feature previews section anchor, Station-wide enablement and authorization boundaries used by the contributor guides. The linked preview catalog still describes the existing UI-only preview and selectable settings.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The changed Overview and Permissions guidance preserves the Feature previews section anchor, Station-wide enablement and authorization boundaries used by the contributor guides. The linked preview catalog still describes the existing UI-only preview and selectable settings.","inputs":["docs/user/settings.md"]}
+  ]
+}
