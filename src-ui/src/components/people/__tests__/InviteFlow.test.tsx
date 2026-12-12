@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import {
+  GRANTABLE_PROJECT_ROLES,
   PROJECT_MEMBER_ROLES,
   PROJECT_MEMBERSHIP_VERSION,
   type ProjectAccessAdministrationView,
@@ -82,6 +83,10 @@ beforeEach(() => {
       const url = new URL(String(input));
       if (init?.method === 'POST') {
         const body = JSON.parse(String(init.body));
+        const role = GRANTABLE_PROJECT_ROLES.find(
+          (candidate) => candidate === body.role,
+        );
+        if (!role) throw new Error('Unexpected invitation role');
         posts.push({ path: url.pathname, body });
         return Response.json({
           success: true,
@@ -89,8 +94,8 @@ beforeEach(() => {
             invitation: {
               id: 'inv-1',
               recipientEmail: body.email,
-              role: body.role,
-              actions: [...PROJECT_MEMBER_ROLES.contributor],
+              role,
+              actions: [...PROJECT_MEMBER_ROLES[role]],
               invitedBy: owner,
               status: 'pending',
               expiresAt: body.expiresAt,
@@ -181,6 +186,28 @@ test('creates an email-restricted invitation and reveals its link to copy', asyn
   expect(
     (screen.getByLabelText('Email address') as HTMLInputElement).value,
   ).toBe('');
+  expect(posts).toHaveLength(1);
+});
+
+test('clipboard refusal keeps the private link available without revealing it or creating another', async () => {
+  writeText.mockRejectedValueOnce(new Error('Clipboard denied'));
+  renderAccess();
+  const create = await screen.findByRole('button', { name: 'Create link' });
+  await waitFor(() =>
+    expect((create as HTMLButtonElement).disabled).toBe(false),
+  );
+  fireEvent.click(create);
+  fireEvent.click(await screen.findByRole('button', { name: 'Copy link' }));
+  await screen.findByText('Open the invitation link to copy it manually.');
+  expect(screen.queryByText('Invitation copied.')).toBeNull();
+  const link = screen.getByLabelText('Invitation link') as HTMLInputElement;
+  expect(link.closest('details')?.open).toBe(false);
+  fireEvent.click(screen.getByText('Invitation link'));
+  expect(link.closest('details')?.open).toBe(true);
+  link.focus();
+  expect(link.selectionStart).toBe(0);
+  expect(link.selectionEnd).toBe(link.value.length);
+  expect(link.value).toBe(`${host.apiBase}/account/join#invitation=${TOKEN}`);
   expect(posts).toHaveLength(1);
 });
 
