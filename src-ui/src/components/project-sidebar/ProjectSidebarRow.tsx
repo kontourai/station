@@ -10,6 +10,7 @@ import {
 } from '../../contexts/NavigationContext';
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
 import { getInitials } from '../../utils/layout';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { ArrowDownGlyph, ArrowRightGlyph } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
 import { LazyBoundary } from '../LazyBoundary';
@@ -203,7 +204,7 @@ export function ProjectSidebarRow({
   }`;
 
   const attentionLabel = attentionCount
-    ? `Needs attention: ${attentionCount}`
+    ? `${WORK_STATUS_WORDS.needsYou}: ${attentionCount}`
     : '';
   const projectViewsLabel = `${project.name} views`;
   const projectIcon = displayableProjectIcon(
@@ -323,7 +324,7 @@ export function ProjectSidebarRow({
                 aria-hidden="true"
               />
               <span className="sidebar__project-live-label">
-                {`Waiting on you: ${waitingOnYou}`}
+                {`${WORK_STATUS_WORDS.needsYou}: ${waitingOnYou}`}
               </span>
             </span>
           )}

@@ -223,10 +223,10 @@ describe('deriveChatStatus — one status, by priority', () => {
     ).toBe('Thinking');
   });
 
-  test('paused for the user without a request is "Waiting on you", not an approval', () => {
+  test('paused for the user without a request is "Needs you", not an approval', () => {
     expect(
       deriveChatStatus({ ...base, turnLive: true, waitingOnUser: true }),
-    ).toMatchObject({ kind: 'waiting', label: 'Waiting on you' });
+    ).toMatchObject({ kind: 'waiting', label: 'Needs you' });
   });
 });
 
@@ -354,10 +354,10 @@ describe('ChatStatusPill', () => {
     );
     expect(
       document.querySelector('.chat-status-pill__label')?.textContent,
-    ).toBe('Needs approval');
-    expect(screen.getByRole('status').textContent).toBe('Needs approval (3)');
+    ).toBe('Needs you');
+    expect(screen.getByRole('status').textContent).toBe('Needs you (3)');
     expect(
-      screen.getByRole('button', { name: /Needs approval \(3\)/ }),
+      screen.getByRole('button', { name: /Needs you \(3\)/ }),
     ).toBeTruthy();
     view.rerender(
       <ChatStatusPill
@@ -365,15 +365,15 @@ describe('ChatStatusPill', () => {
         onRevealApproval={() => {}}
       />,
     );
-    expect(screen.getByRole('status').textContent).toBe('Needs approval (4)');
+    expect(screen.getByRole('status').textContent).toBe('Needs you (4)');
     expect(
-      screen.getByRole('button', { name: /Needs approval \(4\)/ }),
+      screen.getByRole('button', { name: /Needs you \(4\)/ }),
     ).toBeTruthy();
   });
 
   test.each([
     { showRunningTool: false, label: 'Working' },
-    { showRunningTool: true, label: 'Running' },
+    { showRunningTool: true, label: 'Working' },
   ])(
     '$label announces status without announcing tool or clock changes',
     ({ showRunningTool, label }) => {
@@ -415,8 +415,8 @@ describe('ChatStatusPill', () => {
 });
 
 test.each([
-  [{ inputCount: 1 }, 'Needs input'],
-  [{ inputCount: 2, approvalCount: 1 }, 'Needs approval'],
+  [{ inputCount: 1 }, 'Needs you'],
+  [{ inputCount: 2, approvalCount: 1 }, 'Needs you'],
   [
     {
       activity: {

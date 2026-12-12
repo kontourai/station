@@ -16,6 +16,7 @@ import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { migrateSnoozeKey } from '../../utils/activity-snooze-store';
 import { migrateInboxDismissal } from '../../utils/inbox-dismissal-store';
 import { migrateInboxPin } from '../../utils/inbox-pin-store';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import {
   chatTaskSessionId,
   type HomeWorkItem,
@@ -42,6 +43,15 @@ export {
   INBOX_STATUSES,
   type InboxStatusFilter,
 } from '@kontourai/station-contracts/device-settings';
+
+export const INBOX_STATUS_LABELS = {
+  'All statuses': 'All statuses',
+  'Needs attention': WORK_STATUS_WORDS.needsYou,
+  Running: WORK_STATUS_WORDS.working,
+  Waiting: 'Waiting or scheduled',
+  Open: WORK_STATUS_WORDS.idle,
+  Finished: 'Finished work',
+} satisfies Record<InboxStatusFilter, string>;
 
 export interface InboxPanelControllerOptions extends WorkItemOpenHandlers {
   items: HomeWorkItem[];

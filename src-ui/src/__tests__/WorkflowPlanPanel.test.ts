@@ -116,7 +116,7 @@ describe('deriveWorkflowRuntimeStrip — runtime-state strip derivation', () => 
         status: 'running',
       }),
     ).toEqual({
-      label: 'Needs approval (2)',
+      label: 'Needs you (2)',
       tone: 'attention',
       live: true,
     });
@@ -125,23 +125,23 @@ describe('deriveWorkflowRuntimeStrip — runtime-state strip derivation', () => 
   test('in-flight tool activity is a live state', () => {
     expect(
       deriveWorkflowRuntimeStrip({ isProcessingStep: true, status: 'idle' }),
-    ).toEqual({ label: 'Running · tool', tone: 'live', live: true });
+    ).toEqual({ label: 'Working · tool', tone: 'live', live: true });
   });
 
   test('awaiting-approval status is an attention state', () => {
     expect(deriveWorkflowRuntimeStrip({ status: 'awaiting-approval' })).toEqual(
-      { label: 'Waiting on you', tone: 'attention', live: true },
+      { label: 'Needs you', tone: 'attention', live: true },
     );
   });
 
   test('running/sending status is a live state', () => {
     expect(deriveWorkflowRuntimeStrip({ status: 'running' })).toEqual({
-      label: 'Running',
+      label: 'Working',
       tone: 'live',
       live: true,
     });
     expect(deriveWorkflowRuntimeStrip({ status: 'sending' })).toEqual({
-      label: 'Running',
+      label: 'Working',
       tone: 'live',
       live: true,
     });
@@ -149,13 +149,13 @@ describe('deriveWorkflowRuntimeStrip — runtime-state strip derivation', () => 
 
   test('completed/exited status is a complete, non-live state', () => {
     expect(deriveWorkflowRuntimeStrip({ status: 'completed' })).toEqual({
-      label: 'Done',
-      tone: 'complete',
+      label: 'Idle',
+      tone: 'idle',
       live: false,
     });
     expect(deriveWorkflowRuntimeStrip({ status: 'exited' })).toEqual({
-      label: 'Done',
-      tone: 'complete',
+      label: 'Idle',
+      tone: 'idle',
       live: false,
     });
   });
@@ -330,11 +330,11 @@ test('input waits outrank tool activity and answered waits do not claim user att
       isProcessingStep: true,
       status: 'running',
     })?.label,
-  ).toBe('Needs input (2)');
+  ).toBe('Needs you (2)');
   expect(
     deriveWorkflowRuntimeStrip({ pendingInputs: 2, pendingApprovals: 1 })
       ?.label,
-  ).toBe('Needs approval (1)');
+  ).toBe('Needs you (1)');
   expect(
     deriveWorkflowRuntimeStrip({
       status: 'awaiting-approval',

@@ -910,7 +910,7 @@ describe('settings catalog completeness', () => {
       [device, 'Voice input', 'speech-to-text'],
       [station, 'Permissions and safety', 'default-approval-mode'],
       [station, 'Workspaces and terminals', 'default-workspace-isolation'],
-      [station, 'Privacy and data', 'usage-telemetry'],
+      [station, 'Privacy & sharing', 'usage-telemetry'],
       [station, 'Memory', 'knowledge-conversation-history'],
       [station, 'Updates and backup', 'core-app-updates'],
     ] as const;

@@ -320,8 +320,12 @@ anything in the request, and only when that Project has a working directory
 and the Session's owner holds `execute` there. The new Session runs in the
 Project's working directory with the Project's normal workspace mode (a new
 worktree, when the Project isolates Sessions in worktrees), not in the folder
-or worktree the calling Session runs in, and its start records the Project. A
-follow-up or input reply continues its conversation instead. To run somewhere
+or worktree the calling Session runs in, and its start records the Project.
+When another agent is writing in that shared folder, the Project's
+parallel-writer policy places the new Session as it places a delegated writer:
+its own worktree by default, a warning, or a refusal
+([parallel writers](../design/isolated-agent-runs.md#parallel-station-writers)).
+A follow-up or input reply continues its conversation instead. To run somewhere
 else, name it: `projectPath` alone names a plain folder, which opts out of the
 default and is scoped by the Project that contains it, if any. A caller in the global space, one whose Project
 Station cannot confirm, one whose Project has no working directory, and one

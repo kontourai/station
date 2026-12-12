@@ -1,6 +1,7 @@
 import type { OrchestrationSequencedEvent } from '@kontourai/station-contracts/orchestration';
 import type { SessionLifecycleState } from '@kontourai/station-contracts/session-lifecycle';
 import type { WorkStatus } from '../views/home/work-status';
+import { WORK_STATUS_WORDS } from './work-status-words';
 
 /**
  * #4695: agent-reported plan progress on a Task card or a Session row,
@@ -21,15 +22,11 @@ export interface TaskPlanProgress {
    * `stopped` after an aborted turn or a failed or canceled Session,
    * `waiting` while the Session is blocked or waits on input or approval.
    */
-  halted?: 'stopped' | 'waiting';
+  halted?: 'stopped' | 'failed' | 'waiting';
   /** The newest plan update predates the Session's latest turn. */
   stale: boolean;
 }
 
-const STOPPED_STATES: ReadonlySet<SessionLifecycleState> = new Set([
-  'failed',
-  'canceled',
-]);
 const WAITING_STATES: ReadonlySet<SessionLifecycleState> = new Set([
   'blocked',
   'needs_input',
@@ -77,16 +74,16 @@ export function projectTaskPlanProgress(
   }
   const total = plan.entries.length;
   const open = done < total;
-  const halted =
-    open &&
-    ((plan.turnId !== undefined && abortedTurns.has(plan.turnId)) ||
-      (lifecycleState !== undefined && STOPPED_STATES.has(lifecycleState)))
-      ? 'stopped'
-      : open &&
-          lifecycleState !== undefined &&
-          WAITING_STATES.has(lifecycleState)
-        ? 'waiting'
-        : undefined;
+  const halted = !open
+    ? undefined
+    : lifecycleState === 'failed'
+      ? 'failed'
+      : lifecycleState === 'canceled' ||
+          (plan.turnId !== undefined && abortedTurns.has(plan.turnId))
+        ? 'stopped'
+        : lifecycleState !== undefined && WAITING_STATES.has(lifecycleState)
+          ? 'waiting'
+          : undefined;
   return {
     done,
     total,
@@ -96,12 +93,21 @@ export function projectTaskPlanProgress(
   };
 }
 
+const PLAN_HALT_WORDS = {
+  stopped: WORK_STATUS_WORDS.canceled,
+  failed: WORK_STATUS_WORDS.failed,
+  waiting: WORK_STATUS_WORDS.needsYou,
+} as const;
+
+export function taskPlanHaltWord(progress: TaskPlanProgress) {
+  return progress.halted ? PLAN_HALT_WORDS[progress.halted] : undefined;
+}
+
 /** The accessible name, e.g. "Agent-reported plan: 3 of 5 steps done". */
 export function taskPlanProgressLabel(progress: TaskPlanProgress): string {
   const steps = progress.total === 1 ? 'step' : 'steps';
   const qualifiers = [
-    progress.halted === 'stopped' ? 'stopped' : undefined,
-    progress.halted === 'waiting' ? 'waiting' : undefined,
+    taskPlanHaltWord(progress),
     progress.stale ? 'from an earlier turn' : undefined,
   ].filter(Boolean);
   return `Agent-reported plan: ${progress.done} of ${progress.total} ${steps} done${

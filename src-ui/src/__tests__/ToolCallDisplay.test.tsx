@@ -431,7 +431,7 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
     expect(screen.getByText('running suite')).toBeTruthy();
   });
 
-  test('a cancelled call discloses Cancelled collapsed, distinct from Failed', () => {
+  test('a cancelled call discloses Canceled collapsed, distinct from Failed', () => {
     render(
       <ToolCallDisplay
         toolCall={{
@@ -444,7 +444,7 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
       />,
     );
 
-    expect(screen.getByText('Cancelled')).toBeTruthy();
+    expect(screen.getByText('Canceled')).toBeTruthy();
     expect(screen.queryByText('Failed')).toBe(null);
   });
 
@@ -485,7 +485,7 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
   });
 
   // station#1558: the session ended with the call still open, and the adapter
-  // said so explicitly. The row must say that — not "Cancelled" (nobody asked
+  // said so explicitly. The row must say that — not "Canceled" (nobody asked
   // it to stop), not "Failed" (nothing observed a failure), and above all not
   // "Success", which is what the sentence riding in `result` would otherwise
   // have produced through the `result !== undefined` arm.
@@ -508,7 +508,7 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
     // only noticed it: said once, never as two flags.
     expect(screen.getAllByText('No result recorded')).toHaveLength(1);
     expect(screen.queryByText('Failed')).toBe(null);
-    expect(screen.queryByText('Cancelled')).toBe(null);
+    expect(screen.queryByText('Canceled')).toBe(null);
     expect(screen.queryByText('No result was reported')).toBe(null);
     // Past tense would claim work that may never have happened.
     expect(document.querySelector('.tool-call__label')?.textContent).toBe(
