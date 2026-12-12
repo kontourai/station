@@ -78,7 +78,7 @@ import { STATION_BROWSER_MCP_SERVER_ID } from '../../tools/station-browser-polic
 import { stationControlToolCatalog } from '../../tools/station-control-mcp-server.js';
 import { markCanonicalStationDocsDelivery } from '../../tools/station-docs-binding.js';
 import { stationKnowledgeToolCatalog } from '../../tools/station-knowledge-mcp-server.js';
-import { agentDefinitionFingerprint } from '../agents/agent-definition-fingerprint.js';
+import { matchesAgentDefinitionFingerprint } from '../agents/agent-definition-fingerprint.js';
 import {
   guardUnreviewedToolGrants,
   ToolLibraryRefusal,
@@ -509,7 +509,11 @@ export function createSessionAgentResolver(
       if (
         expectedFingerprint !== undefined &&
         (!authored ||
-          agentDefinitionFingerprint(authored, slug) !== expectedFingerprint)
+          !matchesAgentDefinitionFingerprint(
+            authored,
+            slug,
+            expectedFingerprint,
+          ))
       ) {
         throw new Error(
           'The selected Agent definition changed before execution; select it again',

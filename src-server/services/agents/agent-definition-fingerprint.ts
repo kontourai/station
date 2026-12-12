@@ -11,6 +11,27 @@ export function agentDefinitionFingerprint(
   spec: AgentSpec,
   slug?: string,
 ): string {
+  return definitionDigest(spec, slug, 'portable');
+}
+
+/** Older session receipts pin the exact local installations as well as policy. */
+export function matchesAgentDefinitionFingerprint(
+  spec: AgentSpec,
+  slug: string,
+  expected: unknown,
+): boolean {
+  return (
+    agentDefinitionFingerprint(spec, slug) === expected ||
+    (Boolean(spec.tools?.mcpServerInstances) &&
+      definitionDigest(spec, slug, 'legacy') === expected)
+  );
+}
+
+function definitionDigest(
+  spec: AgentSpec,
+  slug: string | undefined,
+  format: 'portable' | 'legacy',
+): string {
   const {
     execution: _execution,
     icon: _icon,
@@ -20,7 +41,7 @@ export function agentDefinitionFingerprint(
   // Each Station reviews its own installation. Compare which sources were
   // reviewed and their authored policy, never a machine-local instance ID.
   // Session resolution still verifies the receiver's actual instance at use.
-  if (definition.tools?.mcpServerInstances) {
+  if (format === 'portable' && definition.tools?.mcpServerInstances) {
     definition.tools = {
       ...definition.tools,
       mcpServerInstances: Object.fromEntries(
