@@ -7,6 +7,7 @@ import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { Select } from '@kontourai/ui/react';
 import { useState } from 'react';
 import { Button } from '../components/Button';
+import { InlineLink } from '../components/InlineLink';
 import {
   canAddPersonalNote,
   canSearchText,
@@ -18,6 +19,9 @@ import { Empty, ErrorState, Skeleton } from '../components/state';
 type Registered = KnowledgeStoreRoot & { registrationId: string };
 type PanelProps = { authority: ApiRequestScope; indexReady: boolean };
 
+export const YOUR_KNOWLEDGE_PATH =
+  '/settings?view=knowledge&highlight=personal-knowledge-store';
+
 function label(root: Registered) {
   const scope =
     root.scope.kind === 'personal' ? 'Personal' : root.scope.projectSlug;
@@ -28,13 +32,15 @@ function selection(root: Registered) {
   return JSON.stringify([root.id, root.registrationId]);
 }
 
-export function KnowledgeSearchPanel({ authority, indexReady }: PanelProps) {
-  const [editing, setEditing] = useState(false);
+export function useKnowledgeSources(
+  authority: ApiRequestScope | null | undefined,
+) {
   const query = useKnowledgeRootsQuery({
-    requestScope: authority,
+    requestScope: authority ?? undefined,
     requireRequestScope: true,
     keepPreviousData: false,
   });
+  if (!authority) return null;
   const roots = (query.data ?? []).filter((root): root is Registered =>
     Boolean(
       root.registrationId &&
@@ -42,19 +48,39 @@ export function KnowledgeSearchPanel({ authority, indexReady }: PanelProps) {
         root.adapterId !== 'conversation-store',
     ),
   );
+  return {
+    authority,
+    query,
+    roots,
+    needsSetup: !query.isPending && !query.isError && roots.length === 0,
+  };
+}
+
+export function KnowledgeSearchPanel({
+  sources,
+  indexReady,
+}: {
+  sources: NonNullable<ReturnType<typeof useKnowledgeSources>>;
+  indexReady: boolean;
+}) {
+  const [editing, setEditing] = useState(false);
+  const { authority, roots, query } = sources;
   const refresh = () => void query.refetch();
   return (
     <PageSection
       title="Search sources"
       region
       actions={
-        <Button
-          variant="ghost"
-          onClick={refresh}
-          disabled={editing || query.isFetching}
-        >
-          Refresh
-        </Button>
+        !query.isError &&
+        roots.length > 0 && (
+          <Button
+            variant="ghost"
+            onClick={refresh}
+            disabled={editing || query.isFetching}
+          >
+            Refresh
+          </Button>
+        )
       }
     >
       {query.isError ? (
@@ -76,7 +102,15 @@ export function KnowledgeSearchPanel({ authority, indexReady }: PanelProps) {
       ) : (
         <Empty
           variant="compact"
-          label="Connect a personal or project store to search it."
+          label="No sources yet"
+          action={
+            <InlineLink
+              to={YOUR_KNOWLEDGE_PATH}
+              className="knowledge-status__link"
+            >
+              Connect a source
+            </InlineLink>
+          }
         />
       )}
     </PageSection>

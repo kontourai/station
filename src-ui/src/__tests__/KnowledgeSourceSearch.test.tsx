@@ -4,7 +4,22 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { KnowledgeSourceSearch } from '../components/KnowledgeSourceSearch';
-import { KnowledgeSearchPanel } from '../views/KnowledgeSearchPanel';
+import {
+  KnowledgeSearchPanel,
+  useKnowledgeSources,
+} from '../views/KnowledgeSearchPanel';
+
+function SearchPanel({ indexReady }: { indexReady: boolean }) {
+  const sources = useKnowledgeSources({
+    apiBase: 'http://station.test',
+    authorityKey: 'owner',
+  });
+  return (
+    sources && (
+      <KnowledgeSearchPanel sources={sources} indexReady={indexReady} />
+    )
+  );
+}
 
 const state = vi.hoisted(() => ({
   authorityKey: 'owner',
@@ -148,7 +163,7 @@ test('saving from Agent index reads the new note through Text before an index re
   const client = new QueryClient();
   const panel = (indexReady: boolean) => (
     <QueryClientProvider client={client}>
-      <KnowledgeSearchPanel indexReady={indexReady} authority={authority} />
+      <SearchPanel indexReady={indexReady} />
     </QueryClientProvider>
   );
   const view = render(panel(true));
@@ -233,7 +248,7 @@ test('the source picker pins the selected registration, clears evidence on remov
   const client = new QueryClient();
   const panel = () => (
     <QueryClientProvider client={client}>
-      <KnowledgeSearchPanel indexReady authority={authority} />
+      <SearchPanel indexReady />
     </QueryClientProvider>
   );
   const view = render(panel());
@@ -313,7 +328,7 @@ test('a Markdown folder searches current files even with an index, keeping parti
   });
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <KnowledgeSearchPanel indexReady authority={authority} />
+      <SearchPanel indexReady />
     </QueryClientProvider>,
   );
   expect(screen.queryByLabelText('Search method')).toBeNull();
