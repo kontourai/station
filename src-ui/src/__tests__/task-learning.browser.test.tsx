@@ -38,12 +38,19 @@ test('a completed Task shows the full destination and keeps edits when a store d
       displayName: 'Operations playbooks and notes from the release team',
     };
     let stores = [first, second];
+    let readFailure: 503 | 404 | undefined;
+    const refused: TaskLearningPromotion[] = [];
     const sent: TaskLearningPromotion[] = [];
     const routePath = '/api/tasks/task-1/room/memory/learning';
     await page.route('**/api/**', (route) => {
       const request = route.request();
       const path = new URL(request.url()).pathname;
       if (path === routePath && request.method() === 'GET') {
+        if (readFailure)
+          return route.fulfill({
+            status: readFailure,
+            json: { success: false, error: 'Could not load lessons' },
+          });
         const review = sent.length
           ? {
               state: 'promoted',
@@ -78,6 +85,17 @@ test('a completed Task shows the full destination and keeps edits when a store d
       }
       if (path === `${routePath}/promote` && request.method() === 'POST') {
         const body = request.postDataJSON();
+        if (
+          !stores.some(
+            (store) => store.registrationId === body.expectedRegistrationId,
+          )
+        ) {
+          refused.push(body);
+          return route.fulfill({
+            status: 409,
+            json: { success: false, code: 'task_learning_store_changed' },
+          });
+        }
         sent.push(body);
         return route.fulfill({
           status: 201,
@@ -104,6 +122,14 @@ test('a completed Task shows the full destination and keeps edits when a store d
     const begin = page.getByRole('button', { name: 'Promote…' });
     await begin.click();
     const text = page.getByLabel('What the Project should keep');
+    const cancel = page.getByRole('button', { name: 'Cancel' });
+    const discard = page.getByRole('dialog', { name: 'Unsaved Changes' });
+    await text.fill('Discard this draft.');
+    await cancel.click();
+    await discard.getByRole('button', { name: 'Discard' }).click();
+    await begin.click();
+    expect(await text.inputValue()).toBe('Use SQLite for the release queue.');
+    expect(sent).toEqual([]);
     const edit = 'One SQLite transaction per release.';
     await text.fill(edit);
     const choice = page.getByRole('radio', { name: first.displayName });
@@ -158,7 +184,25 @@ test('a completed Task shows the full destination and keeps edits when a store d
       }
     }
     stores = [first];
-    await refresh();
+    readFailure = 503;
+    const title = page.getByLabel('Title', { exact: true });
+    await title.fill('Run the release queue');
+    await submit.click();
+    const retry = page.getByRole('button', { name: 'Retry' });
+    await retry.waitFor();
+    expect(refused).toMatchObject([{ expectedRegistrationId: 'second' }]);
+    expect(await text.count()).toBe(1);
+    expect(await text.inputValue()).toBe(edit);
+    expect(await title.inputValue()).toBe('Run the release queue');
+    expect(await submit.isDisabled()).toBe(true);
+    expect(await choice.isDisabled()).toBe(true);
+    await cancel.click();
+    await discard.getByRole('button', { name: 'Cancel' }).click();
+    await discard.waitFor({ state: 'hidden' });
+    expect(await text.inputValue()).toBe(edit);
+    readFailure = undefined;
+    await retry.click();
+    await retry.waitFor({ state: 'hidden' });
     const changed = page.getByText(/Destination changed/);
     await changed.waitFor();
     expect(await submit.isDisabled()).toBe(true);
@@ -180,12 +224,17 @@ test('a completed Task shows the full destination and keeps edits when a store d
         kind: 'decision',
         key: 'storage-engine',
         version: 1,
-        title: 'Decision: storage engine',
+        title: 'Run the release queue',
         text: edit,
         rootId: first.rootId,
         expectedRegistrationId: 'reconnected',
       },
     ]);
+    readFailure = 404;
+    await refresh();
+    await retry.waitFor();
+    expect(await page.getByText('Reviewed (1)').count()).toBe(0);
+    expect(await page.getByText('atlas', { exact: true }).count()).toBe(0);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

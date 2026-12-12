@@ -17,6 +17,7 @@ import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { errorText } from '../../utils/errorText';
+import { isStationTransportFailure } from '../../utils/stationTransportFailure';
 import { LearningRecordReviewButton } from '../learning-review/LearningRecordActions';
 
 const KIND_LABEL = { decision: 'Decision', dead_end: 'Dead end' } as const;
@@ -46,7 +47,15 @@ export function TaskLearningPanel({
 }) {
   const learning = useTaskLearningQuery(taskId);
   const titleId = useId();
-  const view = learning.data;
+  // Keep the editor mounted across a connection failure, never a refused read.
+  const failure = learning.error;
+  const transient =
+    failure instanceof StationHttpError
+      ? failure.status >= 500 ||
+        failure.status === 408 ||
+        failure.status === 429
+      : isStationTransportFailure(failure);
+  const view = failure && !transient ? undefined : learning.data;
   // A pending promotion still needs a person: it stays with the open ones.
   const needsReview = (c: TaskLearningCandidate) =>
     c.review.state === 'open' || c.review.state === 'pending';
@@ -63,7 +72,7 @@ export function TaskLearningPanel({
           <h3 id={titleId} className="task-workspace__section-title">
             Lessons for the Project
           </h3>
-          {view && (
+          {view && !failure && (
             <p>
               Promote lessons to share them with{' '}
               <strong>{view.projectSlug}</strong>.
@@ -73,28 +82,49 @@ export function TaskLearningPanel({
       </div>
       {learning.isLoading ? (
         <SkeletonList count={2} label="Reading the Task’s lessons" />
-      ) : learning.error || !view ? (
+      ) : failure || !view ? (
         <ErrorState
           variant="compact"
-          title="Couldn’t read the Task’s lessons"
-          description={errorText(learning.error)}
+          title={
+            view
+              ? 'Couldn’t refresh lessons'
+              : 'Couldn’t read the Task’s lessons'
+          }
+          description={errorText(failure)}
           action={
-            <Button onClick={() => void learning.refetch()}>Retry</Button>
+            <Button
+              disabled={learning.isFetching}
+              onClick={() => void learning.refetch()}
+            >
+              Retry
+            </Button>
           }
         />
-      ) : (
+      ) : null}
+      {view && (
         <>
-          {view.stores.length === 0 ? <NoStore view={view} /> : null}
-          {view.candidates.length === 0 ? (
+          {!failure && view.stores.length === 0 ? (
+            <NoStore view={view} />
+          ) : null}
+          {!failure && view.candidates.length === 0 ? (
             <Empty
               variant="compact"
               label="Nothing to promote"
               description="This Task recorded no standing decisions or dead ends."
             />
-          ) : open.length === 0 ? (
+          ) : !failure && open.length === 0 ? (
             <Empty variant="compact" label="Every lesson has been reviewed" />
           ) : (
-            <ul className="task-memory__entries">
+            <ul
+              className="task-memory__entries"
+              key={JSON.stringify([
+                authority?.apiBase,
+                authority?.authorityKey,
+                projectId,
+                taskId,
+                taskCreatedAt,
+              ])}
+            >
               {open.map((candidate) => (
                 <CandidateItem
                   key={candidate.knowledgeRecordId}
@@ -102,7 +132,13 @@ export function TaskLearningPanel({
                   candidate={candidate}
                   stores={view.stores}
                   project={view.projectSlug}
-                  refreshing={learning.isFetching}
+                  refreshState={
+                    failure
+                      ? 'failed'
+                      : learning.isFetching
+                        ? 'pending'
+                        : 'ready'
+                  }
                   refreshStores={() => void learning.refetch()}
                   learningContext={
                     projectId && projectSlug && taskCreatedAt && authority
@@ -113,7 +149,7 @@ export function TaskLearningPanel({
               ))}
             </ul>
           )}
-          {reviewed.length ? (
+          {!failure && reviewed.length ? (
             <details className="task-memory__history">
               <summary>Reviewed ({reviewed.length})</summary>
               <ul className="task-memory__entries">
@@ -197,7 +233,7 @@ function CandidateItem({
   candidate,
   stores,
   project,
-  refreshing,
+  refreshState,
   refreshStores,
   learningContext,
 }: {
@@ -205,7 +241,7 @@ function CandidateItem({
   candidate: TaskLearningCandidate;
   stores: readonly TaskLearningStore[];
   project: string;
-  refreshing: boolean;
+  refreshState: 'pending' | 'failed' | 'ready';
   refreshStores: () => void;
   learningContext?: {
     projectId: string;
@@ -215,6 +251,7 @@ function CandidateItem({
   };
 }) {
   const { record, review } = candidate;
+  const refreshing = refreshState !== 'ready';
   // A promotion is recorded and its store is here, but the record is not in
   // it: it can only be finished, in that store (review round 5).
   const pending = review.state === 'pending' ? review : undefined;
@@ -239,7 +276,7 @@ function CandidateItem({
   const dirty =
     draft !== undefined &&
     (draft.text !== record.text || draft.title !== defaultTitle(candidate));
-  const { DiscardModal } = useUnsavedGuard(dirty);
+  const { guard, DiscardModal } = useUnsavedGuard(dirty);
   const identity = {
     kind: record.kind,
     key: record.key,
@@ -279,10 +316,11 @@ function CandidateItem({
     );
   };
   const busy = promote.isPending || dismiss.isPending;
+  if (refreshState === 'failed' && !draft) return null;
   return (
     <li className="task-memory__entry" data-testid="task-learning-candidate">
       <p className="task-memory__text">{record.text}</p>
-      {learningContext && (
+      {refreshState !== 'failed' && learningContext && (
         <LearningRecordReviewButton
           slug={learningContext.projectSlug}
           projectId={learningContext.projectId}
@@ -341,7 +379,7 @@ function CandidateItem({
               aria-labelledby={group}
             >
               <span id={group}>Knowledge store · {project}</span>
-              {!target && (
+              {!target && !refreshing && (
                 <span role="status">
                   Destination changed. Choose a store to continue.
                 </span>
@@ -393,10 +431,12 @@ function CandidateItem({
               size="sm"
               variant="ghost"
               disabled={busy}
-              onClick={() => {
-                setDraft(undefined);
-                promote.reset();
-              }}
+              onClick={() =>
+                guard(() => {
+                  setDraft(undefined);
+                  promote.reset();
+                })
+              }
             >
               Cancel
             </Button>
