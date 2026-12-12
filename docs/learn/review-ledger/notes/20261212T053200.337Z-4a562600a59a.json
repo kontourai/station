@@ -1,0 +1,21 @@
+{
+  "revision": "b6fecead96f09d5d585c3be7517aa2fd9c598667",
+
+  "notes": [
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the changed publication paragraph against the authorized proposal read after an unavailable append, the subscribed room recovery test, the retained unavailable fallback and the blocked Agent presentation. This establishes a lost receipt path only, without claiming the cause of the original dogfood report.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/__tests__/ProjectTaskRoomConversation.test.tsx","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the published Agent filter, blocked row and Open full run alongside the Task room walkthrough, Starter Work, collaboration acceptance and getting-started instructions. Same actions, scopes and visible copy for shipped servers. Blocked controls now depend on the reported state even if the wording changes. No new browser, device or live-provider claims.","inputs":["src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the published Agent filter, blocked row and Open full run alongside the Task room walkthrough, Starter Work, collaboration acceptance and getting-started instructions. Same actions, scopes and visible copy for shipped servers. Blocked controls now depend on the reported state even if the wording changes. No new browser, device or live-provider claims.","inputs":["src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Checked the published Agent filter, blocked row and Open full run alongside the Task room walkthrough, Starter Work, collaboration acceptance and getting-started instructions. Same actions, scopes and visible copy for shipped servers. Blocked controls now depend on the reported state even if the wording changes. No new browser, device or live-provider claims.","inputs":["src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the published Agent filter, blocked row and Open full run alongside the Task room walkthrough, Starter Work, collaboration acceptance and getting-started instructions. Same actions, scopes and visible copy for shipped servers. Blocked controls now depend on the reported state even if the wording changes. No new browser, device or live-provider claims.","inputs":["src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the published Agent filter, blocked row and Open full run alongside the Task room walkthrough, Starter Work, collaboration acceptance and getting-started instructions. Same actions, scopes and visible copy for shipped servers. Blocked controls now depend on the reported state even if the wording changes. No new browser, device or live-provider claims.","inputs":["src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the published Agent filter, blocked row and Open full run alongside the Task room walkthrough, Starter Work, collaboration acceptance and getting-started instructions. Same actions, scopes and visible copy for shipped servers. Blocked controls now depend on the reported state even if the wording changes. No new browser, device or live-provider claims.","inputs":["src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the mounted blocked Agent fixture with a neutral work name. It still opens the linked Session and offers no Stop action.","inputs":["src-ui/src/__tests__/ProjectTaskRoomConversation.test.tsx"]}
+  ]
+}

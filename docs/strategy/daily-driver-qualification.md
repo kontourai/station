@@ -13,6 +13,14 @@ day with each supported engine profile. It answers as a matrix of
 profile × scenario × surface rows. Each row is `PASS`, `FAIL`, `NOT_VERIFIED`
 with a reason code, or `unavailable`.
 
+For a serving-worker comparison on a populated home, use the
+[busy server scenario](../guides/testing.md) (#6305). Compare the per-purpose
+read counters around idle, overlapping HTTP reads and the same reads during
+controlled text writes. Check the public handshake p99 and the observed stall
+count with the duration of each phase. Keep failed setup receipts alongside
+successful runs. This sample cannot qualify a live engine, an installed client
+or a browser journey.
+
 ## What it measures
 
 - **Profiles** (`scripts/daily-driver-profiles.mjs`): `codex-default` and
@@ -37,6 +45,29 @@ Timing budgets are versioned as `daily-driver-v1`
 
 The report carries the sampled aggregates, never a figure for a measure it
 did not sample.
+
+## Browser action timings
+
+On a clean revision, record `git rev-parse HEAD` with the Playwright report
+from this focused run (#6305).
+
+```sh
+PW_REPORTER=list PLAYWRIGHT_LIST_PRINT_STEPS=1 npm run test:e2e:product -- \
+  --spec=tests/cross-runtime-chat-switching.spec.ts \
+  --spec=tests/connect-reconnect-banner.spec.ts \
+  --grep='switches managed|keeps deterministic Claude|deduplicates probes'
+```
+
+Save the console output with the revision. Read the durations beside the
+`Daily ·` steps. The runner removes its temporary JSON report after successful
+cleanup. Require all three tests and
+five steps to pass. Keep failed or missing observations with the run.
+Opening includes navigation through the visible chat. Project choice ends
+when the draft shows its new Project. Send ends at the verified dispatch
+for each engine fixture. Reconnection requires the new boot ID and the
+original document. These durations include Playwright actions and assertion
+polling. Scripted responses do not measure a live engine or a populated
+server. Keep the corresponding reports separate.
 
 ## How to run it
 
