@@ -51,11 +51,11 @@ first-time user evidence.**
 | Send one answer | [Browser control](../../src-ui/src/components/chat/ShareAnswerButton.tsx) and [route tests](../../src-server/routes/share/__tests__/answer-share-routes.test.ts) separately | Open an expiring [answer link](../user/sharing-answers.md) from an independent browser. Check what the reader sees, then verify expiry and revocation. This link grants no commenting rights. |
 | Invite a Commenter | [Guest browser journey](../../tests/project-guest-shared-task-live.spec.ts) on macOS, Linux and Windows with Project activation from a private Task and host approval | Have two people set up access, accept, approve the browser with an owner passkey, allow replies and exchange feedback using only visible controls. |
 | See who is here | [Two guest accounts on separate computers](#guest-presence-on-december-12-2026) checked hidden entry, consent, the visible alias, hiding and disabling the preview. | Ask a first-time guest who can see them. Disconnect a visible browser without closing its tab and verify expiry on the other computer. |
-| Work concurrently | [Personal room fixture](../reference/project-task-room-collaboration-acceptance.md) with two paired devices. The guest test separately checks an unsent draft. | Two accounts send while one is reading. Preserve draft, focus, position and attribution. Observe simultaneous edits and stale revisions separately. |
+| Work concurrently | [Personal room fixture](../reference/project-task-room-collaboration-acceptance.md) with two paired devices. The [typing pilot](#selected-feedback-and-typing-on-december-12-2026) checked focus and privacy while a draft was open. | Two accounts send while one is reading. Preserve draft, focus, position and attribution. Observe simultaneous edits and stale revisions separately. |
 | Withdraw access | Open Chat and Brief cleared on two computers. Saved links and history were refused. Membership was removed separately. [Account lab](../guides/local-collaboration-lab.md) covers session changes. | Repeat on a suspended phone and while typing, queued and running. Check the affected stream, delayed result and reopened link. Another authorized person's work continues. |
 | Resume after interruption | Personal room persistence and local account restart checks | Interrupt a real request before and after acknowledgement. Reconnect, restart and upgrade. Verify one effect, the original author and result, or an explicit unknown outcome. |
 | Hand off to an agent | [Shared request negotiation](../design/task-room-agent-requests.md#shared-work-negotiation) and [SDK](../../packages/sdk/src/client/task-room-work.ts). The opt-in [two-account journey](../reference/project-task-room-collaboration-acceptance.md#shared-agent-extension) requires local Ollama. | Two independent people refine the same published answer through a real model. A Project Room request or personal turn cannot substitute. |
-| Comment on a published answer | [Two accounts reviewed the same version](#answer-comments-on-december-12-2026) with a real model, keyboard and touch emulation. | Check whether people can find the earlier discussion and choose exactly which feedback an Agent should receive. |
+| Comment on a published answer | [Two accounts sent one selected note](#selected-feedback-and-typing-on-december-12-2026) and opened the resulting revision with keyboard and emulated touch. | Check whether people can find the earlier discussion and choose exactly which feedback an Agent should receive. |
 | Approve a shared decision | [Shared approval plan](https://github.com/kontourai/station/issues/4139) | Two eligible people answer one pending decision. Observe one effect and the same actor and outcome for both. |
 | Reuse a lesson | [Project memory](../../src-server/services/projects/project-memory-store.ts) is owner-only | Deliberately publish a correction. Show its source in a second person's fresh Task, then remove it. Private notes and another Project stay separate. |
 | Run ongoing work | [Project schedules](../user/automations.md#project-schedules) act for their creator | Show requester, runner, funding and tool account. Exhaust the budget and remove the creator. Work must pause or use an explicitly accepted transfer. |
@@ -264,6 +264,35 @@ not establish selected feedback delivery, physical phone use or unassisted
 onboarding. [Mounted requests](../../src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts)
 also checked that a held response could not release comments after a preview
 cycle or a downgrade.
+
+## Selected feedback and typing on December 12, 2026
+
+The [live journey](../../tests/project-guest-shared-task-live.spec.ts) at
+`e76a3dfef2` passed in 7.5 minutes with no retries. The macOS operator used
+an isolated personal Station. Two automated accounts ran in Chromium on
+Linux and Windows. The operator used Project settings to create the Agent
+with a local Windows Ollama model (`qwen3.6:27b`) over a private tunnel.
+Setup used the API for previews, roles and the provider, and the host CLI
+for browser approval. The run used emulated touch.
+
+| Interaction | Observed result |
+| --- | --- |
+| A Commenter enabled typing for one visit, then typed and left the reply field. | The read-only Viewer saw the alias and a typing indicator that cleared on blur. The request had exactly six fields, with no draft. Focus and the unsent draft stayed with the writer. |
+| Two Contributors discussed one published answer and selected just the first comment. | The preview and submitted selection omitted the second note. Only the selected comment supplied the words “Support confirmed”. The revised answer began with those words and kept Friday at 11. |
+| Each account opened the attributed reply from the source discussion. | Both read the same revision. Its comments started empty. Returning to Answer 1 restored the discussion. Demotion removed answer access for the affected account. |
+| Both accounts used the review controls at 390 and 1440 pixels. | Light and dark captures showed the action groups aligned at the right. The measured Refine, Resolve and Select feedback targets were at least 44 pixels tall. |
+
+An earlier run at `b2c13fc7eb` repeated the requested phrase in the prompt.
+That checked delivery but could not establish that the selected comment made
+a difference. Two subsequent attempts at `5285746050` and `4e08ad722f`
+hit HTTP 429 on account checks and lost the Brief. Grouping simultaneous
+checks alone was insufficient. The passing run also used the revised
+[verified read allowance](../guides/deployment-authentication.md).
+
+Playwright and the Station shutdown both exited successfully. The Windows
+SSH launcher returned 255 during cleanup. These observations cover one
+Station and automated guests. They leave two execution runners, independent
+people, a physical phone and unassisted onboarding unverified.
 
 ## Run the local checks
 
