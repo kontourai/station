@@ -1,0 +1,7 @@
+{
+  "revision": "afdd09f0f86cb206546c3317ece6e4721cba47bb",
+
+  "notes": [
+    {"path":"src-ui/AGENTS.md","note":"Rechecked existing copy and CSS ratchet routing after adjusting the glossary and initials checks; the documented commands still apply.","inputs":["src-ui/AGENTS.md","docs/guides/ui-copy.md","scripts/ui-copy-style.mjs","scripts/ui-css-slop.mjs"]}
+  ]
+}

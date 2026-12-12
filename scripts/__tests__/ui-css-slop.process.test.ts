@@ -285,3 +285,156 @@ test('the chip gate scans package stylesheets and catches suffixed and camelCase
   }
   expect(run().status).toBe(0);
 }, 60_000);
+
+test('only the live-list label rule with the label token may add an uppercase transform', () => {
+  const { cwd, baseline, sheet, run } = cssFixture();
+  writeFileSync(baseline, JSON.stringify({ version: 1, files: {} }));
+  const owner = join(cwd, 'src-ui/src/index.css');
+  const listRule =
+    '@media (min-width: 600px) { .st-list-label { text-transform: uppercase; font-size: var(--st-label); } }';
+  writeFileSync(owner, listRule);
+  const allowed = run();
+  expect(allowed.status, allowed.stderr).toBe(0);
+  writeFileSync(
+    owner,
+    `${listRule}
+${listRule}`,
+  );
+  const duplicate = run();
+  expect(duplicate.status, duplicate.stderr).toBe(1);
+  expect(duplicate.stderr).toContain('src-ui/src/index.css: uppercase (+1)');
+
+  writeFileSync(
+    owner,
+    '.st-list-label, .toolbar { font-size: var(--st-label); text-transform: uppercase; } .st-list-label { text-transform: uppercase; } .eyebrow { font-size: var(--st-label); text-transform: uppercase; }',
+  );
+  writeFileSync(
+    join(cwd, 'src-ui/src/views/List.tsx'),
+    '<span style={{ textTransform: "uppercase" }} />',
+  );
+  writeFileSync(sheet, listRule);
+  const denied = run('--update');
+  expect(denied.status, denied.stderr).toBe(1);
+  expect(denied.stderr).toContain('src-ui/src/index.css: uppercase (+3)');
+  expect(denied.stderr).toContain('src-ui/src/views/Card.css: uppercase (+1)');
+  expect(denied.stderr).toContain('src-ui/src/views/List.tsx: uppercase (+1)');
+});
+
+test.each([
+  ['CSS capitalize', 'capitalize', '.probe { text-transform: capitalize }'],
+  [
+    'CSS font shorthand',
+    'small-caps',
+    '.probe { font: small-caps var(--st-label) var(--k-font-ui) }',
+  ],
+  ['CSS font-variant', 'small-caps', '.probe { font-variant: small-caps }'],
+  [
+    'CSS font-variant-caps',
+    'small-caps',
+    '.probe { font-variant-caps: all-small-caps }',
+  ],
+  ['CSS smcp', 'small-caps', '.probe { font-feature-settings: "smcp" }'],
+  ['CSS c2sc', 'small-caps', '.probe { font-feature-settings: "c2sc" 1 }'],
+])('the CLI refuses %s', (_name, kind, source) => {
+  const { baseline, sheet, run } = cssFixture();
+  writeFileSync(baseline, JSON.stringify({ version: 1, files: {} }));
+  writeFileSync(sheet, source);
+  const result = run();
+  expect(result.status, result.stderr).toBe(1);
+  expect(result.stderr).toContain(`src-ui/src/views/Card.css: ${kind} (+1)`);
+});
+
+test.each([
+  [
+    'inline textTransform',
+    'capitalize',
+    '<p style={{ textTransform: "capitalize" }} />',
+  ],
+  [
+    'inline fontVariant',
+    'small-caps',
+    '<p style={{ fontVariant: "small-caps" }} />',
+  ],
+  [
+    'inline fontVariantCaps',
+    'small-caps',
+    '<p style={{ fontVariantCaps: "all-small-caps" }} />',
+  ],
+  [
+    'inline fontFeatureSettings',
+    'small-caps',
+    `<p style={{ fontFeatureSettings: '"smcp"' }} />`,
+  ],
+  [
+    'rendered toUpperCase',
+    'rendered-uppercase',
+    '<p>{label.toUpperCase()}</p>',
+  ],
+  [
+    'rendered toLocaleUpperCase',
+    'rendered-uppercase',
+    '<p title={label.toLocaleUpperCase()} />',
+  ],
+])(
+  'the CLI refuses %s and permits non-display normalization',
+  (_name, kind, source) => {
+    const { cwd, baseline, sheet, run } = cssFixture();
+    const file = 'src-ui/src/views/Case.tsx';
+    writeFileSync(baseline, JSON.stringify({ version: 1, files: {} }));
+    writeFileSync(
+      sheet,
+      '.probe { font-variant-caps: normal; font-feature-settings: "smcp" off, "c2sc" 0 }',
+    );
+    writeFileSync(
+      join(cwd, file),
+      'const id = token.toUpperCase(); const v = <code>{id.toUpperCase()}</code>;',
+    );
+    const clean = run();
+    expect(clean.status, clean.stderr).toBe(0);
+    writeFileSync(join(cwd, file), source);
+    const result = run();
+    expect(result.status, result.stderr).toBe(1);
+    expect(result.stderr).toContain(`${file}: ${kind} (+1)`);
+  },
+);
+
+test('the CLI permits sentence starts and owned initials, and still rejects uppercased display text', () => {
+  const { cwd, baseline, sheet, run } = cssFixture();
+  writeFileSync(baseline, JSON.stringify({ version: 1, files: {} }));
+  writeFileSync(sheet, '.probe { color: inherit }');
+  const file = 'src-ui/src/views/Case.tsx';
+  const avatarFile = 'src-ui/src/components/modals/UserDetailModal.tsx';
+  const railFile = 'src-ui/src/components/coding-layout/CodingWorkbench.tsx';
+  for (const folder of ['components/modals', 'components/coding-layout']) {
+    mkdirSync(join(cwd, 'src-ui/src', folder), { recursive: true });
+  }
+  writeFileSync(
+    join(cwd, avatarFile),
+    'const Avatar = ({ alias }: { alias: string }) => <span className="user-detail-avatar-initial">{alias[0]?.toUpperCase() || "?"}</span>;',
+  );
+  writeFileSync(
+    join(cwd, railFile),
+    '<span className="coding-workbench__rail-initials">{label.trim().slice(0, 2).toLocaleUpperCase()}</span>',
+  );
+  writeFileSync(
+    join(cwd, file),
+    '<><p>{name[0]!.toUpperCase() + name.slice(1)}</p><p>{name.charAt(0).toUpperCase() + name.slice(1)}</p><p>{`${name.charAt(0).toUpperCase()}${name.slice(1)} is ready`}</p></>',
+  );
+  const allowed = run();
+  expect(allowed.status, allowed.stderr).toBe(0);
+
+  writeFileSync(
+    join(cwd, file),
+    '<><p>{labels[0].toUpperCase()}</p><span className="coding-workbench__rail-initials">{label.trim().slice(0, 2).toLocaleUpperCase()}</span></>',
+  );
+  const denied = run();
+  expect(denied.status, denied.stderr).toBe(1);
+  expect(denied.stderr).toContain(`${file}: rendered-uppercase (+2)`);
+  writeFileSync(
+    join(cwd, avatarFile),
+    'const Avatar = ({ aliases }: { aliases: string[] }) => <span className="user-detail-avatar-initial">{aliases[0]?.toUpperCase() || "?"}</span>;',
+  );
+  const array = run();
+  expect(array.status, array.stderr).toBe(1);
+  expect(array.stderr).toContain(`${avatarFile}: rendered-uppercase (+1)`);
+});
