@@ -272,7 +272,7 @@ test('an authoritative source seal immediately disables reads, exact replay and 
     taskId: a.thread.taskId,
   };
   const grant = <K extends 'discover' | 'home-transfer'>(capability: K) =>
-    ({
+    Object.freeze({
       schemaVersion: 'station.project-task-room-grant/v1',
       capability,
       opaqueToken: 'room-test',
