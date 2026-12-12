@@ -86,6 +86,41 @@ describe('terminal server updates', () => {
     expect(h.confirm).not.toHaveBeenCalled();
     expect(h.checked).not.toHaveBeenCalled();
   });
+  test.each([
+    { releaseCheck: 'unreachable' },
+    { releaseCheck: 'unverified' },
+    { selfUpdateUnavailableReason: 'No archive for this platform' },
+  ])('can cancel a pending restart even with %j', async (patch) => {
+    const h = harness({ ...staged, ...patch });
+    const state = {
+      supported: true,
+      applyWhenIdle: { version: '1.0.1', requestedAt: 'original' },
+    };
+    h.first.mockResolvedValueOnce(state);
+    h.checked
+      .mockReset()
+      .mockResolvedValueOnce(serverIdentity)
+      .mockResolvedValueOnce(state)
+      .mockResolvedValueOnce({ success: true, state: { applyWhenIdle: null } });
+    await h.run();
+    expect(h.confirm).toHaveBeenCalledWith(expect.stringContaining('Cancel'));
+    expect(h.checked.mock.calls).toEqual([
+      ['/api/system/identity'],
+      ['/api/system/core-update/state'],
+      ['/api/system/core-update/apply-when-idle', { method: 'DELETE' }],
+    ]);
+  });
+  test.each([
+    { releaseCheck: 'unreachable' },
+    { releaseCheck: 'unverified' },
+    { selfUpdateUnavailableReason: 'No archive for this platform' },
+  ])('cannot schedule a new restart with %j', async (patch) => {
+    const h = harness({ ...staged, ...patch });
+    await h.run();
+    expect(h.first).toHaveBeenLastCalledWith('/api/system/core-update/state');
+    expect(h.confirm).not.toHaveBeenCalled();
+    expect(h.checked).not.toHaveBeenCalled();
+  });
   test.each([true, false])(
     'cancels only the original scheduled restart (same intent %s)',
     async (same) => {
