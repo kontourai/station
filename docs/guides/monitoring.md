@@ -939,7 +939,14 @@ Station, and re-pairing preserves them.
 
 Monitoring → Usage summarizes tokens, costs and the busiest project for the
 selected period and project filter. Choose **Engine** under **Split by** to
-stack the bars by engine. The table identifies the source of each cost.
+stack the bars by engine. Token shares describe reported tokens in the selected
+window. The outside-engine breakdown below the chart keeps reported costs and
+Station estimates separate. Its subscription column shows a provider-reported
+current plan when the engine's usage in that window can be attributed to one
+signed-in saved profile. Claude Code and Codex use the account's enabled
+provider allowance read. Muse Code uses its native account read. The plan
+describes the account today. Recorded costs and estimates describe usage in
+the selected period.
 
 Use **Show estimates** in Monitoring → Usage or **Show estimated costs** in
 Settings → This device → Chat to hide estimated amounts on this device. Engine
