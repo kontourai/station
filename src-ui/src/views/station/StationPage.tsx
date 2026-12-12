@@ -34,7 +34,7 @@ function sectionSubtitle(section: StationSection, name: string): string {
     case 'fleet':
       return 'Check task access, connections and activity across your Stations.';
     case 'devices':
-      return `Phones, browsers and the station CLI that can use ${name}. Kept on ${name}, so every device sees the same list.`;
+      return `Choose what each device can do on ${name}.`;
     case 'people':
       return 'Who can sign in to this Station, and the role that caps what their devices can do.';
     case 'stations':

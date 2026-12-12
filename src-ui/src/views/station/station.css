@@ -89,6 +89,10 @@
 }
 
 /* Devices with access. */
+.button.station-devices__connect {
+  min-block-size: var(--touch-target-min, var(--st-control-h-sm));
+}
+
 .station-devices__table {
   width: 100%;
   border-collapse: separate;
