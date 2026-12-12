@@ -191,17 +191,37 @@ export async function exerciseGuestAgentHandoff(input: {
     await page.reload();
     await ask(page).click({ timeout: 20000 });
   }
-  const send = async (page: Page, text: string) => {
-    await page.getByRole('textbox', { name: 'Ask about this Task' }).fill(text);
+  const send = async (page: Page, text: string, review = false) => {
+    await page
+      .getByRole('textbox', {
+        name: review ? 'Instructions for agent' : 'Ask about this Task',
+      })
+      .fill(text);
     const submitted = page.waitForResponse(
       (response) =>
         response.request().method() === 'POST' &&
         new URL(response.url()).pathname === `${room}/agent-requests/shared`,
     );
     await page
-      .getByRole('button', { name: 'Send to agent', exact: true })
+      .getByRole('button', {
+        name: review ? 'Send comments to agent' : 'Send to agent',
+        exact: true,
+      })
       .click();
     const response = await submitted;
+    if (review) {
+      const input = response.request().postDataJSON();
+      expect(input.review).toEqual([
+        {
+          threadId: expect.any(String),
+          ordinal: 1,
+          body: 'Please credit Support.',
+        },
+      ]);
+      expect(JSON.stringify(input)).not.toContain(
+        'I will keep the time and add the team.',
+      );
+    }
     expect(response.status()).toBe(200);
     expect(await response.json()).toMatchObject({
       success: true,
@@ -242,11 +262,41 @@ export async function exerciseGuestAgentHandoff(input: {
   const original = await inspect(viewer, 1);
   expect(await inspect(guest, 1)).toEqual(original);
   const checkOriginal = await exerciseAnswerReview(guest, viewer, capture);
-  await viewer.getByRole('button', { name: 'Refine this answer' }).tap();
+  await viewer.getByRole('button', { name: 'Choose comments' }).tap();
+  const choose = viewer.getByRole('dialog', { name: 'Choose comments' });
+  await expect(choose.getByRole('checkbox')).toHaveCount(2);
+  await choose.getByRole('checkbox', { name: /Please credit Support/ }).tap();
+  await choose.getByRole('button', { name: 'Preview request' }).tap();
+  const preview = viewer.getByRole('dialog', { name: 'Review request' });
+  await expect(preview).toContainText('Please credit Support.');
+  await expect(preview).not.toContainText(
+    'I will keep the time and add the team.',
+  );
+  await preview.getByText('Task brief and original answer').tap();
+  await expect(preview).toContainText(/Friday/i);
+  await capture('review-selection-preview.png', viewer);
+  expect((await read(guest, publications)).body.data).toHaveLength(1);
   await send(
     viewer,
-    'Keep the same schedule. Begin with the exact words Support confirmed.',
+    'Apply the selected feedback. Keep the same schedule. Begin with the exact words Support confirmed.',
+    true,
   );
+  await expect(preview).toHaveCount(0);
+  for (const [page, author] of [
+    [viewer, 'you'],
+    [guest, 'teammate'],
+  ] as const) {
+    const thread = page.getByRole('article', { name: 'Thread 1 · open' });
+    const link = thread.getByRole('button', { name: 'View answer 2' });
+    await expect(link).toBeVisible({ timeout: 315000 });
+    await expect(thread).toContainText('Requested by ' + author);
+    await expect(thread).toContainText(agentId);
+    await capture(`review-linked-${author}.png`, page);
+    await link.click();
+    await expect(
+      page.getByRole('region', { name: 'Published answer' }),
+    ).toContainText(/Support confirmed/i);
+  }
   const revision = await inspect(guest, 2);
   expect(revision.text).toMatch(/Support confirmed/i);
   expect(revision.reference.turnId).not.toBe(original.reference.turnId);
