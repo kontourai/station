@@ -32,6 +32,13 @@ actor, Project, Task incarnation, operation and input digest must match the
 original intent. Generic HTTP errors and mismatched replies do not attest that
 nothing happened; a refused withdrawal does not prove the original work stopped.
 
+The [Agent editor](../guides/agent-configuration.md#inspect-shared-task-models)
+can display an existing model list even on an unsupported engine. It
+preserves that declaration on unrelated saves and omits it from new copies.
+The [update API](../reference/api.md#update-agent) checks the saved selection
+before applying an editor change. Neither inspection nor a successful save
+establishes shared execution support.
+
 The proposed MP-A/X private model-only path is **not implemented or qualified**.
 It would require `execution.sharedTurns` in `model-only` mode with the exact
 model in `allowedModelIds`, and an explicitly selected, enabled Ollama LLM

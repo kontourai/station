@@ -272,11 +272,17 @@ describe('Agent audience at the server boundary (#3276 R1)', () => {
         approvalEdit.execution,
       );
     }
-    expect((await update('writer', { execution: null })).status).toBe(200);
+    const withdrawn = {
+      modelConnectionId: execution.modelConnectionId,
+      approvalMode: 'ask',
+    };
+    expect((await update('writer', { execution: withdrawn })).status).toBe(200);
     const stale = await update('writer', approvalEdit);
     expect(stale.status).toBe(409);
     expect(await stale.json()).toMatchObject({ persisted: false });
-    expect((await configLoader.loadAgent('writer')).execution).toBeUndefined();
+    expect((await configLoader.loadAgent('writer')).execution).toEqual(
+      withdrawn,
+    );
   });
 
   test('a member audience on a Project-owned Agent is persisted as declared', async () => {

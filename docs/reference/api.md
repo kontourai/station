@@ -2462,6 +2462,19 @@ first, the server refuses the stale update with HTTP `409`. Granting access to
 current and future tools requires confirmation for the reviewed server
 instance.
 
+When replacing `execution`, the current Agent editor sends the saved
+`execution.sharedTurns` as `editorSave.expectedSharedTurns`. An empty
+`editorSave` on that write means the editor saw no policy. The server checks
+the policy and, when present, its engine, provider and model selection under
+the Agent file lock. A mismatch returns HTTP `409` with `persisted: false`.
+Reload the Agent before editing again. Older hosts can reject the new
+intent with HTTP `400`. Retrying without it loses the comparison.
+
+Direct clients that omit `editorSave` retain the existing replacement
+semantics. A client that sends a partial `execution` object can remove
+fields it omits. This check protects against stale editor saves. The host
+still decides who may update an Agent.
+
 **Response**:
 ```jsonc
 {
