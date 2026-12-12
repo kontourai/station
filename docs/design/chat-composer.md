@@ -734,7 +734,7 @@ and Mark done puts any conversation away without stopping work or deleting
 history. Undo reverses it; inbox search reveals work marked done with Reopen.
 A hold opens Details on touch Home rows. In the mobile Inbox it selects a conversation, with Details available for a single selection. One action definition supplies the desktop shortcuts, Details sheet and
 swipe tray, including availability, labels and pending state.
-With the Swipe actions preview enabled, mobile rows follow the finger on a left
+With the Chat workspace Feature Preview enabled, phone Chats rows follow the finger on a left
 swipe and snap to reveal labelled actions. Only one row's tray stays open.
 Swiping only reveals; Snooze still opens its duration picker. With Inbox row
 actions preview enabled, desktop right-click (`ContextMenu` / `Shift+F10`)
@@ -919,6 +919,7 @@ chooses which approvals to include. **For this session** also offers
 the selection belongs to a single session. New approvals appear unchecked
 with a **New** label. Decisions in progress are excluded from bulk actions.
 Questions and requests with separately loaded content keep individual controls.
+On phones, use **Answer a separate request** to expand a question or sign-in request.
 An in-flight decision shows on its chosen button (Allowing…, Denying…) with no
 status sentence. Background work keeps the pill visible after the
 main turn ends, using the server count and oldest reported start. Failed history or

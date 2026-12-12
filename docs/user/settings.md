@@ -684,7 +684,7 @@ URL, or words from its title. Search covers the chats Station has already
 loaded into Chats and the Search chat list. A pull request whose status Station
 could not read is found by number but not by title.
 
-**Swipe actions preview** lets you swipe a conversation left in the inbox to reveal
+**Swipe actions preview** lets you swipe a conversation left in the desktop dock’s touch inbox to reveal
 **Snooze** (clock) and **Mark done** (check), with larger touch targets and labels.
 Swiping reveals the controls; tap one to act. Swipe right to hide them.
 The row’s Details menu offers the same actions with the preview off. On a
