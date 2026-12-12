@@ -8,6 +8,15 @@
  * host reports them.
  */
 
+/** Controls private memory for one chat. The chat transcript is kept in all modes. */
+export const CHAT_MEMORY_MODES = ['normal', 'read-only', 'temporary'] as const;
+export type ChatMemoryMode = (typeof CHAT_MEMORY_MODES)[number];
+
+/** Both the update body and the confirmed setting for a recorded chat. */
+export interface ChatMemorySettings {
+  mode: ChatMemoryMode;
+}
+
 /** Why a change needs a person. One entry per routing rule that fired. */
 export type MemoryRoutingReason =
   | 'contested-by-accumulation'
