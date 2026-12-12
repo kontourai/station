@@ -215,17 +215,26 @@ const crashSource = `
 require('tsx/cjs');
 const input = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
 const { DatabaseSync } = require('node:sqlite');
-const original = DatabaseSync.prototype.exec;
-DatabaseSync.prototype.exec = function(sql) {
-  if (sql === 'COMMIT' && input.point === 'before') process.kill(process.pid, 'SIGKILL');
-  const result = original.call(this, sql);
-  if (sql === 'COMMIT' && input.point === 'after') process.kill(process.pid, 'SIGKILL');
-  return result;
-};
 const { OutsideAgentGrantStore } = require(input.modulePath);
 const store = OutsideAgentGrantStore.open(input.home, {
   ...input.options, now: () => input.now, validateReview: () => true,
 });
+function die(point) {
+  require('node:fs').writeSync(1, input.method + ':' + point);
+  try {
+    process.kill(process.pid, 'SIGKILL');
+  } catch {
+    process.exit(99);
+  }
+  process.exit(99);
+}
+const original = DatabaseSync.prototype.exec;
+DatabaseSync.prototype.exec = function(sql) {
+  if (sql === 'COMMIT' && input.point === 'before') die('before');
+  const result = original.call(this, sql);
+  if (sql === 'COMMIT' && input.point === 'after') die('after');
+  return result;
+};
 store[input.method](input.input);
 throw new Error('crash landmark was not reached');
 `;
@@ -251,8 +260,15 @@ function crash(
     maxBuffer: 64 * 1024,
   });
   expect(child.error).toBeUndefined();
-  expect(child.signal, child.stderr).toBe('SIGKILL');
-  expect(child.stdout).toBe('');
+  // Windows reports self-SIGKILL as exit 1. The marker distinguishes it
+  // from an exception or early exit before the requested transaction boundary.
+  expect(child.stdout).toBe(`${method}:${point}`);
+  if (process.platform === 'win32') {
+    expect(child.signal).toBeNull();
+    expect(child.status).toBe(1);
+  } else {
+    expect(child.signal).toBe('SIGKILL');
+  }
 }
 
 test.each(['before', 'after'] as const)(
