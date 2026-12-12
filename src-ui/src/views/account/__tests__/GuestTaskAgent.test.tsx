@@ -110,6 +110,7 @@ function mount({
   loseAck = false,
   review,
   revision = false,
+  onTyping,
 }: {
   role?: string;
   granted?: boolean;
@@ -120,6 +121,7 @@ function mount({
   loseAck?: boolean;
   review?: (path: string, input?: Record<string, unknown>) => Response;
   revision?: boolean;
+  onTyping?: (typing: boolean) => void;
 } = {}) {
   vi.stubGlobal('crypto', webcrypto);
   const commands: SharedAgentRequest[] = [];
@@ -299,6 +301,7 @@ function mount({
         principalId={actor}
         shared={shared}
         onSent={vi.fn()}
+        onTyping={onTyping}
       />
     </QueryClientProvider>
   );
@@ -974,4 +977,36 @@ test('existing discussion keeps one Add comment action until requested and resto
   expect(
     screen.queryByRole('textbox', { name: 'Comment on this answer' }),
   ).toBeNull();
+});
+
+test('typing scopes only to focused human edits, never agent prompts, answer comments or restored drafts', async () => {
+  const onTyping = vi.fn();
+  mount({ onTyping, review: () => ok({ reference, threads: [] }) });
+  const reply = await screen.findByRole('textbox', {
+    name: 'Reply to this Task',
+  });
+  fireEvent.change(reply, { target: { value: 'Not focused' } });
+  expect(onTyping).not.toHaveBeenCalled();
+  reply.focus();
+  fireEvent.change(reply, { target: { value: 'Only human' } });
+  fireEvent.change(reply, { target: { value: '' } });
+  reply.blur();
+  expect(onTyping.mock.calls).toEqual([[true], [false], [false]]);
+  onTyping.mockClear();
+  fireEvent.click(await button('Ask agent'));
+  field().focus();
+  fireEvent.change(field(), { target: { value: 'Agent only' } });
+  fireEvent.click(await button('Answer 1 · Teammate'));
+  fireEvent.click(await button('Comments'));
+  const comment = screen.getByRole('textbox', {
+    name: 'Comment on this answer',
+  });
+  comment.focus();
+  fireEvent.change(comment, { target: { value: 'Comment only' } });
+  fireEvent.click(await button('Reply'));
+  expect(onTyping).not.toHaveBeenCalled();
+  reply.focus();
+  fireEvent.change(reply, { target: { value: 'Human note' } });
+  fireEvent.click(await button('Send reply'));
+  expect(onTyping.mock.calls).toEqual([[true], [false]]);
 });

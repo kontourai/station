@@ -38,7 +38,7 @@ import { StatusChip } from '../../components/StatusChip';
 import { Empty, SkeletonBlock, SkeletonList } from '../../components/state';
 import { Tabs, tabElementId, tabPanelElementId } from '../../components/Tabs';
 import { navigationStore } from '../../contexts/navigation-store';
-import { GuestTaskPresence } from './GuestTaskPresence';
+import { GuestTaskPresence, GuestTypingStatus } from './GuestTaskPresence';
 import { GuestTaskReply } from './GuestTaskReply';
 import {
   GuestAccountRequired,
@@ -385,13 +385,14 @@ export function GuestSharedTaskView({
       </div>
     );
 
-  const presenceAction =
-    presence && presence.key === presenceKey ? (
-      <GuestTaskPresence
-        key={JSON.stringify([presenceKey, presence.view.roster.generation])}
-        view={presence.view}
-      />
-    ) : null;
+  const currentPresence =
+    presence && presence.key === presenceKey ? presence.view : undefined;
+  const presenceAction = currentPresence ? (
+    <GuestTaskPresence
+      key={JSON.stringify([presenceKey, currentPresence.roster.generation])}
+      view={currentPresence}
+    />
+  ) : null;
   const refreshAction = (
     <IconButton aria-label="Refresh shared Tasks" onClick={refreshTasks}>
       <RefreshGlyph />
@@ -528,7 +529,9 @@ export function GuestSharedTaskView({
               <p role="status">{documentState(document.data.kind)}</p>
             ) : null}
           </div>
+          <GuestTypingStatus view={currentPresence} />
           <GuestTaskReply
+            onTyping={currentPresence?.onTyping}
             key={selected.shareId}
             apiBase={apiBase}
             principalId={principalId}

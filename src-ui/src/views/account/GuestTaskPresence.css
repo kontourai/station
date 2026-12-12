@@ -27,3 +27,13 @@
   padding-block-start: var(--k-space-3);
   border-block-start: var(--k-border-thin) solid var(--k-line);
 }
+.guest-presence__choice .cb {
+  min-block-size: 44px;
+}
+.guest-presence__typing {
+  min-block-size: 1lh;
+  margin: 0;
+  color: var(--st-text-muted);
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
+}
