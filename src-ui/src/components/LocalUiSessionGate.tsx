@@ -77,15 +77,17 @@ export function LocalUiSessionGate(props: LocalUiSessionGateProps) {
   const ready = useCallback(() => setManagement(undefined), []);
   if (management) {
     return (
-      <LazyBoundary
-        load={loadManagement}
-        componentProps={{
-          apiBase: props.apiBase,
-          destination: management,
-          onReady: ready,
-        }}
-        pending={<SkeletonBlock label="Opening local Station" />}
-      />
+      <main className="local-management-launch">
+        <LazyBoundary
+          load={loadManagement}
+          componentProps={{
+            apiBase: props.apiBase,
+            destination: management,
+            onReady: ready,
+          }}
+          pending={<SkeletonBlock label="Opening local Station" />}
+        />
+      </main>
     );
   }
   return <BrowserSession {...props} />;
