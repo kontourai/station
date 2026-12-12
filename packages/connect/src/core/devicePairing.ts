@@ -379,6 +379,20 @@ export function savePendingExchange(
   }
 }
 
+// The polling owner and the read-only toolbar must agree on the target.
+function validPendingTarget(parsed: Partial<PendingPairingExchange>): boolean {
+  return (
+    (parsed.targetConnectionId === undefined ||
+      typeof parsed.targetConnectionId === 'string') &&
+    (parsed.preserveSelectedStation === undefined ||
+      typeof parsed.preserveSelectedStation === 'boolean') &&
+    (parsed.activateConnection === undefined ||
+      typeof parsed.activateConnection === 'boolean') &&
+    (parsed.targetConnectionLabel === undefined ||
+      typeof parsed.targetConnectionLabel === 'string')
+  );
+}
+
 /**
  * Reads back a pending exchange for this endpoint origin and `requestKind`,
  * or `null` when there is none, it fails to parse, it is missing a required
@@ -431,14 +445,7 @@ export function loadPendingExchange(
       (parsed.requestKind !== 'code' && parsed.requestKind !== 'direct') ||
       (parsed.expectedEnvironmentId !== undefined &&
         typeof parsed.expectedEnvironmentId !== 'string') ||
-      (parsed.targetConnectionId !== undefined &&
-        typeof parsed.targetConnectionId !== 'string') ||
-      (parsed.preserveSelectedStation !== undefined &&
-        typeof parsed.preserveSelectedStation !== 'boolean') ||
-      (parsed.activateConnection !== undefined &&
-        typeof parsed.activateConnection !== 'boolean') ||
-      (parsed.targetConnectionLabel !== undefined &&
-        typeof parsed.targetConnectionLabel !== 'string') ||
+      !validPendingTarget(parsed) ||
       (parsed.deviceName !== undefined &&
         typeof parsed.deviceName !== 'string') ||
       (parsed.operatorCli !== undefined &&
@@ -543,14 +550,7 @@ function readPendingExchangeWithoutExpiry(
       typeof parsed.expiresAt !== 'number' ||
       !Number.isFinite(parsed.expiresAt) ||
       parsed.requestKind !== requestKind ||
-      (parsed.targetConnectionId !== undefined &&
-        typeof parsed.targetConnectionId !== 'string') ||
-      (parsed.preserveSelectedStation !== undefined &&
-        typeof parsed.preserveSelectedStation !== 'boolean') ||
-      (parsed.activateConnection !== undefined &&
-        typeof parsed.activateConnection !== 'boolean') ||
-      (parsed.targetConnectionLabel !== undefined &&
-        typeof parsed.targetConnectionLabel !== 'string')
+      !validPendingTarget(parsed)
     ) {
       return null;
     }
