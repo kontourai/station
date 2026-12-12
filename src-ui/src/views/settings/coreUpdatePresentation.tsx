@@ -8,16 +8,14 @@
  * inventory; see docs/guides/nightly.md for the semantics they render.
  */
 
-import type {
-  ServiceUpdateProgress,
-  SystemIdentityResponse,
-} from '@kontourai/station-contracts/system-status';
+import type { ServiceUpdateProgress } from '@kontourai/station-contracts/system-status';
 import type { CoreUpdateStatus } from '@kontourai/station-sdk';
 import type { SemanticTone } from '@kontourai/ui/react';
 import { type ReactNode, useState } from 'react';
 import { Button } from '../../components/Button';
 import { CheckGlyph } from '../../components/icons/Glyph';
 import { copyToClipboard } from '../../lib/clipboard';
+import { isArchiveInstall } from '../../lib/serverUpdateStatus';
 import { formatBytes } from '../../utils/formatBytes';
 import { formatDateTime } from '../../utils/relativeTime';
 import './coreUpdatePresentation.css';
@@ -53,13 +51,6 @@ export interface ComparisonView {
    * supported and the scope is current.
    */
   diverged: boolean;
-}
-
-/** A prebuilt release archive, run by the service launcher or not (#2675). */
-export function isArchiveInstall(status: CoreUpdateStatus): boolean {
-  return (
-    status.installKind === 'archive' || status.installKind === 'archive-service'
-  );
 }
 
 /**
@@ -288,26 +279,6 @@ export function comparisonMetadata(
 }
 
 /**
- * True only when the check response carries the answering server's identity
- * AND it is the same identity this view correlated (plan apply-gating rule).
- * Older servers that cannot state an identity keep their comparison facts but
- * never earn a new apply offer from uncorrelated metadata.
- */
-export function serverIdentityMatchesView(
-  status: CoreUpdateStatus,
-  viewIdentity: SystemIdentityResponse | null | undefined,
-): boolean {
-  const answered = status.serverIdentity;
-  if (!answered) return false;
-  if (!viewIdentity) return false;
-  return (
-    answered.instanceId === viewIdentity.instanceId &&
-    answered.bootId === viewIdentity.bootId &&
-    answered.sha === viewIdentity.sha
-  );
-}
-
-/**
  * P3 technical-details disclosure. Escaped text nodes only — never HTML.
  * Renders nothing when there is no diagnostic, because a disclosure with no
  * content manufactures the impression of a detail nobody supplied.
@@ -402,10 +373,6 @@ function serviceUpdateReason(reason: string): string {
 function finishedTime(at: string): string {
   return formatDateTime(at, at);
 }
-
-export const SERVICE_UPDATE_IN_FLIGHT: ReadonlySet<
-  ServiceUpdateProgress['state']
-> = new Set(['queued', 'staging', 'updating']);
 
 /**
  * #3851: the step the installer reported, with measured bytes while it

@@ -17,6 +17,8 @@ Concrete execution plans that expand roadmap phases or major initiatives into im
 - [issue-class-prevention.md](issue-class-prevention.md) — Issue class prevention
 - [live-surface-input-safety.md](live-surface-input-safety.md) — Live surface input safety: requirements for a spec-first redesign
 - [memory-and-sources.md](memory-and-sources.md) — Memory and sources rollout
+- [multiplayer-access-control.md](multiplayer-access-control.md) — Multiplayer access control
+- [multiplayer-validation.md](multiplayer-validation.md) — Multiplayer validation
 - [onboarding-improvement-rounds.md](onboarding-improvement-rounds.md) — Onboarding improvement rounds
 - [pane-workspace.md](pane-workspace.md) — Pane workspace implementation
 - [plugin-core-delivery.md](plugin-core-delivery.md) — Plugin core delivery

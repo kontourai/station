@@ -75,7 +75,7 @@ import {
   QUERY_PERSISTENCE_STORAGE_KEY,
   queryPersistenceBuster,
 } from '../lib/queryPersistence';
-import { recordStationUse } from '../lib/stationSwitcher';
+import { recordStationUse } from '../lib/recentStations';
 
 vi.mock('../lib/local-ui-bootstrap', () => ({
   resolveLocalUiSession: vi.fn(async () => ({ kind: 'host-unavailable' })),

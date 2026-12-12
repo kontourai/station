@@ -1,0 +1,9 @@
+{
+  "revision": "0dc58af24884e19a15c8c52ab04b39d0b45272b7",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the local feature preview filters against the agent efficiency and lifecycle guides. They add an optional way to find the existing switches. Scope, defaults, permissions and the steps for enabling previews stay the same.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the local feature preview filters against the agent efficiency and lifecycle guides. They add an optional way to find the existing switches. Scope, defaults, permissions and the steps for enabling previews stay the same.","inputs":["docs/user/settings.md"]}
+  ]
+}

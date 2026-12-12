@@ -1,0 +1,137 @@
+{
+  "revision": "cff5ad442c30461753c2545e39b7169aab722cb2",
+
+  "notes": [
+    {"path":"docs/architecture/modules/orchestration.md","note":"Traced restart handling through the scheduler ledger and routine placement. A settled claim cannot authorize queued Standing Agent delivery. Task continuation still uses its existing transcript marker.","inputs":["docs/architecture/modules/orchestration.md"]},
+
+    {"path":"docs/guides/inbound-webhooks.md","note":"Checked how the routine wake route claims the enabled credential, how placement rereads available credentials and how the nonce ledger rejects replay across restarts.","inputs":["docs/guides/inbound-webhooks.md"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the conversation runner and standingAgentRoutineTurnKey. Documented the extra Standing Agent prefix on an otherwise unchanged scheduler turn key.","inputs":["docs/reference/config.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked enrollment, routine delivery and deletion against the Standing Agents service and route tests. The guide now covers verified Project access, queued text changes, last-success times and recovery for older unverified bindings.","inputs":["docs/user/settings.md","src-server/routes/orchestration/__tests__/standing-agents.routes.test.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/standing-agents-service.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Only Standing Agent routine access and delivery guidance changed. The preview toggle, identity and other features described by the linked guides are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Only Standing Agent routine access and delivery guidance changed. The preview toggle, identity and other features described by the linked guides are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Only the example scheduler correlation key changed. The cited telemetry destinations and configuration boundaries are unchanged.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Only the example scheduler correlation key changed. The cited telemetry destinations and configuration boundaries are unchanged.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Reviewed both changed Standing Agent wiring sites. Enrollment reads current ownership and Project permission, and placement compares the queued message. Public SDK types, unrelated route registration, sign-in, device access and the operator capture flow are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The internal Standing Agent lookup now reads the active invocation and last successful time. Scheduler startup, Starter Work intent dispatch, run reporting and API parameters are unchanged.","inputs":["src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The internal Standing Agent lookup now reads the active invocation and last successful time. Scheduler startup, Starter Work intent dispatch, run reporting and API parameters are unchanged.","inputs":["src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The internal Standing Agent lookup now reads the active invocation and last successful time. Scheduler startup, Starter Work intent dispatch, run reporting and API parameters are unchanged.","inputs":["src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The internal Standing Agent lookup now reads the active invocation and last successful time. Scheduler startup, Starter Work intent dispatch, run reporting and API parameters are unchanged.","inputs":["src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The new lookup joins the current job and started claim by job ID and reads the existing successful-run timestamp. It leaves the schema, claim writes, durable receipts and Starter Work recovery unchanged.","inputs":["src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The new lookup joins the current job and started claim by job ID and reads the existing successful-run timestamp. It leaves the schema, claim writes, durable receipts and Starter Work recovery unchanged.","inputs":["src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the scheduler facade change. The private delivery lookup now forwards a claimed run to Standing Agents. Public job and run endpoints are unchanged.","inputs":["src-server/services/scheduling/scheduler-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated and checked the shipped documentation bundle after clarifying queued Standing Agent behavior on restart. The static topic catalog and access model remain the same.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

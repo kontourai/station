@@ -286,6 +286,11 @@ Feature previews are features that are still being evaluated. Each one has a
 switch, a name and a description of what turning it on does. A preview is listed
 only when this Station's build can run it; if none is, the section says
 "No previews are currently offered". Previews start off unless noted below.
+
+With **Settings overview** on, search by name or description and choose
+**Enabled only** to check which previews are on. Filtering leaves every
+switch unchanged.
+
 Each preview has a review date by which it is promoted to ordinary behavior,
 removed, or kept for a stated reason
 ([lifecycle](https://github.com/kontourai/station/blob/main/docs/guides/feature-previews.md#lifecycle-review-by-and-outcomes)).
@@ -374,7 +379,7 @@ removed, or kept for a stated reason
 | `task-collaboration` | Task collaboration | Shows member names and presence in shared Task rooms. | Project membership and an explicit Task share are still required. |
 | `station-fleet-dashboard` | Station Fleet | Adds **Stations (Execution hosts)** on the Station page with health, resource use and activity where reported. | Uses existing access grants. A grant to invoke fleet inference does not report whether the peer is contributing. |
 | `navigation-history` | Back and Forward | Use the toolbar arrows on desktop. | History belongs to the current tab and Station. Opening a new destination or a dialog after Back can clear Forward. Use **⌘[** and **⌘]** on macOS or **Alt+←** and **Alt+→** on Windows and Linux. |
-| `chat-workspace` | Chat workspace | Use the Chats toggle in the dock or open Chats from the sidebar. Wide docks show a resizable Chats column. Narrow docks show the list in place of the conversation. Open Details for the overview, Setup, Usage, and Delegated work. Choose **Customize** in the overview to show, hide, or reorder its sections. The composer’s Agent and model control includes the model picker and the Agent handoff for changing engines in the same chat. | The Chats column width, chat list status filter and Details section visibility and order are saved on this device. Checks starts hidden. **Restore device defaults** returns the filter to **All statuses**. **Switch agent** shows which context carries over to the next engine. With Parallel worktree changes also enabled, you can leave saved comments on a turn patch and attach them to a message. |
+| `chat-workspace` | Chat workspace | Use the Chats toggle in the dock or open Chats from the sidebar. Wide docks show a resizable Chats column. Narrow docks show the list in place of the conversation. Open Details for the overview, Setup, Usage, and Delegated work. Choose **Customize** in the overview to show, hide, or reorder its sections. The composer’s Agent and model control includes the model picker and the Agent handoff for changing engines in the same chat. | **Jump to a turn…** also links to the first new message, replies and files in loaded turns. First-new positions last for this window. Patch review marks stay on this device. The Chats column width, chat list status filter and Details section visibility and order are saved on this device. Checks starts hidden. **Restore device defaults** returns the filter to **All statuses**. **Switch agent** shows which context carries over to the next engine. With Parallel worktree changes also enabled, you can leave saved comments on a turn patch and attach them to a message. |
 | `chat-apps` | Chat apps | Shows integration capability status in Customize → Tools and write-back history in Task Details. | Status checks can run `gh auth status` on the Station host; an unverified result does not prove delivery. |
 | `repository-auth-details` | Repository sign-in details | Shows the current Station’s GitHub CLI account, health and reported scopes in Project Sources. | Runs a bounded `gh auth status --json hosts --no-refresh`; no token refresh, credential transfer or repository-permission proof. |
 | `cli-session-groups` | Session groups | Creates and supervises groups of local Tasks for explicitly bound external Engines. | Personal Stations. Running a group can spend provider credits. Turning the preview off stops new group operations. Tasks that already started keep their individual Session controls. |
@@ -403,18 +408,27 @@ removed, or kept for a stated reason
 then review the name, instructions, Agent template and Station in the proposal.
 **Create standing agent** saves the setup. Use **Start home chat** to open a
 new chat with **Ask first** approvals, or enter an existing conversation ID in
-the proposal to keep that chat's approval settings. Choose a chat with
-restricted access. Station refuses to bind a chat with **Full access**.
+the proposal to keep that chat's approval settings. Choose a chat you own
+with restricted access. For a Project chat, Station must verify the original
+Project and your permission to run there.
 
 In the home chat inspector, **Routines** accepts a UTC cron schedule or a
 [signed inbound webhook](https://github.com/kontourai/station/blob/main/docs/guides/inbound-webhooks.md#wake-a-standing-agent-routine).
 New routines start paused. Turn on **Scheduled** or **Enabled** to activate
 the trigger. **Run now** runs the routine once, even when paused. The home
 chat receives the saved routine prompt, instructions, and memory notes.
-Station refuses new routine turns when the chat uses **Full access**.
-Deleting a routine, removing its Standing Agent, or switching off the
-preview also stops its queued turns before they start. Turns already running
-continue. Removing a Standing Agent keeps its home chat.
+Each routine remembers its own last successful turn across restarts.
+Refused or interrupted runs leave that time unchanged.
+
+Station checks access again before delivery. **Full access**, lost Project
+access, deleting the routine or agent, and turning off the preview stop
+queued turns. Editing instructions or notes also stops a queued turn that
+used the old text. Choose **Run now** to use the changes. Turns already
+running continue.
+
+If an older agent lacks a verified Project ID, save its notes, instructions
+and routine settings before recreating it in a verified Project chat.
+Removing an agent deletes its routines and keeps the home chat.
 
 **Runs on** shows the chosen Station and the result of checking a saved
 peer's connection and access. Open a peer home chat from Chats on that

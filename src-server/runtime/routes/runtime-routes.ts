@@ -1014,6 +1014,7 @@ import { inspectStandingAgentPeer } from '../../services/orchestration/standing-
 import {
   StandingAgentError,
   StandingAgentsService,
+  standingAgentHomeProject,
   standingAgentRoutineTurnKey,
   standingAgentSetupMessage,
 } from '../../services/orchestration/standing-agents-service.js';
@@ -7921,12 +7922,11 @@ export function configureRuntimeRoutes(
     channels: (conversationId, userId) =>
       context.discordGateway?.standingAgentChannels?.(conversationId, userId) ??
       [],
-    ownsHome: (conversationId, userId) =>
-      context.orchestrationService.sessionRecordedOwnerId(
-        context.orchestrationService.currentConversationSessionId(
-          conversationId,
-        ),
-      ) === userId,
+    homeProject: standingAgentHomeProject(
+      context.orchestrationService,
+      projectIdForSlug,
+      principalMayInProject,
+    ),
     start: stationServerEntry(async (agent, { userId, recheck }) => {
       const conversationId = agent.home.conversationId;
       let forwarder: typeof remoteStations | undefined;
@@ -8125,6 +8125,7 @@ export function configureRuntimeRoutes(
           input.conversationId,
           input.clientTurnId,
           input.payload.actor.userId,
+          input.payload.message,
         ) ??
         coordinatorPlacement?.placementRefusal({
           conversationId: input.conversationId,
@@ -17064,7 +17065,7 @@ export function configureDevicePairingPublicRoutes(
       );
     }
   });
-  // Station's own launcher for the framework-served API docs (#934). Serves
+  // Station's launcher for the authenticated API docs (#934). Serves
   // static HTML and no credential; the single-use capability arrives in the
   // fragment, which never reaches this server. Direct loopback only: the sole
   // caller is the local tray opening the local browser, so there is no reason
