@@ -1,0 +1,15 @@
+{
+  "revision": "006fb9e5800bdb7ea3e57ca00bc6dda78f760d39",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked model reset before and after acknowledgment. Until the engine confirms its default, a new choice excludes the old model report. Once confirmed, picks use the new reported controls. Existing SDK, approval and onboarding instructions still describe the same send paths.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked model reset before and after acknowledgment. Until the engine confirms its default, a new choice excludes the old model report. Once confirmed, picks use the new reported controls. Existing SDK, approval and onboarding instructions still describe the same send paths.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked model reset before and after acknowledgment. Until the engine confirms its default, a new choice excludes the old model report. Once confirmed, picks use the new reported controls. Existing SDK, approval and onboarding instructions still describe the same send paths.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked model reset before and after acknowledgment. Until the engine confirms its default, a new choice excludes the old model report. Once confirmed, picks use the new reported controls. Existing SDK, approval and onboarding instructions still describe the same send paths.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked model reset before and after acknowledgment. Until the engine confirms its default, a new choice excludes the old model report. Once confirmed, picks use the new reported controls. Existing SDK, approval and onboarding instructions still describe the same send paths.","inputs":["src-ui/src/hooks/useChatInput.ts"]}
+  ]
+}
