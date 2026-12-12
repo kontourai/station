@@ -1,0 +1,13 @@
+{
+  "revision": "733c00abd468b45da6a682c74df8c1e323461aa2",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Checked the new Task section against the six mounted handlers, accepted query keys, publication identity, account-bound request options and exact answer bytes. Personal requests and their documented transport are unchanged. The guest SDK cannot replace the current browser with a personal credential.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/reference/config.md","note":"Compared the authored sharedTurns schema with the narrower local preview conditions and the saved policy editor. The accepted Agent file shape alone cannot establish model eligibility. The exact local model, provider, Project audience and participating browser are required. Ordinary configuration and identity examples keep their existing semantics.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Compared the authored sharedTurns schema with the narrower local preview conditions and the saved policy editor. The accepted Agent file shape alone cannot establish model eligibility. The exact local model, provider, Project audience and participating browser are required. Ordinary configuration and identity examples keep their existing semantics.","inputs":["docs/guides/agent-configuration.md"]},
+
+    {"path":"packages/monument/README.md","note":"Traced inbox.advanceQueued from public command and dispatch to the transactional head comparison and participant fixtures. Stale head changes nothing. Retained placement rules prevent a contradictory refusal. Checked the command documentation and runtime integration against existing claim, settle and receipt semantics.","inputs":["packages/monument/README.md"]}
+  ]
+}
