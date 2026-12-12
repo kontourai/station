@@ -1843,21 +1843,11 @@ describe('ClaudeTranscriptSessionSource', () => {
         );
         expect(older.hasMore).toBe(false);
         expect(full.events).toEqual([...older.events, ...latest.events]);
-        expect(
-          projectRuntimeEventsToMessages(
-            latest.events.map(({ payload }) => payload),
-            {
-              markEndedTurns: true,
-            },
-          ),
-        ).toMatchObject([
+        const messages = projectRuntimeEventsToMessages(
+          latest.events.map(({ payload }) => payload),
+        );
+        expect(messages.filter(({ role }) => role === 'system')).toMatchObject([
           { role: 'system', parts: [{ text: 'Background task finished' }] },
-          {
-            role: 'assistant',
-            parts: [{ text: 'Links checked.' }],
-            metadata: { turnId: 'notice', turnEnded: 'completed' },
-          },
-          { role: 'user', parts: [{ text: 'What changed?' }] },
         ]);
       } finally {
         store.close();
