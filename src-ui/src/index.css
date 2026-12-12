@@ -5134,18 +5134,10 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   color: var(--error-text);
 }
 
-/* Modal */
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: var(--overlay-modal);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: var(--layer-dialog);
+/* Centered dialogs retain the inset panel and desktop content width. The
+   shared responsive surface supplies visual-viewport padding on phones. */
+.station-dialog__overlay--centered {
+  padding: 0;
 }
 
 .modal-dialog {
@@ -5153,36 +5145,9 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   border: 1px solid var(--st-line);
   border-radius: var(--st-radius-card);
   box-shadow: var(--st-elev-2);
+  width: auto;
   min-width: 400px;
   max-width: 600px;
-}
-
-.modal-header {
-  padding: 20px 24px;
-  border-bottom: 1px solid var(--border-primary);
-}
-
-.modal-header h3 {
-  font-size: var(--st-heading);
-  font-weight: 600;
-}
-
-.modal-body {
-  padding: 24px;
-}
-
-.modal-body p {
-  font-size: var(--st-prose);
-  line-height: 1.6;
-  color: var(--text-secondary);
-}
-
-.modal-footer {
-  padding: 16px 24px;
-  border-top: 1px solid var(--border-primary);
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
 }
 
 /* Usage telemetry disclosure */
@@ -5914,7 +5879,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
      padding with the safe area, which is 0 on a phone without a home
      indicator, leaving every dialog's buttons on its bottom edge. Keep the
      footer's padding, and the safe area when it is larger. */
-  .station-dialog__footer.responsive-surface-actions,
+  .responsive-sheet .station-dialog__footer.responsive-surface-actions,
   .chat-settings-modal__actions.responsive-surface-actions {
     padding-bottom: max(16px, var(--safe-bottom, 0px));
   }

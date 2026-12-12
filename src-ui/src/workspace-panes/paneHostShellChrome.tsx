@@ -9,19 +9,15 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
-  useId,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { Button } from '../components/Button';
-import { Dialog } from '../components/Dialog';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
-import '../components/modals/PromptModal.css';
+import { PromptModal } from '../components/modals/PromptModal';
 import { useIsMobile } from '../hooks/useIsMobile';
-import { isComposingKeyEvent } from '../lib/isComposingKeyEvent';
 
 /**
  * The two contract members whose implementation is the SHELL's own chrome and
@@ -234,63 +230,18 @@ function HostPromptDialog({
   onSubmit: (value: string) => void;
   onCancel: () => void;
 }) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const inputId = useId();
-  const [value, setValue] = useState(request.initial ?? '');
-  useEffect(() => {
-    // Rename-friendly: select the basename, as the shell's PromptModal does.
-    const input = inputRef.current;
-    if (!input) return;
-    const dot = input.value.lastIndexOf('.');
-    input.setSelectionRange(0, dot > 0 ? dot : input.value.length);
-  }, []);
-  const trimmed = value.trim();
-  const submit = () => {
-    if (trimmed) onSubmit(trimmed);
-  };
   return createPortal(
     <div className="confirm-modal-portal" onPointerDown={stopAtPortal}>
-      <Dialog
+      <PromptModal
+        isOpen
         title={request.title}
-        {...(requester ? { eyebrow: `From ${requester}` } : {})}
-        closeLabel={`Close ${request.title}`}
-        onClose={onCancel}
-        size="sm"
-        initialFocusRef={inputRef}
-        initialFocusPolicy="always"
-        historyMode="none"
-        footer={
-          <>
-            <Button variant="secondary" onClick={onCancel}>
-              Cancel
-            </Button>
-            <Button variant="primary" onClick={submit} disabled={!trimmed}>
-              OK
-            </Button>
-          </>
-        }
-      >
-        {request.label ? (
-          <label className="prompt-modal__label" htmlFor={inputId}>
-            {request.label}
-          </label>
-        ) : null}
-        <input
-          ref={inputRef}
-          id={inputId}
-          className="prompt-modal__input"
-          type="text"
-          {...(request.label ? {} : { 'aria-label': request.title })}
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' && !isComposingKeyEvent(event)) {
-              event.preventDefault();
-              submit();
-            }
-          }}
-        />
-      </Dialog>
+        label={request.label}
+        initialValue={request.initial}
+        paneHost={{ requester }}
+        confirmLabel="OK"
+        onConfirm={onSubmit}
+        onCancel={onCancel}
+      />
     </div>,
     document.body,
   );

@@ -93,6 +93,8 @@ interface DialogProps {
   returnFocusTarget?: ResponsiveDialogSurfaceProps['returnFocusTarget'];
   /** Panel width. `md` (560px) is the default; `lg` for form-heavy dialogs. */
   size?: 'sm' | 'md' | 'lg';
+  /** Keep the panel centered on phones. Defaults to a bottom sheet. */
+  mobilePlacement?: 'sheet' | 'center';
   /** Extra classes on the panel, for a surface that owns unusual geometry. */
   panelClassName?: string;
   overlayClassName?: string;
@@ -128,9 +130,8 @@ interface DialogProps {
  * whichever consumer opens first, which is exactly the bug
  * `ResponsiveDialogHeader` was created to fix.
  *
- * On a phone every dialog is the shared bottom sheet (`responsive-sheet`,
- * `index.css`): docked to the bottom edge, edge to edge, with a rounded top.
- * A dialog that wants another phone shape owns it in its own sheet class.
+ * On a phone dialogs default to the shared bottom sheet (`index.css`).
+ * Centered dialogs use the same chrome and visual-viewport containment.
  *
  * The classes are `station-dialog__*`, not `dialog__*`: @kontourai/ui already
  * owns a `.dialog` contract for its own Dialog primitive — one built on the
@@ -159,10 +160,12 @@ export function Dialog({
   initialFocusPolicy,
   returnFocusTarget,
   size = 'md',
+  mobilePlacement = 'sheet',
   panelClassName = '',
   overlayClassName = '',
   hideClose = false,
 }: DialogProps) {
+  const centered = mobilePlacement === 'center';
   const titleId = useId();
   const bodyRef = useRef<HTMLElement>(null);
   const bodyScrolls = useOverflows(bodyRef);
@@ -181,8 +184,8 @@ export function Dialog({
       initialFocusRef={initialFocusRef}
       initialFocusPolicy={initialFocusPolicy}
       returnFocusTarget={returnFocusTarget}
-      overlayClassName={`station-dialog__overlay responsive-sheet ${overlayClassName}`.trim()}
-      panelClassName={`station-dialog station-dialog--${size} ${panelClassName}`.trim()}
+      overlayClassName={`station-dialog__overlay ${centered ? 'station-dialog__overlay--centered' : 'responsive-sheet'} ${overlayClassName}`.trim()}
+      panelClassName={`station-dialog station-dialog--${size}${centered ? ' modal-dialog' : ''} ${panelClassName}`.trim()}
     >
       <div className="station-dialog__header">
         <div className="station-dialog__heading">

@@ -1,4 +1,4 @@
-.prompt-modal__label {
+.dialog-prompt__label {
   display: block;
   margin-bottom: 6px;
   font-size: var(--st-meta);
@@ -6,7 +6,7 @@
   color: var(--text-secondary);
 }
 
-.prompt-modal__input {
+.dialog-prompt__input {
   width: 100%;
   box-sizing: border-box;
   min-height: var(--touch-target-min, auto);
@@ -20,11 +20,11 @@
   outline: none;
 }
 
-.prompt-modal__input:focus {
+.dialog-prompt__input:focus {
   border-color: var(--accent-primary);
 }
 
-.prompt-modal__error {
+.dialog-prompt__error {
   margin: 8px 0 0;
   font-size: var(--st-meta);
   color: var(--error-text);
