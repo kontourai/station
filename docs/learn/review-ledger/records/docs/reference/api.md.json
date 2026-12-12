@@ -690,7 +690,11 @@
 
     "src-server/runtime/routes/__tests__/setup-bundle.routes.test.ts",
 
-    "packages/contracts/src/project-worktree-sizes.ts"
+    "packages/contracts/src/project-worktree-sizes.ts",
+
+    "src-server/routes/projects/shared-task-change-stream.ts",
+
+    "src-server/routes/projects/__tests__/project-shared-tasks.routes.test.ts"
   ],
 
   "checks": [
