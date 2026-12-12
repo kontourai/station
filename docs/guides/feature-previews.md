@@ -76,10 +76,13 @@ its choice from the catalog at each entry point; any server operation it uses
 keeps its ordinary access checks and is not gated by the preview.
 
 Task review keeps its constructor-owned catalog definition and its existing
-anchored-feedback access checks. The independent code-review leaves additionally
-bind that same definition in runtime composition and select the current choice
-before requests, reviewer effects and result delivery. When off, these new leaves
-return the typed 404 below. The switch grants no execution authority.
+anchored-feedback access checks. Code review binds that definition in runtime
+composition and checks the current choice before requests, reviewer effects
+and result delivery. [Shared answer comments](../reference/api.md#shared-answer-comments)
+use the same choice alongside **Shared Task agents**. Turning Task review off
+and back on invalidates a pending comment response. When off, code review and
+shared answer comments return the typed 404 below. The switch grants no
+execution authority.
 
 ## Gate every entry point
 

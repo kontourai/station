@@ -361,12 +361,14 @@ test('inspects a teammate’s text without loading assets, refines the reviewed 
   fireEvent.click(await button('Plain text'));
   expect(answer.textContent).toBe(markdown);
   expect(answer.querySelector('img,iframe,a')).toBeNull();
-  fireEvent.click(await button('Refine this answer'));
+  fireEvent.click(await button('Refine'));
   fireEvent.change(field(), { target: { value: 'Improve it' } });
-  fireEvent.keyDown(field(), { key: 'Enter' });
+  expect(field().getAttribute('enterkeyhint')).toBe('enter');
+  expect(fireEvent.keyDown(field(), { key: 'Enter' })).toBe(true);
+  expect(screen.getByText('Refining answer 1')).toBeTruthy();
   expect(result.commands).toHaveLength(0);
   fireEvent.click(await button('Send to agent'));
-  fireEvent.click(await button('Withdraw request'));
+  fireEvent.click(await button('Withdraw'));
   await screen.findByText('Request withdrawn');
   expect(result.commands).toHaveLength(1);
   expect(result.commands[0]).toMatchObject({
@@ -393,12 +395,12 @@ test('a refinement follows the original model even when another model is first',
   const result = mount({ availableModels: ['another', modelId] });
   fireEvent.click(await button('Ask agent'));
   fireEvent.click(await button('Answer 1 · Teammate'));
-  fireEvent.click(await button('Refine this answer'));
+  fireEvent.click(await button('Refine'));
   const choice = screen.getByRole('combobox', { name: 'Agent and model' });
   expect(choice).toHaveProperty('disabled', true);
   fireEvent.change(field(), { target: { value: 'Shorter' } });
   fireEvent.click(await button('Send to agent'));
-  await button('Withdraw request');
+  await button('Withdraw');
   expect(result.commands).toMatchObject([
     { agentId, modelId, target: { kind: 'thread', thread } },
   ]);
@@ -409,9 +411,7 @@ test('a removed model leaves its published answer readable without a misleading 
   fireEvent.click(await button('Ask agent'));
   fireEvent.click(await button('Answer 1 · Teammate'));
   await screen.findByText('The original agent or model is unavailable.');
-  expect(
-    screen.queryByRole('button', { name: 'Refine this answer' }),
-  ).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Refine' })).toBeNull();
   expect(result.commands).toEqual([]);
 });
 
@@ -420,7 +420,7 @@ test('recovers and withdraws waiting work on return without restoring or replayi
   fireEvent.click(await button('Ask agent'));
   fireEvent.change(field(), { target: { value: 'First private request' } });
   fireEvent.click(await button('Send to agent'));
-  await button('Withdraw request');
+  await button('Withdraw');
   result.reopen();
   expect(screen.queryByRole('button', { name: 'Ask agent' })).toBeNull();
   fireEvent.click(await button('Ask agent'));
@@ -440,7 +440,7 @@ test('checks an unknown request before reusing exactly the same intent', async (
   fireEvent.change(field(), { target: { value: 'Summarize' } });
   fireEvent.click(await button('Send to agent'));
   await screen.findByText('Request unconfirmed');
-  fireEvent.click(await button('Retry same request'));
+  fireEvent.click(await button('Retry'));
   await screen.findByText('Waiting to start');
   expect(result.commands).toHaveLength(2);
   expect(result.commands[1]).toEqual(result.commands[0]);
@@ -517,7 +517,7 @@ test('losing execute access removes the live answer and waiting request but reta
   await screen.findByText('Approved', { selector: 'strong' });
   fireEvent.change(field(), { target: { value: 'Explain the rollout' } });
   fireEvent.click(await button('Send to agent'));
-  await button('Withdraw request');
+  await button('Withdraw');
   await result.downgrade();
   await screen.findByText('Commenter · Can reply');
   expect(
@@ -525,7 +525,7 @@ test('losing execute access removes the live answer and waiting request but reta
   ).toHaveProperty('value', 'Still discussing');
   expect(screen.queryByRole('region', { name: 'Published answer' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Ask agent' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Withdraw request' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Withdraw' })).toBeNull();
   expect(screen.queryByText('Approved', { selector: 'strong' })).toBeNull();
   expect(result.commands).toHaveLength(1);
   expect(result.violations).toEqual([]);
@@ -558,7 +558,7 @@ test('review waits for the exact answer and a disabled preview leaves discussion
   );
   expect(result.calls.some((path) => path.endsWith('/review'))).toBe(false);
   release();
-  await button('Refine this answer');
+  await button('Refine');
   await waitFor(() =>
     expect(
       result.calls.filter((path) => path.endsWith('/review')),
@@ -610,17 +610,17 @@ test('the signed-in guest can reply, resolve with a reason and reopen a plain-te
     screen.getByRole('textbox', { name: 'Reply to this thread' }),
     { target: { value: 'Yes' } },
   );
-  fireEvent.click(await button('Post reply'));
+  fireEvent.click(await button('Post'));
   await screen.findByText('Yes');
   fireEvent.click(await button('Resolve'));
-  expect(await button('Resolve thread')).toHaveProperty('disabled', true);
+  expect(await button('Resolve')).toHaveProperty('disabled', true);
   fireEvent.change(screen.getByRole('textbox', { name: 'Resolution reason' }), {
     target: { value: 'Confirmed by Sam' },
   });
-  fireEvent.click(await button('Resolve thread'));
+  fireEvent.click(await button('Resolve'));
   await screen.findByText('Confirmed by Sam');
   fireEvent.click(await button('Reopen'));
-  fireEvent.click(await button('Reopen thread'));
+  fireEvent.click(await button('Reopen'));
   await screen.findByText(/reopened this thread/);
   const path = `/api/tasks/review/room/agent-results/session/published/review/${reviewId}`;
   expect(commands).toMatchObject([
@@ -660,15 +660,15 @@ test('an explicit quote uses the selected occurrence in source, and a lost ackno
   document.getSelection()?.removeAllRanges();
   document.getSelection()?.addRange(range);
   fireEvent(document, new Event('selectionchange'));
-  fireEvent.click(await button('Quote selection'));
+  fireEvent.click(await button('Quote'));
   expect(screen.getByRole('blockquote').textContent).toBe('example.test');
   const input = screen.getByRole('textbox', { name: 'Comment on this answer' });
   fireEvent.change(input, { target: { value: 'Is this public?' } });
-  fireEvent.click(await button('Post comment'));
+  fireEvent.click(await button('Post'));
   await screen.findByText(/Update unconfirmed/);
   expect(input).toHaveProperty('value', 'Is this public?');
   expect(input).toHaveProperty('readOnly', true);
-  expect(screen.queryByRole('button', { name: 'Post comment' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Post' })).toBeNull();
   fireEvent.click(await button('Comments'));
   fireEvent.click(await button('Comments'));
   await act(async () => {
@@ -731,7 +731,7 @@ test('switching to a revision asks before discarding a draft and posts only to t
   expect(field).toHaveProperty('value', '');
   expect(screen.queryByText(fromTeammate.body)).toBeNull();
   fireEvent.change(field, { target: { value: 'Looks good' } });
-  fireEvent.click(await button('Post comment'));
+  fireEvent.click(await button('Post'));
   await waitFor(() => expect(field).toHaveProperty('value', ''));
   expect(writes).toEqual([
     {
@@ -761,7 +761,7 @@ test('an account change before posting removes comments and blocks the write', a
     { target: { value: 'Just for this account' } },
   );
   result.switchAccount();
-  fireEvent.click(await button('Post comment'));
+  fireEvent.click(await button('Post'));
   await waitFor(() =>
     expect(
       screen.queryByRole('region', { name: 'Answer comments' }),
@@ -801,12 +801,12 @@ async function openReview() {
   fireEvent.click(await button('Comments · 1'));
 }
 async function chooseReply() {
-  fireEvent.click(await button('Choose comments'));
+  fireEvent.click(await button('Select feedback'));
   const check = await screen.findByRole('checkbox', { name: /Keep 11:00/ });
   expect(screen.getAllByRole('checkbox')).toHaveLength(2);
-  expect(await button('Preview request')).toHaveProperty('disabled', true);
+  expect(await button('Preview')).toHaveProperty('disabled', true);
   fireEvent.click(check);
-  fireEvent.click(await button('Preview request'));
+  fireEvent.click(await button('Preview'));
   const prompt = await screen.findByRole('textbox', {
     name: 'Instructions for agent',
   });
@@ -836,8 +836,8 @@ test('explicit preview sends only checked events to the original agent and keeps
   expect(dialog.textContent).not.toContain('Old reason');
   fireEvent.keyDown(prompt, { key: 'Enter' });
   expect(result.commands).toEqual([]);
-  fireEvent.click(await button('Send comments to agent'));
-  fireEvent.click(await button('Withdraw request'));
+  fireEvent.click(await button('Send feedback'));
+  fireEvent.click(await button('Withdraw'));
   await screen.findByText('Request withdrawn');
   expect(result.commands).toHaveLength(1);
   expect(result.commands[0]).toMatchObject({
@@ -858,6 +858,27 @@ test('explicit preview sends only checked events to the original agent and keeps
     screen.getByRole('textbox', { name: 'Comment on this answer' }),
   ).toHaveProperty('value', 'Unposted draft');
   expect(result.violations).toEqual([]);
+});
+
+test('preview names the selected revision and omits the original answer', async () => {
+  const result = mount({
+    revision: true,
+    review: (path) =>
+      path.includes('/updated/')
+        ? ok({ reference: revised, threads: [discussion] })
+        : ok({ reference, threads: [] }),
+  });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('Answer 2 · You'));
+  fireEvent.click(await button('Comments · 1'));
+  await chooseReply();
+  const dialog = screen.getByRole('dialog');
+  fireEvent.click(within(dialog).getByText('Task brief and selected answer'));
+  const details = within(dialog).getByText('Updated answer').closest('details');
+  expect(details?.open).toBe(true);
+  expect(details?.textContent).toContain(brief.text);
+  expect(dialog.textContent).not.toContain(markdown);
+  expect(result.commands).toEqual([]);
 });
 
 test.each(['resolved', 'edited'])(
@@ -883,12 +904,10 @@ test.each(['resolved', 'edited'])(
               { ...fromTeammate, kind: 'reply', body: 'Changed' },
             ],
           };
-    fireEvent.click(await button('Send comments to agent'));
+    fireEvent.click(await button('Send feedback'));
     await screen.findByText('Comments changed. Choose again.');
-    expect(
-      screen.queryByRole('button', { name: 'Send comments to agent' }),
-    ).toBeNull();
-    expect(await button('Preview request')).toHaveProperty('disabled', true);
+    expect(screen.queryByRole('button', { name: 'Send feedback' })).toBeNull();
+    expect(await button('Preview')).toHaveProperty('disabled', true);
     expect(result.commands).toEqual([]);
   },
 );
@@ -909,7 +928,7 @@ test('a published reply is attributed once, opens only the exact revision and ne
   });
   await openReview();
   expect(screen.getByText(/Requested by you/)).toBeTruthy();
-  fireEvent.click(await button('Choose comments'));
+  fireEvent.click(await button('Select feedback'));
   const choices = await screen.findAllByRole('checkbox');
   expect(choices).toHaveLength(1);
   fireEvent.click(choices[0]);
@@ -920,7 +939,7 @@ test('a published reply is attributed once, opens only the exact revision and ne
   expect(screen.queryByRole('button', { name: 'View answer 2' })).toBeNull();
   fireEvent.click(await button('Answer 1 · Teammate'));
   fireEvent.click(await button('Comments · 1'));
-  fireEvent.click(await button('Choose comments'));
+  fireEvent.click(await button('Select feedback'));
   expect(await screen.findByRole('checkbox')).toHaveProperty('checked', false);
   expect(result.commands).toEqual([]);
 });
@@ -939,7 +958,7 @@ test('a reply with a different exact digest has no publication shortcut', async 
   };
   mount({ revision: true, review: () => ok({ reference, threads: [linked] }) });
   await openReview();
-  await button('Choose comments');
+  await button('Select feedback');
   expect(screen.queryByRole('button', { name: 'View answer 2' })).toBeNull();
 });
 
@@ -952,10 +971,10 @@ test('a single oversized UTF-8 comment cannot enter the send preview', async () 
     review: () => ok({ reference, threads: [oversized] }),
   });
   await openReview();
-  fireEvent.click(await button('Choose comments'));
+  fireEvent.click(await button('Select feedback'));
   fireEvent.click(await screen.findByRole('checkbox'));
   await screen.findByText('Select fewer or shorter comments.');
-  expect(await button('Preview request')).toHaveProperty('disabled', true);
+  expect(await button('Preview')).toHaveProperty('disabled', true);
   expect(result.commands).toEqual([]);
 });
 

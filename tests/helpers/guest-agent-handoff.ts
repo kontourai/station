@@ -142,9 +142,7 @@ export async function exerciseGuestAgentHandoff(input: {
         response.request().method() === 'POST' &&
         new URL(response.url()).pathname === '/agents',
     );
-    await dialog
-      .getByRole('button', { name: 'Create for contributors' })
-      .click();
+    await dialog.getByRole('button', { name: 'Create agent' }).click();
     const response = await saved;
     expect(response.ok()).toBe(true);
     expect(await response.json()).toMatchObject({
@@ -204,7 +202,7 @@ export async function exerciseGuestAgentHandoff(input: {
     );
     await page
       .getByRole('button', {
-        name: review ? 'Send comments to agent' : 'Send to agent',
+        name: review ? 'Send feedback' : 'Send to agent',
         exact: true,
       })
       .click();
@@ -215,11 +213,11 @@ export async function exerciseGuestAgentHandoff(input: {
         {
           threadId: expect.any(String),
           ordinal: 1,
-          body: 'Please credit Support.',
+          body: 'Begin with the exact words Support confirmed.',
         },
       ]);
       expect(JSON.stringify(input)).not.toContain(
-        'I will keep the time and add the team.',
+        'Unselected note: Pineapple.',
       );
     }
     expect(response.status()).toBe(200);
@@ -261,24 +259,27 @@ export async function exerciseGuestAgentHandoff(input: {
   await send(guest, 'Write the rollout window in one sentence.');
   const original = await inspect(viewer, 1);
   expect(await inspect(guest, 1)).toEqual(original);
+  expect(original.text).not.toMatch(/Support confirmed|Pineapple/i);
   const checkOriginal = await exerciseAnswerReview(guest, viewer, capture);
-  await viewer.getByRole('button', { name: 'Choose comments' }).tap();
-  const choose = viewer.getByRole('dialog', { name: 'Choose comments' });
+  await viewer.getByRole('button', { name: 'Select feedback' }).tap();
+  const choose = viewer.getByRole('dialog', { name: 'Select feedback' });
   await expect(choose.getByRole('checkbox')).toHaveCount(2);
-  await choose.getByRole('checkbox', { name: /Please credit Support/ }).tap();
-  await choose.getByRole('button', { name: 'Preview request' }).tap();
+  await choose
+    .getByRole('checkbox', { name: /Begin with the exact words/ })
+    .tap();
+  await choose.getByRole('button', { name: 'Preview' }).tap();
   const preview = viewer.getByRole('dialog', { name: 'Review request' });
-  await expect(preview).toContainText('Please credit Support.');
-  await expect(preview).not.toContainText(
-    'I will keep the time and add the team.',
+  await expect(preview).toContainText(
+    'Begin with the exact words Support confirmed.',
   );
-  await preview.getByText('Task brief and original answer').tap();
+  await expect(preview).not.toContainText('Unselected note: Pineapple.');
+  await preview.getByText('Task brief and selected answer').tap();
   await expect(preview).toContainText(/Friday/i);
   await capture('review-selection-preview.png', viewer);
   expect((await read(guest, publications)).body.data).toHaveLength(1);
   await send(
     viewer,
-    'Apply the selected feedback. Keep the same schedule. Begin with the exact words Support confirmed.',
+    'Apply the selected feedback exactly. Keep the same day and time.',
     true,
   );
   await expect(preview).toHaveCount(0);
@@ -289,7 +290,7 @@ export async function exerciseGuestAgentHandoff(input: {
     const thread = page.getByRole('article', { name: 'Thread 1 · open' });
     const link = thread.getByRole('button', { name: 'View answer 2' });
     await expect(link).toBeVisible({ timeout: 315000 });
-    await expect(thread).toContainText('Requested by ' + author);
+    await expect(thread).toContainText(`Requested by ${author}`);
     await expect(thread).toContainText(agentId);
     await capture(`review-linked-${author}.png`, page);
     await link.click();
@@ -298,7 +299,8 @@ export async function exerciseGuestAgentHandoff(input: {
     ).toContainText(/Support confirmed/i);
   }
   const revision = await inspect(guest, 2);
-  expect(revision.text).toMatch(/Support confirmed/i);
+  expect(revision.text).toMatch(/^\s*Support confirmed/i);
+  expect(revision.text).not.toMatch(/Pineapple/i);
   expect(revision.reference.turnId).not.toBe(original.reference.turnId);
   expect(revision.reference.originSessionId).toBe(
     original.reference.originSessionId,
@@ -316,7 +318,9 @@ export async function exerciseGuestAgentHandoff(input: {
     viewer.getByRole('region', { name: 'Answer comments' }),
   ).toHaveCount(0);
   await expect(
-    viewer.getByText('Please credit Support.', { exact: true }),
+    viewer.getByText('Begin with the exact words Support confirmed.', {
+      exact: true,
+    }),
   ).toHaveCount(0);
   await expect(ask(guest)).toBeVisible();
   const history = await read(viewer, `${room}/history`);

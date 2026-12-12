@@ -710,7 +710,11 @@
 
     "src-server/routes/projects/__tests__/shared-task-presence.test.ts",
 
-    "src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"
+    "src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts",
+
+    "packages/contracts/src/task-review.ts",
+
+    "packages/sdk/src/client/shared-answer-review.ts"
   ],
 
   "checks": [

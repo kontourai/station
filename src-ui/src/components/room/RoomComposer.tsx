@@ -49,6 +49,7 @@ export function RoomComposer({
   canSend,
   pending = false,
   sendLabel,
+  sendOnEnter = true,
   readOnly = false,
   disabled = false,
   textareaRef,
@@ -71,6 +72,8 @@ export function RoomComposer({
   pending?: boolean;
   /** Accessible name of the send button, such as "Send to task room". */
   sendLabel: string;
+  /** Set false for requests that require the explicit send control. */
+  sendOnEnter?: boolean;
   readOnly?: boolean;
   /** Locks the field (an unconfirmed send is held); sending follows `canSend`. */
   disabled?: boolean;
@@ -143,7 +146,7 @@ export function RoomComposer({
     // list nor sending may act on it (#4810 review 4).
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     inputProps?.onKeyDown?.(event);
-    if (event.defaultPrevented) return;
+    if (event.defaultPrevented || !sendOnEnter) return;
     const action = composerEnterAction(
       {
         key: event.key,
@@ -219,7 +222,7 @@ export function RoomComposer({
           placeholder={placeholder}
           readOnly={readOnly}
           disabled={disabled}
-          enterKeyHint={touchKeyboard ? 'enter' : 'send'}
+          enterKeyHint={touchKeyboard || !sendOnEnter ? 'enter' : 'send'}
           onChange={(event) =>
             onValueChange(
               event.currentTarget.value,

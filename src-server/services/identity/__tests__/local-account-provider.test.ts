@@ -25,11 +25,13 @@ import { serializeSignedCookie } from 'better-call';
 import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
+import * as models from '../../../runtime/frameworks/framework-model-factory.js';
 import { createTaskMemberAdmission } from '../../../runtime/routes/task-member-admission.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { AgentService } from '../../agents/agent-service.js';
 import { EventStore } from '../../orchestration/event-store.js';
 import { ProjectTaskRoomRuntime } from '../../orchestration/project-task-room-runtime.js';
+import { hasPendingProjectTaskRoomExecution } from '../../orchestration/project-task-room-source-seal.js';
 import { sharedRoomAnswerIdentity } from '../../orchestration/shared-room-answer-identity.js';
 import { ProjectMembershipStore } from '../../projects/project-membership-store.js';
 import { ProjectSharedTaskStore } from '../../projects/project-shared-task-store.js';
@@ -1747,6 +1749,16 @@ test('an earlier identical answer cannot settle another turn or cause a retry', 
   });
 });
 
+test('a transport failure after sending never confirms that a request was withheld', async () => {
+  const { accept, run, send, publish } = await receiverFixture();
+  const request = await accept('lost-response');
+  send.mockRejectedValueOnce(new Error('Connection closed'));
+  expect(await run(request)).toEqual({ kind: 'unconfirmed' });
+  expect(await run(request)).toEqual({ kind: 'unconfirmed' });
+  expect(send).toHaveBeenCalledOnce();
+  expect(publish).not.toHaveBeenCalled();
+});
+
 test('a Device downgrade during the model request prevents delivery and a replacement grant cannot retry', async () => {
   const { accept, run, send, publish, paired, pairing } =
     await receiverFixture();
@@ -2302,20 +2314,63 @@ test('two approved accounts refine a published answer without adopting the other
     kind: 'reopened',
     operationId: 'reopen',
   });
-  const requested = ask('recovered-feedback');
-  expect((await b.submit(requested))?.replayed).toBe(false);
-  const recovered = restoreInbox();
-  expect(recovered.bridge()).toBe(true);
-  const [queued] = store.listOpen();
-  if (!queued) throw Error('Expected the restored review request');
-  expect(await recovered.drive(queued)).toBe('advanced');
+  const db = new DatabaseSync(join(h.stateDirectory, 'orchestration.sqlite'), {
+    readOnly: true,
+  });
+  onTestFinished(() => db.close());
+  const pendingExecution = () =>
+    hasPendingProjectTaskRoomExecution(db, {
+      projectId: project.slug,
+      taskId: task.taskId,
+    });
+  const resolveDuring = async (
+    operationId: string,
+    pause: ReturnType<typeof barrier>,
+  ) => {
+    const requested = ask(operationId);
+    expect((await b.submit(requested))?.replayed).toBe(false);
+    const recovered = restoreInbox();
+    expect(recovered.bridge()).toBe(true);
+    const [queued] = store.listOpen();
+    if (!queued) throw Error('Expected the restored review request');
+    const running = recovered.drive(queued);
+    try {
+      await Promise.race([
+        pause.entered,
+        running.then(() => {
+          throw Error(`Expected to reach ${operationId}`);
+        }),
+      ]);
+      expect(pendingExecution()).toBe(true);
+      await reviews.appendSharedAnswer(access, threadId, {
+        kind: 'resolved',
+        operationId: `resolve-${operationId}`,
+        reason: 'Already handled.',
+      });
+    } finally {
+      pause.release();
+    }
+    expect(await running).toBe('advanced');
+    expect(pendingExecution()).toBe(false);
+    expect((await open(second.request)?.submit(requested))?.replayed).toBe(
+      true,
+    );
+    expect(restoreInbox().bridge()).toBe(true);
+    expect(store.listOpen()).toEqual([]);
+  };
+  const generation = barrier();
+  const respond = send.getMockImplementation()!;
+  send.mockImplementationOnce(async (...args) => {
+    generation.enter();
+    await generation.waiting;
+    return respond(...args);
+  });
+  await resolveDuring('during-generation', generation);
   expect(send).toHaveBeenCalledTimes(3);
   expect(String(send.mock.calls[2]![1]?.body)).toContain(body);
   expect(String(send.mock.calls[2]![1]?.body)).not.toContain('Agreed offline.');
-  expect((await open(second.request)?.submit(requested))?.replayed).toBe(true);
-  expect(restoreInbox().bridge()).toBe(true);
-  expect(store.listOpen()).toEqual([]);
   const history = await reviews.readSharedAnswer(access);
+  expect(history[0]?.state).toBe('resolved');
   expect(a.reviewedThreads(original, history)?.[0]?.agentReplies).toEqual([
     {
       reference: published(),
@@ -2324,7 +2379,47 @@ test('two approved accounts refine a published answer without adopting the other
       ordinals: [1],
     },
   ]);
+  const addressed = published();
+  await reviews.appendSharedAnswer(access, threadId, {
+    kind: 'reopened',
+    operationId: 'reopen-before-preparation',
+  });
+  const preparation = barrier();
+  const createModel = models.createSharedOllamaModel;
+  const factory = vi
+    .spyOn(models, 'createSharedOllamaModel')
+    .mockImplementationOnce((modelId, guarded) => {
+      const model = createModel(modelId, guarded);
+      Object.defineProperty(model, 'supportedUrls', {
+        get() {
+          preparation.enter();
+          return preparation.waiting.then(() => ({}));
+        },
+      });
+      return model;
+    });
+  try {
+    await resolveDuring('during-preparation', preparation);
+  } finally {
+    factory.mockRestore();
+  }
   expect(send).toHaveBeenCalledTimes(3);
+  expect(b.list()?.records.at(-1)?.state).toBe('refused');
+  expect(b.publications()).toHaveLength(3);
+  const followUp = await a.submit({
+    ...input,
+    operationId: 'after-resolution',
+    prompt: 'Confirm the schedule.',
+    target: { kind: 'thread', thread: first.record.thread },
+    context: { ...input.context, results: [addressed] },
+  });
+  expect(followUp?.record.state).toBe('waiting');
+  const [next] = store.listOpen();
+  if (!next) throw Error('Missing follow-up on the same thread');
+  expect(await restoreInbox().drive(next)).toBe('advanced');
+  expect(send).toHaveBeenCalledTimes(4);
+  expect(store.listOpen()).toEqual([]);
+  expect(pendingExecution()).toBe(false);
   const read = room.readSharedAnswer.bind(room);
   const held = barrier();
   publish.mockImplementationOnce(async (...args) => {

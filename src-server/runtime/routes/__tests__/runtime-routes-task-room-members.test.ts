@@ -1685,7 +1685,21 @@ test('two paired contributors publish and refine an approved agent answer throug
   });
   const addressed = await published(bob, alice, 3);
   expect(sent).toHaveLength(3);
-  expect(sent[2]).toContain(comment.body);
+  const { messages } = JSON.parse(sent[2]!);
+  expect(messages).toEqual([
+    { role: 'system', content: 'Answer briefly in English.' },
+    { role: 'user', content: expect.any(String) },
+  ]);
+  expect(JSON.parse(messages[1].content)).toEqual({
+    brief: {
+      title: offered.context.title,
+      description: offered.context.description,
+      text: offered.context.text,
+    },
+    selectedAnswers: ['Friday at 10.'],
+    selectedComments: 'Selected review comments:\n1. "Which time zone?"',
+    request: requestReview.prompt,
+  });
   expect(sent[2]).not.toContain(reply.body);
   expect(sent[2]).not.toContain(selected.threadId);
   expect(sent[2]).not.toContain(bob.principal.id);

@@ -430,7 +430,9 @@
 
     "packages/contracts/src/__tests__/setup-bundle.test.ts",
 
-    "packages/contracts/src/project-shared-task.ts"
+    "packages/contracts/src/project-shared-task.ts",
+
+    "src-server/services/projects/task-review-module.ts"
   ],
 
   "checks": [

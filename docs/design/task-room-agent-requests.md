@@ -43,21 +43,46 @@ A replacement sign-in cannot resume the old work.
 
 **Task review** adds [comments](../guides/agent-configuration.md#comment-on-a-shared-answer)
 to **Shared Task agents**. Turning off **Task review** leaves discussion and
-Agent requests available. Reading or writing comments requires both previews
-and Project execute permission.
+ordinary Agent requests available. Reading, posting or selecting comments
+requires both previews and Project execute permission on a participating browser.
 
 | Action | Scope |
 | --- | --- |
 | **Reply** in discussion | A human message in the shared Task |
 | **Comments** on an answer | Threads on this publication and answer version only. The count includes resolved threads. |
-| **Quote selection** | A unique literal passage of the Markdown source, or the exact occurrence selected in **Plain text** |
-| **Refine this answer** | A new Agent request. Comments stay out of ordinary refinement and the revision starts with its own review. |
+| **Quote** | A unique literal passage of the Markdown source, or the exact occurrence selected in **Plain text** |
+| **Refine** | A new Agent request without comments |
+| **Select feedback** | Preview individual comments or replies from open threads on one answer. Only **Send feedback** submits the selection. |
+| **View answer** | Open a published revision from its source thread. Each revision has its own review. |
 
 Changing threads or answers with an unsaved note requires a discard decision.
 After an unconfirmed write, check the thread before choosing **Start fresh**.
 A new publication cannot inherit earlier comments. The [review routes](../reference/api.md#shared-answer-comments)
 give members no access to private Runs, Plans, summaries, captures or personal
 review delivery.
+
+### Send selected comments
+
+The [picker](../../src-ui/src/views/account/GuestReviewSelection.tsx) starts
+empty. It shows the original Agent and model, selected text, Brief and answer.
+A Contributor can include another person's feedback. The picker refreshes the
+threads before sending and clears stale selections. The server independently
+[checks every selection](../../src-server/services/projects/shared-answer-review-selection.ts)
+before a new reservation and again after placement. One mismatch blocks
+the whole set.
+
+The [model request](../../src-server/services/projects/task-room-shared-inference.ts)
+includes the Brief, the selected answer once, new instructions and
+`selectedComments`. Earlier assistant messages stay out of this request.
+The comment field contains only numbered, JSON-quoted bodies
+in selection order. Author IDs, anchors, thread IDs, resolution reasons and
+unselected replies stay out of that field.
+
+Station checks open threads and exact events until the provider call starts.
+A resolution that prevents dispatch releases the request without an answer.
+A later resolution leaves the request in progress. Original access and both
+previews must remain valid through publication. A lost grant can leave the
+outcome unconfirmed.
 
 ### Private shared reservation
 
@@ -71,11 +96,14 @@ It preserves personal records and holds shared rows outside personal lists,
 reply admissions and publication lookups. Older readers reject v5. Under the
 file lock, the [reservation owner](../../src-server/services/projects/task-room-shared-reservation.ts)
 checks the submitted request digest, binds the Task and thread, and saves the
-selected Brief and ordered published answers. It checks each published byte
-digest and retains a separate digest of the combined context. Retry uses the
-stored binding and bytes without refreshing an edited Brief or substituting
-a newer answer. Changed intent conflicts. Lost authority after publication or
-while returning a replay leaves the outcome unconfirmed.
+selected Brief and ordered published answers. The private intent retains
+each selected comment's thread, ordinal and body under the input digest.
+Neither the inbox entry nor the request status record includes that list.
+The journal checks each published byte digest and retains a separate digest
+of the combined context. Retry uses the stored binding and bytes without
+refreshing an edited Brief or substituting a newer answer. Changed intent
+conflicts. Lost authority after publication or while returning a replay
+leaves the outcome unconfirmed.
 
 A shared original fits in 64 KiB of compact JSON. Each reservation also sets
 aside 192 KiB for later inference input and 4 KiB for its terminal outcome.

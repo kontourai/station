@@ -180,8 +180,7 @@ async function choose() {
   pick('Ollama connection', 'local');
   pick('Model', 'tiny:1b');
 }
-const create = () =>
-  screen.getByRole('button', { name: 'Create for contributors' });
+const create = () => screen.getByRole('button', { name: 'Create agent' });
 
 test('Project Agents requires an explicit local provider and model and creates only a dedicated contributor agent', async () => {
   const { setForm, writes, reads } = mount({

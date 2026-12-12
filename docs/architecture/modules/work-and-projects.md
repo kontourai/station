@@ -551,6 +551,15 @@ recheck the account, Device, membership, publication and previews while
 releasing the response. The [member route suite](../../../src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts)
 covers lost authority between response headers and body.
 
+[Selected feedback](../../design/task-room-agent-requests.md#send-selected-comments)
+uses the shared Agent request journal. `TaskReviewModule.sharedCommentsStillOpen`
+checks the stored events synchronously until dispatch. Resolving a thread
+after dispatch leaves the reply eligible for publication.
+On a review read, [`reviewedThreads`](../../../src-server/services/projects/task-room-shared-service.ts)
+joins published requests to the exact source answer and selected threads.
+It derives `agentReplies` without appending a human event, resolving the
+thread or copying the answer into the review tables.
+
 [TaskBrowserCapture](../../../src-server/services/projects/task-browser-capture.ts)
 composes `workspace-commit-pin`, the Browser registry's `captureScreenshot`,
 `task-capture-blob-store` and the metadata store. It resolves the Task's stored
