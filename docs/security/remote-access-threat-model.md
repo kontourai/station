@@ -405,7 +405,12 @@ preview retains the store and withholds it from Knowledge reads.
 Review, recall and the session brief read under the same rule and delivery-time
 recheck.
 
-The operator at the host may submit a private draft. Only the operator in
+The operator at the host may submit a private draft. An
+[explicit request in a chat](../../src-server/knowledge-store/chat-memory-capture.ts)
+also requires current permission to submit a proposal. Station checks the
+recorded owner, chat mode and scope on a fresh provider invocation and again
+after the matching acceptance. A replay cannot collect a message sent while
+capture was off. The text still goes to the engine as part of the chat. Only the operator in
 person or a qualifying owner device can promote a memory. Decisions from
 agents, the internal token or a delegated device have no promotion authority. Station works out who is
 reviewing from the request; a request body that names a reviewer is refused.

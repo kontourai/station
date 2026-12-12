@@ -89,7 +89,7 @@ partial results in both themes at 390px and 1440px, plus narrow desktop panes.
 | [Index route](../../src-server/routes/knowledge/__tests__/knowledge-index.routes.test.ts) | Pinned and ordinary search over the same SQLite index with a deterministic embedding fixture. |
 | [Project settings browser](../../src-ui/src/__tests__/project-coordination-settings.browser.test.tsx) | Production controls, routed API fixtures, draft protection and layout. |
 | [Private memory decisions](../../src-server/routes/knowledge/__tests__/memory-review.routes.test.ts) | Operator proposals, approval, rejection, correction, stale replacements and what reaches the next brief. |
-| [First send](../../src-server/routes/orchestration/__tests__/approval-confinement.routes.test.ts) | Recorded choice before dispatch, person-authored requests, refusals and retries. |
+| [First send](../../src-server/routes/orchestration/__tests__/approval-confinement.routes.test.ts) | Recorded choice before dispatch, person-authored requests, reviewed capture, refusals and retries. |
 | [Chat controls](../../src-ui/src/components/chat-dock/__tests__/ChatMemoryDialog.browser.test.tsx) | Keyboard selection, touch targets, saved setting and focus return in both themes. |
 | [Brief delivery](../../src-server/routes/chat/__tests__/chat-primary-stream.memory-brief.test.ts) | Changes to access, review and chat preferences between retrieval and the Station engine invocation. |
 | [Project dispatch](../../src-server/services/projects/__tests__/project-session-context-seam.test.ts) | Text delivered to adapter boundaries. |

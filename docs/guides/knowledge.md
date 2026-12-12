@@ -70,10 +70,11 @@ author-private roots and older stores without registration IDs.
 You can also search a file store directly from **Your knowledge** or an
 expanded Project knowledge store.
 
-In a default personal file store, choose **Add note** to type a note or
+In **Customize → Knowledge** or **Your knowledge**, choose a default personal
+file store. Use **Add note** to type a note or
 select a Markdown or text file up to 64 KiB. Review and edit the copy before
-saving. Station writes the copy to your personal store and searches for its
-record ID. The original stays unchanged and later edits do not sync. This
+saving. Station switches to **Text** and looks up the saved record ID
+immediately, even if the index has not caught up. The original stays unchanged and later edits do not sync. This
 is a searchable reference for agents with access. It does not add a rule
 to future conversations.
 
@@ -342,6 +343,17 @@ memory**, enter a topic and a statement, and choose **Send for review**.
 Open **Review** and choose **Remember** or **Don’t save**. Station uses
 your words as evidence and creates your private store on the first draft.
 
+In a **Normal** direct chat on your personal Station, you can also send
+one line like `Remember: Writing style = I prefer short answers.` Station
+sends the message to the agent as usual. After the agent accepts the turn,
+Station can queue your exact words for review. Check **Your saved memories**
+to approve them. A reply from the agent alone does not confirm a save.
+
+This works for a fresh message typed by the host operator. It skips Project,
+Task, delegated and Standing Agent work, quoted text, messages with recognized
+credentials and topics already on file. The preview does not scan chat
+history or schedule background extraction.
+
 To replace something, search for it and choose **Correct**. Edit the
 statement, send it for review, then compare the two versions. **Keep
 current** leaves the old version active. **Use new** changes what future
@@ -390,8 +402,8 @@ Claims arrive as Corpus create proposals whose body is the Knowledge Kit's
 distilled-claim envelope (category `memory.claim`). Station reads that claim,
 checks it against its own content-addressed id, and compares it with the claims
 proposed before it. When two disagree, the earlier one stays searchable and the
-later one goes to you. Station does not distil sessions or schedule distillation
-in this preview.
+later one goes to you. An explicit chat request retains its source Session
+and turn so you can distinguish it from a note typed in Settings.
 
 **Workspace file anchors.** When confirming or correcting a memory, the owner
 can pass `fileAnchors` with a Project slug and up to four workspace-relative paths
