@@ -1410,14 +1410,17 @@ test.describe
       const setup = page.getByRole('button', { name: 'Connect for tasks' });
       await expect(setup).toBeVisible({ timeout: 30_000 });
       await expect(page.getByText('Set up from a terminal')).toHaveCount(0);
-      await setup.click();
       const dialog = page.getByRole('dialog', { name: 'Connect a Station' });
-      await dialog
-        .getByRole('textbox', { name: 'Station address', exact: true })
-        .fill(receiver.api);
-      await dialog
-        .getByRole('button', { name: 'Continue', exact: true })
-        .click();
+      const identifyReceiver = async () => {
+        await setup.click();
+        await dialog
+          .getByRole('textbox', { name: 'Station address', exact: true })
+          .fill(receiver.api);
+        await dialog
+          .getByRole('button', { name: 'Continue', exact: true })
+          .click();
+      };
+      await identifyReceiver();
       await expect(
         dialog.getByRole('checkbox', { name: /Let .* send work to/ }),
       ).toBeChecked();
@@ -1455,6 +1458,16 @@ test.describe
         /\s/g,
         '',
       );
+      // The sender has approved but the receiver has not. Reloading must
+      // recover the exact request without another review or a second grant.
+      await page.reload();
+      await expect(setup).toBeVisible({ timeout: 30_000 });
+      await identifyReceiver();
+      await expect(number).toHaveText(
+        `${matchNumber.slice(0, 3)} ${matchNumber.slice(3)}`,
+        { timeout: 30_000 },
+      );
+      expect(await pending()).toEqual(requests);
       const confirm = await fetch(
         `${receiver.api}/api/pairing/requests/${requests[0].requestId}/confirm`,
         {
