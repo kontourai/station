@@ -196,6 +196,7 @@ test.each(['keydown', 'station:desktop-close-tab'])(
   '%s sends a shared chord to the focused Browser tab, then to Chat after focus moves',
   async (eventType) => {
     const closeChat = vi.fn();
+    const forwardPageKey = vi.fn();
     const selected: BrowserSessionView = {
       browserSessionId: 'selected',
       projectId: 'project-station',
@@ -245,6 +246,11 @@ test.each(['keydown', 'station:desktop-close-tab'])(
           data-live-surface-keyboard=""
           onFocus={() => setShortcutContext('browserFocused', true)}
           onBlur={() => setShortcutContext('browserFocused', false)}
+          onKeyDown={(event) => {
+            if (event.defaultPrevented) return;
+            forwardPageKey(event.key);
+            event.preventDefault();
+          }}
         />
       </QueryClientProvider>,
     );
@@ -271,6 +277,7 @@ test.each(['keydown', 'station:desktop-close-tab'])(
       expect(changeTabs).toHaveBeenCalledWith(['remaining'], 'remaining'),
     );
     expect(closeChat).not.toHaveBeenCalled();
+    expect(forwardPageKey).not.toHaveBeenCalled();
 
     act(() => transcript.focus());
     expect(press(transcript, 'w', eventType)).toBe(false);
