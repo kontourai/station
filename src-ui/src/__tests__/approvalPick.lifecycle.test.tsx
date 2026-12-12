@@ -972,6 +972,36 @@ describe('an approval pick as a server-ordered command (#2436)', () => {
     expect(wire.setApprovalMode).toBe('ask');
   });
 
+  test('a confirmed reset uses the new model’s reported options for the next pick', () => {
+    startedSession();
+    activeChatsStore.updateChat(SESSION_ID, {
+      defaultModel: modelX.id,
+      model: 'previous-model',
+      providerOptions: { effort: 'low' },
+    });
+    const { composer, step } = renderComposer();
+    step(() => composer.result.current.handleModelReset());
+    step(() =>
+      fold({
+        method: 'session.configured',
+        metadata: {
+          effectiveModel: modelX.id,
+          effectiveModelOptions: { effort: 'high' },
+        },
+      }),
+    );
+    expect(chat().requestedModel).toBeUndefined();
+    expect(chat().requestedProviderOptions).toBeUndefined();
+    expect(chat().providerOptions).toEqual({ effort: 'high' });
+    step(() =>
+      composer.result.current.handleModelRuntimeOptionChange('fastMode', true),
+    );
+    expect(chat().requestedProviderOptions).toEqual({
+      effort: 'high',
+      fastMode: true,
+    });
+  });
+
   test.each([false, true])(
     'a model reset keeps the queued approval and only later options (Fast mode picked: %s)',
     async (pickFast) => {

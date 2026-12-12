@@ -97,6 +97,15 @@ type ComposerChatSlice = Pick<
   | 'orchestrationProvider'
 > & { turnInFlight: boolean };
 
+function optionsForPick(chat: ChatUIState | undefined) {
+  // A reset has no pending controls. Ignore the old model's report until
+  // the engine acknowledges the default, then use its reported options.
+  return (
+    chat?.requestedProviderOptions ??
+    (chat?.requestedModel === null ? {} : (chat?.providerOptions ?? {}))
+  );
+}
+
 function selectComposerSlice(
   state: ChatUIState | null,
 ): ComposerChatSlice | null {
@@ -1143,7 +1152,7 @@ export function useChatInput({
       if (!sessionId) return;
       const current = activeChatsStore.getSnapshot()[sessionId];
       const providerOptions = updateModelRuntimeOption(
-        current?.requestedProviderOptions ?? current?.providerOptions ?? {},
+        optionsForPick(current),
         key,
         value,
       );
@@ -1236,7 +1245,7 @@ export function useChatInput({
       if ((requested?.mode ?? current?.currentModeId) === modeId) return;
       updateChat(sessionId, {
         requestedProviderOptions: updateModelRuntimeOption(
-          requested ?? current?.providerOptions ?? {},
+          optionsForPick(current),
           'mode',
           modeId,
         ),
@@ -1262,9 +1271,7 @@ export function useChatInput({
       // runtime-reported model/options at the send seam.
       requestedModel: null,
       requestedModelSource: defaultModelSource ?? 'agent default',
-      // A subsequent pick starts fresh, even while the previous model's
-      // reported options are still in the conversation snapshot.
-      requestedProviderOptions: {},
+      requestedProviderOptions: undefined,
       ...(defaultProviderId
         ? {
             providerId: defaultProviderId,
