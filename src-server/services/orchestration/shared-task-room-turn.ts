@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { hash } from 'node:crypto';
 import { canonicalJson } from '@kontourai/relay';
 import { isWellFormedUnicode } from '@kontourai/station-contracts/task-graph';
 import {
@@ -61,10 +61,6 @@ export function parseSharedTaskRoomTurn(
   return result.success ? structuredClone(result.data) : undefined;
 }
 
-function hash(value: string) {
-  return createHash('sha256').update(value).digest('hex');
-}
-
 function scopeDigest(input: SharedTaskRoomTurn) {
   const {
     roomProjectId,
@@ -78,6 +74,7 @@ function scopeDigest(input: SharedTaskRoomTurn) {
     compute,
   } = input;
   return hash(
+    'sha256',
     canonicalJson({
       roomProjectId,
       shareId,
@@ -146,7 +143,7 @@ export function readSharedTaskRoomTurn(
       WHERE t.session_id=? AND t.turn_id=? AND s.project_id IS NULL
         AND length(CAST(t.binding_json AS BLOB)) <= 32768`)
       .get(sessionId, turnId) as Record<string, string> | undefined;
-    if (!row || row.binding_digest !== hash(row.binding_json)) return;
+    if (!row || row.binding_digest !== hash('sha256', row.binding_json)) return;
     const turn = parseSharedTaskRoomTurn(JSON.parse(row.binding_json));
     if (
       !turn ||
@@ -281,7 +278,7 @@ export function recordSharedTaskRoomTurn(
     taskId,
     input.operationId,
     serialized,
-    hash(serialized),
+    hash('sha256', serialized),
   );
   return 'bound';
 }
@@ -327,7 +324,7 @@ export function settleSharedTaskRoomTurn(
           turn.operationId,
           turn.thread.conversationId,
           serialized,
-          hash(serialized),
+          hash('sha256', serialized),
           turn.sessionId,
           turn.roomProjectId,
           turn.thread.taskId,
