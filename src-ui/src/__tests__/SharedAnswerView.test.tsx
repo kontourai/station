@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SharedAnswerView } from '../views/share/SharedAnswerView';
 import { resetCapturedShareTokenForTests } from '../views/share/share-token';
@@ -72,7 +72,8 @@ function respondWith(body: unknown, status = 200) {
 }
 
 function setFragment(hash: string) {
-  window.location.hash = hash;
+  // Initial page location. Only later same-tab navigation emits hashchange.
+  window.history.replaceState(null, '', `/share${hash}`);
 }
 
 beforeEach(() => {
@@ -259,6 +260,97 @@ describe('SharedAnswerView', () => {
     // session restore — it was already read into module state.
     expect(window.location.hash).toBe('');
     replaceState.mockRestore();
+  });
+
+  it('checks the same link again when reopened in this tab after revocation', async () => {
+    const fetchShare = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json(payload()))
+      .mockResolvedValueOnce(
+        Response.json(
+          { state: 'refused', reason: 'share-revoked' },
+          { status: 403 },
+        ),
+      );
+    vi.stubGlobal('fetch', fetchShare);
+    render(<SharedAnswerView />);
+    await screen.findByText('The shared answer.');
+
+    window.location.hash = `#t=${'x'.repeat(43)}`;
+    await screen.findByText('This share was revoked');
+    expect(window.location.hash).toBe('');
+    expect(screen.queryByRole('article')).toBeNull();
+    expect(
+      screen.queryByLabelText('Answer provenance for turn turn-1'),
+    ).toBeNull();
+    expect(fetchShare).toHaveBeenCalledTimes(2);
+    expect(fetchShare.mock.calls[1]?.[1]?.body).toBe(
+      fetchShare.mock.calls[0]?.[1]?.body,
+    );
+  });
+
+  it('clears the previous answer while opening a new link and ignores late replies', async () => {
+    let finish!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => {
+      finish = resolve;
+    });
+    const replacement = payload({
+      answer: {
+        ...payload().answer,
+        turnId: 'turn-3',
+        blocks: [{ type: 'text', text: 'Third answer.' }],
+      },
+      provenance: undefined,
+    });
+    const fetchShare = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json(payload()))
+      .mockReturnValueOnce(pending)
+      .mockResolvedValueOnce(Response.json(replacement));
+    vi.stubGlobal('fetch', fetchShare);
+    render(<SharedAnswerView />);
+    await screen.findByText('The shared answer.');
+
+    window.location.hash = `#t=${'y'.repeat(43)}`;
+    await waitFor(() => expect(fetchShare).toHaveBeenCalledTimes(2));
+    expect(window.location.hash).toBe('');
+    expect(screen.queryByRole('article')).toBeNull();
+    expect(
+      screen.queryByLabelText('Answer provenance for turn turn-1'),
+    ).toBeNull();
+
+    window.location.hash = `#t=${'z'.repeat(43)}`;
+    await screen.findByText('Third answer.');
+    expect(window.location.hash).toBe('');
+    expect(fetchShare.mock.calls.map(([, init]) => init?.body)).toEqual(
+      ['x', 'y', 'z'].map((letter) =>
+        JSON.stringify({ token: letter.repeat(43) }),
+      ),
+    );
+
+    // This transport completes even if the browser cancelled its request.
+    await act(async () => {
+      finish(Response.json(payload()));
+      await pending;
+    });
+    expect(screen.getByRole('article').textContent).toBe('Third answer.');
+  });
+
+  it('forgets the previous token on a malformed same-tab link, including after remount', async () => {
+    const fetchShare = respondWith(payload());
+    vi.stubGlobal('fetch', fetchShare);
+    const first = render(<SharedAnswerView />);
+    await screen.findByText('The shared answer.');
+
+    window.location.hash = '#t=truncated';
+    await screen.findByText('This page no longer has the share token');
+    expect(window.location.hash).toBe('');
+    expect(screen.queryByRole('article')).toBeNull();
+    first.unmount();
+
+    render(<SharedAnswerView />);
+    await screen.findByText('This page no longer has the share token');
+    expect(fetchShare).toHaveBeenCalledTimes(1);
   });
 
   it('still resolves the token after the fragment has been scrubbed (N-2)', async () => {
