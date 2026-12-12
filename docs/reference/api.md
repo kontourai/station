@@ -1942,6 +1942,33 @@ also return 404. A failed response cannot establish a command's outcome.
 See the [HTTP handlers](../../src-server/routes/orchestration/task-room-shared-http.ts)
 and [SDK retry rules](sdk.md#shared-task-agent-request-negotiation).
 
+### Shared answer comments
+
+Enable **Task review** alongside **Shared Task agents**. The account,
+browser and Project checks above apply even to reads. Start with the exact
+answer URL and append `/review` before the query string. Supply only
+`share`, `sequence`, `proposalDigest` and `contentDigest`, once each. Send
+`X-Station-Review-Actor: <encoded-id>` on every call, using
+`encodeURIComponent(principalId)` for the signed-in account. The header
+checks that the account still matches. It grants no access.
+
+Paths below are relative to `/api/tasks/:taskId/room/agent-results/:sessionId/:turnId`.
+Success returns HTTP 200 with `{success: true, data}`.
+
+| Method | Path | JSON body | `data` |
+| --- | --- | --- | --- |
+| GET | `/review` | — | `{reference, threads}` |
+| POST | `/review` | `SharedAnswerReviewCreate` | `{reference, thread}` |
+| POST | `/review/:threadId` | `SharedAnswerReviewAppend` | `{reference, thread}` |
+
+The [commands](contracts.md#shared-answer-comments) cover only that published
+answer. A disabled preview returns 404 with `feature_preview_disabled`. A
+mismatched account, selection or publication returns a generic 404.
+The [response guard](../../src-server/services/projects/project-response-guard.ts)
+rechecks access and preview state as it releases the uncached body. A response
+can stop after the 200 headers. [Read the thread again](sdk.md#shared-answer-comments)
+before acting on an uncertain write.
+
 ## Personal Task room agent requests
 
 `GET /api/tasks/:taskId/room/agent-requests` returns the authorized, versioned
@@ -10266,6 +10293,9 @@ current authority before receipt/index and submission commits; a Project change
 or revocation during execution cannot redirect publication to its replacement.
 
 ### Anchored feedback
+
+For Project members reviewing a published answer, use the separate
+[shared answer comments](#shared-answer-comments) routes.
 
 Personal runtimes mount review routes under `/api/tasks/:taskId/review`, using
 Task room request authority. Reads require `orchestration:read`; comment

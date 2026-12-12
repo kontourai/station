@@ -1274,6 +1274,36 @@ current authority can report `not-sent`. A refused withdrawal leaves the
 original request outstanding. A durable `refused` record was accepted into
 the journal. Only a published result proves that an answer is available.
 
+### Shared answer comments
+
+Use `@kontourai/station-sdk/client` in a signed-in browser on the publishing
+Station's origin. Take `scope` (`SharedTaskIdentity`) and `reference`
+(`SharedResultRef`) from the [shared Task flow](#shared-task-agent-request-negotiation).
+Verify the answer with `fetchSharedTaskRoomResult` before anchoring a quote.
+
+```ts
+const options = { authentication: 'omit', shareId, isCurrent, signal } as const
+const args = [apiBase, scope, reference, principalId] as const
+const threads = await fetchSharedAnswerReview(...args, options)
+```
+
+Use the current account's `principalId`. The client sets the
+[actor header](api.md#shared-answer-comments) and rejects caller headers,
+explicit credentials and separate request scopes. Invalidate `isCurrent`
+when authority changes. The abort signal is optional.
+
+| Call | Result |
+| --- | --- |
+| `fetchSharedAnswerReview(...args, options)` | Read-only list of `SharedAnswerReviewThread` |
+| `createSharedAnswerReview(...args, input, options)` | Thread opened with the requested anchor, author and body |
+| `appendSharedAnswerReview(...args, threadId, input, options)` | Selected thread ending with the requested action, author and text or reason |
+
+Use the [shared commands](contracts.md#shared-answer-comments) for `input`.
+The client caps responses at 8 MiB and checks the answer reference, thread
+history and unique thread IDs. A failed read leaves the comments unknown.
+If a write lacks a matching acknowledgement, read again before acting.
+Never replay it automatically.
+
 ### Project Room coordinator
 
 `@kontourai/station-sdk/project-room-coordinator` reaches the `#general`
@@ -7879,6 +7909,9 @@ unavailability, never empty transcript success. The CLI and Station-control MCP
 use these same fetchers.
 
 ### Task review threads
+
+For a published answer in a guest browser, use the
+[shared answer comments client](#shared-answer-comments).
 
 `taskCodeReviewQueryKey(scope, projectId, taskId, taskCreatedAt)`,
 `useTaskCodeReviewQuery(scope, projectId, taskId, taskCreatedAt, enabled)` and

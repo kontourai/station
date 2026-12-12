@@ -39,6 +39,26 @@ these storage owners have no such guarantee. On restart Station rechecks
 the original sign-in, Device grant, membership revision and saved selections.
 A replacement sign-in cannot resume the old work.
 
+### Review a published answer
+
+**Task review** adds [comments](../guides/agent-configuration.md#comment-on-a-shared-answer)
+to **Shared Task agents**. Turning off **Task review** leaves discussion and
+Agent requests available. Reading or writing comments requires both previews
+and Project execute permission.
+
+| Action | Scope |
+| --- | --- |
+| **Reply** in discussion | A human message in the shared Task |
+| **Comments** on an answer | Threads on this publication and answer version only. The count includes resolved threads. |
+| **Quote selection** | A unique literal passage of the Markdown source, or the exact occurrence selected in **Plain text** |
+| **Refine this answer** | A new Agent request. Comments stay out of ordinary refinement and the revision starts with its own review. |
+
+Changing threads or answers with an unsaved note requires a discard decision.
+After an unconfirmed write, check the thread before choosing **Start fresh**.
+A new publication cannot inherit earlier comments. The [review routes](../reference/api.md#shared-answer-comments)
+give members no access to private Runs, Plans, summaries, captures or personal
+review delivery.
+
 ### Private shared reservation
 
 The [request journal](../../src-server/services/projects/task-room-work-module.ts)

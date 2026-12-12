@@ -175,15 +175,23 @@ Leave `STATION_GUEST_AGENT_PILOT_MODEL` unset for the ordinary guest journey.
 To exercise [two real model requests](../../tests/helpers/guest-agent-handoff.ts),
 set it to an exact installed local Ollama tag for the guest suite. Use an
 isolated Station, approved compute and synthetic content. The operator API sets
-the provider, preview and roles. The operator creates the Agent in Project
-settings and checks the saved audience, connection and model.
+the provider, roles and both previews (`shared-task-agents` and `task-review`).
+The operator [creates the Agent](../guides/agent-configuration.md#inspect-shared-task-models)
+in Project settings and checks the saved audience, connection and model.
 
 | Step | Required observation |
 | --- | --- |
 | Preview off, then on | The disabled host identifies the preview. The Viewer and Commenter still cannot discover models or read answers when it is enabled. |
 | Both promoted to Contributor | Each account can open **Ask agent**. One asks about the edited Brief. Both read the same published answer naming Friday at 11. |
-| Second person refines | **Refine this answer** keeps the original thread, changes the turn and attributes the new answer to the other requester. Both browsers read the same revision. |
-| Roles restored | The demoted Viewer loses answer access while the remaining Contributor retains it. Both can still read the Brief after the preview is disabled. |
+| [Quote and reply](../../tests/helpers/guest-answer-review.ts) | The writer selects the answer in **Plain text** and uses Enter on **Quote selection** and **Post comment**. The reviewer taps **Comments**, sees the same quote and note, then taps **Reply** and **Post reply**. The writer sees the reply. |
+| Resolve and reopen | The writer resolves with a reason. The reviewer sees the reason and reopens by touch. Both see the reopened thread. Capture both browsers at 390 and 1440 pixels without horizontal overflow. Use light mode for the writer and dark mode for the reviewer. |
+| Second person refines | The reviewer chooses **Refine this answer** and writes a new request. Both see the same revision with a new turn and requester in the original Agent thread. Its comments are empty. Selecting **Original** restores the note and reply. |
+| Roles restored | The demoted Viewer loses the answer and comments. The remaining Contributor retains answer access. Both can still read the Brief after both previews are disabled. |
+
+Separately, the [member route suite](../../src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts)
+checks rejection of mismatched actors, quotes and answer references, withheld
+response bodies after a preview cycle or role downgrade, and exclusion of
+comments from ordinary refinement.
 
 Report the model, host, actual browser locations, assistance, revision and
 outcome. This extension cannot establish unassisted setup or two human users.
