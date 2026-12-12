@@ -114,7 +114,12 @@ that hold an outbox message say that their delivery status is unavailable. A
 chat with nothing in the outbox, one on another Station, and one with a turn
 running keep their own status, and the notice clears at the next successful
 read of the queue.
-The lookup examines released rows, and rows whose app was closed, at the next
+A first send with a private memory choice of `read-only` or `temporary`
+always needs an explicit **Retry** after confirmed non-delivery. The outbox
+keeps its message key and choice together and uses the restricted chat
+route again. It never falls back to a Normal chat.
+
+For ordinary sends the lookup examines released rows, and rows whose app was closed, at the next
 launch or reconnect: never received → sent again with the same key; started →
 done; received → asked again later; queued in Station’s inbox → retained for
 inspection (the outbox does not yet settle that answer); possibly started, or the conversation runs

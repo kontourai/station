@@ -952,6 +952,12 @@ To start a restricted chat, post the foreground message with
 chat on this Station can use this path. If the request fails, never retry
 on the ordinary chat endpoint. Preserve the message key and the selection.
 
+A fresh foreground Normal chat turn can return
+`data.privateMemory: "pending-review"` after the provider accepts the message
+and Station verifies the pending proposal in the owner's queue. Only the
+host operator's explicit `Remember: topic = value` request in a direct chat
+qualifies. A replay omits the field. Review is still required.
+
 `GET /api/knowledge/memory/erasure-preview?kind=record|proposal&id=<id>`
 returns the target's `{ kind, id, title }` without changing it. It does not
 calculate a cascade or expose erasure.

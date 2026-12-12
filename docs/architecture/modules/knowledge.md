@@ -99,8 +99,18 @@ Existing roots without the policy retain their prior access rules.
 
 The default-off Private memory preview registers a per-owner `corpus-private-memory`
 root through the same registry. Its adapter validates the exact private
-registration on each access and exposes ordinary record reads only; create
-proposals use the explicit memory route. The registry and adapter reject paths
+registration on each access and exposes ordinary record reads only. Owners
+can propose a memory or correction through the memory route.
+[`prepareChatMemoryCapture`](../../../src-server/knowledge-store/chat-memory-capture.ts)
+also handles explicit single-line requests from fresh foreground Normal
+chats. It verifies the recorded owner and direct chat again after provider
+acceptance, then checks the pending proposal before returning a receipt.
+[`ChatMemoryPolicy`](../../../src-server/knowledge-store/chat-memory-policy.ts)
+binds settings to owner and conversation across engine changes. A restricted
+first send saves its choice before dispatch. Attributed proposals require
+Normal mode for every source session.
+
+The registry and adapter reject paths
 that alias another author-private root, with authorization and path identity
 rechecked at response delivery. Corpus receives Station's coordination lock and
 home-identity check; ordinary access does not enable purge. Pending proposals
@@ -127,6 +137,14 @@ check the current owner, preview and chat policy at invocation. For Claude Code,
 Codex and ACP, only the owner's first typed turn in a fresh local session qualifies.
 Station keeps the brief out of the authored message and replay metadata. Engines
 may keep it in their own conversation history.
+
+For delegated work on this Station,
+[`delegatedKnowledge`](../../../src-server/services/knowledge/delegated-knowledge.ts)
+records hashes of the Project source registrations read by a child. Automatic
+delivery and Task status and event reads recheck both conversations, their
+recorded owner, Project identity, access and registrations. Nested parents
+inherit these checks. This covers Station's registered sources. Shell reads
+and other providers' own tools have separate access controls.
 
 The SDK client is `createPrivateMemoryClient`.
 [Review route tests](../../../src-server/routes/knowledge/__tests__/memory-review.routes.test.ts)

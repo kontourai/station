@@ -362,8 +362,9 @@ your words as evidence and creates your private store on the first draft.
 In a **Normal** direct chat on your personal Station, you can also send
 one line like `Remember: Writing style = I prefer short answers.` Station
 sends the message to the agent as usual. After the agent accepts the turn,
-Station can queue your exact words for review. Check **Your saved memories**
-to approve them. A reply from the agent alone does not confirm a save.
+Station can queue your exact words for review. When **Ready for review**
+appears, choose **Review** or open **Your saved memories** later. Choose
+**Remember** to approve it. An agent reply alone cannot confirm a save.
 
 This works for a fresh message typed by the host operator. It skips Project,
 Task, delegated and Standing Agent work, quoted text, messages with recognized

@@ -1865,6 +1865,9 @@ response refuses the choice. Pass `initialChatMemoryMode` on the first
 `sendExecutionMessage` only. The `InitialChatMemoryMode` contract accepts
 `read-only` and `temporary`. Omit the field for Normal. Preserve the key and
 mode when retrying a confirmed undelivered message.
+When `sendExecutionMessage` returns `privateMemory: 'pending-review'`,
+refresh the owner's queue and offer **Review**. This receipt only confirms
+a pending proposal. Replayed sends omit it.
 For a recorded chat, `chatMode(conversationId)` and
 `setChatMode(conversationId, mode)` return the server-confirmed `{mode}`.
 See [private memory](api.md#private-memory-preview) for availability and

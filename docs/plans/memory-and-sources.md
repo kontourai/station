@@ -90,6 +90,8 @@ partial results in both themes at 390px and 1440px, plus narrow desktop panes.
 | [Project settings browser](../../src-ui/src/__tests__/project-coordination-settings.browser.test.tsx) | Production controls, routed API fixtures, draft protection and layout. |
 | [Private memory decisions](../../src-server/routes/knowledge/__tests__/memory-review.routes.test.ts) | Operator proposals, approval, rejection, correction, stale replacements and what reaches the next brief. |
 | [First send](../../src-server/routes/orchestration/__tests__/approval-confinement.routes.test.ts) | Recorded choice before dispatch, person-authored requests, reviewed capture, refusals and retries. |
+| [First request in Chromium](../../tests/chat-multi-turn-context.spec.ts) | Save a memory through Settings, choose each restricted mode on Home and check the persisted setting and the exact first request received by a local Ollama fixture. |
+| [Delegated findings](../../src-server/services/orchestration/__tests__/delegation-result-delivery.test.ts) | Recheck local Project source identity and access after restart and before passing findings up a chain of agents. |
 | [Chat controls](../../src-ui/src/components/chat-dock/__tests__/ChatMemoryDialog.browser.test.tsx) | Keyboard selection, touch targets, saved setting and focus return in both themes. |
 | [Brief delivery](../../src-server/routes/chat/__tests__/chat-primary-stream.memory-brief.test.ts) | Changes to access, review and chat preferences between retrieval and the Station engine invocation. |
 | [Project dispatch](../../src-server/services/projects/__tests__/project-session-context-seam.test.ts) | Text delivered to adapter boundaries. |
