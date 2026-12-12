@@ -100,9 +100,9 @@ const NotificationsPage = lazy(() =>
     default: module.NotificationsPage,
   })),
 );
-const GuidanceView = lazy(() =>
-  import('../views/GuidanceView').then((module) => ({
-    default: module.GuidanceView,
+const SkillsPage = lazy(() =>
+  import('../views/SkillsPage').then((module) => ({
+    default: module.SkillsPage,
   })),
 );
 const AppsView = lazy(() =>
@@ -335,6 +335,7 @@ function AppViewContentBody({
   ) {
     return (
       <AgentsView
+        route={currentView}
         agents={agents}
         apiBase={apiBase}
         availableModels={availableModels}
@@ -345,7 +346,7 @@ function AppViewContentBody({
   }
 
   if (currentView.type === 'guidance') {
-    return <GuidanceView route={currentView} />;
+    return <SkillsPage route={currentView} />;
   }
   if (currentView.type === 'registry') {
     // Only a catalogue page renders a catalogue; any other registry view
@@ -428,7 +429,7 @@ function AppViewContentBody({
     currentView.type === 'connections-tool-edit'
   ) {
     return (
-      <CustomizeSectionFrame sectionId="tools">
+      <CustomizeSectionFrame sectionId="tools" phoneAdd="inline">
         <IntegrationsView />
       </CustomizeSectionFrame>
     );

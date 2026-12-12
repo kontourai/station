@@ -1,86 +1,9 @@
 import type {
   SchedulerJob,
   SchedulerRunOutcome,
-  SchedulerSchedule,
 } from '@kontourai/station-contracts/scheduler';
-import { cronToHuman } from '../../components/scheduler/CronEditor';
-import { formatSchedule } from '../../components/scheduler/scheduleValue';
 import { runInstant } from '../../utils/runTime';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
-
-const WEEKDAYS = [
-  'Sundays',
-  'Mondays',
-  'Tuesdays',
-  'Wednesdays',
-  'Thursdays',
-  'Fridays',
-  'Saturdays',
-];
-
-/** "8:00 AM" for an hour and minute of the wall clock, in the reader's locale. */
-function wallClock(hour: number, minute: number): string {
-  return new Date(Date.UTC(2001, 0, 1, hour, minute)).toLocaleTimeString(
-    undefined,
-    { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' },
-  );
-}
-
-/** ", Denver time" when the rule's zone is not the reader's; "" when it is. */
-function zoneSuffix(zone: string, readerZone: string | undefined): string {
-  if (zone === readerZone) return '';
-  if (/^(Etc\/)?(UTC|GMT|UCT|Zulu|Universal)$/.test(zone)) return ', UTC';
-  // POSIX signs are inverted: Etc/GMT+5 is five hours behind UTC.
-  const fixed = /^Etc\/GMT([+-])(\d{1,2})$/.exec(zone);
-  if (fixed) return `, UTC${fixed[1] === '+' ? '\u2212' : '+'}${fixed[2]}`;
-  const city = zone.split('/').at(-1)?.replaceAll('_', ' ');
-  return `, ${city ?? zone} time`;
-}
-
-/**
- * The schedule as a sentence: "Weekdays at 8:00 AM", "Mondays at 9:00 AM",
- * "Every 2 hours". A cron rule reads in the zone it is written in; the zone
- * is named only when it is not the reader's. A rule this cannot say plainly
- * falls back to the longer cron description, which names its zone.
- */
-export function scheduleSentence(
-  schedule: SchedulerSchedule,
-  readerZone: string | undefined,
-): string {
-  if (schedule.kind === 'every') return formatSchedule(schedule);
-  if (schedule.kind === 'at')
-    return `Once, ${new Date(schedule.timeMs).toLocaleString(undefined, {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-      hour: 'numeric',
-      minute: '2-digit',
-    })}`;
-  const zone = schedule.timezone ?? 'UTC';
-  const fields = schedule.expr.trim().split(/\s+/);
-  const [minute, hour, dom, month, dow] = fields;
-  const plain = (value: string | undefined) =>
-    value !== undefined && /^\d{1,2}$/.test(value);
-  if (fields.length === 5 && plain(minute) && plain(hour) && dom === '*') {
-    const time = wallClock(Number(hour), Number(minute));
-    const days =
-      month !== '*'
-        ? null
-        : dow === '*'
-          ? 'Every day'
-          : dow === '1-5'
-            ? 'Weekdays'
-            : dow === '0,6' || dow === '6,0'
-              ? 'Weekends'
-              : /^[0-6]$/.test(dow ?? '')
-                ? WEEKDAYS[Number(dow)]
-                : null;
-    if (days) return `${days} at ${time}${zoneSuffix(zone, readerZone)}`;
-  }
-  return (
-    cronToHuman(schedule.expr, { timezone: schedule.timezone }) ?? schedule.expr
-  );
-}
 
 /** "Mon 8:00 AM", with the date when it is more than six days away. */
 function runLabel(at: number, now: number): string {

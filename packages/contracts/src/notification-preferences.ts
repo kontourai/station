@@ -1,3 +1,4 @@
+import type { AllowedApprovalDecision } from './input-request.js';
 import type { NotificationUrgency, SurfaceId } from './notification.js';
 /**
  * Delivery preferences (#2586), persisted as `notification-preferences.json`
@@ -130,6 +131,7 @@ export type SurfaceDeliveryEntry =
       seq: number;
       kind: 'alert';
       notificationId: string;
+      allowedDecisions?: AllowedApprovalDecision['decision'][];
       title: string;
       body?: string;
       urgency: NotificationUrgency;

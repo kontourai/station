@@ -2,9 +2,11 @@
  * @vitest-environment jsdom
  */
 
+import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, test, vi } from 'vitest';
+import { NavigationProvider } from '../contexts/NavigationContext';
 import { AgentEditorForm } from '../views/AgentEditorForm';
 import type { AgentFormData } from '../views/agent-editor/types';
 
@@ -50,6 +52,10 @@ vi.mock('@kontourai/station-sdk', () => ({
   useACPConnectionsQuery: () => ({ data: [] }),
 }));
 
+vi.mock('../contexts/ProjectsContext', () => ({
+  useScopedProjectsQuery: () => ({ data: [] }),
+}));
+
 vi.mock('../components/icons/AgentIcon', () => ({
   AgentIcon: () => <div>icon</div>,
 }));
@@ -90,6 +96,7 @@ function createForm(overrides: Partial<AgentFormData> = {}): AgentFormData {
 function baseProps(overrides: Record<string, unknown> = {}) {
   return {
     form: createForm(),
+    tab: 'runs-on' as const,
     setForm: vi.fn(),
     isCreating: false,
     locked: false,
@@ -113,10 +120,6 @@ function baseProps(overrides: Record<string, unknown> = {}) {
     promptIsRequired: false,
     ...overrides,
   };
-}
-
-function tabButton(name: string) {
-  return screen.getByRole('heading', { name });
 }
 
 describe('AgentEditorForm', () => {
@@ -144,7 +147,14 @@ describe('AgentEditorForm', () => {
         }),
       );
       return (
-        <AgentEditorForm {...baseProps({ form, setForm, agentConnections })} />
+        <AgentEditorForm
+          {...baseProps({
+            form,
+            setForm,
+            agentConnections,
+            tab: 'instructions',
+          })}
+        />
       );
     }
     render(<Editor />);
@@ -164,17 +174,13 @@ describe('AgentEditorForm', () => {
     expect(instructions.disabled).toBe(false);
   });
 
-  test('shows the existing agent ID only when advanced details are opened', () => {
-    render(<AgentEditorForm {...baseProps()} />);
-
-    expect(screen.queryByText('· agent-one')).toBeNull();
-    const details = screen.getByText('Advanced: agent ID').closest('details');
-    expect(details?.open).toBe(false);
-    fireEvent.click(screen.getByText('Advanced: agent ID'));
-    expect(details?.open).toBe(true);
-    expect((screen.getByLabelText('Agent ID') as HTMLInputElement).value).toBe(
-      'agent-one',
-    );
+  test('the Advanced tab exposes the existing Agent ID read-only', () => {
+    const { rerender } = render(<AgentEditorForm {...baseProps()} />);
+    expect(screen.queryByLabelText('Agent ID')).toBeNull();
+    rerender(<AgentEditorForm {...baseProps({ tab: 'advanced' })} />);
+    const field = screen.getByLabelText('Agent ID') as HTMLInputElement;
+    expect(field.value).toBe('agent-one');
+    expect(field.readOnly).toBe(true);
   });
 
   test('codex-bound agent with authored skills shows the Skills tab in a read-only validation state naming the engine', () => {
@@ -199,55 +205,23 @@ describe('AgentEditorForm', () => {
       skills: ['writing'],
     });
 
-    render(<AgentEditorForm {...baseProps({ form, agentConnections })} />);
+    render(
+      <NavigationProvider>
+        <AgentEditorForm
+          {...baseProps({ form, agentConnections, tab: 'skills' })}
+        />
+      </NavigationProvider>,
+    );
 
+    expect(screen.getByText('writing')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add skill' })).toBeNull();
     const banner = screen.getByRole('status');
     expect(banner.textContent).toContain(
       "Codex can't receive skills from Station",
     );
   });
 
-  test('codex-bound agent with nothing authored shows Skills and tools but no Commands or Engine connection section (archive#1195: toolServers is now deliverable)', () => {
-    agentConnections = [
-      {
-        id: 'codex',
-        kind: 'agent',
-        type: 'codex',
-        name: 'Codex',
-        enabled: true,
-        capabilities: ['agent-runtime'],
-        config: { executionClass: 'connected' },
-        status: 'ready',
-      },
-    ];
-    const form = createForm({
-      execution: {
-        agentConnectionId: 'codex',
-        modelConnectionId: '',
-        runtimeOptions: {},
-      },
-    });
-
-    render(<AgentEditorForm {...baseProps({ form, agentConnections })} />);
-
-    expect(
-      screen.queryByRole('heading', { name: 'Skills and tools' }),
-    ).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'Commands' })).toBeNull();
-    expect(tabButton('Basics')).toBeTruthy();
-    expect(tabButton('Engine')).toBeTruthy();
-    expect(
-      screen.queryByRole('heading', { name: 'Engine connection' }),
-    ).toBeNull();
-    // archive#1195: codex's toolServers cell flipped from unsupported to
-    // session/wire, so the Tools tab is always shown for a codex-bound
-    // agent now (deliverable, per deriveAgentEditorTabs's rule), even with
-    // nothing authored yet — the same rule that already keeps Claude's
-    // Tools tab always visible.
-    expect(tabButton('Skills and tools')).toBeTruthy();
-  });
-
-  test('uses one Model heading for an external engine with selectable catalog models', () => {
+  test('uses one Model field for an external engine with selectable catalog models', () => {
     agentConnections = [
       {
         id: 'codex',
@@ -273,7 +247,7 @@ describe('AgentEditorForm', () => {
 
     render(<AgentEditorForm {...baseProps({ form, agentConnections })} />);
 
-    expect(screen.getAllByRole('heading', { name: 'Model' })).toHaveLength(1);
+    expect(screen.getAllByLabelText('Model', { exact: true })).toHaveLength(1);
     expect(screen.queryByRole('heading', { name: 'Model options' })).toBeNull();
   });
 
@@ -301,68 +275,9 @@ describe('AgentEditorForm', () => {
 
     render(<AgentEditorForm {...baseProps({ form, agentConnections })} />);
 
-    expect(screen.getByRole('heading', { name: 'Model' })).toBeTruthy();
-    expect(screen.getByRole('status').textContent).toContain(
-      'Legacy Engine can’t receive model selection from Station',
-    );
-    expect(screen.getByRole('status').textContent).toContain('authored-model');
+    expect(screen.getByText('Legacy Engine chooses its model.')).toBeTruthy();
+    expect(screen.getByText('Saved model: authored-model')).toBeTruthy();
     expect(screen.queryByRole('combobox', { name: 'Model' })).toBeNull();
-  });
-
-  test('codex-bound agent exposes authored undeliverable commands read-only with catalog guidance', () => {
-    agentConnections = [
-      {
-        id: 'codex',
-        kind: 'agent',
-        type: 'codex',
-        name: 'Codex',
-        enabled: true,
-        capabilities: ['agent-runtime'],
-        config: { executionClass: 'connected' },
-        status: 'ready',
-      },
-    ];
-    const form = createForm({
-      execution: {
-        agentConnectionId: 'codex',
-        modelConnectionId: '',
-        runtimeOptions: {},
-      },
-    });
-    const onNavigate = vi.fn();
-
-    render(
-      <AgentEditorForm
-        {...baseProps({
-          form,
-          agentConnections,
-          onNavigate,
-          authoredCommands: {
-            review: {
-              name: 'release-review',
-              description: 'Review a release',
-              prompt: 'Inspect the release evidence.',
-            },
-          },
-        })}
-      />,
-    );
-
-    expect(screen.getByRole('status').textContent).toContain(
-      "Codex can't run Station-defined slash commands",
-    );
-    // Positive control for the catalog-owned test below: undeliverable
-    // authored commands DO render the Commands section heading.
-    expect(screen.getByRole('heading', { name: 'Commands' })).toBeTruthy();
-    expect(screen.getByText('/release-review')).toBeTruthy();
-    expect(screen.getByText('Inspect the release evidence.')).toBeTruthy();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Browse command catalog' }),
-    );
-    expect(onNavigate).toHaveBeenCalledWith({
-      type: 'guidance',
-      tab: 'commands',
-    });
   });
 
   test('station-deliverable commands remain catalog-owned with no editor tab', () => {
@@ -386,7 +301,7 @@ describe('AgentEditorForm', () => {
     expect(screen.queryByRole('heading', { name: 'Commands' })).toBeNull();
   });
 
-  test('Basic renders denials for an external engine separately from the Agent-configured ones', () => {
+  test('Permissions More renders built-in and authored denials separately', () => {
     agentConnections = [
       {
         id: 'codex',
@@ -411,10 +326,14 @@ describe('AgentEditorForm', () => {
             },
           }),
           agentConnections,
+          tab: 'permissions',
+          agent: { slug: agentId('agent-one'), name: 'Agent One' },
         })}
       />,
     );
 
+    expect(screen.queryByText('Built-in denials')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
     expect(screen.getByText('Built-in denials')).toBeTruthy();
     expect(screen.getByText('Operator-configured denials')).toBeTruthy();
     expect(screen.getByText('station-control_send_message')).toBeTruthy();
@@ -452,13 +371,18 @@ describe('AgentEditorForm', () => {
       },
     });
 
-    render(<AgentEditorForm {...baseProps({ form, agentConnections })} />);
+    render(
+      <NavigationProvider>
+        <AgentEditorForm
+          {...baseProps({ form, agentConnections, tab: 'skills' })}
+        />
+      </NavigationProvider>,
+    );
 
+    expect(screen.getByRole('button', { name: 'Add skill' })).toBeTruthy();
     expect(screen.queryByRole('status')).toBeNull();
     expect(
-      screen.getByText(
-        "This engine connection's default provides 2 skill(s) when the agent doesn't set its own.",
-      ),
+      screen.getByText('This engine connection supplies 2 default skills.'),
     ).toBeTruthy();
   });
 
@@ -525,7 +449,7 @@ describe('AgentEditorForm', () => {
         })}
       />,
     );
-    expect(screen.getByRole('heading', { name: 'Model' })).toBeTruthy();
+    expect(screen.getByLabelText('Provider', { exact: true })).toBeTruthy();
     expect(screen.getByText(/Station needs a ready provider/i)).toBeTruthy();
   });
 });

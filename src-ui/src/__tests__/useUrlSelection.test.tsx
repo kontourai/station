@@ -29,14 +29,11 @@ describe('useUrlSelection', () => {
     expect(result.current.selectedId).toBe('planner');
   });
 
-  test('canonicalizes a legacy agent path at store ingestion (Back/Forward and initial load)', () => {
-    // The real round-2 failure path: the browser lands on a legacy URL and the
-    // store — the pathname authority useUrlSelection consumes — parses it via
-    // its own popstate listener, which registers before App's rewrite runs.
+  test('selects the agent when browser history visits a retired Workflows link', () => {
     window.history.replaceState(
       {},
       '',
-      '/agents/planner/tools?source=bookmark',
+      '/agents/planner/workflows?source=bookmark',
     );
     window.dispatchEvent(new PopStateEvent('popstate'));
 
@@ -44,9 +41,7 @@ describe('useUrlSelection', () => {
       wrapper,
     });
 
-    // Selection sees the canonical slug, not 'planner/tools' …
     expect(result.current.selectedId).toBe('planner');
-    // … because ingestion rewrote the browser URL itself, keeping the query.
     expect(window.location.pathname).toBe('/agents/planner');
     expect(window.location.search).toBe('?source=bookmark');
   });

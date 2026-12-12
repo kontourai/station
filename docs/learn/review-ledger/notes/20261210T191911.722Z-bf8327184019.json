@@ -1,0 +1,7 @@
+{
+  "revision": "0de7fc52404ff1bceec0d16cf0964cb20e387b81",
+
+  "notes": [
+    {"path":"docs/testing/browser-smoke.md","note":"Checked the Agent CRUD smoke statement after the locator repair. The journey uses the Instructions tab and its textbox, updates through the same Agent route, then checks persisted Description and Instructions after reload and observes deletion.","inputs":["docs/testing/browser-smoke.md","tests/ui-crud-smoke.spec.ts"]}
+  ]
+}

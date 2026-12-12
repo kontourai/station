@@ -181,3 +181,8 @@ edbdf00d787d5dfa2fbf63d242d32b19a9ad0d26:src-ui/src/__tests__/fixtures/transcrip
 1a36366404ca4f3a4ce938e0c131e3fedd13eab1:src-server/routes/orchestration/__tests__/conversation-fork.qualification.test.ts:generic-api-key:1491
 # The same test value where the squash merge of #5979 put it on main.
 8dc09b552392d9252ade07f8a635bb2c17c8df57:src-server/routes/orchestration/__tests__/conversation-fork.qualification.test.ts:generic-api-key:1510
+
+# #6104: owner-attested synthetic request deduplication value used twice in
+# one Automation test. The fixture now generates the value for each run.
+c07ebaa2338bc9d05a5619522f12c69069fb21b2:src-server/security/__tests__/agent-schedule-authority.routes.test.ts:generic-api-key:1387
+c07ebaa2338bc9d05a5619522f12c69069fb21b2:src-server/security/__tests__/agent-schedule-authority.routes.test.ts:generic-api-key:1394

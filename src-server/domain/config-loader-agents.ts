@@ -553,6 +553,7 @@ export async function createAgentConfig(
 function mergeAgentConfigUpdate(
   existing: AgentSpec,
   updates: Partial<AgentSpec>,
+  reviewedToolSources: boolean,
 ): AgentSpec {
   const {
     slug: _ignoredSlug,
@@ -600,6 +601,15 @@ function mergeAgentConfigUpdate(
       };
     }
   }
+  if (updated.tools && submittedTools && !reviewedToolSources) {
+    const { mcpServerInstances: _untrusted, ...tools } = updated.tools;
+    updated.tools = {
+      ...tools,
+      ...(existing.tools?.mcpServerInstances
+        ? { mcpServerInstances: existing.tools.mcpServerInstances }
+        : {}),
+    };
+  }
   if (clearsProject) {
     delete updated.project;
   }
@@ -613,12 +623,17 @@ export async function updateAgentConfig(
   projectHomeDir: string,
   slug: string,
   updates: Partial<AgentSpec>,
+  options: { reviewedToolSources?: true } = {},
 ): Promise<AgentSpec> {
   return withAgentPersistenceLock(projectHomeDir, slug, async () => {
     assertCustomAgentIdentity(slug);
     assertRegistryIntegrityAtHomeSync(projectHomeDir);
     const existing = await loadAgentConfigAsStored(projectHomeDir, slug);
-    const updated = mergeAgentConfigUpdate(existing, updates);
+    const updated = mergeAgentConfigUpdate(
+      existing,
+      updates,
+      options.reviewedToolSources === true,
+    );
     // The WRITE is what decides the record, not the merge: the reserved
     // Station identity's binding is stripped there (archive#3662 delta H3),
     // so returning the merge result would report a field that is not on disk.

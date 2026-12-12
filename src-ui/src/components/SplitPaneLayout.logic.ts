@@ -9,14 +9,12 @@ import {
 // the persisted-state readers live in `split-pane-metrics.ts` so a reader that
 // needs only those does not pull this module's interaction code with it.
 export {
-  AGENTS_PANE_ID,
   clampPaneWidth,
   defaultSplitPaneState,
   FOLD_SNAP_MIN_DETAIL,
   FOLD_SNAP_MIN_LIST,
   foldSnappedListWidth,
   parseSplitPaneState,
-  readPersistedPaneCollapsed,
   SPLIT_PANE_DEFAULT_WIDTH,
   SPLIT_PANE_MAX_WIDTH,
   SPLIT_PANE_MIN_WIDTH,

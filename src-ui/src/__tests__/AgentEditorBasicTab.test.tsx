@@ -142,7 +142,7 @@ describe('AgentEditorBasicTab', () => {
       render(<AgentEditorBasicTab {...baseProps({ form: createForm() })} />);
 
       const select = screen.getByRole('combobox', {
-        name: 'Project',
+        name: 'Belongs to project',
       }) as HTMLSelectElement;
       expect(select.value).toBe('');
       const options = Array.from(
@@ -153,9 +153,7 @@ describe('AgentEditorBasicTab', () => {
         'demo-project',
         'other-project',
       ]);
-      expect(options[0].textContent).toBe(
-        'Global (available to every project)',
-      );
+      expect(options[0].textContent).toBe('Global');
       expect(screen.queryByText(/no longer exists/)).toBeNull();
     });
 
@@ -166,7 +164,7 @@ describe('AgentEditorBasicTab', () => {
       render(<AgentEditorBasicTab {...baseProps({ form })} />);
 
       const select = screen.getByRole('combobox', {
-        name: 'Project',
+        name: 'Belongs to project',
       }) as HTMLSelectElement;
       expect(select.value).toBe('ghost-project');
       const options = Array.from(

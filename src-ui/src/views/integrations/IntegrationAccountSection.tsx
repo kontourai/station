@@ -11,6 +11,7 @@ import { ErrorState, Skeleton } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { openExternalLink } from '../../platform/openExternalLink';
 import { errorText } from '../../utils/errorText';
+import { formatDateTime } from '../../utils/relativeTime';
 import { ScopesField } from './ScopesField';
 
 /** The server resolves account ownership; this view never selects another person. */
@@ -18,6 +19,7 @@ export function IntegrationAccountSection(props: {
   integrationId: string;
   projectSlug?: string;
   requireSave?: boolean;
+  renewalFailed?: boolean;
   /** The integration's default scopes; the person can change them here. */
   defaultScopes?: string[];
 }) {
@@ -42,12 +44,14 @@ function IntegrationAccountControls({
   integrationId,
   projectSlug,
   requireSave = false,
+  renewalFailed = false,
   requestScope,
   defaultScopes,
 }: {
   integrationId: string;
   projectSlug?: string;
   requireSave?: boolean;
+  renewalFailed?: boolean;
   requestScope: ApiRequestScope;
   defaultScopes?: string[];
 }) {
@@ -125,6 +129,15 @@ function IntegrationAccountControls({
           : sharedAccount
             ? 'The shared Station account is not connected'
             : 'Your account is not connected';
+  const signInStatus = status?.connectedAs
+    ? status.hasRefreshToken
+      ? 'Signed in. Station can renew this sign-in when it connects.'
+      : status.accessTokenExpiresAt !== undefined
+        ? `Signed in until ${formatDateTime(status.accessTokenExpiresAt)}. Sign in again after that.`
+        : 'Signed in.'
+    : renewalFailed && sharedAccount
+      ? "The sign-in ended and couldn't be renewed."
+      : 'Not signed in yet.';
 
   return (
     <section
@@ -136,7 +149,7 @@ function IntegrationAccountControls({
       </h3>
       <p className="agent-editor__section-desc">
         {sharedAccount
-          ? 'This integration uses the shared Station account.'
+          ? 'This tool server uses the shared Station account.'
           : 'Each person connects their own account.'}
       </p>
       {requireSave ? (
@@ -154,6 +167,7 @@ function IntegrationAccountControls({
           <p role="status" className="integration-account__status">
             {connectedLabel}
           </p>
+          <p className="integration-account__status">{signInStatus}</p>
           <ScopesField
             id={scopesId}
             label="Scopes"

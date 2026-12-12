@@ -1,3 +1,4 @@
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { ToolCallDisplay } from '../components/chat/ToolCallDisplay';
 /**
  * @vitest-environment jsdom
@@ -452,6 +453,7 @@ test('a collapsed run still surfaces Allow once under the summary', async () => 
           needsApproval: true,
           state: 'awaiting-approval',
           approvalId: 'a1',
+          allowedDecisions: approvalDecisions(),
         },
       ]}
       textContent=""

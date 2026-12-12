@@ -1,5 +1,9 @@
 import type { PullRequestLinkIdentity } from './conversation-pull-request-links.js';
-import type { InputRequestUrl, InputRequestUrlBody } from './input-request.js';
+import type {
+  AllowedApprovalDecision,
+  InputRequestUrl,
+  InputRequestUrlBody,
+} from './input-request.js';
 import type { NotificationAction } from './notification.js';
 import type { RequestAnswerability } from './orchestration.js';
 import type { RequestOpenedEvent } from './runtime-events.js';
@@ -79,6 +83,10 @@ export type AttentionRequestInspection =
       answerability: RequestAnswerability;
       canRespond: boolean;
       requiresAnswers?: boolean;
+      /** Identifies the full request binding required for an allow. */
+      approvalContentDigest?: string;
+      approvalOnceUnavailable?: true;
+      allowedDecisions?: AllowedApprovalDecision[];
     }
   | {
       state: 'changed' | 'resolved' | 'unavailable';
@@ -155,6 +163,7 @@ export interface ApprovalAttentionItem extends AttentionItemBase {
   requestReference?: AttentionRequestReference;
   source: { notificationId: string; notificationSource: string };
   actions: NotificationAction[];
+  allowedDecisions?: AllowedApprovalDecision[];
   openHref?: string;
 }
 
@@ -257,6 +266,8 @@ export interface AttentionPeerRequestReference {
    * means it did not say (an older Station).
    */
   callerCanRespond?: boolean;
+  approvalOnceUnavailable?: true;
+  allowedDecisions?: AllowedApprovalDecision[];
 }
 
 /** See `NeedsInputAttentionItem` — same request-evidence projection, review_pending kind. */

@@ -34,8 +34,8 @@ vi.mock('../views/AgentsView', () => ({
     </div>
   ),
 }));
-vi.mock('../views/GuidanceView', () => ({
-  GuidanceView: () => <div>Skills page</div>,
+vi.mock('../views/SkillsPage', () => ({
+  SkillsPage: () => <div>Skills page</div>,
 }));
 vi.mock('../views/connections-hub/ComputersPage', () => ({
   ComputersPage: () => <div>ComputersPage</div>,
@@ -505,7 +505,7 @@ describe('AppViewContent — catalogue pages', () => {
     render(
       <AppViewContent
         {...baseProps}
-        currentView={{ type: 'registry', tab: 'skills' }}
+        currentView={{ type: 'registry', tab: 'layouts' }}
       />,
     );
     expect(await screen.findByText('Registry')).toBeTruthy();

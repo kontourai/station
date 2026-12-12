@@ -32,10 +32,10 @@ node examples/mcp-ui-demo/server.mjs   # speaks MCP over stdio
    }
    ```
 
-   Add via Connections → Tools, or `POST /integrations`; newly created sources
-   start disabled. Enable the source in Connections, then open an Agent's
-   **Add tools** picker and open the source’s **About this source → Check for new tools** to discover its actions
-   before attaching them. Select `status_panel` to add it to the Agent.
+   Add the source in **Customize → Tools**, or use `POST /integrations`.
+   Enable the source and check for tools there. In **Customize → Agents**,
+   open an Agent's **Tools** tab and choose **Add tool server**. Pick the
+   source, then use **Choose tools** to select `status_panel` and save.
 
 2. **Reference it from a layout** as an `mcp-tool-ui` component:
 

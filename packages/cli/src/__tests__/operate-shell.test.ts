@@ -22,6 +22,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { PassThrough } from 'node:stream';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   type OperateStdout,
@@ -364,7 +365,8 @@ describe('station operate shell — SSE lifecycle, keypress wiring, teardown (#1
       createdAt: new Date().toISOString(),
       method: 'request.opened',
       requestId: 'req-1',
-      requestType: 'tool-permission',
+      requestType: 'permission',
+      allowedDecisions: approvalDecisions(),
       title: 'Run shell command',
       payload: { toolName: 'Bash', toolInput: { command: 'rm -rf /tmp/x' } },
     });

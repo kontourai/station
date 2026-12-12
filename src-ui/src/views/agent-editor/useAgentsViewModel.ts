@@ -1,8 +1,9 @@
-import { requiresAuthoredAgentPrompt } from '@kontourai/station-contracts/agent-validation';
+import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import {
   isAgentToolsActivatingError,
+  StationHttpError,
   useAgentQuery,
   useAgentToolsQuery,
   useEngineConnectionsQuery,
@@ -17,7 +18,6 @@ import {
   type AgentRunnability,
   agentRunnability,
 } from '../../components/agent-runnability';
-import { GLOBAL_CONTEXT } from '../../components/modals/new-chat-modal-utils';
 import {
   type AgentData,
   useAgentActions,
@@ -27,11 +27,11 @@ import {
 import { useConfig } from '../../contexts/ConfigContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useAIEnrich } from '../../hooks/useAIEnrich';
+import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
 import { useDegradedQueryState } from '../../hooks/useDegradedQueryState';
-import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { useUrlSelection } from '../../hooks/useUrlSelection';
-import { dispatchNewChatIntent } from '../../lib/newChatIntent';
+import { agentRunsOn } from '../../lib/agentRunsOn';
 import type { NavigationView, Tool } from '../../types';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import {
@@ -42,17 +42,12 @@ import { StationUiError } from '../../utils/StationUiError';
 import type { EngineKind } from './AgentEditorEngineSelection';
 import { resolveAgentEditorReadState } from './agentEditorReadState';
 import {
-  buildAgentsViewEmptyContent,
-  buildAgentsViewItems,
-} from './agentsViewHelpers';
-import {
   agentSaveErrorMessage,
   buildAgentPayload,
+  buildAgentUpdatePayload,
   cloneableAgentFields,
   createEmptyAgentForm,
   createEngineIsReady,
-  createIsBlocked,
-  createNewAgentForm,
   formFromAgent,
   groupAgentToolsByServer,
   isAgentFormDirty,
@@ -64,6 +59,12 @@ import type { AgentFormData } from './types';
 interface UseAgentsViewModelArgs {
   agents: AgentData[];
   onNavigate: (view: NavigationView) => void;
+  route?: NavigationView;
+  authority?: {
+    apiBase: string;
+    authorityKey: string;
+    isCurrent: () => boolean;
+  };
 }
 
 export function resolveAuthoritativeLoadedAgent(
@@ -105,34 +106,25 @@ function navigateFix(agent: AgentData, route: AgentFixRoute) {
 export function useAgentsViewModel({
   agents,
   onNavigate,
+  route,
+  authority,
 }: UseAgentsViewModelArgs) {
   const liveAgents = useAgents();
-  /**
-   * archive#3751: whether the readiness words on these rows describe the
-   * runtime as it is NOW. `/api/agents` serves the last stable catalog while
-   * the runtime is mid-reconciliation and says so (`catalogState`), which the
-   * SDK used to drop.
-   */
-  const readinessKnown = useAgentCatalogReconciling() !== true;
+  const readinessKnown = !useAgentCatalogReconciling();
   const appConfig = useConfig();
   const { createAgent, updateAgent, deleteAgent } = useAgentActions();
   const { enrich, isEnriching } = useAIEnrich();
   const {
-    selectedId: urlSlug,
+    selectedId: selection,
     select: urlSelect,
     deselect: urlDeselect,
   } = useUrlSelection('/agents');
 
+  const urlSlug = route?.type === 'agent-edit' ? route.slug : selection;
   const selectedSlug = urlSlug === 'new' ? null : urlSlug;
   const selectedAgentSlug = selectedSlug ?? undefined;
   const [isCreating, setIsCreating] = useState(urlSlug === 'new');
-  /**
-   * DESIGN.md §4 — creation is a two-beat flow: choose a starting point, then
-   * fill the form it prepared. `startingPointChosen` is beat two, and
-   * `copyPicking` is the "Copy an existing agent" detour between them.
-   */
-  const [startingPointChosen, setStartingPointChosen] = useState(false);
-  const [copyPicking, setCopyPicking] = useState(false);
+  const [copySource, setCopySource] = useState<AgentData>();
   /**
    * §4's "one-line success notice" lives in the URL, not in state. Navigating
    * from `/agents/new` to `/agents/<slug>` resets this hook's per-record
@@ -156,7 +148,6 @@ export function useAgentsViewModel({
   const [pendingCreatedSlug, setPendingCreatedSlug] = useState<string | null>(
     null,
   );
-  const [search, setSearch] = useState('');
   const { data: agentConnections = [] } = useEngineConnectionsQuery() as {
     data?: ConnectionConfig[];
   };
@@ -174,7 +165,8 @@ export function useAgentsViewModel({
   const [savedForm, setSavedForm] = useState<AgentFormData>(() =>
     createEmptyAgentForm(defaultManagedRuntimeId),
   );
-  const [isSaving, setIsSaving] = useState(false);
+  const [creatingSave, setCreatingSave] = useState(false);
+  const draftDirty = useRef(false);
   const [isLocked, setIsLocked] = useState(true);
   const [actionError, setActionError] = useState<string | null>(null);
   const [enableError, setEnableError] = useState<string | null>(null);
@@ -354,55 +346,29 @@ export function useAgentsViewModel({
   );
 
   const allAgents = liveAgents.length > 0 ? liveAgents : agents;
-  const filteredAgents = useMemo(() => {
-    const q = search.toLowerCase();
-    return allAgents.filter(
-      (agent) =>
-        !q ||
-        agent.name.toLowerCase().includes(q) ||
-        agent.slug.toLowerCase().includes(q),
+  const storedDefault = appConfig?.newChatDefault?.agent;
+  const chosenDefault = allAgents.find((agent) => agent.slug === storedDefault);
+  const defaultAgent =
+    chosenDefault ??
+    allAgents.find(
+      (agent) => !agent.project && agentRunnability(agent).runnable,
     );
-  }, [allAgents, search]);
-
-  // archive#3843: the rail's one fixing verb names the machine an engine would be
-  // set up on. Read from the same status query the rest of the app uses.
-  const devicePresentation = useDevicePresentation();
-  const listItems = useMemo(
-    () =>
-      buildAgentsViewItems(
-        filteredAgents,
-        {
-          onChat: (agent) =>
-            dispatchNewChatIntent({
-              selection: {
-                context: agent.project || GLOBAL_CONTEXT,
-                agentSlug: agent.slug,
-              },
-            }),
-          onFix: navigateFix,
-        },
-        { readinessKnown, devicePresentation },
-      ),
-    [devicePresentation, filteredAgents, readinessKnown],
+  const defaultExecution = useMemo(() => {
+    const fields = defaultAgent
+      ? formFromAgent(defaultAgent)
+      : createEmptyAgentForm();
+    return {
+      modelId: fields.modelId,
+      execution: {
+        ...fields.execution,
+        approvalMode: undefined,
+      },
+    };
+  }, [defaultAgent]);
+  const blankDraft = useMemo(
+    () => ({ ...createEmptyAgentForm(), ...defaultExecution }),
+    [defaultExecution],
   );
-
-  /*
-   * DESIGN.md §2's empty state is about having no AGENTS, and this slot is the
-   * detail pane with nothing selected. Rendering it unconditionally printed
-   * "No agents of your own yet" beside a rail listing four, so
-   * it renders only when the claim is true; otherwise SplitPaneLayout's own
-   * "Select an agent to edit" stands.
-   */
-  const authoredAgents = allAgents.filter((agent) => !agent.engineDefault);
-  const emptyContent =
-    authoredAgents.length === 0
-      ? buildAgentsViewEmptyContent({
-          agentsCount: authoredAgents.length,
-          onCreateBlank: () => {
-            handleNew();
-          },
-        })
-      : undefined;
 
   // The selection is URL-driven, so browser navigation must restore the
   // editor state as well as its mode. Entering /agents/new outside handleNew
@@ -424,8 +390,7 @@ export function useAgentsViewModel({
       // guard armed for a form nobody can see.
       const blank = createEmptyAgentForm(defaultManagedRuntimeId);
       setIsCreating(false);
-      setStartingPointChosen(false);
-      setCopyPicking(false);
+      setCopySource(undefined);
       setEngineKindOverride(null);
       setForm(blank);
       setSavedForm(blank);
@@ -442,19 +407,18 @@ export function useAgentsViewModel({
       return;
     }
 
-    const base = createNewAgentForm(undefined, defaultManagedRuntimeId);
-    setStartingPointChosen(false);
-    setCopyPicking(false);
+    const base = blankDraft;
+    setCopySource(undefined);
     setEngineKindOverride(null);
     setForm(base);
     setSavedForm(base);
     setActionError(null);
     setValidationErrors({});
     setEnableError(null);
-  }, [defaultManagedRuntimeId, urlSlug]);
+  }, [blankDraft, defaultManagedRuntimeId, urlSlug]);
 
   useEffect(() => {
-    if (!authoritativeLoadedAgent || isCreating) {
+    if (!authoritativeLoadedAgent || isCreating || draftDirty.current) {
       return;
     }
 
@@ -464,82 +428,141 @@ export function useAgentsViewModel({
     setIsLocked(true);
   }, [authoritativeLoadedAgent, isCreating]);
 
-  // archive#3662: CREATE ONLY. A new Agent's form is built
-  // before the connections query resolves, so it legitimately picks up the
-  // managed runtime once it does. Applying the same fill to a LOADED Agent
-  // re-created the binding the heal had just removed — an absent binding on a
-  // persisted record is Station's own engine, not a form that has not loaded
-  // yet, and the two are indistinguishable from inside this effect.
   useEffect(() => {
-    if (!isCreating || !defaultManagedRuntimeId) {
-      return;
-    }
+    if (!isCreating || copySource) return;
     setForm((current) =>
-      current.execution.agentConnectionId
-        ? current
-        : {
-            ...current,
-            execution: {
-              ...current.execution,
-              agentConnectionId: defaultManagedRuntimeId,
-            },
-          },
+      current.name || current.prompt ? current : blankDraft,
     );
     setSavedForm((current) =>
-      current.execution.agentConnectionId
-        ? current
-        : {
-            ...current,
-            execution: {
-              ...current.execution,
-              agentConnectionId: defaultManagedRuntimeId,
-            },
-          },
+      current.name || current.prompt ? current : blankDraft,
     );
-  }, [defaultManagedRuntimeId, isCreating]);
+  }, [blankDraft, copySource, isCreating]);
 
-  /**
-   * Whether THIS engine delivers a system prompt of its own — the matrix
-   * answer `validateAgentForm` needs. Hoisted out of `validate` because the
-   * form has to say the field is required BEFORE the button is pressed
-   * (archive#3741), and the button has to be gated on the same answer.
-   */
-  const engineDeliversNativePrompt =
-    resolveEngineCapabilityMatrix(
-      form.execution.agentConnectionId,
-      agentConnections.find(
-        (connection) => connection.id === form.execution.agentConnectionId,
-      ),
-    ).systemPrompt.state === 'native';
-  /**
-   *.and whether this particular agent must author one. The reserved
-   * `station` Agent runs on Station's own prompt, so the same predicate the
-   * save applies is the one the asterisk reads.
-   */
-  const promptIsRequired = requiresAuthoredAgentPrompt(
-    form.slug,
-    engineDeliversNativePrompt,
+  const formErrors = useMemo(
+    () => validateAgentForm(form, isCreating),
+    [form, isCreating],
   );
-
-  const formErrors = validateAgentForm(form, isCreating, {
-    requiresPrompt: engineDeliversNativePrompt,
-  });
-
   const validate = (): boolean => {
-    // DESIGN.md §4: engine readiness is NOT a post-submit validation any
-    // more. Create is disabled until an engine is chosen and that engine is
-    // Ready (`createEngineReady` below), with the fixing action shown inline
-    // beside the unready engine — so the state this error described can no
-    // longer be reached by pressing the button. Since archive#3741 the same
-    // holds for the required fields: Create is disabled while any of them is
-    // empty, so these messages are reachable only from Save on a loaded
-    // agent, never as the answer to pressing Create.
     setValidationErrors(formErrors);
     return Object.keys(formErrors).length === 0;
   };
 
-  const dirty = isAgentFormDirty(form, savedForm);
-  const { guard, DiscardModal } = useUnsavedGuard(dirty);
+  const patch =
+    !isCreating && form.slug && savedForm.slug
+      ? buildAgentUpdatePayload(form, savedForm)
+      : {};
+  const unsavedCount = Object.keys(patch).filter(
+    (key) => key !== 'editorSave',
+  ).length;
+  const dirty = isCreating
+    ? isAgentFormDirty(form, savedForm)
+    : unsavedCount > 0;
+  draftDirty.current = dirty;
+  const agentSave = useConfirmedWrite({
+    write: (input: {
+      slug: string;
+      visit: number;
+      snapshot: AgentFormData;
+      patch: typeof patch;
+    }) =>
+      authority
+        ? updateAgent(input.slug, input.patch, authority)
+        : updateAgent(input.slug, input.patch),
+    readBack: async (input) => {
+      if (
+        input.visit !== selectionVisitRef.current ||
+        (authority && !authority.isCurrent())
+      )
+        return 'unknown';
+      const result = await refetchAgent();
+      if (result.isError || result.data?.slug !== input.slug) return 'unknown';
+      const stored = formFromAgent(result.data as AgentData);
+      const remaining = buildAgentUpdatePayload(
+        {
+          ...input.snapshot,
+          toolSourceReview: undefined,
+          toolSourceConsent: undefined,
+        },
+        stored,
+      );
+      if (
+        Object.entries({
+          ...input.snapshot.toolSourceReview,
+          ...input.snapshot.toolSourceConsent,
+        }).some(
+          ([id, instance]) =>
+            stored.toolsOriginal?.mcpServerInstances?.[id] !== instance,
+        )
+      )
+        return 'absent';
+      return Object.keys(input.patch).every(
+        (key) => key === 'editorSave' || !Object.hasOwn(remaining, key),
+      )
+        ? 'applied'
+        : 'absent';
+    },
+    refusal: (error) =>
+      (error instanceof StationHttpError &&
+        error.status >= 400 &&
+        error.status < 500 &&
+        error.persisted === false) ||
+      (error &&
+        typeof error === 'object' &&
+        'code' in error &&
+        error.code === 'STATION_ENGINE_IS_APP_SETTING')
+        ? { said: agentSaveErrorMessage(error) }
+        : undefined,
+    onSaved: (result, input) => {
+      if (input.visit !== selectionVisitRef.current) return;
+      const savedTools =
+        result && typeof result === 'object' && 'tools' in result
+          ? (result.tools as AgentData['toolsConfig'])
+          : undefined;
+      const toolsOriginal = Object.hasOwn(input.patch, 'tools')
+        ? (savedTools ?? buildAgentPayload(input.snapshot).tools)
+        : input.snapshot.toolsOriginal;
+      const clean = {
+        ...input.snapshot,
+        toolsOriginal,
+        toolSourceReview: undefined,
+        toolSourceConsent: undefined,
+      };
+      setForm((current) =>
+        current === input.snapshot ? clean : { ...current, toolsOriginal },
+      );
+      setSavedForm(clean);
+    },
+  });
+  const { reset: resetAgentSave } = agentSave;
+  useEffect(() => {
+    if (selectedSlug) resetAgentSave();
+  }, [selectedSlug, resetAgentSave]);
+  const isSaving = creatingSave || agentSave.pending;
+
+  function discardDraft() {
+    if (isSaving) return;
+    setForm(
+      authoritativeLoadedAgent
+        ? formFromAgent(authoritativeLoadedAgent)
+        : savedForm,
+    );
+    setSavedForm(
+      authoritativeLoadedAgent
+        ? formFromAgent(authoritativeLoadedAgent)
+        : savedForm,
+    );
+    setValidationErrors({});
+    setActionError(null);
+    resetAgentSave();
+  }
+  const { guard, DiscardModal } = useUnsavedGuard(
+    dirty,
+    undefined,
+    (destination) =>
+      destination.type === 'agent-edit' &&
+      destination.slug === selectedSlug &&
+      (authority?.isCurrent() ?? true),
+  );
 
   // See `handleDuplicate`: the prepared copy goes to /agents/new once the
   // form it replaced no longer needs guarding.
@@ -563,106 +586,44 @@ export function useAgentsViewModel({
     );
   }, [dirty, pendingCreatedSlug]);
 
-  // A selection is a route change, and a dirty form's route change is already
-  // arbitrated by the unsaved guard (`registerNavigationGuard`). Wrapping that
-  // navigation in `guard` as well asked "Discard?" twice for one decision, so
-  // a dirty form only navigates here; the URL effect above resets the
-  // per-record state once the navigation is admitted.
-  function handleSelect(slug: string) {
-    urlSelect(slug);
-    if (dirty) return;
-    setIsCreating(false);
+  function handleNew() {
+    if (!dirty) {
+      createNavigationRef.current = urlSlug !== 'new';
+      setIsCreating(true);
+      handleBlank();
+    }
+    urlSelect('new');
+  }
+
+  function handleBlank() {
+    setCopySource(undefined);
     setEngineKindOverride(null);
+    setForm(blankDraft);
+    setSavedForm(blankDraft);
     setActionError(null);
     setValidationErrors({});
-  }
-
-  function handleNew(initialForm?: Partial<AgentFormData>) {
-    if (dirty && !initialForm && urlSlug !== 'new') {
-      // Same single decision; the URL effect prepares the blank form.
-      urlSelect('new');
-      return;
-    }
-    guard(() => {
-      // When this action changes the URL, the URL effect must retain the form
-      // prepared below instead of replacing the starting point just chosen.
-      createNavigationRef.current = urlSlug !== 'new';
-      urlSelect('new');
-      setIsCreating(true);
-      setStartingPointChosen(false);
-      setCopyPicking(false);
-      setEngineKindOverride(null);
-      const base = createNewAgentForm(initialForm, defaultManagedRuntimeId);
-      setForm(base);
-      setSavedForm(base);
-      setActionError(null);
-      setValidationErrors({});
-    });
-  }
-
-  /** §4 "Run it on Station": Station's engine, Basics + §3.3 + Instructions. */
-  function handleStartWithModel() {
-    setEngineKindOverride('model');
-    setForm((current) => ({
-      ...current,
-      execution: {
-        ...current.execution,
-        agentConnectionId: defaultManagedRuntimeId,
-        // Deliberately unset: "use the app default", the §3.3 picker's own
-        // default option. This used to capture whichever connection was ready
-        // AT THIS INSTANT, which wrote an empty id whenever the connections
-        // query had not resolved yet and left Create permanently disabled
-        // beside a picker listing a Ready connection (archive#3743).
-        // `resolveStationModelBinding` reads the live list instead.
-        modelConnectionId: '',
-        runtimeOptions: {},
-        modelOptions: {},
-      },
-    }));
-    setStartingPointChosen(true);
-  }
-
-  /**
-   * §4 "Wrap an installed agent CLI": the CLI is chosen in §3.2's radio list,
-   * NOT here — binding the first enabled engine would create an agent on an
-   * engine nobody named, and Create is gated on the choice being made.
-   */
-  function handleStartWithCli() {
-    setEngineKindOverride('cli');
-    setForm((current) => ({
-      ...current,
-      execution: {
-        ...current.execution,
-        agentConnectionId: '',
-        modelConnectionId: '',
-        runtimeOptions: {},
-        modelOptions: {},
-      },
-    }));
-    setStartingPointChosen(true);
   }
 
   /** §4 "Copy an existing agent": every field, name "<original> copy". */
   function handleCopyAgent(source: AgentData) {
     const copied = cloneableAgentFields(source);
     const next: AgentFormData = {
-      ...createEmptyAgentForm(defaultManagedRuntimeId),
+      ...createEmptyAgentForm(),
       ...copied,
-      name: `${source.name} copy`,
-      slug: `${source.slug}-copy`,
+      name: `${source.name.slice(0, 95)} copy`,
+      slug: `${source.slug.slice(0, 45)}-copy`,
     };
     setEngineKindOverride(null);
     setForm(next);
     setSavedForm(next);
-    setCopyPicking(false);
-    setStartingPointChosen(true);
+    setCopySource(source);
+    setActionError(null);
+    setValidationErrors({});
   }
 
   function handleDuplicate(source: AgentData) {
     guard(() => {
       setIsCreating(true);
-      setStartingPointChosen(true);
-      setCopyPicking(false);
       handleCopyAgent(source);
       if (urlSlug === 'new') return;
       // Confirming the discard prompt does not make the form clean in this
@@ -691,23 +652,45 @@ export function useAgentsViewModel({
     // Existing writes require the detail read for this exact route. A list
     // row alone cannot authorize a blank or mismatched form to overwrite it.
     if (!isCreating && !authoritativeLoadedAgent) return;
+    if (authority && !authority.isCurrent()) {
+      setActionError('Your access changed. Reopen this agent.');
+      return;
+    }
     // Keyboard/form submission reaches this handler without consulting the
     // disabled button. Do not create an Agent on an explicitly unready
     // connection just because another connection happens to be ready.
-    if (isCreating && !createEngineReady) return;
-    if (!validate()) return;
+    if (isSaving || !validate()) return;
+    if (isCreating && !createEngineReady) {
+      setActionError('Choose a ready engine or provider under Runs on.');
+      return;
+    }
+    if (!isCreating) {
+      if (
+        !selectedSlug ||
+        !unsavedCount ||
+        agentSave.state.kind === 'unconfirmed'
+      )
+        return;
+      await agentSave.run({
+        slug: selectedSlug,
+        visit: selectionVisitRef.current,
+        snapshot: form,
+        patch,
+      });
+      return;
+    }
     const savedDuringVisit = selectionVisitRef.current;
     const stillOnSavedRecord = () =>
       selectionVisitRef.current === savedDuringVisit;
     try {
-      setIsSaving(true);
+      setCreatingSave(true);
       setActionError(null);
-      const savedSnapshot = structuredClone(form);
-      const payload = buildAgentPayload(form, {
-        isCreating,
-        previousMaxSteps: isCreating ? undefined : savedForm.maxSteps,
+      const savedSnapshot = structuredClone({
+        ...form,
+        name: form.name.trim(),
       });
       if (isCreating) {
+        const payload = buildAgentPayload(savedSnapshot, { isCreating: true });
         // Select the slug the SERVER assigned, not the one typed into the
         // form: the create response carries the persisted identity, and the
         // mutation has already invalidated the agents query — so the list
@@ -732,17 +715,11 @@ export function useAgentsViewModel({
         // mount the guard. The effect below navigates on the first render
         // where the form is clean, so the guard has nothing to intercept.
         setPendingCreatedSlug(createdSlug);
-      } else {
-        await updateAgent(selectedSlug!, payload);
-        // A snapshot of the record just left would make the one now on
-        // screen read dirty against a form it never had.
-        if (!stillOnSavedRecord()) return;
-        setSavedForm(savedSnapshot);
       }
     } catch (err: unknown) {
       if (stillOnSavedRecord()) setActionError(agentSaveErrorMessage(err));
     } finally {
-      setIsSaving(false);
+      setCreatingSave(false);
     }
   }
 
@@ -765,8 +742,8 @@ export function useAgentsViewModel({
   // the same plugin/engineConnectionType facts as the collection, so ACP and
   // plugin Agents remain locked; a missing or mismatched detail fails closed.
   const selectedAgent =
-    allAgents.find((agent) => agent.slug === selectedSlug) ??
-    authoritativeLoadedAgent;
+    authoritativeLoadedAgent ??
+    allAgents.find((agent) => agent.slug === selectedSlug);
   const isPlugin = !!selectedAgent?.plugin && !isCreating;
   const isAcp = selectedAgent?.engineConnectionType === 'acp';
   // (archive#3027 follow-up): `engineDefault` is NOT a lock any more.
@@ -820,7 +797,8 @@ export function useAgentsViewModel({
   // different state from "still activating" and from a plain unavailable row:
   // it has a cause and a retry, and the pane owes the user both.
   const activationFailure = !isCreating
-    ? selectedAgent?.activationFailure
+    ? (selectedCatalogAgent?.activationFailure ??
+      selectedAgent?.activationFailure)
     : undefined;
 
   const selectedRunnability: AgentRunnability | undefined =
@@ -893,18 +871,45 @@ export function useAgentsViewModel({
     stationEngineSelectable: stationModelBinding.kind === 'resolved',
     namedCliEngineSelectable: isAgentConnectionSelectable(formBoundConnection),
   });
-  /**
-   * archive#3741: Create refused with "System prompt is required" for a field
-   * the form never marked, on a section the person was not looking at. The
-   * field says it is required now, and pressing Create is not how you find
-   * out — the button is disabled while the form is incomplete, exactly as it
-   * already was for an unready engine.
-   */
-  const createBlocked = createIsBlocked({
-    isCreating,
-    engineReady: createEngineReady,
-    formErrors,
-  });
+  const draftConnection = form.execution.agentConnectionId;
+  const creationRoute = agentRunsOn(
+    {
+      engineId: resolveEngineCapabilityMatrix(
+        draftConnection,
+        formBoundConnection,
+      ).engineId,
+      execution: {
+        ...(draftConnection && {
+          agentConnectionId: engineConnectionId(draftConnection),
+        }),
+        modelConnectionId: form.execution.modelConnectionId,
+        credentialProfileRef: form.execution.credentialProfileRef,
+        modelId: form.modelId || undefined,
+      },
+      modelOptions: (copySource ?? defaultAgent)?.modelOptions,
+    },
+    agentConnections,
+    modelConnections,
+    {
+      providerId: appConfig?.defaultLLMProvider,
+      model: appConfig?.defaultModel,
+    },
+  );
+  const defaultRouteSelected =
+    !copySource &&
+    form.execution.agentConnectionId ===
+      blankDraft.execution.agentConnectionId &&
+    form.execution.modelConnectionId ===
+      blankDraft.execution.modelConnectionId &&
+    form.execution.credentialProfileRef ===
+      blankDraft.execution.credentialProfileRef &&
+    form.modelId === blankDraft.modelId;
+  const creationRunsOn = [
+    chosenDefault && defaultRouteSelected ? 'Same as new chats' : undefined,
+    creationRoute.text,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   function handleConfigureConnection() {
     const connectionId = selectedAgent?.execution?.agentConnectionId;
@@ -916,16 +921,15 @@ export function useAgentsViewModel({
 
   return {
     DiscardModal,
-    // the UNFILTERED collection — `listItems` is
-    // already search-narrowed — so a stale/typed query never gets blamed
-    // for an emptiness a genuinely-empty agent roster caused on its own.
-    agentsCollectionEmpty: allAgents.length === 0,
     appConfig,
     availableSkills,
     availableTools,
     dirty,
+    discardDraft,
+    unsavedCount,
+    saveState: agentSave.state,
+    checkSave: agentSave.check,
     editorId,
-    emptyContent,
     enrich,
     error,
     form,
@@ -937,7 +941,6 @@ export function useAgentsViewModel({
       void refetchAgent();
     },
     handleSave,
-    handleSelect,
     integrationTools,
     isAcp,
     isCreating,
@@ -946,7 +949,6 @@ export function useAgentsViewModel({
     isLocked,
     isPlugin,
     isSaving,
-    listItems,
     locked,
     loadError:
       blockingLoadError ??
@@ -969,25 +971,19 @@ export function useAgentsViewModel({
       void refetchAgentTools?.();
     },
     onNavigate,
-    search,
     selectedAgent,
     selectedSlug,
     setForm,
     setIsLocked,
-    setSearch,
     setSavedForm,
-    startingPointChosen,
-    copyPicking,
-    setCopyPicking,
-    handleStartWithModel,
-    handleStartWithCli,
+    copySource,
+    creationRunsOn,
+    handleBlank,
     handleCopyAgent,
     handleDuplicate,
     handleFixAgent: navigateFix,
     engineKind,
     setEngineKindOverride,
-    createBlocked,
-    promptIsRequired,
     createdNotice:
       createdParam && !isCreating && form.name ? `${form.name} created.` : null,
     stationConnectionId: defaultManagedRuntimeId,

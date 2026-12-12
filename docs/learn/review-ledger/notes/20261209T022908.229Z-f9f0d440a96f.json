@@ -1,0 +1,121 @@
+{
+  "revision": "15b8c3bfc4436d2083b633fa31504be92f53bfcd",
+
+  "notes": [
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/adr/0017-browser-preview-host.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/architecture.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the cited scheduler and conversation deltas. The orchestration route can reconcile a committed receipt through the built-in scheduler while the proposal store owns settlement. The conversation schedule remains a lazy surface with a named recovery state.","inputs":["docs/architecture/module-map.md","src-server/routes/operations/scheduler.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/scheduling/builtin-scheduler.ts","src-server/services/scheduling/scheduler-ledger.ts","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Checked the new receipt-reader callback passed into agent schedule composition. It connects the existing scheduler ledger to the proposal settlement path. It adds no wake-up delivery, scheduling tick or unattended execution.","inputs":["docs/architecture/modules/background-services.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Checked the scheduler route delta. Chat writes carrying the observed job ID are refused if that ID no longer owns the name. Existing read authority and result receipt semantics still apply.","inputs":["docs/contexts/evidence-governance/CONTEXT.md","src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the scheduler route, runtime wiring and conversation projection. Chat destination rows carry the scheduler job ID. Matching it fences actions while recorded creator and current target govern execution.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/routes/operations/scheduler.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/scheduling/scheduled-conversation-runs.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/design/answer-share-permalinks.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/design/browser-preview-host-spike.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/design/browser-preview-pane-mvp.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/design/channel-home-authority.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the new named lazy failure for scheduled items in a conversation. The lazy activity slot retains its retry and reload controls, and composer draft and submit ownership stay with the existing composer.","inputs":["docs/design/chat-composer.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/design/local-bootstrap-token.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/design/operator-device-access.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/design/project-membership.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the conversation body change. The named schedule failure belongs to the existing lazy activity surface in the chat and does not change shell or board ownership.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the eager Station recovery controls against main and the chat schedule lazy boundary. Station Details mounts synchronously. A receipt action in a chat stays bound to the captured Station authority.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/design/survey-flow-review.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/design/task-room-agent-requests.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/design/terminal.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/glossary.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/guides/browser-workspace.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/guides/delegation-attempt-claims.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/guides/deployment-authentication.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/guides/deployment.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the two fixture viewports, shared schedule read-back, three matching forecast dates and actual Chromium keyboard scrolling in the schedule spec. The Playwright product suite remains the browser evidence owner.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/schedule.spec.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/guides/home-transfer-controller.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the linked SDK section. Existing positional arguments are preserved and a conversation row can supply the new optional job identity and captured request scope for scheduler actions.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/guides/local-collaboration-lab.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/guides/machine-relationships.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/guides/mobile-device-workspace.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/guides/operator-passkeys.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the agent schedule route and store changes. A person can reconcile a previously committed exact approval on the chat schedule read. The agent still proposes only and cannot create or recover a job on the person’s behalf.","inputs":["docs/guides/self-configuring-agent.md","src-server/routes/orchestration/agent-schedule.ts","src-server/services/orchestration/agent-schedule.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the built-in scheduler and ledger delta against the Starter intent. The published job list omits legacy notifyStart and the durable starter checks still accept the old false value and its absence. The focused starter replay test passed.","inputs":["docs/guides/starter-work.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/scheduling/builtin-scheduler.ts","src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/guides/walkthroughs.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/guides/web-push-notifications.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/guides/work-board-security.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the scheduler client, query, route and service deltas. Edit, pause and resume can carry the observed job ID in the query, and a stale ID is refused before acting. Manual run still uses the request body. Existing unkeyed calls retain their established contract.","inputs":["docs/reference/api.md","packages/sdk/src/client/scheduler.ts","packages/sdk/src/query-domains/scheduler.ts","src-server/routes/operations/scheduler.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/scheduling/builtin-scheduler.ts","src-server/services/scheduling/scheduler-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked runtime and built-in scheduler changes. The receipt lookup reads persisted scheduler state and adds no configuration, preview key or defaults.","inputs":["docs/reference/config.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/reference/connect.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/reference/contracts.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/reference/env-vars.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the documented SDK signatures against the fetcher and hooks. Optional job identity is sent in the mutation URL for edit and toggle. The manual run carries it in the request body and the scope stays in the protected transport.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/scheduler.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/reference/session-api.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/reference/usage-telemetry.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/security/remote-access-threat-model.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the scheduler form, host, dialog store and CSS delta. The starter journey still uses the same draft, create and settings entry points. The edited-proposal note now uses the shared Dialog subtitle and the cadence always reads from the draft.","inputs":["docs/user/getting-started.md","src-ui/src/components/scheduler/JobFormModal.tsx","src-ui/src/components/scheduler/SchedulerJobDialogHost.tsx","src-ui/src/contexts/scheduler-job-dialog-store.ts","src-ui/src/views/ScheduleView.css"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/user/pull-request-guides.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["docs/user/workspace-checkpoints.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["examples/mcp-ui-demo/README.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Reviewed the cited runtime-route change against this document. The only round-one change to that file supplies the scheduler receipt reader to the existing chat schedule composition. The routes and authority described here retain their existing wiring.","inputs":["examples/station-sessions-mcp/README.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the routed SDK guidance against the changed SDK reference. The optional scheduler job ID is additive and the existing contract and request wrappers remain the owners.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the adopted lazy failure pattern in ConversationBody. The schedule chunk now identifies its existing recovery surface through the shared LazyBoundary.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed the runtime route delta against the captured sign-in and step-up screens. It adds one scheduler receipt reader to chat schedule composition. The cited bootstrap and operator entry paths are unaffected, so the capture bytes and captured revision stay as recorded.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed the runtime route delta against the captured sign-in and step-up screens. It adds one scheduler receipt reader to chat schedule composition. The cited bootstrap and operator entry paths are unaffected, so the capture bytes and captured revision stay as recorded.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed the runtime route delta against the captured sign-in and step-up screens. It adds one scheduler receipt reader to chat schedule composition. The cited bootstrap and operator entry paths are unaffected, so the capture bytes and captured revision stay as recorded.","inputs":["docs/learn/media/operator-s4-step-up-review.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed the runtime route delta against the captured sign-in and step-up screens. It adds one scheduler receipt reader to chat schedule composition. The cited bootstrap and operator entry paths are unaffected, so the capture bytes and captured revision stay as recorded.","inputs":["docs/learn/media/operator-s4-after-step-up.png","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}
