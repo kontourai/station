@@ -5,8 +5,10 @@ import type {
   WorkspacePaneHostContract,
 } from '@kontourai/station-contracts/workspace-pane-host-contract';
 import {
+  lazy,
   type PointerEvent,
   type ReactNode,
+  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -16,8 +18,13 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
-import { PromptModal } from '../components/modals/PromptModal';
 import { useIsMobile } from '../hooks/useIsMobile';
+
+const PromptModal = lazy(() =>
+  import('../components/modals/PromptModal').then(({ PromptModal }) => ({
+    default: PromptModal,
+  })),
+);
 
 /**
  * The two contract members whose implementation is the SHELL's own chrome and
@@ -232,16 +239,18 @@ function HostPromptDialog({
 }) {
   return createPortal(
     <div className="confirm-modal-portal" onPointerDown={stopAtPortal}>
-      <PromptModal
-        isOpen
-        title={request.title}
-        label={request.label}
-        initialValue={request.initial}
-        paneHost={{ requester }}
-        confirmLabel="OK"
-        onConfirm={onSubmit}
-        onCancel={onCancel}
-      />
+      <Suspense fallback={null}>
+        <PromptModal
+          isOpen
+          title={request.title}
+          label={request.label}
+          initialValue={request.initial}
+          paneHost={{ requester }}
+          confirmLabel="OK"
+          onConfirm={onSubmit}
+          onCancel={onCancel}
+        />
+      </Suspense>
     </div>,
     document.body,
   );

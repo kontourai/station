@@ -79,6 +79,7 @@ export function PromptModal({
       onClose={onCancel}
       hideClose={!paneHost}
       size="sm"
+      panelClassName={paneHost ? undefined : 'dialog-prompt'}
       mobilePlacement={paneHost ? 'sheet' : 'center'}
       historyMode={paneHost ? 'none' : undefined}
       initialFocusRef={inputRef}

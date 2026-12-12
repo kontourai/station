@@ -1,3 +1,7 @@
+.modal-dialog.dialog-prompt {
+  width: auto;
+}
+
 .dialog-prompt__label {
   display: block;
   margin-bottom: 6px;

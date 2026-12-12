@@ -184,7 +184,7 @@ export function Dialog({
       initialFocusRef={initialFocusRef}
       initialFocusPolicy={initialFocusPolicy}
       returnFocusTarget={returnFocusTarget}
-      overlayClassName={`station-dialog__overlay ${centered ? 'station-dialog__overlay--centered' : 'responsive-sheet'} ${overlayClassName}`.trim()}
+      overlayClassName={`${centered ? 'modal-overlay' : 'station-dialog__overlay responsive-sheet'} ${overlayClassName}`.trim()}
       panelClassName={`station-dialog station-dialog--${size}${centered ? ' modal-dialog' : ''} ${panelClassName}`.trim()}
     >
       <div className="station-dialog__header">
