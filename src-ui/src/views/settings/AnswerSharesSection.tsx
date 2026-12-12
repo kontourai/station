@@ -70,11 +70,13 @@ function ShareRow({ share }: { share: AnswerShareSummary }) {
             {share.label ?? 'Shared answer'}
           </span>
         </div>
-        <div className="answer-shares__meta">
-          Created {formatDate(share.createdAt)} ·{' '}
-          {share.revokedAt
-            ? `Revoked ${formatDate(share.revokedAt)}`
-            : `${live ? 'Expires' : 'Expired'} ${formatDate(share.expiresAt)}`}
+        <div className="answer-shares__meta answer-shares__dates">
+          <span>Created {formatDate(share.createdAt)}</span>
+          <span>
+            {share.revokedAt
+              ? `Revoked ${formatDate(share.revokedAt)}`
+              : `${live ? 'Expires' : 'Expired'} ${formatDate(share.expiresAt)}`}
+          </span>
         </div>
         <details className="answer-shares__meta">
           <summary>Turn {share.turnId.slice(-8)}</summary>
@@ -145,8 +147,7 @@ export function AnswerSharesSection() {
     <SettingsSection icon="⚯" title="Shared answers" id="section-answer-shares">
       <div {...settingsRow('shared-answers')} tabIndex={-1}>
         <p className="answer-shares__intro">
-          Anyone with a live link can read that answer. Revoked and expired
-          links stop opening it.
+          Anyone with a live link can read that answer.
         </p>
 
         {shares.isLoading && <Skeleton variant="line" />}

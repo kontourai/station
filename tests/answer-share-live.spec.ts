@@ -321,6 +321,9 @@ test('an unpaired reader can open exactly one chat answer until revocation or ex
       expect(bounds.edge).toBeLessThanOrEqual(1);
       expect(bounds.right).toBeLessThanOrEqual(width);
       await expect(confirm).toBeVisible();
+      await settings.evaluate((node) =>
+        node.scrollIntoView({ block: 'center', behavior: 'instant' }),
+      );
       for (const theme of ['light', 'dark']) {
         await operator
           .locator('html')
@@ -329,6 +332,7 @@ test('an unpaired reader can open exactly one chat answer until revocation or ex
             theme,
           );
         await settings.screenshot({
+          animations: 'disabled',
           path: testInfo.outputPath(`settings-${width}-${theme}.png`),
         });
       }
