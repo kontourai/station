@@ -385,6 +385,13 @@
   margin: 0 12px 8px;
 }
 
+/* Give the failure disclosure room before shrinking the transcript. Bound
+   expanded diagnostics so they still scroll inside the banner. */
+.chat-dock__body > .chat-dock__session-failure:has(details) {
+  flex-shrink: 0;
+  max-block-size: 50%;
+}
+
 /* The banner steps aside (the composer's own line repeats what failed). The
    transcript only gives up its padding and shrinks to nothing: it is never
    taken out of the layout, so a stale reading cannot remove the conversation. */
