@@ -1,0 +1,29 @@
+{
+  "revision": "35302726c401aa34dd8ed89f11eae1da3bfa9802",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the short dock against the full composer at 390 and 1440 pixels. The draft keeps its floor ahead of closed Details when a send error appears. The extra wrapper shrink rule applies only alongside a failure banner. Desktop gesture coverage holds Chat workspace constant, preserving the independent phone and desktop controls.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the short dock against the full composer at 390 and 1440 pixels. The draft keeps its floor ahead of closed Details when a send error appears. The extra wrapper shrink rule applies only alongside a failure banner. Desktop gesture coverage holds Chat workspace constant, preserving the independent phone and desktop controls.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the short dock against the full composer at 390 and 1440 pixels. The draft keeps its floor ahead of closed Details when a send error appears. The extra wrapper shrink rule applies only alongside a failure banner. Desktop gesture coverage holds Chat workspace constant, preserving the independent phone and desktop controls.","inputs":["src-ui/src/__tests__/composer-sizing.browser.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the short dock against the full composer at 390 and 1440 pixels. The draft keeps its floor ahead of closed Details when a send error appears. The extra wrapper shrink rule applies only alongside a failure banner. Desktop gesture coverage holds Chat workspace constant, preserving the independent phone and desktop controls.","inputs":["src-ui/src/__tests__/composer-sizing.browser.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the short dock against the full composer at 390 and 1440 pixels. The draft keeps its floor ahead of closed Details when a send error appears. The extra wrapper shrink rule applies only alongside a failure banner. Desktop gesture coverage holds Chat workspace constant, preserving the independent phone and desktop controls.","inputs":["src-ui/src/__tests__/inbox-swipe.browser.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the short dock against the full composer at 390 and 1440 pixels. The draft keeps its floor ahead of closed Details when a send error appears. The extra wrapper shrink rule applies only alongside a failure banner. Desktop gesture coverage holds Chat workspace constant, preserving the independent phone and desktop controls.","inputs":["src-ui/src/__tests__/inbox-swipe.browser.test.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the short dock against the full composer at 390 and 1440 pixels. The draft keeps its floor ahead of closed Details when a send error appears. The extra wrapper shrink rule applies only alongside a failure banner. Desktop gesture coverage holds Chat workspace constant, preserving the independent phone and desktop controls.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the short dock against the full composer at 390 and 1440 pixels. The draft keeps its floor ahead of closed Details when a send error appears. The extra wrapper shrink rule applies only alongside a failure banner. Desktop gesture coverage holds Chat workspace constant, preserving the independent phone and desktop controls.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the short dock against the full composer at 390 and 1440 pixels. The draft keeps its floor ahead of closed Details when a send error appears. The extra wrapper shrink rule applies only alongside a failure banner. Desktop gesture coverage holds Chat workspace constant, preserving the independent phone and desktop controls.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the short dock against the full composer at 390 and 1440 pixels. The draft keeps its floor ahead of closed Details when a send error appears. The extra wrapper shrink rule applies only alongside a failure banner. Desktop gesture coverage holds Chat workspace constant, preserving the independent phone and desktop controls.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the short dock against the full composer at 390 and 1440 pixels. The draft keeps its floor ahead of closed Details when a send error appears. The extra wrapper shrink rule applies only alongside a failure banner. Desktop gesture coverage holds Chat workspace constant, preserving the independent phone and desktop controls.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the short dock against the full composer at 390 and 1440 pixels. The draft keeps its floor ahead of closed Details when a send error appears. The extra wrapper shrink rule applies only alongside a failure banner. Desktop gesture coverage holds Chat workspace constant, preserving the independent phone and desktop controls.","inputs":["src-ui/src/components/chat/chat.css"]}
+  ]
+}
