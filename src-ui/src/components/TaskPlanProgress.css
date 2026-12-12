@@ -41,9 +41,16 @@
   background: var(--k-positive);
 }
 
-.task-plan-progress[data-state="stopped"] .task-plan-progress__fill,
+.task-plan-progress[data-state="stopped"] .task-plan-progress__fill {
+  background: var(--k-text-muted);
+}
+
 .task-plan-progress[data-state="waiting"] .task-plan-progress__fill {
   background: var(--k-caution);
+}
+
+.task-plan-progress[data-state="failed"] .task-plan-progress__fill {
+  background: var(--k-negative);
 }
 
 .task-plan-progress[data-stale="true"] .task-plan-progress__fill {

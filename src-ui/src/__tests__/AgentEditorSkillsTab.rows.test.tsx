@@ -50,7 +50,7 @@ afterEach(cleanup);
 test('skills are rows with origin tags and run counts labelled all agents, never 0 when stats are unavailable', () => {
   mountSkills();
   expect(screen.getByText('Written by you')).toBeTruthy();
-  expect(screen.getByText('From Browse')).toBeTruthy();
+  expect(screen.getByText('Added using Browse')).toBeTruthy();
   expect(screen.getByText('3 runs · all agents')).toBeTruthy();
   expect(screen.queryByText('0 runs · all agents')).toBeNull();
 });

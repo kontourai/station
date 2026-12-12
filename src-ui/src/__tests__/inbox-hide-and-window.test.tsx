@@ -182,7 +182,7 @@ beforeEach(() => {
 describe('Open and Settled inbox: Mark done settles owned work and hides third-party Sessions', () => {
   it('Mark done settles an owned conversation on the host, and its Undo reopens it', async () => {
     mount([owned]);
-    await hostRead(/^Open/);
+    await hostRead(/^Idle/);
     await choose('Owned chat', 'Mark done');
     await waitFor(() => expect(host.settled).toHaveProperty('owned'));
     // Nothing went to this browser's own dismissals.
@@ -414,7 +414,7 @@ describe('with the preview off, the inbox keeps today’s behaviour', () => {
   it('marks a third-party row done in this browser when the host cannot hide Sessions', async () => {
     host.supportsHidden = false;
     mount([owned, external]);
-    await hostRead(/^Open/);
+    await hostRead(/^Idle/);
     await choose('Outside session', 'Mark done');
     expect(row('Outside session')).toBeNull();
     expect(

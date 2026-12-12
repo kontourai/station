@@ -474,7 +474,9 @@ test('Advanced directs multiline arguments to Raw JSON', async () => {
   expect(screen.getByLabelText<HTMLTextAreaElement>('Arguments').readOnly).toBe(
     true,
   );
-  expect(screen.getByText(/Use Raw JSON to edit an argument/)).toBeTruthy();
+  expect(
+    screen.getByText('Edit arguments with line breaks in Raw JSON.'),
+  ).toBeTruthy();
 });
 
 test('Advanced Save confirms when a stored variable removal turns the server off', async () => {

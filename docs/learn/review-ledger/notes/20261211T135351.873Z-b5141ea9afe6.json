@@ -1,0 +1,7 @@
+{
+  "revision": "49a18294d4e85ef49f140cebd06fe4b3ec5181cf",
+
+  "notes": [
+    {"path":"docs/guides/ui-copy.md","note":"Rechecked sentence case and the live-list label rule after merging the typography and agent/model ratchets. The CSS parser supplies same-rule context for uppercase while preserving token resolution for the typography floor. The retired agent/model copy check retains its published behavior.","inputs":["docs/guides/ui-copy.md","scripts/ui-copy-style.mjs"]}
+  ]
+}

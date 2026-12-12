@@ -1,0 +1,25 @@
+{
+  "revision": "eac4623389ba6c0b794d9d93980eb2860b5df74f",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Verified that the notification path uses the same Codex account-ID predicate as the snapshot projection. Legacy ID-less account observations retain their existing behavior. Model notifications are ignored before mutating the account cache.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Verified that the notification path uses the same Codex account-ID predicate as the snapshot projection. Legacy ID-less account observations retain their existing behavior. Model notifications are ignored before mutating the account cache.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Verified that the notification path uses the same Codex account-ID predicate as the snapshot projection. Legacy ID-less account observations retain their existing behavior. Model notifications are ignored before mutating the account cache.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Verified that the notification path uses the same Codex account-ID predicate as the snapshot projection. Legacy ID-less account observations retain their existing behavior. Model notifications are ignored before mutating the account cache.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Verified that the notification path uses the same Codex account-ID predicate as the snapshot projection. Legacy ID-less account observations retain their existing behavior. Model notifications are ignored before mutating the account cache.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Verified that the notification path uses the same Codex account-ID predicate as the snapshot projection. Legacy ID-less account observations retain their existing behavior. Model notifications are ignored before mutating the account cache.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Verified that the notification path uses the same Codex account-ID predicate as the snapshot projection. Legacy ID-less account observations retain their existing behavior. Model notifications are ignored before mutating the account cache.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Verified that the notification path uses the same Codex account-ID predicate as the snapshot projection. Legacy ID-less account observations retain their existing behavior. Model notifications are ignored before mutating the account cache.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Verified that the notification path uses the same Codex account-ID predicate as the snapshot projection. Legacy ID-less account observations retain their existing behavior. Model notifications are ignored before mutating the account cache.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Verified that the notification path uses the same Codex account-ID predicate as the snapshot projection. Legacy ID-less account observations retain their existing behavior. Model notifications are ignored before mutating the account cache.","inputs":["src-server/providers/adapters/codex-adapter.ts"]}
+  ]
+}

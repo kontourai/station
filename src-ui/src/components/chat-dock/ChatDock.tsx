@@ -5092,11 +5092,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         accountScope: hostConversation
           ? (requestAuthority ?? undefined)
           : undefined,
-        connectionId: ['claude', 'codex', 'muse'].includes(
-          inspectorEngine ?? '',
-        )
-          ? chatEngineConnection?.id
-          : undefined,
+        connectionId: chatEngineConnection?.id,
         agent: activeChatAgent?.name ?? activeSession?.agentName,
         engine: chatEngineConnection?.name ?? inspectorEngine,
         provider: inspectorEngine,
