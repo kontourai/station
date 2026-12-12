@@ -1175,6 +1175,20 @@ assistant turn in the same Project (or a conversation without a Project), parses
 same source returns the existing Task; acceptance leaves `sessionId` and `agentId` unset. The user-sourced link records `shapingTurnId`, and `proposalBriefSaved: true` only after successful seeding. Changing its destination Project is
 refused. This is Station proposal acceptance, not a Builder Kit gate receipt. Seeding uses the room runtime's human edit-plan/batch authority. A transient seed failure returns 503 with a recovery message after the Task and Session link have persisted; retrying the same source reuses that Task and seeds only an empty document. Concurrent accepts that commit the matching brief both succeed. A successful response is returned after seeding. This is recoverable creation across the graph and document stores, not a cross-store transaction.
 
+## Task remote delegations
+
+`GET /api/tasks/:taskId/remote-delegations` returns up to 20 recent attempts
+for the Task's lead conversation on a personal Station. The read requires
+the Remote delegation recovery preview, the current Station operator in
+person, and access to the Task and conversation. The response is private
+and uncached.
+
+Each attempt identifies the original runner and attempt ID and records
+`unknown`, `refused` or `accepted` evidence. An accepted entry includes the
+runner's Task and turn IDs and the bounded delivery text if the original
+turn's result is retained. `more` indicates older attempts were omitted.
+The read queries the coordinator's records and sends no request to the runner.
+
 ## A Task's worktree
 
 `GET /api/tasks/:taskId` answers the opened Task. When its Project isolates
@@ -8299,8 +8313,12 @@ but a deployment account). Anything out of reach is `404` `session_not_found`.
   `turn-settled|idle`, `timeoutMs` is 1–50,000 (default 30,000), and
   `afterEventCursor` is allowed only with `turn-settled`. Its answer is
   `{sessionId, settled, timedOut, alreadyIdle?, state, openTurnId?,
-  settledTurn?, interruptedTurn?, eventCursor, superseded?,
-  currentSessionId?}`. `interruptedTurn` (`{turnId, sequence}`) names a turn a
+  settledTurn?, interruptedTurn?, waitingOnPerson?, eventCursor, superseded?,
+  currentSessionId?}`. `waitingOnPerson` (`{count, requests: [{requestId,
+  type?, title?}]}`, newest three, titles bounded) is present only while
+  `state` is `running` and the Session has unresolved approval or input
+  requests ([#6292](https://github.com/kontourai/station/issues/6292)): the
+  turn will not move until someone answers them. `interruptedTurn` (`{turnId, sequence}`) names a turn a
   restart-recovery abort closed, when that is the newest way a turn ended after
   the cursor. With no cursor (`idle`), it counts only while nothing is running.
   It ends a `turn-settled` wait with `settled: true` and no `settledTurn`,

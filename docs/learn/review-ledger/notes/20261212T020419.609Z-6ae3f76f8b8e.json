@@ -1,0 +1,7 @@
+{
+  "revision": "0b4840cfaaaf078050209e36c09b8811b375a376",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Edited for #6292: the session wait answer shape now lists waitingOnPerson ({count, requests [{requestId, type?, title?}]}, newest three, bounded titles), present only while state is running and the Session has unresolved request.opened events (listUnresolvedRequestEvents) in answerWait. Rest of the wait contract (query bounds, interruptedTurn, capacity) unchanged and verified against session-agent-control.ts.","inputs":["docs/reference/api.md"]}
+  ]
+}

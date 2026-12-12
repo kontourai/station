@@ -39,6 +39,7 @@
  *   the name the person gave it, not the id behind it. Placeholders and
  *   other attribute values are examples or identifiers, not shown names, and
  *   are not read.
+ * - `title-case`: consecutive capitalized copy words, excluding named products.
  * - `retired-work-status`: a case-sensitive status label that the shared
  *   work vocabulary replaces.
  * - `title-dup`: a JSX element whose literal `title` equals its own
@@ -155,6 +156,85 @@ const DONE_ACTION = /^(?:text:(?:button|Button))$/;
 const VISIBLE_NAME_KEY =
   /^(?:text:|attr:(?:title|label)$|prop:(?:title|label)$)/;
 
+const THIRD_PARTY_NAMES = [
+  'Anthropic',
+  'ChatGPT',
+  'Claude',
+  'Claude Code',
+  'Claude Opus',
+  'Codex',
+  'Docker',
+  'Gemini',
+  'Gemini Pro',
+  'GitHub',
+  'GitHub Actions',
+  'GitHub Copilot',
+  'GitLab',
+  'Google Drive',
+  'iOS',
+  'Kiro',
+  'Kontour',
+  'Linux',
+  'Live Activities',
+  'macOS',
+  'Ollama',
+  'OpenAI',
+  'OpenCode',
+  'Sign in with Apple',
+  'Visual Studio',
+  'Visual Studio Code',
+  'Wi-Fi',
+  'Windows',
+  'Android',
+];
+function glossaryNames() {
+  const glossary = readFileSync(
+    new URL('../docs/glossary.md', import.meta.url),
+    'utf8',
+  );
+  const labels = glossary
+    .split(/^## User-facing labels\s*$/m)[1]
+    ?.split(/^## /m)[0];
+  const runningText = labels?.match(
+    /^\| Casing in running text \| ([^|]+)/m,
+  )?.[1];
+  const roles = labels?.match(/Project roles keep their names: ([^|\n]+)/)?.[1];
+  if (!labels || !runningText || !roles)
+    throw new Error(
+      'Missing UI labels, running-text casing or Project roles in the glossary',
+    );
+  const boldTerms = (text) =>
+    [...text.matchAll(/\*\*([^*]+)\*\*/g)].map((match) => match[1]);
+  const runningNames = boldTerms(runningText);
+  const pluralNames = runningNames
+    .filter((name) => new RegExp(String.raw`\b${name}s\b`).test(labels))
+    .map((name) => `${name}s`);
+  const roleNames = roles.split(',').map((role) => role.trim());
+  const namedLabels = new Set(['Basis', 'Do Not Track']);
+  return [
+    ...runningNames,
+    ...pluralNames,
+    ...roleNames,
+    ...roleNames.map((role) => `${role}s`),
+    ...boldTerms(labels).filter((term) => namedLabels.has(term)),
+  ];
+}
+
+const names = [...new Set([...glossaryNames(), ...THIRD_PARTY_NAMES])]
+  .sort((a, b) => b.length - a.length)
+  .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+const PROPER_NAME = new RegExp(
+  String.raw`(?<![\p{L}\p{N}])(?:${names.join('|')})(?![\p{L}\p{N}])`,
+  'gu',
+);
+const KEY_NAMES =
+  /\b(?:(?:Ctrl|Control|Cmd|Command|Alt|Option|Shift|Meta)[+/])+(?:[A-Z0-9]|Enter|Esc|Escape|Return|Tab|Space|Arrow(?:Left|Right|Up|Down))\b|[⌘⌥⇧⌃]+[A-Z0-9←→↑↓]|\b(?:Enter|Esc|Escape|Shift|Return|Tab|Space|Ctrl|Cmd|Alt|Option|Arrow(?:Left|Right|Up|Down)|(?:Left|Right|Up|Down) Arrow)\b/g;
+const TITLE_WORD = String.raw`\p{Lu}\p{Ll}+(?:['’]\p{Ll}+)?(?![\p{L}\p{N}])`;
+const TITLE_CASE = new RegExp(
+  String.raw`(?:(?<![\p{L}\p{N}])${TITLE_WORD}(?:\s+(?:a|an|and|as|at|by|for|from|in|of|on|or|the|to|with|\x00))*[\s/&-]+|(?:^|[.!?…›]\s*)(?:\x00\s+)+)${TITLE_WORD}`,
+  'u',
+);
+
 /** Style findings for one piece of copy, one per kind it matches. */
 export function styleKinds(text) {
   const kinds = [];
@@ -166,6 +246,8 @@ export function styleKinds(text) {
   if (ASCII_ELLIPSIS.test(text)) kinds.push('ascii-ellipsis');
   if (EMOJI.test(text)) kinds.push('emoji');
   if (EM_DASH.test(text)) kinds.push('em-dash');
+  if (TITLE_CASE.test(text.replace(KEY_NAMES, ' ').replace(PROPER_NAME, '\0')))
+    kinds.push('title-case');
   if (LOAD_VARIANT.test(text)) kinds.push('load-variant');
   if (RETRY_FILLER.test(text)) kinds.push('retry-filler');
   if (STATUS_PREFIX.test(text)) kinds.push('status-prefix');
@@ -265,9 +347,15 @@ export function baselineGrowth(counts, previous) {
 export function uiCopyStyleInventory(root = process.cwd()) {
   const counts = {};
   const texts = {};
-  for (const file of uiCopyFiles(root)) {
+  for (const file of uiCopyFiles(root, [
+    'packages/basis-pane/src',
+    'packages/board-pane/src',
+    'packages/connect/src',
+    'packages/sdk/src',
+  ])) {
     const source = readFileSync(resolve(root, file), 'utf8');
     for (const { kind, text } of inspectUiCopyStyle(file, source)) {
+      if (file.startsWith('packages/') && kind !== 'title-case') continue;
       counts[file] ??= {};
       texts[file] ??= {};
       counts[file][kind] = (counts[file][kind] ?? 0) + 1;

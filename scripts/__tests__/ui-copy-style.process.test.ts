@@ -185,3 +185,98 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
   const afterDeletion = run();
   expect(afterDeletion.status, afterDeletion.stderr).toBe(0);
 }, 60_000);
+
+test('the CLI ratchets title case in JSX and labels while accepting sentence case and product names', () => {
+  const cwd = makeTempDir('station-ui-title-case-');
+  mkdirSync(join(cwd, 'scripts'));
+  mkdirSync(join(cwd, 'src-ui/src'), { recursive: true });
+  const env = sanitizedGitEnvironment();
+  const git = spawnSyncBounded('git', ['init', '--quiet'], {
+    cwd,
+    env,
+    encoding: 'utf8',
+    timeout: 10_000,
+  });
+  expect(git.status, git.stderr).toBe(0);
+  const baseline = join(cwd, 'scripts/ui-copy-style-baseline.json');
+  const file = 'src-ui/src/View.tsx';
+  const write = (source: string) => writeFileSync(join(cwd, file), source);
+  const run = (...args: string[]) =>
+    spawnSyncBounded(process.execPath, [entry, ...args], {
+      cwd,
+      env,
+      encoding: 'utf8',
+      timeout: 15_000,
+    });
+  writeFileSync(baseline, JSON.stringify({ version: 1, files: {} }));
+  write(
+    'const title = "Chat settings"; const view = <p>Connect to Claude Code or GitHub. Open Task. Choose a Project. Do Not Track. Chat inventory. Ask a Viewer. Ask a Contributor. Ask an Admin. Ask an Owner. Manage Viewers. Manage Contributors. Manage Admins. Manage Owners. Wi-Fi. Live Activities. Visual Studio. Google Drive. Press Enter to send. Press Esc to close. Shift+Return adds a line. Ctrl/Cmd+Return sends. Search Tasks. Recent Tasks. All Projects. Shared Projects. No Kontour destination is configured.</p>;',
+  );
+  const packages = ['basis-pane', 'board-pane', 'connect', 'sdk'];
+  for (const name of packages) {
+    mkdirSync(join(cwd, 'packages', name, 'src'), { recursive: true });
+    writeFileSync(
+      join(cwd, 'packages', name, 'src/View.tsx'),
+      '<button>Chat Settings</button>',
+    );
+  }
+  const packageGrowth = run();
+  expect(packageGrowth.status, packageGrowth.stderr).toBe(1);
+  for (const name of packages) {
+    expect(packageGrowth.stderr).toContain(
+      `packages/${name}/src/View.tsx: title-case (+1)`,
+    );
+    unlinkSync(join(cwd, 'packages', name, 'src/View.tsx'));
+  }
+  const clean = run();
+  expect(clean.status, clean.stderr).toBe(0);
+
+  write(
+    'const title = "Chat Settings"; const view = <><p>Open Project Settings</p><p>macOS Settings</p><p>Claude Code Settings</p></>;',
+  );
+  const growth = run('--update');
+  expect(growth.status, growth.stderr).toBe(1);
+  expect(growth.stderr).toContain(`${file}: title-case (+4)`);
+  const blocked = run();
+  expect(blocked.status, blocked.stderr).toBe(1);
+  expect(blocked.stderr).toContain('"Chat Settings"');
+  expect(blocked.stderr).toContain('"Open Project Settings"');
+  expect(blocked.stderr).toContain('"macOS Settings"');
+  expect(blocked.stderr).toContain('"Claude Code Settings"');
+
+  const ordinaryWords = [
+    'Session History',
+    'Close Chat inventory',
+    'Loading Chat inventory',
+    'Workspace Pane',
+    'Basis App',
+    'Model Provider',
+    'Whole Session',
+    'Per-Model Breakdown',
+    'Default Model:',
+    'Choose a Model to continue.',
+  ];
+  write(`<>${ordinaryWords.map((label) => `<p>${label}</p>`).join('')}</>`);
+  const genericLabels = run();
+  expect(genericLabels.status, genericLabels.stderr).toBe(1);
+  expect(genericLabels.stderr).toContain(
+    `${file}: title-case (+${ordinaryWords.length})`,
+  );
+  for (const label of ordinaryWords)
+    expect(genericLabels.stderr).toContain(`"${label}"`);
+  write(
+    '<><p>Chat Settings</p><p>Open Project Settings</p><p>macOS Settings</p><p>Claude Code Settings</p></>',
+  );
+
+  writeFileSync(
+    baseline,
+    JSON.stringify({ version: 1, files: { [file]: { 'title-case': 4 } } }),
+  );
+  expect(run().status).toBe(0);
+  write(
+    'const title = "Chat settings"; const view = <p>Open project settings</p>;',
+  );
+  const shrunk = run('--update');
+  expect(shrunk.status, shrunk.stderr).toBe(0);
+  expect(JSON.parse(readFileSync(baseline, 'utf8')).files).toEqual({});
+});

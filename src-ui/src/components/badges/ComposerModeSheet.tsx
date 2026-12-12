@@ -1,7 +1,7 @@
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import { QueryClientContext } from '@tanstack/react-query';
 import type { ReactNode, RefObject } from 'react';
-import { useContext, useState } from 'react';
+import { useContext, useId, useState } from 'react';
 import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
 import { useManagedApprovalCeiling } from '../../contexts/ManagedPolicyContext';
 import { navigationStore } from '../../contexts/navigation-store';
@@ -141,6 +141,8 @@ function ComposerModeSheetContent({
     onClose();
   };
   const [pendingEscalation, setPendingEscalation] = useState(false);
+  const escalationTitleId = useId();
+  const escalationDescriptionId = useId();
 
   const choose = (mode: ApprovalMode) => {
     if (aboveCeiling(mode)) return;
@@ -158,8 +160,12 @@ function ComposerModeSheetContent({
   return (
     <ResponsiveDialogSurface
       layer={layer}
+      role={pendingEscalation ? 'alertdialog' : 'dialog'}
       preserveComposerFocus
-      ariaLabel="Approval mode"
+      sheetGesture
+      ariaLabel={pendingEscalation ? undefined : 'Approval mode'}
+      ariaLabelledBy={pendingEscalation ? escalationTitleId : undefined}
+      ariaDescribedBy={pendingEscalation ? escalationDescriptionId : undefined}
       onClose={onClose}
       historyMode="entry"
       returnFocusTarget={triggerRef.current}
@@ -217,11 +223,17 @@ function ComposerModeSheetContent({
       </div>
 
       {pendingEscalation ? (
-        <div className="composer-mode-sheet__confirm" role="alertdialog">
-          <p className="composer-mode-sheet__confirm-title">
+        <div className="composer-mode-sheet__confirm">
+          <p
+            id={escalationTitleId}
+            className="composer-mode-sheet__confirm-title"
+          >
             Turn on full access?
           </p>
-          <p className="composer-mode-sheet__confirm-body">
+          <p
+            id={escalationDescriptionId}
+            className="composer-mode-sheet__confirm-body"
+          >
             {approvalModeDescription('never', engineConnectionId)}
           </p>
           <div className="composer-mode-sheet__confirm-actions">

@@ -1,0 +1,19 @@
+{
+  "revision": "52bd34d6ab8db98bc77b12abc7e8fac9491b4d2c",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"Recorded Station Assistant and Station Control as established names in running text. The sentence-case gate reads the existing glossary row and preserves both spellings.","inputs":["docs/glossary.md"]},
+
+    {"path":"CONTEXT-MAP.md","note":"Checked the glossary references from the context entry points. Station Assistant and Station Control retain their established names and the glossary location stays the same.","inputs":["docs/glossary.md"]},
+
+    {"path":"CONTEXT.md","note":"Checked the glossary references from the context entry points. Station Assistant and Station Control retain their established names and the glossary location stays the same.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the approval default control. The Settings default label still displays the inherited option and falls back to Ask first. The control's selection and persistence are unchanged.","inputs":["src-ui/src/views/agent-editor/AgentEditorApprovalDefault.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked Skills filtering and the Browse route. Added using Browse still selects the added-from-catalogue filter. Your skills and Browse retain their existing navigation.","inputs":["src-ui/src/views/SkillsView.tsx"]},
+
+    {"path":"docs/user/skills.md","note":"Checked Skills filtering and the Browse route. Added using Browse still selects the added-from-catalogue filter. Your skills and Browse retain their existing navigation.","inputs":["src-ui/src/views/SkillsView.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked that the Skills test's label now matches the same filter it already exercised. The source categories and assertions remain intact.","inputs":["src-ui/src/__tests__/SkillsView.test.tsx"]}
+  ]
+}

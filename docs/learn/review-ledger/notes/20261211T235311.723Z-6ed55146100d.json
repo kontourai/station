@@ -1,0 +1,35 @@
+{
+  "revision": "97e379f4bfa2f8c1c41ba1980521aa1b3b1c1744",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Verified the same Task remote-delegations hook is now exported through queries.ts. The names, behavior and documented import remain the same. The SDK public-barrel suite passed.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"Verified the same Task remote-delegations hook is now exported through queries.ts. The names, behavior and documented import remain the same. The SDK public-barrel suite passed.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/pane-host-contract.md","note":"Verified the same Task remote-delegations hook is now exported through queries.ts. The names, behavior and documented import remain the same. The SDK public-barrel suite passed.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Verified the same Task remote-delegations hook is now exported through queries.ts. The names, behavior and documented import remain the same. The SDK public-barrel suite passed.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Verified the same Task remote-delegations hook is now exported through queries.ts. The names, behavior and documented import remain the same. The SDK public-barrel suite passed.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Verified the same Task remote-delegations hook is now exported through queries.ts. The names, behavior and documented import remain the same. The SDK public-barrel suite passed.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Verified the same Task remote-delegations hook is now exported through queries.ts. The names, behavior and documented import remain the same. The SDK public-barrel suite passed.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified the same Task remote-delegations hook is now exported through queries.ts. The names, behavior and documented import remain the same. The SDK public-barrel suite passed.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"Verified the same Task remote-delegations hook is now exported through queries.ts. The names, behavior and documented import remain the same. The SDK public-barrel suite passed.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Verified the same Task remote-delegations hook is now exported through queries.ts. The names, behavior and documented import remain the same. The SDK public-barrel suite passed.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the additive export of the Task remote-delegations query and the public domain inventory. Existing query and client exports remain unchanged.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the additive export of the Task remote-delegations query and the public domain inventory. Existing query and client exports remain unchanged.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the additive export of the Task remote-delegations query and the public domain inventory. Existing query and client exports remain unchanged.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the additive export of the Task remote-delegations query and the public domain inventory. Existing query and client exports remain unchanged.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the additive export of the Task remote-delegations query and the public domain inventory. Existing query and client exports remain unchanged.","inputs":["packages/sdk/src/queries.ts"]}
+  ]
+}

@@ -484,7 +484,7 @@ describe('SkillsView', () => {
     ).toEqual([
       'All',
       'Written by you',
-      'Added from Browse',
+      'Added using Browse',
       'From apps',
       'Has a command',
     ]);

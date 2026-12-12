@@ -139,10 +139,12 @@ function spawnCredentialMigration(
   return { child, stderr: () => stderr };
 }
 
-async function childExit(
-  spawned: ReturnType<typeof spawnCredentialMigration>,
-): Promise<number | null> {
-  const [code] = await once(spawned.child, 'exit');
+async function childExit({
+  child,
+}: ReturnType<typeof spawnCredentialMigration>): Promise<number | null> {
+  if (child.exitCode !== null || child.signalCode !== null)
+    return child.exitCode;
+  const [code] = await once(child, 'exit');
   return code as number | null;
 }
 

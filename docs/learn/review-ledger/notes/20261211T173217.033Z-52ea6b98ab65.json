@@ -1,0 +1,7 @@
+{
+  "revision": "d4613ef42f18d3122c22559f5be76bb3a8c626b4",
+
+  "notes": [
+    {"path":"docs/guides/ui-copy.md","note":"Reviewed the glossary parser, title-case scan scope, casing declarations and JSX display transform detection against the executable gates and process fixtures.","inputs":["docs/guides/ui-copy.md","scripts/ui-copy-length.mjs","scripts/ui-copy-style.mjs","scripts/ui-css-slop.mjs"]}
+  ]
+}

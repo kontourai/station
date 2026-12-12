@@ -943,6 +943,29 @@ export interface TaskGraph {
   links: RelationGraphLink[];
 }
 
+export interface TaskRemoteDelegation {
+  attemptId: string;
+  environmentId: string;
+  runnerName?: string;
+  evidence:
+    | { state: 'unknown' }
+    | { state: 'refused' }
+    | {
+        state: 'accepted';
+        taskId: string;
+        turnId: string;
+        result?: {
+          outcome: 'completed' | 'aborted' | 'error' | 'exited' | 'interrupted';
+          text: string;
+        };
+      };
+}
+
+export interface TaskRemoteDelegations {
+  attempts: TaskRemoteDelegation[];
+  more: boolean;
+}
+
 export interface SessionRelations {
   sessionId: string;
   links: RelationGraphLink[];
