@@ -376,3 +376,83 @@ test.each(['Project list', 'member link'])(
     expect(screen.queryByText('Published document text')).toBeNull();
   },
 );
+
+test('a failed Project check only asks for a retry, never another approval', async () => {
+  vi.stubGlobal('fetch', async () => new Response(null, { status: 429 }));
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <GuestDeviceOnboarding
+        apiBase={apiA}
+        principalId={principalA}
+        onAccountRequired={vi.fn()}
+      />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByRole('button', { name: 'Retry' })).toBeTruthy();
+  expect(screen.queryByText(/approve this browser/)).toBeNull();
+});
+
+test('only this account’s admin role on this exact Project opens the independent access read', async () => {
+  const project = view('Example');
+  const client = new QueryClient();
+  const administration = vi.fn();
+  let role = 'commenter';
+  let actor = principalB;
+  let slug = project.slug;
+  vi.stubGlobal('fetch', async (input: string) => {
+    const path = new URL(input).pathname;
+    if (path === '/api/account-auth/session') return account(principalA);
+    if (path === '/api/projects') return success([project]);
+    if (path === '/api/projects/example') return success(project);
+    if (path.endsWith('/shared-work')) return success([]);
+    if (path === '/api/tool-library/access')
+      return Response.json({
+        principalId: principalA,
+        success: true,
+        data: {
+          principalId: actor,
+          station: { operator: false, name: 'Pilot' },
+          projects: [
+            { ...project, id: 'different', role: 'admin' },
+            { ...project, slug, role, canManageAgents: false },
+          ],
+        },
+      });
+    if (path === '/api/projects/example/access') {
+      administration();
+      return new Response(null, { status: 403 });
+    }
+    return new Response(null, { status: 500 });
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <GuestDeviceOnboarding
+        apiBase={apiA}
+        principalId={principalA}
+        destination={{ projectId: project.id }}
+        onAccountRequired={vi.fn()}
+      />
+    </QueryClientProvider>,
+  );
+  await screen.findByText('Commenter');
+  const refresh = screen.getByRole('button', { name: 'Refresh Project' });
+  role = 'admin';
+  fireEvent.click(refresh);
+  await waitFor(() => expect(screen.getAllByText('Admin')).toHaveLength(2));
+  expect(administration).not.toHaveBeenCalled();
+  actor = principalA;
+  role = 'commenter';
+  fireEvent.click(refresh);
+  await screen.findByText('Commenter');
+  expect(administration).not.toHaveBeenCalled();
+  slug = 'another';
+  role = 'admin';
+  fireEvent.click(refresh);
+  await waitFor(() => expect(screen.getAllByText('Admin')).toHaveLength(2));
+  expect(administration).not.toHaveBeenCalled();
+  slug = project.slug;
+  fireEvent.click(refresh);
+  await screen.findByText(/management is limited to Project admins/);
+  expect(administration).toHaveBeenCalledOnce();
+  expect(screen.queryByRole('button', { name: /Invite/ })).toBeNull();
+});

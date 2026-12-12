@@ -456,7 +456,7 @@ export function GuestSharedTaskView({
             {tab === 'Brief' && document.isError && (
               <p role="alert">Shared document is unavailable.</p>
             )}
-            {document.data?.kind === 'snapshot' ? (
+            {document.isSuccess && document.data.kind === 'snapshot' ? (
               <div
                 className="account-entry__shared-document task-room-brief-rendered"
                 hidden={tab !== 'Brief'}
@@ -468,7 +468,7 @@ export function GuestSharedTaskView({
                   {document.data.text}
                 </LazyMarkdown>
               </div>
-            ) : document.data && tab === 'Brief' ? (
+            ) : document.isSuccess && tab === 'Brief' ? (
               <p role="status">{documentState(document.data.kind)}</p>
             ) : null}
           </div>
