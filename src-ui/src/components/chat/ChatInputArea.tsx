@@ -1624,36 +1624,10 @@ export function ChatInputArea({
           resetDisabledReason={modelResetDisabledReason}
           onRuntimeOptionChange={onModelRuntimeOptionChange}
           onClose={closeModel}
-          pickerFooter={
-            chatWorkspace && (
-              <footer className="chat-model-popover__footer">
-                <span>
-                  {isMobile
-                    ? 'Applies from your next message. New chats start from your defaults in Settings.'
-                    : newChatDefaultModel
-                      ? `Default for new chats · ${newChatDefaultModel}`
-                      : 'New chats use the Agent default'}
-                </span>
-                <a
-                  href="/customize/engines"
-                  onClick={(event) => {
-                    if (
-                      !onModelOpenEngines ||
-                      event.metaKey ||
-                      event.ctrlKey ||
-                      event.altKey ||
-                      event.shiftKey
-                    )
-                      return;
-                    event.preventDefault();
-                    closeModel();
-                    onModelOpenEngines();
-                  }}
-                >
-                  Engines
-                </a>
-              </footer>
-            )
+          conversationFooter={
+            chatWorkspace
+              ? { newChatDefaultModel, onOpenEngines: onModelOpenEngines }
+              : undefined
           }
         />
       </React.Suspense>

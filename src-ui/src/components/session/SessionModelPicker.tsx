@@ -116,12 +116,15 @@ export function SessionModelPicker({
   connectionLabel,
   agentEngineScoped = false,
   agentControl,
-  pickerFooter,
+  conversationFooter,
   favoriteCatalog = models,
 }: SessionModelPickerProps & {
   agentEngineScoped?: boolean;
   agentControl?: ReactNode;
-  pickerFooter?: ReactNode;
+  conversationFooter?: {
+    newChatDefaultModel?: string;
+    onOpenEngines?: () => void;
+  };
   favoriteCatalog?: readonly SelectableModel[];
 }) {
   const [query, setQuery] = useState('');
@@ -521,7 +524,6 @@ export function SessionModelPicker({
       hostTitleId={hostTitleId}
     >
       {agentControl}
-      {pickerFooter}
       {stationControl}
       {connectionLabel && (
         <p className="session-model-picker__binding">
@@ -797,6 +799,35 @@ export function SessionModelPicker({
             <footer className="session-model-picker__footer">{footer}</footer>
           )}
         </>
+      )}
+      {conversationFooter && (
+        <footer className="chat-model-popover__footer">
+          <span>
+            {isMobile
+              ? 'Applies from your next message. New chats start from your defaults in Settings.'
+              : conversationFooter.newChatDefaultModel
+                ? `Default for new chats · ${conversationFooter.newChatDefaultModel}`
+                : 'New chats use the Agent default'}
+          </span>
+          <a
+            href="/customize/engines"
+            onClick={(event) => {
+              if (
+                !conversationFooter.onOpenEngines ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.altKey ||
+                event.shiftKey
+              )
+                return;
+              event.preventDefault();
+              onClose();
+              conversationFooter.onOpenEngines();
+            }}
+          >
+            Engines
+          </a>
+        </footer>
       )}
     </ModelPickerDialogFrame>
   );
