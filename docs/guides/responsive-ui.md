@@ -60,11 +60,10 @@ level component for a surface with custom chrome; that consumer must supply its
 own overlay positioning/background and panel colors. The shared markers do not
 by themselves produce a complete visual dialog.
 
-On a phone every `Dialog` is the shared bottom sheet (`responsive-sheet`): it
-rests on the bottom edge with no border under it and stops a little short of
-the top, so the screen underneath still shows. Its body reads at body size in
-the page's ink. A dialog that wants another phone shape owns it in its own
-sheet class.
+On a phone, `Dialog` defaults to a bottom sheet that leaves a gap above the
+panel. Use `mobilePlacement="center"` to retain an inset, centered panel on
+phones, as in the file rename and independent review dialogs. Both placements
+use the shared visual-viewport containment and scrollable body.
 
 Use `startFull` on a dismissible `Dialog` whose phone form should open at full
 height with its footer visible. Its body scrolls within the docked sheet.

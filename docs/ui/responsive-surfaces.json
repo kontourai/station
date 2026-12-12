@@ -163,8 +163,8 @@
     {
       "path": "src-ui/src/components/modals/PromptModal.tsx",
       "strategy": "covered",
-      "contract": "ResponsiveDialogSurface",
-      "evidence": "src-ui/src/__tests__/responsive-dialog-contract.test.ts"
+      "contract": "Dialog",
+      "evidence": "src-ui/src/__tests__/PromptModal.test.tsx; src-ui/src/core/__tests__/SDKAdapter.hostServices.test.tsx"
     },
     {
       "path": "src-ui/src/components/modals/SessionPickerModal.tsx",
@@ -191,8 +191,8 @@
     {
       "path": "src-ui/src/components/review/IndependentReviewRunModal.tsx",
       "strategy": "covered",
-      "contract": "ResponsiveDialogSurface",
-      "evidence": "src-ui/src/components/review/__tests__/ReviewLayout.test.tsx drives the dialog end to end (Project locked to the layout's owner, Implementing Agent, Reviewer Agent slugs, Run review) and asserts the POST shape; src-ui/src/__tests__/responsive-dialog-contract.test.ts holds the shared surface contract"
+      "contract": "Dialog",
+      "evidence": "src-ui/src/components/review/__tests__/ReviewLayout.test.tsx drives the dialog end to end (Project locked to the layout's owner, Implementing Agent, Reviewer Agent slugs, Run review) and asserts the POST shape"
     },
     {
       "path": "src-ui/src/components/scheduler/JobFormModal.tsx",
