@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { turnPatchCommentContext } from '@kontourai/station-contracts/diff-comment';
 import { STEERING_ENGINE_DURABILITY } from '@kontourai/station-contracts/engine-capability-matrix';
 import {
   INTERNAL_SESSION_READ_SCOPE,
@@ -14,6 +15,7 @@ import { awaitSessionRecoveryCompleted } from '../../../__test-utils__/session-r
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type { ProviderAdapterShape } from '../../../providers/adapter-shape.js';
 import { TurnPatchComments } from '../../checkpoints/turn-patch-comments.js';
+import { JsonFileStore } from '../../infra/json-store.js';
 import * as cancellationFence from '../cancellation-fence.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
@@ -722,86 +724,134 @@ test('cascade stops a child whose turn admission committed before the fence', as
   }
 });
 
-test('only a committed Session deletion removes its tenant-scoped turn comments', async () => {
-  const home = makeTempDir('delete-session-patch-comments-');
-  const store = new EventStore(join(home, 'events.sqlite'));
-  const comments = new TurnPatchComments(home);
-  const service = new OrchestrationService({
-    adapterRegistry: createGateTestRegistry(new GateTestAdapter()),
-    eventBus: new EventBus(),
-    eventStore: store,
-    deleteSessionPatchComments: (scope) => comments.deleteSession(scope),
-    logger: { debug() {}, warn: vi.fn() },
-  });
-  const deleted = {
-    tenantId: tenantId('first'),
-    threadId: 'session',
-    turnId: 'turn',
-  };
-  const otherTenant = { ...deleted, tenantId: tenantId('second') };
-  const otherSession = { ...deleted, threadId: 'other-session' };
-  const observation = {
-    patch:
-      'diff --git a/readme.md b/readme.md\n--- a/readme.md\n+++ b/readme.md\n@@ -1 +1 @@\n-old\n+new\n',
-    revision: 'a'.repeat(64),
-  };
-  const addComment = async (scope: typeof deleted) => {
-    const comment = await comments.create(
-      scope,
-      observation,
-      {
-        revision: observation.revision,
-        filePath: 'readme.md',
-        side: 'additions',
-        lineNumber: 1,
-        body: 'Check the wording.',
-      },
-      'owner',
-      () => true,
+test.each(['create', 'mark sent'] as const)(
+  'committed Session deletion cleans up even when a writer holds the comment lock (%s)',
+  async (writer) => {
+    const home = makeTempDir('delete-session-patch-comments-');
+    const database = join(home, 'events.sqlite');
+    const store = new EventStore(database);
+    const otherConnection = new EventStore(database);
+    const comments = new TurnPatchComments(home);
+    const cleanup = vi.fn(
+      (scope: Parameters<TurnPatchComments['deleteSession']>[0]) =>
+        comments.deleteSession(scope),
     );
-    if (!comment) throw new Error('Expected a stored patch comment');
-    return comment;
-  };
-  const list = (scope: typeof deleted) =>
-    comments.list(scope, observation.revision);
-  try {
-    for (const scope of [deleted, otherSession]) {
-      store.upsertSession({
-        threadId: scope.threadId,
-        provider: 'claude',
-        status: 'closed',
-        createdAt: '2026-01-01T00:00:00.000Z',
-        updatedAt: '2026-01-01T00:00:00.000Z',
-        tenantExecutionContext: { tenantId: scope.tenantId, source: 'session' },
-      });
-    }
-    // Two writes create the previous-value recovery file as well as the primary.
-    const first = await addComment(deleted);
-    const second = await addComment(deleted);
-    const sameId = await addComment(otherTenant);
-    const neighbor = await addComment(otherSession);
-    store.appendEvent({
-      eventId: 'terminal',
-      threadId: deleted.threadId,
-      sessionId: deleted.threadId,
-      provider: 'claude',
-      method: 'session.exited',
-      reason: 'stopped',
-      createdAt: '2026-01-01T00:00:01.000Z',
+    const service = new OrchestrationService({
+      adapterRegistry: createGateTestRegistry(new GateTestAdapter()),
+      eventBus: new EventBus(),
+      eventStore: store,
+      deleteSessionPatchComments: cleanup,
+      logger: { debug() {}, warn: vi.fn() },
     });
-    store.recordCascadeStopIntent(deleted.threadId, 'child', 'terminal');
-    expect(() => store.deleteThread(deleted.threadId)).toThrow(
-      'pending ownership cleanup',
-    );
-    expect(list(deleted)).toEqual([first, second]);
-    expect(store.completeCascadeStop('child', 'terminal')).toBe(true);
-    store.deleteThread(deleted.threadId);
-    expect(store.readSessionByThread(deleted.threadId)).toBeUndefined();
-    expect(list(deleted)).toEqual([]);
-    expect(list(otherTenant)).toEqual([sameId]);
-    expect(list(otherSession)).toEqual([neighbor]);
-  } finally {
-    await service.shutdown();
-    store.close();
-  }
-});
+    const deleted = {
+      tenantId: tenantId('first'),
+      threadId: 'session',
+      turnId: 'turn',
+    };
+    const otherTenant = { ...deleted, tenantId: tenantId('second') };
+    const otherSession = { ...deleted, threadId: 'other-session' };
+    const observation = {
+      patch:
+        'diff --git a/readme.md b/readme.md\n--- a/readme.md\n+++ b/readme.md\n@@ -1 +1 @@\n-old\n+new\n',
+      revision: 'a'.repeat(64),
+    };
+    const addComment = (scope: typeof deleted, isAuthorized = () => true) =>
+      comments.create(
+        scope,
+        observation,
+        {
+          revision: observation.revision,
+          filePath: 'readme.md',
+          side: 'additions',
+          lineNumber: 1,
+          body: 'Check the wording.',
+        },
+        'owner',
+        isAuthorized,
+      );
+    const list = (scope: typeof deleted) =>
+      comments.list(scope, observation.revision);
+    try {
+      for (const scope of [deleted, otherSession]) {
+        store.upsertSession({
+          threadId: scope.threadId,
+          provider: 'claude',
+          status: 'closed',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+          tenantExecutionContext: {
+            tenantId: scope.tenantId,
+            source: 'session',
+          },
+        });
+      }
+      // Two writes create the previous-value recovery file as well as the primary.
+      const first = await addComment(deleted);
+      const second = await addComment(deleted);
+      if (!first || !second) throw new Error('Expected stored patch comments');
+      const sameId = await addComment(otherTenant);
+      const neighbor = await addComment(otherSession);
+      store.appendEvent({
+        eventId: 'terminal',
+        threadId: deleted.threadId,
+        sessionId: deleted.threadId,
+        provider: 'claude',
+        method: 'session.exited',
+        reason: 'stopped',
+        createdAt: '2026-01-01T00:00:01.000Z',
+      });
+      store.recordCascadeStopIntent(deleted.threadId, 'child', 'terminal');
+      expect(() => store.deleteThread(deleted.threadId)).toThrow(
+        'pending ownership cleanup',
+      );
+      expect(cleanup).not.toHaveBeenCalled();
+      expect(list(deleted)).toEqual([first, second]);
+      expect(store.completeCascadeStop('child', 'terminal')).toBe(true);
+
+      const write = JsonFileStore.prototype.write;
+      const concurrentDelete = vi
+        .spyOn(JsonFileStore.prototype, 'write')
+        .mockImplementationOnce(function (this: JsonFileStore<unknown>, value) {
+          // Model a separate process committing the delete after the writer
+          // has authorized and read its snapshot, just before it writes.
+          store.deleteThread(deleted.threadId);
+          expect(
+            otherConnection.readSessionByThread(deleted.threadId),
+          ).toBeUndefined();
+          write.call(this, value);
+        });
+      const isAuthorized = () => service.hasPersistedSession(deleted.threadId);
+      try {
+        if (writer === 'create') {
+          expect(await addComment(deleted, isAuthorized)).toMatchObject({
+            body: 'Check the wording.',
+          });
+        } else {
+          await comments.markSent(
+            deleted,
+            'owner',
+            turnPatchCommentContext(first),
+            'outgoing',
+            isAuthorized,
+          );
+        }
+        expect(concurrentDelete).toHaveBeenCalledOnce();
+      } finally {
+        concurrentDelete.mockRestore();
+      }
+      expect(cleanup).toHaveBeenCalledExactlyOnceWith({
+        tenantId: deleted.tenantId,
+        threadId: deleted.threadId,
+      });
+      await cleanup.mock.results[0]?.value;
+      expect(list(deleted)).toEqual([]);
+      expect(await addComment(deleted, isAuthorized)).toBeNull();
+      expect(list(otherTenant)).toEqual([sameId]);
+      expect(list(otherSession)).toEqual([neighbor]);
+    } finally {
+      await service.shutdown();
+      store.close();
+      otherConnection.close();
+    }
+  },
+);

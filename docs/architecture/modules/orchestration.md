@@ -1858,9 +1858,10 @@ saving the authenticated author. The composer carries the comment as removable
 context. The local foreground send records the outgoing request key on the
 author's matching comments after accepting the message or queuing it in the
 conversation inbox. It checks each Session in persisted lineage independently,
-including earlier Sessions after a handoff. The Session deletion commit
-removes that Session's comment file and its recovery copy for the stored tenant.
-A refused deletion preserves both.
+including earlier Sessions after a handoff, and rechecks membership and
+authority while holding the comment store lock. After Session deletion commits,
+cleanup takes the same lock and removes the Session's comment file and recovery
+copy for its tenant. A refused deletion preserves both.
 
 **Restore boundary.** `CheckpointRestoreService.preview` binds a short-lived
 preview to the caller, Session/turn/phase, checkpoint identity, and current

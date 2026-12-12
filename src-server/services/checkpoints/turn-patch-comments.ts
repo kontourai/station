@@ -97,10 +97,17 @@ export class TurnPatchComments {
     }
   }
 
-  deleteSession(scope: TurnPatchCommentOwner): void {
+  async deleteSession(scope: TurnPatchCommentOwner): Promise<void> {
     const path = this.path(scope);
-    rmSync(`${path}.previous`, { force: true });
-    rmSync(path, { force: true });
+    if (!existsSync(dirname(path))) return;
+    // A writer can hold the lock before the primary file exists.
+    const release = await acquireFileMutationLockAsync(`${path}.lock`);
+    try {
+      rmSync(`${path}.previous`, { force: true });
+      rmSync(path, { force: true });
+    } finally {
+      await release();
+    }
   }
 
   private store(scope: TurnPatchCommentOwner) {

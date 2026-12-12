@@ -2208,6 +2208,39 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
           },
         ],
       });
+      const unrelatedKeys = [
+        [
+          'turn-checkpoint-diff',
+          scope.apiBase,
+          scope.authorityKey,
+          'other-session',
+          'turn',
+          true,
+        ],
+        [
+          'turn-checkpoint-diff',
+          scope.apiBase,
+          'other-authority',
+          executionSessionId,
+          'turn',
+          true,
+        ],
+        [
+          'turn-checkpoint-diff',
+          'http://other-station.test',
+          scope.authorityKey,
+          executionSessionId,
+          'turn',
+          true,
+        ],
+        [
+          'conversation-transcript',
+          scope.apiBase,
+          scope.authorityKey,
+          executionSessionId,
+        ],
+      ];
+      for (const key of unrelatedKeys) sessionCache.setQueryData(key, {});
       let sentWith: string | undefined;
       const readReview = vi.fn(async () => ({ sentWith }));
       const review = renderHook(() =>
@@ -2268,6 +2301,9 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
       await waitFor(() =>
         expect(review.result.current.data).toEqual({ sentWith: clientTurnId }),
       );
+      for (const key of unrelatedKeys) {
+        expect(sessionCache.getQueryState(key)?.isInvalidated).toBe(false);
+      }
     },
   );
 

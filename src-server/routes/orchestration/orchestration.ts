@@ -3708,8 +3708,18 @@ export function createOrchestrationRoutes(
           if (!members.includes(acceptingSessionId)) return;
           const tenantId = getTenantRequestContext(c.req.raw)?.tenantId ?? null;
           for (const threadId of members) {
-            const isAuthorized = () => mayReviewTurnPatch(c, threadId);
-            if (!isAuthorized()) continue;
+            if (!mayReviewTurnPatch(c, threadId)) continue;
+            const isAuthorized = () => {
+              const currentMembers =
+                orchestrationService.conversationSessionIds(conversationId);
+              return (
+                currentMembers.includes(acceptingSessionId) &&
+                currentMembers.includes(threadId) &&
+                mayReviewTurnPatch(c, acceptingSessionId) &&
+                (threadId === acceptingSessionId ||
+                  mayReviewTurnPatch(c, threadId))
+              );
+            };
             await review.store
               .markSent(
                 { tenantId, threadId },
@@ -7344,7 +7354,8 @@ export function createOrchestrationRoutes(
         identity.userId,
         identity.tenant,
       ) &&
-      orchestrationService.canUserReadSession(threadId, readAuthorityFor(c))
+      orchestrationService.canUserReadSession(threadId, readAuthorityFor(c)) &&
+      orchestrationService.hasPersistedSession(threadId)
     );
   };
   const missingTurnPatchSession = (c: Context) =>
