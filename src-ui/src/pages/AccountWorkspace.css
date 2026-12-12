@@ -14,6 +14,7 @@
   font-size: var(--k-text-lg);
 }
 .account-workspace .profile-card {
+  padding: clamp(var(--k-space-2), 2vw, var(--k-space-5));
   display: grid;
   gap: var(--k-space-3);
   grid-template-columns: minmax(0, 1fr);
@@ -60,11 +61,6 @@
 .account-records meter {
   width: 100%;
   min-width: 0;
-}
-@media (max-width: 480px) {
-  .account-workspace .profile-card {
-    padding: var(--k-space-2);
-  }
 }
 .account-avatar {
   display: grid;

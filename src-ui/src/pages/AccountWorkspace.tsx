@@ -4,11 +4,7 @@ import { useState, useSyncExternalStore } from 'react';
 import { Button } from '../components/Button';
 import { useAccountIdentity } from '../components/header/AccountIdentity';
 import { UserDetailModal } from '../components/modals/UserDetailModal';
-import {
-  PageHeaderScope,
-  useIsPageFramed,
-  usePageHeader,
-} from '../components/page-frame';
+import { PageHeaderScope, usePageHeader } from '../components/page-frame';
 import { MyAccessPanel } from '../components/profile/MyAccessPanel';
 import { StationPeoplePanel } from '../components/profile/StationPeoplePanel';
 import { ToolRequestsPanel } from '../components/profile/ToolRequestsPanel';
@@ -36,13 +32,11 @@ export function AccountWorkspace() {
     usage: 'Usage & insights',
     access: 'Access & permissions',
   }[page];
-  const framed = useIsPageFramed();
   usePageHeader({ title, subtitle: '' });
   return (
     <PageHeaderScope>
       <div className="profile-page">
         <div className="account-workspace">
-          {!framed && <h1>{title}</h1>}
           {page === 'account' ? (
             <Identity />
           ) : (

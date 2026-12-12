@@ -1,6 +1,8 @@
 import { MS_PER_DAY } from '@kontourai/station-contracts/time';
+import { Select } from '@kontourai/ui/react';
 import { useState } from 'react';
 import { Button } from '../components/Button';
+import { ErrorState } from '../components/state';
 import {
   periodRange,
   USAGE_PERIOD_OPTIONS,
@@ -113,9 +115,10 @@ export function LayoutEditor({
   return (
     <>
       <div className="account-line">
-        <label>
+        <label htmlFor="usage-window">
           Period (UTC){' '}
-          <select
+          <Select
+            id="usage-window"
             value={layout.period}
             onChange={(e) =>
               patch({ period: e.target.value as Layout['period'] })
@@ -127,7 +130,7 @@ export function LayoutEditor({
               </option>
             ))}
             <option value="custom">Custom</option>
-          </select>
+          </Select>
         </label>
         {layout.period === 'custom' &&
           (['from', 'to'] as const).map((key) => (
@@ -140,9 +143,10 @@ export function LayoutEditor({
               />
             </label>
           ))}
-        <label>
+        <label htmlFor="usage-daily-metric">
           Daily metric{' '}
-          <select
+          <Select
+            id="usage-daily-metric"
             value={layout.metric}
             onChange={(e) =>
               patch({ metric: e.target.value as Layout['metric'] })
@@ -151,7 +155,7 @@ export function LayoutEditor({
             {metrics.map((m) => (
               <option key={m}>{m}</option>
             ))}
-          </select>
+          </Select>
         </label>
       </div>
       <details className="profile-card">
@@ -245,7 +249,7 @@ export function LayoutEditor({
             </Button>
           </div>
         ))}
-        {error && <p role="alert">{error}</p>}
+        {error && <ErrorState variant="compact" title={error} />}
       </details>
     </>
   );

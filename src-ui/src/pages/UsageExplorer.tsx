@@ -2,6 +2,7 @@ import type {
   DailyStats,
   UsageStats,
 } from '@kontourai/station-contracts/usage-stats';
+import { Select } from '@kontourai/ui/react';
 import { useState } from 'react';
 import { ActivityTimeline } from '../components/ActivityTimeline';
 import { Button } from '../components/Button';
@@ -80,12 +81,14 @@ function DailyRecords({
     );
   const peak = rows.reduce((m, row) => Math.max(m, row.value ?? 0), 0);
   if (!rows.length)
-    return <Empty variant="compact" label="No daily records for this period" />;
+    return range && !layout.hidden.includes('Summary') ? null : (
+      <Empty variant="compact" label="Nothing recorded for these dates" />
+    );
   return (
     <section className="profile-card">
       <div className="account-line">
         <h2>{layout.metric} by UTC day</h2>
-        <select
+        <Select
           aria-label="Sort daily records"
           value={sort}
           onChange={(e) => setSort(e.target.value)}
@@ -93,7 +96,7 @@ function DailyRecords({
           {['Newest', 'Oldest', 'Highest'].map((s) => (
             <option key={s}>{s}</option>
           ))}
-        </select>
+        </Select>
         <Button
           variant="ghost"
           onClick={() => {
@@ -179,7 +182,10 @@ function Overview({ storageKey }: { storageKey: string }) {
       )}
       {gap && <p>{gap}</p>}
       {range === false ? (
-        <p role="alert">Choose an ordered range of up to 366 days.</p>
+        <ErrorState
+          variant="compact"
+          title="Choose an ordered range of up to 366 days."
+        />
       ) : layout.order.every((w) => layout.hidden.includes(w)) ? (
         <p>Select a widget in Customize to display activity.</p>
       ) : (

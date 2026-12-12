@@ -1,3 +1,4 @@
+import { Select } from '@kontourai/ui/react';
 import { useState } from 'react';
 import { Button } from '../components/Button';
 import { useAccountIdentity } from '../components/header/AccountIdentity';
@@ -47,14 +48,14 @@ export function PersonalPreferences() {
             placeholder="Initials or emoji"
           />
         </label>
-        <label>
+        <label htmlFor="account-zone">
           Time zone for usage refresh times{' '}
-          <select name="zone" defaultValue={preferences.zone}>
+          <Select id="account-zone" name="zone" defaultValue={preferences.zone}>
             <option value="">Device time zone</option>
             {['UTC', ...Intl.supportedValuesOf('timeZone')].map((zone) => (
               <option key={zone}>{zone}</option>
             ))}
-          </select>
+          </Select>
         </label>
         <Button type="submit">Save appearance</Button>
         <span role="status">{notice}</span>

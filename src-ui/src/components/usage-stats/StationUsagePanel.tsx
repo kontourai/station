@@ -4,6 +4,7 @@ import type {
 } from '@kontourai/station-contracts/usage-stats';
 import { StationHttpError } from '@kontourai/station-sdk';
 import { useStationUsageQuery } from '@kontourai/station-sdk/station-usage-query';
+import { Select } from '@kontourai/ui/react';
 import { useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import {
@@ -192,16 +193,17 @@ export function StationUsagePanel({
                     onChange={(event) => setSearch(event.target.value)}
                   />
                 </label>
-                <label>
+                <label htmlFor="breakdown-sort">
                   Sort by{' '}
-                  <select
+                  <Select
+                    id="breakdown-sort"
                     value={sort}
                     onChange={(event) => setSort(event.target.value)}
                   >
                     {['Messages', 'Name', 'Reported cost'].map((option) => (
                       <option key={option}>{option}</option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
                 {search && <small>Totals above include all rows.</small>}
               </div>
