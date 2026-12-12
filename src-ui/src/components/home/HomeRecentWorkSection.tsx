@@ -25,13 +25,14 @@ import { DisclosureToggle } from '../DisclosureToggle';
 import { ReturnGlyph } from '../icons/Glyph';
 import { ReadStatusNote } from '../inbox-row/ReadStatusNote';
 import { WorkGroupLabel } from '../inbox-row/WorkGroupLabel';
+import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
 import {
   type ListRefresh,
   ListRefreshActions,
   ListRefreshPull,
   ListRefreshStatus,
 } from '../refresh/ListRefresh';
-import { Empty, ErrorState, HeldReadNote, SkeletonList } from '../state';
+import { Empty, ErrorState, SkeletonList } from '../state';
 import { type HomeRowContext, renderHomeWorkRow } from './HomeWorkRow';
 
 const SETTLED_PAGE_SIZE = 5;
@@ -75,7 +76,11 @@ interface HomeRecentWorkSectionProps {
   workDegraded: boolean;
   workError: boolean;
   /** Rows held from an earlier answer: when it came, and whether a refresh failed over it. */
-  workHeld?: { since: number; failed: boolean };
+  workHeld?: {
+    since: number;
+    failed: boolean;
+    failedReads?: readonly unknown[];
+  };
   agents: readonly SessionIconAgent[];
   remoteReadError?: { description?: string; retry?: () => void };
   remoteUnavailable: { environmentName: string }[];
@@ -205,9 +210,14 @@ export function HomeRecentWorkSection(props: HomeRecentWorkSectionProps) {
           />
           <ReadStatusNote items={props.workItems} />
           {props.workHeld && (
-            <HeldReadNote
+            <HideableHeldReadNote
               since={props.workHeld.since}
               failed={props.workHeld.failed}
+              warning={{
+                id: 'home-work',
+                label: 'Recent work could not be refreshed',
+                facts: props.workHeld.failedReads ?? [],
+              }}
               retrying={props.updating}
               onRefresh={props.onRetry}
             />
