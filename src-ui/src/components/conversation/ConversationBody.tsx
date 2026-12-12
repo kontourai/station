@@ -146,10 +146,6 @@ import {
   retryAttachmentsFromParts,
 } from '../chat-dock/retry-attachments';
 import { latestSideChatSource } from '../chat-dock/sideChat';
-import {
-  TerminalRunNotes,
-  terminalRunRefreshKey,
-} from '../chat-dock/TerminalRunNotes';
 import { UsageLimitBanner } from '../chat-dock/UsageLimitBanner';
 import { useChatStatusPill } from '../chat-dock/useChatStatusPill';
 import { useSessionWorktreeFacts } from '../chat-dock/useSessionWorktree';
@@ -185,6 +181,7 @@ import {
 import { useConversationController } from './useConversationController';
 
 const loadAgentScheduleNotes = () => import('../chat-dock/AgentScheduleNotes');
+const loadTerminalRunNotes = () => import('../chat-dock/TerminalRunNotes');
 
 const loadChatMessageList = () =>
   import('../chat/ChatMessageList').then(({ ChatMessageList }) => ({
@@ -2936,12 +2933,16 @@ function LiveConversationBody({
       {activeSession.conversationId &&
       !activeSession.replay &&
       (!station || station.routeKind === 'host') ? (
-        <TerminalRunNotes
-          conversationId={activeSession.conversationId}
-          refreshKey={terminalRunRefreshKey(
-            activeSession.conversationActivity?.openTurn?.turnId,
-            activeSession.streamingMessage?.contentParts,
-          )}
+        <LazyBoundary
+          key={activeSession.conversationId}
+          load={loadTerminalRunNotes}
+          surface={{ id: 'terminal-run-notes', label: 'terminal requests' }}
+          componentProps={{
+            conversationId: activeSession.conversationId,
+            openTurnId: activeSession.conversationActivity?.openTurn?.turnId,
+            parts: activeSession.streamingMessage?.contentParts,
+          }}
+          pending={null}
         />
       ) : null}
       {agent?.available === false &&

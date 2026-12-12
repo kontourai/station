@@ -87,6 +87,7 @@ export function agentScheduleRefreshKey(
       part.state !== 'call' &&
       part.state !== 'running' &&
       part.state !== 'partial-call' &&
+      part.state !== 'outcome-unknown' &&
       mayHaveScheduled(part),
   ).length;
   return `${openTurnId ?? 'idle'}:${scheduled}`;

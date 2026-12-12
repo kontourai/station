@@ -1486,6 +1486,8 @@ describe('when the chat re-reads its schedule', () => {
     ).toBe(base);
 
     invocation.args = call.args ?? '';
+    invocation.state = 'outcome-unknown';
+    expect(agentScheduleRefreshKey('turn-1', parts)).toBe(base);
     invocation.state = 'completed';
     expect(agentScheduleRefreshKey('turn-1', parts)).not.toBe(base);
     // The turn ended.

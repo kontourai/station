@@ -3441,10 +3441,8 @@ describe('turn-less content after a session resume', () => {
   });
 });
 
-// A started call with no outcome is in flight only while its turn is live —
-// which the event window alone cannot know. The caller supplies liveness
-// (`liveOpenTurn`); without it, or for any other turn, the call stays
-// `'call'` and the row reads "No result recorded".
+// Only an exact live turn can distinguish a running call from one whose
+// outcome is still unknown. Other turns keep their recorded state.
 describe('projectRuntimeEventsToMessages — calls in a live open turn', () => {
   const openTurn = (extra: CanonicalRuntimeEvent[] = []) => [
     ev({ method: 'turn.started', turnId: 'live', prompt: 'go' }),
@@ -3495,6 +3493,31 @@ describe('projectRuntimeEventsToMessages — calls in a live open turn', () => {
     });
     // A settled sibling keeps its outcome.
     expect(callState(messages, 'done')?.state).toBe('result');
+  });
+
+  it('distinguishes an unknown outcome from cancellation on reconnect', () => {
+    const options = {
+      liveOpenTurn: {
+        threadId: 't1',
+        turnId: 'live',
+        runningCallIds: new Set<string>(),
+      },
+    };
+    const fresh = projectRuntimeEventsToMessages(openTurn(), options);
+    expect(callState(fresh, 'busy')?.state).toBe('outcome-unknown');
+    const cancelled = projectRuntimeEventsToMessages(
+      openTurn([
+        ev({
+          method: 'tool.completed',
+          turnId: 'live',
+          toolCallId: 'busy',
+          toolName: 'Bash',
+          status: 'cancelled',
+        }),
+      ]),
+      options,
+    );
+    expect(callState(cancelled, 'busy')?.state).toBe('cancelled');
   });
 
   it('keeps the call unproven when the caller reports no live turn', () => {
