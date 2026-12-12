@@ -9365,7 +9365,7 @@ export function configureRuntimeRoutes(
         ) {
           throw new Error('Cannot set private memory for this new chat.');
         }
-        chatMemory.set(owner, id, mode);
+        chatMemory.initialize(owner, id, mode);
       },
       withPrivateMemoryBrief: (c, send) => {
         const provider = memoryBriefProvider;

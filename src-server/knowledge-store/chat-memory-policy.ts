@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CreateInput } from '@kontourai/corpus-store';
 import {
   CHAT_MEMORY_MODES,
   type ChatMemoryMode,
+  type InitialChatMemoryMode,
 } from '@kontourai/station-contracts/knowledge-memory';
 import { z } from 'zod/v3';
 import { JsonFileStore } from '../services/infra/json-store.js';
@@ -24,12 +26,16 @@ export class ChatMemoryPolicy {
     private readonly conversationOf: (sessionId: string) => string,
   ) {}
 
-  private file(owner: string, id: string) {
+  private path(owner: string, id: string) {
     const digest = createHash('sha256')
       .update(JSON.stringify([owner, this.conversationOf(id)]))
       .digest('hex');
     const path = join(this.home, 'knowledge', 'chat-memory', digest + '.json');
     assertExistingPathInside(this.home, path, 'Chat memory settings');
+    return path;
+  }
+
+  private file(path: string) {
     return new JsonFileStore<{ mode: ChatMemoryMode }>(
       path,
       { mode: 'normal' },
@@ -42,13 +48,28 @@ export class ChatMemoryPolicy {
   }
 
   read(owner: string, id: string) {
-    return this.file(owner, id).read((text) =>
+    const path = this.path(owner, id);
+    // A previous setting can grant more access. Never recover a missing
+    // primary by authorizing the older choice.
+    if (!existsSync(path) && existsSync(path + '.previous'))
+      throw new Error('Missing chat memory setting.');
+    return this.file(path).read((text) =>
       chatMemorySettings.parse(JSON.parse(text)),
     );
   }
 
   set(owner: string, id: string, mode: ChatMemoryMode) {
-    this.file(owner, id).write({ mode });
+    this.file(this.path(owner, id)).write({ mode });
+  }
+
+  /** A first send can be retried before a Session is recorded. A second
+   * send must not overwrite the first choice during that interval. */
+  initialize(owner: string, id: string, mode: InitialChatMemoryMode) {
+    const current = this.read(owner, id).mode;
+    if (current === mode) return;
+    if (current !== 'normal')
+      throw new Error('A different chat memory setting is already in use.');
+    this.set(owner, id, mode);
   }
 
   allowsRead(owner: string, id: string) {

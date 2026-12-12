@@ -1,4 +1,4 @@
-import { readdirSync, writeFileSync } from 'node:fs';
+import { readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CreateInput } from '@kontourai/corpus-store';
 import { expect, test } from 'vitest';
@@ -59,4 +59,32 @@ test('unreadable chat settings refuse both private reads and capture', () => {
   writeFileSync(join(dir, files[0]!), JSON.stringify({ mode: 'unknown' }));
   expect(policy.allowsRead('owner', 'first')).toBe(false);
   expect(policy.captureGuard('owner', note)).toThrow();
+});
+
+test('a repeated first send can keep its restriction but a competing start cannot replace it', () => {
+  const policy = new ChatMemoryPolicy(
+    makeTempDir('station-chat-mode-'),
+    (id) => id,
+  );
+  policy.initialize('owner', 'first', 'temporary');
+  policy.initialize('owner', 'first', 'temporary');
+  expect(() => policy.initialize('owner', 'first', 'read-only')).toThrow(
+    /different/,
+  );
+  expect(policy.allowsRead('owner', 'first')).toBe(false);
+});
+
+test('a missing primary cannot restore permissions from an older setting', () => {
+  const home = makeTempDir('station-chat-mode-');
+  const policy = new ChatMemoryPolicy(home, (id) => id);
+  policy.set('owner', 'first', 'normal');
+  policy.set('owner', 'first', 'temporary');
+  const dir = join(home, 'knowledge', 'chat-memory');
+  const primary = readdirSync(dir).find((file) => file.endsWith('.json'))!;
+  unlinkSync(join(dir, primary));
+  expect(policy.allowsRead('owner', 'first')).toBe(false);
+  expect(policy.captureGuard('owner', note)).toThrow(/Missing/);
+  expect(() => policy.initialize('owner', 'first', 'read-only')).toThrow(
+    /Missing/,
+  );
 });

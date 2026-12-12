@@ -19,6 +19,7 @@ import type {
   ResolvedExecutionEngine,
   ResolvedWorkspaceTarget,
 } from '@kontourai/station-contracts/execution-target';
+import type { InitialChatMemoryMode } from '@kontourai/station-contracts/knowledge-memory';
 import {
   type ConversationHandoffEffectStatus,
   type ConversationInboxEntry,
@@ -194,7 +195,7 @@ export interface ForegroundMessageInput
    * `authoredBy: 'person'`; absent everywhere else.
    */
   personAuthored?: true;
-  initialChatMemoryMode?: 'read-only' | 'temporary';
+  initialChatMemoryMode?: InitialChatMemoryMode;
   /** Host-bound closure. Never forwarded as a provider option. */
   initializeChatMemory?: (conversationId: string) => void;
   conversationId?: string;

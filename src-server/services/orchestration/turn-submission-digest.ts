@@ -7,6 +7,7 @@ import {
   validateChatAttachments,
 } from '@kontourai/station-contracts/chat-attachment';
 import type { ExecutionTarget } from '@kontourai/station-contracts/execution-target';
+import type { InitialChatMemoryMode } from '@kontourai/station-contracts/knowledge-memory';
 import {
   CLIENT_TURN_INPUT_UNSUPPORTED_CODE,
   type ProviderSendTurnInput,
@@ -217,7 +218,7 @@ export function foregroundTurnSubmissionDigest(input: {
   ephemeral?: boolean;
   clientObservation?: import('@kontourai/station-contracts/coordinator').CoordinatorClientObservation;
   expectedInputRequest?: unknown;
-  initialChatMemoryMode?: 'read-only' | 'temporary';
+  initialChatMemoryMode?: InitialChatMemoryMode;
   setApprovalMode?: unknown;
   setApprovalModeBasedOn?: unknown;
 }): string {

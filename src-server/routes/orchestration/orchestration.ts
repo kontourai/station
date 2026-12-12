@@ -57,6 +57,7 @@ import {
   environmentId,
   executionProfileAgentId,
 } from '@kontourai/station-contracts/execution-target';
+import type { InitialChatMemoryMode } from '@kontourai/station-contracts/knowledge-memory';
 import { MANAGED_POLICY_ENGINE_REFUSED_CODE } from '@kontourai/station-contracts/managed-policy-engines';
 import type {
   OrchestrationEngineStartWaitFrame,
@@ -1682,7 +1683,7 @@ interface DelegateTaskRequest {
 }
 
 interface ForegroundMessageRequest extends CoordinatorForegroundTurnContext {
-  initialChatMemoryMode?: 'read-only' | 'temporary';
+  initialChatMemoryMode?: InitialChatMemoryMode;
   initializeChatMemory?: (id: string) => void;
   /** #4827: see `ForegroundMessageInput.personAuthored`. */
   personAuthored?: true;
@@ -2483,7 +2484,7 @@ export function createOrchestrationRoutes(
       context: Context,
       owner: string,
       id: string,
-      mode: 'read-only' | 'temporary',
+      mode: InitialChatMemoryMode,
     ) => void;
     withPrivateMemoryBrief?: (
       context: Context,
@@ -3366,7 +3367,7 @@ export function createOrchestrationRoutes(
         delegationAttestation?: string;
         automaticBackground?: true;
         whenBusy?: 'queue';
-        initialChatMemoryMode?: 'read-only' | 'temporary';
+        initialChatMemoryMode?: InitialChatMemoryMode;
         clientObservation?: unknown;
       };
       if (!body.clientTurnId)
