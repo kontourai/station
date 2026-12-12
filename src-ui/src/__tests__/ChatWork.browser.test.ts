@@ -107,6 +107,13 @@ test.each([
       await button('Settings review.md').click();
       await button('Inspect output').waitFor();
       await button('Keep file').waitFor();
+      for (const label of ['Inspect output', 'Keep file']) {
+        const box = await button(label).boundingBox();
+        expect(box?.height).toBeGreaterThanOrEqual(44);
+        expect(box?.width).toBeGreaterThanOrEqual(44);
+        expect(box && box.x >= 0 && box.x + box.width <= width).toBe(true);
+      }
+
       await panel.getByText('Before handoff 1').click();
       await button('Search notes.md').waitFor();
       await button('No result 1+').click();
