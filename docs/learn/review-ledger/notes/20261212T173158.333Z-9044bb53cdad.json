@@ -1,0 +1,181 @@
+{
+  "revision": "5bf3853cb839bd6cc3c7c1869547074a324afe3f",
+
+  "notes": [
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/adr/0017-browser-preview-host.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/architecture.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced Library admission to the existing Project operator check. Settings, keyboard capture, the conversation controller and the status pill retain their existing owners.","inputs":["docs/architecture/module-map.md","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/KeyboardShortcutsSection.tsx","src-server/runtime/routes/runtime-routes.ts","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/architecture/modules/background-services.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/decisions/mcp-app-transcript-previews.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/design/answer-share-permalinks.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/design/browser-preview-host-spike.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/design/browser-preview-pane-mvp.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/design/channel-home-authority.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The notice now defers to Resync for an unverified open when the pill can present it. Retry remains available without the pill. History failures still have a separate retry and starting over carries the draft.","inputs":["docs/design/chat-composer.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"The Logs fields now use the shared kit with explicit labels. Checked level, limit, delayed search and time bounds against the same query. Refresh interval and redaction are unchanged.","inputs":["docs/design/developer-surface.md","src-ui/src/views/developer/LogsTab.tsx"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/design/local-bootstrap-token.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/motion.md","note":"The Gallery changes exercise focus, Resync and the Apps launcher. The motion scenarios and animation settings are unchanged.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Traced card activation to the same scope-checked navigation used by View and Open chat. Dismiss, explicit actions, timers, swipe and the approval queue remain separate.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/NotificationContainer.tsx"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/design/operator-device-access.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/placement.md","note":"The chooser now separates the title and detail with whitespace. Both text references, the disabled reason, placement eligibility and menu navigation are unchanged.","inputs":["docs/design/placement.md","src-ui/src/workspace-panes/RegionEmptyChooser.tsx"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/design/project-membership.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Theme and accent keep their catalog identities. The Appearance destination receives its own section query and the outgoing Settings hook no longer rewrites it. Storage and dirty navigation guards are unchanged.","inputs":["docs/design/settings-architecture.md","src-ui/src/hooks/useSectionNavigation.ts","src-ui/src/pages/AppearancePage.tsx","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Updated the preview launcher to Your apps and retained Discover as the add path. Verified the Board launcher, return target and drawer handlers. Conversation status changes leave shell placement unchanged.","inputs":["docs/design/shell-ownership-and-boards.md","docs/user/personal-boards.md","src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The personal Apps launcher has a different label only. The same feature preview, grouped inventory, Board mutations and plugin admission rules apply.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Resync still uses the bound controller and rechecks the same failed open. Suppressing a redundant Retry leaves destination selection, delivery keys, send and cancellation unchanged.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/design/survey-flow-review.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/design/task-room-agent-requests.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/design/terminal.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/glossary.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/guides/browser-workspace.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The responsive change sizes shared input and select controls within framed pages. It changes no step, data ownership or route in the cited journey.","inputs":["docs/guides/connections.md","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/guides/delegation-attempt-claims.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/guides/deployment-authentication.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/guides/deployment.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the new focus assertion in the registered Settings specification. Monitoring styling preserves filter state and the existing browser lane assignments.","inputs":["docs/guides/e2e-coverage-matrix.md","src-ui/src/views/MonitoringWidgets.css","tests/settings.spec.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/guides/home-transfer-controller.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"The capture button includes its displayed binding or Not set. Capture, clear, restore, escalation of conflicts and the read-only phone editor still follow the documented rules.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/__tests__/KeyboardShortcutsSection.test.tsx","src-ui/src/views/settings/KeyboardShortcutsSection.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The responsive change sizes shared input and select controls within framed pages. It changes no step, data ownership or route in the cited journey.","inputs":["docs/guides/knowledge.md","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/guides/local-collaboration-lab.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/guides/machine-relationships.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/guides/mobile-device-workspace.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Only the Profile copy control hit area changed. Usage and monitoring sources, aggregation and refresh remain unchanged.","inputs":["docs/guides/monitoring.md","src-ui/src/pages/ProfilePage.css"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/guides/operator-passkeys.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Dialog keeps its overflow-dependent tab stop with the same observer logic extracted for reuse by the empty chat status. Sheet sizing, dismissal and return focus stay with the shared dialog.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/Dialog.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged. The responsive change sizes shared input and select controls within framed pages. It changes no step, data ownership or route in the cited journey.","inputs":["docs/guides/starter-work.md","src-ui/src/views/page-layout.css","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The Gallery recovery assertion now observes the same notice before and after Resync. The Apps scenarios still open the preview launcher. Scope and evidence rules are unchanged.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Dialog continues to render the same surface and classes. Extracting the overflow check introduces no theme token or style override.","inputs":["docs/guides/theming.md","src-ui/src/components/Dialog.tsx"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/guides/walkthroughs.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/guides/web-push-notifications.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/guides/work-board-security.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The responsive change sizes shared input and select controls within framed pages. It changes no step, data ownership or route in the cited journey.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the Dialog caller after extracting its overflow hook. Its props, callbacks and rendering contract are unchanged and no backend dispatch moves.","inputs":["docs/patterns/backend.md","src-ui/src/components/Dialog.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Dialog remains the shared modal owner. Empty chat status reuses the same scrollability check without changing the dialog header, actions or dismissal contract.","inputs":["docs/patterns/frontend.md","src-ui/src/components/Dialog.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The responsive change sizes shared input and select controls within framed pages. It changes no step, data ownership or route in the cited journey.","inputs":["docs/reference/agent-smoke-confidence.md","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/reference/api.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/reference/config.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/reference/connect.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/reference/contracts.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/reference/env-vars.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The responsive change sizes shared input and select controls within framed pages. It changes no step, data ownership or route in the cited journey.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/reference/sdk.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/reference/session-api.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Existing view and highlight ids remain stable. The section validator now stops when the pathname changes, preserving the destination query without altering legacy links or the unsaved-changes guard.","inputs":["docs/reference/settings-deep-links.md","src-ui/src/hooks/useSectionNavigation.ts","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/shared.md","note":"Gallery adds a recovery visibility check and updates the Apps launcher label. Shared helpers, contracts and module boundaries do not change.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The Project Library middleware is scoped to Library paths. The Settings outgoing section guard and Gallery assertions do not touch disclosure choices, consent persistence, events or collection scope.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/hooks/useSectionNavigation.ts","src-ui/src/views/SettingsView.tsx","tests/screenshots.spec.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reviews/personal-boards-20261016/README.md","note":"The authoring scenario still enters the Apps library and checks focus return. Only the preview launcher name changed. The dated review remains historical.","inputs":["docs/reviews/personal-boards-20261016/README.md","tests/personal-board-authoring.spec.ts"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Whitespace between the chooser title and description changes no placement command or geometry in the dated workspace review.","inputs":["docs/reviews/workspace-map-20261015/README.md","src-ui/src/workspace-panes/RegionEmptyChooser.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/security/remote-access-threat-model.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The Skills list test checks name and description independently. Phone control sizing changes no setup step, and the skill picker still uses Browse apps for Discover.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/SkillsView.test.tsx","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/user/personal-boards.md","note":"The guide and authoring scenario now use Your apps in the expanded sidebar and drawer. The Apps dialog, inventory and Discover destination remain distinct.","inputs":["docs/user/personal-boards.md","src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx","tests/personal-board-authoring.spec.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/user/pull-request-guides.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The Library preview still gates the same operator routes and catalog entry. Settings search and section links preserve the user choice when leaving for Appearance.","inputs":["docs/user/settings.md","src-ui/src/hooks/useSectionNavigation.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["docs/user/workspace-checkpoints.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"The responsive change sizes shared input and select controls within framed pages. It changes no step, data ownership or route in the cited journey.","inputs":["examples/knowledge-library/README.md","src-ui/src/views/page-layout.css"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["examples/mcp-ui-demo/README.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged.","inputs":["examples/station-sessions-mcp/README.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The scrollability hook is shared by Dialog and the chat status. The existing composer, controller, manual verification and shared-control guidance still applies.","inputs":["src-ui/AGENTS.md","src-ui/src/components/Dialog.tsx","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"The responsive change sizes shared input and select controls within framed pages. It changes no step, data ownership or route in the cited journey. The capture retains its recorded revision and is historical evidence.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"The responsive change sizes shared input and select controls within framed pages. It changes no step, data ownership or route in the cited journey. The capture retains its recorded revision and is historical evidence.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"The responsive change sizes shared input and select controls within framed pages. It changes no step, data ownership or route in the cited journey. The capture retains its recorded revision and is historical evidence.","inputs":["docs/learn/media/connections-models.png","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"The responsive change sizes shared input and select controls within framed pages. It changes no step, data ownership or route in the cited journey. The capture retains its recorded revision and is historical evidence.","inputs":["docs/learn/media/inspect-request.png","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"The responsive change sizes shared input and select controls within framed pages. It changes no step, data ownership or route in the cited journey. The capture retains its recorded revision and is historical evidence.","inputs":["docs/learn/media/inspect-request.webm","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"The responsive change sizes shared input and select controls within framed pages. It changes no step, data ownership or route in the cited journey. The capture retains its recorded revision and is historical evidence.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"The responsive change sizes shared input and select controls within framed pages. It changes no step, data ownership or route in the cited journey. The capture retains its recorded revision and is historical evidence.","inputs":["docs/learn/media/repository-knowledge.png","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"The responsive change sizes shared input and select controls within framed pages. It changes no step, data ownership or route in the cited journey. The capture retains its recorded revision and is historical evidence.","inputs":["docs/learn/media/repository-knowledge-narrow.png","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged. The capture retains its recorded revision and is historical evidence.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged. The capture retains its recorded revision and is historical evidence.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged. The capture retains its recorded revision and is historical evidence.","inputs":["docs/learn/media/operator-s4-step-up-review.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Checked the two Project Library middleware registrations against the cited route composition. They attach the existing request principal only to personal Project Library paths. Operator checks, preview gating, session routes and sign-in behavior remain unchanged. The capture retains its recorded revision and is historical evidence.","inputs":["docs/learn/media/operator-s4-after-step-up.png","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}
