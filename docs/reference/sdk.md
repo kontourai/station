@@ -1222,6 +1222,24 @@ redirects and a separate request scope. Other callers must supply a matching
    `fetchSharedTaskRoomResult` to verify the exact answer, including the
    sequence, proposal digest and SHA-256 digest of the Markdown bytes.
 
+After reopening a Task, call `fetchPendingSharedTaskRoomRequests` with the
+Task identity, current actor ID and publication options. Each
+`PendingSharedTaskRoomRequest` carries the withdrawal preconditions, publication,
+Agent, model and status. It omits prompts, Brief text and selected answers.
+
+| Status | Available action |
+| --- | --- |
+| `waiting` | Pass the selected status to `withdrawPendingSharedTaskRoomRequest`. |
+| `placing` | Refresh to follow placement. |
+| `unconfirmed` | Check for a published answer before sending another request. |
+
+Withdrawal reads the current account’s requests again before sending. A
+changed or missing selection returns `not-sent`. If the read fails, recheck
+access. Only a matching `withdrawn` acknowledgement confirms cancellation.
+On `unconfirmed`, refresh the list. Recovery never resends the original request.
+Pass an `AbortSignal` as `signal` and invalidate `isCurrent` on account or role
+changes to discard stale reads.
+
 A matching acknowledgement binds the operation to the SHA-256 digest of
 its recursively key-sorted JSON. A missing acknowledgement is unconfirmed.
 Check the same operation before retrying. A closed, matching refusal under
