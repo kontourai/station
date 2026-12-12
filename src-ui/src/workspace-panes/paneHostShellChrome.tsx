@@ -15,11 +15,11 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import {
-  ConfirmModal,
-  LazyPromptModal,
-} from '../components/modals/ConfirmModal';
+import { LazyBoundary } from '../components/LazyBoundary';
+import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { useIsMobile } from '../hooks/useIsMobile';
+
+const loadPrompt = () => import('../components/modals/PromptModal');
 
 /**
  * The two contract members whose implementation is the SHELL's own chrome and
@@ -284,16 +284,33 @@ export function usePanePromptChrome(
   const promptChrome = promptRequest
     ? createPortal(
         <div className="confirm-modal-portal" onPointerDown={stopAtPortal}>
-          <LazyPromptModal
+          <LazyBoundary
             key={promptRequest.id}
-            title={promptRequest.title}
-            label={promptRequest.label}
-            initialValue={promptRequest.initial}
-            returnFocusTarget={promptRequest.origin}
-            paneHost={{ requester }}
-            confirmLabel="OK"
-            onConfirm={(value) => settle(promptRequest.id, value)}
-            onCancel={() => settle(promptRequest.id, null)}
+            load={loadPrompt}
+            pending={null}
+            shareAcrossMounts
+            componentProps={{
+              title: promptRequest.title,
+              label: promptRequest.label,
+              initialValue: promptRequest.initial,
+              returnFocusTarget: promptRequest.origin,
+              paneHost: { requester },
+              confirmLabel: 'OK',
+              onConfirm: (value) => settle(promptRequest.id, value),
+              onCancel: () => settle(promptRequest.id, null),
+            }}
+            unavailable={(retry) => (
+              <ConfirmModal
+                isOpen
+                title={promptRequest.title}
+                message="Couldn't load the prompt."
+                eyebrow={requester && `From ${requester}`}
+                returnFocusTarget={promptRequest.origin}
+                confirmLabel="Retry"
+                onConfirm={retry}
+                onCancel={() => settle(promptRequest.id, null)}
+              />
+            )}
           />
         </div>,
         document.body,

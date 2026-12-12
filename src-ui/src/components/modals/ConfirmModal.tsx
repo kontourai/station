@@ -10,8 +10,6 @@ import { createPortal } from 'react-dom';
 import { triggerHaptic } from '../../platform/native/haptics';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
-import { LazyBoundary } from '../LazyBoundary';
-import type { PromptModalProps } from './PromptModal';
 
 export interface ConfirmModalProps {
   isOpen: boolean;
@@ -141,12 +139,12 @@ export function ConfirmModal({
       <Dialog
         title={title}
         ariaDescribedBy={message ? messageId : undefined}
-        {...(eyebrow ? { eyebrow } : {})}
+        eyebrow={eyebrow}
         closeLabel={`Close ${title}`}
         onClose={onCancel}
         role={role}
         size="sm"
-        {...(overlayClassName ? { overlayClassName } : {})}
+        overlayClassName={overlayClassName}
         panelClassName={`station-dialog--${variant}`}
         initialFocusRef={cancelRef}
         initialFocusPolicy="always"
@@ -209,34 +207,5 @@ export function ConfirmModal({
       </Dialog>
     </div>,
     document.body,
-  );
-}
-
-// Both prompt callers already load this module for confirmations.
-const loadPrompt = () => import('./PromptModal');
-
-export function LazyPromptModal(props: PromptModalProps) {
-  return (
-    <LazyBoundary
-      load={loadPrompt}
-      pending={null}
-      shareAcrossMounts
-      componentProps={props}
-      unavailable={(retry) => (
-        <ConfirmModal
-          isOpen
-          title={props.title}
-          message="Couldn't load the prompt."
-          eyebrow={
-            props.paneHost?.requester && `From ${props.paneHost.requester}`
-          }
-          overlayClassName={props.paneHost ? undefined : 'modal-overlay'}
-          returnFocusTarget={props.returnFocusTarget}
-          confirmLabel="Retry"
-          onConfirm={retry}
-          onCancel={props.onCancel}
-        />
-      )}
-    />
   );
 }
