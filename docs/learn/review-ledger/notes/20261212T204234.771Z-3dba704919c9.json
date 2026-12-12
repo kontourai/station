@@ -1,0 +1,7 @@
+{
+  "revision": "d76137c2716ac6067046af0545bd6fa0647932d1",
+
+  "notes": [
+    {"path":"docs/reference/issue-lifecycle.md","note":"Checked the live labels and the manifest, lifecycle reducer and reconciliation path. The Go and UI refresh labels affect neither handoff nor delivery axes. The existing create-only plan restored the missing Home approval label without applying it to a PR. All 42 declarations match GitHub.","inputs":[".github/labels.json"]}
+  ]
+}
