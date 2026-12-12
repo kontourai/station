@@ -31,7 +31,8 @@ vi.mock('../contexts/PreviewContext', () => ({
   usePreview: () => ({ openPreview }),
 }));
 
-vi.mock('../contexts/ApiBaseContext', () => ({
+vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../contexts/ApiBaseContext')>()),
   useApiBase: () => ({ apiBase: 'http://station.test' }),
 }));
 
@@ -406,12 +407,21 @@ describe('transcript dispatch and child work', () => {
     const ref = `sha256-${'b'.repeat(64)}`;
     const parts = [
       toolPart,
-      { ...toolPart, toolCallId: 'unbound' },
+      {
+        type: 'tool-invocation',
+        toolCallId: 'unbound',
+        toolName: 'mcp__browser__screenshot',
+        state: 'completed',
+        sourceEventId: 'tool-done',
+        result: 'Captured the page.',
+      },
       {
         type: 'file',
         name: 'image-1.png',
         mediaType: 'image/png',
         blobRef: ref,
+        toolCallId: 'unbound',
+        sourceEventId: 'tool-done',
       },
     ];
     authenticatedFetch.mockResolvedValue(
