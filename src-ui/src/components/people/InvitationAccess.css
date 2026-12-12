@@ -13,7 +13,10 @@
 
 .invitation-roles > div {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  grid-template-columns: repeat(
+      auto-fit,
+      minmax(min(100%, max(46%, 9rem)), 1fr)
+    );
   gap: var(--k-space-2);
 }
 
@@ -30,14 +33,15 @@
 }
 
 .invite-flow .invitation-roles input[type="radio"] {
-  min-height: 0;
-  padding: 0;
+  flex: none;
+  order: 1;
   margin: 0;
+  margin-inline-start: auto;
   accent-color: var(--st-accent);
 }
 
-.invitation-roles label:has(:checked) {
-  background: var(--k-panel-raised);
+.invite-flow .invitation-roles label:has(:checked) {
+  background: color-mix(in srgb, var(--st-accent) 9%, transparent);
   border-color: var(--st-accent);
 }
 
@@ -68,7 +72,8 @@
   margin-block-start: var(--k-space-1);
 }
 
-.invitation-scope summary {
+.invitation-scope summary,
+.invite-flow__settings summary {
   min-height: 44px;
   display: flex;
   gap: var(--k-space-2);
@@ -77,12 +82,19 @@
   font-weight: var(--st-w-medium);
 }
 
-.invitation-scope summary svg:last-child {
+.invitation-scope summary svg:last-child,
+.invite-flow__settings summary svg:last-child {
   margin-inline-start: auto;
 }
 
-.invitation-scope details[open] summary svg:last-child {
+.invitation-scope details[open] summary svg:last-child,
+.invite-flow__settings[open] summary svg:last-child {
   transform: rotate(180deg);
+}
+
+.invite-flow__settings > div {
+  display: grid;
+  gap: var(--k-space-3);
 }
 
 .invitation-scope ul {

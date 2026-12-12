@@ -7,7 +7,7 @@ import { copyToClipboard } from '../../lib/clipboard';
 import { formatDateTime } from '../../utils/relativeTime';
 import { Button } from '../Button';
 import { Checkbox } from '../Checkbox';
-import { InfoGlyph } from '../icons/Glyph';
+import { ArrowDownGlyph, InfoGlyph, LockGlyph } from '../icons/Glyph';
 import { ProjectRolePicker } from './ProjectRolePicker';
 import './people.css';
 import { InvitationAccess, TaskInvitationRoles } from './InvitationAccess';
@@ -46,7 +46,7 @@ function InvitationAddress({
           <code>{invitationOrigin}</code>
           <p>
             {isLoopbackOrigin(invitationOrigin)
-              ? 'This address only works on this computer. Choose a reachable sign-in address before inviting someone elsewhere.'
+              ? 'This address only works on this computer. For remote guests, change the sign-in address.'
               : 'Recipients must be able to reach this address. Creating a link does not make this Station public.'}
           </p>
         </>
@@ -175,20 +175,26 @@ export function InviteFlow({
         )}
         {fromTask ? (
           <details
+            className="invite-flow__settings"
             open={
               !invitationOrigin ||
               isLoopbackOrigin(invitationOrigin) ||
               undefined
             }
           >
-            <summary>Link settings</summary>
-            {linkSettings}
+            <summary>
+              <LockGlyph />
+              {restrictEmail ? 'Email required' : 'Link settings'}
+              <ArrowDownGlyph />
+            </summary>
+            <div>{linkSettings}</div>
           </details>
         ) : (
           linkSettings
         )}
         <Button
           type="submit"
+          variant="primary"
           pending={busy}
           disabled={!canInvite || (restrictEmail && !email.trim())}
           title={readOnly ? writeDisabledReason : undefined}

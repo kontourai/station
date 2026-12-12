@@ -168,12 +168,12 @@
   gap: var(--k-space-3);
 }
 
-.invite-flow label:not(.cb) {
+.invite-flow label:not(.cb, .invitation-roles label) {
   display: grid;
   gap: var(--k-space-1);
 }
 
-.invite-flow input:not([type="checkbox"]),
+.invite-flow input:not([type="checkbox"], [type="radio"]),
 .invite-flow select {
   min-height: 44px;
   max-width: 100%;

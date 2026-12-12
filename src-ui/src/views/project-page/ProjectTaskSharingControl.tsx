@@ -219,21 +219,18 @@ function ProjectTaskSharingControlInner({
       </strong>
       <p>
         Project members can read the brief and all past and future messages from
-        people.
+        people. Check for sensitive text before sharing.
       </p>
       <details>
         <summary>What stays private?</summary>
         <p>
           Your private Sessions, tool events and attachment details stay hidden.
-          Check the brief and messages for sensitive text.
         </p>
       </details>
-      <Button pending={mutation.isPending} onClick={() => void change()}>
-        {shared ? 'Revoke sharing' : 'Share Task'}
-      </Button>
       {publication.kind === 'shared' && (
         <>
           <Button
+            variant="primary"
             onClick={() => setInvitingShare(publication.publication.shareId)}
           >
             Invite a teammate
@@ -255,6 +252,13 @@ function ProjectTaskSharingControlInner({
           )}
         </>
       )}
+      <Button
+        variant={shared ? 'secondary' : 'primary'}
+        pending={mutation.isPending}
+        onClick={() => void change()}
+      >
+        {shared ? 'Revoke sharing' : 'Share Task'}
+      </Button>
       {notice ? <p>{notice}</p> : null}
     </div>
   );

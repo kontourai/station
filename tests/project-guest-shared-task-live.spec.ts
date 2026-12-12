@@ -124,7 +124,9 @@ test.describe
           response.status,
           `Task creation failed: ${envelope.error ?? 'unknown error'}`,
         ).toBe(201);
-        return envelope.data as { id: string; createdAt: string };
+        if (!envelope.data?.id || !envelope.data.createdAt)
+          throw new Error('Task creation returned no Task identity');
+        return envelope.data;
       };
       const sharedTask = await createTask(
         shared.slug,
@@ -278,6 +280,27 @@ test.describe
         for (const width of [390, 1440]) {
           await operator.setViewportSize({ width, height: 900 });
           await expect(commenter).toBeChecked();
+          const choices = await inviteDialog
+            .getByRole('radio')
+            .evaluateAll((inputs) =>
+              inputs.map((input) => {
+                const label = input.closest('label')!.getBoundingClientRect();
+                const radio = input.getBoundingClientRect();
+                return {
+                  row: Math.round(label.top),
+                  height: label.height,
+                  offset: Math.abs(
+                    radio.top + radio.height / 2 - label.top - label.height / 2,
+                  ),
+                };
+              }),
+            );
+          expect(choices).toHaveLength(4);
+          expect(new Set(choices.map(({ row }) => row)).size).toBe(2);
+          for (const choice of choices) {
+            expect(choice.height).toBeGreaterThanOrEqual(44);
+            expect(choice.offset).toBeLessThanOrEqual(1);
+          }
           await expect(
             inviteDialog.getByText(/all published Tasks in this Project/),
           ).toBeVisible();
@@ -308,6 +331,13 @@ test.describe
         viewport: { width: 1440, height: 900 },
       });
       const guest = await guestContext.newPage();
+      const setGuestTheme = (theme: 'light' | 'dark') =>
+        guest.evaluate((value) => {
+          localStorage.setItem(
+            'station-device-settings-v1',
+            JSON.stringify({ version: 2, values: { theme: value } }),
+          );
+        }, theme);
       const guestAuthorization: string[] = [];
       guest.on('request', (request) => {
         const value = request.headers().authorization;
@@ -315,12 +345,38 @@ test.describe
       });
       try {
         await guest.goto(inviteUrl);
-        await expect(
-          guest.getByText('Commenter', { exact: true }),
-        ).toBeVisible();
-        await expect(
-          guest.getByText(/all published Tasks in this Project/),
-        ).toBeVisible();
+        for (const theme of ['light', 'dark'] as const) {
+          await setGuestTheme(theme);
+          await guest.goto('about:blank');
+          await guest.goto(inviteUrl);
+          await expect(guest.locator('html')).toHaveAttribute(
+            'data-theme',
+            theme,
+          );
+          await expect(
+            guest.getByText('Commenter', { exact: true }),
+          ).toBeVisible();
+          await expect(
+            guest.getByText(/all published Tasks in this Project/),
+          ).toBeVisible();
+          for (const title of [
+            otherTitle,
+            unpublishedTitle,
+            'Review the launch checklist',
+          ]) {
+            await expect(guest.getByText(title)).toHaveCount(0);
+          }
+          for (const width of [390, 1440]) {
+            await guest.setViewportSize({ width, height: 900 });
+            await expect(
+              guest.getByRole('button', { name: 'Create an account' }),
+            ).toBeVisible();
+            expect(
+              await guest.evaluate(() => document.documentElement.scrollWidth),
+            ).toBeLessThanOrEqual(width);
+            await capture(`offer-${width}-${theme}.png`, guest);
+          }
+        }
         await guest.getByRole('button', { name: 'Create an account' }).click();
         await guest.getByLabel('Username').fill('guest.viewer');
         await guest.getByLabel('Password').fill('Guest-acceptance-Aa1!234567');
@@ -428,13 +484,7 @@ test.describe
           name: 'Check reply access',
         });
         const reloadTheme = async (theme: 'light' | 'dark') => {
-          // Seed the local device preference used at boot, then check its rendered value.
-          await guest.evaluate((value) => {
-            localStorage.setItem(
-              'station-device-settings-v1',
-              JSON.stringify({ version: 2, values: { theme: value } }),
-            );
-          }, theme);
+          await setGuestTheme(theme);
           await guest.reload();
           await expect(guest.locator('html')).toHaveAttribute(
             'data-theme',
