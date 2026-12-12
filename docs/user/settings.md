@@ -403,18 +403,27 @@ removed, or kept for a stated reason
 then review the name, instructions, Agent template and Station in the proposal.
 **Create standing agent** saves the setup. Use **Start home chat** to open a
 new chat with **Ask first** approvals, or enter an existing conversation ID in
-the proposal to keep that chat's approval settings. Choose a chat with
-restricted access. Station refuses to bind a chat with **Full access**.
+the proposal to keep that chat's approval settings. Choose a chat you own
+with restricted access. For a Project chat, Station must verify the original
+Project and your permission to run there.
 
 In the home chat inspector, **Routines** accepts a UTC cron schedule or a
 [signed inbound webhook](https://github.com/kontourai/station/blob/main/docs/guides/inbound-webhooks.md#wake-a-standing-agent-routine).
 New routines start paused. Turn on **Scheduled** or **Enabled** to activate
 the trigger. **Run now** runs the routine once, even when paused. The home
 chat receives the saved routine prompt, instructions, and memory notes.
-Station refuses new routine turns when the chat uses **Full access**.
-Deleting a routine, removing its Standing Agent, or switching off the
-preview also stops its queued turns before they start. Turns already running
-continue. Removing a Standing Agent keeps its home chat.
+Each routine remembers its own last successful turn across restarts.
+Refused or interrupted runs leave that time unchanged.
+
+Station checks access again before delivery. **Full access**, lost Project
+access, deleting the routine or agent, and turning off the preview stop
+queued turns. Editing instructions or notes also stops a queued turn that
+used the old text. Choose **Run now** to use the changes. Turns already
+running continue.
+
+If an older agent lacks a verified Project ID, save its notes, instructions
+and routine settings before recreating it in a verified Project chat.
+Removing an agent deletes its routines and keeps the home chat.
 
 **Runs on** shows the chosen Station and the result of checking a saved
 peer's connection and access. Open a peer home chat from Chats on that

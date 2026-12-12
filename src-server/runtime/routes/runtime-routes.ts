@@ -1012,6 +1012,7 @@ import { inspectStandingAgentPeer } from '../../services/orchestration/standing-
 import {
   StandingAgentError,
   StandingAgentsService,
+  standingAgentHomeProject,
   standingAgentRoutineTurnKey,
   standingAgentSetupMessage,
 } from '../../services/orchestration/standing-agents-service.js';
@@ -7919,12 +7920,11 @@ export function configureRuntimeRoutes(
     channels: (conversationId, userId) =>
       context.discordGateway?.standingAgentChannels?.(conversationId, userId) ??
       [],
-    ownsHome: (conversationId, userId) =>
-      context.orchestrationService.sessionRecordedOwnerId(
-        context.orchestrationService.currentConversationSessionId(
-          conversationId,
-        ),
-      ) === userId,
+    homeProject: standingAgentHomeProject(
+      context.orchestrationService,
+      projectIdForSlug,
+      principalMayInProject,
+    ),
     start: stationServerEntry(async (agent, { userId, recheck }) => {
       const conversationId = agent.home.conversationId;
       let forwarder: typeof remoteStations | undefined;
@@ -8123,6 +8123,7 @@ export function configureRuntimeRoutes(
           input.conversationId,
           input.clientTurnId,
           input.payload.actor.userId,
+          input.payload.message,
         ) ??
         coordinatorPlacement?.placementRefusal({
           conversationId: input.conversationId,
