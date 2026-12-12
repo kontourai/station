@@ -43,6 +43,7 @@ import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { formatDateTime } from '../../utils/relativeTime';
 import { StationUiError } from '../../utils/StationUiError';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { StationAccessChoices } from './StationAccessChoices';
 import './ConnectStationDialog.css';
 
 interface Destination {
@@ -782,109 +783,31 @@ export function ConnectStationDialog({
             !deviceRequestOpen &&
             !devicePending &&
             !deviceSaved ? (
-              <>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={deviceSelected}
-                    disabled={peerInvitation || selectedControllerTarget}
-                    onChange={(event) =>
-                      setDeviceSelected(event.target.checked)
-                    }
-                  />{' '}
-                  Use {destination.label} from this device
-                </label>
-                {controller.name ? (
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={peerSelected && peerAvailable}
-                      disabled={!peerAvailable}
-                      onChange={(event) =>
-                        setPeerSelected(event.target.checked)
-                      }
-                    />{' '}
-                    Let {controller.name} send work to {destination.label}
-                  </label>
-                ) : null}
-                {scope &&
-                  !stale &&
-                  !selectedControllerTarget &&
-                  !peerAvailable && (
-                    <p role="status">
-                      {access.isPending
-                        ? 'Checking task access…'
-                        : access.isError
-                          ? 'Couldn’t check task access. Reopen setup to try again.'
-                          : `An operator on ${controller.name} can connect this Station for tasks.`}
-                    </p>
-                  )}
-                {selectedControllerTarget ? (
-                  <p>
-                    You’re already using this Station. Choose another
-                    destination or reconnect this device from Stations.
-                  </p>
-                ) : null}
-                {!scope ? (
-                  <p>Sending work needs access to a controlling Station.</p>
-                ) : null}
-                {peerInvitation ? (
-                  <p>
-                    This code offers peer access. Device access needs its own
-                    invitation.
-                  </p>
-                ) : null}
-                {peerSelected && peerAvailable ? (
-                  <>
-                    <label className="editor-field">
-                      Fleet name (optional)
-                      <input
-                        className="editor-input"
-                        value={peerName}
-                        maxLength={64}
-                        placeholder="Office"
-                        onChange={(event) => setPeerName(event.target.value)}
-                      />
-                    </label>
-                    {peerName.trim().length > 64 && (
-                      <p role="alert">
-                        Use 64 characters or fewer for the Fleet name.
-                      </p>
-                    )}
-                    <p>
-                      An operator on {controller.name} requests access. The
-                      other Station approves it and chooses which Projects can
-                      run.
-                    </p>
-                  </>
-                ) : null}
-                <Button
-                  variant="primary"
-                  disabled={
-                    stale ||
-                    Boolean(error) ||
-                    (peerSelected &&
-                      peerAvailable &&
-                      peerName.trim().length > 64) ||
-                    (!deviceSelected && !(peerSelected && peerAvailable))
-                  }
-                  onClick={() => {
-                    if (peerSelected && peerAvailable) requestPeer();
-                    if (deviceSelected && !selectedControllerTarget)
-                      setDeviceStarted(true);
-                  }}
-                >
-                  Request selected access
-                </Button>
-                <Button
-                  onClick={() => {
-                    setDestination(null);
-                    identify.reset();
-                  }}
-                >
-                  Choose another Station
-                </Button>
-              </>
+              <StationAccessChoices
+                destination={destination.label}
+                sender={controller.name}
+                current={selectedControllerTarget}
+                blocked={stale || Boolean(error)}
+                device={{
+                  selected: deviceSelected,
+                  onChange: setDeviceSelected,
+                  onRequest: () => setDeviceStarted(true),
+                }}
+                tasks={{
+                  selected: peerSelected,
+                  onChange: setPeerSelected,
+                  onRequest: requestPeer,
+                  invitation: peerInvitation,
+                  available: peerAvailable,
+                  status: access.status,
+                  name: peerName,
+                  onNameChange: setPeerName,
+                }}
+                onChooseAnother={() => {
+                  setDestination(null);
+                  identify.reset();
+                }}
+              />
             ) : null}
             {peerSelected && reservation ? (
               <section

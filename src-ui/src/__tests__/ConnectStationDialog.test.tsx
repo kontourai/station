@@ -611,6 +611,27 @@ describe('Connect Station grant composition', () => {
     expect(wire.start.mock.calls[0][1]).not.toHaveProperty('label');
   });
 
+  test('a long suggested name can be corrected before either request starts', async () => {
+    mount(true, undefined, {
+      mode: 'connect-station',
+      address: 'https://destination.test',
+      name: 'n'.repeat(65),
+    });
+    const name = await screen.findByLabelText('Fleet name (optional)');
+    const submit = screen.getByRole('button', {
+      name: 'Request selected access',
+    });
+    expect(screen.getByRole('alert').textContent).toContain('64 characters');
+    expect(name.getAttribute('aria-invalid')).toBe('true');
+    expect(submit).toHaveProperty('disabled', true);
+    expect(wire.start).not.toHaveBeenCalled();
+    fireEvent.change(name, { target: { value: 'Office' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(submit);
+    await waitFor(() => expect(wire.start).toHaveBeenCalledOnce());
+    expect(wire.start.mock.calls[0][1].label).toBe('Office');
+  });
+
   test('the Fleet name stays with the same request after reopening setup', async () => {
     wire.start.mockRejectedValue(new Error('No response'));
     wire.get.mockRejectedValue(new StationHttpError(404, 'Unknown request'));
