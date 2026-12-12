@@ -19,7 +19,7 @@ import {
 
 const temp = trackTempDirs();
 
-async function fixture() {
+async function createTempVault() {
   const home = temp('folder-host-');
   const parent = temp('folder-vault-');
   const path = join(parent, 'Notes');
@@ -54,7 +54,7 @@ async function fixture() {
 }
 
 test('a live note stays read only across restart, edits, an ignored path and a replacement directory', async () => {
-  const { path, root, parent, provider, open } = await fixture();
+  const { path, root, parent, provider, open } = await createTempVault();
   const file = join(path, 'Rules.md');
   const original = '# Policy\r\nUse an editor.\r\n';
   writeFileSync(file, original);
@@ -90,7 +90,8 @@ test('a live note stays read only across restart, edits, an ignored path and a r
 });
 
 test('a bounded scan omits hidden, ignored, linked, oversized and invalid notes and reports partial coverage', async () => {
-  const { home, parent, path, provider, root, disable } = await fixture();
+  const { home, parent, path, provider, root, disable } =
+    await createTempVault();
   const outside = join(parent, 'secret.md');
   writeFileSync(outside, 'unrelated');
   mkdirSync(join(path, 'Public'));
@@ -127,7 +128,7 @@ test('a bounded scan omits hidden, ignored, linked, oversized and invalid notes 
 });
 
 test('validation requires a real notes folder outside Station data', async () => {
-  const { home, parent, path, provider } = await fixture();
+  const { home, parent, path, provider } = await createTempVault();
   const check = (target: string) =>
     provider.validateRootForAdapter('markdown-folder', target);
   writeFileSync(join(home, 'settings.md'), 'private');
