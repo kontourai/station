@@ -1,0 +1,13 @@
+{
+  "revision": "359a6804b4f9fb483bc29eb14077417114971781",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Reviewed the new Station overview captures for desktop and phone in both themes. They use the existing Screen hooks and source map, assert both controls and open the update dialog after capture. No change to capture infrastructure, audited fixtures, motion or theme policy, telemetry screens, plugin loading, context ownership or test instructions.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the new Station overview captures for desktop and phone in both themes. They use the existing Screen hooks and source map, assert both controls and open the update dialog after capture. No change to capture infrastructure, audited fixtures, motion or theme policy, telemetry screens, plugin loading, context ownership or test instructions.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Reviewed the new Station overview captures for desktop and phone in both themes. They use the existing Screen hooks and source map, assert both controls and open the update dialog after capture. No change to capture infrastructure, audited fixtures, motion or theme policy, telemetry screens, plugin loading, context ownership or test instructions.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the new Station overview captures for desktop and phone in both themes. They use the existing Screen hooks and source map, assert both controls and open the update dialog after capture. No change to capture infrastructure, audited fixtures, motion or theme policy, telemetry screens, plugin loading, context ownership or test instructions.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

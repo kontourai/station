@@ -30,6 +30,7 @@ describe('trayNavigationTarget', () => {
       | ((event: {
           destination:
             | 'connections'
+            | 'stationOverview'
             | 'pairedDevices'
             | 'coreUpdates'
             | 'desktopUpdates'
@@ -52,6 +53,8 @@ describe('trayNavigationTarget', () => {
     listener?.({ destination: 'coreUpdates' });
     listener?.({ destination: 'desktopUpdates' });
     listener?.({ destination: 'serverUpdates' });
+    listener?.({ destination: 'stationOverview' });
+    expect(navigate).toHaveBeenCalledWith('/station', undefined);
     listener?.({ destination: 'pairedDevices' });
     expect(navigate).toHaveBeenCalledWith('/customize', undefined);
     expect(navigate).toHaveBeenCalledWith('/settings', {

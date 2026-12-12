@@ -1,0 +1,95 @@
+{
+  "revision": "890fc54397938b86f61339f81080457f23821b30",
+
+  "notes": [
+    {"path":"packages/cli/README.md","note":"Compared package usage with bundle help and tests, including the older checkout-only note that would misstate packaged service availability.","inputs":["packages/cli/README.md","docs/reference/cli.md","packages/cli/src/cli.ts","packages/cli/src/commands/environment.ts","packages/cli/src/distribution-info.ts","packages/cli/src/help.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Reviewed menu choices, local home, pairing and matching number, exact-device revocation, fixed browser route and the staged update and cancel requests. Checked noninteractive refusal and packaged lifecycle limits against focused tests.","inputs":["docs/reference/cli.md","packages/cli/src/cli.ts","packages/cli/src/commands/environment.ts","packages/cli/src/distribution-info.ts","packages/cli/src/help.ts","packages/cli/src/commands/service-menu.ts","packages/cli/src/commands/service-updates.ts","packages/cli/src/commands/local-browser.ts","packages/cli/src/commands/device-access.ts","packages/cli/src/commands/prompt.ts"]},
+
+    {"path":"docs/reference/endpoints.md","note":"Matched the generated reference to development and production documents on isolated servers. Each included 50 operations, all schema references resolved and the live Swagger filter exposed three server reads. Verified intentional exclusions and the separate command effects contract.","inputs":["docs/reference/endpoints.md","src-server/openapi/runtime.ts","src-server/openapi/spec.ts","src-server/runtime/__tests__/api-docs-launch.test.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked fixed service pages, selected Station navigation, desktop and service updates, standalone CLI instructions and browser controls against their callers and focused tests. Native packaged interaction remains unverified.","inputs":["docs/guides/desktop-tray.md","src-desktop/src/tray.rs","src-ui/src/platform/native/tauri.ts","src-ui/src/lib/trayNavigation.ts","src-ui/src/views/station/StationOverview.tsx","packages/cli/src/commands/service-menu.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified authenticated documentation publishes the intersection of reviewed operations and mounted method and path pairs. Automatic framework enumeration is gone.","inputs":["docs/architecture/module-map.md"]},
+
+    {"path":"README.md","note":"Reviewed packaged admission and TTY selection. Only bare interactive service opens the host menu. Explicit service actions, temp-home refusal, setup, start, triage, skills, plugin authoring, workspace and tutorial invocations retain their dispatch paths.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","note":"Reviewed packaged admission and TTY selection. Only bare interactive service opens the host menu. Explicit service actions, temp-home refusal, setup, start, triage, skills, plugin authoring, workspace and tutorial invocations retain their dispatch paths.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Reviewed packaged admission and TTY selection. Only bare interactive service opens the host menu. Explicit service actions, temp-home refusal, setup, start, triage, skills, plugin authoring, workspace and tutorial invocations retain their dispatch paths.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/guides/authoring-skill-experiences.md","note":"Reviewed packaged admission and TTY selection. Only bare interactive service opens the host menu. Explicit service actions, temp-home refusal, setup, start, triage, skills, plugin authoring, workspace and tutorial invocations retain their dispatch paths.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Reviewed packaged admission and TTY selection. Only bare interactive service opens the host menu. Explicit service actions, temp-home refusal, setup, start, triage, skills, plugin authoring, workspace and tutorial invocations retain their dispatch paths.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed packaged admission and TTY selection. Only bare interactive service opens the host menu. Explicit service actions, temp-home refusal, setup, start, triage, skills, plugin authoring, workspace and tutorial invocations retain their dispatch paths.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Reviewed packaged admission and TTY selection. Only bare interactive service opens the host menu. Explicit service actions, temp-home refusal, setup, start, triage, skills, plugin authoring, workspace and tutorial invocations retain their dispatch paths.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Reviewed packaged admission and TTY selection. Only bare interactive service opens the host menu. Explicit service actions, temp-home refusal, setup, start, triage, skills, plugin authoring, workspace and tutorial invocations retain their dispatch paths.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed packaged admission and TTY selection. Only bare interactive service opens the host menu. Explicit service actions, temp-home refusal, setup, start, triage, skills, plugin authoring, workspace and tutorial invocations retain their dispatch paths.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"examples/getting-started-starter/README.md","note":"Reviewed packaged admission and TTY selection. Only bare interactive service opens the host menu. Explicit service actions, temp-home refusal, setup, start, triage, skills, plugin authoring, workspace and tutorial invocations retain their dispatch paths.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Reviewed packaged admission and TTY selection. Only bare interactive service opens the host menu. Explicit service actions, temp-home refusal, setup, start, triage, skills, plugin authoring, workspace and tutorial invocations retain their dispatch paths.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Verified local offer, pending requests, number approval and device revocation against a disposable server. The host menu uses the existing loopback proof. Explicit environment commands, deployment, ingress, pairing grants, routes and account binding requirements are unchanged.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Verified local offer, pending requests, number approval and device revocation against a disposable server. The host menu uses the existing loopback proof. Explicit environment commands, deployment, ingress, pairing grants, routes and account binding requirements are unchanged.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Verified local offer, pending requests, number approval and device revocation against a disposable server. The host menu uses the existing loopback proof. Explicit environment commands, deployment, ingress, pairing grants, routes and account binding requirements are unchanged.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Verified local offer, pending requests, number approval and device revocation against a disposable server. The host menu uses the existing loopback proof. Explicit environment commands, deployment, ingress, pairing grants, routes and account binding requirements are unchanged.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Verified local offer, pending requests, number approval and device revocation against a disposable server. The host menu uses the existing loopback proof. Explicit environment commands, deployment, ingress, pairing grants, routes and account binding requirements are unchanged.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Verified local offer, pending requests, number approval and device revocation against a disposable server. The host menu uses the existing loopback proof. Explicit environment commands, deployment, ingress, pairing grants, routes and account binding requirements are unchanged.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked built package help and the contributor refusals. Help separates existing installation controls and the interactive host menu from source-only install and uninstall.","inputs":["packages/cli/src/distribution-info.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Checked built package help and the contributor refusals. Help separates existing installation controls and the interactive host menu from source-only install and uninstall.","inputs":["packages/cli/src/distribution-info.ts"]},
+
+    {"path":"docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","note":"Reviewed service and open help against the parser and package test. Authoring, skills, triage and starter instructions use other commands and retain the same arguments.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"docs/guides/authoring-skill-experiences.md","note":"Reviewed service and open help against the parser and package test. Authoring, skills, triage and starter instructions use other commands and retain the same arguments.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Reviewed service and open help against the parser and package test. Authoring, skills, triage and starter instructions use other commands and retain the same arguments.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Reviewed service and open help against the parser and package test. Authoring, skills, triage and starter instructions use other commands and retain the same arguments.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"README.md","note":"Reviewed cross-references to installation, service actions, diagnostics, target resolution and integration. The new menu and fixed browser destination leave explicit commands, client resolution and deployment assumptions intact.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed cross-references to installation, service actions, diagnostics, target resolution and integration. The new menu and fixed browser destination leave explicit commands, client resolution and deployment assumptions intact.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Reviewed cross-references to installation, service actions, diagnostics, target resolution and integration. The new menu and fixed browser destination leave explicit commands, client resolution and deployment assumptions intact.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed cross-references to installation, service actions, diagnostics, target resolution and integration. The new menu and fixed browser destination leave explicit commands, client resolution and deployment assumptions intact.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"Reviewed cross-references to installation, service actions, diagnostics, target resolution and integration. The new menu and fixed browser destination leave explicit commands, client resolution and deployment assumptions intact.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Verified attached service and selected Station labels, closed overview routing, update targets and refusal cases with Rust tests. Ownership, recovery, mobile configuration, channel ports and app launch behavior are unchanged in this revision.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/guides/android-build.md","note":"Verified attached service and selected Station labels, closed overview routing, update targets and refusal cases with Rust tests. Ownership, recovery, mobile configuration, channel ports and app launch behavior are unchanged in this revision.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Verified attached service and selected Station labels, closed overview routing, update targets and refusal cases with Rust tests. Ownership, recovery, mobile configuration, channel ports and app launch behavior are unchanged in this revision.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Verified attached service and selected Station labels, closed overview routing, update targets and refusal cases with Rust tests. Ownership, recovery, mobile configuration, channel ports and app launch behavior are unchanged in this revision.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Verified attached service and selected Station labels, closed overview routing, update targets and refusal cases with Rust tests. Ownership, recovery, mobile configuration, channel ports and app launch behavior are unchanged in this revision.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Verified attached service and selected Station labels, closed overview routing, update targets and refusal cases with Rust tests. Ownership, recovery, mobile configuration, channel ports and app launch behavior are unchanged in this revision.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"The adapter admits one more closed replay destination, stationOverview. Verified delivery and rejection of arbitrary paths. No new command, permission, host, channel or mobile platform support.","inputs":["src-ui/src/platform/native/tauri.ts"]},
+
+    {"path":"docs/guides/android-build.md","note":"The adapter admits one more closed replay destination, stationOverview. Verified delivery and rejection of arbitrary paths. No new command, permission, host, channel or mobile platform support.","inputs":["src-ui/src/platform/native/tauri.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The adapter admits one more closed replay destination, stationOverview. Verified delivery and rejection of arbitrary paths. No new command, permission, host, channel or mobile platform support.","inputs":["src-ui/src/platform/native/tauri.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"The adapter admits one more closed replay destination, stationOverview. Verified delivery and rejection of arbitrary paths. No new command, permission, host, channel or mobile platform support.","inputs":["src-ui/src/platform/native/tauri.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"The adapter admits one more closed replay destination, stationOverview. Verified delivery and rejection of arbitrary paths. No new command, permission, host, channel or mobile platform support.","inputs":["src-ui/src/platform/native/tauri.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Compared the closed stationOverview member to Rust serialization, native replay and renderer navigation. Existing capabilities, replay ownership and delivery protocol remain unchanged.","inputs":["src-ui/src/platform/native/types.ts"]}
+  ]
+}

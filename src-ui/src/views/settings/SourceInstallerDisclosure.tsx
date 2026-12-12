@@ -9,14 +9,16 @@ import {
   type ConnectedServerUpdateContext,
   coreUpdateScopeFromContext,
 } from '../../hooks/useConnectedServerUpdateContext';
+import {
+  isArchiveInstall,
+  serverIdentityMatchesView,
+} from '../../lib/serverUpdateStatus';
 import { describeStationFailure } from '../../utils/stationFailure';
 import {
   ComparisonMessage,
   comparisonMetadata,
   deriveComparisonView,
   formatCheckTime,
-  isArchiveInstall,
-  serverIdentityMatchesView,
   TechnicalDetails,
   UpdateChannelRow,
 } from './coreUpdatePresentation';

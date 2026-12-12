@@ -159,7 +159,7 @@ Current command availability, with background in the [CLI product design](../des
 | Tier | Verbs | Bundled `station` | `./station` |
 |------|-------|-------------------|-------------|
 | Client | `chat`, `agents`, `sessions`, `approvals`, `operate`, `projects`, `tasks`, `skills`, every surface verb, `registry`, `stations`, `target`, `triage`, `setup existing`/`hosted`, `config`, `checkpoints`, `export`/`import`, `plugin`, `environment access request`, `environment access devices`/`scope`/`revoke`/`remove` (explicit administration grant) | yes | yes |
-| Host-local | `open`, `doctor`, `environment show`, `environment credential show`, `environment offer`, `environment access list`/`approve`/`deny`, `environment operator passkeys`, `service status`/`start`/`stop` | yes, existing local installation required for local authority | yes |
+| Host-local | `open`, `doctor`, `environment show`, `environment credential show`, `environment offer`, `environment access list`/`approve`/`deny`, `environment operator passkeys`, interactive `service`, `service status`/`start`/`stop` | yes, existing local installation required for local authority | yes |
 | Host mutation | `environment credential rotate`, `environment reset`, `environment peers`, service install/uninstall | repository launcher required | yes |
 | Contributor | `build`, `dev`, `fresh`, `home`, `link`, `restart`, `shortcut`, `start`, `stop`, `supervisor`, `upgrade` | fails, naming `./station <command>` | yes |
 
@@ -173,9 +173,8 @@ Run it from the root of a Station checkout with the bundled launcher:
 The published CLI drives Stations that are already running — see `station stations`, `station setup hosted`, and `--api-base`.
 ```
 
-`station --help` from the bundle includes a checkout-command note. It currently
-lists `service` as a whole even though packaged `service status|start|stop` are
-admitted. Per-command help describes the combined surface; admission remains
+`station --help` lists the packaged service controls separately from checkout
+commands. Per-command help describes the combined surface; admission remains
 owned by [distribution.ts](../../packages/cli/src/distribution.ts).
 `station <verb> --help` answers before that admission check.
 
@@ -276,12 +275,29 @@ of `STATION_CHANNEL`.
 
 ## Interactive `station service` menu
 
-From a checkout, `./station service` with no action, in a terminal, presents a menu of the service
-actions (status, install, start, stop, uninstall) and dispatches your choice
-through the ordinary `station service <action>` path — so the setup receipt and
-rollback behaviour are identical to naming the action outright. With no TTY it
-prints the usual `Usage: station service <install|start|status|stop|uninstall>`
-error and does nothing, so scripts see the same deterministic failure as before.
+On the host or over SSH, run `station service` in a terminal. Use the running
+Station's channel and `STATION_HOME`. The menu shows the home it will manage.
+You can use the packaged CLI without installing Desktop.
+
+| Choose | What happens |
+| --- | --- |
+| Service status | Check the installed service, including recovery after a failed update. |
+| Manage in browser | Open [the Station page](#open) on the host with a one-time sign-in. |
+| Connect a device | Choose an existing HTTPS address, private Tailscale Serve publication or this computer only. Scan the QR code on the joining device. Keep the invitation private. |
+| Review access requests | Select the request and enter the number shown on the joining device to approve, or deny access. |
+| Devices with access | Inspect a device's scopes. Revoking access requires confirmation and the device must pair again to return. |
+| Server updates | Check the installation and release. For a supported launcher service, confirm the download, then reopen this menu to schedule that staged version when agent turns finish. Reopen it again to cancel a pending restart. |
+| Start or stop | Control the installed service. Stopping disconnects devices and asks for confirmation. |
+
+The browser opens on the machine running the command. Over SSH, use the
+terminal options directly. A loopback invitation works only on the host.
+A remote device needs a reachable address. Tailscale publication is opt-in.
+Use `station service status` to check the outcome of a restart.
+
+From a checkout, `./station service` also offers installation and removal.
+Lifecycle selections use the same command and rollback receipts as explicit
+actions. For scripts, specify an action. A bare non-interactive invocation
+exits with an error and leaves the service alone.
 
 ## Native installation
 
@@ -637,8 +653,12 @@ local UI-bootstrap token, and hands the browser the same redeemable URL the
 launcher does (station#1991).
 
 ```text
-station open [--home=<directory>] [--instance=<name>] [--dev-ui-port=<port>] [--print]
+station open [--home=<directory>] [--instance=<name>] [--dev-ui-port=<port>] [--manage] [--print]
 ```
+
+Use `station open --manage` to go straight to the Station overview at
+`/station`. Choose **Connect a device** or **Server updates**. Keep any
+printed sign-in link private. Use a pairing invitation for another device.
 
 `--print` prints the one-time sign-in link instead of launching a browser, for a
 browser this command cannot open, such as a simulator or another profile. Each
@@ -5125,7 +5145,7 @@ without attempting creation when verification fails.
 
 ### Open an authorized local browser session
 
-`station open [--home=<directory>] [--instance=<name>]` opens an already-running local instance through its one-time browser authorization. Multiple live instances require an explicit selection. A failed authorization does not silently open an unpaired page. The default form keeps the capability out of stdout; the explicit `--print` form prints the one-time sign-in link. `station doctor` in the packaged client reuses the target diagnostic report; source-checkout doctor retains its development checks.
+`station open [--home=<directory>] [--instance=<name>] [--manage]` opens an already-running local instance through its one-time browser authorization. Multiple live instances require an explicit selection. A failed authorization does not silently open an unpaired page. The default form keeps the capability out of stdout; the explicit `--print` form prints the one-time sign-in link. `station doctor` in the packaged client reuses the target diagnostic report; source-checkout doctor retains its development checks.
 
 Bare `environment access list|approve|deny` and `environment operator passkeys`
 prefer the live local listener recorded in the selected Station home over a

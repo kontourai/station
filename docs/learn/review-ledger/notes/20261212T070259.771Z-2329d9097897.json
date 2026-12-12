@@ -1,0 +1,199 @@
+{
+  "revision": "03999fd65b484fd60a6c9b99aed5a94ea0449028",
+
+  "notes": [
+    {"path":"docs/guides/desktop-tray.md","note":"Traced local server selection, recovery eligibility, confirmation, status refresh and channel badges through the Rust handlers and 49 passing tray tests. No live service action or OS menu test.","inputs":["docs/guides/desktop-tray.md","src-desktop/src/tray.rs"]},
+
+    {"path":"docs/reference/endpoints.md","note":"Compared the generator and static document with the mounted reference. Confirmed 47 reviewed operations, actual development and production inventories, local references, authentication and production JSON destination. Route listings explicitly flag missing schemas. No interactive browser run.","inputs":["docs/reference/endpoints.md","src-server/openapi/spec.ts","src-server/openapi/runtime.ts","src-server/runtime/routes/api-docs-launch.ts","src-server/runtime/__tests__/api-docs-launch.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked that the openapi directory builds the selected subset and combines it with registered HTTP operations during live document generation.","inputs":["docs/architecture/module-map.md","src-server/index.ts","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Both generator edits are comments. Verified the desktop tray uses the channel 64-pixel tile and composites the existing state masks in Rust. Icon manifest and tray tests passed. No generated assets changed.","inputs":["src-desktop/icons/README.md","scripts/generate-app-icons.mjs","scripts/lib/station-icon.mjs"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked the Rust loopback launcher and fixed destination after single-use sign-in against the server implementation and both boot modes. No new webview command or generic open permission.","inputs":["docs/design/native-capabilities.md","src-desktop/src/tray.rs","src-server/runtime/routes/api-docs-launch.ts"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Compared menu labels, restart eligibility after retry exhaustion, installed service controls and confirmation with tray.rs. Startup readiness remains separate from tray status.","inputs":["docs/user/native-recovery.md","src-server/index.ts","src-desktop/src/tray.rs"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Only the API docs launcher's comment changed here. Registration, loopback admission, pairing and operator sign-in flows are identical. No visible change to the four operator captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"The comment describes the existing single-use docs launch flow. No change to any path constant, bootstrap format, grant, identity or other wire contract.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"The comment describes the existing single-use docs launch flow. No change to any path constant, bootstrap format, grant, identity or other wire contract.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"The comment describes the existing single-use docs launch flow. No change to any path constant, bootstrap format, grant, identity or other wire contract.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/design/station-peer-pairing.md","note":"The comment describes the existing single-use docs launch flow. No change to any path constant, bootstrap format, grant, identity or other wire contract.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The comment describes the existing single-use docs launch flow. No change to any path constant, bootstrap format, grant, identity or other wire contract.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The comment describes the existing single-use docs launch flow. No change to any path constant, bootstrap format, grant, identity or other wire contract.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"The comment describes the existing single-use docs launch flow. No change to any path constant, bootstrap format, grant, identity or other wire contract.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The comment describes the existing single-use docs launch flow. No change to any path constant, bootstrap format, grant, identity or other wire contract.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The comment describes the existing single-use docs launch flow. No change to any path constant, bootstrap format, grant, identity or other wire contract.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"deployment/telemetry/README.md","note":"Checked the startup banner against both server modes. It now prints the mounted API reference path. Startup order, supervisor behavior, telemetry, port selection and recovery are unchanged.","inputs":["src-server/index.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked the startup banner against both server modes. It now prints the mounted API reference path. Startup order, supervisor behavior, telemetry, port selection and recovery are unchanged.","inputs":["src-server/index.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the startup banner against both server modes. It now prints the mounted API reference path. Startup order, supervisor behavior, telemetry, port selection and recovery are unchanged.","inputs":["src-server/index.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the startup banner against both server modes. It now prints the mounted API reference path. Startup order, supervisor behavior, telemetry, port selection and recovery are unchanged.","inputs":["src-server/index.ts"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Checked the startup banner against both server modes. It now prints the mounted API reference path. Startup order, supervisor behavior, telemetry, port selection and recovery are unchanged.","inputs":["src-server/index.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked the startup banner against both server modes. It now prints the mounted API reference path. Startup order, supervisor behavior, telemetry, port selection and recovery are unchanged.","inputs":["src-server/index.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the startup banner against both server modes. It now prints the mounted API reference path. Startup order, supervisor behavior, telemetry, port selection and recovery are unchanged.","inputs":["src-server/index.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the startup banner against both server modes. It now prints the mounted API reference path. Startup order, supervisor behavior, telemetry, port selection and recovery are unchanged.","inputs":["src-server/index.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked the startup banner against both server modes. It now prints the mounted API reference path. Startup order, supervisor behavior, telemetry, port selection and recovery are unchanged.","inputs":["src-server/index.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the startup banner against both server modes. It now prints the mounted API reference path. Startup order, supervisor behavior, telemetry, port selection and recovery are unchanged.","inputs":["src-server/index.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Checked the startup banner against both server modes. It now prints the mounted API reference path. Startup order, supervisor behavior, telemetry, port selection and recovery are unchanged.","inputs":["src-server/index.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the startup banner against both server modes. It now prints the mounted API reference path. Startup order, supervisor behavior, telemetry, port selection and recovery are unchanged.","inputs":["src-server/index.ts"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Checked the startup banner against both server modes. It now prints the mounted API reference path. Startup order, supervisor behavior, telemetry, port selection and recovery are unchanged.","inputs":["src-server/index.ts"]},
+
+    {"path":"docs/architecture.md","note":"Station registers the protected reference after application and framework routes and before coverage validation. Verified authentication and route registration with isolated servers. This leaves agent initialization, telemetry and other route families intact.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Station registers the protected reference after application and framework routes and before coverage validation. Verified authentication and route registration with isolated servers. This leaves agent initialization, telemetry and other route families intact.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Station registers the protected reference after application and framework routes and before coverage validation. Verified authentication and route registration with isolated servers. This leaves agent initialization, telemetry and other route families intact.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/strands-migration.md","note":"Station registers the protected reference after application and framework routes and before coverage validation. Verified authentication and route registration with isolated servers. This leaves agent initialization, telemetry and other route families intact.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Station registers the protected reference after application and framework routes and before coverage validation. Verified authentication and route registration with isolated servers. This leaves agent initialization, telemetry and other route families intact.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Station registers the protected reference after application and framework routes and before coverage validation. Verified authentication and route registration with isolated servers. This leaves agent initialization, telemetry and other route families intact.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Station registers the protected reference after application and framework routes and before coverage validation. Verified authentication and route registration with isolated servers. This leaves agent initialization, telemetry and other route families intact.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Station registers the protected reference after application and framework routes and before coverage validation. Verified authentication and route registration with isolated servers. This leaves agent initialization, telemetry and other route families intact.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Station registers the protected reference after application and framework routes and before coverage validation. Verified authentication and route registration with isolated servers. This leaves agent initialization, telemetry and other route families intact.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Station registers the protected reference after application and framework routes and before coverage validation. Verified authentication and route registration with isolated servers. This leaves agent initialization, telemetry and other route families intact.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Station registers the protected reference after application and framework routes and before coverage validation. Verified authentication and route registration with isolated servers. This leaves agent initialization, telemetry and other route families intact.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Station registers the protected reference after application and framework routes and before coverage validation. Verified authentication and route registration with isolated servers. This leaves agent initialization, telemetry and other route families intact.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Station registers the protected reference after application and framework routes and before coverage validation. Verified authentication and route registration with isolated servers. This leaves agent initialization, telemetry and other route families intact.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked the local owner, menu actions, target recheck and channel badges against the tray tests. No change to channels, ports, mobile startup or renderer permissions. Desktop guide and recovery instructions cover the new controls. No packaged GUI run.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/guides/android-build.md","note":"Checked the local owner, menu actions, target recheck and channel badges against the tray tests. No change to channels, ports, mobile startup or renderer permissions. Desktop guide and recovery instructions cover the new controls. No packaged GUI run.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the local owner, menu actions, target recheck and channel badges against the tray tests. No change to channels, ports, mobile startup or renderer permissions. Desktop guide and recovery instructions cover the new controls. No packaged GUI run.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the local owner, menu actions, target recheck and channel badges against the tray tests. No change to channels, ports, mobile startup or renderer permissions. Desktop guide and recovery instructions cover the new controls. No packaged GUI run.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked the local owner, menu actions, target recheck and channel badges against the tray tests. No change to channels, ports, mobile startup or renderer permissions. Desktop guide and recovery instructions cover the new controls. No packaged GUI run.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Checked the local owner, menu actions, target recheck and channel badges against the tray tests. No change to channels, ports, mobile startup or renderer permissions. Desktop guide and recovery instructions cover the new controls. No packaged GUI run.","inputs":["src-desktop/src/tray.rs"]}
+  ]
+}

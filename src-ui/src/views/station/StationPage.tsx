@@ -52,7 +52,13 @@ function sectionSubtitle(section: StationSection, name: string): string {
  * the two scopes apart; on a phone the overview holds the section list and
  * each section is its own screen with a way back.
  */
-export function StationPage({ section }: { section: StationSection }) {
+export function StationPage({
+  section,
+  onOpenUpdates,
+}: {
+  section: StationSection;
+  onOpenUpdates: (target: 'server') => void;
+}) {
   const { navigate } = useNavigation();
   const fleetRequested = section === 'fleet';
   const previews = useFeaturePreviewsQuery(undefined, {
@@ -104,6 +110,7 @@ export function StationPage({ section }: { section: StationSection }) {
         {section === 'overview' ? (
           <StationOverview
             phone={isMobile}
+            onOpenUpdates={onOpenUpdates}
             renaming={renaming}
             onRenameDone={() => setRenaming(false)}
           />

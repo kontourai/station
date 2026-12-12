@@ -330,8 +330,11 @@ coverage, including plugin permission sets and generated packaging overlays,
 is tracked in #3864.
 Application commands registered by the Rust host remain outside
 the plugin permission surface. The manifest no longer grants `core:default`,
-`shell:allow-open`, or `shell:allow-execute`. The desktop tray opens its validated local Station UI or fixed `/ui` API-docs
-URL from Rust. A separate `open_external_link` command admits user-clicked HTTPS
+`shell:allow-open`, or `shell:allow-execute`. The Rust host opens the
+tray's validated local Station UI or the API docs launcher on the verified
+loopback server. The launcher redeems a single-use sign-in capability, then
+opens authenticated Swagger UI at `/ui` or the OpenAPI document at `/doc` in
+production. A separate `open_external_link` command admits user-clicked HTTPS
 URLs without embedded credentials through the OS opener. The renderer's menu-reveal request carries no URL. The
 plugin's default JavaScript link interception is disabled, and that Rust-owned
 behavior is not a reason to expose generic shell or opener commands to the
