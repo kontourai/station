@@ -100,12 +100,18 @@ describe('buildOpenApiSpec', () => {
     expect(components.schemas.ServerUpdateState).toMatchObject({
       required: expect.arrayContaining(['supported', 'progress']),
     });
-    expect(paths['/api/tasks'].get?.parameters).toContainEqual({
-      name: 'limit',
-      in: 'query',
-      schema: { type: 'integer', minimum: 1, maximum: 100 },
-    });
   });
+
+  test.each(['/api/tasks', '/api/orchestration/delegations'])(
+    'documents the bounded list size for %s',
+    (path) => {
+      expect(buildOpenApiSpec().paths[path].get?.parameters).toContainEqual({
+        name: 'limit',
+        in: 'query',
+        schema: { type: 'integer', minimum: 1, maximum: 100 },
+      });
+    },
+  );
 
   test('includes the reviewed portability route set', () => {
     const spec = buildOpenApiSpec();

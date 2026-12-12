@@ -29,7 +29,10 @@ import {
   transcriptWindowCacheGeneration,
   writeTranscriptReaderPosition,
 } from '../../hooks/orchestration/transcriptWindowCache';
-import type { LoadHistoryTurnResult } from '../../hooks/orchestration/useSessionEventWindow';
+import type {
+  LoadHistoryTurnResult,
+  LoadOlderOptions,
+} from '../../hooks/orchestration/useSessionEventWindow';
 import { useSendMessage } from '../../hooks/useActiveChatSessions';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import { useCopyToClipboardToast } from '../../hooks/useCopyToClipboardToast';
@@ -187,7 +190,7 @@ interface ChatMessageListProps {
    * the streaming row's compact progress omits it rather than saying it twice.
    */
   progressSilenceShownElsewhere?: boolean;
-  onLoadOlder?: () => Promise<void>;
+  onLoadOlder?: (options?: LoadOlderOptions) => Promise<void>;
   onLoadTurn?: (
     turnId: string,
     signal?: AbortSignal,
@@ -2033,7 +2036,7 @@ function ChatMessageListComponent({
     endOlderRestoreSuppression();
   }, [activeSession.id, endOlderRestoreSuppression]);
 
-  const loadOlder = async () => {
+  const loadOlder = async (options?: LoadOlderOptions) => {
     if (!onLoadOlder || historyLoading || loadingOlderRef.current) return;
     loadingOlderRef.current = true;
     const generation = olderGenerationRef.current;
@@ -2051,7 +2054,7 @@ function ChatMessageListComponent({
       setScrollAnchorVersion((version) => version + 1);
     }
     try {
-      await onLoadOlder();
+      await onLoadOlder(options);
     } catch (error) {
       if (generation === olderGenerationRef.current) {
         loadingOlderRef.current = false;
@@ -3462,7 +3465,7 @@ function ChatMessageListComponent({
                           loading: !!historyLoading,
                           loadEarlier:
                             hasOlderMessages && onLoadOlder
-                              ? loadOlder
+                              ? () => loadOlder({ throwOnError: true })
                               : undefined,
                           revision:
                             activeSession.orchestrationHistoryRevision ?? 0,

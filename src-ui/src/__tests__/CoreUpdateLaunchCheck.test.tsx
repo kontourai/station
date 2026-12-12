@@ -217,6 +217,31 @@ describe('CoreUpdateLaunchCheck notices', () => {
     expect(notices).toEqual([]);
   });
 
+  test('retiring a mobile check before its module loads prevents the request', async () => {
+    isMobile = true;
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(feedResponse());
+    const view = renderCheck(feedProps);
+    view.unmount();
+    await vi.dynamicImportSettled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  test('rejects a different feed origin before sending a request', async () => {
+    isMobile = true;
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(feedResponse());
+    renderCheck({ ...feedProps, feedUrl: 'https://other.example.test/feed' });
+    await waitFor(() =>
+      expect(notices[0]?.detail).toBe(
+        'Native app update feed has untrusted provenance.',
+      ),
+    );
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   test('publishes a real check failure and retries through its notice action', async () => {
     isMobile = true;
     const fetchSpy = vi
