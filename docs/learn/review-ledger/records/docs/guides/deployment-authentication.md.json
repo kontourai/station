@@ -100,7 +100,11 @@
 
     "package.json#/dependencies/@better-auth~1passkey",
 
-    "src-ui/src/views/account/GuestTaskReply.tsx"
+    "src-ui/src/views/account/GuestTaskReply.tsx",
+
+    "src-ui/src/components/people/InviteFlow.tsx",
+
+    "src-ui/src/components/people/projectRoles.ts"
   ],
 
   "checks": [

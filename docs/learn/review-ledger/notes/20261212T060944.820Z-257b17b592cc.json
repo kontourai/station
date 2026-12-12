@@ -1,0 +1,23 @@
+{
+  "revision": "1fa3aadfee6bb8b83c3eae053fe4e5a8acf01b2d",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the invitation form and guest preview against the role presets, active manager requirement, SDK administration parsing and server grant checks. The Project-wide scope, separate Device grant and unavailable guest Task execution are explicit.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/account/AccountEntryView.tsx","src-ui/src/components/people/InviteFlow.tsx","src-ui/src/components/people/projectRoles.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Compared the actual guest assertions to the run at 43d93294f8. Open Chat cleared before navigation. Reopening the old publication and losing membership are separate checks. An idle Brief and physical device remain outside this evidence.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","tests/project-guest-shared-task-live.spec.ts"]},
+
+    {"path":"docs/plans/README.md","note":"Regenerated the index and checked the access-control review and validation plan links against their headings.","inputs":["docs/plans/README.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked the instance SHA mismatch in the interrupted combined run and verified the live Chat recovery precondition and independent bookmark check in the guest test.","inputs":["tests/AGENTS.md"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Compared the preview to the invitation contract and account, machine, lab and remote access guides. Both sides now see the Project-wide role summary. Preview still makes no acceptance, pairing or execution decision.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Compared the preview to the invitation contract and account, machine, lab and remote access guides. Both sides now see the Project-wide role summary. Preview still makes no acceptance, pairing or execution decision.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Compared the preview to the invitation contract and account, machine, lab and remote access guides. Both sides now see the Project-wide role summary. Preview still makes no acceptance, pairing or execution decision.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Compared the preview to the invitation contract and account, machine, lab and remote access guides. Both sides now see the Project-wide role summary. Preview still makes no acceptance, pairing or execution decision.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"tests/CLAUDE.md","note":"Confirmed tests/CLAUDE.md imports the same fixed-revision and access-loss instructions.","inputs":["tests/AGENTS.md"]}
+  ]
+}
