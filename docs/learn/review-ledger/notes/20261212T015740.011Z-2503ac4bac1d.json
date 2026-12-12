@@ -1,0 +1,7 @@
+{
+  "revision": "ff4034ac1f475b0e957a89d2f532c6898bd98404",
+
+  "notes": [
+    {"path":"docs/learn/media/project-start-before.png","note":"HomeStartComposer change only drops the visual-skills preview read, so the overflow now always holds Use a visual skill. chat-composer.md already states these images are historical, not captures of the current composer; the overflow they show now matches the current default again. Image unchanged.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/components/home/HomeStartComposer.tsx"]}
+  ]
+}
