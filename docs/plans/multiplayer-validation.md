@@ -50,6 +50,7 @@ first-time user evidence.**
 | Work alone | Desktop and phone-width [first run](../../tests/first-run-live.spec.ts) with an isolated home and a local model fixture for the phone reply | Repeat on an installed build. Compare setup and private work before sharing, during sharing and after turning it off. No new team steps. |
 | Send one answer | [Browser control](../../src-ui/src/components/chat/ShareAnswerButton.tsx) and [route tests](../../src-server/routes/share/__tests__/answer-share-routes.test.ts) separately | Open an expiring [answer link](../user/sharing-answers.md) from an independent browser. Check what the reader sees, then verify expiry and revocation. This link grants no commenting rights. |
 | Invite a Commenter | [Guest browser journey](../../tests/project-guest-shared-task-live.spec.ts) on macOS, Linux and Windows with Project activation from a private Task and host approval | Have two people set up access, accept, approve the browser with an owner passkey, allow replies and exchange feedback using only visible controls. |
+| See who is here | [Two guest accounts on separate computers](#guest-presence-on-december-12-2026) checked hidden entry, consent, the visible alias, hiding and disabling the preview. | Ask a first-time guest who can see them. Disconnect a visible browser without closing its tab and verify expiry on the other computer. |
 | Work concurrently | [Personal room fixture](../reference/project-task-room-collaboration-acceptance.md) with two paired devices. The guest test separately checks an unsent draft. | Two accounts send while one is reading. Preserve draft, focus, position and attribution. Observe simultaneous edits and stale revisions separately. |
 | Withdraw access | Open Chat and Brief cleared on two computers. Saved links and history were refused. Membership was removed separately. [Account lab](../guides/local-collaboration-lab.md) covers session changes. | Repeat on a suspended phone and while typing, queued and running. Check the affected stream, delayed result and reopened link. Another authorized person's work continues. |
 | Resume after interruption | Personal room persistence and local account restart checks | Interrupt a real request before and after acknowledgement. Reconnect, restart and upgrade. Verify one effect, the original author and result, or an explicit unknown outcome. |
@@ -221,6 +222,26 @@ and the CLI for browser approval. The setup and guest controls ran in
 Chromium. A separate remount test caught a stale offer on immediate
 return. Queries now belong to one visit and recheck access on reopen.
 
+## Guest presence on December 12, 2026
+
+At `dd239ba45e`, the [automated guest journey](../../tests/project-guest-shared-task-live.spec.ts)
+passed in 3.8 minutes. An isolated macOS Station served Chromium on Linux and
+Windows with independent guest accounts. The operator used the API to toggle
+**Shared Task presence** and the host CLI for browser approval.
+
+| Action | Observation on the other computer |
+| --- | --- |
+| A Commenter typed a private draft and opened **Show me here** with Enter. | The Viewer saw no one. Their read-only browser had no action to publish their own presence. |
+| The Commenter confirmed the displayed label. | **Here now · 1** appeared. The Viewer saw that three-digit participant label and no draft text. |
+| The Commenter chose **Hide me**. | The Viewer's list closed. Escape returned focus to the Commenter's trigger and the original draft remained editable. |
+| The Commenter appeared again and the operator disabled the preview. | Both controls disappeared. The Commenter could still reply. |
+
+The [presence assertions](../../tests/helpers/guest-task-presence.ts) run before
+the Viewer receives a participating browser grant. The rest of the journey
+checked discussion, Brief updates and withdrawal. The preview was off during
+withdrawal. The run does not demonstrate an interrupted lease expiring across
+machines, a suspended phone, or two people completing onboarding without help.
+
 ## Run the local checks
 
 Use the [development setup](../guides/development.md) in a sibling worktree.
@@ -289,19 +310,24 @@ independent human use and execution on a second runner unverified.
    Record every detour and operator intervention. An operator who needs
    the CLI has left the browser-only path. Time that route separately.
    A direct API call ends the usability attempt at that step.
-4. **Return and revoke.** Exchange replies while one person has a draft.
+4. **Check visibility with two guests.** When a second guest can join, enable
+   **Shared Task presence** and reopen the Task. Ask each person who can see
+   them before and after confirmation. Try hiding, changing tabs and losing
+   connectivity. Have the observer record when the label disappears. Check the
+   draft on the sender's screen and confirm no draft text reaches the observer.
+5. **Return and revoke.** Exchange replies while one person has a draft.
    Reopen from a bookmark. Show the protected message before withdrawing
    access. Check the open view, refresh and reopen. Repeat separately for
    Task publication, membership and Device changes. Check private work and
    the operator's ability to continue throughout.
-5. **Refine a result when supported.** Start a clean, explicitly shared
+6. **Refine a result when supported.** Start a clean, explicitly shared
    thread. A Contributor selects the published checklist and asks the agent
    to add a rollback step. Record exactly which revision, agent, model,
    payer and execution host were used. Both participants should find the
    revised answer without pasting history. Verify that a Viewer and a
    Commenter cannot launch work. No private context, tools or filesystem
    access belongs in the model-only pilot.
-6. **Hand off.** Close the initiator's client with the execution host still
+7. **Hand off.** Close the initiator's client with the execution host still
    available. Have the other person explain what changed, what remains
    uncertain and who should act. Repeat with the host offline. Record the
    difference between closing the client and stopping the host.

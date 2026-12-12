@@ -30,7 +30,9 @@ a different account. Reopen the used invitation and choose **Open shared
 Projects** with Enter. Reloading must leave the Viewer in the Project list
 without showing the invitation or its former Task.
 The Viewer can reopen the member link without another
-invitation or approval. Both browsers get participation permission. A Viewer
+invitation or approval. The [presence check](#guest-presence) runs while the
+Viewer's browser is still read-only. Both browsers then get participation
+permission. A Viewer
 must see who can change their role, have no reply field and receive
 `404 Room not found` for a well-formed write to the visible Task.
 The Commenter sends a reply and keeps an unsent draft through the
@@ -145,6 +147,27 @@ described in `interactive-workspace-performance.md`; an absent target or bridge
 is `NOT_VERIFIED`, never a substitute PASS.
 
 The [revision evidence composition suite](../../src-server/services/orchestration/__tests__/project-task-room-revision-evidence-bridge.test.ts) and composed Task Review routes own exact plan-reference freezing. Saving alone no longer publishes an immutable revision link; the [freeze policy](../decisions/revision-evidence-freeze-policy.md) separates those outcomes.
+
+## Guest presence
+
+The [guest presence check](../../tests/helpers/guest-task-presence.ts) uses
+the operator API to enable the preview and reloads both guest browsers.
+It checks a publication shared by two accounts, separately from the Task
+workspace's automatic room announcement.
+
+1. A participating Commenter types a draft and opens **Show me here** with
+   Enter. The dialog must show **Hidden** and a three-digit participant label.
+   The read-only Viewer must see neither the participant nor a publish action.
+2. The Commenter confirms. The Viewer must see **Here now · 1** within
+   15 seconds and find the same label in the list. No draft text may appear.
+3. **Hide me** must close the Viewer's open list and remove the count.
+   Escape must restore focus to the Commenter's trigger and preserve the draft.
+4. The Commenter shows the label again. Disabling the preview must clear both
+   controls within 15 seconds and leave the reply box editable.
+
+See the [three-computer result](../plans/multiplayer-validation.md#guest-presence-on-december-12-2026)
+for the tested revision and limits. The [presence route tests](../../src-server/routes/projects/__tests__/shared-task-presence.test.ts)
+exercise expiry with a controlled clock. The live case ends presence explicitly.
 
 ## Shared agent extension
 

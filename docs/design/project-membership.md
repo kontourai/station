@@ -207,6 +207,14 @@ fallback. Missing and unpublished Tasks give the same response. Membership
 grants no host execution or private Session access. The local account and
 route tests exercise two principals. Independent human use remains unverified.
 
+**Guest visibility.** The [presence preview](../reference/api.md#shared-task-presence)
+uses the same Project `view` action for observing and volunteering a label.
+Publishing also requires an approved participating browser and explicit
+confirmation for this visit. The signed account, Device grant, membership
+revision and publication must stay current. The roster excludes the reader
+and anyone who merely holds a role. Hiding a visit leaves the person's
+membership, messages and access to published work unchanged.
+
 **Shared Task Agent configuration.** The private
 [configuration check](../../src-server/services/projects/task-room-shared-agent.ts)
 requires `execute`, the Agent's audience and an explicit model-only policy.

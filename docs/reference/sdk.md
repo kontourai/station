@@ -1181,8 +1181,9 @@ the caller lacks access or the recorded App is unavailable.
 Account-bound Devices admitted to a shared Task room can use the existing room
 reads, messages and presence calls subject to their Device scope and current
 membership. The account-bound allowlist does not admit the attachment routes,
-document batch settlement or agent-request routes in this slice; discovery
-reports document writing unavailable. See the [Task room API](api.md#account-bound-task-room-access)
+document batch settlement or personal agent requests. Discovery reports document
+writing unavailable. [Shared agent requests](#shared-task-agent-request-negotiation)
+have separate preview and execution checks. See the [Task room API](api.md#account-bound-task-room-access)
 for the exact leaves and action mapping.
 
 `@kontourai/station-sdk/project-task-rooms` exports
@@ -1201,6 +1202,32 @@ the original operation/proposal ID for uncertain retries. Image-only callers mus
 still supply nonempty message/prompt text. Existing bindings protect their bytes
 from age and size reclamation. See [Task room images and files](../design/task-room-agent-requests.md#images-and-files)
 for limits, persistence and mixed-version behavior.
+
+### Guest presence in a shared Task
+
+Use `@kontourai/station-sdk/project-shared-tasks` on the guest's own Station
+origin with the direct signed-in browser session. Keep the exact shared listing
+entry in `shared` and recheck the current account before and after reads.
+
+1. Pass `{ authentication: 'omit', presence: { principalId, onEvent } }` to
+   `watchProjectSharedTaskHistory` alongside the existing Brief and Chat
+   callbacks. This leaves authentication to the browser session. With no
+   `available` event, keep presence hidden.
+2. On `available` or `changed`, call
+   `readProjectSharedTaskPresence(apiBase, shared, { principalId, signal })`.
+   Render `people` as other visible participants. Offer the `selfLabel` for
+   review only if `canPublish` is true.
+3. After explicit confirmation, call
+   `changeProjectSharedTaskPresence(apiBase, shared, action, { principalId, signal })`.
+   Use [show, renew and hide](api.md#shared-task-presence) for one visit.
+   Discard the lease on departure, loss of access or a changed generation.
+4. Clear the roster on `unavailable`, disconnect or failed validation.
+   A reconnect can refresh the list. Only a new confirmation may show the guest.
+
+The [client](../../packages/sdk/src/client/shared-task-presence.ts) rejects a
+different publication, duplicate people or labels, and mismatched leases. It
+limits responses to 8 KiB. Keep visit identifiers and rosters out of durable
+storage. A guest can keep reading the Task if presence is unsupported.
 
 ### Shared Task agent request negotiation
 

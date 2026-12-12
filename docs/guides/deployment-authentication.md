@@ -52,6 +52,27 @@ the idle recheck remains as a fallback. See the
 exact leaves and independent Device-scope requirements. The browser invitation
 entry uses room discovery to determine whether to show a reply box.
 
+### Let a guest show who is here
+
+On a personal Station, enable **Settings → Advanced → Feature previews →
+Shared Task presence**. Guests already reading a Task can reopen it to check
+availability. The [presence endpoint](../reference/api.md#shared-task-presence)
+requires direct sign-in and a matching approved browser. The account provider
+must support current session checks and session references. A personal token
+or an application continuation cannot substitute for that sign-in.
+
+- A guest with Project **View** and a read-only browser can open **Here now**
+  when another guest is visible.
+- With **Participate in shared Projects**, the guest can open **Show me here**
+  or **Here now**, review the label next to **You**, then choose **Show me here**
+  inside the dialog. A Viewer still cannot reply.
+- **Hide me** ends that visit. Hiding the tab or going offline stops renewals.
+  A disconnected visit can remain visible for up to 30 seconds. Reopening
+  starts hidden. Turning the preview off clears visits and leaves the Task shared.
+
+This preview is separate from the Task workspace's **Task collaboration**
+display setting. Neither choice changes Project roles or Device grants.
+
 ## Enable local accounts without email
 
 Choose this built-in configuration instead of an authentication module:
