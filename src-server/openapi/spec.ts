@@ -1,5 +1,4 @@
-import { z } from 'zod';
-import { type ZodTypeAny as ZodV3TypeAny, z as zV3 } from 'zod/v3';
+import { z } from 'zod/v3';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import {
   agentCreateSchema,
@@ -25,14 +24,9 @@ type Operation = {
   requestBodySchema?: unknown;
   responseBodySchema?: unknown;
   summary: string;
-  tags: string[];
-  /**
-   * Statuses this operation actually answers with, beyond the 200/400/500
-   * every operation shares. Documenting only the shared three made the
-   * generated document describe responses the routes do not have and omit the
-   * ones they do — a partial import's 207, a command clash's 409 (review
-   * finding 7).
-   */
+  tags: (keyof typeof TOPICS)[];
+  description?: string;
+  created?: boolean;
   responses?: Record<number, string>;
 };
 
@@ -52,25 +46,33 @@ const unavailableFixSchema = z.object({
   target: z.string().optional(),
 });
 const enrichedAgentSchema = z
-  .object({ unavailableFix: unavailableFixSchema.optional() })
-  .passthrough();
-const agentCatalogResponseSchema = z.object({
-  success: z.literal(true),
-  data: z.array(enrichedAgentSchema),
-});
-const appConfigResponseSchema = zV3
   .object({
-    success: zV3.literal(true),
-    data: zV3
+    slug: z.string().describe('Use this identifier in agent paths.'),
+    name: z.string().optional(),
+    available: z.boolean().optional(),
+    unavailableReason: z.string().optional(),
+    unavailableFix: unavailableFixSchema.optional(),
+  })
+  .passthrough();
+const agentCatalogResponseSchema = z
+  .object({
+    success: z.literal(true),
+    data: z.array(enrichedAgentSchema),
+  })
+  .passthrough();
+const appConfigResponseSchema = z
+  .object({
+    success: z.literal(true),
+    data: z
       .object({
-        agentConnections: zV3
+        agentConnections: z
           .record(
-            zV3
+            z
               .object({
-                config: zV3
+                config: z
                   .object({
-                    envConfigured: zV3.array(zV3.string()).optional(),
-                    binaryPath: zV3.string().optional(),
+                    envConfigured: z.array(z.string()).optional(),
+                    binaryPath: z.string().optional(),
                   })
                   .passthrough()
                   .optional(),
@@ -83,19 +85,19 @@ const appConfigResponseSchema = zV3
   })
   .passthrough();
 
-const engineInventoryResponseSchema = zV3
+const engineInventoryResponseSchema = z
   .object({
-    success: zV3.literal(true),
-    data: zV3.array(
-      zV3
+    success: z.literal(true),
+    data: z.array(
+      z
         .object({
-          config: zV3
+          config: z
             .object({
-              envConfigured: zV3.array(zV3.string()).optional(),
-              binaryPath: zV3.string().optional(),
+              envConfigured: z.array(z.string()).optional(),
+              binaryPath: z.string().optional(),
             })
             .passthrough(),
-          addedBy: zV3
+          addedBy: z
             .literal('station')
             .optional()
             .describe(
@@ -107,10 +109,45 @@ const engineInventoryResponseSchema = zV3
   })
   .passthrough();
 
-const FIRST_PASS_PATHS: Record<
-  string,
-  Partial<Record<HttpMethod, Operation>>
-> = {
+const identitySchema = z
+  .object({
+    instanceId: z.string().describe('Local instance name.'),
+    bootId: z.string().describe('Changes each time the server starts.'),
+    sha: z.string().describe('Source revision reported by this server.'),
+  })
+  .passthrough();
+
+const TOPICS = {
+  server:
+    'Check which Station answered and whether it is ready to identify itself.',
+  agents:
+    'Find available agents and edit their definitions. Use the slug from the catalog in agent paths.',
+  connections: 'Inspect the engines this Station can use to run agents.',
+  config:
+    'Read and update settings on this Station. Managed policy may lock individual settings.',
+  skills: 'Create reusable instructions, import Markdown and record usage.',
+  integrations:
+    'Manage tool servers and reconnect an integration after its settings change.',
+  registry:
+    'Browse the plugin catalog and manage installations from the registry.',
+  plugins:
+    'Preview permissions before installing. Check provider state after an update or recovery.',
+  'plugin commands':
+    'Track browser command effects and review withdrawals that need an operator decision.',
+};
+
+const REVIEWED_PATHS: Record<string, Partial<Record<HttpMethod, Operation>>> = {
+  '/api/system/identity': {
+    get: {
+      operationId: 'getServerIdentity',
+      summary: 'Identify this Station and its current boot',
+      description:
+        'Compare the instance, boot ID and revision with the server you intended to reach. A restart changes the boot ID.',
+      tags: ['server'],
+      responseBodySchema: identitySchema,
+      responses: { 503: 'Station cannot provide a complete identity yet.' },
+    },
+  },
   '/config/app': {
     get: {
       operationId: 'getAppConfig',
@@ -133,13 +170,27 @@ const FIRST_PASS_PATHS: Record<
     get: {
       operationId: 'listAgents',
       responseBodySchema: agentCatalogResponseSchema,
-      summary: 'List enriched agents',
+      summary: 'List agents and their availability',
+      description:
+        'Includes saved agents that could not start. Check availability before choosing an agent for a conversation.',
       tags: ['agents'],
     },
     post: {
       operationId: 'createAgent',
+      created: true,
+      responses: { 202: 'Agent saved. Runtime activation is pending.' },
       requestBodySchema: agentCreateSchema,
       summary: 'Create an agent',
+      tags: ['agents'],
+    },
+  },
+  '/api/agents': {
+    get: {
+      operationId: 'listAgentAvailability',
+      responseBodySchema: agentCatalogResponseSchema,
+      summary: 'Check agent availability and suggested fixes',
+      description:
+        'Use this catalog for engine-specific checks. An unavailable agent may need a model connection or a change to its engine settings.',
       tags: ['agents'],
     },
   },
@@ -154,12 +205,14 @@ const FIRST_PASS_PATHS: Record<
   '/agents/{slug}': {
     put: {
       operationId: 'updateAgent',
+      responses: { 202: 'Change saved. Runtime activation is pending.' },
       requestBodySchema: agentUpdateSchema,
       summary: 'Update an agent',
       tags: ['agents'],
     },
     delete: {
       operationId: 'deleteAgent',
+      responses: { 202: 'Change saved. Runtime activation is pending.' },
       summary: 'Delete an agent',
       tags: ['agents'],
     },
@@ -233,11 +286,11 @@ const FIRST_PASS_PATHS: Record<
   '/api/skills/local': {
     post: {
       operationId: 'createLocalSkill',
+      created: true,
       requestBodySchema: localSkillCreateSchema,
       summary: 'Create a local skill package',
       tags: ['skills'],
       responses: {
-        201: 'Created',
         409: 'A command word another skill already holds',
       },
     },
@@ -245,11 +298,13 @@ const FIRST_PASS_PATHS: Record<
   '/api/skills/import': {
     post: {
       operationId: 'importSkills',
+      created: true,
       requestBodySchema: skillImportSchema,
-      summary: 'Import markdown files as local skills',
+      summary: 'Import Markdown files as local skills',
+      description:
+        'A 201 means every file imported. On 207, inspect data.results for each filename and retry only the failed files.',
       tags: ['skills'],
       responses: {
-        201: 'Every file imported',
         207: 'Per-file results; at least one file did not import',
       },
     },
@@ -257,7 +312,9 @@ const FIRST_PASS_PATHS: Record<
   '/api/skills/{name}/run': {
     post: {
       operationId: 'trackSkillRun',
-      summary: 'Track a skill run',
+      summary: 'Record a skill run',
+      description:
+        'Updates the usage counter. This call does not execute the skill.',
       tags: ['skills'],
       responses: {
         404: 'No skill answers to that name or legacy identifier',
@@ -345,6 +402,8 @@ const FIRST_PASS_PATHS: Record<
       operationId: 'installPlugin',
       requestBodySchema: pluginInstallSchema,
       summary: 'Install a plugin from a source',
+      description:
+        'Preview the source first with `POST /api/plugins/preview`. If the review is stale, preview again before retrying.',
       tags: ['plugins'],
       responses: {
         202: 'Installed over an existing plugin; runtime activation, withdrawn plugin command effects still winding down, or a withdrawal that could not be recorded (commandEffectsUnavailable)',
@@ -410,7 +469,7 @@ const FIRST_PASS_PATHS: Record<
     post: {
       operationId: 'admitPluginCommandEffect',
       summary: 'Admit one plugin palette command effect for a browser document',
-      tags: ['plugins'],
+      tags: ['plugin commands'],
       responses: {
         403: 'Plugin commands are unavailable on hosted deployments',
         404: 'The plugin is absent or not visible to the caller',
@@ -424,7 +483,7 @@ const FIRST_PASS_PATHS: Record<
       operationId: 'settlePluginCommandEffects',
       summary:
         'Record how a browser document settled its plugin command effects',
-      tags: ['plugins'],
+      tags: ['plugin commands'],
       responses: {
         403: 'Plugin commands are unavailable on hosted deployments',
         409: 'At least one item conflicts with an earlier terminal outcome',
@@ -437,7 +496,7 @@ const FIRST_PASS_PATHS: Record<
       operationId: 'listPluginCommandWithdrawals',
       summary:
         'List open plugin command withdrawals, then the most recent closed ones (operator only)',
-      tags: ['plugins'],
+      tags: ['plugin commands'],
       responses: {
         403: 'Only the Station operator can read withdrawals',
         503: 'Plugin command effects are unavailable',
@@ -449,7 +508,7 @@ const FIRST_PASS_PATHS: Record<
       operationId: 'listUncapturedPluginCommandEffects',
       summary:
         'List outstanding plugin command effects no withdrawal captured (operator only)',
-      tags: ['plugins'],
+      tags: ['plugin commands'],
       responses: {
         403: 'Only the Station operator can read outstanding effects',
         503: 'Plugin command effects are unavailable',
@@ -461,7 +520,7 @@ const FIRST_PASS_PATHS: Record<
       operationId: 'abandonPluginCommandEffect',
       summary:
         'Abandon an aged outstanding effect no withdrawal captured (operator only)',
-      tags: ['plugins'],
+      tags: ['plugin commands'],
       responses: {
         403: 'Only the Station operator can abandon effects',
         404: 'Outstanding effect not found',
@@ -474,7 +533,7 @@ const FIRST_PASS_PATHS: Record<
     get: {
       operationId: 'getPluginCommandWithdrawal',
       summary: 'Read a plugin command effect withdrawal (operator only)',
-      tags: ['plugins'],
+      tags: ['plugin commands'],
       responses: {
         403: 'Only the Station operator can read withdrawals',
         404: 'Withdrawal not found',
@@ -486,7 +545,7 @@ const FIRST_PASS_PATHS: Record<
     post: {
       operationId: 'resolvePluginCommandWithdrawal',
       summary: 'Accept an indeterminate withdrawal (operator only)',
-      tags: ['plugins'],
+      tags: ['plugin commands'],
       responses: {
         403: 'Only the Station operator can resolve withdrawals',
         404: 'Withdrawal not found',
@@ -524,7 +583,9 @@ const FIRST_PASS_PATHS: Record<
   },
 };
 
-export function buildOpenApiSpec() {
+export function buildOpenApiSpec(
+  introduction = 'This reference covers selected HTTP operations on one Station server.',
+) {
   const schemas = collectSchemas();
 
   return {
@@ -532,11 +593,20 @@ export function buildOpenApiSpec() {
     info: {
       title: 'Station API',
       version: '0.1.0',
-      description:
-        'Generated OpenAPI for the first-pass Station portability route set.',
+      description: [
+        introduction,
+        '**Start here** — read `GET /api/system/identity` to check your target, then `GET /agents` to see which agents are available.',
+        '**Access** — open API docs from the desktop tray to use a browser session. API clients send a scoped credential in the `Authorization: Bearer …` header. Keep credentials out of URLs.',
+        '**Errors** — sign in again on 401. On 403, check the grant and server policy. A 404 can mean the resource is hidden or this Station lacks the feature.',
+      ].join('\n\n'),
     },
+    servers: [{ url: '/', description: 'This Station' }],
+    tags: Object.entries(TOPICS).map(([name, description]) => ({
+      name,
+      description,
+    })),
     paths: Object.fromEntries(
-      Object.entries(FIRST_PASS_PATHS).map(
+      Object.entries(REVIEWED_PATHS).map(
         ([path, operations]): [string, PathItem] => {
           const item: PathItem = Object.fromEntries(
             Object.entries(operations).map(([method, operation]) => [
@@ -546,7 +616,7 @@ export function buildOpenApiSpec() {
           );
           // Derived from the template itself rather than hand-listed per
           // operation, so a templated path can never ship without the required
-          // parameter an OpenAPI validator demands — including the pre-existing
+          // parameter an OpenAPI validator demands.
           const parameters = pathParameters(path);
           if (parameters.length > 0) item.parameters = parameters;
           return [path, item];
@@ -560,9 +630,22 @@ export function buildOpenApiSpec() {
 }
 
 function buildOperation(operation: Operation) {
+  const success = {
+    description: operation.created ? 'Created' : 'Success',
+    ...(operation.responseBodySchema
+      ? {
+          content: {
+            [JSON_CONTENT_TYPE]: {
+              schema: schemaRef(operation.responseBodySchema),
+            },
+          },
+        }
+      : {}),
+  };
   return {
     operationId: operation.operationId,
     summary: operation.summary,
+    ...(operation.description ? { description: operation.description } : {}),
     tags: operation.tags,
     ...(operation.requestBodySchema
       ? {
@@ -577,18 +660,7 @@ function buildOperation(operation: Operation) {
         }
       : {}),
     responses: {
-      200: {
-        description: 'Success',
-        ...(operation.responseBodySchema
-          ? {
-              content: {
-                [JSON_CONTENT_TYPE]: {
-                  schema: schemaRef(operation.responseBodySchema),
-                },
-              },
-            }
-          : {}),
-      },
+      ...(operation.created ? { 201: success } : { 200: success }),
       400: {
         description: 'Validation or request error',
       },
@@ -616,7 +688,7 @@ type PathItem = {
 } & Partial<Record<HttpMethod, ReturnType<typeof buildOperation>>>;
 
 /** The `{name}`-style segments of a path template, as OpenAPI parameters. */
-function pathParameters(path: string): PathParameter[] {
+export function pathParameters(path: string): PathParameter[] {
   return [...path.matchAll(/\{([^}]+)\}/g)].map((match) => ({
     name: match[1],
     in: 'path',
@@ -625,35 +697,33 @@ function pathParameters(path: string): PathParameter[] {
   }));
 }
 
-function collectSchemas() {
-  const entries = {
-    AppConfigResponse: appConfigResponseSchema,
-    AppConfigUpdate: appConfigUpdateSchema,
-    AgentCreate: agentCreateSchema,
-    AgentCatalogResponse: agentCatalogResponseSchema,
-    EngineInventoryResponse: engineInventoryResponseSchema,
-    AgentUpdate: agentUpdateSchema,
-    Integration: integrationSchema,
-    IntegrationUpdate: integrationUpdateSchema,
-    PluginInstall: pluginInstallSchema,
-    PluginOverrides: pluginOverridesSchema,
-    PluginPreview: pluginPreviewSchema,
-    PluginRecovery: pluginRecoverySchema,
-    PluginValidate: pluginValidateSchema,
-    RegistryInstall: registryInstallSchema,
-    SkillCreate: localSkillCreateSchema,
-    SkillImport: skillImportSchema,
-    SkillOutcome: skillOutcomeSchema,
-    SkillUpdate: localSkillUpdateSchema,
-  } as const;
+const schemaEntries = {
+  ServerIdentity: identitySchema,
+  AppConfigResponse: appConfigResponseSchema,
+  AppConfigUpdate: appConfigUpdateSchema,
+  AgentCreate: agentCreateSchema,
+  AgentCatalogResponse: agentCatalogResponseSchema,
+  EngineInventoryResponse: engineInventoryResponseSchema,
+  AgentUpdate: agentUpdateSchema,
+  Integration: integrationSchema,
+  IntegrationUpdate: integrationUpdateSchema,
+  PluginInstall: pluginInstallSchema,
+  PluginOverrides: pluginOverridesSchema,
+  PluginPreview: pluginPreviewSchema,
+  PluginRecovery: pluginRecoverySchema,
+  PluginValidate: pluginValidateSchema,
+  RegistryInstall: registryInstallSchema,
+  SkillCreate: localSkillCreateSchema,
+  SkillImport: skillImportSchema,
+  SkillOutcome: skillOutcomeSchema,
+  SkillUpdate: localSkillUpdateSchema,
+} as const;
 
+function collectSchemas() {
   return Object.fromEntries(
-    Object.entries(entries).map(([name, schema]) => [
+    Object.entries(schemaEntries).map(([name, schema]) => [
       name,
-      // The catalog response is a passthrough projection. Keep the registry
-      // heterogeneous at this OpenAPI boundary rather than forcing every
-      // registered schema through the narrower object-union inference.
-      zodToJsonSchema(schema as unknown as ZodV3TypeAny, {
+      zodToJsonSchema(schema, {
         basePath: ['#', 'components', 'schemas', name],
       }),
     ]),
@@ -661,28 +731,9 @@ function collectSchemas() {
 }
 
 function schemaRef(schema: unknown) {
-  const lookup = new Map<unknown, string>([
-    [appConfigResponseSchema, 'AppConfigResponse'],
-    [appConfigUpdateSchema, 'AppConfigUpdate'],
-    [agentCreateSchema, 'AgentCreate'],
-    [agentCatalogResponseSchema, 'AgentCatalogResponse'],
-    [engineInventoryResponseSchema, 'EngineInventoryResponse'],
-    [agentUpdateSchema, 'AgentUpdate'],
-    [integrationSchema, 'Integration'],
-    [integrationUpdateSchema, 'IntegrationUpdate'],
-    [pluginInstallSchema, 'PluginInstall'],
-    [pluginOverridesSchema, 'PluginOverrides'],
-    [pluginPreviewSchema, 'PluginPreview'],
-    [pluginRecoverySchema, 'PluginRecovery'],
-    [pluginValidateSchema, 'PluginValidate'],
-    [registryInstallSchema, 'RegistryInstall'],
-    [localSkillCreateSchema, 'SkillCreate'],
-    [skillImportSchema, 'SkillImport'],
-    [skillOutcomeSchema, 'SkillOutcome'],
-    [localSkillUpdateSchema, 'SkillUpdate'],
-  ]);
-
-  const name = lookup.get(schema);
+  const name = Object.entries(schemaEntries).find(
+    ([, value]) => value === schema,
+  )?.[0];
   if (!name) {
     throw new Error('Unknown schema reference requested for OpenAPI build');
   }

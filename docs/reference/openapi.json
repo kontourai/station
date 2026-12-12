@@ -3,9 +3,84 @@
   "info": {
     "title": "Station API",
     "version": "0.1.0",
-    "description": "Generated OpenAPI for the first-pass Station portability route set."
+    "description": "This reference covers selected HTTP operations on one Station server.\n\n**Start here** — read `GET /api/system/identity` to check your target, then `GET /agents` to see which agents are available.\n\n**Access** — open API docs from the desktop tray to use a browser session. API clients send a scoped credential in the `Authorization: Bearer …` header. Keep credentials out of URLs.\n\n**Errors** — sign in again on 401. On 403, check the grant and server policy. A 404 can mean the resource is hidden or this Station lacks the feature."
   },
+  "servers": [
+    {
+      "url": "/",
+      "description": "This Station"
+    }
+  ],
+  "tags": [
+    {
+      "name": "server",
+      "description": "Check which Station answered and whether it is ready to identify itself."
+    },
+    {
+      "name": "agents",
+      "description": "Find available agents and edit their definitions. Use the slug from the catalog in agent paths."
+    },
+    {
+      "name": "connections",
+      "description": "Inspect the engines this Station can use to run agents."
+    },
+    {
+      "name": "config",
+      "description": "Read and update settings on this Station. Managed policy may lock individual settings."
+    },
+    {
+      "name": "skills",
+      "description": "Create reusable instructions, import Markdown and record usage."
+    },
+    {
+      "name": "integrations",
+      "description": "Manage tool servers and reconnect an integration after its settings change."
+    },
+    {
+      "name": "registry",
+      "description": "Browse the plugin catalog and manage installations from the registry."
+    },
+    {
+      "name": "plugins",
+      "description": "Preview permissions before installing. Check provider state after an update or recovery."
+    },
+    {
+      "name": "plugin commands",
+      "description": "Track browser command effects and review withdrawals that need an operator decision."
+    }
+  ],
   "paths": {
+    "/api/system/identity": {
+      "get": {
+        "operationId": "getServerIdentity",
+        "summary": "Identify this Station and its current boot",
+        "description": "Compare the instance, boot ID and revision with the server you intended to reach. A restart changes the boot ID.",
+        "tags": [
+          "server"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerIdentity"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request error"
+          },
+          "500": {
+            "description": "Server error"
+          },
+          "503": {
+            "description": "Station cannot provide a complete identity yet."
+          }
+        }
+      }
+    },
     "/config/app": {
       "get": {
         "operationId": "getAppConfig",
@@ -74,7 +149,8 @@
     "/agents": {
       "get": {
         "operationId": "listAgents",
-        "summary": "List enriched agents",
+        "summary": "List agents and their availability",
+        "description": "Includes saved agents that could not start. Check availability before choosing an agent for a conversation.",
         "tags": [
           "agents"
         ],
@@ -114,8 +190,39 @@
           }
         },
         "responses": {
+          "201": {
+            "description": "Created"
+          },
+          "202": {
+            "description": "Agent saved. Runtime activation is pending."
+          },
+          "400": {
+            "description": "Validation or request error"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        }
+      }
+    },
+    "/api/agents": {
+      "get": {
+        "operationId": "listAgentAvailability",
+        "summary": "Check agent availability and suggested fixes",
+        "description": "Use this catalog for engine-specific checks. An unavailable agent may need a model connection or a change to its engine settings.",
+        "tags": [
+          "agents"
+        ],
+        "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentCatalogResponse"
+                }
+              }
+            }
           },
           "400": {
             "description": "Validation or request error"
@@ -174,6 +281,9 @@
           "200": {
             "description": "Success"
           },
+          "202": {
+            "description": "Change saved. Runtime activation is pending."
+          },
           "400": {
             "description": "Validation or request error"
           },
@@ -191,6 +301,9 @@
         "responses": {
           "200": {
             "description": "Success"
+          },
+          "202": {
+            "description": "Change saved. Runtime activation is pending."
           },
           "400": {
             "description": "Validation or request error"
@@ -482,9 +595,6 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "Success"
-          },
           "201": {
             "description": "Created"
           },
@@ -503,7 +613,8 @@
     "/api/skills/import": {
       "post": {
         "operationId": "importSkills",
-        "summary": "Import markdown files as local skills",
+        "summary": "Import Markdown files as local skills",
+        "description": "A 201 means every file imported. On 207, inspect data.results for each filename and retry only the failed files.",
         "tags": [
           "skills"
         ],
@@ -518,11 +629,8 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "Success"
-          },
           "201": {
-            "description": "Every file imported"
+            "description": "Created"
           },
           "207": {
             "description": "Per-file results; at least one file did not import"
@@ -539,7 +647,8 @@
     "/api/skills/{name}/run": {
       "post": {
         "operationId": "trackSkillRun",
-        "summary": "Track a skill run",
+        "summary": "Record a skill run",
+        "description": "Updates the usage counter. This call does not execute the skill.",
         "tags": [
           "skills"
         ],
@@ -814,6 +923,7 @@
       "post": {
         "operationId": "installPlugin",
         "summary": "Install a plugin from a source",
+        "description": "Preview the source first with `POST /api/plugins/preview`. If the review is stale, preview again before retrying.",
         "tags": [
           "plugins"
         ],
@@ -1025,7 +1135,7 @@
         "operationId": "admitPluginCommandEffect",
         "summary": "Admit one plugin palette command effect for a browser document",
         "tags": [
-          "plugins"
+          "plugin commands"
         ],
         "responses": {
           "200": {
@@ -1067,7 +1177,7 @@
         "operationId": "settlePluginCommandEffects",
         "summary": "Record how a browser document settled its plugin command effects",
         "tags": [
-          "plugins"
+          "plugin commands"
         ],
         "responses": {
           "200": {
@@ -1096,7 +1206,7 @@
         "operationId": "listPluginCommandWithdrawals",
         "summary": "List open plugin command withdrawals, then the most recent closed ones (operator only)",
         "tags": [
-          "plugins"
+          "plugin commands"
         ],
         "responses": {
           "200": {
@@ -1122,7 +1232,7 @@
         "operationId": "listUncapturedPluginCommandEffects",
         "summary": "List outstanding plugin command effects no withdrawal captured (operator only)",
         "tags": [
-          "plugins"
+          "plugin commands"
         ],
         "responses": {
           "200": {
@@ -1148,7 +1258,7 @@
         "operationId": "abandonPluginCommandEffect",
         "summary": "Abandon an aged outstanding effect no withdrawal captured (operator only)",
         "tags": [
-          "plugins"
+          "plugin commands"
         ],
         "responses": {
           "200": {
@@ -1190,7 +1300,7 @@
         "operationId": "getPluginCommandWithdrawal",
         "summary": "Read a plugin command effect withdrawal (operator only)",
         "tags": [
-          "plugins"
+          "plugin commands"
         ],
         "responses": {
           "200": {
@@ -1229,7 +1339,7 @@
         "operationId": "resolvePluginCommandWithdrawal",
         "summary": "Accept an indeterminate withdrawal (operator only)",
         "tags": [
-          "plugins"
+          "plugin commands"
         ],
         "responses": {
           "200": {
@@ -1377,6 +1487,30 @@
   },
   "components": {
     "schemas": {
+      "ServerIdentity": {
+        "type": "object",
+        "properties": {
+          "instanceId": {
+            "type": "string",
+            "description": "Local instance name."
+          },
+          "bootId": {
+            "type": "string",
+            "description": "Changes each time the server starts."
+          },
+          "sha": {
+            "type": "string",
+            "description": "Source revision reported by this server."
+          }
+        },
+        "required": [
+          "instanceId",
+          "bootId",
+          "sha"
+        ],
+        "additionalProperties": true,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
       "AppConfigResponse": {
         "type": "object",
         "properties": {
@@ -1480,6 +1614,68 @@
         "$schema": "http://json-schema.org/draft-07/schema#"
       },
       "AgentCatalogResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string",
+                  "description": "Use this identifier in agent paths."
+                },
+                "name": {
+                  "type": "string"
+                },
+                "available": {
+                  "type": "boolean"
+                },
+                "unavailableReason": {
+                  "type": "string"
+                },
+                "unavailableFix": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "model-connection",
+                        "engine-disabled",
+                        "cli-missing",
+                        "connection-broken",
+                        "agent-configuration",
+                        "unknown",
+                        "policy",
+                        "none"
+                      ]
+                    },
+                    "target": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "slug"
+              ],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "success",
+          "data"
+        ],
+        "additionalProperties": true,
         "$schema": "http://json-schema.org/draft-07/schema#"
       },
       "EngineInventoryResponse": {

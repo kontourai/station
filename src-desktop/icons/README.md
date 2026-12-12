@@ -18,8 +18,9 @@ rasterizes every surface from it, including the platform fan-out (it runs
 face filling the squircle) for the `.icns` only; a rounded master with no
 shadow or grid inset, the map face again filling it, for `icon.ico` and the
 32/64/128 PNGs (Windows and Linux, drawn at 16-32px); the `framed` master
-(the tile and base layer on the channel backdrop) for `icon.png`, the tray
-icon `src-desktop/src/tray.rs` embeds, and the web install icon; the opaque
+(the tile and base layer on the channel backdrop) for `icon.png` and the web
+install icon. The [tray](../src/tray.rs) uses the channel's full-bleed
+`64x64.png` with a 32-pixel server health badge. The opaque
 iOS master (`icon-square-1024.png`, rendered from the `ios` target), cropped
 to the map face so the artwork fills the icon, for the iOS sets, the iOS Live
 Activity's `StationAppIcon` and the Windows `Square*`/`StoreLogo` tiles; the

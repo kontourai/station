@@ -3,11 +3,13 @@ import { PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_PATH } from '@kontourai/station-cont
 
 /**
  * Where the launcher sends the browser once a session cookie exists. Fixed at
- * build time and never read from the request: a destination taken from a query
+ * process startup and never read from the request: a destination taken from a query
  * parameter or fragment would turn this page into an open redirect that a
  * hostile link could point anywhere, using Station's own origin for cover.
  */
-const API_DOCS_PATH = '/ui';
+// Preserve VoltAgent's production default: only the JSON document is mounted.
+export const API_DOCS_PATH =
+  process.env.NODE_ENV === 'production' ? '/doc' : '/ui';
 
 /**
  * The fragment key `station start` and the desktop launcher already use for

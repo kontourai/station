@@ -66,7 +66,30 @@ describe('buildOpenApiSpec', () => {
     }
   });
 
-  test('includes the first-pass portability route set', () => {
+  test('introduces the target and covers every topic with a description', () => {
+    const spec = buildOpenApiSpec();
+    expect(spec.info.description).toContain('GET /api/system/identity');
+    expect(spec.info.description).toContain('Authorization: Bearer');
+    expect(spec.tags[0].name).toBe('server');
+    const topics = new Set(spec.tags.map((tag) => tag.name));
+    for (const item of Object.values(spec.paths)) {
+      for (const op of [item.get, item.post, item.put, item.delete]) {
+        if (op) expect(topics.has(op.tags[0])).toBe(true);
+      }
+    }
+    expect(spec.components.schemas.AgentCatalogResponse).toMatchObject({
+      properties: {
+        data: { items: { properties: { unavailableFix: { type: 'object' } } } },
+      },
+    });
+    for (const path of ['/agents', '/api/skills/local', '/api/skills/import']) {
+      const responses = spec.paths[path].post!.responses;
+      expect(responses).toHaveProperty('201');
+      expect(responses).not.toHaveProperty('200');
+    }
+  });
+
+  test('includes the reviewed portability route set', () => {
     const spec = buildOpenApiSpec();
 
     expect(spec.openapi).toBe('3.1.0');
@@ -80,11 +103,15 @@ describe('buildOpenApiSpec', () => {
 
   test('documents engine provenance, the program setting and configured environment names', () => {
     const spec = buildOpenApiSpec();
-    expect(
-      spec.paths['/api/connections/agents'].get?.responses['200'].content?.[
-        'application/json'
-      ].schema.$ref,
-    ).toBe('#/components/schemas/EngineInventoryResponse');
+    expect(spec.paths['/api/connections/agents'].get?.responses).toMatchObject({
+      200: {
+        content: {
+          'application/json': {
+            schema: { $ref: '#/components/schemas/EngineInventoryResponse' },
+          },
+        },
+      },
+    });
     expect(spec.components.schemas.EngineInventoryResponse).toMatchObject({
       properties: {
         data: {
