@@ -6,7 +6,7 @@ import { useIsMobile } from '../../hooks/useIsMobile';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import type { NavigationView } from '../../types';
 import { activatable } from '../../utils/activatable';
-import { MenuGlyph, SidebarGlyph } from '../icons/Glyph';
+import { MenuGlyph, RefreshGlyph, SidebarGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { CommandPaletteEntry } from './CommandPaletteEntry';
 import { HeaderActions } from './HeaderActions';
@@ -61,6 +61,8 @@ export function Header({
     ? (projects.find((project) => project.slug === projectSlug)?.name ??
       projectSlug)
     : undefined;
+
+  const breadcrumbName = projectName ?? breadcrumb?.section;
 
   return (
     <header className="app-toolbar" data-tauri-drag-region>
@@ -149,12 +151,27 @@ export function Header({
           <LazyBoundary
             load={loadHeaderBreadcrumb}
             componentProps={{ breadcrumb, projectName, onNavigate }}
-            surface={{ id: 'header-breadcrumb', label: 'the current location' }}
             pending={
               <span className="app-toolbar__breadcrumb-current">
-                {projectName ?? breadcrumb.section}
+                {breadcrumbName}
               </span>
             }
+            unavailable={() => (
+              <>
+                <span className="app-toolbar__breadcrumb-current">
+                  {breadcrumbName}
+                </span>
+                <button
+                  type="button"
+                  className="app-toolbar__icon-btn"
+                  aria-label="Reload to show this location"
+                  title="Reload to show this location"
+                  onClick={() => window.location.reload()}
+                >
+                  <RefreshGlyph />
+                </button>
+              </>
+            )}
             shareAcrossMounts
           />
         </div>
