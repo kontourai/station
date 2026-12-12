@@ -70,13 +70,24 @@ export interface ProjectSharedTaskPresence {
   generation: string;
   canPublish: boolean;
   selfLabel?: string;
-  people: readonly { key: string; label: string }[];
-  /** Returned only on the matching visit's successful show or renewal. */
+  /** Available only to a participating browser with discussion permission. */
+  canType?: true;
+  people: readonly { key: string; label: string; typing?: true }[];
+  /** Returned only on the matching visit's successful show, renewal or typing signal. */
   leaseId?: string;
 }
 
 export type ProjectSharedTaskPresenceCommand =
   | { command: 'show'; generation: string; visitId: string }
+  | {
+      command: 'typing';
+      generation: string;
+      visitId: string;
+      leaseId: string;
+      /** Increases per visit. Late activity must never undo a later stop. */
+      sequence: number;
+      typing: boolean;
+    }
   | {
       command: 'renew' | 'hide';
       generation: string;
