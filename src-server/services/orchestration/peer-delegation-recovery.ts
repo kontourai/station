@@ -6,11 +6,11 @@ import {
   type VerifiedWorkspaceRevision,
 } from '@kontourai/station-contracts/execution-preparation';
 import { isPrincipalRef } from '@kontourai/station-contracts/principal';
-import { isObjectRecord } from '@kontourai/station-contracts/record-guard';
 import type {
   TaskRemoteDelegation,
   TaskRemoteDelegations,
 } from '@kontourai/station-contracts/task-graph';
+import { isRecord } from '../../utils/is-record.js';
 import { CreateRequestConflictError } from './create-request-claims.js';
 import { DelegationAttemptCapacityError } from './delegation-attempt-claim-store.js';
 import {
@@ -95,13 +95,13 @@ function readRequiredRevision(
   value: string | null,
 ): PeerDispatchBinding['preparation'] {
   const data = parseStoredRevisionJson(value);
-  if (!isObjectRecord(data)) return undefined;
+  if (!isRecord(data)) return undefined;
   const { resourceId, version } = data;
   if (
     typeof resourceId !== 'string' ||
     resourceId.length === 0 ||
     resourceId.length > 512 ||
-    !isObjectRecord(version) ||
+    !isRecord(version) ||
     version.scheme !== 'git-commit' ||
     !isFullGitCommit(version.value)
   )
