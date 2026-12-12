@@ -1,0 +1,7 @@
+{
+  "revision": "5bbc5d0be35e304391f01213c61af7e5f395fffa",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Reviewed Usage summary and breakdown against the Monitoring guide. Engine identity now determines each matching legend and chart color. Pending attribution has a separate loading label. Selected period, reported figures, plan sources and sharing scope are unchanged.","inputs":["src-ui/src/components/usage-stats/UsageViews.tsx"]}
+  ]
+}
