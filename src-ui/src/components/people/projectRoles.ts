@@ -22,7 +22,7 @@ const publishedTasks = 'Can read all published Tasks in this Project.';
 export const INVITATION_ACCESS: Record<GrantableProjectRole, string> = {
   viewer: `${publishedTasks} Cannot reply.`,
   commenter: `${publishedTasks} Replies need browser permission.`,
-  contributor: `${publishedTasks} Adds edit and execution permissions where supported. Guest browsers cannot edit Tasks or run agents.`,
+  contributor: `${publishedTasks} Adds editing and execution where supported. Guests can reply here, but cannot edit Tasks or run agents from this view.`,
   admin: `${publishedTasks} Can manage members with browser permission. This role cannot approve devices.`,
 };
 

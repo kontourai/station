@@ -16,6 +16,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { AccessSection } from '../../../views/project-settings/AccessSection';
+import { InviteFlow } from '../InviteFlow';
 
 /**
  * #3586: InviteFlow as its consumer mounts it — the Project access panel over
@@ -141,7 +142,7 @@ test('creates an email-restricted invitation and reveals its link to copy', asyn
     target: { value: 'contributor' },
   });
   expect(
-    screen.getByText(/Guest browsers cannot edit Tasks or run agents/),
+    screen.getByText(/cannot edit Tasks or run agents from this view/),
   ).toBeTruthy();
   fireEvent.click(create);
 
@@ -216,28 +217,23 @@ test('missing account sign-in keeps invitation creation disabled and offers Stat
   expect(posts).toHaveLength(0);
 });
 
-test('a non-manager cannot create an invitation even with a stale administration view', async () => {
-  vi.mocked(fetch).mockResolvedValueOnce(
-    Response.json({
-      success: true,
-      data: {
-        ...view,
-        members: [
-          {
-            ...view.members[0],
-            role: 'contributor',
-            actions: PROJECT_MEMBER_ROLES.contributor,
-          },
-        ],
-      },
-    }),
+test('a selected role that becomes unavailable cannot be submitted', () => {
+  const create = vi.fn(async () => true);
+  const props = { invitationOrigin: host.apiBase, busy: false, create };
+  const { rerender } = render(<InviteFlow {...props} canGrant={() => true} />);
+  const role = screen.getByLabelText('Project role');
+  fireEvent.change(role, { target: { value: 'admin' } });
+  const submit = screen.getByRole('button', { name: 'Create invitation' });
+  expect(submit).toHaveProperty('disabled', false);
+  rerender(
+    <InviteFlow {...props} canGrant={(candidate) => candidate === 'viewer'} />,
   );
-  renderAccess();
-  const create = await screen.findByRole('button', {
-    name: 'Create invitation',
-  });
-  expect(create).toHaveProperty('disabled', true);
+  expect(submit).toHaveProperty('disabled', true);
   expect(screen.getByText(/You cannot assign this role/)).toBeTruthy();
-  fireEvent.submit(create.closest('form')!);
-  expect(posts).toEqual([]);
+  fireEvent.submit(submit.closest('form')!);
+  expect(create).not.toHaveBeenCalled();
+  fireEvent.change(role, { target: { value: 'viewer' } });
+  expect(submit).toHaveProperty('disabled', false);
+  fireEvent.click(submit);
+  expect(create).toHaveBeenCalledWith({ email: null, role: 'viewer' });
 });

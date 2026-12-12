@@ -150,7 +150,7 @@ export function InviteFlow({
         <p role="status">
           {canGrant(role)
             ? INVITATION_ACCESS[role]
-            : 'You cannot assign this role. Refresh People and access.'}
+            : 'You cannot assign this role. Refresh the page to check your access.'}
         </p>
         {fromTask ? (
           <details
