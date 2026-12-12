@@ -6,6 +6,7 @@ import { deviceSettingsStub } from './device-settings-browser-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 const fixture = `
+  import { approvalDecisions } from '@kontourai/station-shared/input-request';
   import React from 'react';
   import { createRoot } from 'react-dom/client';
   import { ChatWorkspacePreviewContext, DEFAULT_CHAT_WORKSPACE_PREVIEW } from './src-ui/src/app-shell/chat-workspace-preview';
@@ -16,6 +17,7 @@ const fixture = `
   const requests = ['first', 'second'].map((id) => ({
     type: 'tool-invocation', toolCallId: id, toolName: 'Write', startedAt,
     args: { path: 'path-' + id + '-' + 'long'.repeat(70) },
+    allowedDecisions: approvalDecisions({ sessionGrantLabel: 'Allow for this session' }),
     needsApproval: true, state: 'awaiting-approval', approvalId: id,
     approvalThreadId: 'thread', approvalEventId: 'approval-' + id,
     approvalToolName: 'Write', approvalSessionGrant: 'tool',

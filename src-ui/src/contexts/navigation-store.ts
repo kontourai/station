@@ -17,6 +17,7 @@ import {
 } from '../components/dialog-history';
 import { hasChatMessageHash } from '../lib/chat-message-link';
 import { deviceSettingsStore } from '../lib/device-settings-store';
+import { localManagementDestination } from '../lib/local-management-destination';
 import { noteLocationCommitted } from '../lib/page-presses';
 import {
   type DockMode,
@@ -1375,16 +1376,21 @@ class NavigationStore {
     }
     const enteringId = connectionId;
     const memory = readStationLocations();
-    memory[leavingConnectionId] = {
-      pathname: window.location.pathname,
-      search: window.location.search,
-      lastProject: this.lastProject,
-      lastProjectLayout: this.lastProjectLayout,
-      dockProject: deviceSettingsStore.get('chatDockProjectSlug'),
-      savedAt: Date.now(),
-    };
+    // A host launcher opened this tab directly on a local page. It never
+    // showed that page on the previously selected Station.
+    const management = localManagementDestination();
+    if (!management) {
+      memory[leavingConnectionId] = {
+        pathname: window.location.pathname,
+        search: window.location.search,
+        lastProject: this.lastProject,
+        lastProjectLayout: this.lastProjectLayout,
+        dockProject: deviceSettingsStore.get('chatDockProjectSlug'),
+        savedAt: Date.now(),
+      };
+      writeStationLocations(memory);
+    }
     const entering = memory[enteringId];
-    writeStationLocations(memory);
     this.lastProject = entering?.lastProject ?? null;
     this.lastProjectLayout = entering?.lastProjectLayout ?? null;
     try {
@@ -1401,7 +1407,8 @@ class NavigationStore {
     else deviceSettingsStore.reset('chatDockProjectSlug');
     // A path, not an absolute URL: the place belongs to this document, so it
     // never carries an origin that could differ from the document's own.
-    const place = `${entering?.pathname ?? '/'}${entering?.search ?? ''}`;
+    const place =
+      management ?? `${entering?.pathname ?? '/'}${entering?.search ?? ''}`;
     const state = withoutDialogStamps(window.history.state ?? {});
     state[NAVIGATION_INDEX_KEY] = this.historyIndex;
     delete state[TRANSCRIPT_CHAT_LINK_KEY];

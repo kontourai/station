@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   cleanup,
@@ -12,8 +13,10 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ApprovalSheetContext } from '../components/chat/ApprovalSheetContext';
 import { TranscriptTurnBrowser } from '../components/chat/TranscriptTurnBrowser';
 import type { ChildTranscriptRow } from '../components/chat/transcript-child-work';
+import { projectTranscriptMessages } from '../components/chat/transcriptProjection';
 import { transcriptTurnLandmarks } from '../components/chat/transcriptTurnLandmarks';
 import { useTurnVisit } from '../components/chat/useTurnVisit';
+import { conversationMessageToChatMessage } from '../hooks/orchestration/conversationTranscriptParts';
 
 const { files, review, scope, station, sheet } = vi.hoisted(() => ({
   files: vi.fn(),
@@ -44,6 +47,7 @@ vi.mock('@kontourai/station-sdk/client', () => ({
 }));
 vi.mock('@kontourai/station-sdk', () => ({
   getJson: files,
+  extractUIBlocks: () => [],
   readEnvelopeOrThrow: async (data: unknown) => data,
   useFeaturePreviewsQuery: () => ({
     data: [{ id: 'parallel-worktree', enabled: true }],
@@ -72,7 +76,7 @@ vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => new Set(),
 }));
 
-const rows: ChildTranscriptRow[] = ['One', 'Two', 'Other'].flatMap(
+const rows: readonly ChildTranscriptRow[] = ['One', 'Two', 'Other'].flatMap(
   (text, i) => {
     const base = {
       timestamp: i,
@@ -99,24 +103,42 @@ const rows: ChildTranscriptRow[] = ['One', 'Two', 'Other'].flatMap(
     ];
   },
 );
-const landmarks = transcriptTurnLandmarks(rows);
 const jump = vi.fn(),
   close = vi.fn(),
   earlier = vi.fn();
-const tape = ['turn.started', 'content.text-delta', 'turn.started'].map(
-  (method, i) => ({
-    event: {
-      method,
-      provider: 'claude',
-      createdAt: '2026-01-01T00:00:00Z',
-      eventId: String(i),
-      threadId: i < 2 ? 'engine-a' : 'engine-b',
-      turnId: i < 2 ? 't0' : 't1',
-      prompt: 'Prompt',
-      delta: 'Answer',
-    } as CanonicalRuntimeEvent,
-  }),
-);
+const turn = {
+  provider: 'claude',
+  createdAt: '2026-01-01T00:00:00Z',
+  threadId: 'engine-a',
+  turnId: 't0',
+} as const;
+const prompt = {
+  ...turn,
+  eventId: '0',
+  method: 'turn.started',
+  prompt: 'One',
+} as const;
+const answer = {
+  ...turn,
+  eventId: '1',
+  method: 'content.text-delta',
+  itemId: 'text',
+  delta: 'Answer',
+} as const;
+const nextPrompt = {
+  ...prompt,
+  eventId: '2',
+  threadId: 'engine-b',
+  turnId: 't1',
+  prompt: 'Two',
+} as const;
+const completion = {
+  ...turn,
+  eventId: 'done',
+  method: 'turn.completed',
+} as const;
+const wrap = (event: CanonicalRuntimeEvent) => ({ event });
+const tape = [prompt, answer, nextPrompt].map(wrap);
 const box = { current: document.createElement('div') };
 Object.defineProperty(box.current, 'clientHeight', { value: 300 });
 const current = () => scope.isCurrent();
@@ -125,6 +147,7 @@ function Browser({
   visible = true,
   ready = true,
   events = tape,
+  transcript = rows,
   enabled = true,
 }) {
   const boundary = useTurnVisit(
@@ -138,14 +161,14 @@ function Browser({
   return (
     <TranscriptTurnBrowser
       conversationId="chat"
-      landmarks={landmarks}
+      landmarks={transcriptTurnLandmarks(transcript)}
       onJumpLoaded={jump}
       onClose={close}
       work={
         enabled
           ? {
               events,
-              rows,
+              rows: transcript,
               ready,
               requests: [
                 {
@@ -248,6 +271,147 @@ test('leaving a visible chat freezes the last event before an appended answer, i
   update({ reader: 'second-device' });
   expect(screen.queryByText('First new message')).toBeNull();
   expect(files).not.toHaveBeenCalled();
+});
+
+function revisit(
+  reader: string,
+  seen: CanonicalRuntimeEvent[],
+  arrivals: CanonicalRuntimeEvent[],
+) {
+  const { update } = mount({ reader, events: seen.map(wrap) });
+  update({ reader, visible: false });
+  const events = [...seen, ...arrivals];
+  const rows = projectTranscriptMessages(
+    'chat',
+    projectRuntimeEventsToMessages(events, {
+      stableIds: true,
+      markEndedTurns: true,
+    }).map(conversationMessageToChatMessage),
+  );
+  update({ reader, events: events.map(wrap), transcript: rows });
+  return rows;
+}
+
+test('finishing a reply already read adds no message', () => {
+  revisit('done', [prompt, answer], [completion]);
+  expect(screen.queryByText('First new message')).toBeNull();
+  expect(screen.queryByText('Last visit outside available history')).toBeNull();
+});
+
+test('a repeated final answer and a deferred retry do not hide an attachment-only handoff', () => {
+  const rows = revisit(
+    'done-handoff',
+    [prompt, answer],
+    [
+      { ...completion, outputText: answer.delta },
+      {
+        ...turn,
+        method: 'runtime.error',
+        eventId: 'retry',
+        severity: 'error',
+        provider: 'codex',
+        retriable: true,
+        message: 'retrying',
+      },
+      {
+        ...nextPrompt,
+        prompt: undefined,
+        attachments: [
+          { kind: 'file', name: 'readme.txt', mimeType: 'text/plain', size: 4 },
+        ],
+      },
+    ],
+  );
+  click('First new message');
+  expect(jump).toHaveBeenCalledWith(1, rows[2].id);
+});
+
+test.each([
+  ['final answer', [prompt], { ...completion, outputText: 'Answer' }],
+  [
+    'longer final answer',
+    [prompt, answer],
+    { ...completion, outputText: 'Answer continued' },
+  ],
+  [
+    'error',
+    [prompt, answer],
+    {
+      ...turn,
+      eventId: 'error',
+      method: 'runtime.error',
+      severity: 'error',
+      message: 'Failed',
+    },
+  ],
+] satisfies [string, CanonicalRuntimeEvent[], CanonicalRuntimeEvent][])(
+  'returns to an appended %s',
+  (name, seen, event) => {
+    const rows = revisit(name, seen, [event, nextPrompt]);
+    click('First new message');
+    expect(jump).toHaveBeenCalledWith(0, rows[1].id);
+  },
+);
+
+const steer = {
+  ...prompt,
+  eventId: 'steer',
+  prompt: 'Change course',
+  inputKind: 'steer',
+} as const;
+const continued = {
+  ...answer,
+  eventId: 'continued',
+  itemId: 'more',
+  delta: 'Changed',
+} as const;
+
+test('a steer shares a checkpoint but has its own prompt', async () => {
+  const rows = revisit('steer', [prompt, answer], [steer, continued]);
+  click('First new message');
+  expect(jump).toHaveBeenCalledWith(1, rows[2].id);
+  click('Files');
+  expect(await screen.findAllByRole('button', { name: /old.ts/ })).toHaveLength(
+    1,
+  );
+});
+
+test('a missing checkpoint shared with a steer is reported once', async () => {
+  files.mockResolvedValue([]);
+  revisit('steer-missing', [prompt, answer], [steer, continued]);
+  click('Files');
+  await screen.findByText('Checkpoint unavailable (1)');
+});
+
+test('a reply after a steer belongs to the later prompt in the same turn', () => {
+  const rows = revisit('steer-reply', [prompt, answer, steer], [continued]);
+  click('First new message');
+  expect(jump).toHaveBeenCalledWith(1, rows[3].id);
+});
+
+test('a late tool result still belongs to the reply before a steer', () => {
+  const call = {
+    ...turn,
+    toolCallId: 'call',
+    itemId: 'tool',
+    toolName: 'Read',
+  };
+  const rows = revisit(
+    'steer-tool',
+    [prompt, { ...call, eventId: 'start', method: 'tool.started' }, steer],
+    [
+      {
+        ...call,
+        eventId: 'result',
+        method: 'tool.completed',
+        status: 'success',
+        output: 'Ready',
+      },
+      continued,
+    ],
+  );
+  click('First new message');
+  expect(jump).toHaveBeenCalledWith(0, rows[1].id);
 });
 
 test('keeps the twelve most recent visits and evicts the least recently read chat', () => {

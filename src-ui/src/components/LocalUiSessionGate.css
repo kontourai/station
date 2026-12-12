@@ -1,4 +1,4 @@
-.local-ui-session-recovery {
+:is(.local-ui-session-recovery, .local-management-launch) {
   display: grid;
   min-height: 100dvh;
   align-content: center;
@@ -8,12 +8,12 @@
   text-align: center;
 }
 
-.local-ui-session-recovery h1 {
+:is(.local-ui-session-recovery, .local-management-launch) h1 {
   margin: 0;
   font-size: var(--k-text-xl);
 }
 
-.local-ui-session-recovery p {
+:is(.local-ui-session-recovery, .local-management-launch) p {
   max-width: 36ch;
   margin: 0;
   color: var(--k-text-muted);
