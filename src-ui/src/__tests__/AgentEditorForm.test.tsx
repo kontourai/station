@@ -149,7 +149,7 @@ describe('AgentEditorForm', () => {
     );
     expect(screen.getByText('writer:latest')).toBeTruthy();
     expect(screen.getByText('offline:7b')).toBeTruthy();
-    expect(screen.getByText(/Shared requests are unavailable/)).toBeTruthy();
+    expect(screen.getByText(/Shared Task agents preview/)).toBeTruthy();
     expect(screen.getByRole('combobox', { name: 'Provider' })).toHaveProperty(
       'disabled',
       true,
