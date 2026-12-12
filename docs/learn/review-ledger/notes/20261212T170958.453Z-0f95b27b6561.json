@@ -1,0 +1,69 @@
+{
+  "revision": "3ca125c77035ee69149563370f4cc697a1f4b0c4",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Traced the phone model sheet from the reply composer to the selected model capabilities, engine-scoped Agent count and next-message note. Reviewed individual question expansion and the short dock reservation against their UI owners. This is source review.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/composer-sizing.browser.test.tsx","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/chat/ChatMessageList.tsx","src-ui/src/components/chat/chat.css","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the shared reply composer and its model picker wiring. The short dock counts the collapsed failure banner before reserving space for the draft and controls. Open diagnostics and the transcript scroll in the remaining space.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the shared reply composer and its model picker wiring. The short dock counts the collapsed failure banner before reserving space for the draft and controls. Open diagnostics and the transcript scroll in the remaining space.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the dock rules with the composer reservation. The collapsed failure keeps its size while it fits, and expanded details and the transcript can yield. These rules do not change Station connection or send policy.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the dock rules with the composer reservation. The collapsed failure keeps its size while it fits, and expanded details and the transcript can yield. These rules do not change Station connection or send policy.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the dock rules with the composer reservation. The collapsed failure keeps its size while it fits, and expanded details and the transcript can yield. These rules do not change Station connection or send policy.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the dock rules with the composer reservation. The collapsed failure keeps its size while it fits, and expanded details and the transcript can yield. These rules do not change Station connection or send policy.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the dock rules with the composer reservation. The collapsed failure keeps its size while it fits, and expanded details and the transcript can yield. These rules do not change Station connection or send policy.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the dock rules with the composer reservation. The collapsed failure keeps its size while it fits, and expanded details and the transcript can yield. These rules do not change Station connection or send policy.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Traced phone request titles and age to the matching opened event on the current Station. Main-thread names come from the owning Agent. Request identity and the approval transport are unchanged.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced phone request titles and age to the matching opened event on the current Station. Main-thread names come from the owning Agent. Request identity and the approval transport are unchanged.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Traced phone request titles and age to the matching opened event on the current Station. Main-thread names come from the owning Agent. Request identity and the approval transport are unchanged.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed approval selection, menu options and phone copy against exact open requests. Questions retain individual handling, and session grant copy follows the actions offered for the current selection.","inputs":["src-ui/src/components/chat/ApprovalSheetProvider.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the reply composer and model picker ownership. The existing eligible Agent choices feed the picker, which counts only the named engine on phones. Conversation routing, permissions and sending are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the reply composer and model picker ownership. The existing eligible Agent choices feed the picker, which counts only the named engine on phones. Conversation routing, permissions and sending are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed the reply composer and model picker ownership. The existing eligible Agent choices feed the picker, which counts only the named engine on phones. Conversation routing, permissions and sending are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the reply composer and model picker ownership. The existing eligible Agent choices feed the picker, which counts only the named engine on phones. Conversation routing, permissions and sending are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the reply composer and model picker ownership. The existing eligible Agent choices feed the picker, which counts only the named engine on phones. Conversation routing, permissions and sending are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the catalog filtering and source labels. Other-engine favorites remain saved, the selected model supplies its effort options, and the count describes the engine named in the phone sheet. No API contract changes.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the catalog filtering and source labels. Other-engine favorites remain saved, the selected model supplies its effort options, and the count describes the engine named in the phone sheet. No API contract changes.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the catalog filtering and source labels. Other-engine favorites remain saved, the selected model supplies its effort options, and the count describes the engine named in the phone sheet. No API contract changes.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the catalog filtering and source labels. Other-engine favorites remain saved, the selected model supplies its effort options, and the count describes the engine named in the phone sheet. No API contract changes.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed the catalog filtering and source labels. Other-engine favorites remain saved, the selected model supplies its effort options, and the count describes the engine named in the phone sheet. No API contract changes.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed dialog header ownership and the model picker close control. The feature provides its Done button while the surface retains dismissal and focus behavior.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed dialog header ownership and the model picker close control. The feature provides its Done button while the surface retains dismissal and focus behavior.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed dialog header ownership and the model picker close control. The feature provides its Done button while the surface retains dismissal and focus behavior.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed dialog header ownership and the model picker close control. The feature provides its Done button while the surface retains dismissal and focus behavior.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed dialog header ownership and the model picker close control. The feature provides its Done button while the surface retains dismissal and focus behavior.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the fixture entry points. New cases use the mounted composer, real failure disclosure and model picker to check pointer reachability, sending and phone copy.","inputs":["src-ui/src/__tests__/composer-sizing.browser.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the fixture entry points. New cases use the mounted composer, real failure disclosure and model picker to check pointer reachability, sending and phone copy.","inputs":["src-ui/src/__tests__/composer-sizing.browser.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the compact Inbox and phone Chats fixture wiring. The desktop toggle and Chat workspace preview each govern their respective row gesture.","inputs":["src-ui/src/__tests__/inbox-swipe.browser.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the compact Inbox and phone Chats fixture wiring. The desktop toggle and Chat workspace preview each govern their respective row gesture.","inputs":["src-ui/src/__tests__/inbox-swipe.browser.test.tsx"]}
+  ]
+}

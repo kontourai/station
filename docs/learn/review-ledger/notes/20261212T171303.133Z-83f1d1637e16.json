@@ -1,0 +1,27 @@
+{
+  "revision": "f226c6ba6b3ef0f4b9a690309938afc764c3324e",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Traced the phone model sheet from the reply composer to the selected model capabilities, engine-scoped Agent count and next-message note. Reviewed individual question expansion and the short dock reservation against their UI owners. This is source review.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/chat.css","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/session/SessionModelPicker.tsx","src-ui/src/components/chat/ChatMessageList.tsx","src-ui/src/__tests__/composer-sizing.browser.test.tsx","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the phone request sheet against the original per-request form. The approval review disclosure reveals the same form in the enclosing sheet. It uses the original request identity, draft scope and individual answer transport.","inputs":["docs/guides/agent-configuration.md","src-ui/src/components/chat/InputRequestCard.tsx","src-ui/src/components/chat/InputRequestRequest.tsx","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the shared reply composer and its model picker wiring. The short dock counts the collapsed failure banner before reserving space for the draft and controls. Open diagnostics and the transcript scroll in the remaining space.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the shared reply composer and its model picker wiring. The short dock counts the collapsed failure banner before reserving space for the draft and controls. Open diagnostics and the transcript scroll in the remaining space.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the catalog filtering and source labels. Other-engine favorites remain saved, the selected model supplies its effort options, and the count describes the engine named in the phone sheet. No API contract changes.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the catalog filtering and source labels. Other-engine favorites remain saved, the selected model supplies its effort options, and the count describes the engine named in the phone sheet. No API contract changes.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the catalog filtering and source labels. Other-engine favorites remain saved, the selected model supplies its effort options, and the count describes the engine named in the phone sheet. No API contract changes.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the catalog filtering and source labels. Other-engine favorites remain saved, the selected model supplies its effort options, and the count describes the engine named in the phone sheet. No API contract changes.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed the catalog filtering and source labels. Other-engine favorites remain saved, the selected model supplies its effort options, and the count describes the engine named in the phone sheet. No API contract changes.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the fixture entry points. New cases use the mounted composer, real failure disclosure and model picker to check pointer reachability, sending and phone copy.","inputs":["src-ui/src/__tests__/composer-sizing.browser.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the fixture entry points. New cases use the mounted composer, real failure disclosure and model picker to check pointer reachability, sending and phone copy.","inputs":["src-ui/src/__tests__/composer-sizing.browser.test.tsx"]}
+  ]
+}
