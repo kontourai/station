@@ -51,6 +51,8 @@ function readsAnotherOrigin(apiBase: string): boolean {
   }
 }
 
+type SessionCheckReason = 'launcher' | 'pairing' | 'recovery';
+
 interface LocalUiSessionGateProps {
   apiBase: string;
   children: ReactNode;
@@ -77,15 +79,17 @@ export function LocalUiSessionGate(props: LocalUiSessionGateProps) {
   const ready = useCallback(() => setManagement(undefined), []);
   if (management) {
     return (
-      <LazyBoundary
-        load={loadManagement}
-        componentProps={{
-          apiBase: props.apiBase,
-          destination: management,
-          onReady: ready,
-        }}
-        pending={<SkeletonBlock label="Opening local Station" />}
-      />
+      <main className="local-management-launch">
+        <LazyBoundary
+          load={loadManagement}
+          componentProps={{
+            apiBase: props.apiBase,
+            destination: management,
+            onReady: ready,
+          }}
+          pending={<SkeletonBlock label="Opening local Station" />}
+        />
+      </main>
     );
   }
   return <BrowserSession {...props} />;
@@ -142,14 +146,10 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
     refused: boolean;
   } | null>(null);
   const [relayOnboardingOpen, setRelayOnboardingOpen] = useState(false);
-  const sessionCheck = useRef<{
-    promise: Promise<Awaited<ReturnType<typeof resolveLocalUiSession>>>;
-    reason: 'launcher' | 'pairing' | 'recovery';
-  } | null>(null);
+  const sessionCheck = useRef<{ reason: SessionCheckReason } | null>(null);
   const [checkingRecovery, setCheckingRecovery] = useState(false);
   // The person chose to connect with a code from the host-recovery screen.
   const [pairingRequested, setPairingRequested] = useState(false);
-  const resolutionRequest = useRef(0);
   const [accessStartedAt] = useState(Date.now);
   // Deliberately NOT passed as `useDegradedQueryState`'s `resetKey`: the
   // degraded window measures how long this browser has been waiting for ONE
@@ -163,25 +163,30 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
   );
   const accessCheck = useDegradedQueryState({ isPending: !resolution });
 
-  useEffect(() => {
-    let active = true;
-    const resolve = () => {
-      const current = ++resolutionRequest.current;
-      const pending = resolveLocalUiSession(apiBase, identityTarget);
-      sessionCheck.current = { promise: pending, reason: 'launcher' };
+  const checkSession = useCallback(
+    (reason: SessionCheckReason) => {
+      // StrictMode can reuse the launcher promise. Only the latest check may
+      // publish its answer or clear a newer pairing or recovery check.
+      const check = { reason };
+      sessionCheck.current = check;
       setCheckingRecovery(true);
-      void pending
+      const resolve =
+        reason === 'launcher' ? resolveLocalUiSession : recheckLocalUiSession;
+      void resolve(apiBase, identityTarget)
         .then((next) => {
-          if (active && current === resolutionRequest.current)
-            setResolution(next);
+          if (sessionCheck.current === check) setResolution(next);
         })
         .finally(() => {
-          if (active && sessionCheck.current?.promise === pending) {
+          if (sessionCheck.current === check) {
             sessionCheck.current = null;
             setCheckingRecovery(false);
           }
         });
-    };
+    },
+    [apiBase, identityTarget],
+  );
+
+  useEffect(() => {
     const acceptLauncherLink = () => {
       if (
         !new URLSearchParams(window.location.hash.slice(1)).has(
@@ -189,17 +194,15 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
         )
       )
         return;
-      resolve();
+      checkSession('launcher');
     };
-    resolve();
+    checkSession('launcher');
     window.addEventListener('hashchange', acceptLauncherLink);
     return () => {
-      active = false;
-      resolutionRequest.current += 1;
       sessionCheck.current = null;
       window.removeEventListener('hashchange', acceptLauncherLink);
     };
-  }, [apiBase, identityTarget]);
+  }, [checkSession]);
 
   useEffect(() => {
     if (
@@ -292,23 +295,10 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
         !sessionCheck.current ||
         (reason === 'pairing' && sessionCheck.current.reason !== 'pairing')
       ) {
-        const current = ++resolutionRequest.current;
-        const pending = recheckLocalUiSession(apiBase, identityTarget);
-        sessionCheck.current = { promise: pending, reason };
-        setCheckingRecovery(true);
-        void pending
-          .then((next) => {
-            if (current === resolutionRequest.current) setResolution(next);
-          })
-          .finally(() => {
-            if (sessionCheck.current?.promise === pending) {
-              sessionCheck.current = null;
-              setCheckingRecovery(false);
-            }
-          });
+        checkSession(reason);
       }
     },
-    [apiBase, identityTarget],
+    [checkSession],
   );
 
   const handleSessionEstablished = useCallback(() => {
