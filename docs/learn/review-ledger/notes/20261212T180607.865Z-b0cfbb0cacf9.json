@@ -1,0 +1,7 @@
+{
+  "revision": "00a8d00a073b03d40b5f617fff96c9f7b39c0edd",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked Chat workspace against ChatDock, ChatRowDetails and InboxRowApproval. The row menu and wide Chats column depend on the preview. An eligible inline approval remains available without it.","inputs":["docs/user/settings.md"]}
+  ]
+}
