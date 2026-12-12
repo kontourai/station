@@ -1,0 +1,9 @@
+{
+  "revision": "75c9d82b1397742a3067555670cdfaf930d97e7a",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"The private server-hello handler is now onHello, shorter than authenticated, so Cold Home first paint does not charge a larger terminal chunk and CodeQL does not treat the callee as an authorization call. The wire type stays authenticated and the ticket mint is unchanged. This document still describes that protocol rather than the private method name.","inputs":["docs/design/terminal.md","packages/sdk/src/client/terminal-output-session.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The private server-hello handler is now onHello, shorter than authenticated, so Cold Home first paint does not charge a larger terminal chunk and CodeQL does not treat the callee as an authorization call. The wire type stays authenticated and the ticket mint is unchanged. This document still describes that protocol rather than the private method name.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/terminal-output-session.ts"]}
+  ]
+}
