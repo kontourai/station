@@ -137,11 +137,19 @@ export function isProjectTaskRoomExecutionSealed(
   );
 }
 
-/** Reuses provider-boundary truth; no duplicate execution state machine. */
+/** Shared model calls bind directly to a room and have no personal turn boundary. */
 export function hasPendingProjectTaskRoomExecution(
   db: SealDatabase,
   scope: { projectId: string; taskId: string },
 ): boolean {
+  if (
+    db
+      .prepare(`SELECT 1 FROM project_task_room_execution_bindings b
+      JOIN project_task_room_shared_turns t ON t.session_id=b.session_id
+      WHERE b.project_id=? AND b.task_id=? AND t.execution_pending IS NOT 0 LIMIT 1`)
+      .get(scope.projectId, scope.taskId)
+  )
+    return true;
   if (
     !db
       .prepare(

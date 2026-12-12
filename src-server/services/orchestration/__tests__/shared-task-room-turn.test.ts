@@ -107,6 +107,7 @@ test('reopens exact shared turns for distinct authors without exposing the sessi
     expect(store.readSharedTaskRoomTurn(b.sessionId, b.turnId)).toEqual(b);
     store.bindStreamRecoveryId(() => 'new-home');
     expect(store.readSharedTaskRoomTurn(a.sessionId, a.turnId)).toBeUndefined();
+    expect(store.settleSharedTaskRoomTurn(a)).toBe(false);
     expect(await store.bindSharedTaskRoomTurn(a, current)).toEqual({
       kind: 'unavailable',
     });
@@ -244,6 +245,7 @@ test('rechecks approval on lock contention and rolls back both writes when turn 
       kind: 'bound',
     });
     other.exec("UPDATE project_task_room_shared_turns SET binding_json='{}'");
+    expect(store.settleSharedTaskRoomTurn(input)).toBe(false);
     expect(
       store.readSharedTaskRoomTurn(input.sessionId, input.turnId),
     ).toBeUndefined();
@@ -262,10 +264,26 @@ test('rechecks approval on lock contention and rolls back both writes when turn 
   }
 });
 
-test('an authoritative source seal immediately disables reads, exact replay and subsequent turns even after restart', async () => {
+test('a source transfer waits for every exact shared settlement, including bindings from before the pending marker', async () => {
   const file = path();
+  const original = new EventStore(file);
+  const a = turn(original);
+  try {
+    expect(await original.bindSharedTaskRoomTurn(a, current)).toEqual({
+      kind: 'bound',
+    });
+  } finally {
+    original.close();
+  }
+  const legacy = new DatabaseSync(file);
+  try {
+    legacy.exec(
+      'ALTER TABLE project_task_room_shared_turns DROP COLUMN execution_pending',
+    );
+  } finally {
+    legacy.close();
+  }
   const store = new EventStore(file);
-  const a = turn(store);
   const scope = {
     projectId: a.roomProjectId,
     projectSlug: a.roomProjectId,
@@ -302,22 +320,60 @@ test('an authoritative source seal immediately disables reads, exact replay and 
       },
     },
   });
+  const seal = () =>
+    room.sealSource({
+      grant: grant('home-transfer'),
+      operationId: 'seal',
+      sourceHomeRef: 'original',
+      targetHomeRef: 'target',
+    });
   try {
     expect(await room.open({ grant: grant('discover') })).toMatchObject({
       kind: 'opened',
     });
-    expect(await store.bindSharedTaskRoomTurn(a, current)).toEqual({
+    expect(await seal()).toEqual({ kind: 'execution-pending' });
+    const b = next(a);
+    expect(await store.bindSharedTaskRoomTurn(b, current)).toEqual({
       kind: 'bound',
     });
-    expect(store.readSharedTaskRoomTurn(a.sessionId, a.turnId)).toEqual(a);
+    expect(store.settleSharedTaskRoomTurn({ ...a, claimId: b.claimId })).toBe(
+      false,
+    );
     expect(
-      await room.sealSource({
-        grant: grant('home-transfer'),
-        operationId: 'seal',
-        sourceHomeRef: 'original',
-        targetHomeRef: 'target',
+      store.settleSharedTaskRoomTurn({
+        ...a,
+        inferenceDigest: b.inferenceDigest,
       }),
-    ).toMatchObject({ kind: 'sealed' });
+    ).toBe(false);
+    expect(
+      store.settleSharedTaskRoomTurn({
+        ...a,
+        compute: { ...a.compute, generation: 9 },
+      }),
+    ).toBe(false);
+    const peer = new EventStore(file);
+    try {
+      expect(peer.settleSharedTaskRoomTurn(b)).toBe(true);
+      expect(store.settleSharedTaskRoomTurn(b)).toBe(true);
+      expect(await peer.bindSharedTaskRoomTurn(b, current)).toEqual({
+        kind: 'unavailable',
+      });
+    } finally {
+      peer.close();
+    }
+    expect(await seal()).toEqual({ kind: 'execution-pending' });
+    const writer = new DatabaseSync(file);
+    try {
+      writer.exec('BEGIN IMMEDIATE');
+      expect(store.settleSharedTaskRoomTurn(a)).toBe(false);
+      writer.exec('ROLLBACK');
+    } finally {
+      writer.close();
+    }
+    expect(await seal()).toEqual({ kind: 'execution-pending' });
+    expect(store.settleSharedTaskRoomTurn(a)).toBe(true);
+    expect(store.readSharedTaskRoomTurn(a.sessionId, a.turnId)).toEqual(a);
+    expect(await seal()).toMatchObject({ kind: 'sealed' });
     expect(store.readSharedTaskRoomTurn(a.sessionId, a.turnId)).toBeUndefined();
     expect(await store.bindSharedTaskRoomTurn(a, current)).toEqual({
       kind: 'unavailable',
@@ -328,7 +384,14 @@ test('an authoritative source seal immediately disables reads, exact replay and 
   }
   const restarted = new EventStore(file);
   try {
-    expect(await restarted.bindSharedTaskRoomTurn(next(a), current)).toEqual({
+    expect(restarted.settleSharedTaskRoomTurn(a)).toBe(true);
+    const fresh = {
+      ...next(a),
+      turnId: 'fresh',
+      operationId: 'fresh',
+      claimId: 'fresh',
+    };
+    expect(await restarted.bindSharedTaskRoomTurn(fresh, current)).toEqual({
       kind: 'unavailable',
     });
     expect(

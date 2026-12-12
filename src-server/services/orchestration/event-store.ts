@@ -474,6 +474,7 @@ import {
   parseSharedTaskRoomTurn,
   readSharedTaskRoomTurn,
   type SharedTaskRoomTurn,
+  settleSharedTaskRoomTurn,
 } from './shared-task-room-turn.js';
 import {
   createSkillExperienceSnapshots,
@@ -4460,6 +4461,10 @@ export class EventStore {
       turnId,
       this.eventStreamEpoch(),
     );
+  }
+
+  settleSharedTaskRoomTurn(expected: SharedTaskRoomTurn): boolean {
+    return settleSharedTaskRoomTurn(this.db, expected, this.eventStreamEpoch());
   }
 
   /** Private working-state worker over this exact orchestration SQLite file. */

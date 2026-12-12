@@ -94,31 +94,40 @@ function scopeDigest(input: SharedTaskRoomTurn) {
 
 /** A claim identifies one effect attempt. Replaying its binding confers no authority to retry it. */
 export function initializeSharedTaskRoomTurns(db: SealDatabase) {
-  const hasScope = () =>
-    db
-      .prepare(
-        "SELECT 1 FROM pragma_table_info('project_task_room_execution_bindings') WHERE name='shared_scope_digest'",
-      )
-      .get();
-  if (!hasScope()) {
+  function ensureColumn(table: string, column: string, migration: string) {
+    const present = () =>
+      db
+        .prepare('SELECT 1 FROM pragma_table_info(?) WHERE name=?')
+        .get(table, column);
+    if (present()) return;
     try {
-      db.exec(
-        'ALTER TABLE project_task_room_execution_bindings ADD COLUMN shared_scope_digest TEXT',
-      );
+      db.exec(migration);
     } catch (error) {
       // Both room workers can initialize a pre-existing database concurrently.
-      if (!hasScope()) throw error;
+      if (!present()) throw error;
     }
   }
+  ensureColumn(
+    'project_task_room_execution_bindings',
+    'shared_scope_digest',
+    'ALTER TABLE project_task_room_execution_bindings ADD COLUMN shared_scope_digest TEXT',
+  );
   db.exec(`CREATE TABLE IF NOT EXISTS project_task_room_shared_turns (
     session_id TEXT NOT NULL, turn_id TEXT NOT NULL,
     conversation_id TEXT NOT NULL, claim_id TEXT NOT NULL UNIQUE,
     actor_id TEXT NOT NULL, task_id TEXT NOT NULL, operation_id TEXT NOT NULL,
     binding_json TEXT NOT NULL, binding_digest TEXT NOT NULL,
+    execution_pending INTEGER NOT NULL DEFAULT 1 CHECK(execution_pending IN (0,1)),
     PRIMARY KEY(session_id,turn_id), UNIQUE(actor_id,task_id,operation_id)
   );
   CREATE INDEX IF NOT EXISTS idx_task_room_shared_turn_conversation
     ON project_task_room_shared_turns(conversation_id)`);
+  // Older rows carry no terminal proof. Only the journal owner may release them.
+  ensureColumn(
+    'project_task_room_shared_turns',
+    'execution_pending',
+    'ALTER TABLE project_task_room_shared_turns ADD COLUMN execution_pending INTEGER NOT NULL DEFAULT 1 CHECK(execution_pending IN (0,1))',
+  );
 }
 
 export function readSharedTaskRoomTurn(
@@ -190,7 +199,14 @@ export function recordSharedTaskRoomTurn(
       turnId,
       input.agent.epoch,
     );
-    return prior && canonicalJson(prior) === serialized ? 'bound' : 'conflict';
+    if (!prior || canonicalJson(prior) !== serialized) return 'conflict';
+    return db
+      .prepare(
+        'SELECT 1 FROM project_task_room_shared_turns WHERE session_id=? AND turn_id=? AND execution_pending=1',
+      )
+      .get(sessionId, turnId)
+      ? 'bound'
+      : 'unavailable';
   }
   const prior = db
     .prepare(
@@ -268,4 +284,61 @@ export function recordSharedTaskRoomTurn(
     hash(serialized),
   );
   return 'bound';
+}
+
+/** The room owner calls this only after the terminal journal write. The
+ * exact match and release share a single SQLite write with the seal check.
+ * A lost acknowledgement can be replayed even after the room transferred. */
+export function settleSharedTaskRoomTurn(
+  db: SealDatabase,
+  expected: SharedTaskRoomTurn,
+  epoch: string,
+): boolean {
+  if (db.isTransaction) return false;
+  let timeout: number | undefined;
+  try {
+    const turn = parseSharedTaskRoomTurn(expected);
+    if (!turn || turn.agent.epoch !== epoch) return false;
+    const serialized = canonicalJson(turn);
+    if (Buffer.byteLength(serialized) > 32768) return false;
+    // A competing room worker may need the main thread to authorize a write.
+    const prior = db.prepare('PRAGMA busy_timeout').get() as {
+      timeout: number;
+    };
+    if (!Number.isSafeInteger(prior.timeout) || prior.timeout < 0) return false;
+    timeout = prior.timeout;
+    db.exec('PRAGMA busy_timeout = 0');
+    return Boolean(
+      db
+        .prepare(`UPDATE project_task_room_shared_turns SET execution_pending=0
+      WHERE session_id=? AND turn_id=? AND claim_id=? AND actor_id=? AND task_id=?
+        AND operation_id=? AND conversation_id=? AND binding_json=? AND binding_digest=?
+        AND EXISTS (SELECT 1 FROM project_task_room_execution_bindings
+          WHERE session_id=? AND project_id=? AND task_id=? AND shared_scope_digest=?)
+        AND (execution_pending=0 OR NOT EXISTS (SELECT 1 FROM project_task_room_source_seals
+          WHERE project_id=? AND task_id=?))
+      RETURNING turn_id`)
+        .get(
+          turn.sessionId,
+          turn.turnId,
+          turn.claimId,
+          turn.actorId,
+          turn.thread.taskId,
+          turn.operationId,
+          turn.thread.conversationId,
+          serialized,
+          hash(serialized),
+          turn.sessionId,
+          turn.roomProjectId,
+          turn.thread.taskId,
+          scopeDigest(turn),
+          turn.roomProjectId,
+          turn.thread.taskId,
+        ),
+    );
+  } catch {
+    return false;
+  } finally {
+    if (timeout !== undefined) db.exec(`PRAGMA busy_timeout = ${timeout}`);
+  }
 }
