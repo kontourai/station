@@ -158,7 +158,15 @@
 
     "tests/knowledge-onboarding-smoke.spec.ts",
 
-    "src-server/services/projects/task-learning.ts"
+    "src-server/services/projects/task-learning.ts",
+
+    "src-ui/src/views/KnowledgeSearchPanel.tsx",
+
+    "src-ui/src/views/KnowledgeConnectionView.tsx",
+
+    "src-ui/src/__tests__/memory-sources.browser.test.tsx",
+
+    "src-server/routes/knowledge/__tests__/knowledge-index.routes.test.ts"
   ],
 
   "checks": [
