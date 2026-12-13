@@ -512,12 +512,14 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await expect(dialog).toContainText(
       'Opens a new chat from here. This chat stays as it is.',
     );
-    const sourceAgent = dialog.getByRole('radio', { name: /Claude/ });
-    await expect(sourceAgent).toBeChecked();
+    const sourceAgent = dialog.getByRole('button', {
+      name: /^Agent & model: Claude/,
+    });
+    await expect(sourceAgent).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await forkFromHere(page);
-    await expect(sourceAgent).toBeChecked();
+    await expect(sourceAgent).toBeVisible();
     const forkWithSource = dialog.getByRole('button', {
       name: /^Fork with Claude/,
     });
@@ -639,7 +641,15 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await expectSettled(page);
     await forkFromHere(page);
     const dialog = page.getByRole('dialog', { name: 'Fork from here' });
-    await dialog.getByRole('radio', { name: /Codex/ }).check();
+    await dialog.getByRole('button', { name: /^Agent & model:/ }).click();
+    const picker = modelPicker(page);
+    await picker
+      .getByRole('button', { name: 'Codex Runtime', exact: true })
+      .click();
+    await picker
+      .getByRole('button', { name: 'GPT-5 Codex', exact: true })
+      .press('Enter');
+    await expect(picker).toBeHidden();
     await dialog.getByRole('button', { name: /^Fork with Codex/ }).click();
     await expect
       .poll(() => new URL(page.url()).searchParams.get('chat'))
