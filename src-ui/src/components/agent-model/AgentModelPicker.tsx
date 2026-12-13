@@ -469,7 +469,7 @@ export function AgentModelPicker({
               ) : (
                 <Empty variant="compact" label="No favorites yet" />
               )}
-              <strong>Recent</strong>
+              <strong>Recent models</strong>
               {recentRows.length ? (
                 renderAcrossAgents(recentRows)
               ) : (

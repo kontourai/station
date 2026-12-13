@@ -16,7 +16,7 @@
   position: absolute;
   inset-block-start: 0;
   inset-inline-end: 0;
-  color: var(--accent-yellow-text);
+  color: var(--k-warning-text);
 }
 
 .agent-model-chip__model {
@@ -91,7 +91,7 @@
 }
 
 .agent-model-picker__rail [data-unavailable] {
-  color: var(--text-secondary);
+  color: var(--k-text-muted);
 }
 
 .agent-model-picker__search {
@@ -193,6 +193,6 @@
   }
 
   .agent-model-picker__rail [aria-pressed="true"] {
-    box-shadow: inset 0 -2px var(--text-primary);
+    box-shadow: inset 0 -2px var(--k-text);
   }
 }

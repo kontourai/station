@@ -150,7 +150,7 @@ export function useAgentModelCatalog({
           : undefined;
         const unavailableReason =
           profile.available === false
-            ? (profile.unavailableReason ?? 'This Agent is not ready.')
+            ? (profile.unavailableReason ?? 'This agent needs setup.')
             : incompatibility
               ? incompatibility
               : override && stationEngine

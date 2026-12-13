@@ -1,7 +1,7 @@
 import type { ReactNode, Ref } from 'react';
 import { AGENT_MODEL_LABEL } from '../../hooks/useAgentModelLabel';
 import { BrandIcon } from '../icons/BrandIcon';
-import { AgentGlyph, EngineGlyph } from '../icons/Glyph';
+import { AgentGlyph, EngineGlyph, WarningGlyph } from '../icons/Glyph';
 import './AgentModelPicker.css';
 
 export function AgentModelChip({
@@ -53,7 +53,11 @@ export function AgentModelChip({
             fallback={<EngineGlyph />}
           />
         )}
-        {safety && <span className="agent-model-chip__safety">⚠</span>}
+        {safety && (
+          <span className="agent-model-chip__safety">
+            <WarningGlyph />
+          </span>
+        )}
       </span>
       <span className="agent-model-chip__model">{model}</span>
       {effort && <span className="agent-model-chip__effort">{effort}</span>}
