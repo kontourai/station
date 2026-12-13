@@ -815,7 +815,7 @@ describe('Device pane entry', () => {
           : status(),
       inventory: unavailableInventory('not-configured'),
     };
-    stub(plan);
+    const log = stub(plan);
     authorizeScope(SCOPE);
     renderInQueryClient(<DeviceWorkspacePane />);
     await click(await screen.findByRole('button', { name: 'Set up devices' }));
@@ -831,12 +831,16 @@ describe('Device pane entry', () => {
     await screen.findByText('The device helper is ready.');
     await click(screen.getByRole('button', { name: 'Continue' }));
     await screen.findByRole('list', { name: 'Device sharing' });
+    expect(screen.getByText(/use devices locally without sharing/)).toBeTruthy();
     await click(screen.getByRole('button', { name: 'Continue' }));
     await screen.findByRole('switch', {
       name: 'Allow agents to control devices',
     });
     await click(screen.getByRole('button', { name: 'Done' }));
     await screen.findByRole('button', { name: 'Open iPhone 17 Pro' });
+    expect(log.posts).toEqual([
+      { path: 'toolchain/hub', body: { enabled: true, consent: true } },
+    ]);
     await click(screen.getByRole('button', { name: 'Manage devices' }));
     await screen.findByRole('switch', { name: 'Turn on device helper' });
   });

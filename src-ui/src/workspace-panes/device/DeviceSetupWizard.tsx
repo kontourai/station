@@ -266,8 +266,11 @@ function DevicePlatformChecks({
         <>
           <h3 className="device-setup__step-title">Share with Projects</h3>
           <div className="device-setup__muted">
-            Project admins can view and control devices you share with their
-            Project.
+            You can use devices locally without sharing.
+          </div>
+          <div className="device-setup__muted">
+            When you share a device, Project admins and owners can see its
+            screen and take control.
           </div>
           <DeviceShares requestScope={requestScope} />
         </>
