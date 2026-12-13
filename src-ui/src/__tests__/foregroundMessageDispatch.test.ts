@@ -103,6 +103,8 @@ describe('dispatchForeground target', () => {
 
     test.each([
       ['an execution override', { executionAgentId: 'codex' }],
+      ['a workspace choice', { startWorkspaceMode: 'shared' as const }],
+      ['private memory', { initialChatMemoryMode: 'read-only' as const }],
       [
         'an explicit current-Station placement',
         { executionOnCurrentStation: true },
@@ -111,7 +113,10 @@ describe('dispatchForeground target', () => {
       await dispatchForeground(
         baseInput({ projectSlug: 'alpha', expectedEngine, ...placement }),
       );
-      expect(dispatchedTarget()).toMatchObject({ expectedEngine });
+      expect(dispatchedTarget()).toMatchObject({
+        environment: { kind: 'current' },
+        expectedEngine,
+      });
     });
 
     test('is dropped on a Project turn without explicit placement', async () => {
