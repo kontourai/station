@@ -36,7 +36,7 @@ import {
   PullRequestMergedGlyph,
 } from './icons/Glyph';
 import { Empty } from './state';
-import { LiveStatusGlyph } from './status/LiveStatusGlyph';
+import { LiveStatusGlyph, workStatusGlyph } from './status/LiveStatusGlyph';
 import { TaskPlanProgressLine, useTaskPlanProgress } from './TaskPlanProgress';
 import './ProjectTaskBoard.css';
 
@@ -283,12 +283,19 @@ function TaskShelf({
   );
 }
 
-function StatusSlot({ derivation }: { derivation: TaskLaneDerivation }) {
+function StatusSlot({
+  derivation,
+  word,
+}: {
+  derivation: TaskLaneDerivation;
+  word: string;
+}) {
+  const kind = workStatusGlyph(word);
   const glyph = derivation.statusGlyph;
   return (
     <span className="task-card__status" data-glyph={glyph} aria-hidden="true">
-      {glyph === 'spinner' ? (
-        <LiveStatusGlyph kind="working" />
+      {kind ? (
+        <LiveStatusGlyph kind={kind} animate={kind === 'working'} />
       ) : glyph === 'pr-open' ? (
         <PullRequestGlyph />
       ) : glyph === 'pr-draft' ? (
@@ -363,7 +370,7 @@ function TaskCard({
       style={toneStyle(tone)}
     >
       <div className="task-card__header">
-        <StatusSlot derivation={{ ...derivation, tone }} />
+        <StatusSlot derivation={derivation} word={presentation.word} />
         <a
           className="task-card__title"
           href={href}

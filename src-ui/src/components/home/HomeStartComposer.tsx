@@ -18,6 +18,7 @@ import {
 } from '../../contexts/ProjectsContext';
 import {
   resolveStartContextFromProjectSlug,
+  useStartWorkspaceChoice,
   useWorktreeBaseRefresh,
   worktreeBaseNoteForStation,
 } from '../../hooks/startContext';
@@ -31,6 +32,7 @@ import {
   useHomeStartProject,
   useStartSelection,
 } from '../../hooks/useStartSelection';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import {
   dispatchNewChatIntent,
   type NewChatHandoff,
@@ -244,6 +246,7 @@ export function HomeStartComposer({
     });
     return () => cancelAnimationFrame(frame);
   }, [projectSlug, dockHoldsComposer]);
+  const previews = useSurfaceVisibilityFlags();
   const draftStore = useMemo(() => {
     if (!projectSlug) {
       if (status !== 'verified' || !namespace?.trim())
@@ -327,6 +330,12 @@ export function HomeStartComposer({
     selectedContextResolved,
   } = selection;
   const baseStart = useStartSelection(selection, context);
+  const workspaceEnabled = previews.has('start-workspace-choice');
+  const workspace = useStartWorkspaceChoice(
+    JSON.stringify([currentStationKey, context]),
+    workspaceEnabled,
+    selection.projectChatDefaults,
+  );
   // The Permissions chip's pick rides every selection this composer sends.
   const [approvalPick, setApprovalPick] = useState<ApprovalMode>();
   const [autopilot, setAutopilot] = useState<StartAutopilot>();
@@ -340,6 +349,11 @@ export function HomeStartComposer({
       const chosen = baseStart.startSelection(...args);
       return {
         ...chosen,
+        ...(workspaceEnabled &&
+        workspace.mode &&
+        stationFor(args[0]) === 'current'
+          ? { workspaceMode: workspace.mode }
+          : {}),
         ...(approvalPick ? { approvalMode: approvalPick } : {}),
         ...(startAutopilot && stationFor(args[0]) === 'current'
           ? { autopilot: startAutopilot }
@@ -668,6 +682,7 @@ export function HomeStartComposer({
     worktreeBaseNoteForStation(
       selection.projectChatDefaults,
       stationFor(target),
+      workspaceEnabled ? workspace.mode : undefined,
     );
   const worktreeBaseNote = worktreeBaseNoteFor(signInTarget?.agent ?? agent);
   const composerHidden = !projectSlug && dockHoldsComposer;
@@ -759,6 +774,7 @@ export function HomeStartComposer({
         // Started: the message is in its chat now, so the text that was
         // sent leaves the field (anything else there stays).
         if (outcome === 'started') {
+          workspace.reset();
           clearSent(sentText);
           clearSentFiles(sentFiles);
           // The pick was that chat's own; the next start begins from
@@ -941,6 +957,9 @@ export function HomeStartComposer({
           chooseEngineFirst ? 'Choose an engine above to start' : undefined
         }
         startUnavailableReason={worktreeBaseNote}
+        workspace={
+          stationFor(agent) === 'current' ? workspace.control : undefined
+        }
         lede={firstSession ? lede : undefined}
         firstRun={firstSession}
         hideLocation={firstSession && !stationChoosable}

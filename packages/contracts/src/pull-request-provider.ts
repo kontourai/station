@@ -356,6 +356,23 @@ export interface IPullRequestProvider {
   listOpenPullRequestMergeability?(
     context: PullRequestRepositoryContext,
   ): Promise<PullRequestResult<PullRequestBranchMergeability[]>>;
+  /**
+   * Exact, read-only observation for an opted-in Task. Only an unsupported
+   * host can fall back to a detail read. An unavailable answer is final.
+   */
+  observeMergeByIdentity?(
+    context: PullRequestRepositoryIdentityContext,
+    ref: string,
+  ): Promise<
+    | {
+        state: 'merged';
+        identity: Pick<
+          PullRequest,
+          'provider' | 'host' | 'repository' | 'ref' | 'nativeId'
+        >;
+      }
+    | { state: 'open' | 'closed-without-merge' | 'unavailable' | 'unsupported' }
+  >;
   /** Exact owner read for declared outputs; avoids branch/base derivation. */
   getPullRequestByIdentity?(
     context: PullRequestRepositoryIdentityContext,

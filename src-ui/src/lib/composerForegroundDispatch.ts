@@ -19,6 +19,29 @@ export {
   dispatchQueuedForeground,
 } from './foregroundMessageDispatch';
 
+/** A handoff can leave reviewable turns on earlier Sessions in this chat. */
+export function refreshPatchReviews(
+  client: QueryClient,
+  scope: InboxScope | undefined,
+  apiBase: string,
+  content: string,
+  executionSessionId: string,
+  messages: readonly { sessionId?: string }[] = [],
+) {
+  if (!content.includes('Patch comment ') || !scope?.isCurrent()) return;
+  const reviewedSessions = new Set([executionSessionId]);
+  for (const message of messages) {
+    if (message.sessionId) reviewedSessions.add(message.sessionId);
+  }
+  void client.invalidateQueries({
+    queryKey: ['turn-checkpoint-diff', apiBase, scope.authorityKey],
+    predicate: ({ queryKey }) =>
+      queryKey[5] === true &&
+      typeof queryKey[3] === 'string' &&
+      reviewedSessions.has(queryKey[3]),
+  });
+}
+
 export function publishConversationInboxReceipt(
   client: QueryClient,
   scope: InboxScope | undefined,

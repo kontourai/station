@@ -35,16 +35,17 @@ let captured: string | undefined;
  * was incomplete.
  */
 export function captureShareToken(): string | undefined {
-  const fromFragment = readAnswerShareTokenFromFragment(window.location.hash);
-  if (fromFragment) {
-    captured = fromFragment;
+  // A new fragment replaces the previous grant even if the new link was
+  // truncated. Only a remount at the already scrubbed URL can reuse a token.
+  if (window.location.href.includes('#')) {
+    captured = readAnswerShareTokenFromFragment(window.location.hash);
     window.history.replaceState(
       null,
       '',
       `${window.location.pathname}${window.location.search}`,
     );
   }
-  return fromFragment ?? captured;
+  return captured;
 }
 
 /**
