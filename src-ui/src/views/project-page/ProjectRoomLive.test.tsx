@@ -408,7 +408,7 @@ test('only the requester can review an answer, save a linked card and choose Sta
       expectedRoomId: roomId,
       expectedActorId: ada.id,
       expectedProjectId: 'project',
-      requestId: request.requestId,
+      requestKey: request.requestId,
       messageId: answer.messageId,
       title: 'Review login',
       prompt: 'Check the redirect.',

@@ -140,13 +140,12 @@ describe('the #general coordinator leaves', () => {
       })),
     };
     const posted: string[] = [];
+    const publishedAnswer = vi.fn(() => ({
+      roomId,
+      actor: { id: 'builder', displayName: 'Builder', kind: 'agent' },
+    }));
     const routes = createProjectRoomRoutes(service, {
-      module: {
-        publishedAnswer: () => ({
-          roomId,
-          actor: { id: 'builder', displayName: 'Builder', kind: 'agent' },
-        }),
-      } as never,
+      module: { publishedAnswer } as never,
       withAuthority: async (_request, _slug, action, guard, operation) => {
         if (action === 'execute' && guard?.expectedRoomId !== roomId)
           throw new Error('guard not passed');
@@ -183,6 +182,7 @@ describe('the #general coordinator leaves', () => {
       routes,
       on,
       coordinator,
+      publishedAnswer,
       posted,
       post,
       guards,
@@ -226,7 +226,7 @@ describe('the #general coordinator leaves', () => {
   });
 
   const input = {
-    requestId: 'aaaaaaaa-0000-4000-8000-000000000000',
+    requestKey: 'aaaaaaaa-0000-4000-8000-000000000000',
     messageId: 'bbbbbbbb-0000-4000-8000-000000000000',
     title: 'Fix login',
     prompt: 'Reproduce and fix the redirect.',
@@ -242,21 +242,30 @@ describe('the #general coordinator leaves', () => {
         { prompt: 'x'.repeat(4001) },
         { agentId: 'other' },
         { start: true },
-        { requestId: 'other' },
+        { requestKey: undefined },
+        { requestKey: 'other' },
+        { requestId: input.messageId },
       ]) {
         expect(
           (await h.post(proposals, { ...h.guards, ...input, ...invalid }))
             .status,
         ).toBe(400);
       }
+      expect(h.publishedAnswer).not.toHaveBeenCalled();
       expect(h.coordinator.proposeAnswer).not.toHaveBeenCalled();
       expect((await h.post(proposals, { ...h.guards, ...input })).status).toBe(
         200,
       );
+      expect(h.publishedAnswer).toHaveBeenCalledWith(
+        expect.anything(),
+        input.requestKey,
+        input.messageId,
+      );
+      const { requestKey, ...proposal } = input;
       expect(h.coordinator.proposeAnswer).toHaveBeenCalledWith(
         h.scope,
         h.roomId,
-        input,
+        { ...proposal, requestId: requestKey },
         { id: 'builder', displayName: 'Builder', kind: 'agent' },
       );
       expect(h.coordinator.start).not.toHaveBeenCalled();

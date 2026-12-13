@@ -318,9 +318,16 @@ export function createProjectRoomRoutes(
       );
       app.post('/:slug/room/coordinator/proposals', (c) =>
         perform(c, async () => {
-          const { requestId, messageId, title, prompt, ...guard } = guards
+          // The published request is the stable key for both automatic and reviewed cards.
+          const {
+            requestKey: requestId,
+            messageId,
+            title,
+            prompt,
+            ...guard
+          } = guards
             .extend({
-              requestId: z.string().uuid(),
+              requestKey: z.string().uuid(),
               messageId: z.string().uuid(),
               title: z
                 .string()

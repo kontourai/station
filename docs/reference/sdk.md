@@ -1249,8 +1249,9 @@ route answers `feature_preview_disabled`. See the
 When the view has `answerProposals: true`, use
 `proposeProjectRoomAnswer(scope, slug, guard, input)` or
 `useProposeProjectRoomAnswer(scope, slug, guard)`. Pass the published
-`requestId`, its `messageId` and the reviewed `title` and `prompt`. The hook
-checks that the returned card matches the message and text before updating
+`requestId`, its `messageId` and the reviewed `title` and `prompt`. The SDK
+sends that same `requestId` as the HTTP `requestKey` on every attempt.
+It checks that the returned card matches the message and text before updating
 the Project's coordinator query. Saving never sends a Start request.
 
 ### Task room agent requests

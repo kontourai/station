@@ -70,26 +70,27 @@ export async function proposeProjectRoomAnswer(
   guard: ProjectRoomGuards,
   input: ProjectRoomAnswerProposalInput,
 ): Promise<ProjectRoomCoordinatorView> {
+  const { requestId: requestKey, ...proposal } = input;
   const view = checkedView(
     await read<ProjectRoomCoordinatorView>(
       await mutateJson(
         `${base(scope, slug)}/proposals`,
         'POST',
         { requestScope: scope },
-        { ...input, ...guard },
+        { ...proposal, ...guard, requestKey },
       ),
       'Could not confirm this proposal.',
     ),
     slug,
   );
   const card = view.proposals.find(
-    (candidate) => candidate.messageId === input.messageId,
+    (candidate) => candidate.messageId === proposal.messageId,
   );
   const [row] = card?.tasks ?? [];
   if (
     card?.tasks.length !== 1 ||
-    row?.title !== input.title.trim() ||
-    row.prompt !== input.prompt.trim()
+    row?.title !== proposal.title.trim() ||
+    row.prompt !== proposal.prompt.trim()
   ) {
     throw new ProjectRoomProtocolError('Could not confirm this proposal.');
   }
