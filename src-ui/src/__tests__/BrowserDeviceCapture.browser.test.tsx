@@ -733,6 +733,7 @@ test('Capture and Retry: widths and themes', async () => {
   };
   let phase = 'initial';
   let positiveIndex = 0;
+  let inputSource: string | undefined;
   const positiveEvents: LiveSurfaceInput[] = [
     { kind: 'key', type: 'down', key: 'ArrowLeft', code: 'ArrowLeft' },
     { kind: 'key', type: 'up', key: 'ArrowLeft', code: 'ArrowLeft' },
@@ -922,8 +923,32 @@ test('Capture and Retry: widths and themes', async () => {
             throw new Error('Undeclared input/lease packet target');
           const value: unknown = JSON.parse(rawBody);
           if (inputMatch[2] === 'lease') {
-            if (!parseLiveSurfaceLeaseRequest(value))
-              throw new Error('Invalid lease request');
+            const leaseRequest = parseLiveSurfaceLeaseRequest(value);
+            if (!leaseRequest) throw new Error('Invalid lease request');
+            if (
+              leaseRequest.action === 'open-input-source' &&
+              phase === 'positive-control' &&
+              !inputSource &&
+              positiveIndex === 0
+            ) {
+              inputSource = randomUUID();
+              packet.status = 200;
+              record('source-open', { ...packet, sourceId: inputSource });
+              return json(response, { sourceId: inputSource });
+            }
+            if (
+              leaseRequest.action === 'close-input-source' &&
+              phase === 'visual-controls' &&
+              leaseRequest.sourceId === inputSource &&
+              positiveIndex === 2
+            ) {
+              inputSource = undefined;
+              packet.status = 200;
+              record('source-close', { ...packet });
+              response.writeHead(200, { 'content-type': 'application/json' });
+              response.end(JSON.stringify({ success: true }));
+              return;
+            }
             const reply: LiveSurfaceLeaseResult = {
               ok: false,
               code: 'not-holder',
@@ -955,6 +980,8 @@ test('Capture and Retry: widths and themes', async () => {
             return;
           }
           const prior = leaseFor(surfaceId);
+          if (!inputSource || batch.sourceId !== inputSource)
+            throw new Error('Input did not use the registered source');
           if (batch.epoch !== prior.epoch)
             throw new Error('Positive control echoed a stale lease epoch');
           for (const event of batch.events) {
@@ -1136,6 +1163,11 @@ test('Capture and Retry: widths and themes', async () => {
           'maxHeight',
           'codec',
           'agentActions',
+          ...(surfaceId === DEVICE_SURFACE &&
+          url.searchParams.getAll('fold').length === 1 &&
+          url.searchParams.get('fold') === '1'
+            ? ['fold']
+            : []),
         ];
         if (
           method === 'GET' &&
@@ -1604,7 +1636,13 @@ test('Capture and Retry: widths and themes', async () => {
             `${label}:positive-control`,
             record,
           );
-          const positivePackets = packets.slice(positiveBaseline);
+          const [registration, ...positivePackets] =
+            packets.slice(positiveBaseline);
+          expect(registration?.path.endsWith('/lease')).toBe(true);
+          expect(registration?.status).toBe(200);
+          expect(JSON.parse(registration!.body)).toEqual({
+            action: 'open-input-source',
+          });
           record('positive-control-complete', {
             label,
             packets: positivePackets,
@@ -1824,11 +1862,11 @@ test('Capture and Retry: widths and themes', async () => {
         await keyTo(page, deviceMore, 'ArrowRight');
         await page.keyboard.press('Enter');
         const float = page.getByRole('menuitem', {
-          name: 'Float over chat: Open a chat first',
+          name: 'Float in the next chat you open',
           exact: true,
         });
-        expect(await float.isDisabled()).toBe(true);
-        await page.getByText('Open a chat first', { exact: true }).waitFor();
+        expect(await float.isEnabled()).toBe(true);
+        expect(await float.isVisible()).toBe(true);
         await shot('device-more-menu');
         await page.keyboard.press('Escape');
         expect(await focused(deviceMore)).toBe(true);
@@ -1917,6 +1955,7 @@ test('Capture and Retry: widths and themes', async () => {
         await retry.waitFor({ state: 'hidden' });
         expect(captureCount).toBe(comprehensive ? 3 : 2);
         await shot('device-recovered');
+        await expect.poll(() => inputSource).toBeUndefined();
         const unexpectedPackets = packets
           .slice(contextPacketBaseline)
           .filter((packet) => packet.phase !== 'positive-control');
@@ -1924,7 +1963,13 @@ test('Capture and Retry: widths and themes', async () => {
           label,
           packets: packets.slice(contextPacketBaseline),
         });
-        expect(unexpectedPackets).toEqual([]);
+        expect(unexpectedPackets).toHaveLength(comprehensive ? 1 : 0);
+        if (comprehensive) {
+          const closed = unexpectedPackets[0]!;
+          expect(closed.path.endsWith('/lease')).toBe(true);
+          expect(closed.status).toBe(200);
+          expect(JSON.parse(closed.body).action).toBe('close-input-source');
+        }
         await page.evaluate(() =>
           window.dispatchEvent(new Event('browser-device-fixture-dispose')),
         );
