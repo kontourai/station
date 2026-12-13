@@ -1,0 +1,27 @@
+{
+  "revision": "c419bfdddf0115d3b8d6cd317da2c7527572c283",
+
+  "notes": [
+    {"path":"docs/README.md","note":"The simulator and emulator labels and setup route remain the same. A static illustration appears beside each inventory name without changing device access.","inputs":["docs/README.md","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Checked the Device pane entry against the linked browser guidance. Decorative platform artwork changes no browser, proxy, streaming or capture path.","inputs":["docs/adr/0017-browser-preview-host.md","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked the Device pane entry against the linked browser guidance. Decorative platform artwork changes no browser, proxy, streaming or capture path.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Checked the Device pane entry against the linked browser guidance. Decorative platform artwork changes no browser, proxy, streaming or capture path.","inputs":["docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked picker and Project sharing callers of DeviceThumbnail. The component only draws the selected inventory entry and reads no screens or host services.","inputs":["docs/architecture/module-map.md","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Checked the Device pane entry against the linked browser guidance. Decorative platform artwork changes no browser, proxy, streaming or capture path.","inputs":["docs/design/browser-preview-host-spike.md","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked the Device pane entry against the linked browser guidance. Decorative platform artwork changes no browser, proxy, streaming or capture path.","inputs":["docs/design/browser-preview-pane-mvp.md","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/design/verified-action-replay.md","note":"The platform illustration issues no capture, control or replay action. The proposal and its boundaries still apply.","inputs":["docs/design/verified-action-replay.md"]},
+
+    {"path":"docs/glossary.md","note":"The simulator and emulator labels and setup route remain the same. A static illustration appears beside each inventory name without changing device access.","inputs":["docs/glossary.md","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the Device pane entry against the linked browser guidance. Decorative platform artwork changes no browser, proxy, streaming or capture path.","inputs":["docs/guides/browser-workspace.md","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"The picker and Project shares use a static platform illustration. I traced the inventory, device name, status, sharing controls and access checks. No screenshot, extra device operation, or new setup step.","inputs":["docs/guides/mobile-device-workspace.md","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]}
+  ]
+}
