@@ -118,7 +118,8 @@ export class FeaturePreviewRegistry {
     this.rememberConsumer({
       id: 'task-collaboration',
       label: 'Task collaboration',
-      description: 'Show member names and presence in shared Task rooms.',
+      description:
+        'Show Task room members and open Agent profiles from Project and Task room answers.',
     });
     this.stationFleet = this.bind({
       id: 'station-fleet-dashboard',
