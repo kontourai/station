@@ -462,7 +462,7 @@ describe('opening a device', () => {
     expect(screen.queryByRole('button', { name: 'Stop recording' })).toBeNull();
   });
 
-  test('the ⋯ menu offers Stop recording instead of Record to Task while recording, and it stops the recording', async () => {
+  test('the Capture menu offers Stop recording instead of Record to Task while recording, and it stops the recording', async () => {
     activeProject.slug = 'project-one';
     stubDeviceFetch({
       inventory: readyInventory([ANDROID_DEVICE]),
@@ -472,7 +472,7 @@ describe('opening a device', () => {
     renderInQueryClient(<DeviceWorkspacePane />);
     await openFirst('Open Pixel 10 Pro XL');
     await startRecording();
-    const { menu } = await openDeviceMenu();
+    const { menu } = await openDeviceMenu(undefined, true);
     expect(
       within(menu).queryByRole('menuitem', { name: 'Record to Task' }),
     ).toBeNull();

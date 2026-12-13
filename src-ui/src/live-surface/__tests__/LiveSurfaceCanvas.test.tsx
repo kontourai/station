@@ -1241,6 +1241,7 @@ describe('LiveSurfaceCanvas', () => {
         await flush();
         expect(sameHolder.inputs).toEqual([
           {
+            sourceId: '00000000-0000-4000-8000-000000000001',
             epoch: 0,
             events: [
               {
@@ -1267,6 +1268,7 @@ describe('LiveSurfaceCanvas', () => {
             ],
           },
           {
+            sourceId: '00000000-0000-4000-8000-000000000001',
             epoch: 1,
             events: [
               {
@@ -1279,6 +1281,7 @@ describe('LiveSurfaceCanvas', () => {
             ],
           },
           {
+            sourceId: '00000000-0000-4000-8000-000000000001',
             epoch: 2,
             events: [
               {
@@ -1298,6 +1301,7 @@ describe('LiveSurfaceCanvas', () => {
             ],
           },
           {
+            sourceId: '00000000-0000-4000-8000-000000000001',
             epoch: 3,
             events: [
               { kind: 'key', type: 'up', key: 'Control', code: 'ControlLeft' },
