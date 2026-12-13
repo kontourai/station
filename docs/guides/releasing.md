@@ -82,7 +82,7 @@ publication or all-artifact acceptance.
 
 | Stage | Evidence | Failure consequence |
 | --- | --- | --- |
-| Pull request | Affected tests, all typecheck lanes, lint, governance, security, critical browser smoke, and relevant platform checks | Blocks that PR |
+| Pull request | Affected tests, all typecheck lanes, lint, governance, security, [browser smoke for runtime changes](../testing/browser-smoke.md), and relevant platform checks | Blocks that PR |
 | Merge queue | Affected tests, static/browser invariants, security and relevant platform checks against the synthesized combined candidate | Blocks incompatible integration |
 | Main source qualification | Every full-regression phase and Android viewport tests | Opens or updates one repair episode; source remains unqualified |
 | Scheduled delivery validation | All five packaging/platform families after successful source qualification | Retains delivery failure; does not turn the source receipt into artifact proof |

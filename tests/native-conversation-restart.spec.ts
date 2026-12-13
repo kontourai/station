@@ -225,7 +225,7 @@ for (const { runtimeFramework, origin } of restartProfiles) {
       const repository = join(ownedRoot, 'project');
       const projectSlug = 'native-restart-project';
       const agentSlug = 'native-restart-agent';
-      const lifecycle = { runtimeFramework, deterministicReadiness: false };
+      const lifecycle = { deterministicReadiness: false };
       const requests: ModelRequest[] = [];
       const evidenceRoot = join(
         '.kontourai/native-context-browser',
@@ -235,7 +235,7 @@ for (const { runtimeFramework, origin } of restartProfiles) {
       mkdirSync(evidenceRoot, { recursive: true });
       await createRepository(repository, 'native-restart');
       // startStation persists the runtime setting and boots on it (#3909).
-      await startStation(live, true, lifecycle);
+      await startStation(live, true, { ...lifecycle, runtimeFramework });
       const fixture = await startOllamaFixture(
         MODEL,
         (body) => {
@@ -331,6 +331,7 @@ for (const { runtimeFramework, origin } of restartProfiles) {
                 'POST',
                 {
                   target,
+                  clientTurnId: 'native-restart-first',
                   message: PROMPTS[0],
                 } satisfies ForegroundMessageInput,
               )
@@ -369,6 +370,7 @@ for (const { runtimeFramework, origin } of restartProfiles) {
                 {
                   target,
                   conversationId: first.conversationId,
+                  clientTurnId: 'native-restart-second',
                   message: PROMPTS[1],
                 } satisfies ForegroundMessageInput,
               )
@@ -391,11 +393,15 @@ for (const { runtimeFramework, origin } of restartProfiles) {
       await completed(live, second, PROMPTS[1]);
 
       await stopStation(live);
+      // Do not ask the launcher to restore a lost runtime choice on restart.
       await startStation(live, false, lifecycle);
-      expect(
-        (await api<{ data: Pick<AppConfig, 'runtime'> }>(live, '/config/app'))
-          .data.runtime,
-      ).toBe(runtimeFramework);
+      const { data: config } = await api<{ data: Pick<AppConfig, 'runtime'> }>(
+        live,
+        '/config/app',
+      );
+      // A fresh home omits the default VoltAgent setting. Strands must persist.
+      const { runtime = 'voltagent' } = config;
+      expect(runtime).toBe(runtimeFramework);
       expect(await api(live, '/api/system/runtime')).toEqual({
         runtime: runtimeFramework,
       });

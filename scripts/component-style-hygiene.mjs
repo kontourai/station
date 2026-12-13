@@ -685,6 +685,14 @@ function alertRoleWrite(node) {
     if (method.text === 'createElement' && spreadSetsAlertRole(value))
       return 'createElement';
     if (
+      method.text === 'assign' &&
+      ts.isPropertyAccessExpression(callee) &&
+      ts.isIdentifier(callee.expression) &&
+      callee.expression.text === 'Object' &&
+      node.arguments.slice(1).some((source) => spreadSetsAlertRole(source))
+    )
+      return 'Object.assign';
+    if (
       method.text === 'setAttribute' &&
       ts.isPropertyAccessExpression(callee) &&
       alertValues(name).includes('role') &&
@@ -695,8 +703,10 @@ function alertRoleWrite(node) {
   if (
     ts.isBinaryExpression(node) &&
     node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-    ts.isPropertyAccessExpression(node.left) &&
-    node.left.name.text === 'role' &&
+    ((ts.isPropertyAccessExpression(node.left) &&
+      node.left.name.text === 'role') ||
+      (ts.isElementAccessExpression(node.left) &&
+        alertValues(node.left.argumentExpression).includes('role'))) &&
     setsAlertRole(node.right)
   )
     return 'role-assignment';

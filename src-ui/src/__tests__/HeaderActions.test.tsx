@@ -138,6 +138,22 @@ test("the menu's header says the Station in use is reconnecting, and when it was
   }
 });
 
+test('the Station chip opens a keyboard-navigable menu and Escape returns focus', async () => {
+  renderHeader();
+  const trigger = screen.getByRole('button', { name: /Station menu$/ });
+  trigger.focus();
+  fireEvent.click(trigger);
+  await screen.findByRole('menu', { name: 'Choose Station' });
+
+  const manage = screen.getByRole('menuitem', { name: 'Manage Station' });
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: 'End' });
+  expect(document.activeElement).toBe(manage);
+  fireEvent.keyDown(manage, { key: 'Escape' });
+
+  expect(screen.queryByRole('menu', { name: 'Choose Station' })).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+});
+
 test('Manage Station opens the Station page and hands focus back to a surviving header opener', async () => {
   const onOpenStation = vi.fn(() => document.activeElement);
   try {
