@@ -14,6 +14,12 @@ import {
 } from '../../../__test-utils__/sse-helpers.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { RuntimeEventLog } from '../../../runtime/conversation/runtime-event-log.js';
+import {
+  bindStationControlRequestAuthority,
+  type StationControlRequestAuthority,
+} from '../../../security/station-control-request-authority.js';
+import { createAutomationChatHold } from '../../../services/automation/automation-chat-hold.js';
+import { automationChatHeldFromRequest } from '../../automation-chat-held-refusal.js';
 
 // Built at runtime so no literal credential assignment appears in source:
 // a redaction test needs secret-SHAPED input, and the repo's pre-commit
@@ -364,6 +370,84 @@ describe('Monitoring Routes', () => {
     );
     expect(payload).toContain('alpha live trace');
     expect(payload).not.toContain('bravo live trace');
+  });
+
+  // #5869: a held automation chat's tool input and output and reasoning are
+  // its content. Another chat's Agent gets none of its rows, in history or
+  // live; its own Agent and a person get them.
+  test('a held chat’s rows are left out for another chat’s Agent, in history and live', async () => {
+    const hold = createAutomationChatHold({
+      conversationForSession: () => undefined,
+      conversationSessions: () => [],
+      ruleStartFor: (id) =>
+        id === 'rule-session' ? { taskId: 'rule-task' } : undefined,
+    });
+    const caller = (sessionId: string): StationControlRequestAuthority => ({
+      kind: 'caller',
+      boundOperator: true,
+      caller: {
+        sessionId,
+        assurance: 'bound',
+        principal: {
+          id: 'local-operator',
+          source: 'session-owner',
+          elevationEligible: true,
+        },
+      },
+    });
+    const rows = [
+      {
+        'gen_ai.conversation.id': 'rule-session',
+        'station.reasoning.text': 'held reasoning marker',
+      },
+      {
+        'gen_ai.conversation.id': 'plain-session',
+        'station.reasoning.text': 'plain reasoning marker',
+      },
+    ];
+    const view = (authority: StationControlRequestAuthority | undefined) => {
+      const deps = createMockDeps();
+      deps.queryEventsFromDisk.mockResolvedValue(rows);
+      const routes = createMonitoringRoutes({
+        ...deps,
+        heldFromRequest: (request: Request, sessionId: string) =>
+          automationChatHeldFromRequest(hold, request, sessionId),
+      } as any);
+      const request = (path: string) => {
+        const raw = new Request(`http://station.test${path}`);
+        if (authority) bindStationControlRequestAuthority(raw, authority);
+        return routes.request(raw);
+      };
+      return { deps, request };
+    };
+
+    const other = view(caller('other-session'));
+    const history = JSON.stringify(
+      await json(await other.request('/events?start=2026-01-01')),
+    );
+    expect(history).toContain('plain reasoning marker');
+    expect(history).not.toContain('held reasoning marker');
+    const live = await other.request('/events');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    for (const row of rows) other.deps.monitoringEvents.emit('event', row);
+    other.deps.monitoringEvents.emit('event', {
+      'gen_ai.conversation.id': 'plain-session',
+      'station.reasoning.text': 'live end marker',
+    });
+    const payload = await readStreamUntil(live.body!, (text) =>
+      text.includes('live end marker'),
+    );
+    expect(payload).toContain('plain reasoning marker');
+    expect(payload).not.toContain('held reasoning marker');
+
+    for (const authority of [caller('rule-session'), undefined]) {
+      const admitted = view(authority);
+      expect(
+        JSON.stringify(
+          await json(await admitted.request('/events?start=2026-01-01')),
+        ),
+      ).toContain('held reasoning marker');
+    }
   });
 
   test('hosted monitoring fails closed for unbound content but retains generic health', async () => {

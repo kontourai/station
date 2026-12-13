@@ -51,6 +51,13 @@ import { streamSSE } from '../sse-response.js';
 const MAX_EVENT_QUERY_LIMIT = 5000;
 
 export interface MonitoringDeps {
+  /**
+   * #5869: whether a row's Session is a held automation chat kept from this
+   * request (another chat's Agent). Its tool input and output and its
+   * reasoning are that chat's content, so the row is left out of history
+   * and the live stream. Absent: no row is held.
+   */
+  heldFromRequest?: (request: Request, sessionId: string) => boolean;
   activeAgents: Map<string, MonitoringAgent>;
   agentStats: Map<
     string,
@@ -413,6 +420,19 @@ export function createMonitoringRoutes(deps: MonitoringDeps) {
       authority,
       deps,
     );
+    // #5869: a held chat's rows are left out for another chat's Agent. A
+    // read that throws leaves the row out.
+    const request = c.req.raw;
+    const heldRow = (event: unknown) => {
+      if (!deps.heldFromRequest) return false;
+      const sessionId = monitoringSessionIdentity(event);
+      if (!sessionId) return false;
+      try {
+        return deps.heldFromRequest(request, sessionId);
+      } catch {
+        return true;
+      }
+    };
 
     // If time range specified, return historical events as JSON
     if (startTime || endTime) {
@@ -480,6 +500,7 @@ export function createMonitoringRoutes(deps: MonitoringDeps) {
       const matches = (event: any) => {
         if (!filterMonitoringEvents([event], authority, deps).length)
           return false;
+        if (heldRow(event)) return false;
         const record = event as Record<string, unknown>;
         // A Station filter (agent, engine, tool, conversation, tools-only)
         // never matches an external producer's row, whatever names it
@@ -627,6 +648,7 @@ export function createMonitoringRoutes(deps: MonitoringDeps) {
         )
           return;
         if (!canReadMonitoringEvent(event, authority, deps)) return;
+        if (heldRow(event)) return;
         stream
           .writeSSE({
             data: JSON.stringify(

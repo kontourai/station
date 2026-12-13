@@ -14783,6 +14783,8 @@ export function configureRuntimeRoutes(
       readAuthorityForRequest: conversationReadAuthorityForRequest,
       eventOwnerForRequest: agentOwnerIdForRequest,
       readableEventOwnerIds: readableMonitoringOwnerIds,
+      heldFromRequest: (request, sessionId) =>
+        automationChatHeldFromRequest(automationChatHold, request, sessionId),
       canReadMonitoringEvent: (event, authority) => {
         const sessionId = monitoringSessionIdentity(event);
         return sessionId
