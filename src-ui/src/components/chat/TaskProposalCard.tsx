@@ -18,6 +18,7 @@ import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { TrackerBrand } from '../icons/TrackerBrand';
+import { ErrorState } from '../state';
 import './TaskShaping.css';
 
 export function TaskProposalCard({
@@ -208,10 +209,12 @@ export function TaskProposalCard({
         </div>
       )}
       {!taskId && importEnabled && projectId && !!relations.error && (
-        <p role="alert">
-          Couldn’t check the original issue.{' '}
-          <Button onClick={() => void relations.refetch()}>Retry</Button>
-        </p>
+        <ErrorState
+          variant="compact"
+          title="Couldn’t check the original issue"
+          onRetry={() => void relations.refetch()}
+          retrying={relations.isFetching}
+        />
       )}
       {!projectId && (
         <label>

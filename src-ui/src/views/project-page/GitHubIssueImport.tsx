@@ -74,7 +74,7 @@ export function GitHubIssueImport({
   const [selected, setSelected] = useState<string>();
   const {
     editor: refinement,
-    prompt,
+    buildIssueDraft,
     reset,
   } = useIssueRefinement(namespace, projectSlug);
   const field = useRef<HTMLInputElement>(null);
@@ -132,7 +132,7 @@ export function GitHubIssueImport({
     onClose();
     requestTaskShaping({
       projectSlug,
-      initialPrompt: prompt(item.url),
+      initialPrompt: buildIssueDraft(item.url),
     });
   }
 
