@@ -1155,6 +1155,18 @@ cannot adopt the switch by itself: a `skipped` required check passes, so the
 source policy must also hold the head until that check has run (see the
 decision script's header).
 
+The browser step also defers PRs confined to docs, changesets and UI or
+shared test sources. Its base-controlled classifier defaults to running.
+The merge group runs the full smoke before it can pass.
+
+On merge groups alone, a failed shard stops its matrix siblings. Before
+running shard tests and browser smoke, `scripts/check-queue-failure.mjs`
+checks the public jobs API once. A completed failure of first paint, the
+diff, the plan or statics on this run, attempt and commit stops the job
+with an error. Inspect that original failure first. An unavailable result
+continues verification. A stopped job cannot supply a passing receipt.
+Independent workflows keep their own verdicts.
+
 Source execution and admission are separate: the `fast-checks` aggregate validates
 the actual plan, statics and shard receipts. The trusted source-policy publisher
 reconciles that result for the newest applicable exact-head source run, keeping
@@ -1595,8 +1607,12 @@ Full Windows Vitest parity
 remains failing closed under issue #1420; do not add exclusions or
 `continue-on-error` to relabel that gap green.
 
-Every pull request and every synthesized merge-queue candidate runs that
-bounded floor as the stable
+Every synthesized merge-queue candidate runs that bounded floor. On ready
+PRs, the base classifier can defer the duplicate Windows work for changes
+confined to docs, changesets and TypeScript or CSS in UI components, views
+and UI tests. This requires both a negative Windows classification and a
+negative Rust classification. Unknown inputs run the floor. The stable job
+still reports the
 `Windows PR portable floor` check. Its workflow is read from the protected base
 through `pull_request_target`, checks out the exact candidate repository and
 SHA, and executes on an ephemeral GitHub-hosted Windows runner with read-only
@@ -2044,8 +2060,16 @@ Gallery check. Never refresh from a broken capture or a different renderer.
 The baseline writer refuses a capture whose screen name is
 not a slug or whose file resolves outside the gallery directory, because for a
 fork PR the artifact is produced by the fork's code. A capture that did not
-complete is reported separately and must not be re-baselined. The check compares
-each composed PR against the composed baseline; landings that compose after a
+complete is reported separately and must not be re-baselined. On a composed PR, `scripts/gallery-pr-selection.mjs` selects the union
+of screens loading the changed UI components and styles using the
+`gate:for` import graph. Capture, comparison and product assertions share
+the selection. Shell, unmapped, deleted or other Gallery inputs, an empty
+selection, a failed selector and the `full-checks` label use all screens.
+A targeted failure stays red because main attribution requires a complete
+capture. Nightly captures all screens. A computed import the graph cannot
+follow can leave an affected screen out until Nightly.
+
+The check compares each composed PR against the composed baseline; landings that compose after a
 PR's last event are first captured by the next day's `Nightly: Gallery` on
 `main`. Exact pixels are advisory visual evidence, not a required exact-pixel merge gate;
 the product assertions below fail the job. Read the live `main` ruleset: when Gallery is absent from required contexts,
