@@ -45,6 +45,10 @@ export function HandoffConfirm({
             ? 'Your draft is sent now. The transcript carries over.'
             : 'A catch-up request is sent now. The transcript carries over.'}
       </p>
+      {!run.onStage &&
+        run.targetModels.some(
+          (model) => model.id === run.modelId && model.capabilities,
+        ) && <p>Use Details to set runtime options for the new session.</p>}
       {(state.feedback || state.preconditionReason) && (
         <p role="status">{state.feedback ?? state.preconditionReason}</p>
       )}

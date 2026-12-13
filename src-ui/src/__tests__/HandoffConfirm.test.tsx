@@ -1,14 +1,27 @@
 // @vitest-environment jsdom
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import {
   type AgentModelHandoffInput,
   HandoffConfirm,
 } from '../components/agent-model/HandoffConfirm';
 
-const fence = vi.hoisted(() => vi.fn());
+const { fence, handoffExecutionMessage } = vi.hoisted(() => ({
+  fence: vi.fn(),
+  handoffExecutionMessage: vi.fn(),
+}));
+vi.mock('@kontourai/station-sdk/client', async (original) => ({
+  ...(await original<typeof import('@kontourai/station-sdk/client')>()),
+  handoffExecutionMessage,
+}));
 vi.mock('../lib/outboundQueue', () => ({
   outboundDispatch: { fenceConversationHandoff: fence },
 }));
@@ -45,6 +58,7 @@ afterEach(() => {
   cleanup();
   sessionStorage.clear();
   fence.mockReset();
+  handoffExecutionMessage.mockReset();
 });
 
 test('the confirm step stages the selected model and leaves the existing draft', () => {
@@ -101,3 +115,46 @@ test('a retained switch offers Details and preserves the previous request', () =
   expect(onDetails).toHaveBeenCalledOnce();
   expect(fence).not.toHaveBeenCalled();
 });
+
+test.each([undefined, 'engine-override'])(
+  'dispatches the exact target and reuses the idempotency key on retry (%s)',
+  async (executionAgentId) => {
+    fence.mockImplementation(
+      async (_context, dispatch: () => Promise<void>) => {
+        await dispatch();
+        return { status: 'sent' };
+      },
+    );
+    handoffExecutionMessage
+      .mockRejectedValueOnce(new TypeError('Reply lost'))
+      .mockResolvedValueOnce({ handoff: { sessionId: 'next-session' } });
+    const { run } = mount({
+      executionAgentId,
+      target: { ...target, definitionFingerprint: 'sha256:preset' },
+      modelOptions: { effort: 'high' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Switch' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Retry safely' }),
+    );
+    await waitFor(() => expect(run.onAccepted).toHaveBeenCalledOnce());
+    const expectedAgent = executionAgentId
+      ? {
+          kind: 'agent-execution-override',
+          agent: 'codex',
+          executionAgent: executionAgentId,
+          expectedDefinitionFingerprint: 'sha256:preset',
+        }
+      : 'codex';
+    expect(handoffExecutionMessage).toHaveBeenCalledTimes(2);
+    const first = handoffExecutionMessage.mock.calls[0]?.[2];
+    expect(first).toMatchObject({
+      idempotencyKey: expect.any(String),
+      target: {
+        agent: expectedAgent,
+        model: { override: 'model', options: { effort: 'high' } },
+      },
+    });
+    expect(handoffExecutionMessage.mock.calls[1]?.[2]).toEqual(first);
+  },
+);
