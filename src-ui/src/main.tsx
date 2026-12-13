@@ -261,15 +261,6 @@ const bootstrapQueryClient = new QueryClient({
   },
 });
 
-// Debug: Track all hash changes globally with more detail
-let lastHash = window.location.hash;
-window.addEventListener('hashchange', () => {
-  const newHash = window.location.hash;
-  if (newHash === '' && lastHash !== '') {
-  }
-  lastHash = newHash;
-});
-
 // Base resolution is the connect store's job: ApiBaseProvider seeds the
 // origin default (web) and folds any CLI `--base` / `window.__API_BASE__`
 // override into the store as an injected connection. StationCredentialBridge
