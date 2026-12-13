@@ -567,20 +567,19 @@ export function clearPendingExchange(
   expectedRequestId?: string,
 ): void {
   try {
-    if (heldPendingPairingExchange(endpoint, requestKind, storage)) return;
+    // Stop waiting may race a poll. Remove only its matching approval
+    // notice, leaving the separate journal hold intact for recovery.
+    const held = heldPendingPairingExchange(endpoint, requestKind, storage);
+    if (held && held.requestId !== expectedRequestId) return;
     const selectedStorage = storage ?? globalThis.localStorage;
-    const current = selectedStorage?.getItem(
-      pendingExchangeStorageKey(endpoint, requestKind),
-    );
-    if (
-      expectedRequestId &&
-      current &&
-      JSON.parse(current).requestId !== expectedRequestId
-    )
-      return;
-    selectedStorage?.removeItem?.(
-      pendingExchangeStorageKey(endpoint, requestKind),
-    );
+    const key = pendingExchangeStorageKey(endpoint, requestKind);
+    const current = selectedStorage?.getItem(key);
+    if (expectedRequestId && current) {
+      const record = JSON.parse(current) as PendingPairingExchange;
+      if (record.requestId !== expectedRequestId) return;
+      if (held && record.exchangeAttempt) return;
+    }
+    selectedStorage?.removeItem?.(key);
     notifyPendingExchangeChanged();
   } catch {
     // Best-effort, matching the read/write paths above.

@@ -923,6 +923,8 @@ export function ConnectionManagerModalContent({
                   clearPendingExchange(
                     pendingForConnections.endpoint,
                     pendingForConnections.requestKind,
+                    undefined,
+                    pendingForConnections.requestId,
                   );
                 }
               : undefined
