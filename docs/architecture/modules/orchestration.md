@@ -1074,10 +1074,28 @@ task. The park is the idle park
 with that grace as its threshold, so every refusal above still applies under
 the lifecycle lock. An engine event after the settle restarts the grace. A
 delegator's follow-up or a queued inbox entry starts a turn, which the park
-never stops, and that turn's own settle decides again. A refused park is left
-to the sweep, which never reads `earlyParkRefusal`. Everything else, a
-person's chat included, keeps the ordinary threshold.
-`idleSessionParkAfterMs: 0` turns both parks off.
+never stops, and that turn's own settle decides again. A refusal leaves the
+engine for the idle sweep.
+
+On a personal Station, the five-minute sweep keeps the four most recently
+active eligible chats warm until ordinary idle expiry (30 minutes) or memory
+recycling. It can park older chats after two minutes without activity. A
+burst of replies can therefore leave more than four engines running. The
+next message in a parked chat pays the cost of restarting Claude.
+
+Only persisted Claude Sessions whose latest sent turn was interactive qualify.
+Station excludes delegated children and Task-bound Sessions. It requires a
+cursor the adapter recognizes, the same complete work reporting and
+`earlyParkRefusal` check as a finished run, and no pending provider or
+inbox follow-up. Before stopping each engine, the sweep checks activity and
+eligibility again under the Session lifecycle lock. The
+[parking tests](../../../src-server/services/orchestration/__tests__/finished-session-parking.test.ts)
+exercise selection and in-place resume.
+
+An explicit `idleSessionParkAfterMs` disables the warm chat limit. Zero
+also disables the idle sweep and finished-session park. Ordinary idle expiry,
+memory recycling and recovery keep their existing checks.
+
 `isSessionLifecycleStateAtRest` answers "is this session doing anything";
 `sessionLifecycleOutcome` is the one lifecycle-to-outcome mapping.
 
