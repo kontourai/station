@@ -30,6 +30,7 @@ import {
   constants as fsConstants,
   fstatSync,
   fsyncSync,
+  linkSync,
   lstatSync,
   mkdirSync,
   openSync,
@@ -249,34 +250,9 @@ function loadOrCreateKey(
     0,
     SECURITY_AUDIT_GENESIS_HMAC,
   );
-  let fd: number;
-  try {
-    fd = openSync(
-      keyPath,
-      fsConstants.O_WRONLY |
-        fsConstants.O_CREAT |
-        fsConstants.O_EXCL |
-        NOFOLLOW_FLAG,
-      0o600,
-    );
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException)?.code === 'EEXIST') {
-      const raced = readExistingKey(keyPath);
-      if (raced) return raced;
-    }
-    throw new SecurityAuditWriteError(
-      `Cannot create security audit key: ${errorMessage(error)}`,
-      { cause: error },
-    );
-  }
-  try {
-    assertOwnerPrivateFile(fd, keyPath, true);
-    writeAllSync(fd, generated);
-    fsyncSync(fd);
-  } finally {
-    closeSync(fd);
-  }
-  fsyncDirectorySync(dir);
+  // An exclusive link publishes all key bytes together and cannot replace
+  // another writer's key. Never expose an empty key at the trusted path.
+  publishTrustFile(dir, keyPath, generated, 'create');
   return generated;
 }
 
@@ -379,10 +355,19 @@ function writeHeadCheckpoint(
     sig: computeHeadSignature(key, seq, headHmac),
   };
   const payload = Buffer.from(`${JSON.stringify(checkpoint)}\n`, 'utf8');
-  const tmpPath = `${headPath}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
-  let fd: number;
+  publishTrustFile(dir, headPath, payload, 'replace');
+}
+
+function publishTrustFile(
+  dir: string,
+  path: string,
+  payload: Buffer,
+  mode: 'create' | 'replace',
+): void {
+  const tmpPath = `${path}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
+  let temporaryCreated = false;
   try {
-    fd = openSync(
+    const fd = openSync(
       tmpPath,
       fsConstants.O_WRONLY |
         fsConstants.O_CREAT |
@@ -390,28 +375,35 @@ function writeHeadCheckpoint(
         NOFOLLOW_FLAG,
       0o600,
     );
+    temporaryCreated = true;
+    try {
+      assertOwnerPrivateFile(fd, tmpPath, true);
+      writeAllSync(fd, payload);
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    if (mode === 'create') {
+      linkSync(tmpPath, path);
+      unlinkSync(tmpPath);
+    } else {
+      renameSync(tmpPath, path);
+    }
+    temporaryCreated = false;
+    fsyncDirectorySync(dir);
   } catch (error) {
+    if (temporaryCreated) {
+      try {
+        unlinkSync(tmpPath);
+      } catch {
+        // Preserve the original write or publication failure.
+      }
+    }
     throw new SecurityAuditWriteError(
-      `Cannot create temporary security audit checkpoint: ${errorMessage(error)}`,
+      `Cannot publish security audit trust file: ${errorMessage(error)}`,
       { cause: error },
     );
   }
-  try {
-    assertOwnerPrivateFile(fd, tmpPath, true);
-    writeAllSync(fd, payload);
-    fsyncSync(fd);
-  } catch (error) {
-    try {
-      unlinkSync(tmpPath);
-    } catch {
-      // Best-effort cleanup of temp file.
-    }
-    throw error;
-  } finally {
-    closeSync(fd);
-  }
-  renameSync(tmpPath, headPath);
-  fsyncDirectorySync(dir);
 }
 
 function readLogSnapshot(logPath: string): LogSnapshot {
@@ -563,7 +555,7 @@ export class SecurityAuditLog {
     }
   }
 
-  private verifyInternal(): {
+  private verifyInternal(retryInitialization = true): {
     result: SecurityAuditVerificationResult;
     events: SecurityAuditEvent[];
     snapshot?: LogSnapshot;
@@ -623,6 +615,13 @@ export class SecurityAuditLog {
           detail: errorMessage(error),
         },
       };
+    }
+
+    // The first writer may have published both files since we checked for
+    // the head. Read a fresh, ordered snapshot once. A deleted checkpoint
+    // still fails verification on the second read.
+    if (retryInitialization && !checkpointState.present && key) {
+      return this.verifyInternal(false);
     }
 
     if (snapshot.lines.length === 0) {

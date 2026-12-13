@@ -2,13 +2,15 @@ import type { HttpBindings } from '@hono/node-server';
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { configureRuntimeHttp } from '../../../runtime/bootstrap/runtime-http.js';
 import {
   RUNTIME_CREDENTIAL_AUTHORITY_VAR,
   type RuntimeCredentialAuthority,
 } from '../../../security/runtime-request-security.js';
+import { SecurityAuditLog } from '../../../security/security-audit-log.js';
 import {
-  type UnattendedGrantStore,
+  UnattendedGrantStore,
   UnattendedGrantStoreUnavailableError,
   type UnattendedToolGrant,
 } from '../../../services/agents/unattended-grant-store.js';
@@ -19,6 +21,7 @@ import { createUnattendedGrantRoutes } from '../unattended-grants-routes.js';
 const OPERATOR = 'casey';
 const PRINCIPAL = '{"kind":"scheduled-job","jobId":"daily"}';
 const TOOL = 'reports.send';
+const makeTempDir = trackTempDirs();
 
 type TestBindings = HttpBindings & {
   incoming: HttpBindings['incoming'] & {
@@ -84,6 +87,29 @@ function post(
 }
 
 describe('unattended grant routes (station#2037)', () => {
+  test('losing operator authority after audit intent refuses the grant and records the failure', async () => {
+    const home = makeTempDir('station-grant-recheck-');
+    const audit = new SecurityAuditLog(home);
+    const store = new UnattendedGrantStore(home, undefined, audit);
+    const app = createUnattendedGrantRoutes(store, {
+      operatorIdentityForRequest: () => OPERATOR,
+      isRequestPrincipalCurrent: () => audit.readRecentEvents().length === 0,
+    });
+
+    const response = await post(app, '/', {
+      principalKey: PRINCIPAL,
+      toolName: TOOL,
+    });
+    expect(response.status).toBe(401);
+    expect(new UnattendedGrantStore(home).isGranted(PRINCIPAL, TOOL)).toBe(
+      false,
+    );
+    expect(audit.readRecentEvents().map((event) => event.action)).toEqual([
+      'grant-intent',
+      'grant-failed',
+    ]);
+  });
+
   test('grants with the authenticated operator identity, never body-supplied grantedBy', async () => {
     const { app, store } = operatorRoutes();
     const response = await post(app, '/', {

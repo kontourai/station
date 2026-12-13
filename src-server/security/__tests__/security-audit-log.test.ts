@@ -1,5 +1,5 @@
 import { createHmac, randomBytes } from 'node:crypto';
-import {
+import fs, {
   chmodSync,
   mkdirSync,
   readFileSync,
@@ -7,9 +7,13 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
-import { SECURITY_AUDIT_GENESIS_HMAC } from '@kontourai/station-contracts/security-audit';
-import { describe, expect, test } from 'vitest';
+import {
+  SECURITY_AUDIT_GENESIS_HMAC,
+  type SecurityAuditVerificationResult,
+} from '@kontourai/station-contracts/security-audit';
+import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import {
   SecurityAuditLog,
@@ -233,6 +237,71 @@ describe('SecurityAuditLog', () => {
       valid: false,
       problem: 'chain-break',
     });
+  });
+
+  test('readers see a valid chain throughout first publication', async () => {
+    const home = makeTempDir('station-audit-publication-');
+    const reader = new SecurityAuditLog(home);
+    const observations: SecurityAuditVerificationResult[] = [];
+    const open = fs.openSync;
+    const spy = vi
+      .spyOn(fs, 'openSync')
+      .mockImplementation((path, flags, mode) => {
+        const fd = open(path, flags, mode);
+        if (typeof flags === 'number' && flags & fs.constants.O_CREAT) {
+          observations.push(reader.verifyChain());
+        }
+        return fd;
+      });
+    syncBuiltinESMExports();
+    try {
+      await new SecurityAuditLog(home).recordPrivilegeTransition({
+        category: 'policy',
+        action: 'initialize',
+        actor: 'operator',
+      });
+    } finally {
+      spy.mockRestore();
+      syncBuiltinESMExports();
+    }
+    expect(observations.length).toBeGreaterThan(0);
+    for (const result of observations)
+      expect(result).toMatchObject({ valid: true });
+    expect(reader.verifyChain()).toMatchObject({ valid: true, eventCount: 1 });
+  });
+
+  test('verification spanning the first append does not report a deleted checkpoint', async () => {
+    const home = makeTempDir('station-audit-interleaved-');
+    const log = new SecurityAuditLog(home);
+    await log.recordPrivilegeTransition({
+      category: 'policy',
+      action: 'initialize',
+      actor: 'operator',
+    });
+    const security = join(home, 'security');
+    const pending = join(home, 'pending');
+    fs.renameSync(security, pending);
+    // Make the completed write visible immediately after the first missing
+    // checkpoint observation, before the verifier reads the log and key.
+    const open = fs.openSync;
+    const spy = vi
+      .spyOn(fs, 'openSync')
+      .mockImplementation((path, flags, mode) => {
+        try {
+          return open(path, flags, mode);
+        } catch (error) {
+          if (path === securityAuditHeadPath(home))
+            fs.renameSync(pending, security);
+          throw error;
+        }
+      });
+    syncBuiltinESMExports();
+    try {
+      expect(log.verifyChain()).toMatchObject({ valid: true, eventCount: 1 });
+    } finally {
+      spy.mockRestore();
+      syncBuiltinESMExports();
+    }
   });
 
   test('remains recoverable if first append fails after key + genesis checkpoint creation', async () => {
