@@ -1,0 +1,15 @@
+{
+  "revision": "4322a6067ffe61cec254ad7ee1238711d18aa8ec",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed conversation routing and composer ownership. Terminal requests still use only a host conversation outside replay. The shared loading boundary now fetches their UI on demand. An unconfirmed call does not trigger a completion refresh. Shell, connection and navigation contracts remain unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed conversation routing and composer ownership. Terminal requests still use only a host conversation outside replay. The shared loading boundary now fetches their UI on demand. An unconfirmed call does not trigger a completion refresh. Shell, connection and navigation contracts remain unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed conversation routing and composer ownership. Terminal requests still use only a host conversation outside replay. The shared loading boundary now fetches their UI on demand. An unconfirmed call does not trigger a completion refresh. Shell, connection and navigation contracts remain unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed conversation routing and composer ownership. Terminal requests still use only a host conversation outside replay. The shared loading boundary now fetches their UI on demand. An unconfirmed call does not trigger a completion refresh. Shell, connection and navigation contracts remain unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed conversation routing and composer ownership. Terminal requests still use only a host conversation outside replay. The shared loading boundary now fetches their UI on demand. An unconfirmed call does not trigger a completion refresh. Shell, connection and navigation contracts remain unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

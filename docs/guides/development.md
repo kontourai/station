@@ -452,7 +452,10 @@ preference applies.
 The idle sweep checks every five minutes by default. A resumable Session with
 no turn, running child work, or open request can park before its usual
 30-minute idle timeout when its engine scope's working set exceeds the recycle
-threshold. The next turn resumes the Session in place. Invalid threshold
+threshold. On a personal Station, the same sweep can also
+[park older interactive Claude chats](../architecture/modules/orchestration.md#conversationsessionlineage)
+after two idle minutes, keeping the four most recently active eligible
+chats warm. The next turn resumes the Session in place. Invalid threshold
 values use the default. On macOS the sweep can sample the resident memory of an
 attributed engine process on a best-effort basis. See the
 [macOS engine memory decision](../decisions/engine-workload-memory-on-macos.md).

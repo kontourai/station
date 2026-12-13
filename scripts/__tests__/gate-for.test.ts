@@ -32,8 +32,8 @@ function hookChecks() {
     .filter((line) => !/^\s*(?:#|echo\b)/.test(line))
     .flatMap((line) => {
       const wrapped =
-        /^prepush_slotted_step (pre-push:\S+ scripts\/\S+\.mjs)$/.exec(line);
-      if (wrapped) return [`node scripts/heavy-check-slot.mjs ${wrapped[1]}`];
+        /^prepush_slotted_step pre-push:\S+ (scripts\/\S+\.mjs)$/.exec(line);
+      if (wrapped) return [`node ${wrapped[1]}`];
       const match =
         /(npm run --silent \S+|node scripts\/\S+\.mjs(?: --\S+)*)/.exec(line);
       return match ? [match[1].replace('npm run --silent ', 'npm run ')] : [];

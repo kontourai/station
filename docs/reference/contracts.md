@@ -2292,6 +2292,13 @@ exact head branch name (`PullRequestByHead`, with where each head lives),
 answering `PullRequestsByHeadResult`. See
 [Pull request agent feedback](../decisions/pull-request-agent-feedback.md).
 
+For a Task with close-on-merge enabled, the optional
+`IPullRequestProvider.observeMergeByIdentity` checks a kept pull request by
+host, repository and ref. A `merged` result includes the observed identity
+and native ID. Only a matching merge counts. An `open`, `closed-without-merge`
+or `unavailable` result keeps the Task open. If the method is absent or returns
+`unsupported`, Station can use the provider's exact detail read.
+
 `pull-request-watch` defines Task-owned pull requests (#5066): the Project
 setting (`ProjectPullRequestWatchSettings`, parsed by
 `parseProjectPullRequestWatchSettings`), a Task's own choice

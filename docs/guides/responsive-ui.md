@@ -120,19 +120,22 @@ delegation dialog, the share picker, the layout
 picker, the request and learning-source inspectors and the Active work phone
 sheet all do. Their scrim, panel and header come from `Dialog`; a sheet that
 owns its own header (Active work) adds `responsive-sheet` to its overlay class.
-The keyboard contract lives in
-[`packages/shared/src/return-focus.ts`](../../packages/shared/src/return-focus.ts):
-`handleSurfaceKey` (Escape dismisses, Tab wraps over `tabStops`, a key something
-nearer already handled is left alone), the dismissal stack, and the
-`captureReturnFocus` and `restoreReturnFocus` walk. The SDK's
-`useDialogFocusTrap` (`AutoSelectModal`, `AuthStatusBadge`) calls
-`handleSurfaceKey`. The shell's `ResponsiveDialogSurface` handles Escape and Tab
-itself, on its own panel, and shares the dismissal stack and the focus
-primitives with the SDK, so the two cannot drift on what dismisses first or
-where focus goes back. Escape goes to the innermost open surface: every dialog,
-sheet and menu registers in one stack in `return-focus.ts`
-(`enterDismissLayer`), and only the top layer dismisses, so a menu inside a
-dialog closes first whichever of the two parents hosts it. A popover or menu
+The SDK picker and authentication confirmation render the SDK's
+[`PackageDialog`](../../packages/sdk/src/components/PackageDialog.tsx).
+The pre-shell [Station manager](../../packages/connect/src/react/ConnectionManagerModalContent.tsx)
+renders its separate frame for Connect-specific headings and actions. These two
+panels declare the accessible dialog role and name. Both use the
+[shared package lifecycle](../../packages/shared/src/dialog-surface.ts) and
+[stylesheet](../../packages/shared/src/dialog-surface.css) for backdrop behavior,
+visual viewport sizing and keyboard containment. The modal-family count still
+includes the picker list selectors used by the Session picker.
+
+The packages share the layer stack, tab stops and return-focus walk with
+Station's shell through [return-focus.ts](../../packages/shared/src/return-focus.ts).
+Escape closes the innermost layer first. A package backdrop also checks that
+its layer is on top before dismissing. A menu that opens with a package dialog
+registers its portal before the dialog makes the background inert.
+A popover or menu
 closes on Escape through `useMenuFocus`, and a key a nearer surface marked
 handled is not closed twice. The desktop bell and Help are non-modal popovers:
 Tab past the last item closes them and focus moves to the next element in page
@@ -386,8 +389,10 @@ flex slots so their targets do not overlap.
 Record discovered modal-like surfaces in
 [responsive-surfaces.json](../ui/responsive-surfaces.json) and action surfaces in
 [responsive-action-surfaces.txt](../ui/responsive-action-surfaces.txt). New
-Station dialogs must adopt the shared owner; do not introduce Station modal
-exceptions. Package exceptions require a boundary rationale and evidence.
+Station dialogs adopt their shared owner. The
+[literal-dialog ratchet](../../scripts/lib/literal-dialog-ratchet.mjs) recognizes
+the SDK and Connect panel declarations at their existing mount sites. Package
+consumers use those frames within their package boundaries.
 
 The [responsive ratchet](../../scripts/responsive-surface-ratchet.mjs) discovers
 specific Modal/Drawer/Popover/Sheet filenames and action-class spellings. It
@@ -688,8 +693,8 @@ Android device.
 
 ### Chat list swipe actions
 
-The Swipe actions device preview enables a left swipe on touch inbox rows
-in the dock panel and embedded mobile Chats list. The row reveals 72px-wide
+The Chat workspace Feature Preview enables a left swipe in the phone Chats list.
+The Swipe actions device preview enables it on touch rows in the desktop dock panel. The row reveals 72px-wide
 controls, Snooze then Mark done. A swipe only reveals the
 controls. Snooze opens the time choices; Mark done offers Undo. A right swipe closes the
 rail. Vertical movement stays available to the scroll container, and the swipe’s

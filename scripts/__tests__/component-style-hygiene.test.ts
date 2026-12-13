@@ -12,6 +12,21 @@ import { spawnSyncBounded } from '../lib/bounded-capture.mjs';
 const GATE = resolve(__dirname, '../component-style-hygiene.mjs');
 
 describe('component and style policy', () => {
+  it('allows only the SDK package dialog panel in the frame file', () => {
+    const file = 'packages/sdk/src/components/PackageDialog.tsx';
+    const panel =
+      '<div ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} />';
+    const frame = `function PackageDialog() { return ${panel}; }`;
+    expect(inspectComponentStyle(file, frame)).toEqual([]);
+
+    const secondPanel = `function PackageDialog() { return <>${panel}${panel}</>; }`;
+    const other = 'const Other = () => <aside role="alertdialog" />;';
+    expect(inspectComponentStyle(file, secondPanel + other)).toEqual([
+      { kind: 'bespoke-dialog', key: 'div' },
+      { kind: 'bespoke-dialog', key: 'aside' },
+    ]);
+  });
+
   it('finds standard-action and dialog bypasses while allowing composite controls and canonical components', () => {
     expect(
       inspectComponentStyle(

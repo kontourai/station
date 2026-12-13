@@ -1,6 +1,7 @@
 import { type ReactNode, useId } from 'react';
 import { AGENT_MODEL_LABEL } from '../../hooks/useAgentModelLabel';
-import { MOBILE_MEDIA_QUERY } from '../../hooks/useIsMobile';
+import { MOBILE_MEDIA_QUERY, useIsMobile } from '../../hooks/useIsMobile';
+import { Button } from '../Button';
 import { ResponsiveDialogInline } from '../ResponsiveDialogInline';
 import { ResponsiveDialogHeader } from '../ResponsiveDialogSurface';
 
@@ -45,6 +46,7 @@ export function ModelPickerDialogFrame({
   hostTitleId?: string;
 }) {
   const ownTitleId = useId();
+  const mobile = useIsMobile();
   const titleId = hostTitleId ?? ownTitleId;
   return (
     <ResponsiveDialogInline
@@ -54,13 +56,25 @@ export function ModelPickerDialogFrame({
       returnFocusTarget={returnFocusTarget}
       getInitialFocus={getInitialFocus}
     >
-      <ResponsiveDialogHeader
-        titleId={titleId}
-        title={AGENT_MODEL_LABEL}
-        subtitle="For this conversation"
-        closeLabel="Close model picker"
-        onClose={onClose}
-      />
+      {mobile ? (
+        <div className="responsive-dialog-header">
+          <div>
+            <strong id={titleId}>{AGENT_MODEL_LABEL}</strong>
+            <span>For this conversation</span>
+          </div>
+          <Button variant="ghost" className="tap-target" onClick={onClose}>
+            Done
+          </Button>
+        </div>
+      ) : (
+        <ResponsiveDialogHeader
+          titleId={titleId}
+          title={AGENT_MODEL_LABEL}
+          subtitle="For this conversation"
+          closeLabel="Close model picker"
+          onClose={onClose}
+        />
+      )}
       {children}
     </ResponsiveDialogInline>
   );

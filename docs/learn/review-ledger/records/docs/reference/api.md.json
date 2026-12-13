@@ -704,7 +704,11 @@
 
     "src-server/routes/orchestration/__tests__/task-proposal-acceptance.test.ts",
 
-    "src-server/services/orchestration/event-store.ts"
+    "src-server/services/orchestration/event-store.ts",
+
+    "src-server/services/integrations/integration-status-service.ts",
+
+    "src-server/routes/integrations/__tests__/integration-status-routes.test.ts"
   ],
 
   "checks": [

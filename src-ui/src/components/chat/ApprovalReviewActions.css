@@ -80,3 +80,14 @@
   color: var(--k-text-muted);
   font-size: var(--st-body);
 }
+
+.approval-review-question > summary {
+  align-content: center;
+  min-block-size: var(--st-touch);
+  cursor: pointer;
+}
+
+.approval-review-note {
+  color: var(--k-text-muted);
+  font-size: var(--st-meta);
+}

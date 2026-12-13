@@ -577,6 +577,12 @@ that reaches its deadline. Shared workspace mode and shared member reads
 omit the field. The composer blocks Start on `no-commits` when the draft runs
 on this Station and rechecks while the blocked composer is visible.
 
+When **Chat workspace choice** is enabled, an eligible local Project read
+also returns `workspaceChoice` with the effective `defaultMode`, the managed
+`locked` flag and a `worktreeBase` for either default mode. In this view
+`not-git` identifies a folder without a repository and `unchecked` means
+Station could not verify the repository. Shared member reads omit this view.
+
 The person's personal per-engine approval default is queued for a chat's
 first send as before (with its account namespace, so offline replay and
 account switches behave as they did). In a Project chat it travels on `/chat`
@@ -1119,10 +1125,13 @@ rechecks the current principal after probing. A refusal is 403; responses use
 `Cache-Control: no-store`. Success is `{success: true, data: {connections}}`.
 Each connection has `connectionId`, `provider`, and action records with
 `action`, `computedBy`, `state`, and `reason`. GitHub observes `gh auth status`
-on the host; its success does not establish repository permissions. Discord
+on the host. Its success does not establish repository permissions. GitHub
+reports `unsupported` for automatic issue status updates and closure on
+Task changes, regardless of sign-in. Discord
 reports gateway state, and webhooks report configuration and active start
-grants; neither proves delivery. Slack is not implemented, and Linear and Jira
-are waiting on tracker support. Probe diagnostics do not expose credentials.
+grants. Neither proves delivery. Slack is unavailable. Linear and Jira report
+`unsupported` for reads, writes, status changes and closing issues until Station
+can connect a person's account to the Project. Probe diagnostics omit credentials.
 
 `?include=github-authentication` additionally requests optional `authentication`
 on the GitHub connection: `{state, observedAt, account?, scopes?}`. `observedAt`

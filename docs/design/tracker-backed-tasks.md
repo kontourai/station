@@ -595,9 +595,14 @@ Unattended Sessions follow the same rule, by the
 [agent-authored tracker updates](../decisions/agent-authored-tracker-updates.md)
 decision.
 
-Linear and Jira come later. The likely route is their remote MCP servers with
-the engine handling sign-in. That route has not been tested against Station's
-MCP passthrough.
+Flow Agents 11.3.0 supplies Linear and Jira Cloud adapters. Station still
+needs an authenticated transport bound to the person and Project before
+it can use them. A pasted issue link confers no tracker access.
+
+When checking an opted-in Task's kept GitHub.com pull requests, Station
+uses the published Flow Agents change observer with its existing GitHub
+login. Only verified merges of every kept pull request can close the Task.
+The observer cannot merge a pull request or update the tracker.
 
 ## Delivery shape
 
