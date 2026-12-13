@@ -3,7 +3,7 @@
  *
  * Escape goes to the innermost open surface. A menu opened inside a dialog
  * closes first and the dialog stays, whichever parent it is (the shell's
- * `ResponsiveDialogSurface` or the SDK's `useDialogFocusTrap`), and whichever
+ * `ResponsiveDialogSurface` or the SDK's `PackageDialog`), and whichever
  * of the two listens first: the shell parent listens on React's tree, the SDK
  * parent on `document`, the menu on `document`.
  */
@@ -11,7 +11,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { type ReactNode, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { useDialogFocusTrap } from '../../../packages/sdk/src/components/useDialogFocusTrap';
+import { PackageDialog } from '../../../packages/sdk/src/components/PackageDialog';
 import { ResponsiveDialogSurface } from '../components/ResponsiveDialogSurface';
 import { useMenuFocus } from '../hooks/useMenuFocus';
 
@@ -59,18 +59,14 @@ function SdkParent({
   onClose: () => void;
   initialMenu?: boolean;
 }) {
-  const ref = useDialogFocusTrap<HTMLDivElement>({
-    active: true,
-    onEscape: onClose,
-  });
   const [menu, setMenu] = useState(initialMenu);
   return (
-    <div ref={ref} role="dialog" aria-label="Parent" aria-modal="true">
+    <PackageDialog title="Parent" className="test-dialog" onClose={onClose}>
       <button type="button" onClick={() => setMenu(true)}>
         Open menu
       </button>
       {menu ? <PortalMenu onClose={() => setMenu(false)} /> : null}
-    </div>
+    </PackageDialog>
   );
 }
 
@@ -78,7 +74,7 @@ const parents: Array<
   [string, (props: { onClose: () => void; initialMenu?: boolean }) => ReactNode]
 > = [
   ['shell ResponsiveDialogSurface', (props) => <ShellParent {...props} />],
-  ['SDK useDialogFocusTrap', (props) => <SdkParent {...props} />],
+  ['SDK PackageDialog', (props) => <SdkParent {...props} />],
 ];
 
 describe.each(parents)(
@@ -118,14 +114,7 @@ describe.each(parents)(
     test('the first Escape closes the menu and keeps the dialog', () => {
       const onClose = vi.fn();
       render(make({ onClose, initialMenu: true }));
-      // The menu took focus as it mounted; its parent registered first.
-      // `hidden`: the SDK trap hides what sits outside it from assistive
-      // technology, and a menu that mounted before the trap's effect is such a
-      // sibling; the layering is what is measured here.
-      const item = screen.getByRole('menuitem', {
-        name: 'Rename',
-        hidden: true,
-      });
+      const item = screen.getByRole('menuitem', { name: 'Rename' });
       expect(document.activeElement).toBe(item);
 
       fireEvent.keyDown(item, { key: 'Escape' });

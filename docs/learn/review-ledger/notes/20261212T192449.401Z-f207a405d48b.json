@@ -1,0 +1,7 @@
+{
+  "revision": "1722a73116b104911478020b430b4697603f6209",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Verified the initial load notice uses standard failure wording and the existing retry action. The getting-started guide still describes the desktop Chats entry point accurately.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxPanel.tsx"]}
+  ]
+}

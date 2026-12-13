@@ -1,0 +1,57 @@
+{
+  "revision": "1e73464a05e62d3e7755906a2fdd91f99a4250f0",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"The existing orchestration POST gains a bound operator check for prepared peer requests without an explicit attempt. The normal routing flag, model resolution, transport, event replay and module boundaries are unchanged.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"The existing orchestration POST gains a bound operator check for prepared peer requests without an explicit attempt. The normal routing flag, model resolution, transport, event replay and module boundaries are unchanged.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture.md","note":"The existing orchestration POST gains a bound operator check for prepared peer requests without an explicit attempt. The normal routing flag, model resolution, transport, event replay and module boundaries are unchanged.","inputs":["docs/architecture.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The existing orchestration POST gains a bound operator check for prepared peer requests without an explicit attempt. The normal routing flag, model resolution, transport, event replay and module boundaries are unchanged.","inputs":["docs/architecture/abstraction-review.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The existing orchestration POST gains a bound operator check for prepared peer requests without an explicit attempt. The normal routing flag, model resolution, transport, event replay and module boundaries are unchanged.","inputs":["docs/architecture/module-map.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The new placement is opt-in on delegate_task for paired environments only. Reviewed the alternate workspace branch and its refusal of local options. The composer, Task room, ACP setup, smoke checks, skill experience and local workspace lifecycle remain unchanged.","inputs":["docs/design/chat-composer.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The new placement is opt-in on delegate_task for paired environments only. Reviewed the alternate workspace branch and its refusal of local options. The composer, Task room, ACP setup, smoke checks, skill experience and local workspace lifecycle remain unchanged.","inputs":["docs/design/task-room-agent-requests.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"The new placement is opt-in on delegate_task for paired environments only. Reviewed the alternate workspace branch and its refusal of local options. The composer, Task room, ACP setup, smoke checks, skill experience and local workspace lifecycle remain unchanged.","inputs":["docs/guides/acp.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The new placement is opt-in on delegate_task for paired environments only. Reviewed the alternate workspace branch and its refusal of local options. The composer, Task room, ACP setup, smoke checks, skill experience and local workspace lifecycle remain unchanged.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"The new placement is opt-in on delegate_task for paired environments only. Reviewed the alternate workspace branch and its refusal of local options. The composer, Task room, ACP setup, smoke checks, skill experience and local workspace lifecycle remain unchanged.","inputs":["docs/reference/skill-experiences.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"The new placement is opt-in on delegate_task for paired environments only. Reviewed the alternate workspace branch and its refusal of local options. The composer, Task room, ACP setup, smoke checks, skill experience and local workspace lifecycle remain unchanged.","inputs":["docs/user/concepts.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"The new placement is opt-in on delegate_task for paired environments only. Reviewed the alternate workspace branch and its refusal of local options. The composer, Task room, ACP setup, smoke checks, skill experience and local workspace lifecycle remain unchanged.","inputs":["docs/user/workspace-checkpoints.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The shorter tool descriptions preserve local defaults and existing options. An additional preparedProject argument applies only to a new peer delegation. Engine availability, configuration, knowledge access and the example Agent's existing permissions are unchanged.","inputs":["docs/guides/agent-configuration.md","src-server/routes/orchestration/orchestration.ts","src-server/security/station-control-authority-guard.ts","src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The shorter tool descriptions preserve local defaults and existing options. An additional preparedProject argument applies only to a new peer delegation. Engine availability, configuration, knowledge access and the example Agent's existing permissions are unchanged.","inputs":["docs/guides/connections.md","src-server/routes/orchestration/orchestration.ts","src-server/security/station-control-authority-guard.ts","src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The shorter tool descriptions preserve local defaults and existing options. An additional preparedProject argument applies only to a new peer delegation. Engine availability, configuration, knowledge access and the example Agent's existing permissions are unchanged.","inputs":["docs/guides/knowledge.md","src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The shorter tool descriptions preserve local defaults and existing options. An additional preparedProject argument applies only to a new peer delegation. Engine availability, configuration, knowledge access and the example Agent's existing permissions are unchanged.","inputs":["docs/reference/config.md","src-server/routes/orchestration/orchestration.ts","src-server/security/station-control-authority-guard.ts","src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The shorter tool descriptions preserve local defaults and existing options. An additional preparedProject argument applies only to a new peer delegation. Engine availability, configuration, knowledge access and the example Agent's existing permissions are unchanged.","inputs":["examples/self-configuring-agent/README.md","src-server/routes/orchestration/orchestration.ts","src-server/security/station-control-authority-guard.ts","src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the bound operator request, full Git commit, paired target, receiver requirements and sender-assigned attempt against the tool and orchestration route. The updated guides distinguish replay and recovery from starting new work. The integration test uses a simulated peer.","inputs":["docs/guides/delegation-attempt-claims.md","src-server/routes/orchestration/__tests__/delegation-result-delivery.integration.test.ts","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the bound operator request, full Git commit, paired target, receiver requirements and sender-assigned attempt against the tool and orchestration route. The updated guides distinguish replay and recovery from starting new work. The integration test uses a simulated peer.","inputs":["docs/guides/self-configuring-agent.md","src-server/routes/orchestration/orchestration.ts","src-server/security/station-control-authority-guard.ts","src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Compared the prepared caller with the existing portable request, stored workspaceRevision and attempt lookup. The tool builds the existing protocol. Explicit attempts, public DTOs, SDK requests and Session reads are unchanged.","inputs":["docs/reference/api.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Compared the prepared caller with the existing portable request, stored workspaceRevision and attempt lookup. The tool builds the existing protocol. Explicit attempts, public DTOs, SDK requests and Session reads are unchanged.","inputs":["docs/reference/contracts.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Compared the prepared caller with the existing portable request, stored workspaceRevision and attempt lookup. The tool builds the existing protocol. Explicit attempts, public DTOs, SDK requests and Session reads are unchanged.","inputs":["docs/reference/sdk.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Compared the prepared caller with the existing portable request, stored workspaceRevision and attempt lookup. The tool builds the existing protocol. Explicit attempts, public DTOs, SDK requests and Session reads are unchanged.","inputs":["docs/reference/session-api.md","docs/guides/self-configuring-agent.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The verified caller guard now carries current authority into the local delegation route. Managed preparation checks operator standing and preview before peer dispatch. This adds no new peer credential access or hosted placement.","inputs":["docs/security/remote-access-threat-model.md","src-server/security/station-control-authority-guard.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"The changed route uses the existing private sender reservation for managed preparation. No change to Monument records, durable ordering, transaction boundaries, result-delivery rules or reads.","inputs":["packages/monument/CONTEXT.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/README.md","note":"The changed route uses the existing private sender reservation for managed preparation. No change to Monument records, durable ordering, transaction boundaries, result-delivery rules or reads.","inputs":["packages/monument/README.md","src-server/routes/orchestration/orchestration.ts"]}
+  ]
+}

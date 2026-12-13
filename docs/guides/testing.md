@@ -2149,6 +2149,22 @@ photographed, recorded per screen as `uiAudit` in `gallery/capture.json`
 - blocking (serious/critical) axe violations, through
   `getBlockingAccessibilityViolations`.
 
+The collapsed dock has a separate check for partially covered controls.
+When a scroll area ends above the dock, Gallery checks whether the entire
+control fits and enough scroll remains to reveal it. This applies at any
+width. Fixed and sticky controls still count as covered if the dock blocks
+them. The browser tests check both a row that scrolls clear and a last row
+whose centre still hits the dock.
+
+At widths up to 600px, Gallery also records editable fields below 16px
+in `uiAudit.measured.smallFieldText`. The findings command prints `REVIEW`
+with the screen, control and computed size. These measurements are advisory.
+They cover text inputs, time inputs, textareas and single selects, including
+controls below the fold. Disabled, read-only and unrendered fields are skipped.
+Open disclosures in a focused test and check the longest selected value fits
+beside the caret. A tall enough control can still clip its text or cause
+Safari to zoom on focus. See the [notification settings test](../../src-ui/src/__tests__/notification-settings.browser.test.tsx).
+
 Overlap findings may include version 1 diagnostics copied from the same audit
 evaluation: painted boxes, control centres, intersection dimensions and centre,
 and hit-presence booleans. The first 16 admitted overlap occurrences can retain
@@ -3445,6 +3461,26 @@ the real text and grades its tool calls, for example
 `npx tsx scripts/evals/station-control-tool-use/run.ts --out <dir>`. It needs
 `ANTHROPIC_API_KEY` and is never run by CI or hooks; CI runs only the graders'
 tests. Compare a change with a baseline run of `main` on the same model.
+
+### Share one answer with an unpaired reader
+
+```bash
+npm run test:e2e:extended -- --spec=tests/answer-share-live.spec.ts
+```
+
+The [answer-sharing journey](../../tests/answer-share-live.spec.ts) starts
+an isolated Station and a local model fixture. It sends a prompt from Home,
+shares the reply from Chat and opens the link in a separate Chromium context.
+It checks that copying again leaves one link in Settings. The reader gets
+plain text and limited provenance without the prompt or agent instructions.
+The reader cannot list or revoke shares. The operator revokes the link in
+Settings and the reader reopens it in the original tab. A separate API link
+to the same turn opens in that tab and expires while Settings remains open.
+Check both the Expired row and the refused read without changing the clock.
+
+This covers new reads on one host. Revocation cannot recall an answer already
+delivered. The [service tests](../../src-server/services/share/__tests__/answer-share-service.test.ts)
+cover tool payloads and restricted references that the local reply lacks.
 
 ### Task-first Home and root readiness
 

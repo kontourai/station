@@ -2534,11 +2534,16 @@ describe('settings catalog completeness', () => {
   // `settings:theme` / `settings:accent-color` targets still reveal a row
   // rather than reporting a target that no longer exists.
   test.each([
-    ['theme', 'Theme'],
-    ['accent-color', 'Accent color'],
+    ['theme', 'Theme', 'Open Appearance', '/appearance'],
+    [
+      'accent-color',
+      'Accent color',
+      'Choose accent',
+      '/appearance?section=accent',
+    ],
   ])(
     'a recorded highlight=%s link reveals its row, which opens Appearance',
-    async (highlight, title) => {
+    async (highlight, title, label, path) => {
       navigateMock.mockClear();
       window.history.replaceState(
         {},
@@ -2555,10 +2560,10 @@ describe('settings catalog completeness', () => {
       )!;
       fireEvent.click(
         within(row).getByRole('button', {
-          name: `Open Appearance for ${title}`,
+          name: label,
         }),
       );
-      expect(navigateMock).toHaveBeenCalledWith('/appearance');
+      expect(navigateMock).toHaveBeenCalledWith(path);
     },
   );
 
@@ -2673,6 +2678,20 @@ describe('settings catalog completeness', () => {
     expect(screen.queryByLabelText('Defaults for')).toBeNull();
   });
 
+  test('finds quiet hours and text size from the names people see', async () => {
+    window.history.replaceState({}, '', '/settings?view=chat');
+    await renderSettings();
+    const filter = screen.getByRole('searchbox', { name: 'Filter settings' });
+    fireEvent.change(filter, { target: { value: 'quiet hours' } });
+    expect(
+      await screen.findByRole('checkbox', { name: 'Quiet hours' }),
+    ).toBeTruthy();
+    fireEvent.change(filter, { target: { value: 'text size' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Adjust text size' }));
+    expect(navigateMock).toHaveBeenCalledWith('/appearance?section=text');
+    expect(screen.queryByRole('checkbox', { name: 'Quiet hours' })).toBeNull();
+  });
+
   test('keeps the Settings filter focused while a result editor loads', async () => {
     overviewPreviewEnabled = true;
     configSnapshot = {
@@ -2722,10 +2741,15 @@ describe('settings catalog completeness', () => {
     expect(screen.getByRole('status').textContent).toContain(
       'No settings match',
     );
-    fireEvent.change(
-      screen.getByRole('searchbox', { name: 'Filter settings' }),
-      { target: { value: '' } },
-    );
+    const picker = screen.getByRole('combobox', {
+      name: 'Settings section',
+    }) as HTMLSelectElement;
+    expect(picker.selectedOptions[0]?.text).toBe('All sections');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(picker.selectedOptions[0]?.text).toBe('Appearance');
+    const search = screen.getByRole('searchbox', { name: 'Filter settings' });
+    expect(document.activeElement).toBe(search);
+    expect(search).toHaveProperty('value', '');
     expect(container.querySelector('#section-appearance')).toBeTruthy();
     expect(container.querySelector('#section-agent-runs')).toBeNull();
   });

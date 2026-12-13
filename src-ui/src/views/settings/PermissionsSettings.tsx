@@ -168,18 +168,13 @@ export function PermissionsSettings({
     <PageSection
       id="section-permissions"
       title="Permissions and safety"
-      description={
-        <>
-          What agents on {stationName} may do without asking. For: All projects.
-        </>
-      }
+      description={`What agents can do without asking across all projects on ${stationName}.`}
     >
-      <p>Each Station keeps its own.</p>
       <PageSection
         className="permissions-settings__summary"
         headingAs="h3"
         title="How it is set up now"
-        description="Saved settings. Open a setting to see more."
+        description="Select a summary item to open its setting."
         region
       >
         <dl className="permissions-settings__facts" aria-label="At a glance">
@@ -201,7 +196,12 @@ export function PermissionsSettings({
                     {name}
                   </Button>
                 ) : (
-                  <InlineLink to={to}>{name}</InlineLink>
+                  <InlineLink
+                    className="permissions-settings__fact-action"
+                    to={to}
+                  >
+                    {name}
+                  </InlineLink>
                 )}
               </dt>
               <dd>{value}</dd>

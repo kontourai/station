@@ -84,9 +84,9 @@ quiet loading stage: the Station mark and one status line naming the read in
 flight (**Opening conversation**, **Loading messages** or **Catching up**). A
 load that lands within a fraction of a second paints nothing. Past six seconds the stage adds
 **Taking longer than usual. Waiting on** the Station's name. A slow load offers
-no **Start new chat**. The exits belong to a load that failed: the recovery
-notice (Retry and Start new chat, which carries the draft) and the
-history-failure notice (Retry). While the open read is pending, the composer
+no **Start new chat**. If the check fails, **Resync** checks the chat again.
+The recovery notice offers **Retry** when Resync is unavailable. **Start new chat**
+carries the draft. A separate history failure has its own **Retry**. While the open read is pending, the composer
 stays editable for a draft but runs nothing: Send, Enter and slash commands
 wait, and with a draft Send says it can send once the chat opens
 ([stage](../../src-ui/src/components/conversation/ConversationLoadingStage.tsx),
@@ -936,9 +936,9 @@ main turn ends, using the server count and oldest reported start. Failed history
 continuation observation shows Status unavailable and withholds the cached
 working clock; the remote turn may still be running. Already loaded transcript
 content stays visible through a failed refresh. A failed continuation check owns
-one compact, neutral notice with Retry and Start new chat actions. It omits the
-chat title and supersedes historical failure and agent-availability banners at
-the composer; the transcript still retains actual provider failures. Outside
+one compact notice. It leaves the retry to Resync when present and omits the
+chat title. It replaces historical failure and agent availability banners at
+the composer. The transcript retains actual provider failures. Outside
 that recovery state, an unavailable engine links to its engine settings rather
 than suggesting a model change. A successful empty history read
 replaces that retained content, and switching conversations clears it. Its Resync action
@@ -1051,7 +1051,7 @@ keyboard loses them too; Station has no keyboard-presence signal, and that
 limit is accepted.
 
 The pill uses compact state labels such as Sending, Starting, Thinking, and
-Reconnecting. The **Chat workspace** preview shows **Running** with the active
+Reconnecting. The **Chat workspace** preview shows **Working** with the active
 tool name and the elapsed turn time when available.
 **Sending** covers the chat's own send until Station's delivery lookup says it
 has the message; from then until the agent has its turn (no turn open on the
@@ -1112,8 +1112,8 @@ row labelled **Continued after restart** (`stationRestartContinuation`), and
 like any newer row it retires the Continue action. A row without answer text has no Basis chip. The pill's state changes animate its width with
 the shared motion token, while the clock reserves a stable text column. A running
 tool call's label carries a highlight moving through its text; settled calls
-and approval requests stay still. The streaming row's "Running <tool>" line
-use the same running rule as the tool rows, so a call waiting on approval
+and approval requests stay still. The streaming row's "Working · <tool>" line
+uses the same running rule as the tool rows, so a call waiting on approval
 never reads as running in one place and not another. A queued steer's
 "Waiting for tools to finish" reads the server's record of the open turn's
 running calls, the same fact the status pill reads, so the two agree after a

@@ -15,6 +15,9 @@ Settings row from the [command palette](../guides/keyboard-shortcuts.md#command-
 | Browser & devices | **Advanced** | On this Station, per Project for the Browser rows |
 | Device hosts | **Advanced** | On this Station |
 
+Search for **quiet hours** to set a delivery window, or **text size** to
+open Appearance. **Clear search** returns to the section you were reading.
+
 In **Notifications**, browser Web Push reflects the selected Station’s
 registration. Turning it off removes the local subscription. Station
 reports failed registration cleanup separately.
