@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { activeChatsStore } from '../contexts/ActiveChatsContext';
 import type { ChatContentPart } from '../contexts/active-chats-state';
 import {
@@ -60,64 +60,20 @@ export function useStreamingContent(sessionId: string) {
     contentRevision: 0,
   }));
 
-  const latestStreamingTextRef = useRef(state.streamingText);
-  const syncedSessionIdRef = useRef(sessionId);
-
   useEffect(() => {
-    let burstUntil = 0;
+    let latest = readStreamingContent(sessionId);
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const flush = (initial = latestStreamingTextRef.current) => {
-      timer = undefined;
-      const text = latestStreamingTextRef.current;
-      // Multiple deltas in this window signal a sustained stream.
-      burstUntil = initial === text ? 0 : performance.now() + FIRST_FLUSH_MS;
-      setState((prev) =>
-        prev.streamingText === text
-          ? prev
-          : {
-              ...prev,
-              streamingText: text,
-              contentRevision: prev.contentRevision + 1,
-            },
-      );
-    };
+    let burstUntil = 0;
 
-    if (syncedSessionIdRef.current !== sessionId) {
-      // The same row was handed another chat (the streaming row is not keyed
-      // by session). What was flushed belongs to the previous chat: `sync`
-      // below would keep that text for as long as this chat has any.
-      syncedSessionIdRef.current = sessionId;
-      const current = readStreamingContent(sessionId);
-      latestStreamingTextRef.current = current.streamingText;
-      setState((prev) => ({
-        ...current,
-        contentRevision: prev.contentRevision + 1,
-      }));
-    }
-    const sync = () => {
-      const {
-        hasContent,
-        contentParts,
-        streamingText: currentStreamingText,
-      } = readStreamingContent(sessionId);
-      latestStreamingTextRef.current = currentStreamingText;
-
-      if (!currentStreamingText) {
-        clearTimeout(timer);
-        timer = undefined;
-        burstUntil = 0;
-      } else if (!timer && isDocumentVisible()) {
-        const delay =
-          performance.now() < burstUntil ? BURST_FLUSH_MS : FIRST_FLUSH_MS;
-        timer = setTimeout(flush, delay, currentStreamingText);
-      }
-
-      // Completed parts and clears must land before the next text flush.
+    // A reused row starts with this chat's buffered text. During a batch,
+    // publish completed parts immediately and keep the last painted text.
+    const publish = (deferText = false) => {
+      const { hasContent, contentParts, streamingText } = latest;
       setState((prev) => {
+        const text = deferText ? prev.streamingText : streamingText;
         const parts = sameContentParts(prev.contentParts, contentParts)
           ? prev.contentParts
           : contentParts;
-        const text = currentStreamingText ? prev.streamingText : '';
         if (
           prev.hasContent === hasContent &&
           prev.contentParts === parts &&
@@ -132,13 +88,36 @@ export function useStreamingContent(sessionId: string) {
         };
       });
     };
-    const unsubscribe = activeChatsStore.subscribe(sync);
-    const stopWatchingVisibility = subscribeDocumentVisibility(() => {
+    const cancel = () => {
       clearTimeout(timer);
       timer = undefined;
-      if (isDocumentVisible()) flush();
+      burstUntil = 0;
+    };
+    const unsubscribe = activeChatsStore.subscribe(() => {
+      const previous = latest.streamingText;
+      latest = readStreamingContent(sessionId);
+      const text = latest.streamingText;
+      if (!text) cancel();
+      else if (text !== previous && !timer && isDocumentVisible()) {
+        const delay =
+          performance.now() < burstUntil ? BURST_FLUSH_MS : FIRST_FLUSH_MS;
+        timer = setTimeout(() => {
+          timer = undefined;
+          // Multiple deltas in one window signal a sustained stream.
+          burstUntil =
+            text === latest.streamingText
+              ? 0
+              : performance.now() + FIRST_FLUSH_MS;
+          publish();
+        }, delay);
+      }
+      publish(Boolean(text));
     });
-    sync();
+    const stopWatchingVisibility = subscribeDocumentVisibility(() => {
+      cancel();
+      if (isDocumentVisible()) publish();
+    });
+    publish();
 
     return () => {
       unsubscribe();

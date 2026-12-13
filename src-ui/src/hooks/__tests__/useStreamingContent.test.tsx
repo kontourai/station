@@ -104,6 +104,26 @@ describe('useStreamingContent', () => {
     expect(hook.result.current.contentRevision).toBe(4);
   });
 
+  test('an unchanged tail cannot start a batch or slow the next isolated delta', () => {
+    const hook = renderHook(() => useStreamingContent('session'));
+    act(() => {
+      publishTail('a');
+      vi.advanceTimersByTime(50);
+      publishTail('a');
+      vi.advanceTimersByTime(40);
+      publishTail('ab');
+      vi.advanceTimersByTime(10);
+    });
+    expect(hook.result.current.streamingText).toBe('a');
+    act(() => vi.advanceTimersByTime(40));
+    expect(hook.result.current.streamingText).toBe('ab');
+    act(() => {
+      publishTail('abc');
+      vi.advanceTimersByTime(50);
+    });
+    expect(hook.result.current.streamingText).toBe('abc');
+  });
+
   test('an idle gap after a busy window restores the short delay', () => {
     const hook = renderHook(() => useStreamingContent('session'));
     act(() => {
