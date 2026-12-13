@@ -1222,7 +1222,8 @@ state:
   of it is returned. On the `root:conversations` knowledge root,
   `GET /api/knowledge/roots/:rootId/records` leaves it out and
   `GET /api/knowledge/roots/:rootId/records/:id` answers 404 for it.
-  `GET /monitoring/events` (history and live) leaves out its rows. For a
+  `GET /monitoring/events` (history and live) leaves out its rows, and
+  content rows that name no Session. For a
   job whose runs land in the chat, `GET /scheduler/jobs/:target/logs`
   answers the read refusal, and `GET /api/runs`, `GET /api/runs/:runId` and
   `POST /api/runs/output` leave its runs out; the job's state and schedule
@@ -1231,12 +1232,15 @@ state:
   the held chat's line keeps its state and loses its last request and
   outcome.
 - The held chat's own Agent, or a delegate's, sending work into, starting,
-  interrupting, renaming (`POST /api/conversations/:id/agent-title`) or
-  deleting (`DELETE /agents/:slug/conversations/:id`) a conversation
-  other than its own and its delegates, here or on another Station, through
-  the same routes. These answer 403 `automation_chat_held` with
-  `AUTOMATION_CHAT_HELD_SEND_MESSAGE`. A new chat it starts here is its
+  interrupting or renaming (`POST /api/conversations/:id/agent-title`) a
+  conversation other than its own and its delegates, here or on another
+  Station, through the same routes. These answer 403 `automation_chat_held`
+  with `AUTOMATION_CHAT_HELD_SEND_MESSAGE`. A new chat it starts here is its
   delegate and is held with it.
+- The held chat's own Agent, or a delegate's, deleting another conversation
+  (`DELETE /agents/:slug/conversations/:id`) or writing an assessment or
+  narrative of another chat's turn. These answer 403 `automation_chat_held`
+  with `AUTOMATION_CHAT_HELD_CHANGE_MESSAGE`.
 - The held chat's own Agent, or a delegate's, starting work outside its
   chat: `POST /scheduler/jobs`, `PUT /scheduler/jobs/:target`, its `enable`
   and `POST /scheduler/jobs/:target/run` for a job whose runs would not all

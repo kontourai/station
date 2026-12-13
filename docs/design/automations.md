@@ -232,7 +232,8 @@ What is held, whatever the preview state and whatever the client:
   search (`search_knowledge`) included, leave the held chat's rows out, and
   `list_knowledge_records` and `get_knowledge_record` answer as if it were
   absent. Monitoring history and its live stream leave out the held chat's
-  rows, which carry its tool input and output and its reasoning. A job whose
+  rows, which carry its tool input and output and its reasoning, and the
+  content rows a turn with no conversation yet writes without naming one. A job whose
   runs land in the held chat keeps its state and schedule in another chat's
   Agent's job list, without its logs, runs or run output. In another
   Session's Task brief, the held chat keeps its line and state and loses its
@@ -272,6 +273,10 @@ What is not held:
   runtime error and blocked reason.
 - The server log: an Agent reads it only after the person approves that
   read in chat, and the approval says it may contain conversation content.
+- Operator configuration tools (`update_agent`, `update_config`,
+  `install_skill`, `create_integration` and the like): a later Session of a
+  held chat that acts for the operator can use them as any operator chat
+  can. They change Station's configuration, not another chat.
 - The session inventory: attachment names, tool names, output items and
   child Session ids.
 - What the chat's own Agent writes to its own Task (summary, records,
