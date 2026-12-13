@@ -22,12 +22,17 @@ import { settingsDeepLinkUrl } from '../../views/settings/settings-deep-link';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
+import { LazyBoundary } from '../LazyBoundary';
+import { SkeletonBlock } from '../state';
 import { Toggle } from '../Toggle';
-import {
-  ReplayCaptureControls,
-  type ReplayCaptureSource,
-} from './ReplayCaptureControls';
+import type { ReplayCaptureSource } from './ReplayCaptureControls';
 import { SessionGoalControl } from './SessionGoalControl';
+
+// Keep the recorder and replay controller out of the ordinary settings load.
+const loadReplayControls = () =>
+  import('./ReplayCaptureControls').then(({ ReplayCaptureControls }) => ({
+    default: ReplayCaptureControls,
+  }));
 
 interface ChatSettingsPanelProps {
   sessionId?: string;
@@ -319,9 +324,12 @@ export function ChatSettingsPanel({
       (onReplayConversation || replayCaptureSource) ? (
         <fieldset className="chat-settings__section">
           <legend className="chat-settings__label">Event replay</legend>
-          <ReplayCaptureControls
-            source={replayCaptureSource}
-            onOpen={onClose}
+          <LazyBoundary
+            load={loadReplayControls}
+            surface={{ id: 'replay-controls', label: 'replay controls' }}
+            componentProps={{ source: replayCaptureSource, onOpen: onClose }}
+            pending={<SkeletonBlock label="Loading replay controls" />}
+            shareAcrossMounts
           />
           {onReplayConversation && (
             <>
