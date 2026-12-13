@@ -1,0 +1,13 @@
+{
+  "revision": "065c1ea72fc50a1b7033d7cff8c81eb66bfd9848",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Re-reviewed the Settings action projection after it moved into the existing post-query lazy boundary. The catalog still controls visibility, localized Settings scope, and permission destinations. The preview-only result presentation, approval summary, and Ask keyboard behavior match the guide.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Re-reviewed the Settings action projection after it moved into the existing post-query lazy boundary. The catalog still controls visibility, localized Settings scope, and permission destinations. The preview-only result presentation, approval summary, and Ask keyboard behavior match the guide.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Re-reviewed the Settings action projection after it moved into the existing post-query lazy boundary. The catalog still controls visibility, localized Settings scope, and permission destinations. The preview-only result presentation, approval summary, and Ask keyboard behavior match the guide.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Re-reviewed the Settings action projection after it moved into the existing post-query lazy boundary. The catalog still controls visibility, localized Settings scope, and permission destinations. The preview-only result presentation, approval summary, and Ask keyboard behavior match the guide.","inputs":["src-ui/src/components/CommandPalette.tsx"]}
+  ]
+}

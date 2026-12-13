@@ -53,7 +53,6 @@ import type {
   ChildChatTarget,
 } from './ChildChatNavigationContext';
 import { ChildChatOutlet } from './ChildChatNavigationContext';
-import { ContinueInProjectDialog } from './ContinueInProjectDialog';
 import { inboxRetryable, refreshInboxActionList } from './inboxRetry';
 import { reportDraftStart } from './reportDraftStart';
 import { runSeveralModelStart } from './severalModelStart';
@@ -274,11 +273,8 @@ import { WorkspaceStationState } from '../notifications/StationConditions';
 import { SkillShortcutRegistrar } from '../SkillShortcutRegistrar';
 import { SplitPaneCompanion } from '../SplitPaneLayout';
 import { ErrorState, SkeletonBlock } from '../state';
-import {
-  ActiveWorkContextFrame,
-  ActiveWorkModalBoundary,
-  type ActiveWorkPanel,
-} from './ActiveWorkContextFrame';
+import { ActiveWorkBackground } from './ActiveWorkBackground';
+import type { ActiveWorkPanel } from './ActiveWorkContextFrame';
 import {
   BackgroundDraftStart,
   type BackgroundDraftStartRequest,
@@ -300,7 +296,6 @@ import {
   ChatPaneFileDropBoundary,
   isChatPaneFileDropEnabled,
 } from './ChatPaneFileDropBoundary';
-import { ChatRenameDialog } from './ChatRenameDialog';
 import { ChatWorkspaceHeader } from './ChatWorkspaceHeader';
 import type { ComposerActionsMenuProps } from './ComposerActionsMenu';
 import { ConversationPickerRecovery } from './ConversationPickerRecovery';
@@ -516,6 +511,11 @@ const loadSessionContextSheet = () =>
   import('./SessionContextSheet').then((module) => ({
     default: module.SessionContextSheet,
   }));
+const loadActiveWorkContextFrame = () =>
+  import('./ActiveWorkContextFrame').then((module) => ({
+    default: module.ActiveWorkContextFrame,
+  }));
+
 const loadChatDockSessionInventoryHost = () =>
   import('./ChatDockWorkspaceControls').then((module) => ({
     default: module.ChatDockSessionInventoryHost,
@@ -537,6 +537,16 @@ const loadChatsSplit = () =>
 const loadMobileInboxPanel = () =>
   import('./MobileInboxPanel').then((module) => ({
     default: module.MobileInboxPanel,
+  }));
+
+const loadChatRenameDialog = () =>
+  import('./ChatRenameDialog').then((module) => ({
+    default: module.ChatRenameDialog,
+  }));
+
+const loadContinueInProject = () =>
+  import('./ContinueInProjectDialog').then((module) => ({
+    default: module.ContinueInProjectDialog,
   }));
 
 const loadDockStartComposer = () =>
@@ -3461,8 +3471,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       executionOnCurrentStation,
       options,
     );
-    if (sessionId && selection.permissions)
-      updateChat(sessionId, selection.permissions);
+    if (sessionId && (selection.permissions || selection.workspaceMode))
+      updateChat(sessionId, {
+        ...selection.permissions,
+        startWorkspaceMode: selection.workspaceMode,
+      });
     return {
       sessionId,
       agentSlug: agent.slug,
@@ -4351,11 +4364,17 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // registered by `chrome` (`useDockShellChrome`), not here.
   useChatDockKeyboardShortcuts({
     sessions,
-    activeSessionId:
-      importedSessionId || isChildReaderOpen ? null : activeSessionId,
+    closeTabVisible:
+      isPaneOpen &&
+      !readerCovered &&
+      (!isFullscreenPlacement || fullscreenOnScreen),
     activeSession:
       importedSessionId || isChildReaderOpen ? null : activeSession,
-    onCloseCurrent: importedSessionId ? closeImportedSession : undefined,
+    onCloseCurrent: importedSessionId
+      ? closeImportedSession
+      : activeSession && !showOpeningIdentity
+        ? () => removeSession(activeSession.id)
+        : undefined,
     onNewChat: openNewChatDirect,
     setShowSessionPicker,
     onOpenChatPalette: chatWorkspace ? openChatPalette : undefined,
@@ -6263,7 +6282,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               ].join('|')}
               selectFiles={chatInput.selectAttachmentFiles}
             >
-              <ActiveWorkModalBoundary
+              <ActiveWorkBackground
                 active={Boolean(
                   isCommandLauncherOpen ||
                     isDelegationLauncherOpen ||
@@ -6842,30 +6861,34 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         !importedSessionId &&
                         activeSession?.projectSlug &&
                         !isMobile && (
-                          <ActiveWorkContextFrame
-                            panel={activeWorkPanel}
-                            isMobile={false}
-                            session={activeSession}
-                            gitStatus={gitStatus}
-                            canOpenFiles={!!sessionCodingLayout}
-                            onClose={() => setActiveWorkPanel(null)}
-                            onOpenFile={(file) => {
-                              if (sessionCodingLayout) {
-                                setLayout(
-                                  activeSession.projectSlug!,
-                                  sessionCodingLayout.slug,
-                                  {
-                                    openFilePreviewIntent: {
-                                      projectSlug: activeSession.projectSlug!,
-                                      path: file,
+                          <LazyBoundary
+                            load={loadActiveWorkContextFrame}
+                            shareAcrossMounts
+                            pending={null}
+                            componentProps={{
+                              panel: activeWorkPanel,
+                              isMobile: false,
+                              session: activeSession,
+                              gitStatus,
+                              canOpenFiles: !!sessionCodingLayout,
+                              onClose: () => setActiveWorkPanel(null),
+                              onOpenFile: (file) => {
+                                if (sessionCodingLayout) {
+                                  setLayout(
+                                    activeSession.projectSlug!,
+                                    sessionCodingLayout.slug,
+                                    {
+                                      openFilePreviewIntent: {
+                                        projectSlug: activeSession.projectSlug!,
+                                        path: file,
+                                      },
                                     },
-                                  },
-                                );
-                              }
+                                  );
+                                }
+                              },
+                              onOpenProjectContext: () =>
+                                setProject(activeSession.projectSlug!),
                             }}
-                            onOpenProjectContext={() =>
-                              setProject(activeSession.projectSlug!)
-                            }
                           />
                         )}
                       {workspaceShown &&
@@ -7507,37 +7530,42 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     </div>
                   </>
                 )}
-              </ActiveWorkModalBoundary>
+              </ActiveWorkBackground>
               {activeWorkPanel && activeSession?.projectSlug && isMobile && (
-                <ActiveWorkContextFrame
-                  panel={activeWorkPanel}
-                  isMobile
-                  session={activeSession}
-                  gitStatus={gitStatus}
-                  canOpenFiles={!!sessionCodingLayout}
-                  returnFocusTarget={mobileChatActionsTrigger(
-                    activeWorkPanelTriggerRef.current ??
-                      composerMenuTriggerRef.current,
-                  )}
-                  onClose={() => setActiveWorkPanel(null)}
-                  onOpenFile={(file) => {
-                    setActiveWorkPanel(null);
-                    if (sessionCodingLayout) {
-                      setLayout(
-                        activeSession.projectSlug!,
-                        sessionCodingLayout.slug,
-                        {
-                          openFilePreviewIntent: {
-                            projectSlug: activeSession.projectSlug!,
-                            path: file,
+                <LazyBoundary
+                  load={loadActiveWorkContextFrame}
+                  shareAcrossMounts
+                  pending={null}
+                  componentProps={{
+                    panel: activeWorkPanel,
+                    isMobile,
+                    session: activeSession,
+                    gitStatus,
+                    canOpenFiles: !!sessionCodingLayout,
+                    returnFocusTarget: mobileChatActionsTrigger(
+                      activeWorkPanelTriggerRef.current ??
+                        composerMenuTriggerRef.current,
+                    ),
+                    onClose: () => setActiveWorkPanel(null),
+                    onOpenFile: (file) => {
+                      setActiveWorkPanel(null);
+                      if (sessionCodingLayout) {
+                        setLayout(
+                          activeSession.projectSlug!,
+                          sessionCodingLayout.slug,
+                          {
+                            openFilePreviewIntent: {
+                              projectSlug: activeSession.projectSlug!,
+                              path: file,
+                            },
                           },
-                        },
-                      );
-                    }
-                  }}
-                  onOpenProjectContext={() => {
-                    setActiveWorkPanel(null);
-                    setProject(activeSession.projectSlug!);
+                        );
+                      }
+                    },
+                    onOpenProjectContext: () => {
+                      setActiveWorkPanel(null);
+                      setProject(activeSession.projectSlug!);
+                    },
                   }}
                 />
               )}
@@ -7587,16 +7615,20 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             {chatWorkspace &&
               renameTrigger &&
               activeSession?.conversationId && (
-                <ChatRenameDialog
+                <LazyBoundary
                   key={activeSession.conversationId}
-                  conversationId={activeSession.conversationId}
-                  agentSlug={activeSession.agentSlug}
-                  title={activeSession.title}
-                  returnFocusTarget={renameTrigger}
-                  onRename={(title) =>
-                    handleTitleUpdate(activeSession.id, title)
-                  }
-                  onClose={() => setRenameTrigger(null)}
+                  load={loadChatRenameDialog}
+                  surface={{ id: 'rename-chat', label: 'Rename chat' }}
+                  componentProps={{
+                    conversationId: activeSession.conversationId,
+                    agentSlug: activeSession.agentSlug,
+                    title: activeSession.title,
+                    returnFocusTarget: renameTrigger,
+                    onRename: (title) =>
+                      handleTitleUpdate(activeSession.id, title),
+                    onClose: () => setRenameTrigger(null),
+                  }}
+                  pending={null}
                 />
               )}
 
@@ -7710,74 +7742,79 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               />
             )}
 
-            <LazyBoundary
-              load={loadChatDockModalStack}
-              componentProps={{
-                goalSessionId: activeSession?.currentSessionId,
-                agents,
-                projects:
-                  hasImmutableProjectScope && projectSlug
-                    ? projects.filter((project) => project.slug === projectSlug)
-                    : projects,
-                sessions,
-                showChatSettings: !chatWorkspace && showChatSettings,
-                showSessionPicker: !chatWorkspace && showSessionPicker,
-                sideChatsEnabled,
-                chatFontSize,
-                defaultFontSize,
-                showReasoning,
-                showToolDetails,
-                autoHideEnabled,
-                onReplayConversation:
-                  chatWorkspace || activeSession?.replay || !hostConversation
-                    ? undefined
-                    : handleReplayConversation,
-                replayCaptureSource:
-                  hostConversation && activeSession && !activeSession.replay
-                    ? {
-                        apiBase,
-                        agentName: activeSession.agentName,
-                        source: {
-                          threadId:
-                            activeSession.currentSessionId ?? activeSession.id,
-                          conversationId: activeSession.conversationId,
-                          agentSlug: activeSession.agentSlug,
-                          provider: activeSession.provider,
-                          model: activeSession.model,
-                        },
-                      }
-                    : undefined,
-                onCloseSettings: () => setShowChatSettings(() => false),
-                // #3310: "Summarize chat" demoted out of the transcript — this
-                // gear panel is the entry point; the card renders only once a
-                // summary exists, generation is in flight, or generation failed.
-                sessionSummary:
-                  activeSession?.conversationId && activeSession.agentSlug
-                    ? {
-                        isGenerating: generateSessionSummary.isPending,
-                        onGenerate: () =>
-                          generateSessionSummary.mutate({
+            {!chatWorkspace && (showChatSettings || showSessionPicker) && (
+              <LazyBoundary
+                load={loadChatDockModalStack}
+                componentProps={{
+                  goalSessionId: activeSession?.currentSessionId,
+                  agents,
+                  projects:
+                    hasImmutableProjectScope && projectSlug
+                      ? projects.filter(
+                          (project) => project.slug === projectSlug,
+                        )
+                      : projects,
+                  sessions,
+                  showChatSettings,
+                  showSessionPicker,
+                  sideChatsEnabled,
+                  chatFontSize,
+                  defaultFontSize,
+                  showReasoning,
+                  showToolDetails,
+                  autoHideEnabled,
+                  onReplayConversation:
+                    chatWorkspace || activeSession?.replay || !hostConversation
+                      ? undefined
+                      : handleReplayConversation,
+                  replayCaptureSource:
+                    hostConversation && activeSession && !activeSession.replay
+                      ? {
+                          apiBase,
+                          agentName: activeSession.agentName,
+                          source: {
+                            threadId:
+                              activeSession.currentSessionId ??
+                              activeSession.id,
+                            conversationId: activeSession.conversationId,
                             agentSlug: activeSession.agentSlug,
-                            conversationId: activeSession.conversationId!,
-                          }),
-                        agentSlug: activeSession.agentSlug,
-                        conversationId: activeSession.conversationId,
-                      }
-                    : undefined,
-                onCloseSessionPicker: () => {
-                  cancelReaderOpen();
-                  setShowSessionPicker(false);
-                },
-                // Discovery is not proof that a writable Session exists. The lazy
-                // controller resolves, opens, and binds this row as one command.
-                onSessionPickerSelect: openConversationForDock,
-                onChatFontSizeChange: setChatFontSize,
-                onShowReasoningChange: setShowReasoning,
-                onShowToolDetailsChange: setShowToolDetails,
-                onAutoHideChange: setAutoHideEnabled,
-              }}
-              pending={null}
-            />
+                            provider: activeSession.provider,
+                            model: activeSession.model,
+                          },
+                        }
+                      : undefined,
+                  onCloseSettings: () => setShowChatSettings(() => false),
+                  // #3310: "Summarize chat" demoted out of the transcript — this
+                  // gear panel is the entry point; the card renders only once a
+                  // summary exists, generation is in flight, or generation failed.
+                  sessionSummary:
+                    activeSession?.conversationId && activeSession.agentSlug
+                      ? {
+                          isGenerating: generateSessionSummary.isPending,
+                          onGenerate: () =>
+                            generateSessionSummary.mutate({
+                              agentSlug: activeSession.agentSlug,
+                              conversationId: activeSession.conversationId!,
+                            }),
+                          agentSlug: activeSession.agentSlug,
+                          conversationId: activeSession.conversationId,
+                        }
+                      : undefined,
+                  onCloseSessionPicker: () => {
+                    cancelReaderOpen();
+                    setShowSessionPicker(false);
+                  },
+                  // Discovery is not proof that a writable Session exists. The lazy
+                  // controller resolves, opens, and binds this row as one command.
+                  onSessionPickerSelect: openConversationForDock,
+                  onChatFontSizeChange: setChatFontSize,
+                  onShowReasoningChange: setShowReasoning,
+                  onShowToolDetailsChange: setShowToolDetails,
+                  onAutoHideChange: setAutoHideEnabled,
+                }}
+                pending={null}
+              />
+            )}
 
             {activeSession?.conversationId &&
             activeSession.conversationOpenPending ? (
@@ -7813,11 +7850,19 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
 
             <ShareIntakeController />
             {continueInProject && (
-              <ContinueInProjectDialog
-                conversation={continueInProject.conversation}
-                sourceOwnerKey={continueInProject.ownerKey}
-                sourceProjectSlug={continueInProject.sourceProjectSlug}
-                onClose={() => setContinueInProject(null)}
+              <LazyBoundary
+                load={loadContinueInProject}
+                surface={{
+                  id: 'continue-in-project',
+                  label: 'Save to Project',
+                }}
+                componentProps={{
+                  conversation: continueInProject.conversation,
+                  sourceOwnerKey: continueInProject.ownerKey,
+                  sourceProjectSlug: continueInProject.sourceProjectSlug,
+                  onClose: () => setContinueInProject(null),
+                }}
+                pending={null}
               />
             )}
           </MarkdownLinkContext.Provider>

@@ -12,6 +12,7 @@ export function ModelRuntimeOptionFields({
   disabled,
   effortPresentation = 'select',
   agentEngineScoped = false,
+  effortSource,
   onRuntimeOptionChange,
 }: {
   /** Unique per mount — two pickers on one page must not share input ids. */
@@ -24,6 +25,7 @@ export function ModelRuntimeOptionFields({
   /** The picker exposes choices; compact editors retain their native select. */
   effortPresentation?: 'select' | 'choices';
   agentEngineScoped?: boolean;
+  effortSource?: string;
   onRuntimeOptionChange: (
     key: string,
     value: string | number | boolean | null | undefined,
@@ -83,7 +85,13 @@ export function ModelRuntimeOptionFields({
             showEffortDescription ? `${effortGroup}-description` : undefined
           }
         >
-          <legend>{agentEngineScoped ? 'Effort' : 'Thinking effort'}</legend>
+          <legend>
+            {effortSource
+              ? `Effort · from ${effortSource}`
+              : agentEngineScoped
+                ? 'Effort'
+                : 'Thinking effort'}
+          </legend>
           {effortChoices.map((option) => (
             <label key={option}>
               <input

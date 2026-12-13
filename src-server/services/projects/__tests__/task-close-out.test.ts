@@ -1,8 +1,8 @@
 /**
  * #3161: Task close-out on merge, over the REAL `TaskGraphService` (its
  * store, keep ledger, status transitions and mutation lock) and the real
- * reconciler. Only the forge is a stand-in: a fake provider that answers
- * each pull request with the state the test gives it.
+ * reconciler. Only the forge is a stand-in. GitHub cases inject a CLI
+ * transport, other cases use a fake provider.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,6 +15,7 @@ import type {
 import type { TaskStatus } from '@kontourai/station-contracts/task-graph';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { GitHubPullRequestProvider } from '../../pull-requests/github-pull-request-provider.js';
 import { createTaskCloseOut } from '../task-close-out.js';
 import { TaskGraphService } from '../task-graph-service.js';
 
@@ -51,6 +52,7 @@ const answer = (data: PullRequest): PullRequestResult<PullRequest> => ({
 
 /** The state the fake forge reports for `owner/name#ref`; OPEN when unlisted. */
 type Forge = {
+  keptNativeId?: string;
   states: Record<string, string>;
   /** Pull requests whose provider answer names another repository. */
   renamed: Set<string>;
@@ -179,7 +181,7 @@ function fixture(forge: Partial<Forge> = {}) {
           host: 'github.com',
           repository,
           ref,
-          nativeId: `native-${ref}`,
+          nativeId: world.keptNativeId ?? `native-${ref}`,
           provenance: {
             sessionId,
             turnId: `turn-${ref}`,
@@ -194,6 +196,90 @@ function fixture(forge: Partial<Forge> = {}) {
     status: (taskId: string) => graph.readTask(taskId)?.status,
   };
 }
+
+describe('Task close-out through the published change observer', () => {
+  const merged = {
+    number: 42,
+    base: { repo: { full_name: 'Owner/Repo' } },
+    html_url: 'https://github.com/owner/repo/pull/42',
+    state: 'closed',
+    merged: true,
+    merged_at: '2026-12-10T01:00:00Z',
+  };
+
+  test.each([
+    { name: 'a verified merge', response: merged, outcome: 'closed' },
+    {
+      name: 'closed without merging',
+      response: { ...merged, merged: false, merged_at: null },
+      outcome: 'pending',
+    },
+    {
+      name: 'an open change',
+      response: { ...merged, state: 'open', merged: false, merged_at: null },
+      outcome: 'pending',
+    },
+    {
+      name: 'inconsistent merge facts',
+      response: { ...merged, merged_at: null },
+      outcome: 'pending',
+    },
+    {
+      name: 'a transferred repository',
+      response: { ...merged, base: { repo: { full_name: 'owner/other' } } },
+      outcome: 'pending',
+    },
+    {
+      name: 'another native id',
+      response: merged,
+      nativeId: '99',
+      outcome: 'pending',
+    },
+    { name: 'an unavailable read', response: null, outcome: 'pending' },
+  ])('uses one read for $name', async ({ response, outcome, nativeId }) => {
+    const f = fixture({ keptNativeId: nativeId ?? '42' });
+    const task = await f.task();
+    await f.keep(task.id, '42');
+    const transport = vi.fn(async (_args: string[]) => {
+      if (!response) throw new Error('unavailable');
+      return { stdout: JSON.stringify(response) };
+    });
+    const github = new GitHubPullRequestProvider(transport);
+    const closeOut = createTaskCloseOut({
+      taskGraph: f.graph,
+      providers: () => [github],
+    });
+    await expect(closeOut.reconcile(task.id)).resolves.toBe(outcome);
+    expect(f.status(task.id)).toBe(
+      outcome === 'closed' ? 'done' : 'in_progress',
+    );
+    expect(transport.mock.calls.map(([args]) => args)).toEqual([
+      [
+        'api',
+        '--hostname',
+        'github.com',
+        '--method',
+        'GET',
+        'repos/owner/repo/pulls/42',
+      ],
+    ]);
+  });
+
+  test('an unsupported observer can use the provider detail read, but an error cannot', async () => {
+    const f = fixture({ states: { 'owner/repo#1': 'MERGED' } });
+    const task = await f.task();
+    await f.keep(task.id, '1');
+    const provider = f.providers()[0]!;
+    provider.observeMergeByIdentity = async () => {
+      throw new Error('offline');
+    };
+    await expect(f.closeOut.reconcile(task.id)).resolves.toBe('pending');
+    expect(f.reads).toEqual([]);
+    provider.observeMergeByIdentity = async () => ({ state: 'unsupported' });
+    await expect(f.closeOut.reconcile(task.id)).resolves.toBe('closed');
+    expect(f.reads).toEqual(['owner/repo#1']);
+  });
+});
 
 describe('Task close-out on merge', () => {
   test('moves an opted-in Task to done once every kept pull request is merged', async () => {

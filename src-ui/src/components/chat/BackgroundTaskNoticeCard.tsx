@@ -1,40 +1,38 @@
 import type { ChildWorkTerminalDisplayStatus } from '@kontourai/station-contracts/child-work';
 import type { BackgroundTaskNotice } from '../../contexts/active-chats-state';
 import { childWorkSummaryLabel } from '../../utils/child-work-display';
-import { STATUS_GLYPH_BY_STATE } from '../status/StatusGlyph';
+import {
+  LiveStatusGlyph,
+  type LiveStatusGlyphKind,
+} from '../status/LiveStatusGlyph';
 import { LazyMarkdown } from './LazyMarkdown';
 import './BackgroundTaskNoticeCard.css';
 
 interface NoticeStatusPresentation {
   /** Visible status text. It carries the meaning; the glyph only marks it. */
   text: string;
-  glyph: string;
+  glyph: LiveStatusGlyphKind | '?';
   tone: 'success' | 'danger' | 'muted' | 'warning';
 }
 
-/**
- * The glyph and tone come from the shared lifecycle vocabulary
- * (`StatusGlyph`), so a finished task here reads like a finished chat
- * everywhere else. The two outcomes nobody confirmed share the caution tone:
- * neither may look like a success or a confirmed stop (#2459).
- */
+// Unconfirmed outcomes share the caution tone (#2459).
 const NOTICE_STATUS: Record<
   ChildWorkTerminalDisplayStatus,
   NoticeStatusPresentation
 > = {
   completed: {
     text: 'Task finished',
-    glyph: STATUS_GLYPH_BY_STATE.Completed.glyph,
+    glyph: 'done',
     tone: 'success',
   },
   failed: {
     text: 'Task failed',
-    glyph: STATUS_GLYPH_BY_STATE.Failed.glyph,
+    glyph: 'failed',
     tone: 'danger',
   },
   cancelled: {
     text: 'Task canceled',
-    glyph: STATUS_GLYPH_BY_STATE.Stopped.glyph,
+    glyph: 'canceled',
     tone: 'muted',
   },
   'stopped-unconfirmed': {
@@ -49,7 +47,7 @@ const NOTICE_STATUS: Record<
   },
   interrupted: {
     text: 'Task interrupted',
-    glyph: STATUS_GLYPH_BY_STATE.Stopped.glyph,
+    glyph: 'attention',
     tone: 'warning',
   },
 };
@@ -88,7 +86,11 @@ export function BackgroundTaskNoticeCard({
           className={`task-notice__status task-notice__status--${status.tone}`}
         >
           <span className="task-notice__glyph" aria-hidden="true">
-            {status.glyph}
+            {status.glyph !== '?' ? (
+              <LiveStatusGlyph kind={status.glyph} animate={false} />
+            ) : (
+              status.glyph
+            )}
           </span>
           {status.text}
         </span>

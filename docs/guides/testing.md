@@ -736,6 +736,23 @@ reference against the current top-level names. It protects downstream triggers
 from silently going dormant after a rename; job names and filenames remain
 separate identities.
 
+### Investigate repeated CI failures
+
+When several unrelated PRs fail the same source scan, compare the offending
+file on the PR head and current main. The advisory `Repository source scans`
+job reads the PR head. Reproduce the named test on the composed candidate
+in an isolated worktree. If main already contains the fix and the composed
+test passes, avoid pushing a main-only refresh that restarts every PR check.
+Keep genuine regressions and required failures blocking.
+
+For TypeScript edits, `npm run gate:for -- <paths>` shows a shortest static
+import path from the shell or Home to each reachable changed module. Inspect
+new value imports along the path. Use type-only imports where no value is
+needed and load optional UI when invoked. Dynamic imports, bundler chunking
+and runtime requests can change the result. Measure
+[Cold Home first paint](development.md#cold-home-first-paint) before arming.
+An absent path gives no assurance about the byte or request budget.
+
 ## CI health history
 
 [`scripts/ci-health.mjs`](../../scripts/ci-health.mjs) recomputes the capacity
@@ -759,14 +776,17 @@ human summary and fenced JSON snapshot to that issue through REST. There is no
 default issue. No workflow records snapshots; the command is run by hand.
 `--history --issue=<n>` reads recorded snapshot
 comments into a trend table; `--json` also works for history. The trend table
-adds runner-hours per landing, last-entry-to-merge median/p90 and the
-cancelled-run share; snapshots recorded before those fields show
+shows runner-hours per landing, first and last queue entry to merge
+median/p90, the share of measured queued landings with multiple entries
+and the cancelled-run share. Snapshots recorded before those fields show
 `n/a (legacy snapshot)`. New fields are additive under the same
 `station-ci-health/v1` schema, so older comments still parse.
 
 | Measure | Definition |
 | --- | --- |
 | Merge groups built, failed, failure rate | Distinct queue branches across workflows; a group fails if any workflow run attempt concludes `failure`. Groups with cancelled or timed-out runs have separate counts (which may overlap failed groups). Rate divides failed groups by all built groups, including unfinished groups. |
+| First observed failed jobs | The five most frequent first failures across failed groups. Each queue branch contributes its earliest completed failed or timed-out job across its observed attempts, breaking ties by job ID. Missing job evidence counts as unavailable. This is a triage hint. Check the composed diff and log before attributing a failure. |
+| Bot removal to next entry | Minutes from each counted bot removal to the next observed queue entry before the window ends, median and p90. Pending removals contribute no duration. This omits time before removal and excludes PRs without a failed group in the sample. |
 | Integration failures and duration | Failed groups containing the required `Merge-queue regression` job; median/p90 elapsed time of concluded, non-cancelled owning workflow attempts (`run_started_at` to `updated_at`, including runner waits). `ci.yml` owns new candidates only when that exact attempt contains the integration aggregate; its custom run display name does not determine ownership. Legacy integration workflows remain measurable; mixed candidates prefer the new owner without counting both. |
 | PRs with a failed group, bot removals | PR membership from the queue branch, REST run metadata and synthetic commit subjects; `removed_from_merge_queue` events by actor login `github-merge-queue[bot]` for those PRs inside the window. Other bot actors are excluded. Removals within one minute of a merge are excluded. |
 | Re-entries: new commits / passed unchanged | A removal followed by queue entry with a commit or `head_ref_force_pushed` event in between, versus neither event followed by merge without another failed removal. Timeline `created_at` decides event order when present. A commit without event time falls back to committer date, then author date; if neither exists, it cannot establish an intervening change. These are observed correlations, not proof that a code change was necessary. Pending and unresolved unchanged attempts are separate. Outcomes stop at the window end. |
@@ -1155,6 +1175,18 @@ cannot adopt the switch by itself: a `skipped` required check passes, so the
 source policy must also hold the head until that check has run (see the
 decision script's header).
 
+The browser step also defers PRs confined to docs, changesets and UI or
+shared test sources. Its base-controlled classifier defaults to running.
+The merge group runs the full smoke before it can pass.
+
+On merge groups alone, a failed shard stops its matrix siblings. Before
+running shard tests and browser smoke, `scripts/check-queue-failure.mjs`
+checks the public jobs API once. A completed failure of first paint, the
+diff, the plan or statics on this run, attempt and commit stops the job
+with an error. Inspect that original failure first. An unavailable result
+continues verification. A stopped job cannot supply a passing receipt.
+Independent workflows keep their own verdicts.
+
 Source execution and admission are separate: the `fast-checks` aggregate validates
 the actual plan, statics and shard receipts. The trusted source-policy publisher
 reconciles that result for the newest applicable exact-head source run, keeping
@@ -1210,9 +1242,10 @@ they are not a total repository or organization capacity reservation.
 The reusable hosted workflow `.github/workflows/full-regression.yml` owns the
 exact-source full qualification receipt. Scheduled main qualification and tagged Stable RC/final
 use it, along with main pushes. Every canonical phase and the Android viewport
-suite must succeed, with bounded exact-source reuse. Pushes that change only
-the two deploy-ledger files are ignored. UI-only pushes qualify their own SHA,
-including the Android viewport job. Qualification completion triggers
+suite must succeed, with bounded exact-source reuse. Pushes limited to the
+generated deploy ledger and What's new page are ignored. UI-only pushes
+qualify their own SHA, including the Android viewport job. Qualification
+completion triggers
 Main: Qualification health, whose result is watched by Main: Health.
 A manual `workflow_dispatch` of `PR: CI` remains the explicit diagnostic escape hatch.
 
@@ -1337,16 +1370,21 @@ ceilings in [`source-size-baseline.json`](../../scripts/source-size-baseline.jso
   to a file at its ceiling, remove or extract at least as many lines. An
   extraction into newly written code still uses the default ceilings.
   The gate compares proposed ceilings with the common ancestor of the branch
-  and `origin/main` once that ancestor has enforcement enabled. A
-  `Baseline` row flags a proposed ceiling above what the ancestor permits.
+  and `origin/main` once that ancestor has enforcement enabled. A branch
+  must keep enforcement enabled and merge `origin/main` if it predates the
+  switch. A `Baseline` row identifies the setting or ceiling to fix in
+  the baseline JSON.
   If the log says the comparison was skipped, fetch `origin/main` and
   enough history to resolve the common ancestor.
 
 Stage file renames and moved code so Git and the scanner can see their new
-paths. A Git-detected rename carries the file ceiling over, and a uniquely
-identified function can carry its ceiling to another file when its old
-definition is removed. Run the update command to record the new paths. In
-enforced mode those moves inherit the previous ceilings.
+paths. A Git-detected rename carries the file ceiling over. When a recorded
+function disappears from its original scope, a unique same-scope match above
+700 lines can inherit its ceiling. A newly added file can use its largest
+transferred function ceiling if that exceeds 1,000 lines. The whole file,
+including imports and other code, must fit within that ceiling. The source
+file gives up the transferred lines, down to the 1,000-line default. Run
+the update command to record the new paths and measured sizes.
 
 The owner enables enforcement in a follow-up PR when the queue is ready.
 Merge current `origin/main`, run the update command while still in advisory
@@ -1590,8 +1628,12 @@ Full Windows Vitest parity
 remains failing closed under issue #1420; do not add exclusions or
 `continue-on-error` to relabel that gap green.
 
-Every pull request and every synthesized merge-queue candidate runs that
-bounded floor as the stable
+Every synthesized merge-queue candidate runs that bounded floor. On ready
+PRs, the base classifier can defer the duplicate Windows work for changes
+confined to docs, changesets and TypeScript or CSS in UI components, views
+and UI tests. This requires both a negative Windows classification and a
+negative Rust classification. Unknown inputs run the floor. The stable job
+still reports the
 `Windows PR portable floor` check. Its workflow is read from the protected base
 through `pull_request_target`, checks out the exact candidate repository and
 SHA, and executes on an ephemeral GitHub-hosted Windows runner with read-only
@@ -2039,8 +2081,16 @@ Gallery check. Never refresh from a broken capture or a different renderer.
 The baseline writer refuses a capture whose screen name is
 not a slug or whose file resolves outside the gallery directory, because for a
 fork PR the artifact is produced by the fork's code. A capture that did not
-complete is reported separately and must not be re-baselined. The check compares
-each composed PR against the composed baseline; landings that compose after a
+complete is reported separately and must not be re-baselined. On a composed PR, `scripts/gallery-pr-selection.mjs` selects the union
+of screens loading the changed UI components and styles using the
+`gate:for` import graph. Capture, comparison and product assertions share
+the selection. Shell, unmapped, deleted or other Gallery inputs, an empty
+selection, a failed selector and the `full-checks` label use all screens.
+A targeted failure stays red because main attribution requires a complete
+capture. Nightly captures all screens. A computed import the graph cannot
+follow can leave an affected screen out until Nightly.
+
+The check compares each composed PR against the composed baseline; landings that compose after a
 PR's last event are first captured by the next day's `Nightly: Gallery` on
 `main`. Exact pixels are advisory visual evidence, not a required exact-pixel merge gate;
 the product assertions below fail the job. Read the live `main` ruleset: when Gallery is absent from required contexts,
@@ -2099,6 +2149,22 @@ photographed, recorded per screen as `uiAudit` in `gallery/capture.json`
   cross the viewport edge without an on-screen scroller or a narrower clip;
 - blocking (serious/critical) axe violations, through
   `getBlockingAccessibilityViolations`.
+
+The collapsed dock has a separate check for partially covered controls.
+When a scroll area ends above the dock, Gallery checks whether the entire
+control fits and enough scroll remains to reveal it. This applies at any
+width. Fixed and sticky controls still count as covered if the dock blocks
+them. The browser tests check both a row that scrolls clear and a last row
+whose centre still hits the dock.
+
+At widths up to 600px, Gallery also records editable fields below 16px
+in `uiAudit.measured.smallFieldText`. The findings command prints `REVIEW`
+with the screen, control and computed size. These measurements are advisory.
+They cover text inputs, time inputs, textareas and single selects, including
+controls below the fold. Disabled, read-only and unrendered fields are skipped.
+Open disclosures in a focused test and check the longest selected value fits
+beside the caret. A tall enough control can still clip its text or cause
+Safari to zoom on focus. See the [notification settings test](../../src-ui/src/__tests__/notification-settings.browser.test.tsx).
 
 Overlap findings may include version 1 diagnostics copied from the same audit
 evaluation: painted boxes, control centres, intersection dimensions and centre,
@@ -2649,6 +2715,11 @@ slot and then runs the script as the slot holder. These entry points use it:
 | `npm run veritas:fallow:advisory` (a Veritas readiness evidence check), `npm run audit:code-health` | `fallow audit`, `fallow audit --whole-tree` |
 | `npm run fallow:baseline`, `npm run fallow:ceiling` (not with `--report`) | `fallow:baseline`, `fallow:ceiling` |
 | `npm run fallow`, `npm run fallow:dead-code`, `npm run fallow:audit` | the script name |
+
+The transfer, static and SDK pre-push scripts check their changed paths
+before waiting for a slot. An unrelated gate skips even when the pool is
+full. An unresolved base still requires the gate. A failed diff or a slot
+timeout refuses the push. Direct invocations use the same admission rules.
 
 The code-health gate and the fallow runners take the slot themselves, so a
 direct `node scripts/<script>.mjs` queues like a package script. One `fallow
@@ -3391,6 +3462,26 @@ the real text and grades its tool calls, for example
 `npx tsx scripts/evals/station-control-tool-use/run.ts --out <dir>`. It needs
 `ANTHROPIC_API_KEY` and is never run by CI or hooks; CI runs only the graders'
 tests. Compare a change with a baseline run of `main` on the same model.
+
+### Share one answer with an unpaired reader
+
+```bash
+npm run test:e2e:extended -- --spec=tests/answer-share-live.spec.ts
+```
+
+The [answer-sharing journey](../../tests/answer-share-live.spec.ts) starts
+an isolated Station and a local model fixture. It sends a prompt from Home,
+shares the reply from Chat and opens the link in a separate Chromium context.
+It checks that copying again leaves one link in Settings. The reader gets
+plain text and limited provenance without the prompt or agent instructions.
+The reader cannot list or revoke shares. The operator revokes the link in
+Settings and the reader reopens it in the original tab. A separate API link
+to the same turn opens in that tab and expires while Settings remains open.
+Check both the Expired row and the refused read without changing the clock.
+
+This covers new reads on one host. Revocation cannot recall an answer already
+delivered. The [service tests](../../src-server/services/share/__tests__/answer-share-service.test.ts)
+cover tool payloads and restricted references that the local reply lacks.
 
 ### Task-first Home and root readiness
 

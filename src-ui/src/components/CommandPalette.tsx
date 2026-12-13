@@ -1,5 +1,4 @@
 import { isPendingAttentionItem } from '@kontourai/station-contracts/attention';
-import type { PluginCommandEffectContent } from '@kontourai/station-contracts/plugin-command-effect';
 import {
   useAgentsQuery,
   useAttentionQuery,
@@ -44,7 +43,6 @@ import {
 } from '../contexts/KeyboardShortcutsContext';
 import { KERNEL_RESERVED_SHORTCUTS } from '../contexts/kernelReservedShortcuts';
 import { useNavigation } from '../contexts/NavigationContext';
-import { navigationStore } from '../contexts/navigation-store';
 import {
   openChatIdentitiesSnapshot,
   openChatsStore,
@@ -71,15 +69,6 @@ import { requestTroubleshoot } from '../lib/troubleshootEvents';
 import { hasLocalStationForProfile } from '../platform/client-origin-surface';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
 import { isApprovalLivePending } from '../utils/attention';
-import type {
-  formatSettingsMessage,
-  localizedSettingsTargetLabel,
-  SettingsPaletteCommand,
-} from '../views/settings/settings-catalog';
-import {
-  SETTINGS_DEEP_LINK_PATH,
-  settingsDeepLinkParams,
-} from '../views/settings/settings-deep-link';
 import { useResolvedWorkspacePaneCatalog } from '../workspace-panes/resolvedWorkspacePaneCatalog';
 import { presentWorkspacePaneAvailability } from '../workspace-panes/workspacePaneAvailabilityPresentation';
 import {
@@ -115,7 +104,6 @@ import {
   CheckGlyph,
   LinkGlyph,
   MessageGlyph,
-  SettingsGlyph,
   ShieldGlyph,
   SparkleGlyph,
 } from './icons/Glyph';
@@ -292,41 +280,7 @@ function LegacyMessageSearch({
   return null;
 }
 
-function settingsScopeDetail(
-  scope: SettingsPaletteCommand['scope'],
-  locale: Parameters<typeof formatSettingsMessage>[1],
-  formatMessage: typeof formatSettingsMessage,
-) {
-  switch (scope) {
-    case 'station':
-      return formatMessage('scopeStation', locale);
-    case 'defaults':
-      return formatMessage('scopeDefaults', locale);
-    case 'account':
-      return formatMessage('scopeAccount', locale);
-    case 'personal':
-      return formatMessage('scopePersonal', locale);
-    case 'device':
-      return formatMessage('scopeDevice', locale);
-    case 'mixed':
-      return formatMessage('scopeMixed', locale);
-    case 'temporary':
-      return formatMessage('scopeTemporary', locale);
-    case 'informational':
-      return formatMessage('scopeInformational', locale);
-  }
-}
-
-type SettingsLocaleFormatter = {
-  formatMessage: typeof formatSettingsMessage;
-  targetLabel: typeof localizedSettingsTargetLabel;
-};
-type SettingsCatalogModule = Pick<
-  typeof import('../views/settings/settings-catalog'),
-  | 'formatSettingsMessage'
-  | 'localizedSettingsTargetLabel'
-  | 'settingsPaletteCommands'
->;
+type SettingsCatalogModule = typeof import('./command-palette-settings');
 
 const SearchIcon = (
   <svg
@@ -412,18 +366,10 @@ export function CommandPalette() {
     if (!open || query.trim().length === 0 || settingsCatalog) return;
     let cancelled = false;
     setSettingsCatalogLoadState('loading');
-    void import('../views/settings/settings-catalog').then(
-      ({
-        formatSettingsMessage,
-        localizedSettingsTargetLabel,
-        settingsPaletteCommands,
-      }) => {
+    void import('./command-palette-settings').then(
+      (catalog) => {
         if (cancelled) return;
-        setSettingsCatalog({
-          formatSettingsMessage,
-          localizedSettingsTargetLabel,
-          settingsPaletteCommands,
-        });
+        setSettingsCatalog(catalog);
         setSettingsCatalogLoadState('idle');
       },
       () => {
@@ -455,35 +401,34 @@ export function CommandPalette() {
   const isOperator = operatorRead.isSuccess;
   const settingsCommands = useMemo(
     () =>
-      settingsCatalog?.settingsPaletteCommands({
-        isMobile,
-        isDesktop,
-        includeSections: chatWorkspace,
-        isOperator,
-        developerToolsEnabled,
-        experimentalTrustEnabled: developerFeatures.trust,
-        experimentalStationRoutesEnabled: stationRoutesEnabled,
-        chatWorkspaceEnabled: chatWorkspace,
-      }) ?? [],
+      settingsCatalog?.buildSettingsCommands(
+        {
+          isMobile,
+          isDesktop,
+          includeSections: chatWorkspace,
+          isOperator,
+          developerToolsEnabled,
+          experimentalTrustEnabled: developerFeatures.trust,
+          experimentalStationRoutesEnabled: stationRoutesEnabled,
+          chatWorkspaceEnabled: chatWorkspace,
+        },
+        locale,
+        navigate,
+        setPaneNotice,
+      ) ?? [],
     [
       isMobile,
       isDesktop,
       isOperator,
       settingsCatalog,
+      locale,
+      navigate,
       developerToolsEnabled,
       developerFeatures.trust,
       stationRoutesEnabled,
       chatWorkspace,
     ],
   );
-  const settingsLocaleFormatter: SettingsLocaleFormatter | null =
-    settingsCatalog
-      ? {
-          formatMessage: settingsCatalog.formatSettingsMessage,
-          targetLabel: settingsCatalog.localizedSettingsTargetLabel,
-        }
-      : null;
-
   useEffect(() => {
     if (settingsCommands.length === 0) return;
     commandFrecencyStorage.reconcileSettings(
@@ -514,15 +459,26 @@ export function CommandPalette() {
   const { data: attention } = useAttentionQuery(apiBase, {
     enabled: open && chatWorkspace,
   });
-  const approvalCount =
+  const pendingApprovals =
     open && chatWorkspace
       ? (attention?.items ?? []).filter(
           (item) =>
             item.kind === 'approval' &&
             isPendingAttentionItem(item) &&
             isApprovalLivePending(item),
-        ).length
-      : 0;
+        )
+      : [];
+  const approvalCount = pendingApprovals.length;
+  // An execution or registry approval can also belong to a Task. Count
+  // durable chats only when the host chat store resolves every approval.
+  const waitingChats = new Set(
+    pendingApprovals.map(({ sessionId }) =>
+      sessionId
+        ? activeChatsStore.getChatForExecutionSession(sessionId)?.conversationId
+        : undefined,
+    ),
+  );
+  const waitingChatCount = waitingChats.has(undefined) ? 0 : waitingChats.size;
   // Captured once per render for the plugin command effect coordinator
   // (station#1418/#1419 review round 2, HIGH): a settlement retried after a
   // Station switch must authenticate for the SAME Station its admission was
@@ -610,100 +566,36 @@ export function CommandPalette() {
   );
   const runPluginCommand = useCallback(
     (command: (typeof pluginPaletteCommands)[number]) => {
-      const { contribution, pluginName, installationGeneration } = command;
-      if (!installationGeneration) return;
-      const currentGeneration = () =>
-        pluginGenerationByName.get(pluginName)?.installationGeneration ??
-        undefined;
-      const notify = (message: string) => setPluginCommandNotice(message);
-      const context =
-        selectedProject || activeChatId
-          ? {
-              ...(selectedProject ? { projectSlug: selectedProject } : {}),
-              ...(activeChatId ? { activeChatSessionId: activeChatId } : {}),
-            }
-          : undefined;
-      if (contribution.intent.kind === 'navigate') {
-        const surfaceId = contribution.intent.surfaceId;
-        void import('./plugin-command-effect-transport').then(
-          ({ getPluginCommandEffectCoordinator }) => {
-            getPluginCommandEffectCoordinator().runCommand({
-              apiBase,
-              requestScope: pluginCommandEffectRequestScope,
-              pluginId: pluginName,
-              commandId: contribution.id,
-              installationGeneration,
-              target: { kind: 'destination', destinationId: surfaceId },
-              context,
-              currentGeneration,
-              notify,
-              apply: (content: PluginCommandEffectContent) => {
-                if (content.kind !== 'navigate') return false;
-                const destination = APP_DESTINATION_REGISTRY.get(
-                  content.destinationId,
-                );
-                if (!destination) return false;
-                // Match a built-in palette destination: region surfaces use
-                // the page verb, which updates the RegionModel directly and
-                // does not enter navigate()'s asynchronous guard flow. Guard
-                // preflight below remains specific to route destinations.
-                if (destination.regionSurface) {
-                  showSurfacePage(destination.regionSurface);
-                  return true;
-                }
-                // Owner decision (#1419): a plugin-command navigation settles
-                // `aborted` with a notice rather than opening the async
-                // discard-changes dialog `navigate()` would otherwise run —
-                // the local effect stays one synchronous step. Answered for
-                // THIS target: `wouldNavigationGuardBlock` shares the exact
-                // predicate `navigate()` itself uses, so a guard that would
-                // never actually run (same pathname, no guard registered)
-                // never blocks this command either.
-                if (
-                  navigationStore.wouldNavigationGuardBlock(destination.route)
-                ) {
-                  notify(
-                    'Unsaved changes are blocking navigation. This command was cancelled.',
-                  );
-                  return false;
-                }
-                if (destination.palette?.params) {
-                  navigate(destination.route, destination.palette.params);
-                } else {
-                  navigate(destination.route);
-                }
-                return true;
-              },
-            });
-          },
+      if (!command.installationGeneration) return;
+      // Capture the exact draft before yielding to the import. An edit while
+      // the command loads must invalidate the seed, even on the first click.
+      const seed = command.contribution.intent.kind === 'seed-composer';
+      if (seed && !activeChatId) return;
+      const draft =
+        seed && activeChatId
+          ? activeChatsStore.captureComposerDraft(activeChatId)
+          : null;
+      if (seed && !draft) {
+        setPluginCommandNotice(
+          'This chat is no longer open. The command was cancelled.',
         );
         return;
       }
-      // contribution.intent.kind === 'seed-composer' (the registry marks
-      // every other kind unavailable, so `run` never reaches this otherwise).
-      if (!activeChatId) return;
-      const draft = activeChatsStore.captureComposerDraft(activeChatId);
-      if (!draft) {
-        notify('This chat is no longer open. The command was cancelled.');
-        return;
-      }
-      void import('./plugin-command-effect-transport').then(
-        ({ getPluginCommandEffectCoordinator }) => {
-          getPluginCommandEffectCoordinator().runCommand({
+      void import('./command-palette-plugin').then(
+        ({ runPalettePluginCommand }) =>
+          runPalettePluginCommand(command, {
             apiBase,
             requestScope: pluginCommandEffectRequestScope,
-            pluginId: pluginName,
-            commandId: contribution.id,
-            installationGeneration,
-            target: { kind: 'composer', sessionId: activeChatId },
-            context,
-            currentGeneration,
-            notify,
-            apply: (content: PluginCommandEffectContent) =>
-              content.kind === 'seed-composer' &&
-              draft.replaceInputIfUnchanged(content.text),
-          });
-        },
+            selectedProject,
+            activeChatId,
+            draft,
+            currentGeneration: () =>
+              pluginGenerationByName.get(command.pluginName)
+                ?.installationGeneration,
+            notify: setPluginCommandNotice,
+            navigate,
+            showSurfacePage,
+          }),
       );
     },
     [
@@ -926,6 +818,8 @@ export function CommandPalette() {
         });
       }
       if (approvalCount > 0) {
+        const count = waitingChatCount || approvalCount;
+        const label = waitingChatCount ? 'chat' : 'approval';
         list.push({
           id: 'action:review-approvals',
           label: 'Review pending approvals',
@@ -937,9 +831,9 @@ export function CommandPalette() {
             'waiting for approval',
           ],
           detail:
-            approvalCount === 1
-              ? '1 approval is waiting on you'
-              : `${approvalCount} approvals are waiting on you`,
+            count === 1
+              ? `1 ${label} is waiting on you`
+              : `${count} ${label}s are waiting on you`,
           run: () => navigate('/notifications', { category: 'approval' }),
         });
       }
@@ -1094,83 +988,7 @@ export function CommandPalette() {
       });
     }
 
-    // Generated from the rendered-settings catalog, never DOM text or a
-    // second parallel list. An unavailable row remains an explanation rather
-    // than a disabled navigation that silently does nothing.
-    for (const setting of settingsCommands) {
-      list.push({
-        id: setting.id,
-        label:
-          settingsLocaleFormatter && setting.highlight
-            ? settingsLocaleFormatter.formatMessage('paletteTitle', locale, {
-                target: settingsLocaleFormatter.targetLabel(
-                  setting.highlight,
-                  locale,
-                ),
-              })
-            : setting.label,
-        group: settingsLocaleFormatter
-          ? settingsLocaleFormatter.formatMessage('paletteGroup', locale)
-          : 'Settings',
-        keywords: [...setting.keywords],
-        matchContiguous: chatWorkspace,
-        icon:
-          setting.view === 'permissions' ? <ShieldGlyph /> : <SettingsGlyph />,
-        detail: !setting.highlight
-          ? `Settings › ${setting.label}`
-          : settingsLocaleFormatter
-            ? setting.unavailable
-              ? settingsLocaleFormatter.formatMessage(
-                  setting.unavailableReason === 'desktop'
-                    ? 'unavailableDesktop'
-                    : 'unavailableMobile',
-                  locale,
-                )
-              : settingsScopeDetail(
-                  setting.scope,
-                  locale,
-                  settingsLocaleFormatter.formatMessage,
-                )
-            : '',
-        closeOnRun: !setting.unavailable,
-        disabled: setting.unavailable,
-        run: () => {
-          if (setting.unavailable) {
-            setPaneNotice({
-              label:
-                (setting.highlight &&
-                  settingsLocaleFormatter?.targetLabel(
-                    setting.highlight,
-                    locale,
-                  )) ||
-                setting.label,
-              stateLabel:
-                settingsLocaleFormatter?.formatMessage(
-                  'unavailableStatus',
-                  locale,
-                ) ?? 'Unavailable',
-              reasonLabel:
-                settingsLocaleFormatter?.formatMessage(
-                  setting.unavailableReason === 'desktop'
-                    ? 'unavailableDesktop'
-                    : 'unavailableMobile',
-                  locale,
-                ) ?? '',
-            });
-            return;
-          }
-          navigate(
-            SETTINGS_DEEP_LINK_PATH,
-            setting.highlight
-              ? settingsDeepLinkParams({
-                  view: setting.view,
-                  highlight: setting.highlight,
-                })
-              : { view: setting.view },
-          );
-        },
-      });
-    }
+    list.push(...settingsCommands);
 
     // Chats — one row per open chat, from the store the dock renders.
     for (const chat of openChats) {
@@ -1379,8 +1197,6 @@ export function CommandPalette() {
     query,
     surfaceVisibilityFlags,
     settingsCommands,
-    settingsLocaleFormatter,
-    locale,
     pluginPaletteCommands,
     runPluginCommand,
     showSurfacePage,
@@ -1388,6 +1204,7 @@ export function CommandPalette() {
     copyLink,
     permissionCommand,
     approvalCount,
+    waitingChatCount,
   ]);
 
   // A leading `>` narrows the search to the Actions.
@@ -1422,8 +1239,16 @@ export function CommandPalette() {
     if (actionsOnly || !askText) return undefined;
     return {
       id: ASK_COMMAND_ID,
-      label: `Ask Station about “${askText}”`,
+      label: chatWorkspace
+        ? `Ask Station: “${askText}”`
+        : `Ask Station about “${askText}”`,
       group: ASK_GROUP,
+      detail: chatWorkspace
+        ? 'Open a new chat draft with your question'
+        : undefined,
+      shortcut: chatWorkspace
+        ? formatShortcutChord(['cmd'], 'Enter')
+        : undefined,
       icon: chatWorkspace ? <SparkleGlyph /> : undefined,
       // A draft in a new chat, never a sent turn: the person reads it first.
       run: () => {
@@ -1440,15 +1265,32 @@ export function CommandPalette() {
       (legacySearch?.query === query && !legacySearch.isFetching));
   const groups = useMemo<PaletteGroup[]>(() => {
     if (isEmptyQuery) return emptyQueryGroups(commands);
-    return [
-      {
-        label: actionsOnly ? ACTIONS_GROUP : '',
-        commands:
-          ask && (!chatWorkspace || (listed.length === 0 && canOfferAsk))
-            ? [...listed, { ...ask, score: 0 }]
-            : listed,
-      },
-    ];
+    if (!chatWorkspace || actionsOnly) {
+      return [
+        {
+          label: actionsOnly ? ACTIONS_GROUP : '',
+          commands: ask ? [...listed, { ...ask, score: 0 }] : listed,
+        },
+      ];
+    }
+    if (listed.length === 0) {
+      return ask && canOfferAsk
+        ? [{ label: 'No matching commands', commands: [{ ...ask, score: 0 }] }]
+        : [];
+    }
+    // The first match for each group determines its position. This keeps
+    // the highest-ranked command selected when Enter runs the first row.
+    const byLabel = new Map<string, PaletteGroup>();
+    for (const command of listed) {
+      const label =
+        command.id.startsWith('settings:') || command.group === ACTIONS_GROUP
+          ? command.group
+          : '';
+      const group = byLabel.get(label);
+      if (group) group.commands.push(command);
+      else byLabel.set(label, { label, commands: [command] });
+    }
+    return [...byLabel.values()];
   }, [
     isEmptyQuery,
     commands,
@@ -1476,6 +1318,11 @@ export function CommandPalette() {
 
   const onKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
+      if (
+        chatWorkspace &&
+        (e.target !== searchRef.current || isComposingKeyEvent(e))
+      )
+        return;
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         if (ordered.length) {
@@ -1494,7 +1341,7 @@ export function CommandPalette() {
         if (selected) runCommand(selected, { beside: e.metaKey || e.ctrlKey });
       }
     },
-    [ordered, activeIndex, runCommand],
+    [ordered, activeIndex, chatWorkspace, runCommand],
   );
 
   if (!open) return null;
@@ -1721,7 +1568,16 @@ export function CommandPalette() {
                   </div>
                 )}
                 <ul
-                  role="presentation"
+                  role={
+                    chatWorkspace && !isEmptyQuery && group.label
+                      ? 'group'
+                      : 'presentation'
+                  }
+                  aria-label={
+                    chatWorkspace && !isEmptyQuery
+                      ? group.label || undefined
+                      : undefined
+                  }
                   className={`command-palette__group-rows${
                     // Go to and Actions are short, quiet rows: two columns where
                     // there is room, one on a phone (`navigation-22`).
@@ -1789,6 +1645,7 @@ export function CommandPalette() {
                           </span>
                         ) : !isEmptyQuery &&
                           !actionsOnly &&
+                          (!chatWorkspace || !group.label) &&
                           cmd.id !== ASK_COMMAND_ID ? (
                           <span className="command-palette__option-group">
                             {cmd.group}
@@ -1808,35 +1665,15 @@ export function CommandPalette() {
   );
 }
 
-/**
- * The palette's own keys, drawn as its footer (`navigation-22` 6). Not drawn
- * for a finger-only pointer or on a phone, where the sheet has no footer.
- */
+const loadPaletteKeyLegend = () => import('./PaletteKeyLegend');
+
 function PaletteKeyLegend() {
-  // The platform's own spelling of the command key, so the hint matches the
-  // chord a person presses.
-  const modifier = formatShortcutChord(['cmd'], '');
-  const chatWorkspace = useChatWorkspacePreview().enabled;
   return (
-    <ul className="command-palette__legend" aria-label="Palette keys">
-      <li>
-        <kbd className="command-palette__key">↑↓</kbd> Move
-      </li>
-      <li>
-        <kbd className="command-palette__key">Enter</kbd> Open
-      </li>
-      <li>
-        <kbd className="command-palette__key">{`${modifier}Enter`}</kbd> Open
-        beside
-      </li>
-      {chatWorkspace && (
-        <li>
-          <kbd className="command-palette__key">{`${modifier}C`}</kbd> Copy link
-        </li>
-      )}
-      <li className="command-palette__legend-end">
-        Type <kbd className="command-palette__key">&gt;</kbd> for actions only
-      </li>
-    </ul>
+    <LazyBoundary
+      load={loadPaletteKeyLegend}
+      componentProps={{}}
+      pending={null}
+      unavailable={() => null}
+    />
   );
 }

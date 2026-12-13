@@ -221,6 +221,7 @@ const EXECUTED_BY_OWN_TEST: ReadonlyArray<readonly [string, string]> = [
     'supported-engines-doc-check.mjs',
     'scripts/__tests__/supported-engines-doc-check.test.ts',
   ],
+  ['whats-new-page.mjs', 'scripts/__tests__/whats-new-page.test.ts'],
   [
     'test-import-existence-gate.mjs',
     'scripts/__tests__/test-import-existence-gate.test.ts',

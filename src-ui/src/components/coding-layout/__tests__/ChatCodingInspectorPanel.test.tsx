@@ -2,7 +2,7 @@
 
 import type { EngineAccountUsageWindow } from '@kontourai/station-contracts/engine-accounts';
 import type { SessionGoalRead } from '@kontourai/station-contracts/session-goal';
-import type { ApiRequestScope } from '@kontourai/station-sdk';
+import { type ApiRequestScope, getJson } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
@@ -127,6 +127,7 @@ vi.mock('@kontourai/station-sdk/conversation-pull-request-links', () => ({
 }));
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
+  getJson: vi.fn(),
   useFeaturePreviewsQuery: () => ({
     data: [
       { id: 'parallel-worktree', enabled: true },
@@ -339,6 +340,30 @@ beforeEach(() => {
   checkoutDiff = textDiff;
   setShowEstimatedCosts(true);
   vi.clearAllMocks();
+  vi.mocked(getJson).mockImplementation(async () =>
+    Response.json({
+      success: true,
+      data: { isRepo: true, projectBase: null },
+    }),
+  );
+});
+
+test('Details reads the compared base from the inspector checkout on its Station', async () => {
+  vi.mocked(getJson).mockResolvedValue(
+    Response.json({
+      success: true,
+      data: {
+        isRepo: true,
+        projectBase: { ref: 'refs/remotes/origin/main', ahead: 2, behind: 0 },
+      },
+    }),
+  );
+  mount('conv', 'codex', true);
+  expect(await screen.findByText('origin/main · ↑2 ↓0')).toBeTruthy();
+  expect(getJson).toHaveBeenCalledWith(
+    'https://station.example/api/coding/git/status?projectSlug=station&path=%2Frepo%2Fstation&compareProjectBase=1',
+    expect.objectContaining({ requestScope: scope }),
+  );
 });
 
 test('Details shows the active execution, lineage, child-inclusive usage, provider limit and checks', async () => {

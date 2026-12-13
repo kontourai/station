@@ -58,12 +58,14 @@ describe('Flow run location contract (#290)', () => {
     );
   });
 
-  test('an unsafe run id is refused rather than joined into a traversing path', () => {
+  test('an unsafe run id is refused rather than joined into a traversing path', async () => {
     // `discardRun` feeds this path to a recursive `rm`. Flow's runDir()
     // asserts the id is a single safe segment; a bare join() would not.
     for (const unsafe of ['../escape', 'a/b', '..', '', 'x\0y']) {
-      expect(() => flowRunDir(cwd, unsafe)).toThrow();
+      await expect(flowRunDir(cwd, unsafe)).rejects.toThrow();
     }
-    expect(flowRunDir(cwd, 'safe-run.1_x')).toBe(runDir('safe-run.1_x', cwd));
+    expect(await flowRunDir(cwd, 'safe-run.1_x')).toBe(
+      runDir('safe-run.1_x', cwd),
+    );
   });
 });
