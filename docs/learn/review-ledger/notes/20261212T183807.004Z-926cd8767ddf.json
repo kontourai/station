@@ -1,0 +1,19 @@
+{
+  "revision": "b8c68fd269ed93c12c5fafd60950f36015d1504e",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the Agent file, command, connection, smoke and example references to validation. The same Agent JSON schema now also validates submitted tools before any plugin override write. Stored Agent shapes, commands, connection checks and the example remain accurate.","inputs":["src-server/domain/validator.ts"]},
+
+    {"path":"docs/guides/commands.md","note":"Reviewed the Agent file, command, connection, smoke and example references to validation. The same Agent JSON schema now also validates submitted tools before any plugin override write. Stored Agent shapes, commands, connection checks and the example remain accurate.","inputs":["src-server/domain/validator.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the Agent file, command, connection, smoke and example references to validation. The same Agent JSON schema now also validates submitted tools before any plugin override write. Stored Agent shapes, commands, connection checks and the example remain accurate.","inputs":["src-server/domain/validator.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the Agent file, command, connection, smoke and example references to validation. The same Agent JSON schema now also validates submitted tools before any plugin override write. Stored Agent shapes, commands, connection checks and the example remain accurate.","inputs":["src-server/domain/validator.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the Agent file, command, connection, smoke and example references to validation. The same Agent JSON schema now also validates submitted tools before any plugin override write. Stored Agent shapes, commands, connection checks and the example remain accurate.","inputs":["src-server/domain/validator.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the Agent file, command, connection, smoke and example references to validation. The same Agent JSON schema now also validates submitted tools before any plugin override write. Stored Agent shapes, commands, connection checks and the example remain accurate.","inputs":["src-server/domain/validator.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed the Agent file, command, connection, smoke and example references to validation. The same Agent JSON schema now also validates submitted tools before any plugin override write. Stored Agent shapes, commands, connection checks and the example remain accurate.","inputs":["src-server/domain/validator.ts"]}
+  ]
+}

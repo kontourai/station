@@ -1,0 +1,9 @@
+{
+  "revision": "0e342e42ae6da1b9bd85fc83a26fc71cb2a2f3e2",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Checked the fixture's Session ID annotation against its root, accepting and refused member calls. The fixture still executes the foreground route and asserts persisted comment state for each lineage member.","inputs":["src-server/routes/orchestration/__tests__/provider-failure-projection.routes.test.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the fixture's Session ID annotation against its root, accepting and refused member calls. The fixture still executes the foreground route and asserts persisted comment state for each lineage member.","inputs":["src-server/routes/orchestration/__tests__/provider-failure-projection.routes.test.ts"]}
+  ]
+}

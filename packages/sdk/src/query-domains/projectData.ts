@@ -41,6 +41,8 @@ export type GitStatusResult =
       } | null;
       ahead: number;
       behind: number;
+      /** Distance to the Project repository's recorded origin default branch. */
+      projectBase?: { ref: string; ahead: number; behind: number } | null;
       /**
        * Whether this checkout has anywhere to push (#1536 G5). Three states,
        * never two: `unknown` is a read that could not answer, and a surface
