@@ -132,7 +132,9 @@
 
     "src-ui/src/views/account/__tests__/GuestSharedTaskView.test.tsx",
 
-    "src-ui/src/views/project-page/__tests__/ProjectTaskSharingControl.test.tsx"
+    "src-ui/src/views/project-page/__tests__/ProjectTaskSharingControl.test.tsx",
+
+    "src-ui/src/views/account/__tests__/guest-account-authority.test.ts"
   ],
 
   "checks": [
