@@ -4032,6 +4032,21 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       );
       expect(own.status, JSON.stringify(own.body)).toBe(200);
       expect(ids((await search('rule-held')).body.data)).toContain('rule-held');
+
+      // A rebuild another chat's Agent starts builds the shared index from
+      // every chat, the held one included; that Agent's search still leaves
+      // it out, and the held chat's own Agent still finds it.
+      const rebuiltByOther = await call('op-asker', '/index/rebuild', {
+        rootId: 'root:conversations',
+      });
+      expect(rebuiltByOther.status, JSON.stringify(rebuiltByOther.body)).toBe(
+        200,
+      );
+      expect(ids((await search('op-asker')).body.data)).toEqual([
+        'op-asker',
+        'op-plain',
+      ]);
+      expect(ids((await search('rule-held')).body.data)).toContain('rule-held');
     });
 
     // Only the operator rebuilds the conversation index; the Station indexer
