@@ -143,11 +143,13 @@ and optional `unrecordedLimited`.
   the recorded repository. A permissions error verifying a registered
   folder yields `unread`.
   It is newest first. Stopped Sessions still appear while their worktrees are
-  kept. Task-owned, isolated delegated writer, and settled worktrees are excluded.
+  kept. The 1,024-chat limit uses the Project recorded when the worktree first
+  started. Task-owned, isolated delegated writer, and settled worktrees are excluded.
 - `unrecorded` contains `path`, `folderName`, and a nullable `branch` and
   `removeCommand`. Only the owner of a personal Station receives these rows.
   Station excludes the main checkout, Project folders and their nested
-  checkouts, checkouts containing a chat's recorded working folder, and
+  checkouts, checkouts containing a chat's recorded working folder or the
+  working folder configured on an unstarted Task, and
   checkouts containing the Station home or process working folder. It also
   excludes names used for reviews or provisioned worktrees. Both command
   paths must use only letters, combining marks, decimal digits, spaces,
@@ -183,6 +185,8 @@ is still outstanding. A person-triggered `?retry=1` rechecks partial,
 unreadable and busy results and can restart an idle measurement.
 `complete` is false while a reported folder is queued. The list read has
 five seconds and returns the same 503 as the list route when it fails.
+The size request can reuse a recent Git listing for the same worktrees.
+It checks chat access and the checkout paths again before queuing measurements.
 The request does not wait for the size reader.
 
 ### Session worktree settlement
