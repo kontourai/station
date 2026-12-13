@@ -2172,6 +2172,32 @@ describe('CI verification workflow contracts', () => {
     }
   });
 
+  it('checks for a rejected queue candidate before setup and again before expensive work', () => {
+    type Step = { run?: string; name?: string; if?: string };
+    const { jobs } = load(workflow('ci.yml')) as {
+      jobs: Record<string, { steps: Step[] }>;
+    };
+    for (const id of ['fast-checks-shard', 'fast-checks-statics']) {
+      const steps = jobs[id].steps;
+      const guards = steps.filter(
+        (step) => step.run === 'node scripts/check-queue-failure.mjs',
+      );
+      const shard = id === 'fast-checks-shard';
+      expect(guards).toHaveLength(shard ? 2 : 3);
+      for (const guard of guards)
+        expect(guard.if).toBe("github.event_name == 'merge_group'");
+      expect(steps.indexOf(guards[0])).toBeLessThan(
+        steps.findIndex((step) => step.run === 'npm run dependencies:ci'),
+      );
+      const run = steps.findIndex(
+        (step) =>
+          step.name === (shard ? 'Run fast-checks shard' : 'Run fast CI lane'),
+      );
+      expect(steps.indexOf(guards[1])).toBe(run - 1);
+      if (!shard) expect(steps.indexOf(guards[2])).toBeGreaterThan(run);
+    }
+  });
+
   it('shards the affected selection behind the required fast-checks aggregator (#2709)', () => {
     type Step = {
       name?: string;
@@ -2208,25 +2234,6 @@ describe('CI verification workflow contracts', () => {
       'fast-checks-statics',
       'ui-bundle-delta',
     ]);
-    for (const id of ['fast-checks-shard', 'fast-checks-statics']) {
-      const steps = jobs[id].steps ?? [];
-      const guards = steps.filter(
-        (step) => step.run === 'node scripts/check-queue-failure.mjs',
-      );
-      const shard = id === 'fast-checks-shard';
-      expect(guards).toHaveLength(shard ? 2 : 3);
-      for (const guard of guards)
-        expect(guard.if).toBe("github.event_name == 'merge_group'");
-      expect(steps.indexOf(guards[0])).toBeLessThan(
-        steps.findIndex((step) => step.run === 'npm run dependencies:ci'),
-      );
-      const run = steps.findIndex(
-        (step) =>
-          step.name === (shard ? 'Run fast-checks shard' : 'Run fast CI lane'),
-      );
-      expect(steps.indexOf(guards[1])).toBe(run - 1);
-      if (!shard) expect(steps.indexOf(guards[2])).toBeGreaterThan(run);
-    }
     // TRANSITIONAL legacy path (#2709): detection comes before any candidate
     // command, exposes its answer as the job output the shards and the
     // aggregator read, and gates the legacy lane against the plan steps.

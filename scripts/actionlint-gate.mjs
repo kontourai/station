@@ -2960,6 +2960,13 @@ function isExactSourcePolicyCall(job) {
   );
 }
 
+function isExactSourcePublisher(file, jobId, job) {
+  return (
+    (jobId === 'source-policy' && isExactSourcePolicyCall(job)) ||
+    isExactMergeQueueRegressionAggregate(file, jobId, job)
+  );
+}
+
 function primaryCiRouterFindings(file, document) {
   if (!workflowHasTrigger(document, PULL_REQUEST_TARGET)) {
     if (file !== '.github/workflows/ci.yml' || !hasCiRouterTrigger(document))
@@ -3007,8 +3014,7 @@ function primaryCiRouterFindings(file, document) {
     if (
       job?.permissions !== undefined &&
       !hasOnlyReadContentsPermission(job.permissions) &&
-      !(jobId === 'source-policy' && isExactSourcePolicyCall(job)) &&
-      !isExactMergeQueueRegressionAggregate(file, jobId, job) &&
+      !isExactSourcePublisher(file, jobId, job) &&
       !(jobId === 'pr-admission' && isExactPrAdmission(job)) &&
       !(
         jobId === UI_FIRST_PAINT_JOB &&

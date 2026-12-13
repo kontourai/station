@@ -3791,9 +3791,9 @@ starts inside the test runner, beginning after checkout, provisioning and
 install. On those assumptions sixteen legs reach receipt upload in about
 2.9 + 4 x (20 + 1.7 + 0.1) = 90 minutes, and five minutes of setup per wave
 gives 103. The response also includes the downstream tail: the 10-minute
-`fast-checks` aggregate, then the 5-minute final regression and source policy
-jobs in parallel. Charging those fences gives about 105 minutes with measured
-setup and 118 with five minutes of setup, assuming the other prerequisites
+`fast-checks` aggregate, then the 6-minute job that checks final regression
+and publishes source status. Charging those fences gives about 106 minutes
+with measured setup and 119 with five minutes of setup, assuming the other prerequisites
 finish in time. Runner queueing is excluded from every figure, and the
 eight-minute actionlint producer, which runs alongside the planner, can become
 the longer prerequisite. The twenty-minute shard budget, not the 70-minute job

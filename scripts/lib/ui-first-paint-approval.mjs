@@ -123,6 +123,17 @@ function approvedHead(reviews, maintainers, pullHead) {
   );
 }
 
+function eligiblePull(pull, number, repository) {
+  return (
+    pull.number === number &&
+    pull.state === 'open' &&
+    pull.base?.ref === 'main' &&
+    pull.base?.repo?.full_name === repository &&
+    commit.test(pull.head?.sha ?? '') &&
+    pull.labels?.some(({ name }) => name === FIRST_PAINT_APPROVAL_LABEL)
+  );
+}
+
 export async function readFirstPaintApproval(env, git) {
   const pr = env.GITHUB_EVENT_NAME === 'pull_request_target';
   if (!pr && env.GITHUB_EVENT_NAME !== 'merge_group') return false;
@@ -146,16 +157,8 @@ export async function readFirstPaintApproval(env, git) {
 
   const { data: pull } = await githubRest(`pulls/${number}`, env);
   const pullHead = pull.head?.sha;
-  if (
-    (pr && event.pull_request.head?.sha !== pullHead) ||
-    pull.number !== number ||
-    pull.state !== 'open' ||
-    pull.base?.ref !== 'main' ||
-    pull.base?.repo?.full_name !== env.GITHUB_REPOSITORY ||
-    !commit.test(pullHead ?? '') ||
-    !pull.labels?.some(({ name }) => name === FIRST_PAINT_APPROVAL_LABEL)
-  )
-    return false;
+  if (!eligiblePull(pull, number, env.GITHUB_REPOSITORY)) return false;
+  if (pr && event.pull_request.head?.sha !== pullHead) return false;
 
   const events = await allGitHubRecords(`issues/${number}/events`, env);
   if (!firstPaintLabelApproved(events, maintainers)) return false;

@@ -47,6 +47,16 @@ const SCREEN_MAP = 'tests/gallery-screen-sources.json';
 const ALLOWLIST = 'tests/gallery-ui-findings.allowlist.json';
 const SHA = /^[0-9a-f]{40}$/;
 
+function parseSelection(options, value) {
+  if (
+    options.mode !== 'plan' ||
+    options.screens ||
+    !/^[a-z0-9-]+(,[a-z0-9-]+)*$/.test(value)
+  )
+    throw new Error('Invalid --screens');
+  return value.split(',');
+}
+
 function parseArgs(argv) {
   const [mode, ...flags] = argv;
   if (mode !== 'plan' && mode !== 'compare')
@@ -56,11 +66,8 @@ function parseArgs(argv) {
     const match = /^--([a-z-]+)=(.*)$/.exec(flag);
     if (!match) throw new Error(`unknown argument ${flag}`);
     const [, key, value] = match;
-    if (mode === 'plan' && key === 'screens') {
-      if (options.screens || !/^[a-z0-9-]+(,[a-z0-9-]+)*$/.test(value))
-        throw new Error('Invalid --screens');
-      options.screens = value.split(',');
-    } else if (key === 'max') {
+    if (key === 'screens') options.screens = parseSelection(options, value);
+    else if (key === 'max') {
       if (!/^[1-9][0-9]*$/.test(value))
         throw new Error('--max must be a positive integer');
       options.max = Number(value);
@@ -224,16 +231,17 @@ function exactSelection(capture, requested) {
 }
 
 function incompleteCapture(capture, requested, known) {
-  if (requested) {
-    if (
-      !exactSelection(capture, requested) ||
-      !requested.every((name) => Object.hasOwn(known, name)) ||
-      !Number.isInteger(capture.expected) ||
-      capture.expected < requested.length
-    )
-      return 'the capture does not match the requested Gallery screens';
-    return null;
-  }
+  if (requested)
+    return exactSelection(capture, requested) &&
+      requested.every((name) => Object.hasOwn(known, name)) &&
+      Number.isInteger(capture.expected) &&
+      capture.expected >= requested.length
+      ? null
+      : 'the capture does not match the requested Gallery screens';
+  return incompleteFullCapture(capture);
+}
+
+function incompleteFullCapture(capture) {
   if (capture.selection !== null)
     return 'the capture is a targeted run without a workflow selection';
   if (
