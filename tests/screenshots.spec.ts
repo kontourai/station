@@ -3305,13 +3305,33 @@ function pullRequestWatchScreens(): Screen[] {
               )
             ).ok(),
           ).toBe(true);
+          // Repository discovery requires one unambiguous forge identity.
+          // A contributor's checkout can have no remote or several unrelated ones.
+          const workingDirectory = test.info().outputPath(projectSlug);
+          mkdirSync(workingDirectory, { recursive: true });
+          const gitOptions = {
+            cwd: workingDirectory,
+            windowsHide: true,
+            timeout: 5000,
+          };
+          execFileSyncBounded('git', ['init', '-q', '-b', 'main'], gitOptions);
+          execFileSyncBounded(
+            'git',
+            [
+              'config',
+              '--local',
+              'remote.origin.url',
+              'https://github.com/acme/widgets.git',
+            ],
+            gitOptions,
+          );
           const project = await projectFixture.request.post(
             `${resolveE2EApiBase()}/api/projects`,
             {
               data: {
                 name: projectSlug,
                 slug: projectSlug,
-                workingDirectory: process.cwd(),
+                workingDirectory,
               },
             },
           );

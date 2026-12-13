@@ -1,0 +1,9 @@
+{
+  "revision": "3cc7a5998c18d4121869333d659e442bd814c5af",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Compared both portal paths with the production build on the post-status-copy base. Returned to the existing anchored dialog portal, which renders the same body overlay and measured smaller than a direct menu portal. Placement, focus, and dismissal still belong to AnchoredMenu.","inputs":["src-ui/src/components/AnchoredMenu.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Compared both portal paths with the production build on the post-status-copy base. Returned to the existing anchored dialog portal, which renders the same body overlay and measured smaller than a direct menu portal. Placement, focus, and dismissal still belong to AnchoredMenu.","inputs":["src-ui/src/components/AnchoredMenu.tsx"]}
+  ]
+}

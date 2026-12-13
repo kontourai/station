@@ -388,7 +388,7 @@ function MobileInboxPanelImpl({
           {online && showLoadError && !hasVisibleItems ? (
             <ErrorState
               variant="compact"
-              title="Couldn't load chats"
+              title="Couldn't load your chats"
               onRetry={
                 refresh && retryable ? () => void refresh.run(true) : undefined
               }
