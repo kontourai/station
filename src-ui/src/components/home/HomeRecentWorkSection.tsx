@@ -665,6 +665,7 @@ function HomeSnoozedRows({ controller }: { controller: HomeWorkController }) {
             onClick={() => lanes.wake(task.id)}
           >
             <ReturnGlyph />
+            Wake
           </button>
         </li>
       ))}

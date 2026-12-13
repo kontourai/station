@@ -974,7 +974,7 @@ export function InboxRow({
     pinned,
     pinAction,
     copyActions,
-  } = useInboxRowIdentityActions(item);
+  } = useInboxRowIdentityActions(item, facts);
   // A sheet that stays open across shelf changes needs the new row’s anchor.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -1842,7 +1842,7 @@ export function InboxTaskRow({
     pinned,
     pinAction,
     copyActions,
-  } = useInboxRowIdentityActions(item);
+  } = useInboxRowIdentityActions(item, facts);
   const openContext = (
     element: HTMLElement,
     point: ContextMenuPoint | null,
