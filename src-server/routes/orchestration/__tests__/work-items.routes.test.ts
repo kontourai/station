@@ -135,9 +135,17 @@ describe('work item provider routes', () => {
       expect.anything(),
     );
     expect(service.listWorkItems).not.toHaveBeenCalled();
+    searchOpenIssues.mockRejectedValueOnce(new Error('private diagnostic'));
+    const unavailable = await get('filter');
+    expect(unavailable.status).toBe(503);
+    expect(await unavailable.json()).toEqual({
+      success: false,
+      error:
+        'GitHub search failed. Check the Station host’s GitHub CLI login and retry.',
+    });
     enabled.mockReturnValue(false);
     expect((await get('')).status).toBe(404);
-    expect(searchOpenIssues).toHaveBeenCalledTimes(1);
+    expect(searchOpenIssues).toHaveBeenCalledTimes(2);
   });
   test('GET / aggregates provider results for the resolved workspace', async () => {
     const { app, service, getWorkspacePath } = createApp();

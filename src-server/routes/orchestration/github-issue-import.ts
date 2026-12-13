@@ -112,11 +112,12 @@ export async function readProjectIssues(
         422,
       );
     return { repository, items: [item], hasMore: false, partial: false };
-  } catch (error) {
+  } catch {
     return c.json(
       {
         success: false,
-        error: error instanceof Error ? error.message : 'GitHub search failed.',
+        error:
+          'GitHub search failed. Check the Station host’s GitHub CLI login and retry.',
       },
       503,
     );

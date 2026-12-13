@@ -334,10 +334,11 @@ export function GitHubIssueImport({
               </Button>
             </form>
             {invalidLink && (
-              <p role="alert">
-                Use a plain HTTPS issue link without credentials, a query or a
-                fragment.
-              </p>
+              <ErrorState
+                variant="compact"
+                title="Use a plain HTTPS issue link"
+                description="Remove credentials, query parameters and fragments."
+              />
             )}
             <div className="issue-import__filters">
               <Button size="sm" active={!search.query} onClick={() => find('')}>
