@@ -326,7 +326,13 @@
 
     "scripts/check-prepush-static-gates.mjs",
 
-    "scripts/bench/server-scenario-sustained.mjs"
+    "scripts/bench/server-scenario-sustained.mjs",
+
+    "scripts/gallery-main-attribution.mjs",
+
+    "scripts/check-queue-failure.mjs",
+
+    "scripts/__tests__/gallery-pr-composition.test.ts"
   ],
 
   "checks": [
