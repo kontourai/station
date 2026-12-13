@@ -20,7 +20,7 @@ import {
   TimeGlyph,
 } from '../../components/icons/Glyph';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
-import { ErrorState } from '../../components/state';
+import { Empty, ErrorState } from '../../components/state';
 import { openExternalLink } from '../../platform/openExternalLink';
 import { DeviceThumbnail } from './DeviceThumbnail';
 import './DeviceLab.css';
@@ -221,31 +221,28 @@ function LabPanel({
           Refresh
         </Button>
       </div>
-      <div className="device-lab__tabs">
-        <Button
-          variant={page === 'Reservations' ? 'primary' : 'ghost'}
-          onClick={() => setPage('Reservations')}
-        >
-          <TimeGlyph />
-          Reservations
-        </Button>
-        <Button
-          variant={page === 'Accounts' ? 'primary' : 'ghost'}
-          onClick={() => setPage('Accounts')}
-        >
-          <LockGlyph />
-          Accounts
-        </Button>
-        {operator && (
-          <Button
-            variant={page === 'Providers' ? 'primary' : 'ghost'}
-            onClick={() => setPage('Providers')}
-          >
-            <SettingsGlyph />
-            Providers
-          </Button>
-        )}
-      </div>
+      <fieldset className="device-lab__tabs" aria-label="Device lab views">
+        {(['Reservations', 'Accounts', 'Providers'] as const).map((view) => {
+          if (view === 'Providers' && !operator) return null;
+          const Icon =
+            view === 'Reservations'
+              ? TimeGlyph
+              : view === 'Accounts'
+                ? LockGlyph
+                : SettingsGlyph;
+          return (
+            <Button
+              key={view}
+              aria-pressed={page === view}
+              variant={page === view ? 'primary' : 'ghost'}
+              onClick={() => setPage(view)}
+            >
+              <Icon />
+              {view}
+            </Button>
+          );
+        })}
+      </fieldset>
       {action.isError && (
         <ErrorState
           variant="compact"
@@ -415,19 +412,27 @@ function LabPanel({
             );
           })}
         {page === 'Reservations' && !slots.length && (
-          <div className="device-lab__empty">
-            <PhoneGlyph />
-            <strong>No reservations yet</strong>
-            {operator && !enabled.length ? (
-              <Button onClick={() => setPage('Providers')}>
-                Allow a provider
-              </Button>
-            ) : (
-              <Button onClick={() => setPage('Accounts')}>
-                Set up an account
-              </Button>
-            )}
-          </div>
+          <Empty
+            variant="prominent"
+            icon={<PhoneGlyph />}
+            label="No reservations yet"
+            action={
+              operator && !enabled.length ? (
+                <Button onClick={() => setPage('Providers')}>
+                  Allow a provider
+                </Button>
+              ) : enabled.length ? (
+                <Button onClick={() => setPage('Accounts')}>
+                  Set up an account
+                </Button>
+              ) : undefined
+            }
+            description={
+              !operator && !enabled.length
+                ? 'The operator can allow a provider for this Project.'
+                : undefined
+            }
+          />
         )}
       </fieldset>
       {confirm && (
@@ -466,54 +471,58 @@ function Reservation({
   const [minutes, setMinutes] = useState(slot.remainingMinutes < 15 ? 5 : 15);
   const { id, provider, position, reservation: r } = slot;
   const local = provider === 'local';
-  if (r)
+  if (r) {
+    const view = () => {
+      if (slot.state === 'blocked' && !local && slot.allowReconcile)
+        return (
+          <Button
+            onClick={() =>
+              ask(
+                'Confirm provider cleanup?',
+                'Only confirm after verifying in the provider console that the session has ended and billing has stopped.',
+                { kind: 'reconcile', slot: id, reservation: r.id },
+              )
+            }
+          >
+            I verified cleanup
+          </Button>
+        );
+      if (slot.state !== 'active') return null;
+      if (local) return <Button onClick={onClose}>View devices</Button>;
+      if (provider === 'aws' && r.status === 'RUNNING')
+        return (
+          <Button
+            onClick={() =>
+              send({ kind: 'launch', slot: id, reservation: r.id })
+            }
+          >
+            Open AWS device
+          </Button>
+        );
+      if (provider === 'sauce' || provider === 'browserstack')
+        return (
+          <Button
+            onClick={() =>
+              send({ kind: 'screen', slot: id, reservation: r.id })
+            }
+          >
+            Refresh screen
+          </Button>
+        );
+      return null;
+    };
     return (
       <div className="device-lab__row">
         {slot.state === 'active' && (
-          <>
-            <small>
-              {r.status ?? 'Reserved'} · until{' '}
-              {new Date(r.expiresAt).toLocaleTimeString()}
-              {r.deviceName
-                ? ` · ${r.deviceName.replace('station_lab_', 'Lab ')}`
-                : ''}
-            </small>
-            {local && <Button onClick={onClose}>View devices</Button>}
-            {provider === 'aws' && r.status === 'RUNNING' && (
-              <Button
-                onClick={() =>
-                  send({ kind: 'launch', slot: id, reservation: r.id })
-                }
-              >
-                Open AWS device
-              </Button>
-            )}
-            {(provider === 'sauce' || provider === 'browserstack') && (
-              <Button
-                onClick={() =>
-                  send({ kind: 'screen', slot: id, reservation: r.id })
-                }
-              >
-                Refresh screen
-              </Button>
-            )}
-          </>
+          <small>
+            {r.status ?? 'Reserved'} · until{' '}
+            {new Date(r.expiresAt).toLocaleTimeString()}
+            {r.deviceName
+              ? ` · ${r.deviceName.replace('station_lab_', 'Lab ')}`
+              : ''}
+          </small>
         )}
-        {slot.state === 'blocked' &&
-          provider !== 'local' &&
-          slot.allowReconcile && (
-            <Button
-              onClick={() =>
-                ask(
-                  'Confirm provider cleanup?',
-                  'Only confirm after verifying in the provider console that the session has ended and billing has stopped.',
-                  { kind: 'reconcile', slot: id, reservation: r.id },
-                )
-              }
-            >
-              I verified cleanup
-            </Button>
-          )}
+        {view()}
         <Button
           disabled={slot.state === 'starting' || slot.state === 'cleaning'}
           onClick={() =>
@@ -530,6 +539,7 @@ function Reservation({
         </Button>
       </div>
     );
+  }
   if (!enabled) return <small>Provider disabled</small>;
   if (!slot.granted && slot.owner === 'project')
     return <small>Select its Project to reserve.</small>;

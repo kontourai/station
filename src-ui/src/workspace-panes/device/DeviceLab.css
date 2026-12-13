@@ -1,7 +1,6 @@
 .device-lab,
 .device-lab fieldset,
 .device-lab section,
-.device-lab__empty,
 .device-lab label {
   display: grid;
   gap: var(--k-space-3);
@@ -12,15 +11,6 @@
   border: 0;
   padding: 0;
   margin: 0;
-}
-.device-lab__empty {
-  justify-items: center;
-  padding: var(--k-space-4);
-}
-.device-lab__empty svg {
-  width: 44px;
-  height: 44px;
-  color: var(--k-action);
 }
 .device-lab__row {
   display: flex;
@@ -78,7 +68,7 @@
   max-width: 100%;
   max-height: 45dvh;
 }
-.device-lab__tabs {
+.device-lab .device-lab__tabs {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
@@ -88,13 +78,11 @@
   order: 1;
   flex-basis: 100%;
 }
-@media (max-width: 560px) {
-  .device-lab__tabs button {
-    flex-direction: column;
-    gap: var(--k-space-1);
-    padding-inline: var(--k-space-1);
-    font-size: var(--k-text-sm);
-  }
+.device-lab__tabs button {
+  flex-direction: column;
+  gap: var(--k-space-1);
+  padding-inline: var(--k-space-1);
+  font-size: var(--k-text-sm);
 }
 .device-lab select {
   padding-inline-end: var(--k-space-6);
