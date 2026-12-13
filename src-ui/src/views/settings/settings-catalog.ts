@@ -1430,7 +1430,10 @@ export const SETTINGS_CATALOG = SETTINGS_CATALOG_SOURCE.map((entry) => ({
   ),
 })) as SettingsCatalogWithScope;
 
-export interface SettingsPaletteCommand {
+interface SettingsPaletteCommand {
+  group: string;
+  detail: string;
+  notice?: { label: string; stateLabel: string; reasonLabel: string };
   id: `settings:${SettingsCatalogId}` | `settings:section:${SettingsSectionId}`;
   label: string;
   keywords: readonly string[];
@@ -1565,12 +1568,20 @@ export function matchingSettingsRows(
   });
 }
 
-/**
- * The palette projects this one inventory. It deliberately carries data, not
- * handlers or DOM queries: command execution remains at the palette's one
- * guarded choke point and labels can become locale-aware at render time.
- */
+const SCOPE_MESSAGES = {
+  station: 'scopeStation',
+  defaults: 'scopeDefaults',
+  account: 'scopeAccount',
+  personal: 'scopePersonal',
+  device: 'scopeDevice',
+  mixed: 'scopeMixed',
+  temporary: 'scopeTemporary',
+  informational: 'scopeInformational',
+} satisfies Record<SettingsPaletteCommand['scope'], SettingsMessageKey>;
+
+/** Keep Settings copy with the lazy catalog. The palette owns guarded navigation. */
 export function settingsPaletteCommands(options: {
+  locale?: IntlLocale;
   isMobile: boolean;
   isDesktop: boolean;
   includeSections?: boolean;
@@ -1585,6 +1596,8 @@ export function settingsPaletteCommands(options: {
   experimentalStationRoutesEnabled?: boolean;
   chatWorkspaceEnabled?: boolean;
 }): readonly SettingsPaletteCommand[] {
+  const { locale = 'en-US' } = options;
+  const group = formatSettingsMessage('paletteGroup', locale);
   // #2067: plugin visibility is deliberately NOT filtered by
   // `conditional: 'operator'` here. Filtering on an operator fact the palette
   // does not hold removed the entry for EVERYONE including the operator, which
@@ -1617,9 +1630,22 @@ export function settingsPaletteCommands(options: {
         : entry.conditional === 'desktop' && !options.isDesktop
           ? ('desktop' as const)
           : undefined;
+    const highlight = entry.id as SettingsCatalogId;
+    const target = localizedSettingsTargetLabel(highlight, locale);
+    const scope = entry.scope ?? 'informational';
+    const detail = formatSettingsMessage(
+      unavailable === 'desktop'
+        ? 'unavailableDesktop'
+        : unavailable === 'mobile'
+          ? 'unavailableMobile'
+          : SCOPE_MESSAGES[scope],
+      locale,
+    );
     return {
-      id: `settings:${entry.id}` as SettingsPaletteCommand['id'],
-      label: entry.title,
+      id: `settings:${highlight}` as const,
+      label: formatSettingsMessage('paletteTitle', locale, { target }),
+      group,
+      detail,
       keywords: [
         'settings',
         entry.title,
@@ -1637,11 +1663,19 @@ export function settingsPaletteCommands(options: {
         ...registryDefinitionsFor(entry).map((definition) => definition.help),
       ],
       ...(unavailable
-        ? { unavailable: true, unavailableReason: unavailable }
+        ? {
+            unavailable: true,
+            unavailableReason: unavailable,
+            notice: {
+              label: target,
+              stateLabel: formatSettingsMessage('unavailableStatus', locale),
+              reasonLabel: detail,
+            },
+          }
         : {}),
-      scope: entry.scope ?? 'informational',
+      scope,
       view: entry.section,
-      highlight: entry.id as SettingsCatalogId,
+      highlight,
     } satisfies SettingsPaletteCommand;
   });
   if (!options.includeSections) return rows;
@@ -1654,6 +1688,8 @@ export function settingsPaletteCommands(options: {
     ({ id, title, synonyms }): SettingsPaletteCommand => ({
       id: `settings:section:${id}`,
       label: title,
+      group,
+      detail: `${group} › ${title}`,
       keywords: [`settings ${title}`, ...synonyms],
       scope: 'informational',
       view: id,

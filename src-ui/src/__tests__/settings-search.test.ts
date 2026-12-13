@@ -211,13 +211,16 @@ describe('settings catalog search', () => {
       experimentalTrustEnabled: true,
       experimentalStationRoutesEnabled: true,
       chatWorkspaceEnabled: true,
+      locale: 'en-XA',
     }).map((command) => ({
       ...command,
-      label: pseudoLocalize(command.label),
-      group: 'Settings',
       keywords: [...command.keywords],
       run: () => undefined,
     }));
+    const accounts = commands.find(
+      ({ id }) => id === 'settings:local-accounts',
+    );
+    expect(accounts?.label).toContain(pseudoLocalize('Accounts and sign-in'));
     for (const entry of SETTINGS_CATALOG) {
       expect(rankCommands(entry.title, commands).map(({ id }) => id)).toContain(
         `settings:${entry.id}`,
