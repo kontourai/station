@@ -570,6 +570,12 @@ visible and retryable; a failed Task stop keeps the confirmation open.
 Full access, arbitrary folders, remote mentions, offline copies/replay, personal
 defaults and local skill/workspace integrations are unavailable on relayed chats.
 
+The start model picker opens the shared Agent & model surface. Its **On**
+control lists eligible Stations. On a paired Station the picker reads the
+matching Agent's verified remote catalog. When adding a model to a
+several-model start, the picker stays open for any required effort choice and
+keeps the add action in the footer.
+
 ### Continuing a chat on a paired Station
 
 The Agent handoff picker ([ConversationHandoffDialog](../../src-ui/src/components/chat-dock/ConversationHandoffDialog.tsx))
@@ -577,8 +583,10 @@ offers paired Stations when the preview is on, this Station advertises
 `conversationStationHandoff` and the caller is offered one. The chat must be
 this Station's own. [ConversationStationHandoff](../../src-ui/src/components/chat-dock/ConversationStationHandoff.tsx)
 keeps the Agent, which that Station must have under the same definition
-fingerprint, and offers its verified engines and its own Projects. Nothing is
-inferred from the source Project's slug.
+fingerprint, and offers its verified engines and its own Projects. The shared
+picker carries the chosen model and options to the first turn, including after
+a retry of an unconfirmed handoff. Nothing is inferred from the source
+Project's slug.
 
 A conversation identity does not cross Stations. The source's
 [handoff route](../../src-server/routes/environments/peer-chat-routes.ts) reads the
