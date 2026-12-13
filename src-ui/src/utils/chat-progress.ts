@@ -27,14 +27,11 @@ export function isProgrammaticToolName(value: unknown): boolean {
  * its whitespace collapsed onto one line.
  */
 export function formatToolName(value: unknown): string {
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    return 'tool';
-  }
-  const trimmed = value.trim();
+  const trimmed = typeof value === 'string' ? value.trim() : '';
+  if (!trimmed) return 'tool';
   // Codex dynamic tools arrive without a server. Label them without
   // treating a bare name as a Station publication.
   if (trimmed === 'html_preview') return 'static PNG preview';
   if (trimmed === 'html_render') return 'interactive HTML publishing';
-  if (!isProgrammaticToolName(trimmed)) return trimmed.replace(/\s+/g, ' ');
-  return trimmed.replace(/_+/g, ' ').replace(/\s+/g, ' ');
+  return trimmed.replace(isProgrammaticToolName(trimmed) ? /_+/g : /\s+/g, ' ');
 }
