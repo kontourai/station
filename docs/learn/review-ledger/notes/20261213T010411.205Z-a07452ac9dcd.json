@@ -1,0 +1,45 @@
+{
+  "revision": "aec6e47a3b7419f1aef79b9d9f780b2f5950a1e1",
+
+  "notes": [
+    {"path":"docs/reference/session-api.md","note":"Traced dynamic call admission, Codex item and turn closure, refusal after channel retirement and the existing request.resolved replay. Synthetic app-server cases cover cancellation, retry, same-tool siblings and a child approval. The shared abort rule stays unchanged. No live engine or device qualification.","inputs":["docs/reference/session-api.md","src-server/providers/adapters/codex-adapter-transport.ts","src-server/providers/adapters/codex-adapter-types.ts","src-server/providers/adapters/codex-adapter.ts","src-server/providers/__tests__/codex-bound-catalog.test.ts","src-server/providers/adapters/codex-adapter-notifications.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"The clarification of bound Codex cancellation keeps the historical canonical request vocabulary and orchestration boundary intact.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the adapter delta against the cited claims. Only live bound calls are registered for terminal cleanup. Stale answers still fail and now publish cancellation. Agent configuration, launch and reviewer selection, grants, session ownership and UI or contributor interfaces are unchanged.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed the adapter delta against the cited claims. Only live bound calls are registered for terminal cleanup. Stale answers still fail and now publish cancellation. Agent configuration, launch and reviewer selection, grants, session ownership and UI or contributor interfaces are unchanged.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Reviewed the adapter delta against the cited claims. Only live bound calls are registered for terminal cleanup. Stale answers still fail and now publish cancellation. Agent configuration, launch and reviewer selection, grants, session ownership and UI or contributor interfaces are unchanged.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the adapter delta against the cited claims. Only live bound calls are registered for terminal cleanup. Stale answers still fail and now publish cancellation. Agent configuration, launch and reviewer selection, grants, session ownership and UI or contributor interfaces are unchanged.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the adapter delta against the cited claims. Only live bound calls are registered for terminal cleanup. Stale answers still fail and now publish cancellation. Agent configuration, launch and reviewer selection, grants, session ownership and UI or contributor interfaces are unchanged.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Reviewed the adapter delta against the cited claims. Only live bound calls are registered for terminal cleanup. Stale answers still fail and now publish cancellation. Agent configuration, launch and reviewer selection, grants, session ownership and UI or contributor interfaces are unchanged.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the adapter delta against the cited claims. Only live bound calls are registered for terminal cleanup. Stale answers still fail and now publish cancellation. Agent configuration, launch and reviewer selection, grants, session ownership and UI or contributor interfaces are unchanged.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the adapter delta against the cited claims. Only live bound calls are registered for terminal cleanup. Stale answers still fail and now publish cancellation. Agent configuration, launch and reviewer selection, grants, session ownership and UI or contributor interfaces are unchanged.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the adapter delta against the cited claims. Only live bound calls are registered for terminal cleanup. Stale answers still fail and now publish cancellation. Agent configuration, launch and reviewer selection, grants, session ownership and UI or contributor interfaces are unchanged.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed the adapter delta against the cited claims. Only live bound calls are registered for terminal cleanup. Stale answers still fail and now publish cancellation. Agent configuration, launch and reviewer selection, grants, session ownership and UI or contributor interfaces are unchanged.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Traced scoped cancellation through typed wire ids and request.resolved. No edits to process launch, connection settings, native decisions, delivery acknowledgements, tool selection or replay format.","inputs":["src-server/providers/adapters/codex-adapter-transport.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Traced scoped cancellation through typed wire ids and request.resolved. No edits to process launch, connection settings, native decisions, delivery acknowledgements, tool selection or replay format.","inputs":["src-server/providers/adapters/codex-adapter-transport.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Traced scoped cancellation through typed wire ids and request.resolved. No edits to process launch, connection settings, native decisions, delivery acknowledgements, tool selection or replay format.","inputs":["src-server/providers/adapters/codex-adapter-transport.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Traced scoped cancellation through typed wire ids and request.resolved. No edits to process launch, connection settings, native decisions, delivery acknowledgements, tool selection or replay format.","inputs":["src-server/providers/adapters/codex-adapter-transport.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Traced scoped cancellation through typed wire ids and request.resolved. No edits to process launch, connection settings, native decisions, delivery acknowledgements, tool selection or replay format.","inputs":["src-server/providers/adapters/codex-adapter-transport.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Traced scoped cancellation through typed wire ids and request.resolved. No edits to process launch, connection settings, native decisions, delivery acknowledgements, tool selection or replay format.","inputs":["src-server/providers/adapters/codex-adapter-transport.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The bound call and turn terminals close only matching dynamic requests. Retriable errors leave them pending. Reviewer selection and the native approval policy remain unchanged.","inputs":["src-server/providers/adapters/codex-adapter-notifications.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The bound call and turn terminals close only matching dynamic requests. Retriable errors leave them pending. Reviewer selection and the native approval policy remain unchanged.","inputs":["src-server/providers/adapters/codex-adapter-notifications.ts"]}
+  ]
+}

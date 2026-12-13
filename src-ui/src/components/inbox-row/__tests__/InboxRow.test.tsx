@@ -11,6 +11,7 @@
  */
 
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
+import * as sdk from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -47,16 +48,14 @@ import {
 import { inboxRowChips } from '../inbox-row-chips';
 import * as snoozePresets from '../snooze-presets';
 
-// The details sheet's on-demand reads (git, pull requests, basis) need a
-// connection scope; with none they stay disabled, which is all these tests
-// need of them.
-const discardAuthority = vi.hoisted(() => ({ enabled: false }));
+// Only tests exercising host-scoped actions or reads supply a current scope.
+const hostAuthority = vi.hoisted(() => ({ enabled: false }));
 vi.mock('../../../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<
     typeof import('../../../contexts/ApiBaseContext')
   >()),
   useHostRequestAuthorityScope: () =>
-    discardAuthority.enabled
+    hostAuthority.enabled
       ? {
           apiBase: 'http://station.test',
           authorityKey: 'inbox-row-test',
@@ -1340,12 +1339,70 @@ describe('an unsent composer draft on touch chrome (U11)', () => {
   });
 });
 
+it('loads browser counts only for opted-in local rows and counts matching live tabs', async () => {
+  const row = rowFor({ threadId: 'local-chat', projectSlug: 'station' });
+  const rowDetails = {
+    issues: false,
+    engine: false,
+    pullRequests: false,
+    subagents: false,
+    browserTabs: true,
+  };
+  const project = { projectId: 'station-id', principalKey: 'viewer' };
+  const tab = {
+    ...project,
+    projectSlug: 'station',
+    threadId: 'local-chat',
+    state: 'live',
+  };
+  const request = vi
+    .spyOn(sdk, 'authenticatedFetch')
+    .mockImplementation(async (url) => {
+      switch (String(url)) {
+        case 'http://station.test/api/browser/projects/station/access':
+          return Response.json({ success: true, data: project });
+        case 'http://station.test/api/browser/sessions?projectSlug=station':
+          return Response.json({
+            success: true,
+            data: [
+              tab,
+              { ...tab, threadId: 'other-chat' },
+              { ...tab, state: 'closed' },
+            ],
+          });
+        default:
+          throw new Error(`Unexpected browser request ${url}`);
+      }
+    });
+  hostAuthority.enabled = true;
+  try {
+    renderRow(row, { rowDetails });
+    expect(
+      await screen.findByRole('img', { name: '1 browser tab' }),
+    ).toBeTruthy();
+    expect(request).toHaveBeenCalledTimes(2);
+    request.mockClear();
+    renderRow(row, { rowDetails: { ...rowDetails, browserTabs: false } });
+    renderRow(
+      { ...row, item: { ...row.item, environmentId: 'peer' } },
+      { rowDetails },
+    );
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+    expect(request).not.toHaveBeenCalled();
+  } finally {
+    hostAuthority.enabled = false;
+    request.mockRestore();
+  }
+});
+
 describe('a Draft row on touch chrome', () => {
   beforeEach(() => {
-    discardAuthority.enabled = true;
+    hostAuthority.enabled = true;
   });
   afterEach(() => {
-    discardAuthority.enabled = false;
+    hostAuthority.enabled = false;
     vi.useRealTimers();
   });
   const draftRow = (): Row => {

@@ -44,10 +44,14 @@ the four common actions at the top. Among close matches, items you use often
 rank higher. **Reset command history** clears that preference on this device.
 
 With the **Chat workspace** Feature Preview enabled, you can search Settings
-pages and controls by title or terms such as `sandbox`. When a chat is open,
+pages and controls by title or terms such as `sandbox`. In the command palette,
+Settings and Actions appear in labeled groups. If nothing matches, select
+**Ask Station** or press **⌘Enter** (**Ctrl+Enter**) to open a new chat draft.
+When a chat is open,
 **Change this chat’s permission mode** opens its permission picker if the
 engine supports it. **Review pending approvals** opens Notifications when
-approvals are waiting. **Copy link**, or **⌘C** (**Ctrl+C**) with no text
+approvals are waiting. It counts distinct chats when every waiting approval
+can be linked to a known chat. **Copy link**, or **⌘C** (**Ctrl+C**) with no text
 selected, copies a link to the current chat or page.
 
 Enable the **Global find** Feature Preview in Settings → Advanced to include
@@ -94,6 +98,15 @@ other text box, the editing chords (copy, cut, paste, undo, redo and select all)
 field: a Station command bound to the same chord does not run. Copy and cut
 also stay with any selected text elsewhere on the page, so copying part of a
 transcript does not cancel a running turn.
+
+## Close a chat tab
+
+In the Station desktop app, press **⌘W** on macOS or **Ctrl+W** on Windows
+and Linux to close the visible chat tab. When the Browser pane has focus,
+the shortcut goes to Browser. On macOS, **⌘W** uses the normal window-close
+behavior when neither tab shortcut handles it. **⌘X** and **Ctrl+X** still
+cut selected text. In a web browser, use the chat’s **Close** button if the
+browser captures the shortcut.
 
 ## Return in chat
 

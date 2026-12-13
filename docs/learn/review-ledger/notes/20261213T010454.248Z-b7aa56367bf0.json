@@ -1,0 +1,41 @@
+{
+  "revision": "98ac82823ed479d30bbd7683373ccc0591974528",
+
+  "notes": [
+    {"path":".changeset/README.md","note":"The pinned patch leaves Changesets workspace membership and release selection unchanged.","inputs":[".changeset/README.md","pnpm-workspace.yaml"]},
+
+    {"path":"README.md","note":"The sharing setup link, membership boundary, invitation acceptance and separate browser approval still match the updated operator guide.","inputs":["README.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"Checked the patch hash, importer and peer snapshot changes against the existing pnpm patch flow. The managed install and lockfile sync passed without a lifecycle change.","inputs":["docs/design/pnpm-workspace-installation.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"The workspace edit only registers an OAuth plugin patch. Delegation ownership, identity checks and duplicate suppression are unchanged.","inputs":["docs/guides/delegation-attempt-claims.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the Better Auth 1.7.15 patch registration and changed peer snapshots. The patch reuses the existing discovery timeout argument at startup. Versions, approved build hooks and historical advisory remediations are unchanged. The managed install and lockfile sync passed.","inputs":["docs/guides/dependency-security.md","pnpm-lock.yaml#/snapshots","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Adding the OAuth plugin patch leaves the transfer controller workspace, migration separate from sign-in and peer authority unchanged.","inputs":["docs/guides/home-transfer-controller.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the authentication adapters reference. The optional discovery timeout leaves adapter contracts, revocation and independent Project membership checks unchanged.","inputs":["docs/guides/integrating-station.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"The sole workspace change registers a sign-in library patch. Runner partition labels, routing and machine permissions stay the same.","inputs":["docs/guides/private-runner-partition.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"The sign-in patch registration leaves product law authoring, selection and interpretation unchanged.","inputs":["docs/guides/product-law-authoring.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"The Better Auth patch follows the existing patches directory and workspace registration described in the layout.","inputs":["docs/guides/repository-layout.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"The workspace patch leaves Work Board package membership, trust checks, renderer identity and home eligibility unchanged.","inputs":["docs/guides/work-board-security.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"The workspace patch only changes optional issuer discovery at server startup. Git workspace packaging, encryption and authenticated import stay the same.","inputs":["docs/guides/workspace-packages.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/privacy-policy.md","note":"Checked the patch hash in the Better Auth and passkey snapshots against optional account storage and external sign-in. The same issuer receives the same metadata request. Only scheduling and cancellation changed.","inputs":["docs/privacy-policy.md","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"The lockfile binds startup cancellation for OIDC. The configured request destination, payload and declared data collection stay unchanged.","inputs":["docs/reference/play-data-safety.md","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the shipped MCP bundle and checked the changed DeploymentAuthentication architecture section. Topic IDs, manual prose and credential-free access are unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the link to sharing setup and limits against the revised discovery instructions. Solo onboarding and sharing prerequisites are unchanged.","inputs":["docs/user/getting-started.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Inspected the pinned generic OAuth initialization and Station’s immutable availability checks. Verified the managed patch passes the five-second abort budget to parallel lookups. The slow issuer regression failed before the patch. All 56 local account tests then passed, including cancellation, password fallback, verified HTTP callbacks and passkeys. No live external provider was used.","inputs":["docs/architecture/modules/identity-and-access.md","patches/better-auth-1.7.15.patch","src-server/services/identity/__tests__/local-account-oidc.test.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Inspected the pinned generic OAuth initialization and Station’s immutable availability checks. Verified the managed patch passes the five-second abort budget to parallel lookups. The slow issuer regression failed before the patch. All 56 local account tests then passed, including cancellation, password fallback, verified HTTP callbacks and passkeys. No live external provider was used.","inputs":["docs/guides/deployment-authentication.md","patches/better-auth-1.7.15.patch","src-server/services/identity/__tests__/local-account-oidc.test.ts"]}
+  ]
+}

@@ -6784,7 +6784,12 @@ for (const width of [320, 390, 1280]) {
       ).click();
       const picker = modelPicker(page);
       await expect(picker).toBeVisible();
-      await picker.getByRole('button', { name: 'Close model picker' }).click();
+      await picker
+        .getByRole('button', {
+          name: width <= 768 ? 'Done' : 'Close model picker',
+          exact: true,
+        })
+        .click();
       await expect(picker).toBeHidden();
       // A pointer-opened picker returns focus to the draft that was active.
       await expect(textarea).toBeFocused();

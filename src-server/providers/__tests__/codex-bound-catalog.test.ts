@@ -6,7 +6,7 @@
  * other resume keeps the header-token server. These drive the real adapter
  * and the real bound tool server and read what crosses the app-server pipe.
  */
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 import { builtinStationControlServerPath } from '../../runtime/bootstrap/station-control-runtime-env.js';
 import { createCodexBoundToolServer } from '../../runtime/mcp/station-control-in-process.js';
 import {
@@ -14,6 +14,7 @@ import {
   revokeStationControlMcpToken,
   verifyStationControlMcpToken,
 } from '../../runtime/mcp/station-control-mcp-token.js';
+import { collectOpenRequests } from '../../services/orchestration/open-requests.js';
 import { restrictedNetworkStationControlTools } from '../../tools/station-control-policy.js';
 import { CodexAdapter } from '../adapters/codex-adapter.js';
 import { codexResumeCursor } from '../adapters/codex-adapter-events.js';
@@ -50,14 +51,15 @@ function harness(
   );
   const created: Record<string, unknown>[] = [];
   const calls: string[] = [];
+  const policy = vi.fn(
+    async () => ({ behavior: options.decision ?? 'allow' }) as const,
+  );
   const adapter = new CodexAdapter({
     processFactory: () => child as never,
     boundToolsEnabled:
       typeof previewOn === 'function' ? previewOn : () => previewOn,
     boundToolsEpoch: () => 1,
-    resolveBoundToolPolicy: async () => async () => ({
-      behavior: options.decision ?? 'allow',
-    }),
+    resolveBoundToolPolicy: async () => policy,
     resolveSourceHome: () => '/tmp',
     createBoundTools: async (input) => {
       created.push(input);
@@ -99,7 +101,7 @@ function harness(
     await emit(child, { id: request.id, result });
     return request;
   };
-  return { child, adapter, mint, created, calls, answer, events };
+  return { child, adapter, mint, created, calls, answer, events, policy };
 }
 
 async function start(
@@ -464,6 +466,182 @@ test('Ask mode: a deferred mutating catalog tool asks first, and a decline never
   expect(reply.error).toBeDefined();
   expect(h.calls).toEqual([]);
   await h.adapter.stopSession('catalog-ask');
+});
+
+async function pendingActivity(previewOn: () => boolean = () => true) {
+  const h = harness(previewOn, undefined, { decision: 'defer' });
+  const ask = { modelOptions: { approvalMode: 'ask' }, confinement: 'host' };
+  await start(h, 'activity', 'native', {
+    agent: { slug: 'agent', toolServers: [control()] },
+    ...ask,
+  });
+  onTestFinished(() => h.adapter.stopSession('activity'));
+  await openTurn(h, 'activity', 'turn', ask);
+  const scope = { threadId: 'native', turnId: 'turn' };
+  const tool = 'list_project_activity';
+  const item = { type: 'dynamicToolCall', id: 'call', tool, arguments: {} };
+  await emit(h.child, { method: 'item/started', params: { ...scope, item } });
+  const request = async (id: number, callId: string) => {
+    const count = h.events.filter((e) => e.method === 'request.opened').length;
+    await emit(h.child, {
+      id,
+      method: 'item/tool/call',
+      params: { ...scope, callId, tool, arguments: {} },
+    });
+    const opened = await waitFor(
+      () => h.events.filter((e) => e.method === 'request.opened')[count],
+      'activity approval',
+    );
+    expect(opened.payload.toolName).toBe(
+      'mcp__station-control__list_project_activity',
+    );
+    return opened.requestId as string;
+  };
+  const first = await request(1, item.id);
+  const resolutions = () =>
+    h.events.filter((e) => e.method === 'request.resolved');
+  return { ...h, scope, item, request, first, resolutions };
+}
+
+test('a declined dynamic item cancels only its own approval before the turn ends', async () => {
+  const h = await pendingActivity();
+  const other = await h.request(2, 'other-call');
+  const params = { ...h.scope, item: { ...h.item, status: 'declined' } };
+  await emit(h.child, {
+    method: 'item/completed',
+    params: { ...params, threadId: 'child' },
+  });
+  await emit(h.child, {
+    method: 'turn/completed',
+    params: { threadId: 'native', turn: { id: 'older', status: 'completed' } },
+  });
+  expect(h.resolutions()).toEqual([]);
+  await emit(h.child, { method: 'item/completed', params });
+  expect(h.events.filter((e) => e.method === 'tool.completed')).toMatchObject([
+    { toolCallId: h.item.id, status: 'cancelled' },
+  ]);
+  expect(h.resolutions()).toMatchObject([
+    {
+      requestId: h.first,
+      status: 'cancelled',
+      response: { reason: 'closed-by-engine' },
+    },
+  ]);
+  await emit(h.child, {
+    method: 'serverRequest/resolved',
+    params: { requestId: 1 },
+  });
+  expect(h.resolutions()).toHaveLength(1);
+  expect(repliesTo(h.child, 1)).toEqual([]);
+  expect(repliesTo(h.child, 2)).toEqual([]);
+  await h.adapter.respondToRequest('activity', other, 'decline');
+  await flushIo();
+  expect(h.resolutions()[1]).toMatchObject({
+    requestId: other,
+    status: 'denied',
+  });
+  expect(h.calls).toEqual([]);
+});
+
+test('a completed turn closes its bound approval and leaves an independent engine request answerable', async () => {
+  const h = await pendingActivity();
+  await emit(h.child, {
+    id: 9,
+    method: 'item/commandExecution/requestApproval',
+    params: {
+      threadId: 'child',
+      turnId: 'child-turn',
+      itemId: 'other',
+      command: 'pwd',
+    },
+  });
+  const other = await waitFor(
+    () => h.events.filter((e) => e.method === 'request.opened')[1],
+    'child approval',
+  );
+  await emit(h.child, {
+    method: 'turn/completed',
+    params: { threadId: 'native', turn: { id: 'turn', status: 'completed' } },
+  });
+  const terminal = h.events.findIndex((e) => e.method === 'turn.completed');
+  expect(terminal).toBeGreaterThan(0);
+  expect(
+    h.events.slice(0, terminal).filter((e) => e.method === 'request.resolved'),
+  ).toMatchObject([{ requestId: h.first, status: 'cancelled' }]);
+  await expect(
+    h.adapter.respondToRequest('activity', h.first, 'decline'),
+  ).rejects.toThrow('not open');
+  expect(repliesTo(h.child, 1)).toEqual([]);
+  expect([...collectOpenRequests(h.events).keys()]).toEqual([other.requestId]);
+  expect(repliesTo(h.child, 9)).toEqual([]);
+  await h.adapter.respondToRequest('activity', other.requestId, 'decline');
+  expect(repliesTo(h.child, 9)).toMatchObject([
+    { result: { decision: 'decline' } },
+  ]);
+  expect(h.calls).toEqual([]);
+});
+
+test('a dynamic item closed while policy is pending never opens a late prompt', async () => {
+  const h = await pendingActivity();
+  const callId = 'during-policy';
+  const messages = [
+    {
+      id: 3,
+      method: 'item/tool/call',
+      params: { ...h.scope, callId, tool: h.item.tool, arguments: {} },
+    },
+    {
+      method: 'item/completed',
+      params: {
+        ...h.scope,
+        item: { ...h.item, id: callId, status: 'declined' },
+      },
+    },
+  ];
+  // Both lines reach the adapter before the asynchronous policy can return.
+  h.child.stdout.write(
+    `${messages.map((message) => JSON.stringify(message)).join('\n')}\n`,
+  );
+  await flushIo();
+  expect(h.policy).toHaveBeenCalledTimes(2);
+  expect(h.events.filter((e) => e.method === 'request.opened')).toMatchObject([
+    { requestId: h.first },
+  ]);
+  expect(h.resolutions()).toEqual([]);
+  expect(repliesTo(h.child, 3)).toEqual([]);
+  expect(h.calls).toEqual([]);
+});
+
+test('a retry preserves the bound request until a terminal Codex error', async () => {
+  const h = await pendingActivity();
+  const params = { ...h.scope, error: { message: 'interrupted connection' } };
+  await emit(h.child, {
+    method: 'error',
+    params: { ...params, willRetry: true },
+  });
+  expect([...collectOpenRequests(h.events).keys()]).toEqual([h.first]);
+  await emit(h.child, {
+    method: 'error',
+    params: { ...params, willRetry: false },
+  });
+  expect(h.resolutions()).toMatchObject([
+    { requestId: h.first, status: 'cancelled' },
+  ]);
+  expect(h.calls).toEqual([]);
+});
+
+test('an undeliverable answer after channel retirement cancels the stale approval', async () => {
+  let enabled = true;
+  const h = await pendingActivity(() => enabled);
+  enabled = false;
+  await expect(
+    h.adapter.respondToRequest('activity', h.first, 'decline'),
+  ).rejects.toThrow('not open');
+  await flushIo();
+  expect(h.resolutions()).toMatchObject([
+    { requestId: h.first, status: 'cancelled' },
+  ]);
+  expect(h.calls).toEqual([]);
 });
 
 test('a restricted network narrows the catalog to the restricted allowlist', async () => {

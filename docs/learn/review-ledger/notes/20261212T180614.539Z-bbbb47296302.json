@@ -1,0 +1,13 @@
+{
+  "revision": "dceb6d83d13151793e29f965d1562046dde31602",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Reviewed the added phone composer measurement and disabled inbox retry presses. The Gallery still freezes animations for screenshots and uses the same transitions, reduced motion and cleanup behavior.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Traced the recovery fixture through screenshot and cleanup. With the inventory response held, ordinary Playwright pointer presses reach the disabled retry and the request count is checked before and after release. The new phone assertions inspect rendered composer text and do not change the screenshot selector, audit advisory or diff policy.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The new channel checks measure the live message and reply textareas. The retry probe uses a held chat inventory. Neither changes the Gallery automation seed or firstRun data described here.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Compared the pointer and channel checks against the separate Gallery usage-sharing, outbox and feedback scenes. Their controlled endpoints, viewport coverage and evidence limits remain unchanged.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]}
+  ]
+}

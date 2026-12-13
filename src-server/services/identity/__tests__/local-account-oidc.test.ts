@@ -4,6 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { setTimeout as delay } from 'node:timers/promises';
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
@@ -21,7 +22,7 @@ const basePath = '/api/account-auth';
 const invitation = 'invitation-valid-fixture-0001';
 
 async function fixture(
-  discoveryAvailable = true,
+  discovery: 'ready' | 'offline' | 'slow-first' = 'ready',
   prior?: { stateDirectory: string; secret: string },
   userEmail = 'person@example.test',
 ) {
@@ -57,8 +58,28 @@ async function fixture(
   let allowed = true;
   const eligibility: { invitation: string; email?: string }[] = [];
   const app = new Hono();
-  app.get('/.well-known/openid-configuration', (c) =>
-    !discoveryAvailable
+  let slowDiscovery: AbortSignal | undefined;
+  let healthyDiscoveryStarted = false;
+  let healthyStartedBeforeAbort = false;
+  app.get('/slow/.well-known/openid-configuration', async (c) => {
+    slowDiscovery = c.req.raw.signal;
+    slowDiscovery.addEventListener('abort', () => {
+      healthyStartedBeforeAbort = healthyDiscoveryStarted;
+    });
+    // A finite response makes a missing client deadline fail without hanging cleanup.
+    await delay(8_000, undefined, { signal: slowDiscovery }).catch((error) => {
+      if (error.name !== 'AbortError') throw error;
+    });
+    return c.json({
+      issuer: `${issuerOrigin}/slow`,
+      authorization_endpoint: `${issuerOrigin}/authorize`,
+      token_endpoint: `${issuerOrigin}/token`,
+      jwks_uri: `${issuerOrigin}/jwks`,
+    });
+  });
+  app.get('/.well-known/openid-configuration', (c) => {
+    healthyDiscoveryStarted = true;
+    return discovery === 'offline'
       ? c.json({ error: 'unavailable' }, 503)
       : c.json({
           issuer: issuerOrigin,
@@ -73,8 +94,8 @@ async function fixture(
             'client_secret_post',
             'client_secret_basic',
           ],
-        }),
-  );
+        });
+  });
   app.get('/jwks', (c) => c.json({ keys: [jwk, rotatedJwk] }));
   app.get('/userinfo', (c) =>
     c.json({
@@ -183,6 +204,17 @@ async function fixture(
     },
     'username-password',
     [
+      ...(discovery === 'slow-first'
+        ? [
+            {
+              id: 'slow',
+              displayName: 'Slow identity',
+              issuer: `${issuerOrigin}/slow`,
+              clientId: 'station-test',
+              clientSecret: 'fixture-client-secret',
+            },
+          ]
+        : []),
       {
         id: 'test-idp',
         displayName: 'Test identity',
@@ -255,6 +287,10 @@ async function fixture(
     call,
     account,
     eligibility,
+    discovery: () => ({
+      aborted: slowDiscovery?.aborted,
+      healthyStartedBeforeAbort,
+    }),
     setTokenIssuer: (value: string) => {
       tokenIssuer = value;
     },
@@ -368,25 +404,47 @@ describe('local accounts with a real HTTP OIDC issuer', () => {
     await f.call('/callback/test-idp', { url: callback });
     expect((await f.account()).kind).not.toBe('authenticated');
   });
-  test('an unavailable optional issuer leaves local username signup/login usable', async () => {
-    const f = await fixture(false);
-    expect(f.description.externalLogins?.[0].available).toBe(false);
-    expect(
-      (await f.call('/oidc/test-idp/begin', { body: {}, invitation })).status,
-    ).toBe(503);
-    const credentials = {
-      username: 'local.person',
-      password: 'Local fallback password 12345',
-    };
-    expect(
-      (await f.call('/sign-up/username', { body: credentials, invitation }))
-        .status,
-    ).toBe(200);
-    expect(
-      (await f.call('/sign-in/username', { body: credentials })).status,
-    ).toBe(200);
-    expect((await f.account()).kind).toBe('authenticated');
-  });
+  test.each(['offline', 'slow-first'] as const)(
+    'local username signup and login survive issuer failure (%s)',
+    async (availability) => {
+      const f = await fixture(availability);
+      const id = availability === 'slow-first' ? 'slow' : 'test-idp';
+      expect(f.description.externalLogins?.[0]).toMatchObject({
+        id,
+        available: false,
+      });
+      expect(
+        (await f.call(`/oidc/${id}/begin`, { body: {}, invitation })).status,
+      ).toBe(503);
+      expect((await f.call(`/callback/${id}`)).status).toBe(503);
+      const credentials = {
+        username: 'local.person',
+        password: 'Local fallback password 12345',
+      };
+      expect(
+        (await f.call('/sign-up/username', { body: credentials, invitation }))
+          .status,
+      ).toBe(200);
+      expect(
+        (await f.call('/sign-in/username', { body: credentials })).status,
+      ).toBe(200);
+      expect((await f.account()).kind).toBe('authenticated');
+      if (availability === 'slow-first') {
+        expect(f.discovery()).toEqual({
+          aborted: true,
+          healthyStartedBeforeAbort: true,
+        });
+        f.clearCookies();
+        await f.call('/callback/test-idp', { url: await f.begin() });
+        expect(await f.account()).toMatchObject({
+          kind: 'authenticated',
+          session: {
+            contacts: [{ kind: 'email', value: 'person@example.test' }],
+          },
+        });
+      }
+    },
+  );
   test('a prepublished signing-key rotation preserves the same account on later login', async () => {
     const f = await fixture();
     await f.call('/callback/test-idp', { url: await f.begin() });
@@ -418,7 +476,7 @@ describe('local accounts with a real HTTP OIDC issuer', () => {
     const first = await firstIssuer.account();
     expect(first.kind).toBe('authenticated');
     const secondIssuer = await fixture(
-      true,
+      'ready',
       firstIssuer.authority,
       'second-person@example.test',
     );
@@ -437,7 +495,7 @@ describe('local accounts with a real HTTP OIDC issuer', () => {
       url: await firstIssuer.begin(),
     });
     expect((await firstIssuer.account()).kind).toBe('authenticated');
-    const secondIssuer = await fixture(true, firstIssuer.authority);
+    const secondIssuer = await fixture('ready', firstIssuer.authority);
     await secondIssuer.call('/callback/test-idp', {
       url: await secondIssuer.begin(),
     });

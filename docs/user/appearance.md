@@ -5,6 +5,10 @@ and from **Open Appearance** in Settings) sets the mode, a color theme, the
 accent, density, motion, text size and fonts. Its **Custom** section adds your own look on top: a
 palette and CSS that belong to you on this Station. Other people on the same Station never get yours.
 
+In **Settings → Appearance**, **Choose accent** takes you straight to the
+swatches. Searching Settings for “text size” offers **Adjust text size** and
+focuses the current size when you open it.
+
 ## Text size and fonts
 
 **Text size** (90%, 100%, 110% or 125%), **Interface font** and **Code font**
