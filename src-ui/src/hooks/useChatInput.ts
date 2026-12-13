@@ -97,15 +97,6 @@ type ComposerChatSlice = Pick<
   | 'orchestrationProvider'
 > & { turnInFlight: boolean };
 
-function optionsForPick(chat: ChatUIState | undefined) {
-  // A reset has no pending controls. Ignore the old model's report until
-  // the engine acknowledges the default, then use its reported options.
-  return (
-    chat?.requestedProviderOptions ??
-    (chat?.requestedModel === null ? {} : (chat?.providerOptions ?? {}))
-  );
-}
-
 function selectComposerSlice(
   state: ChatUIState | null,
 ): ComposerChatSlice | null {
@@ -1151,13 +1142,15 @@ export function useChatInput({
     (key: string, value: string | number | boolean | null | undefined) => {
       if (!sessionId) return;
       const current = activeChatsStore.getSnapshot()[sessionId];
-      const providerOptions = updateModelRuntimeOption(
-        optionsForPick(current),
-        key,
-        value,
-      );
+      // Until the engine confirms a model reset, only new picks apply.
+      // After confirmation, start from the new model's reported options.
+      const options =
+        current?.requestedProviderOptions ??
+        (current?.requestedModel === null
+          ? {}
+          : (current?.providerOptions ?? {}));
       updateChat(sessionId, {
-        requestedProviderOptions: providerOptions,
+        requestedProviderOptions: updateModelRuntimeOption(options, key, value),
       });
     },
     [sessionId, updateChat],
@@ -1243,15 +1236,9 @@ export function useChatInput({
       const current = activeChatsStore.getSnapshot()[sessionId];
       const requested = current?.requestedProviderOptions;
       if ((requested?.mode ?? current?.currentModeId) === modeId) return;
-      updateChat(sessionId, {
-        requestedProviderOptions: updateModelRuntimeOption(
-          optionsForPick(current),
-          'mode',
-          modeId,
-        ),
-      });
+      handleModelRuntimeOptionChange('mode', modeId);
     },
-    [sessionId, updateChat],
+    [sessionId, handleModelRuntimeOptionChange],
   );
 
   const handleModelReset = useCallback(() => {
