@@ -544,6 +544,7 @@ export function createStationControlAuthorityGuard(
     if (!refusal) {
       if (
         (method === 'GET' && path === '/api/diagnostics/logs') ||
+        (method === 'POST' && path === '/api/orchestration/delegations') ||
         (method === 'POST' &&
           path === '/api/orchestration/commands' &&
           (body as { type?: unknown } | undefined)?.type === 'steerChildWork')

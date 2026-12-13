@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
   type TurnPatchComment,
@@ -69,11 +69,13 @@ export class TurnPatchComments {
     authorId: string,
     message: string,
     clientTurnId: string,
+    isAuthorized: () => boolean,
   ): Promise<void> {
     const path = this.path(scope);
     if (!existsSync(path)) return;
     const release = await acquireFileMutationLockAsync(`${path}.lock`);
     try {
+      if (!isAuthorized()) return;
       const store = this.store(scope);
       const comments = store.read();
       let changed = false;
@@ -90,6 +92,19 @@ export class TurnPatchComments {
         return { ...comment, sentWith: clientTurnId };
       });
       if (changed) store.write(updated);
+    } finally {
+      await release();
+    }
+  }
+
+  async deleteSession(scope: TurnPatchCommentOwner): Promise<void> {
+    const path = this.path(scope);
+    if (!existsSync(dirname(path))) return;
+    // A writer can hold the lock before the primary file exists.
+    const release = await acquireFileMutationLockAsync(`${path}.lock`);
+    try {
+      rmSync(`${path}.previous`, { force: true });
+      rmSync(path, { force: true });
     } finally {
       await release();
     }

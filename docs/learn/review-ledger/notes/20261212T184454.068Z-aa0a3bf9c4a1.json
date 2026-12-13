@@ -1,0 +1,7 @@
+{
+  "revision": "9abdf245aa7fae3627eca97cf1bbd7b3cc675069",
+
+  "notes": [
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed Personal Board creation and its user-facing default Needs you title. The attention section kind and saved user titles continue through the same ownership and authoring routes.","inputs":["docs/design/shell-ownership-and-boards.md","docs/user/personal-boards.md"]}
+  ]
+}

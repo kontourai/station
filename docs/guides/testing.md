@@ -736,6 +736,23 @@ reference against the current top-level names. It protects downstream triggers
 from silently going dormant after a rename; job names and filenames remain
 separate identities.
 
+### Investigate repeated CI failures
+
+When several unrelated PRs fail the same source scan, compare the offending
+file on the PR head and current main. The advisory `Repository source scans`
+job reads the PR head. Reproduce the named test on the composed candidate
+in an isolated worktree. If main already contains the fix and the composed
+test passes, avoid pushing a main-only refresh that restarts every PR check.
+Keep genuine regressions and required failures blocking.
+
+For TypeScript edits, `npm run gate:for -- <paths>` shows a shortest static
+import path from the shell or Home to each reachable changed module. Inspect
+new value imports along the path. Use type-only imports where no value is
+needed and load optional UI when invoked. Dynamic imports, bundler chunking
+and runtime requests can change the result. Measure
+[Cold Home first paint](development.md#cold-home-first-paint) before arming.
+An absent path gives no assurance about the byte or request budget.
+
 ## CI health history
 
 [`scripts/ci-health.mjs`](../../scripts/ci-health.mjs) recomputes the capacity
@@ -759,14 +776,17 @@ human summary and fenced JSON snapshot to that issue through REST. There is no
 default issue. No workflow records snapshots; the command is run by hand.
 `--history --issue=<n>` reads recorded snapshot
 comments into a trend table; `--json` also works for history. The trend table
-adds runner-hours per landing, last-entry-to-merge median/p90 and the
-cancelled-run share; snapshots recorded before those fields show
+shows runner-hours per landing, first and last queue entry to merge
+median/p90, the share of measured queued landings with multiple entries
+and the cancelled-run share. Snapshots recorded before those fields show
 `n/a (legacy snapshot)`. New fields are additive under the same
 `station-ci-health/v1` schema, so older comments still parse.
 
 | Measure | Definition |
 | --- | --- |
 | Merge groups built, failed, failure rate | Distinct queue branches across workflows; a group fails if any workflow run attempt concludes `failure`. Groups with cancelled or timed-out runs have separate counts (which may overlap failed groups). Rate divides failed groups by all built groups, including unfinished groups. |
+| First observed failed jobs | The five most frequent first failures across failed groups. Each queue branch contributes its earliest completed failed or timed-out job across its observed attempts, breaking ties by job ID. Missing job evidence counts as unavailable. This is a triage hint. Check the composed diff and log before attributing a failure. |
+| Bot removal to next entry | Minutes from each counted bot removal to the next observed queue entry before the window ends, median and p90. Pending removals contribute no duration. This omits time before removal and excludes PRs without a failed group in the sample. |
 | Integration failures and duration | Failed groups containing the required `Merge-queue regression` job; median/p90 elapsed time of concluded, non-cancelled owning workflow attempts (`run_started_at` to `updated_at`, including runner waits). `ci.yml` owns new candidates only when that exact attempt contains the integration aggregate; its custom run display name does not determine ownership. Legacy integration workflows remain measurable; mixed candidates prefer the new owner without counting both. |
 | PRs with a failed group, bot removals | PR membership from the queue branch, REST run metadata and synthetic commit subjects; `removed_from_merge_queue` events by actor login `github-merge-queue[bot]` for those PRs inside the window. Other bot actors are excluded. Removals within one minute of a merge are excluded. |
 | Re-entries: new commits / passed unchanged | A removal followed by queue entry with a commit or `head_ref_force_pushed` event in between, versus neither event followed by merge without another failed removal. Timeline `created_at` decides event order when present. A commit without event time falls back to committer date, then author date; if neither exists, it cannot establish an intervening change. These are observed correlations, not proof that a code change was necessary. Pending and unresolved unchanged attempts are separate. Outcomes stop at the window end. |
@@ -2129,6 +2149,22 @@ photographed, recorded per screen as `uiAudit` in `gallery/capture.json`
 - blocking (serious/critical) axe violations, through
   `getBlockingAccessibilityViolations`.
 
+The collapsed dock has a separate check for partially covered controls.
+When a scroll area ends above the dock, Gallery checks whether the entire
+control fits and enough scroll remains to reveal it. This applies at any
+width. Fixed and sticky controls still count as covered if the dock blocks
+them. The browser tests check both a row that scrolls clear and a last row
+whose centre still hits the dock.
+
+At widths up to 600px, Gallery also records editable fields below 16px
+in `uiAudit.measured.smallFieldText`. The findings command prints `REVIEW`
+with the screen, control and computed size. These measurements are advisory.
+They cover text inputs, time inputs, textareas and single selects, including
+controls below the fold. Disabled, read-only and unrendered fields are skipped.
+Open disclosures in a focused test and check the longest selected value fits
+beside the caret. A tall enough control can still clip its text or cause
+Safari to zoom on focus. See the [notification settings test](../../src-ui/src/__tests__/notification-settings.browser.test.tsx).
+
 Overlap findings may include version 1 diagnostics copied from the same audit
 evaluation: painted boxes, control centres, intersection dimensions and centre,
 and hit-presence booleans. The first 16 admitted overlap occurrences can retain
@@ -2678,6 +2714,11 @@ slot and then runs the script as the slot holder. These entry points use it:
 | `npm run veritas:fallow:advisory` (a Veritas readiness evidence check), `npm run audit:code-health` | `fallow audit`, `fallow audit --whole-tree` |
 | `npm run fallow:baseline`, `npm run fallow:ceiling` (not with `--report`) | `fallow:baseline`, `fallow:ceiling` |
 | `npm run fallow`, `npm run fallow:dead-code`, `npm run fallow:audit` | the script name |
+
+The transfer, static and SDK pre-push scripts check their changed paths
+before waiting for a slot. An unrelated gate skips even when the pool is
+full. An unresolved base still requires the gate. A failed diff or a slot
+timeout refuses the push. Direct invocations use the same admission rules.
 
 The code-health gate and the fallow runners take the slot themselves, so a
 direct `node scripts/<script>.mjs` queues like a package script. One `fallow
@@ -3420,6 +3461,26 @@ the real text and grades its tool calls, for example
 `npx tsx scripts/evals/station-control-tool-use/run.ts --out <dir>`. It needs
 `ANTHROPIC_API_KEY` and is never run by CI or hooks; CI runs only the graders'
 tests. Compare a change with a baseline run of `main` on the same model.
+
+### Share one answer with an unpaired reader
+
+```bash
+npm run test:e2e:extended -- --spec=tests/answer-share-live.spec.ts
+```
+
+The [answer-sharing journey](../../tests/answer-share-live.spec.ts) starts
+an isolated Station and a local model fixture. It sends a prompt from Home,
+shares the reply from Chat and opens the link in a separate Chromium context.
+It checks that copying again leaves one link in Settings. The reader gets
+plain text and limited provenance without the prompt or agent instructions.
+The reader cannot list or revoke shares. The operator revokes the link in
+Settings and the reader reopens it in the original tab. A separate API link
+to the same turn opens in that tab and expires while Settings remains open.
+Check both the Expired row and the refused read without changing the clock.
+
+This covers new reads on one host. Revocation cannot recall an answer already
+delivered. The [service tests](../../src-server/services/share/__tests__/answer-share-service.test.ts)
+cover tool payloads and restricted references that the local reply lacks.
 
 ### Task-first Home and root readiness
 

@@ -1,0 +1,9 @@
+{
+  "revision": "327a603bdc8aa95b8902ec01ee1275bf57abe455",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the two swipe descriptions against their separate preview owners. The preview lifecycle guide still applies to Chat workspace, and the Agent efficiency settings instructions do not refer to either gesture.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the two swipe descriptions against their separate preview owners. The preview lifecycle guide still applies to Chat workspace, and the Agent efficiency settings instructions do not refer to either gesture.","inputs":["docs/user/settings.md"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "c385f01de0db4488524fccdc3a6f1102283f425a",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Reviewed the desktop Chats list through the Chat workspace entry point. The list preserves the search text when broadening a selected Project to all work, continues to offer Retry only for retryable reads, and distinguishes initial load from refresh of a held list. Existing getting-started guidance describes desktop split and phone navigation accurately.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxPanel.tsx"]}
+  ]
+}

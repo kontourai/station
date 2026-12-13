@@ -1,0 +1,11 @@
+{
+  "revision": "f3208da4a392d113a0303ff66e42e44c42bbdfc5",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Verified the draft toolbar with More and Send and start another. The tools reserve half a line before wrapping to keep the model and start actions readable with either packaged or fallback fonts. The Workspace choices, preview conditions and Station selection are unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Verified the draft toolbar with More and Send and start another. The tools reserve half a line before wrapping to keep the model and start actions readable with either packaged or fallback fonts. The Workspace choices, preview conditions and Station selection are unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Verified the draft toolbar with More and Send and start another. The tools reserve half a line before wrapping to keep the model and start actions readable with either packaged or fallback fonts. The Workspace choices, preview conditions and Station selection are unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]}
+  ]
+}

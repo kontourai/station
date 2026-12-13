@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import ts from 'typescript-api';
 import { execFileSyncBounded } from './lib/bounded-capture.mjs';
+import { packageDialogRole } from './lib/literal-dialog-ratchet.mjs';
 import { reportLiteralStyles } from './lib/literal-style-advisory.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 
@@ -685,6 +686,14 @@ function alertRoleWrite(node) {
     if (method.text === 'createElement' && spreadSetsAlertRole(value))
       return 'createElement';
     if (
+      method.text === 'assign' &&
+      ts.isPropertyAccessExpression(callee) &&
+      ts.isIdentifier(callee.expression) &&
+      callee.expression.text === 'Object' &&
+      node.arguments.slice(1).some((source) => spreadSetsAlertRole(source))
+    )
+      return 'Object.assign';
+    if (
       method.text === 'setAttribute' &&
       ts.isPropertyAccessExpression(callee) &&
       alertValues(name).includes('role') &&
@@ -695,8 +704,10 @@ function alertRoleWrite(node) {
   if (
     ts.isBinaryExpression(node) &&
     node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-    ts.isPropertyAccessExpression(node.left) &&
-    node.left.name.text === 'role' &&
+    ((ts.isPropertyAccessExpression(node.left) &&
+      node.left.name.text === 'role') ||
+      (ts.isElementAccessExpression(node.left) &&
+        alertValues(node.left.argumentExpression).includes('role'))) &&
     setsAlertRole(node.right)
   )
     return 'role-assignment';
@@ -727,6 +738,7 @@ export function inspectComponentStyle(file, source) {
     file.endsWith('.ts') || file.startsWith(`${CONNECT_REACT_ROOT}/`);
   const countAlerts = !ALERT_OWNERS.has(file);
   const countDialogs = !DIALOG_OWNERS.has(file);
+  let usedPackagePanel = false;
   const resolveTag = createResolver();
   // `alert` is the nearest enclosing role="alert" element, if any.
   function visit(node, alert = undefined) {
@@ -860,7 +872,14 @@ export function inspectComponentStyle(file, source) {
               literalAttributeText(attribute.initializer) ?? '',
             )
           ) {
-            findings.push({ kind: 'bespoke-dialog', key: tag });
+            if (
+              !usedPackagePanel &&
+              attribute === packageDialogRole(node, file)
+            ) {
+              usedPackagePanel = true;
+            } else {
+              findings.push({ kind: 'bespoke-dialog', key: tag });
+            }
           }
         }
       }

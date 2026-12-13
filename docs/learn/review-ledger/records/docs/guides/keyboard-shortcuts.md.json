@@ -44,7 +44,17 @@
 
     "src-ui/src/components/search/WorkspaceSearchPalette.tsx",
 
-    "src-ui/src/views/project-page/ProjectSearch.tsx"
+    "src-ui/src/views/project-page/ProjectSearch.tsx",
+
+    "src-ui/src/hooks/useChatDockKeyboardShortcuts.ts",
+
+    "src-ui/src/components/chat-dock/ChatDock.tsx",
+
+    "src-ui/src/__tests__/useChatDockKeyboardShortcuts.imported.test.tsx",
+
+    "src-desktop/src/chat_close_shortcut.rs",
+
+    "src-ui/src/workspace-panes/browser-pane/BrowserTabs.tsx"
   ],
 
   "checks": [
