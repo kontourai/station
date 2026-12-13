@@ -542,7 +542,7 @@ function ChatMessageListComponent({
   const sheetCatchingUp = useStreamCatchingUp(apiBase);
   // The store is already live at the shell; reading its scalar snapshot here
   // avoids adding a second subscription/allocation to every streaming row.
-  // A mid-stream toggle is observed on the next existing 80 ms stream flush.
+  // A mid-stream toggle is observed on the next stream flush.
   const smoothReveal =
     deviceSettingsStore.get('featureSettings').smoothReveal ?? false;
   const ActiveStreamingMessage = smoothReveal
