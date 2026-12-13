@@ -722,6 +722,10 @@
    primitive meet the platform's no-zoom floor. Do not disable pinch zoom in
    the viewport meta tag: user zoom remains an accessibility capability. */
 @media (any-pointer: coarse), (max-width: 768px) {
+  .station-connect-input,
+  .station-connect-link {
+    min-height: 44px;
+  }
   .station-connect-input {
     font-size: 16px;
   }

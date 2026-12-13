@@ -53,15 +53,11 @@ export function TextSizeRow({
       control={
         <div className="appearance-text-size">
           <div className="appearance-mode">
-            <div
-              className="appearance-mode__options"
-              role="radiogroup"
-              aria-label="Text size"
-            >
+            <div className="segmented" role="radiogroup" aria-label="Text size">
               {TEXT_SIZE_STEPS.map((step) => (
                 <label
                   key={step}
-                  className={`appearance-mode__option${size === step ? ' is-selected' : ''}`}
+                  className={`segmented__option appearance-text-size__option${size === step ? ' is-selected' : ''}`}
                 >
                   <input
                     type="radio"

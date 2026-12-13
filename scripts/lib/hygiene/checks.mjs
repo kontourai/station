@@ -473,7 +473,7 @@ function issueReferences(text) {
  * as they were written; they are history, not maintained prose.
  */
 const RELEASE_RECORD =
-  /(^|\/)CHANGELOG\.md$|^docs\/reference\/deploy-ledger\.md$/;
+  /(^|\/)CHANGELOG\.md$|^docs\/reference\/deploy-ledger\.md$|^docs\/user\/whats-new\.md$/;
 const ISSUE_NUMBER_MAP = 'docs/migration/issue-number-map.json';
 
 /** Archive issue number to re-filed number, from the cutover record. */

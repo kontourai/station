@@ -1,0 +1,7 @@
+{
+  "revision": "5e3e7c566b80ef9e1289884d7278e68b0f004c3e",
+
+  "notes": [
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the Task Overview caller, scoped operator read and time-bound meaning of Matched. Verified that full resource names and commit IDs remain readable as the status wraps, with Run IDs still available by tap or keyboard. The guide continues to distinguish this past match from the current checkout.","inputs":["docs/guides/delegation-attempt-claims.md","src-ui/src/views/task-workspace/TaskRemoteDelegationSection.css","src-ui/src/views/task-workspace/__tests__/TaskRemoteDelegationSection.browser.test.tsx"]}
+  ]
+}

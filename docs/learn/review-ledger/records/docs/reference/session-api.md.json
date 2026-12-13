@@ -168,7 +168,11 @@
 
     "src-server/routes/external-session-history.ts",
 
-    "src-server/services/orchestration/__tests__/session-agent-resolution.test.ts"
+    "src-server/services/orchestration/__tests__/session-agent-resolution.test.ts",
+
+    "src-server/providers/__tests__/codex-bound-catalog.test.ts",
+
+    "src-server/providers/adapters/codex-adapter-notifications.ts"
   ],
 
   "checks": [
