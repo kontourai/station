@@ -100,25 +100,24 @@ async function seed(
       }),
     );
   const sessions = CHATS.map(
-    (chat): OrchestrationSessionSummary =>
-      ({
-        threadId: chat.sessionId,
-        conversationId: chat.conversationId,
-        provider: 'codex',
-        model: 'gpt-5',
-        projectSlug: 'default',
-        assignedAgentSlug: agentId('station'),
-        status: 'ready',
-        lifecycleState: 'idle',
-        controlMode: 'station-owned',
-        answerability: { answerable: true },
-        isLoaded: true,
-        isPersisted: true,
-        eventCount: turnsOf.get(chat.conversationId)!.flat().length,
-        createdAt: '2026-12-01T10:00:00.000Z',
-        updatedAt: '2026-12-01T10:05:00.000Z',
-        displayTitle: chat.title,
-      }) as OrchestrationSessionSummary,
+    (chat): OrchestrationSessionSummary => ({
+      threadId: chat.sessionId,
+      conversationId: chat.conversationId,
+      provider: 'codex',
+      model: 'gpt-5',
+      projectSlug: 'default',
+      assignedAgentSlug: agentId('station'),
+      status: 'ready',
+      lifecycleState: 'idle',
+      controlMode: 'station-owned',
+      answerability: { answerable: true },
+      isLoaded: true,
+      isPersisted: true,
+      eventCount: turnsOf.get(chat.conversationId)!.flat().length,
+      createdAt: '2026-12-01T10:00:00.000Z',
+      updatedAt: '2026-12-01T10:05:00.000Z',
+      displayTitle: chat.title,
+    }),
   );
   await page.route('**/api/orchestration/sessions/read-model', (route) =>
     route.request().method() === 'GET'
