@@ -1,0 +1,17 @@
+{
+  "revision": "bff63b18fc92c4ac1ba5b4f6b082955a576fb476",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Compared the package map. Only Flow Agents advances to 11.3.0 and the new registry integrity matches the release. There is no new dependency, install script approval, analytics destination or mobile SDK. The GitHub observer uses the existing authenticated host transport.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/privacy-policy.md","note":"Compared the package map. Only Flow Agents advances to 11.3.0 and the new registry integrity matches the release. There is no new dependency, install script approval, analytics destination or mobile SDK. The GitHub observer uses the existing authenticated host transport.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Compared the package map. Only Flow Agents advances to 11.3.0 and the new registry integrity matches the release. There is no new dependency, install script approval, analytics destination or mobile SDK. The GitHub observer uses the existing authenticated host transport.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Compared all snapshots after normalizing the Flow Agents version. The transitive packages are unchanged, including Console peer resolution apart from the Flow Agents pin. No new mobile data collection path, telemetry library or lifecycle script is introduced.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/privacy-policy.md","note":"Compared all snapshots after normalizing the Flow Agents version. The transitive packages are unchanged, including Console peer resolution apart from the Flow Agents pin. No new mobile data collection path, telemetry library or lifecycle script is introduced.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Compared all snapshots after normalizing the Flow Agents version. The transitive packages are unchanged, including Console peer resolution apart from the Flow Agents pin. No new mobile data collection path, telemetry library or lifecycle script is introduced.","inputs":["pnpm-lock.yaml#/snapshots"]}
+  ]
+}

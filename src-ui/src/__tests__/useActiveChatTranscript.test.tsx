@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 
+import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { TURN_INTERRUPTED_MESSAGE } from '@kontourai/station-shared/runtime-event-projection';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
@@ -6195,9 +6196,6 @@ describe('useActiveChatTranscript live failure marker (UX audit V3)', () => {
   });
 });
 
-// The open turn renders from the projection when its `turn.started` is in the
-// window. Its started-without-outcome calls are in flight only because the
-// server says the turn is still open; the hook is what tells the projection.
 describe('useActiveChatTranscript — calls of the open turn', () => {
   beforeEach(() => {
     resetSequencedLiveEventsForTests();
@@ -6214,6 +6212,8 @@ describe('useActiveChatTranscript — calls of the open turn', () => {
     id: string,
     turnOpen: boolean,
     serverTurnId = 'turn-open',
+    runningCallId?: string,
+    hasActivityRecord = true,
   ) => {
     activeChatsStore.initChat(id, {
       agentSlug: 'codex',
@@ -6224,17 +6224,30 @@ describe('useActiveChatTranscript — calls of the open turn', () => {
     });
     if (turnOpen) {
       activeChatsStore.updateChat(id, {
-        conversationActivity: {
-          conversationId: id,
-          asOfSequence: 2,
-          openTurn: {
-            turnId: serverTurnId,
-            threadId: id,
-            startedAt: '2026-09-24T00:00:00.000Z',
-          },
-        },
+        conversationActivity: hasActivityRecord
+          ? {
+              conversationId: id,
+              asOfSequence: 2,
+              ...(runningCallId
+                ? {
+                    runningTools: [
+                      {
+                        name: 'Bash',
+                        callId: runningCallId,
+                        startedAt: '2026-08-09T00:00:02.000Z',
+                      },
+                    ],
+                  }
+                : {}),
+              openTurn: {
+                turnId: serverTurnId,
+                threadId: id,
+                startedAt: '2026-09-24T00:00:00.000Z',
+              },
+            }
+          : undefined,
         orchestrationTurnOpen: true,
-        openTurnId: serverTurnId,
+        openTurnId: hasActivityRecord ? serverTurnId : undefined,
       });
     }
     fetchWindow.mockResolvedValueOnce({
@@ -6262,11 +6275,27 @@ describe('useActiveChatTranscript — calls of the open turn', () => {
         },
       ],
     });
-    const session = {
-      ...baseSession,
-      ...activeChatsStore.getSnapshot()[id],
+    const state = activeChatsStore.getSnapshot()[id];
+    const session: ChatSession = {
       id,
-    } as ChatSession;
+      conversationId: id,
+      agentSlug: agentId('codex'),
+      agentName: 'Codex',
+      title: 'Open call',
+      source: 'manual',
+      status: turnOpen ? 'sending' : 'idle',
+      input: '',
+      attachments: [],
+      queuedMessages: [],
+      inputHistory: [],
+      messages: [],
+      createdAt: 1,
+      updatedAt: 1,
+      orchestrationSessionStarted: true,
+      conversationActivity: state.conversationActivity,
+      orchestrationTurnOpen: state.orchestrationTurnOpen,
+      openTurnId: state.openTurnId,
+    };
     const view = renderHook(() =>
       useActiveChatTranscript(`http://${id}.test`, session),
     );
@@ -6277,13 +6306,56 @@ describe('useActiveChatTranscript — calls of the open turn', () => {
     return { view, part };
   };
 
-  test('a call still open in the live open turn projects as running', async () => {
+  test('a fresh reader shows the call Station reports running before a new event arrives', async () => {
     const id = 'open-call-live';
-    const { view, part } = await mountWithOpenCall(id, true);
+    const { view, part } = await mountWithOpenCall(
+      id,
+      true,
+      'turn-open',
+      'cmd-1',
+    );
     try {
       expect(view.result.current.openTurnProjected).toBe(true);
       expect(part?.state).toBe('running');
       expect(part?.startedAt).toBe('2026-08-09T00:00:02.000Z');
+    } finally {
+      view.unmount();
+      activeChatsStore.removeChat(id);
+    }
+  });
+
+  test.each([undefined, 'another-call'])(
+    'a fresh reader with running call %s reports an unknown outcome for the unmatched call',
+    async (runningCallId) => {
+      const id = 'open-call-unconfirmed';
+      const { view, part } = await mountWithOpenCall(
+        id,
+        true,
+        'turn-open',
+        runningCallId,
+      );
+      try {
+        expect(view.result.current.openTurnProjected).toBe(true);
+        expect(part?.state).toBe('outcome-unknown');
+      } finally {
+        view.unmount();
+        activeChatsStore.removeChat(id);
+      }
+    },
+  );
+
+  test('a reconnect without an activity record keeps the projected outcome unknown', async () => {
+    const id = 'open-call-no-activity';
+    const { view, part } = await mountWithOpenCall(
+      id,
+      true,
+      'turn-open',
+      undefined,
+      false,
+    );
+    try {
+      expect(view.result.current.openTurnProjected).toBe(true);
+      expect(part?.state).toBe('outcome-unknown');
     } finally {
       view.unmount();
       activeChatsStore.removeChat(id);
@@ -6306,7 +6378,7 @@ describe('useActiveChatTranscript — calls of the open turn', () => {
     // The window ends inside turn A ('turn-open', no terminal in this read)
     // while the server says turn B is the one executing.
     const id = 'open-call-other-turn';
-    const { view, part } = await mountWithOpenCall(id, true, 'turn-b');
+    const { view, part } = await mountWithOpenCall(id, true, 'turn-b', 'cmd-1');
     try {
       expect(part?.state).toBe('call');
     } finally {

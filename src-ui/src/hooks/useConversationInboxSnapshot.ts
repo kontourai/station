@@ -1,7 +1,6 @@
 import type { ConversationInboxEntry } from '@kontourai/station-contracts/orchestration';
 import {
   hashKey,
-  type QueryState,
   skipToken,
   useQuery,
   useQueryClient,
@@ -65,9 +64,9 @@ export function withInboxReceipts(
  * through; a cache subscriber registers nothing. With no list mounted there
  * is no query, and so no entries.
  */
-function useInboxQueryState(
+function useInboxQueryData(
   queryKey: readonly unknown[],
-): QueryState<ConversationInboxEntry[]> | undefined {
+): ConversationInboxEntry[] | null | undefined {
   const client = useQueryClient();
   const queryHash = hashKey(queryKey);
   const subscribe = useCallback(
@@ -77,11 +76,17 @@ function useInboxQueryState(
       }),
     [client, queryHash],
   );
-  const read = useCallback(
-    () =>
-      client.getQueryCache().get<ConversationInboxEntry[]>(queryHash)?.state,
-    [client, queryHash],
-  );
+  const read = useCallback(() => {
+    const state = client
+      .getQueryCache()
+      .get<ConversationInboxEntry[]>(queryHash)?.state;
+    // An uncommitted list can create and discard a pending query while it
+    // suspends. Both states have no data. Redrawing the dock on each change
+    // restarts that render. Only an unavailable read also hides receipts.
+    if (state?.status === 'error' || state?.fetchStatus === 'paused')
+      return null;
+    return state?.data;
+  }, [client, queryHash]);
   return useSyncExternalStore(subscribe, read, read);
 }
 
@@ -105,14 +110,11 @@ export function useConversationInboxSnapshot(
       ? undefined
       : (connection?.targetApiBase ?? target?.apiBase ?? scope?.apiBase);
   const queryKey = inboxQueryKey(scope, conversationId, apiBase);
-  const query = useInboxQueryState(queryKey);
+  const data = useInboxQueryData(queryKey);
   const receipts = useInboxReceipts(queryKey);
   const current =
     connection?.isCurrent() ?? (target?.requestScope ?? hostScope)?.isCurrent();
-  return connection !== null &&
-    current &&
-    query?.status !== 'error' &&
-    query?.fetchStatus !== 'paused'
-    ? visibleInboxEntries(withInboxReceipts(query?.data, receipts))
+  return connection !== null && current && data !== null
+    ? visibleInboxEntries(withInboxReceipts(data, receipts))
     : [];
 }
