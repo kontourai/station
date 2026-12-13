@@ -935,6 +935,12 @@ export function createSessionAgentControlRoutes(deps: SessionAgentControlDeps) {
       const target = actingSession(body.sessionId);
       const refused = authorizeTarget(c, target);
       if (refused) return refused;
+      // #5869: as `/send`: another chat's Agent stops no held chat's turn,
+      // and a held chat's Agent stops none outside its chat and delegates.
+      if (deps.automationChatHold?.heldFrom(target.conversationId, caller))
+        return automationChatHeldReadRefusal(c);
+      if (deps.automationChatHold?.sendsOutside(caller, target.conversationId))
+        return automationChatHeldSendRefusal(c);
       const id = {
         callerSessionId: caller.sessionId,
         tool: 'interrupt_session',

@@ -1203,4 +1203,35 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
     expect(unreadable.status).toBe(404);
     expect(await unreadable.text()).not.toContain(AUTOMATION_CHAT_HELD_CODE);
   });
+
+  test("interrupt_session refuses another chat's Agent on a held chat, and a held chat's Agent outside its own", async () => {
+    const { request } = await compose(true);
+    const interrupt = (sessionId: string, caller: CallerName) =>
+      request(
+        '/api/orchestration/session-control/interrupt',
+        { sessionId, requestKey: `interrupt-${sessionId}-${caller}` },
+        caller,
+      );
+    await expectHeld(
+      await interrupt(RULE, 'other'),
+      AUTOMATION_CHAT_HELD_READ_MESSAGE,
+      'interrupt the held chat',
+    );
+    await expectHeld(
+      await interrupt(QUIET, 'own'),
+      AUTOMATION_CHAT_HELD_SEND_MESSAGE,
+      'the held chat interrupts another',
+    );
+    // Within the held chat and its delegate, and between ordinary chats, the
+    // interrupt goes past the hold and is answered.
+    for (const [sessionId, caller] of [
+      [HELPER, 'own'],
+      [RULE, 'delegate'],
+      [QUIET, 'other'],
+    ] as const) {
+      const response = await interrupt(sessionId, caller);
+      expect(response.status, `${sessionId} ${caller}`).toBeLessThan(500);
+      expect(await response.text()).not.toContain(AUTOMATION_CHAT_HELD_CODE);
+    }
+  });
 });
