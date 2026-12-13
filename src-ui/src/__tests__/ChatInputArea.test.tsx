@@ -1613,7 +1613,7 @@ describe('ChatInputArea', () => {
       screen.getByText('Existing models, if shown, may be out of date.'),
     ).toBeTruthy();
     fireEvent.click(
-      within(screen.getByRole('group', { name: 'Models' })).getByRole(
+      within(screen.getByRole('region', { name: 'Models' })).getByRole(
         'button',
         { name: /^Claude Sonnet/ },
       ),
