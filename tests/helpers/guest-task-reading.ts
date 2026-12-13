@@ -65,9 +65,28 @@ export async function checkGuestReading(
       await Promise.all(
         readers.map(async (page) => {
           await page.setViewportSize(size);
-          await messages(page).press('End');
-          await expect.poll(() => scrollTop(page)).toBeGreaterThan(100);
-          await messages(page).press('Home');
+          const history = messages(page);
+          await history.press('End');
+          // Home during Chromium's animated End can leave the reader at the
+          // bottom. Check the actual edge across paints, including after resize.
+          await expect
+            .poll(() =>
+              history.evaluate(async (node) => {
+                const end = node.scrollHeight - node.clientHeight;
+                if (end <= 100 || node.scrollTop !== end) return false;
+                await new Promise<void>((resolve) =>
+                  requestAnimationFrame(() =>
+                    requestAnimationFrame(() => resolve()),
+                  ),
+                );
+                return (
+                  node.scrollTop === end &&
+                  node.scrollHeight - node.clientHeight === end
+                );
+              }),
+            )
+            .toBe(true);
+          await history.press('Home');
           await expect.poll(() => scrollTop(page)).toBe(0);
           await expect(jump(page)).toHaveCount(0);
         }),
