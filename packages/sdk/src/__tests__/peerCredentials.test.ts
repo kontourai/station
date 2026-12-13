@@ -1,4 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  StationRequestAuthorityError,
+  setClientCredentialResolver,
+} from '../client/http';
 
 vi.mock('../api', () => ({
   _getApiBase: vi.fn().mockResolvedValue('http://example.test'),
@@ -15,6 +20,30 @@ function mockJsonResponse(payload: unknown, ok = true) {
 }
 
 describe('Peer credentials SDK domain (station#settings-revamp slice 5)', () => {
+  afterEach(() => {
+    setClientCredentialResolver(undefined);
+    vi.unstubAllGlobals();
+  });
+
+  it('refuses a different person at the same Station before reading', async () => {
+    const requestScope = {
+      apiBase: 'https://station.test',
+      authorityKey: 'alice',
+    };
+    setClientCredentialResolver(() => ({
+      origin: requestScope.apiBase,
+      requestAuthority: {
+        ...requestScope,
+        authorityKey: 'bob',
+        isCurrent: () => true,
+      },
+    }));
+    await expect(fetchPeerCredentials({ requestScope })).rejects.toBeInstanceOf(
+      StationRequestAuthorityError,
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubGlobal('fetch', vi.fn());

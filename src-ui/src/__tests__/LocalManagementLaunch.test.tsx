@@ -16,7 +16,7 @@ const remote = 'https://remote.example.test';
 
 function SelectedStation() {
   const { apiBase } = useConnections();
-  return <p>Managing {apiBase}</p>;
+  return <main>Managing {apiBase}</main>;
 }
 
 function launch(path: string, selectRemote = true, apiBase = local) {
@@ -71,9 +71,11 @@ test.each([
       name: 'Switch to local Station',
     });
     expect(store.getActive()?.url).toBe(remote);
+    expect(screen.getByRole('main').contains(button)).toBe(true);
     expect(screen.queryByText(/^Managing /)).toBeNull();
     fireEvent.click(button);
-    await screen.findByText(`Managing ${local}`);
+    const controls = await screen.findByText(`Managing ${local}`);
+    expect(screen.getByRole('main')).toBe(controls);
     expect(window.location.pathname + window.location.search).toBe(path);
   },
 );
@@ -112,7 +114,8 @@ test('never exchanges a host token against an API override', async () => {
     true,
     remote,
   );
-  await screen.findByText('Local controls unavailable');
+  const notice = await screen.findByText('Local controls unavailable');
+  expect(screen.getByRole('main').contains(notice)).toBe(true);
   expect(window.location.hash).toBe('');
   expect(store.getActive()?.url).toBe(remote);
   expect(fetch).not.toHaveBeenCalled();

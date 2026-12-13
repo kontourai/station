@@ -2811,7 +2811,12 @@ A Station peer grant is separate from the browser or native Device grant. The
 start, observe, complete and locally cancel a retained enrollment under
 `/api/environments/peers/enrollments`. Mutations retain the existing operator-only
 peer-store boundary and recheck current request authority after lock acquisition
-and when publishing the outbound credential. A Device's `access:approve`
+and when publishing the outbound credential. New enrollment refuses the
+sender's own environment and an existing destination. The store checks for
+a competing save under its cross-process lock. A conflict keeps the earlier
+connection and directs the operator to revoke an unused grant at the receiver.
+An explicit operator credential upsert can still replace an entry.
+A Device's `access:approve`
 promotion permits deciding a receiver's pending request; it does not permit
 configuring the sender's outbound peer credentials.
 

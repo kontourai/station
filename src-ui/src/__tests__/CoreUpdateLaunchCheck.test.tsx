@@ -1,12 +1,21 @@
 /** @vitest-environment jsdom */
 import type { CoreUpdateStatus } from '@kontourai/station-sdk';
-import { act, render, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import {
   type UpdateNotice,
   useOpenUpdatesRequest,
   useUpdateNotices,
 } from '../components/updates/updatesEvents';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
+import { HiddenWarnings } from '../views/settings/HiddenWarnings';
 
 let isMobile = false;
 let isDesktop = false;
@@ -29,7 +38,9 @@ const context = {
   claimedOwnerUnresolved: false,
   isCurrent: () => true,
 };
-vi.mock('@kontourai/station-sdk', () => ({ useCoreUpdateStatusQuery }));
+vi.mock('@kontourai/station-sdk', () => ({
+  useCoreUpdateStatusQuery,
+}));
 vi.mock('../hooks/useConnectedServerUpdateContext', async (importOriginal) => ({
   ...(await importOriginal<
     typeof import('../hooks/useConnectedServerUpdateContext')
@@ -60,6 +71,53 @@ function renderCheck(
     </>,
   );
 }
+function HideUpdateNotice({
+  target = 'server',
+}: {
+  target?: 'server' | 'desktop';
+}) {
+  const notice = useUpdateNotices().find((notice) => notice.target === target);
+  return notice ? (
+    <button type="button" onClick={notice.onHide}>
+      Hide until it changes
+    </button>
+  ) : null;
+}
+
+test('hides a server update until a different target is offered', async () => {
+  desktopStatus = {
+    currentVersion: '1.0.0',
+    latestVersion: '2.0.0',
+    releaseCheck: 'verified',
+    updateAvailable: true,
+  };
+  const ui = () => (
+    <HiddenWarningsPreviewContext.Provider value={true}>
+      <AuthorityPersistenceContext.Provider
+        value={{
+          status: 'verified',
+          namespace: 'update-warning-test',
+          observation: null,
+        }}
+      >
+        <CoreUpdateLaunchCheck apiBase="http://station.test" />
+        <HideUpdateNotice />
+        <HiddenWarnings />
+      </AuthorityPersistenceContext.Provider>
+    </HiddenWarningsPreviewContext.Provider>
+  );
+  const view = render(ui());
+  const hide = { name: 'Hide until it changes' };
+  fireEvent.click(await screen.findByRole('button', hide));
+  expect(screen.queryByRole('button', hide)).toBeNull();
+  const listed = { name: 'Show again: Server update available' };
+  expect(screen.getByRole('button', listed)).toBeTruthy();
+  desktopStatus = { ...desktopStatus, latestVersion: '3.0.0' };
+  view.rerender(ui());
+  expect(await screen.findByRole('button', hide)).toBeTruthy();
+  expect(screen.queryByRole('button', listed)).toBeNull();
+});
+
 const feedProps = {
   feedUrl: 'https://updates.example.test/feed',
   providerOrigin: 'https://updates.example.test',
@@ -75,6 +133,44 @@ function feedResponse(
     json: async () => ({ channel: 'stable', version, releaseUrl }),
   } as Response;
 }
+test('hides a mobile update until the release version changes', async () => {
+  isMobile = true;
+  let version = '2.0.0';
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+    feedResponse(version),
+  );
+  const ui = (feedId: number) => (
+    <HiddenWarningsPreviewContext.Provider value={true}>
+      <AuthorityPersistenceContext.Provider
+        value={{
+          status: 'verified',
+          namespace: 'mobile-update-warning-test',
+          observation: null,
+        }}
+      >
+        <CoreUpdateLaunchCheck
+          key={feedId}
+          apiBase="http://station.test"
+          {...feedProps}
+        />
+        <HideUpdateNotice target="desktop" />
+        <HiddenWarnings />
+      </AuthorityPersistenceContext.Provider>
+    </HiddenWarningsPreviewContext.Provider>
+  );
+  const view = render(ui(1));
+  const hide = { name: 'Hide until it changes' };
+  fireEvent.click(await screen.findByRole('button', hide));
+  const listed = { name: 'Show again: App update available' };
+  expect(screen.queryByRole('button', hide)).toBeNull();
+  expect(screen.getByRole('button', listed)).toBeTruthy();
+
+  version = '3.0.0';
+  view.rerender(ui(2));
+  expect(await screen.findByRole('button', hide)).toBeTruthy();
+  expect(screen.queryByRole('button', listed)).toBeNull();
+});
+
 function expectQueryEnabled(enabled: boolean) {
   expect(useCoreUpdateStatusQuery).toHaveBeenLastCalledWith(
     'http://station.test',

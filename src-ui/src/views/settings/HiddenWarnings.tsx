@@ -1,9 +1,11 @@
 import { useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import { WarningGlyph } from '../../components/icons/Glyph';
 import { useHiddenWarnings } from '../../components/notifications/hidden-warnings';
 import { PageRow } from '../../components/PageRow';
 import { PageSectionGroup } from '../../components/PageSection';
 import { Empty } from '../../components/state';
+import './HiddenWarnings.css';
 
 export function HiddenWarnings() {
   const warnings = useHiddenWarnings();
@@ -17,31 +19,37 @@ export function HiddenWarnings() {
           Hidden warnings
         </span>
       }
-      description="Warnings come back when the condition changes."
+      description="Hidden warnings come back if something changes."
     >
       {!warnings.length && (
-        <Empty variant="compact" label="No hidden warnings" />
+        <Empty variant="compact" label="All warnings are visible" />
       )}
-      {warnings.map(({ id, label, showAgain }) => (
-        <PageRow
-          key={id}
-          label={label}
-          control={
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-label={`Show again: ${label}`}
-              onClick={() => {
-                if (warnings.length === 1) setShowEmpty(true);
-                heading.current?.focus();
-                showAgain();
-              }}
-            >
-              Show again
-            </Button>
-          }
-        />
-      ))}
+      {warnings.length > 0 && (
+        <ul className="hidden-warnings__list" aria-label="Hidden warnings">
+          {warnings.map(({ id, label, showAgain }) => (
+            <li key={id}>
+              <PageRow
+                icon={<WarningGlyph />}
+                label={label}
+                control={
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`Show again: ${label}`}
+                    onClick={() => {
+                      if (warnings.length === 1) setShowEmpty(true);
+                      heading.current?.focus();
+                      showAgain();
+                    }}
+                  >
+                    Show again
+                  </Button>
+                }
+              />
+            </li>
+          ))}
+        </ul>
+      )}
     </PageSectionGroup>
   );
 }

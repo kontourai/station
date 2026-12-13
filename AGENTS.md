@@ -16,7 +16,7 @@
 
 ## Landing a pull request
 
-Arm auto-merge (`gh pr merge <n> --repo kontourai/station --auto`) with no merge-method flag and confirm once; never merge by hand or arm another lane's in-flight PR. Armed is not done: a PR is done only when it reads `MERGED`. Watch it with host PR tooling (or report it armed, with its link), never busy-poll, and report blockers. [Landing a pull request](docs/guides/development.md#landing-a-pull-request) has the confirmation query; the ruleset owns required checks, strategy, and batching. Open as a draft; mark ready once, to land. The guide covers attribution, base freshness.
+Open a draft, check for conflicts, then mark ready once. Arm auto-merge (`gh pr merge <n> --repo kontourai/station --auto`) without a method flag and confirm once. Never merge by hand or arm another lane's PR. Only `MERGED` is done. Watch with host PR tooling or report armed with its link. Never busy-poll. Report blockers. After a dequeue, diagnose the first failed job on the composed candidate. See [landing](docs/guides/development.md#landing-a-pull-request) for confirmation, attribution and base freshness. The ruleset owns checks, strategy and batching.
 
 ## Test evidence
 
