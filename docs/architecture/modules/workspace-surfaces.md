@@ -753,8 +753,10 @@ composes request publication, todo/ready to in_progress transitions, exact-sessi
 thread replies, and canonical completed-answer reads. Turn events and startup
 reconcile the existing agent-publish text append path; no new history body or
 storage worker is needed.
-An unavailable canonical answer remains visibly blocked and is logged with its
-Task, Session, and turn identity. Lifecycle reconciliation continues with other
+When a canonical answer becomes unavailable, the runtime checks the room receipt
+for that Session and turn. A delivered answer leaves later replies free to post.
+An unconfirmed answer remains visibly blocked and is logged with its Task,
+Session, and turn identity. Lifecycle reconciliation continues with other
 Sessions so that answer cannot prevent startup. An authorized agent-request list
 read retries publication without restarting its provider. Other recovery errors
 still fail readiness.

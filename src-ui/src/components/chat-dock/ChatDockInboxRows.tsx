@@ -119,10 +119,7 @@ import '../inbox-row/InboxRow.css';
 // The danger row treatment the sheet's Discard shares with every overflow.
 import '../ActionOverflowMenu.css';
 import { ChatRowCorners, ChatRowFacts } from '../inbox-row/ChatRowCorners';
-import {
-  ChatRowDetailsMenu,
-  useChatRowDetails,
-} from '../inbox-row/ChatRowDetails';
+import { useChatRowDetails } from '../inbox-row/ChatRowDetails';
 
 const SETTLED_PAGE_SIZE = 20;
 
@@ -1480,7 +1477,7 @@ export function InboxRow({
             durationId={durationId}
             facts={facts}
             chips={chips}
-            station={remoteProject ? stationLabel : undefined}
+            station={stationLabel ?? facts?.chatBinding?.stationName}
             title={<InboxRowTitle title={item.title} pinned={pinned} />}
             project={
               <InboxRowProjectLine
@@ -2449,9 +2446,6 @@ export function InboxGroupList({
     : undefined;
   return (
     <>
-      {rowDetails && visibleGroups.length > 0 && (
-        <ChatRowDetailsMenu details={rowDetails} />
-      )}
       {resolutionState.query.isError && (
         <ErrorState
           variant="compact"

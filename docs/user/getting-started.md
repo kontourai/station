@@ -1193,8 +1193,8 @@ Chats**. The bottom tray offers **Snooze**, **Mark done**, and **Pin** or
 one row selected, choose **Details** to see its metadata and actions. With
 the preview on, you can copy its ID from the tray. Use **Filter chats**
 for Station, Project and status. On narrow phones, Search and Filter are in
-**Actions for Chats**. With **Swipe actions preview** enabled in Settings → Advanced →
-Developer tools, swipe left to reveal labelled actions; the row follows your
+**Actions for Chats**. With **Chat workspace** enabled in Settings → Advanced →
+Feature previews, swipe left to reveal Snooze and Mark done. The row follows your
 finger and snaps open when released. Only one row's actions stay revealed.
 **Snooze** opens duration choices, and **Mark done** puts the conversation away.
 Swiping itself never runs an action. Mark done leaves running work and history intact.
