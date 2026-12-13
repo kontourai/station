@@ -1003,7 +1003,8 @@ Both require the Browser experience preview and the current surface/control
 fence. The hub retains at most twelve events per kind of feedback. The existing
 frames route negotiates `agentActions=2` for activity plus geometry; version 1
 keeps its old geometry-only payload. A viewer falls back to version 1 only when
-an older host explicitly refuses the newer action request. The UI expires
+the host returns HTTP 400 with `invalid-request` and either names
+`agentActions` or omits the field name (older hosts). The UI expires
 geometry after 700 ms and activity after 2.5 seconds, using the server-relative
 age so reconnecting does not replay old feedback. The Device pane's menu and
 command palette share action records and retire their scope when focus leaves.
