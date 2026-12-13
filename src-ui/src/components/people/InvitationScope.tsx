@@ -243,7 +243,7 @@ function TaskAudienceDialog({
     gcTime: 0,
     retry: false,
   });
-  async function confirm() {
+  async function publishReviewedTask() {
     if (!audience.isSuccess || pending || audience.isFetching) return;
     await publish(audience.data.review);
     close();
@@ -262,7 +262,7 @@ function TaskAudienceDialog({
           variant="primary"
           pending={pending}
           disabled={!ready || pending}
-          onClick={() => void confirm()}
+          onClick={() => void publishReviewedTask()}
         >
           Share Task
         </Button>
@@ -270,13 +270,15 @@ function TaskAudienceDialog({
     >
       <div className="content-stack">
         <p>
-          Anyone with view access to <bdi>{project.localProjectSlug}</bdi>,
-          including people who join later, can read the Task title, status,
-          brief and all past and future messages from people.
+          Everyone who can view <bdi>{project.localProjectSlug}</bdi>, including
+          people who join later, can read the Task title, status and brief.
         </p>
         <p>
-          Private Sessions, tool events and attachment details stay hidden.
-          Check the brief and messages for sensitive text.
+          They can also read all past and future messages from people. Check for
+          sensitive text before sharing.
+        </p>
+        <p>
+          Your private Sessions, tool events and attachment details stay hidden.
         </p>
         {audience.isError ? (
           <ErrorState
