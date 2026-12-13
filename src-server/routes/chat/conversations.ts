@@ -114,9 +114,9 @@ import {
 } from '../../telemetry/metrics.js';
 import type { Logger } from '../../utils/logger.js';
 import {
+  automationChatHeldChangeRefusal,
   automationChatHeldFromRequest,
   automationChatHeldReadRefusal,
-  automationChatHeldSendRefusal,
   automationChatSendsOutside,
 } from '../automation-chat-held-refusal.js';
 import { refuseOutOfScopeDispatch } from '../orchestration/dispatch-scope.js';
@@ -2294,7 +2294,7 @@ export function createConversationRoutes(
           conversationId,
         )
       )
-        return automationChatHeldSendRefusal(c);
+        return automationChatHeldChangeRefusal(c);
       const current = () =>
         mayUseOwnedConversationRoute?.(c, authority.userId) === true;
       const ownsStoredConversation = (

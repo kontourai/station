@@ -140,11 +140,11 @@ function app(options: { lineageUnreadable?: boolean } = {}) {
     })),
     continueOnRequest: vi.fn(() => ({ kind: 'queued', clientTurnId: 'c1' })),
     command: vi.fn(async () => ({ result: { threadId: RULE } })),
+    read: vi.fn((_id: string, authority: unknown) => readable(authority)),
   };
   const routes = createOrchestrationRoutes(
     {
-      canUserReadSession: (_id: string, authority: unknown) =>
-        readable(authority),
+      canUserReadSession: effects.read,
       hasReadableSession: async (_id: string, authority: unknown) =>
         readable(authority),
       dispatchWithReceipt: effects.command,
@@ -366,6 +366,22 @@ describe('dispatch routes for a held automation chat (#5869)', () => {
       expect(await response.text()).not.toContain(AUTOMATION_CHAT_HELD_CODE);
     }
     expect(effects.command).toHaveBeenCalled();
+  });
+
+  test("a person's command reads no target for the hold; an Agent's does", async () => {
+    const { request, effects } = app();
+    const interrupt = { type: 'interruptTurn', threadId: RULE };
+    const person = await request('/commands', 'person', interrupt);
+    expect(person.status).toBeLessThan(500);
+    expect(await person.text()).not.toContain(AUTOMATION_CHAT_HELD_CODE);
+    expect(effects.read).not.toHaveBeenCalled();
+    expect(effects.command).toHaveBeenCalledOnce();
+    await expectRefused(
+      await request('/commands', 'other', interrupt),
+      AUTOMATION_CHAT_HELD_READ_MESSAGE,
+      'agent command',
+    );
+    expect(effects.read).toHaveBeenCalled();
   });
 
   test("a hold read that fails answers held, as the route's refusal, never a 500", async () => {

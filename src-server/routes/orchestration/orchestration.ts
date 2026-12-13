@@ -319,9 +319,11 @@ import {
 import { SCOPED_THREAD_COMMAND_FIELD } from '../../tools/station-control-policy.js';
 import { sessionCorrelationBindings } from '../../utils/logger-correlation.js';
 import {
+  automationChatHeldChangeRefusal,
   automationChatHeldFromRequest,
   automationChatHeldReadRefusal,
   automationChatHeldSendRefusal,
+  automationChatHoldAppliesToRequest,
   automationChatSendsOutside,
 } from '../automation-chat-held-refusal.js';
 import { assertBoundedJsonResponse } from '../chat/bounded-response.js';
@@ -2917,7 +2919,7 @@ export function createOrchestrationRoutes(
   const heldTurnWriteRefusal = (c: Context) => {
     if (heldSessionRead(c)) return automationChatHeldReadRefusal(c);
     if (heldCallerSendsOutside(c, false, [param(c, 'threadId')]))
-      return automationChatHeldSendRefusal(c);
+      return automationChatHeldChangeRefusal(c);
     return undefined;
   };
   const readClientObservation = (
@@ -9234,9 +9236,16 @@ export function createOrchestrationRoutes(
       )
         ? SCOPED_THREAD_COMMAND_FIELD[command.type]
         : undefined;
-      // With no hold composed nothing is held, and no Session is read.
-      const commandTargets = deps.automationChatHold
-        ? [
+      // Only a request the hold applies to (an Agent's or a paired
+      // Station's) reads the targets: a person's command reads nothing here.
+      // A read that throws counts as held.
+      let commandTargets: string[] = [];
+      if (
+        deps.automationChatHold &&
+        automationChatHoldAppliesToRequest(deps.automationChatHold, c.req.raw)
+      ) {
+        try {
+          commandTargets = [
             ...new Set(
               [
                 scopedField
@@ -9249,8 +9258,11 @@ export function createOrchestrationRoutes(
                   orchestrationService.canUserReadSession(id, readAuthority),
               ),
             ),
-          ]
-        : [];
+          ];
+        } catch {
+          return automationChatHeldReadRefusal(c);
+        }
+      }
       if (
         commandTargets.some((id) =>
           automationChatHeldFromRequest(deps.automationChatHold, c.req.raw, id),

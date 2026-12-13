@@ -15,6 +15,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { join } from 'node:path';
 import {
+  AUTOMATION_CHAT_HELD_CHANGE_MESSAGE,
   AUTOMATION_CHAT_HELD_CODE,
   AUTOMATION_CHAT_HELD_MESSAGE,
   AUTOMATION_CHAT_HELD_READ_MESSAGE,
@@ -1205,7 +1206,7 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
     const path = `/agents/station/conversations/${NOTE}`;
     await expectHeld(
       await remove(path, 'own'),
-      AUTOMATION_CHAT_HELD_SEND_MESSAGE,
+      AUTOMATION_CHAT_HELD_CHANGE_MESSAGE,
       'held delete',
     );
     const other = await remove(path, 'other');

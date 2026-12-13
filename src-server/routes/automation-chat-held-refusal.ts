@@ -1,4 +1,5 @@
 import {
+  AUTOMATION_CHAT_HELD_CHANGE_MESSAGE,
   AUTOMATION_CHAT_HELD_CODE,
   AUTOMATION_CHAT_HELD_READ_MESSAGE,
   AUTOMATION_CHAT_HELD_SEND_MESSAGE,
@@ -140,6 +141,18 @@ export function automationChatHeldStartRefusal(c: Context) {
       code: AUTOMATION_CHAT_HELD_CODE,
       error: AUTOMATION_CHAT_HELD_START_MESSAGE,
       persisted: false,
+    },
+    403,
+  );
+}
+
+/** The typed refusal a held chat's own Agent receives for changing another chat. */
+export function automationChatHeldChangeRefusal(c: Context) {
+  return c.json(
+    {
+      success: false,
+      code: AUTOMATION_CHAT_HELD_CODE,
+      error: AUTOMATION_CHAT_HELD_CHANGE_MESSAGE,
     },
     403,
   );

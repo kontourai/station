@@ -7,7 +7,10 @@
  * the conversation's inbox in process (`runPlacement`).
  */
 import { STATION_FLOW_AGENTS_PROJECT_NARRATIVE_OWNER } from '@kontourai/station-contracts/answer-narrative-binding';
-import { AUTOMATION_CHAT_HELD_CODE } from '@kontourai/station-contracts/automation';
+import {
+  AUTOMATION_CHAT_HELD_CHANGE_MESSAGE,
+  AUTOMATION_CHAT_HELD_CODE,
+} from '@kontourai/station-contracts/automation';
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
 import {
@@ -278,6 +281,7 @@ describe('an assessment or narrative of a turn and a held automation chat (#5869
       expect(outward.status).toBe(403);
       expect(await outward.json()).toMatchObject({
         code: AUTOMATION_CHAT_HELD_CODE,
+        error: AUTOMATION_CHAT_HELD_CHANGE_MESSAGE,
       });
       expect(write(held)).not.toHaveBeenCalled();
       // Its own chat is its own.
