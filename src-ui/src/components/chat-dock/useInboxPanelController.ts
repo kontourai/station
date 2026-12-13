@@ -37,7 +37,7 @@ import {
   snoozeKeyFor,
   writeSnooze,
 } from './mobile-activity-groups';
-import { useInboxGroups } from './useInboxGroups';
+import { useFilteredInboxGroups } from './useFilteredInboxGroups';
 
 export {
   INBOX_STATUSES,
@@ -90,7 +90,7 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
   }, [items, workFacts, now, namespace]);
   const [query, setQuery] = useState('');
   const scope = useInboxScope(items, now, workFacts);
-  const { groups: inboxGroups, rowFacts } = useInboxGroups(
+  const { groups: inboxGroups, rowFacts } = useFilteredInboxGroups(
     scope.items,
     now,
     workFacts,

@@ -14,7 +14,7 @@ import { LazyBoundary } from '../LazyBoundary';
 import { NewChatAction } from '../NewChatAction';
 import { useChatSidebarSlots } from '../project-sidebar/chat-sidebar-slots';
 import { Empty, ErrorState, FilteredEmpty, SkeletonBlock } from '../state';
-import { useInboxGroups } from './useInboxGroups';
+import { useFilteredInboxGroups } from './useFilteredInboxGroups';
 import {
   INBOX_STATUS_LABELS,
   INBOX_STATUSES,
@@ -222,7 +222,7 @@ export function ChatWorkspaceLists({
       sideChatInventory,
     ],
   );
-  const search = useInboxGroups(
+  const search = useFilteredInboxGroups(
     paletteOpen && query.trim() ? controller.scope.items : NO_ITEMS,
     controller.now,
     options.workFacts,
