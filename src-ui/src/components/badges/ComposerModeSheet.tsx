@@ -10,8 +10,8 @@ import { useDecisionSurface } from '../../lib/custom-appearance/decision-surface
 import {
   APPROVAL_MODE_OPTIONS,
   type ApprovalMode,
-  approvalModeDescription,
 } from '../../utils/approvalMode';
+import { approvalModeDescription } from '../../utils/approvalModeDescription';
 import { DraftAutopilotSection } from '../../views/settings/AutopilotGrantSettings';
 import { Button } from '../Button';
 import { Checkbox } from '../Checkbox';

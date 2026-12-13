@@ -4,13 +4,13 @@ import {
   acpApprovalFor,
   adapterDefaultApprovalMode,
   approvalModeChipLabel,
-  approvalModeDescription,
   approvalModeKnobSupported,
   approvalModeSourceNote,
   foldApprovalPosture,
   resolveEffectiveApprovalMode,
   sessionApprovalOverride,
 } from '../utils/approvalMode';
+import { approvalModeDescription } from '../utils/approvalModeDescription';
 
 describe('approvalModeKnobSupported', () => {
   test('clean codex, claude and muse engine identities expose the knob', () => {
