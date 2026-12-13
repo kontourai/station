@@ -1026,48 +1026,14 @@ export function useChatInput({
     let closed = false;
     let unregister: (() => void) | undefined;
     void import('../lib/conversation-file-intake').then(
-      ({ registerConversationFileReceiver }) => {
+      ({ registerChatFileReceiver }) => {
         if (closed) return;
-        unregister = registerConversationFileReceiver({
+        unregister = registerChatFileReceiver(
           apiBase,
           sessionId,
-          receive: async (files, operation) => {
-            const target = activeChatsStore.getSnapshot()[sessionId];
-            const capabilities = intakeOwner.current.attachmentCapabilities;
-            const alternative =
-              capabilities.images && !capabilities.files
-                ? operation.textAlternative
-                : undefined;
-            if (
-              !target ||
-              conversationOpenPhase(target) !== 'writable' ||
-              !operation.requestScope.isCurrent()
-            )
-              throw new Error('This chat cannot currently accept attachments.');
-            const result = await intake.current(alternative?.files ?? files, {
-              ...operation,
-              draftText: alternative?.text,
-              isCurrent: () =>
-                operation.requestScope.isCurrent() &&
-                intakeOwner.current.apiBase === apiBase &&
-                intakeOwner.current.sessionId === sessionId &&
-                intakeOwner.current.isChatVisible &&
-                intakeOwner.current.attachmentCapabilities.images ===
-                  capabilities.images &&
-                intakeOwner.current.attachmentCapabilities.files ===
-                  capabilities.files &&
-                Boolean(activeChatsStore.getSnapshot()[sessionId]) &&
-                conversationOpenPhase(
-                  activeChatsStore.getSnapshot()[sessionId]!,
-                ) === 'writable',
-            });
-            return alternative &&
-              !result.errors.length &&
-              result.added === alternative.files.length
-              ? { ...result, usedTextAlternative: true }
-              : result;
-          },
-        });
+          intakeOwner,
+          (files, operation) => intake.current(files, operation),
+        );
       },
     );
     return () => {

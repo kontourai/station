@@ -1,8 +1,4 @@
 import { ATTACHMENT_STAGING_MAX_CONCURRENT_UPLOADS } from '@kontourai/station-contracts/attachment-staging';
-import {
-  CHAT_ATTACHMENT_MAX_COUNT,
-  CHAT_ATTACHMENT_MAX_TOTAL_BYTES,
-} from '@kontourai/station-contracts/chat-attachment';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ComposerAttachmentStageUpdate } from '../lib/attachment-staging-queue';
@@ -407,70 +403,22 @@ export function useComposerAttachments(options: {
           added: 0,
           errors: ['Station access changed before file intake.'],
         };
-      const { readChatAttachmentFiles } = await import(
-        '../utils/chatAttachments'
-      );
-      const result = await readChatAttachmentFiles(
+      const { selectComposerFiles } = await import('./composer-file-selection');
+      return selectComposerFiles(
         files,
-        options.getCurrentAttachments?.() ?? options.attachments,
-        options.capabilities,
+        options,
+        operation,
+        current,
+        (refused) =>
+          setRefusalBatch(
+            refused.length ? { key: ownerKey, files: refused } : undefined,
+          ),
+        setError,
+        (attachments) => {
+          replaceStages([...currentStages(), ...attachments.map(snapshotFor)]);
+          enqueue(attachments, operation?.stagingScope ?? scope);
+        },
       );
-      if (!current())
-        return {
-          added: 0,
-          errors: ['The target changed before file intake completed.'],
-        };
-      setRefusalBatch(
-        result.refusals?.length
-          ? { key: ownerKey, files: result.refusals }
-          : undefined,
-      );
-      if (
-        operation?.allOrNothing &&
-        (result.errors.length || result.attachments.length !== files.length)
-      ) {
-        const errors = result.errors.length
-          ? result.errors
-          : ['The files could not all be attached.'];
-        setError(errors[0]!);
-        return { added: 0, errors };
-      }
-      const existing = options.getCurrentAttachments?.() ?? options.attachments;
-      if (
-        existing.length + result.attachments.length >
-          CHAT_ATTACHMENT_MAX_COUNT ||
-        [...existing, ...result.attachments].reduce(
-          (sum, file) => sum + file.size,
-          0,
-        ) > CHAT_ATTACHMENT_MAX_TOTAL_BYTES
-      ) {
-        const message =
-          'The destination attachments changed while reading these files. Check its current files and try again.';
-        setError(message);
-        return { added: 0, errors: [message] };
-      }
-      if (result.attachments.length) {
-        // The composer commits its current draft and files together, before
-        // staging starts. A refused draft must leave no partial attachment.
-        try {
-          if (operation?.draftText === undefined)
-            options.onAddAttachments(result.attachments);
-          else
-            options.onAddAttachments(result.attachments, operation.draftText);
-        } catch (error) {
-          const message =
-            error instanceof Error ? error.message : 'File intake failed.';
-          setError(message);
-          return { added: 0, errors: [message] };
-        }
-        replaceStages([
-          ...currentStages(),
-          ...result.attachments.map(snapshotFor),
-        ]);
-        enqueue(result.attachments, operation?.stagingScope ?? scope);
-      }
-      setError(result.errors[0] ?? null);
-      return { added: result.attachments.length, errors: result.errors };
     },
     [enqueue, options, ownerKey, replaceStages, owned, setError, currentStages],
   );
@@ -485,14 +433,8 @@ export function useComposerAttachments(options: {
     async (clientAttachmentId: string, files: File[]) => {
       const epoch = owned.generation.current;
       if (options.requestScope?.isCurrent?.() === false) return;
-      const { readChatAttachmentFiles } = await import(
-        '../utils/chatAttachments'
-      );
-      const result = await readChatAttachmentFiles(
-        files,
-        [],
-        options.capabilities,
-      );
+      const { readReplacement } = await import('./composer-file-selection');
+      const result = await readReplacement(files, options);
       if (
         owned.generation.current !== epoch ||
         options.requestScope?.isCurrent?.() === false

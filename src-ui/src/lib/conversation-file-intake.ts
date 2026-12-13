@@ -1,6 +1,9 @@
 import { CHAT_ATTACHMENT_MAX_COUNT } from '@kontourai/station-contracts/chat-attachment';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 
+import { activeChatsStore } from '../contexts/active-chats-store';
+import { conversationOpenPhase } from '../contexts/conversation-open-policy';
+
 export type FileIntakeScope = ApiRequestScope & { isCurrent: () => boolean };
 export interface FileIntakeResult {
   added: number;
@@ -224,5 +227,58 @@ export function requestConversationFileIntake(
           : new Error('The target chat could not be opened.'),
       );
     }
+  });
+}
+
+interface ComposerOwner {
+  apiBase: string;
+  sessionId: string | null;
+  isChatVisible: boolean;
+  attachmentCapabilities: { images: boolean; files: boolean };
+}
+
+/** A visible chat, rather than the artifact sender, chooses its supported representation. */
+export function registerChatFileReceiver(
+  apiBase: string,
+  sessionId: string,
+  owner: { current: ComposerOwner },
+  select: Receiver['receive'],
+) {
+  return registerConversationFileReceiver({
+    apiBase,
+    sessionId,
+    receive: async (files, operation) => {
+      const target = activeChatsStore.getSnapshot()[sessionId];
+      const capabilities = owner.current.attachmentCapabilities;
+      const alternative =
+        capabilities.images && !capabilities.files
+          ? operation.textAlternative
+          : undefined;
+      if (
+        !target ||
+        conversationOpenPhase(target) !== 'writable' ||
+        !operation.requestScope.isCurrent()
+      )
+        throw new Error('This chat cannot currently accept attachments.');
+      const result = await select(alternative?.files ?? files, {
+        ...operation,
+        draftText: alternative?.text,
+        isCurrent: () =>
+          operation.requestScope.isCurrent() &&
+          owner.current.apiBase === apiBase &&
+          owner.current.sessionId === sessionId &&
+          owner.current.isChatVisible &&
+          owner.current.attachmentCapabilities.images === capabilities.images &&
+          owner.current.attachmentCapabilities.files === capabilities.files &&
+          Boolean(activeChatsStore.getSnapshot()[sessionId]) &&
+          conversationOpenPhase(activeChatsStore.getSnapshot()[sessionId]!) ===
+            'writable',
+      });
+      return alternative &&
+        !result.errors.length &&
+        result.added === alternative.files.length
+        ? { ...result, usedTextAlternative: true }
+        : result;
+    },
   });
 }
