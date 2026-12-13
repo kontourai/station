@@ -316,7 +316,6 @@ import {
   type ChatWorkspaceAction,
 } from './chatHeaderActions';
 import { ambientChatPaneFailureContext } from './chatPaneFailureContext';
-import { submitCommandLauncherIntent } from './command-launcher-model';
 import { claimComposerDraftRequest } from './composerDraftRequest';
 import type { ConversationOpenRecovery } from './conversationOpenController';
 import { conversationRefusalMessage } from './conversationRefusalCopy';
@@ -352,6 +351,7 @@ import {
   CHAT_STATION_TOOLS_PREVIEW,
   offersStationTools,
 } from './station-tools-action';
+import { submitCommandLauncherIntent } from './submitCommandLauncherIntent';
 import { useAcknowledgeVisibleConversation } from './useAcknowledgeVisibleConversation';
 import { useBoundSendOwnership } from './useBoundSendOwnership';
 import { useChatDockActiveChatSync } from './useChatDockActiveChatSync';
