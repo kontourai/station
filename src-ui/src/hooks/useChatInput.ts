@@ -59,6 +59,7 @@ import {
   sanitizeRuntimeOptionsForModel,
   updateModelRuntimeOption,
 } from '../utils/modelCapabilities';
+import { StationUiError } from '../utils/StationUiError';
 import { sanitizeChatInput } from '../utils/sanitizeChatInput';
 import { describeStationFailure } from '../utils/stationFailure';
 import { clearLastChosenModel } from './lastChosenModel';
@@ -918,7 +919,7 @@ export function useChatInput({
       if (!sessionId) return;
       const current = activeChatsStore.getSnapshot()[sessionId];
       if (!current)
-        throw new Error('The target chat closed before file intake.');
+        throw new StationUiError('The target chat closed before file intake.');
       const input =
         draftText === undefined
           ? undefined
@@ -926,7 +927,9 @@ export function useChatInput({
               .filter(Boolean)
               .join('\n\n');
       if (input !== undefined && input.length > CHAT_DRAFT_MAX_CHARS)
-        throw new Error('The capture description does not fit in this draft.');
+        throw new StationUiError(
+          'The capture description does not fit in this draft.',
+        );
       updateChat(sessionId, {
         attachments: [...(current.attachments ?? []), ...files],
         ...(input === undefined ? {} : { input }),

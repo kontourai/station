@@ -11,6 +11,8 @@ import {
   type RefusedAttachment,
   readChatAttachmentFiles,
 } from '../utils/chatAttachments';
+import { StationUiError } from '../utils/StationUiError';
+import { describeStationFailure } from '../utils/stationFailure';
 import type { useComposerAttachments } from './useComposerAttachments';
 
 type Options = Parameters<typeof useComposerAttachments>[0];
@@ -70,7 +72,9 @@ export async function selectComposerFiles(
       else options.onAddAttachments(result.attachments, operation.draftText);
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : 'File intake failed.';
+        error instanceof StationUiError
+          ? describeStationFailure(error).body
+          : 'Could not attach the files. Try again.';
       setError(message);
       return { added: 0, errors: [message] };
     }
