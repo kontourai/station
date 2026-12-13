@@ -1,14 +1,31 @@
+import {
+  parseManagedPolicyDocument,
+  summarizeManagedPolicy,
+} from '@kontourai/station-contracts/managed-policy';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import { Hono } from 'hono';
 import { expect, test, vi } from 'vitest';
+import { installManagedApprovalCeiling } from '../../../security/managed-approval-ceiling.js';
+import { setGrantedPairingScope } from '../../../security/pairing-route-scopes.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { createSessionEngineModeRoutes } from '../session-engine-mode.js';
 
-function fixture({ owner = true, person = true, current = () => true } = {}) {
-  const apply = vi.fn(async (_id: string, modeId: string) => ({
-    state: 'applied' as const,
-    modeId,
-  }));
+function fixture({
+  owner = true,
+  person = true,
+  current = () => true,
+  fullAccess = false,
+} = {}) {
+  const apply = vi.fn(
+    async (
+      _id: string,
+      modeId: string,
+      access: { mayGrantFullAccess(): boolean },
+    ) =>
+      modeId === 'full-access' && !access.mayGrantFullAccess()
+        ? { state: 'refused' as const, reason: 'permission-required' }
+        : { state: 'applied' as const, modeId },
+  );
   const app = new Hono();
   app.use('*', async (c, next) => {
     setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
@@ -19,6 +36,7 @@ function fixture({ owner = true, person = true, current = () => true } = {}) {
       deviceKind: 'device',
       source: 'bearer',
     });
+    if (fullAccess) setGrantedPairingScope(c, 'approval:full-access');
     await next();
   });
   app.route(
@@ -96,3 +114,37 @@ test('does not return the applied mode if request authority expires during the m
     data: { state: 'indeterminate' },
   });
 });
+
+test.each([
+  { fullAccess: false, managed: false, state: 'refused' },
+  { fullAccess: true, managed: false, state: 'applied' },
+  { fullAccess: true, managed: true, state: 'refused' },
+])(
+  'checks the grant and managed ceiling before applying full access: %j',
+  async ({ fullAccess, managed, state }) => {
+    if (managed) {
+      const parsed = parseManagedPolicyDocument({
+        schemaVersion: 1,
+        organization: 'Fixture',
+        limits: { maxApprovalMode: 'ask' },
+      });
+      if (!parsed.ok) throw Error(JSON.stringify(parsed.problems));
+      installManagedApprovalCeiling({
+        summary: summarizeManagedPolicy(parsed.document),
+      });
+    }
+    try {
+      const f = fixture({ fullAccess });
+      const response = await f.post({ modeId: 'full-access' });
+      expect(await response.json()).toEqual({
+        success: true,
+        data:
+          state === 'applied'
+            ? { state, modeId: 'full-access' }
+            : { state, reason: 'permission-required' },
+      });
+    } finally {
+      installManagedApprovalCeiling(null);
+    }
+  },
+);

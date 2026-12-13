@@ -113,6 +113,11 @@ test.each([360, 390, 412])(
       ]);
       expect(favorites!.y).toBe(current!.y);
       expect(favorites!.x + favorites!.width).toBeLessThanOrEqual(current!.x);
+      await picker.evaluate(async (panel) => {
+        await Promise.allSettled(
+          panel.getAnimations().map((animation) => animation.finished),
+        );
+      });
       const footerBefore = await approval.boundingBox();
       await picker
         .getByRole('region', { name: 'Models' })
