@@ -67,6 +67,7 @@ import {
   retirePendingExchangeAfterReview,
   type ScannedPairingOffer,
   savePendingExchange,
+  stopWaitingForPendingExchange,
 } from '../core/devicePairing';
 import { normalizeHostInput } from '../core/hostInput';
 import { MOBILE_APP_DOWNLOADS } from '../core/mobileAppDownloads';
@@ -1441,7 +1442,7 @@ export function JoinDevicePairingPanel({
             // is the user explicitly abandoning the request, so only this
             // action clears the stored record.
             onApprovalCancelled?.(pending);
-            clearPendingExchange(pending.endpoint, pending.requestKind);
+            stopWaitingForPendingExchange(pending);
             onCancel();
           }}
           style={secondaryBtnStyle}

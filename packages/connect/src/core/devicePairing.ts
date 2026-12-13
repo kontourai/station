@@ -566,8 +566,34 @@ export function clearPendingExchange(
   storage?: PairingStorage,
   expectedRequestId?: string,
 ): void {
+  if (heldPendingPairingExchange(endpoint, requestKind, storage)) return;
+  removePendingExchangeRecord(
+    endpoint,
+    requestKind,
+    storage,
+    expectedRequestId,
+  );
+}
+
+/** Stop reporting this request as pending while preserving any exchange journal hold for recovery. */
+export function stopWaitingForPendingExchange(
+  pending: PendingPairingExchange,
+): void {
+  removePendingExchangeRecord(
+    pending.endpoint,
+    pending.requestKind,
+    undefined,
+    pending.requestId,
+  );
+}
+
+function removePendingExchangeRecord(
+  endpoint: string,
+  requestKind: PendingPairingExchange['requestKind'],
+  storage: PairingStorage | undefined,
+  expectedRequestId: string | undefined,
+): void {
   try {
-    if (heldPendingPairingExchange(endpoint, requestKind, storage)) return;
     const selectedStorage = storage ?? globalThis.localStorage;
     const current = selectedStorage?.getItem(
       pendingExchangeStorageKey(endpoint, requestKind),

@@ -22,10 +22,10 @@ import type { ConnectionHealthCheckResult } from '../core/ConnectionHealthCoordi
 import { hasCameraApi } from '../core/cameraSupport';
 import { connectionProbeFailureReason } from '../core/connectionFailureClassification';
 import {
-  clearPendingExchange,
   loadPendingExchange,
   type PendingPairingExchange,
   savePendingExchange,
+  stopWaitingForPendingExchange,
 } from '../core/devicePairing';
 import {
   createStationProofNonce,
@@ -920,10 +920,7 @@ export function ConnectionManagerModalContent({
             pendingForConnections
               ? () => {
                   onApprovalCancelled?.(pendingForConnections);
-                  clearPendingExchange(
-                    pendingForConnections.endpoint,
-                    pendingForConnections.requestKind,
-                  );
+                  stopWaitingForPendingExchange(pendingForConnections);
                 }
               : undefined
           }
