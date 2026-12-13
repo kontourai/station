@@ -78,6 +78,9 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
     isPending: false,
   }),
 }));
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => new Set(),
+}));
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: vi.fn() }),
 }));
