@@ -1166,6 +1166,7 @@ test.describe('compatibility-aware reconnect', () => {
               const checked = await toolChecked;
               expect(checked.ok()).toBe(true);
               const newCheck = (await checked.json()).data.probe.checkedAt;
+              expect(newCheck).toEqual(expect.stringMatching(/\S/));
               expect(newCheck).not.toBe(previousCheck);
               await expect(checkedAt).toHaveAttribute('datetime', newCheck);
               await advancedTool.tap();
