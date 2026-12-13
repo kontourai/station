@@ -30,6 +30,7 @@ import {
   readAccountEntryContinuation,
   rememberSharedWork,
   type SharedWorkDestination,
+  saveSignInDestination,
   sharedWorkDestination,
 } from './account-entry-continuation';
 import './account-entry.css';
@@ -292,6 +293,11 @@ export function AccountEntryView({
         throw new StationUiError(
           'The sign-in provider returned an unsupported destination.',
         );
+      if (!active.current) return;
+      saveSignInDestination(
+        'signInReturn' in result ? result.signInReturn : undefined,
+        destination,
+      );
       window.location.assign(url.href);
     } catch (cause) {
       setError(userFacingErrorMessage(cause));

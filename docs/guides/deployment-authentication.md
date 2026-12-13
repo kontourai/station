@@ -1161,6 +1161,15 @@ other stored identity material relies on the private-file access controls.
 The public descriptor exposes only the configured display choice, availability
 and Station login endpoint. It exposes no client secret or provider token.
 
+When a signed-out member follows a saved Project, Task or discussion link,
+Station keeps the destination in that tab for up to ten minutes. A matching
+return from the provider restores the selection, including after a canceled
+sign-in so the member can retry. Station sends no Project or Task selection
+to the provider. Opening a different link replaces the selection. If the tab
+cannot use session storage or the return expires, open the link again after
+signing in. The link grants no access. Station checks the signed-in account,
+approved browser and current sharing permissions again.
+
 The browser starts a declared POST login operation. Station chooses the callback
 and return destination; request-supplied redirect URLs or OAuth parameters are
 not accepted. Invitation intent travels in the library's server-controlled

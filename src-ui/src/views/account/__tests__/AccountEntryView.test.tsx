@@ -94,6 +94,7 @@ let joinFails: boolean;
 let previewFails: boolean;
 let offeredRole: 'viewer' | 'admin';
 let provider: unknown;
+let externalLogin: { url: string; signInReturn?: string };
 let pairingMode: 'none' | 'approve' | 'deny' | 'personal';
 let deviceReady: boolean;
 let projectFailureStatus: number | undefined;
@@ -123,6 +124,7 @@ beforeEach(() => {
   previewFails = false;
   offeredRole = 'viewer';
   provider = descriptor;
+  externalLogin = { url: 'javascript:alert(1)' };
   pairingMode = 'none';
   deviceReady = false;
   projectFailureStatus = undefined;
@@ -328,8 +330,7 @@ beforeEach(() => {
         if (!path.endsWith('/passkey/add')) signedIn = true;
         return reply({ success: true });
       }
-      if (path.endsWith('/oidc/test/begin'))
-        return reply({ url: 'javascript:alert(1)' });
+      if (path.endsWith('/oidc/test/begin')) return reply(externalLogin);
       if (path.endsWith('/sign-out')) signedIn = false;
       return reply({});
     }),
@@ -344,6 +345,7 @@ afterEach(() => {
 function mount(
   initialFlow: {
     invitation?: string;
+    destination?: { projectId: string; shareId: string };
     resetToken?: string;
     authenticationError?: boolean;
   } = { invitation },
@@ -667,7 +669,7 @@ describe('invitation entry through real account SDK requests', () => {
       ),
     ).toBe(true);
   });
-  test('offers configured identity choices without operator credentials and refuses unsafe redirects', async () => {
+  function offerExternalSignIn() {
     provider = {
       ...descriptor,
       externalLogins: [
@@ -686,6 +688,46 @@ describe('invitation entry through real account SDK requests', () => {
         },
       ],
     };
+  }
+
+  test('opening a Task through external sign-in sends no destination and returns to the same publication', async () => {
+    offerExternalSignIn();
+    const destination = { projectId: 'p/private', shareId: 'specific' };
+    const signInReturn = '1abcdb9f-ed1d-43af-ade1-7ee663920bee';
+    // A same-document stand-in lets jsdom observe the real location.assign.
+    externalLogin = {
+      url: new URL('#provider', window.location.href).href,
+      signInReturn,
+    };
+    const initial = window.location.href;
+    try {
+      const view = mount({ destination });
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: 'Continue with Example identity',
+        }),
+      );
+      await waitFor(() => expect(window.location.hash).toBe('#provider'));
+      const request = calls.find((call) =>
+        call.path.endsWith('/oidc/test/begin'),
+      );
+      expect(request?.body).toEqual({});
+      expect(request?.headers.has('x-station-invitation')).toBe(false);
+      view.unmount();
+      window.history.replaceState(
+        null,
+        '',
+        '/account?signInReturn=' + signInReturn,
+      );
+      expect(readAccountEntryContinuation().destination).toEqual(destination);
+      expect(window.location.hash).toBe('#project=p%2Fprivate&share=specific');
+    } finally {
+      window.history.replaceState(null, '', initial);
+    }
+  });
+
+  test('offers configured identity choices without operator credentials and refuses unsafe redirects', async () => {
+    offerExternalSignIn();
     mount();
     await screen.findByLabelText('Email address');
     fireEvent.click(
