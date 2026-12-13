@@ -158,7 +158,7 @@ Current command availability, with background in the [CLI product design](../des
 
 | Tier | Verbs | Bundled `station` | `./station` |
 |------|-------|-------------------|-------------|
-| Client | `chat`, `agents`, `sessions`, `approvals`, `operate`, `projects`, `tasks`, `skills`, every surface verb, `registry`, `stations`, `target`, `triage`, `setup existing`/`hosted`, `config`, `checkpoints`, `export`/`import`, `plugin`, `environment access request`, `environment access devices`/`scope`/`revoke`/`remove` (explicit administration grant) | yes | yes |
+| Client | `chat`, `agents`, `sessions`, `approvals`, `security`, `operate`, `projects`, `tasks`, `skills`, every surface verb, `registry`, `stations`, `target`, `triage`, `setup existing`/`hosted`, `config`, `checkpoints`, `export`/`import`, `plugin`, `environment access request`, `environment access devices`/`scope`/`revoke`/`remove` (explicit administration grant) | yes | yes |
 | Host-local | `open`, `doctor`, `environment show`, `environment credential show`, `environment offer`, `environment access list`/`approve`/`deny`, `environment operator passkeys`, interactive `service`, `service status`/`start`/`stop` | yes, existing local installation required for local authority | yes |
 | Host mutation | `environment credential rotate`, `environment reset`, `environment peers`, service install/uninstall | repository launcher required | yes |
 | Contributor | `build`, `dev`, `fresh`, `home`, `link`, `restart`, `shortcut`, `start`, `stop`, `supervisor`, `upgrade` | fails, naming `./station <command>` | yes |
@@ -2230,6 +2230,40 @@ station approvals list --agent=codex --json
 station approvals list --agent=kiro --thread=kiro-thread
 station approvals respond runtime-thread req-1 accept
 ```
+
+### `security`
+
+Enable **Security posture and audit** in **Settings → Advanced → Feature
+previews** on the target Station. Only the operator can use these commands
+and their HTTP endpoints (`GET /api/security/posture`,
+`GET /api/security/audit/verify`, and `GET /api/security/audit/events`).
+Each read verifies the full local HMAC-SHA256 audit chain. Older hosts
+without these routes report that the commands are unsupported. Update the
+host or choose a compatible Station.
+
+The preview controls reads only. Station still records unattended grant
+changes when it is off. If Station cannot persist the audit intent, it
+refuses the grant with HTTP 503. An audit failure never blocks revocation.
+
+```
+station security posture [--json] [--api-base=<url>]
+station security verify [--json] [--api-base=<url>]
+station security audit [--limit=<n>] [--json] [--api-base=<url>]
+```
+
+- `posture` reports the live managed approval ceiling, approval guardian
+  state, active/revoked unattended grant counts, confinement preflight when
+  reported by the host, and the current security audit chain verdict.
+  Missing counts appear as `unknown`.
+- `verify` validates the entire security audit hash chain from genesis against
+  its signed head checkpoint (`<STATION_HOME>/security/trust/audit-head.json`)
+  and exits non-zero if tampering, truncation, log deletion, missing keys, or
+  sequence gaps are detected. Under unconfined same-UID execution, processes
+  running as the operator share user filesystem access; OS confinement is the
+  boundary that masks `<STATION_HOME>/security/trust/`.
+- `audit` prints the most recent cryptographically verified security audit
+  entries (bounded to `1..200`, default `50`) and fails closed (HTTP 503) if
+  the log fails verification.
 
 ### `operate`
 
