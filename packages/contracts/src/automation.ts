@@ -243,7 +243,7 @@ export interface AutomationChatHold {
  * "Automation chat" chip and as the reason a refused action is unavailable.
  */
 export const AUTOMATION_CHAT_HELD_REASON =
-  'An automation rule started this chat, so its work stays here.';
+  'This chat is part of an automation rule’s run, so its work stays here.';
 
 /** The refusal code of a request that would copy a held chat elsewhere. */
 export const AUTOMATION_CHAT_HELD_CODE = 'automation_chat_held' as const;

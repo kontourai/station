@@ -44,10 +44,13 @@ export interface WithheldTurnActions {
   editAndResend?: boolean;
 }
 
+/**
+ * A row the chat's Station refuses: plain and disabled, described by the one
+ * reason line the menu shows above its withheld rows.
+ */
 function withheldRow(
   key: string,
   label: string,
-  reason: string,
   reasonId: string,
   itemRole: 'menuitem' | undefined,
 ) {
@@ -60,11 +63,21 @@ function withheldRow(
       aria-describedby={reasonId}
       className="turn-footer__withheld-item"
     >
-      <span>{label}</span>
-      <span id={reasonId} className="turn-footer__withheld-reason">
-        {reason}
-      </span>
+      {label}
     </button>
+  );
+}
+
+/** The reason, once per menu, above its withheld rows. */
+function withheldReason(reasonId: string, reason: string) {
+  return (
+    <p
+      key="withheld-reason"
+      id={reasonId}
+      className="turn-footer__withheld-reason"
+    >
+      {reason}
+    </p>
   );
 }
 
@@ -207,7 +220,10 @@ export default function TurnActionsMenu({
     (withheld
       ? Number(Boolean(withheld.addToTask)) +
         Number(Boolean(withheld.regenerate)) +
-        Number(Boolean(withheld.fork))
+        Number(Boolean(withheld.fork)) +
+        Number(
+          Boolean(withheld.addToTask || withheld.regenerate || withheld.fork),
+        )
       : 0);
   const { position, place } = useFixedMenuPlacement(triggerRef, open, {
     ...TURN_MENU_PLACEMENT,
@@ -265,7 +281,7 @@ export default function TurnActionsMenu({
         )}
       />
     ) : null;
-    return [
+    const list = [
       customizeSignature
         ? item('customize', 'Customize', () => setView('customize'))
         : null,
@@ -285,8 +301,7 @@ export default function TurnActionsMenu({
         ? withheldRow(
             'task-withheld',
             ANSWER_TASK_LABEL,
-            withheld.reason,
-            `${withheldId}-task`,
+            `${withheldId}-reason`,
             itemRole,
           )
         : null,
@@ -314,8 +329,7 @@ export default function TurnActionsMenu({
         ? withheldRow(
             'regenerate-withheld',
             'Regenerate',
-            withheld.reason,
-            `${withheldId}-regenerate`,
+            `${withheldId}-reason`,
             itemRole,
           )
         : null,
@@ -328,12 +342,26 @@ export default function TurnActionsMenu({
           ? withheldRow(
               'fork-withheld',
               'Fork from here…',
-              withheld.reason,
-              `${withheldId}-fork`,
+              `${withheldId}-reason`,
               itemRole,
             )
           : null,
     ];
+    // The reason once, above the first row the chat's Station refuses.
+    const firstWithheld = list.findIndex(
+      (row) =>
+        row !== null &&
+        typeof row === 'object' &&
+        'key' in row &&
+        String(row.key).endsWith('-withheld'),
+    );
+    if (withheld && firstWithheld >= 0)
+      list.splice(
+        firstWithheld,
+        0,
+        withheldReason(`${withheldId}-reason`, withheld.reason),
+      );
+    return list;
   };
 
   const dialogs = (
@@ -519,7 +547,14 @@ export function UserMessageActionsMenu({
     (withheld
       ? Number(Boolean(withheld.addToTask && !inline)) +
         Number(Boolean(withheld.editAndResend)) +
-        Number(Boolean(withheld.fork))
+        Number(Boolean(withheld.fork)) +
+        Number(
+          Boolean(
+            (withheld.addToTask && !inline) ||
+              withheld.editAndResend ||
+              withheld.fork,
+          ),
+        )
       : 0);
   const { position, place } = useFixedMenuPlacement(triggerRef, open, {
     ...TURN_MENU_PLACEMENT,
@@ -572,14 +607,18 @@ export function UserMessageActionsMenu({
             )}
           />
         )}
+        {withheld &&
+          ((!pinsToTask && !inline && withheld.addToTask) ||
+            (!onEditAndResend && withheld.editAndResend) ||
+            (!canFork && withheld.fork)) &&
+          withheldReason(`${withheldId}-reason`, withheld.reason)}
         {!pinsToTask &&
           !inline &&
           withheld?.addToTask &&
           withheldRow(
             'task-withheld',
             'Add to Task',
-            withheld.reason,
-            `${withheldId}-task`,
+            `${withheldId}-reason`,
             itemRole,
           )}
         {onEditAndResend &&
@@ -594,8 +633,7 @@ export function UserMessageActionsMenu({
           withheldRow(
             'edit-withheld',
             'Edit and resend',
-            withheld.reason,
-            `${withheldId}-edit`,
+            `${withheldId}-reason`,
             itemRole,
           )}
         {canFork &&
@@ -610,8 +648,7 @@ export function UserMessageActionsMenu({
           withheldRow(
             'fork-withheld',
             'Fork from here…',
-            withheld.reason,
-            `${withheldId}-fork`,
+            `${withheldId}-reason`,
             itemRole,
           )}
         {newChatFromMessage &&

@@ -1432,7 +1432,7 @@ describe('TaskWorkspaceView', () => {
     const marker = await within(block).findByTestId('automation-chat-marker');
     expect(within(marker).getByText('Automation chat')).toBeTruthy();
     expect(marker.textContent).toContain(
-      'An automation rule started this chat, so its work stays here.',
+      'This chat is part of an automation rule’s run, so its work stays here.',
     );
     expect(marker.textContent).not.toContain('approve');
     // A rule that states no approval mode asks, as the runtime reads it.

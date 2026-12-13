@@ -582,7 +582,7 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
       expect(markers).toHaveLength(count);
       if (count)
         expect(markers[0]?.textContent).toBe(
-          'Automation chatAn automation rule started this chat, so its work stays here.',
+          'Automation chatThis chat is part of an automation rule’s run, so its work stays here.',
         );
     },
   );

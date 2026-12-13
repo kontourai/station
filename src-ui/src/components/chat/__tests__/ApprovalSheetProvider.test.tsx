@@ -1164,7 +1164,7 @@ describe('the approval sheet in a held chat', () => {
     const markers = within(sheet).getAllByTestId('automation-chat-marker');
     expect(markers).toHaveLength(1);
     expect(markers[0]?.textContent).toBe(
-      'Automation chatAn automation rule started this chat, so its work stays here.',
+      'Automation chatThis chat is part of an automation rule’s run, so its work stays here.',
     );
   });
 
