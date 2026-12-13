@@ -891,7 +891,10 @@ a chat from the list and use Back to return.
 
 Open **Details** to see what's running, the chat's lineage, usage with children,
 and linked pull request checks. **Customize** lets you hide or reorder these
-sections on this device. **Setup** shows the chat's agent, model and account,
+sections on this device. **Project remote base** shows how many commits the
+checkout is ahead of and behind the repository's locally recorded `origin`
+default branch. The comparison is unavailable when Station cannot resolve that
+branch in the Project repository. **Setup** shows the chat's agent, model and account,
 and offers quick controls for reasoning and tool details. The inspector also
 holds **Files**, **Changes**, **Delegated** and **Terminal**. From an answer
 with a recorded patch, choose **Open turn patch** to review it under Changes.
@@ -1188,8 +1191,8 @@ Chats**. The bottom tray offers **Snooze**, **Mark done**, and **Pin** or
 one row selected, choose **Details** to see its metadata and actions. With
 the preview on, you can copy its ID from the tray. Use **Filter chats**
 for Station, Project and status. On narrow phones, Search and Filter are in
-**Actions for Chats**. With **Swipe actions preview** enabled in Settings → Advanced →
-Developer tools, swipe left to reveal labelled actions; the row follows your
+**Actions for Chats**. With **Chat workspace** enabled in Settings → Advanced →
+Feature previews, swipe left to reveal Snooze and Mark done. The row follows your
 finger and snaps open when released. Only one row's actions stay revealed.
 **Snooze** opens duration choices, and **Mark done** puts the conversation away.
 Swiping itself never runs an action. Mark done leaves running work and history intact.
@@ -1207,8 +1210,16 @@ finishes, does not bring it back unless that turn fails, stops or needs you.
 Hidden **Third-party** sessions stay hidden through external updates until you
 reopen them or bring them into Station.
 
-If this browser cannot save Snooze, the choice still holds for the current
-page session. Saved snoozes update other open tabs of this browser.
+To bring a chat back early, open **Recent work → Snoozed** on Home and
+choose **Wake**, or choose **Wake now** in Chats. With **Open and Settled
+inbox** on, the change follows your Station chat across devices. An approval,
+question, failure or stop also wakes the chat. If you lose connection, your
+choice takes effect here and syncs when you reconnect. A newer choice on
+Station wins.
+
+Tasks, third-party sessions and chats from another Station stay local.
+Other tabs of this browser share local snoozes. If the browser cannot save a
+choice, it still holds for this page session.
 
 **Discard draft** deletes an unstarted server Draft across devices. It first
 offers **Undo** for eight seconds and announces **Draft will be discarded**.
@@ -1913,8 +1924,8 @@ folder. Use **Retry worktree sizes** to recheck an unknown or unmeasured folder.
 A running turn pauses measurement, and the open list checks again after the
 turn ends.
 From the list you can open a chat or discard its worktree. Other linked
-checkouts leave out Project
-folders and checkouts where chats run directly. For paths with
+checkouts leave out Project folders, checkouts where chats run directly,
+and checkouts assigned to Tasks that have yet to start. For paths with
 [safe command characters](https://github.com/kontourai/station/blob/main/docs/reference/api.md#kept-project-worktrees), the
 personal Station's owner can copy a Git command to run on the Station computer.
 

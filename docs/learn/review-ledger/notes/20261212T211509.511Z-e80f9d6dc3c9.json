@@ -1,0 +1,7 @@
+{
+  "revision": "786b22b559b44b1c21a4f6b88c58116f41d6d06b",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Reviewed the first-run Chromium journey, fixture provider, setup and transcript assertions against the testing guidance. The new log measures from Home through one verified streamed reply. Per-surface timings, route checks, UI contracts and deadlines remain unchanged. This measurement does not qualify a physical phone or a hosted model.","inputs":["tests/first-run-live.spec.ts"]}
+  ]
+}

@@ -53,6 +53,7 @@ import { ResponsiveDialogSurface } from './src-ui/src/components/ResponsiveDialo
 import { ConnectionStore } from './packages/connect/src/core/ConnectionStore';
 import { ConnectionsProvider } from './packages/connect/src/react/ConnectionsContext';
 import { ConnectionManagerModalContent } from './packages/connect/src/react/ConnectionManagerModalContent';
+import { AutoSelectModal } from './packages/sdk/src/components/AutoSelectModal';
 
 /**
  * archive#1206 gap 2, the real shape: deleting the last row of a section that
@@ -296,6 +297,7 @@ function NestedDialogs() {
  */
 function ConnectModalHost() {
   const [open, setOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [connected, setConnected] = useState(false);
   const store = useRef(null);
   if (!store.current) {
@@ -329,6 +331,19 @@ function ConnectModalHost() {
               setConnected(true);
             }}
             checkHealth={async () => false}
+            listFooterContent={
+              <>
+                <button onClick={() => setPickerOpen(true)}>Open picker</button>
+                <AutoSelectModal
+                  isOpen={pickerOpen}
+                  title="Pick a conversation"
+                  items={[{ id: 'one', title: 'First conversation' }]}
+                  onSelect={() => setPickerOpen(false)}
+                  onClose={() => setPickerOpen(false)}
+                  showCancel
+                />
+              </>
+            }
           />
         </ConnectionsProvider>
       )}
@@ -372,6 +387,7 @@ createRoot(document.getElementById('root')).render(<Scenario />);
 `;
 
 let harnessScript = '';
+let harnessStyle = '';
 
 /** An isolated, secure origin for browser storage and ConnectionsProvider. */
 let blankOriginServer: http.Server;
@@ -391,12 +407,15 @@ test.beforeAll(async () => {
       'process.env.NODE_ENV': '"production"',
       'import.meta.env': '{"DEV":false}',
     },
-    loader: { '.css': 'empty' },
+    outdir: '/virtual',
     write: false,
     platform: 'browser',
     plugins: [workspaceConnectSource],
   });
-  harnessScript = result.outputFiles[0].text;
+  harnessScript =
+    result.outputFiles.find((file) => file.path.endsWith('.js'))?.text ?? '';
+  harnessStyle =
+    result.outputFiles.find((file) => file.path.endsWith('.css'))?.text ?? '';
   // A bundle that silently resolved to nothing would make every assertion
   // below vacuous.
   expect(harnessScript).toContain('responsive-surface-panel');
@@ -667,3 +686,58 @@ for (const width of [390, 1280]) {
     });
   });
 }
+
+test('the SDK picker traps focus above Connect and dismisses first', async ({
+  page,
+}) => {
+  await mount(page, 'connect-modal');
+  const trigger = page.getByRole('button', { name: 'Manage Stations' });
+  await trigger.click();
+  const outer = page.getByRole('dialog', { name: 'Stations', exact: true });
+  const launcher = outer.getByRole('button', { name: 'Open picker' });
+  await launcher.click();
+
+  const picker = page.getByRole('dialog', { name: 'Pick a conversation' });
+  const search = picker.getByRole('textbox');
+  const cancel = picker.getByRole('button', { name: 'Cancel' });
+  await expect(search).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(search).toBeFocused();
+
+  await page.keyboard.press('Escape');
+  await expect(picker).toHaveCount(0);
+  await expect(outer).toBeVisible();
+  await expect(launcher).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(outer).toHaveCount(0);
+  await expect(page.locator('#shell')).toBeFocused();
+});
+
+test('the SDK picker backdrop closes only the top dialog above Connect', async ({
+  page,
+}) => {
+  await mount(page, 'connect-modal');
+  await page.addStyleTag({ content: harnessStyle });
+  await page.getByRole('button', { name: 'Manage Stations' }).click();
+  const outer = page.getByRole('dialog', { name: 'Stations', exact: true });
+  const launcher = outer.getByRole('button', { name: 'Open picker' });
+  await launcher.click();
+
+  const picker = page.getByRole('dialog', { name: 'Pick a conversation' });
+  await expect(picker).toBeVisible();
+  const backdrops = page.locator('.station-dialog-backdrop');
+  await expect(backdrops).toHaveCount(2);
+
+  await picker.getByRole('heading').click();
+  await expect(picker).toBeVisible();
+  await backdrops.last().click({ position: { x: 4, y: 4 } });
+  await expect(picker).toHaveCount(0);
+  await expect(outer).toBeVisible();
+  await expect(launcher).toBeFocused();
+
+  await backdrops.first().click({ position: { x: 4, y: 4 } });
+  await expect(outer).toHaveCount(0);
+  await expect(page.locator('#shell')).toBeFocused();
+});

@@ -9,12 +9,13 @@
 }
 
 .filter-chips .button {
-  min-height: 44px;
+  min-height: var(--st-touch);
+  min-width: var(--st-touch);
   border-radius: var(--st-radius-pill);
 }
 
 .filter-chips .button[aria-pressed="true"] {
   border-color: var(--k-action);
   background: color-mix(in srgb, var(--st-accent) 12%, var(--k-bg));
-  color: var(--k-action);
+  color: var(--st-text);
 }

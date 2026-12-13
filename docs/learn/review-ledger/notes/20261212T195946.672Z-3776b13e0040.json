@@ -1,0 +1,13 @@
+{
+  "revision": "658f253dea76c11972edec1b171b0e14ce888cf7",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the phone Chats list, reader navigation, search and shared scope. Search all projects keeps the query on both layouts. Only Clear search erases it. The existing focus and placement rules still apply.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the phone Chats list, reader navigation, search and shared scope. Search all projects keeps the query on both layouts. Only Clear search erases it. The existing focus and placement rules still apply.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the phone Chats list, reader navigation, search and shared scope. Search all projects keeps the query on both layouts. Only Clear search erases it. The existing focus and placement rules still apply.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the phone Chats list, reader navigation, search and shared scope. Search all projects keeps the query on both layouts. Only Clear search erases it. The existing focus and placement rules still apply.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]}
+  ]
+}
