@@ -230,6 +230,7 @@ import {
 import {
   fetchRemoteStation,
   isRemoteStationTarget,
+  peerGrantBinding,
   type RemoteStationForwarder,
   RemoteStationPeerRequiredError,
   RemoteStationTimeoutError,
@@ -5217,24 +5218,6 @@ export async function observeDelegatedTaskEvents(
   };
 }
 
-function peerGrantBinding(
-  target: Pick<
-    DelegationTarget,
-    'kind' | 'apiBase' | 'environmentId' | 'requestOptions'
-  >,
-): string | undefined {
-  if (target.kind !== 'peer') return;
-  const authorization = new Headers(target.requestOptions?.headers).get(
-    'authorization',
-  );
-  if (!authorization?.startsWith('Bearer ')) return;
-  return createHash('sha256')
-    .update(
-      JSON.stringify([target.environmentId, target.apiBase, authorization]),
-    )
-    .digest('hex');
-}
-
 /** Apply the same Task and turn checks on create and after restart. */
 function hasRecoverablePeerTurn<
   T extends { taskId?: unknown; turnId?: unknown },
@@ -6265,9 +6248,51 @@ export async function delegateTask(
     portableIntent === true && isInboundDelegationPeer(input.inboundDeviceKind);
   const managedPreparation = input.peerAttemptRecovery && preparedWorkspace;
   const existingAttempt = input.peerAttemptRecovery?.existingAttempt;
+  // Peer requests keep their original target. Only an SSH target can be
+  // rewritten by pinSshDispatchWorkspace, and it cannot own an attempt.
+  const peerIntentDigest = () =>
+    delegationAttemptIntentDigest(
+      {
+        prompt: input.prompt,
+        target: input.target,
+        parentTaskId: input.parentTaskId,
+      },
+      input.delegation,
+    );
+  if (existingAttempt) {
+    // A repeat reads the sender's record even if the runner went offline
+    // after the first POST. It needs no remote handshake or reservation.
+    if (
+      !portableIntent ||
+      group ||
+      inboundPeer ||
+      input.receiverAdmission ||
+      input.target.environment.kind !== 'saved' ||
+      input.target.environment.id !== existingAttempt.environmentId ||
+      (await currentHandshake()).environmentId === existingAttempt.environmentId
+    )
+      throw new CreateRequestConflictError();
+    if (input.isRequestAuthorityCurrent?.() !== true)
+      throw new ReceiverExecutionRefusal(
+        'receiver_execution_authority_changed',
+        RECEIVER_EXECUTION_REFUSAL_COPY.receiver_execution_authority_changed,
+      );
+    const binding = remote?.readPeerBinding?.(existingAttempt.environmentId);
+    if (
+      !binding ||
+      (input.expectedPeerUpdatedAt !== undefined &&
+        binding.peerUpdatedAt !== input.expectedPeerUpdatedAt) ||
+      existingAttempt.grantBinding !== binding.grantBinding ||
+      existingAttempt.intentDigest !== peerIntentDigest()
+    )
+      throw new CreateRequestConflictError();
+    throw new PeerDelegationAttemptIndeterminateError(
+      existingAttempt.attemptId,
+      existingAttempt.environmentId,
+    );
+  }
   const peerOnly =
-    Boolean(managedPreparation || existingAttempt) ||
-    input.expectedPeerUpdatedAt !== undefined;
+    Boolean(managedPreparation) || input.expectedPeerUpdatedAt !== undefined;
   // The ONE environment resolution for this dispatch: the route never
   // resolves, so there is no second resolution to race these endpoints.
   const selectedTarget = await resolveTarget(
@@ -6352,36 +6377,6 @@ export async function delegateTask(
         RECEIVER_EXECUTION_REFUSAL_COPY.execution_preparation_attempt_required,
       );
     throw new CreateRequestConflictError();
-  }
-  // Peer requests keep their original target. Only an SSH target can be
-  // rewritten by pinSshDispatchWorkspace, and it cannot own an attempt.
-  const peerIntentDigest = () =>
-    delegationAttemptIntentDigest(
-      {
-        prompt: input.prompt,
-        target: input.target,
-        parentTaskId: input.parentTaskId,
-      },
-      input.delegation,
-    );
-  if (existingAttempt) {
-    // A repeat reads the sender's record even if the runner went offline
-    // after the first POST. It never needs another handshake or reservation.
-    if (input.isRequestAuthorityCurrent?.() !== true)
-      throw new ReceiverExecutionRefusal(
-        'receiver_execution_authority_changed',
-        RECEIVER_EXECUTION_REFUSAL_COPY.receiver_execution_authority_changed,
-      );
-    if (
-      existingAttempt.environmentId !== selectedTarget.environmentId ||
-      existingAttempt.grantBinding !== peerGrantBinding(selectedTarget) ||
-      existingAttempt.intentDigest !== peerIntentDigest()
-    )
-      throw new CreateRequestConflictError();
-    throw new PeerDelegationAttemptIndeterminateError(
-      existingAttempt.attemptId,
-      existingAttempt.environmentId,
-    );
   }
   // #484 phase A: a portable intent aimed at a PEER is gated on the peer's
   // own advertised capability (its public handshake). An older receiver

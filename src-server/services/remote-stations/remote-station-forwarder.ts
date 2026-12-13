@@ -17,7 +17,7 @@
  * resolves the remote hop here. So no tool process holds a peer bearer, and
  * no HTTP route hands one out.
  *
- * The interface is deliberately one call. `resolve` answers the reachable
+ * Only `resolve` mints a dispatch target. It answers the reachable
  * address of a saved Environment and the headers this Station presents
  * there, and the bound on each request (`requestOptions.timeoutMs`); every
  * remote request the dispatch code makes starts from a target this seam
@@ -25,6 +25,7 @@
  * provider-neutral workspace preparation) resolves through the same call.
  */
 
+import { createHash } from 'node:crypto';
 import {
   type PeerStationReadiness,
   stationReadinessReason,
@@ -66,7 +67,33 @@ export interface RemoteStationTarget {
   };
 }
 
+export function peerGrantBinding(
+  target: Pick<RemoteStationTarget, 'apiBase' | 'environmentId'> & {
+    kind: RemoteStationTarget['kind'] | 'current';
+    requestOptions?: Pick<RemoteStationTarget['requestOptions'], 'headers'>;
+  },
+): string | undefined {
+  if (target.kind !== 'peer') return;
+  const authorization = new Headers(target.requestOptions?.headers).get(
+    'authorization',
+  );
+  if (!authorization?.startsWith('Bearer ')) return;
+  return createHash('sha256')
+    .update(
+      JSON.stringify([target.environmentId, target.apiBase, authorization]),
+    )
+    .digest('hex');
+}
+
 export interface RemoteStationForwarder {
+  /** Only a forwarder with a saved peer store can identify a retained attempt offline. */
+  readPeerBinding?(environmentId: string):
+    | {
+        grantBinding: string;
+        peerUpdatedAt: number;
+      }
+    | undefined;
+
   /**
    * Resolve a saved Environment to a reachable target. An SSH profile wins
    * over a peer credential for the same Environment; a peer credential is
@@ -463,15 +490,21 @@ export function createRemoteStationForwarder(
   // later as a generic dispatch failure.
   const timeoutMs = remoteStationRequestTimeoutMs(deps.env);
   type Peer = NonNullable<ReturnType<typeof deps.peers.get>>;
-  // A handshake, SSH connection or project lookup can outlive the saved
-  // connection. Never substitute the next credential, including on retries.
-  const assertCurrent = (peer: Peer) => {
-    let current: Peer | null;
+  const sshProfile = (environmentId: string) =>
+    deps.ssh
+      .list()
+      .find((view) => view.profile.environmentId === environmentId);
+  const readPeer = (environmentId: string) => {
     try {
-      current = deps.peers.get(peer.environmentId);
+      return deps.peers.get(environmentId);
     } catch {
       throw new Error('The selected peer environment is unavailable');
     }
+  };
+  // A handshake, SSH connection or project lookup can outlive the saved
+  // connection. Never substitute the next credential, including on retries.
+  const assertCurrent = (peer: Peer) => {
+    const current = readPeer(peer.environmentId);
     if (
       !current ||
       current.credential !== peer.credential ||
@@ -566,24 +599,27 @@ export function createRemoteStationForwarder(
   };
 
   return {
+    readPeerBinding(environmentId) {
+      if (sshProfile(environmentId)) return;
+      const peer = readPeer(environmentId);
+      if (!peer) return;
+      const grantBinding = peerGrantBinding({
+        kind: 'peer',
+        environmentId,
+        apiBase: peer.apiBase,
+        requestOptions: { headers: peerHeaders(peer) },
+      });
+      if (grantBinding) return { grantBinding, peerUpdatedAt: peer.updatedAt };
+    },
     async resolve(environmentId, requestedProjectPath, options) {
-      const saved = deps.ssh
-        .list()
-        .find(
-          (environment) => environment.profile.environmentId === environmentId,
-        );
+      const saved = sshProfile(environmentId);
       // Only an absent SSH profile may fall back to a direct peer. Do not
       // interpret a connection error's text as permission to change routes.
       if (saved) {
         if (options?.peerOnly) throw new RemoteStationPeerRequiredError();
         return connectSsh(saved, environmentId, requestedProjectPath);
       }
-      let peer: Peer | null;
-      try {
-        peer = deps.peers.get(environmentId);
-      } catch {
-        throw new Error('The selected peer environment is unavailable');
-      }
+      const peer = readPeer(environmentId);
       if (!peer) {
         if (options?.peerOnly) throw new RemoteStationPeerRequiredError();
         throw new Error(SSH_ENVIRONMENT_NOT_FOUND_MESSAGE);
