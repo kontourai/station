@@ -187,11 +187,19 @@ Other callers see an explanation without disclosure of the sharing state. The ow
 chooses a role and creates a single-use invitation link. Share the link manually;
 no email is sent. The default link may be accepted by any authenticated person
 who possesses it, once, before its expiry. Cancel a pending link from that same
-section. An optional email restriction requires provider-verified contact
-evidence; a local username alone cannot satisfy it.
+section.
 
-The recipient opens the link, creates a username/password account, signs in and
-explicitly accepts the invitation. Local accounts use Better Auth's maintained
+| Invitation | How to join |
+| --- | --- |
+| Single-use link | Sign in or choose **Create an account**. A local username and password work without email. |
+| **Require a verified email address** | Use an account whose provider verified the displayed address. On a username-based Station, available external sign-in choices appear first. A new local username or passkey cannot verify an email address, so this link skips local registration. |
+| Signed in with a different address | Select **Sign out** and sign in with the invited account. The invitation stays open. |
+
+Choose **Accept invitation** to join. The server checks the invitation and
+verified contacts again. Signing in alone grants no membership. Browser
+approval remains a separate step.
+
+Local accounts use Better Auth's maintained
 username/password and session implementation. Passwords never enter Project
 records or SDK responses. Account subjects are opaque persisted IDs, qualified by
 this Station's issuer. Better Auth's required internal email column uses a
@@ -218,7 +226,7 @@ Invited people can use passkeys instead of, or as well as, a password
 **Member passkeys** Station-wide Feature Preview, off by default: turn it on in
 Settings → Feature previews. With it on:
 
-- **Join.** Choose **Create an account**, enter a username and select
+- **Join with an unrestricted link.** Choose **Create an account**, enter a username and select
   **Passkey**. Station checks the invitation when the passkey request starts
   and again before it creates the account.
 - **Sign in.** Choose **Passkey**. You can leave the username blank.
