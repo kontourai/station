@@ -16,7 +16,7 @@
   position: absolute;
   inset-block-start: 0;
   inset-inline-end: 0;
-  color: var(--k-warning-text);
+  color: var(--k-caution);
 }
 
 .agent-model-chip__model {

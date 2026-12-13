@@ -463,7 +463,6 @@ export function AgentModelPicker({
             <ModelCatalogUnavailableState stale />
           ) : browsingCollections ? (
             <>
-              <strong>Favorites</strong>
               {favoriteRows.length ? (
                 renderAcrossAgents(favoriteRows)
               ) : (
