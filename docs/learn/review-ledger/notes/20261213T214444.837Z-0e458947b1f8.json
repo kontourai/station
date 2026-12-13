@@ -1,0 +1,7 @@
+{
+  "revision": "89ddc0b0c4e69fc98a456937a49fc6385c33d3b7",
+
+  "notes": [
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked ChatDock and useChatDockKeyboardShortcuts. Cmd/Ctrl+W still targets only a visible chat tab with a close handler. The resting New chat draft covers the reader, so it cannot close a hidden chat. Escape folds the desktop dock, keeps the default draft in Coding, and leaves the existing palette and input rules intact.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}
