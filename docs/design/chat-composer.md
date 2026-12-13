@@ -84,9 +84,9 @@ quiet loading stage: the Station mark and one status line naming the read in
 flight (**Opening conversation**, **Loading messages** or **Catching up**). A
 load that lands within a fraction of a second paints nothing. Past six seconds the stage adds
 **Taking longer than usual. Waiting on** the Station's name. A slow load offers
-no **Start new chat**. The exits belong to a load that failed: the recovery
-notice (Retry and Start new chat, which carries the draft) and the
-history-failure notice (Retry). While the open read is pending, the composer
+no **Start new chat**. If the check fails, **Resync** checks the chat again.
+The recovery notice offers **Retry** when Resync is unavailable. **Start new chat**
+carries the draft. A separate history failure has its own **Retry**. While the open read is pending, the composer
 stays editable for a draft but runs nothing: Send, Enter and slash commands
 wait, and with a draft Send says it can send once the chat opens
 ([stage](../../src-ui/src/components/conversation/ConversationLoadingStage.tsx),
@@ -936,9 +936,9 @@ main turn ends, using the server count and oldest reported start. Failed history
 continuation observation shows Status unavailable and withholds the cached
 working clock; the remote turn may still be running. Already loaded transcript
 content stays visible through a failed refresh. A failed continuation check owns
-one compact, neutral notice with Retry and Start new chat actions. It omits the
-chat title and supersedes historical failure and agent-availability banners at
-the composer; the transcript still retains actual provider failures. Outside
+one compact notice. It leaves the retry to Resync when present and omits the
+chat title. It replaces historical failure and agent availability banners at
+the composer. The transcript retains actual provider failures. Outside
 that recovery state, an unavailable engine links to its engine settings rather
 than suggesting a model change. A successful empty history read
 replaces that retained content, and switching conversations clears it. Its Resync action
