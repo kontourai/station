@@ -223,31 +223,51 @@ What is held, whatever the preview state and whatever the client:
   any Task but the rule's own), a share link, and Continue on another
   Station answer 403 `automation_chat_held`, after the caller's read.
 - Another chat's Agent cannot read its transcript, events, digest, turn
-  basis, Task basis, search hits, delegated task or that task's events,
-  cannot wait on it, and cannot send it work or a thread command (a steer,
-  an adoption, an interrupt, a stop, an approval). Each of those routes
-  asks once the caller's own read is admitted, so a caller who could not
-  read the chat gets the route's own answer. Searches leave the held chat's
-  rows out. In another Session's Task brief, the held chat keeps its line
-  and state and loses its last request and outcome. An Agent request with no
-  caller identity, and a request a paired Station forwarded, cannot show the
-  chat is their own, so they are refused too, once the read found it.
+  basis, Task basis, search hits, knowledge records, monitoring rows,
+  delegated task or that task's events, cannot wait on it, cannot write an
+  assessment or narrative of its turns, and cannot send it work or a thread
+  command (a steer, an adoption, an interrupt, a stop, an approval). Each of
+  those routes asks once the caller's own read is admitted, so a caller who
+  could not read the chat gets the route's own answer. Searches, knowledge
+  search (`search_knowledge`) included, leave the held chat's rows out, and
+  `list_knowledge_records` and `get_knowledge_record` answer as if it were
+  absent. Monitoring history and its live stream leave out the held chat's
+  rows, which carry its tool input and output and its reasoning. In another
+  Session's Task brief, the held chat keeps its line and state and loses its
+  last request and outcome; until the hold is composed, the brief a
+  dispatched Session receives withholds every other Session's last turn.
+  An Agent request with no caller identity, and a request a paired Station
+  forwarded, cannot show the chat is their own, so they are refused too,
+  once the read found it. A paired Station's delegation Device is never
+  tied to a person, so its requests act as that Device.
+- A coordinator chat's wake still names a held chat's Session and its
+  state (finished, failed, needs the person), but quotes none of its
+  notification title.
 - An outside Agent (an MCP client on a person's grant) is not the held
   chat's own Agent: `search_conversations`, `list_active_work` and
   `list_project_activity` leave the held chat out, as they leave out a chat
   outside the grant.
-- Its own Agent cannot send work into, start, interrupt or rename a
-  conversation other than its own and its delegates, on this Station or
-  another: those answer 403 `automation_chat_held`. A new chat it starts
-  here is its delegate and is held with it, and its delegates' results
-  still reach it. A rule's Session acts for no one, so its Agent cannot
-  create a scheduled job; a job it proposes exists only once a person
-  approves it.
+- Its own Agent, and the Agents of its delegates, cannot send work into,
+  start, interrupt, rename or delete a conversation other than their own
+  chat and its delegates, on this Station or another, or write an
+  assessment or narrative of another chat's turn: those answer 403
+  `automation_chat_held`. A new chat it starts here is its delegate and is
+  held with it, and its delegates' results still reach it.
+- It starts no work outside its chat. A rule's own Session acts for no one,
+  but a later Session that a person's turn starts in the same conversation
+  acts for that person, so the hold, not the role, decides: its Agent
+  cannot add, edit, enable or run a scheduled job unless every run lands in
+  its own chat, and cannot request an independent review, whose reviewer
+  Sessions' receipts any reader of the Project lists. A job it proposes
+  exists only once a person approves it.
 
 What is not held:
 
 - Chat titles in lists. A title is taken from the first prompt, and the
   chat's Agent can set it.
+- State in lists and the session read model: a claim's note in Project
+  activity rows, and a Session's child-work title and progress, last
+  runtime error and blocked reason.
 - The session inventory: attachment names, tool names, output items and
   child Session ids.
 - What the chat's own Agent writes to its own Task (summary, records,

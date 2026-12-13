@@ -545,20 +545,26 @@ These hold whether or not the preview is on:
   and a share link if asked directly; **New chat from this message** and
   **Save to Project** are held back only in the app.
 - Another chat's Agent can't read the chat, its basis or its digest, find
-  its messages in a search, wait on it, or send it work. An outside Agent
-  connected to Station doesn't find it in search or in active work. In another
-  session's Task brief, the chat shows with its state but without its last
-  request.
-- The chat's own Agent can't send work into, interrupt or rename another
-  chat, except chats it started itself. Those chats are held with it.
+  its messages in a search or a knowledge search, see its activity in
+  monitoring, wait on it, or send it work. An outside Agent connected to
+  Station doesn't find it in search or in active work. In another session's
+  Task brief, the chat shows with its state but without its last request.
+  A coordinator chat is still told when it finishes, fails or needs you,
+  without its title.
+- The chat's own Agent, and the Agents of chats it started, can't send work
+  into, interrupt, rename or delete another chat, except chats it started
+  itself. Those chats are held with it. They can't schedule a job that runs
+  outside the chat, run or turn on such a job, or ask for an independent
+  review.
 - The chat can't be continued on another Station.
 
 You can still open, read and keep working in the chat yourself. It stays
 held when it continues in a new session. A chat you start yourself from the
 rule's Task is an ordinary chat.
 
-Some things are not held: the chat's title in lists, the names of its
-attachments and tools in the chat's inventory, what its Agent writes to its
+Some things are not held: the chat's title and state in lists (including a
+claim's note in Project activity), the names of its attachments and tools in
+the chat's inventory, what its Agent writes to its
 Task, Project memory, the library and notifications, your own export of the
 chat, and a whole-home transfer.
 

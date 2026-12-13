@@ -1196,11 +1196,13 @@ state:
   - `GET /api/orchestration/sessions/:threadId`, its `event-page` and its
     `event-window`;
   - `GET /api/orchestration/sessions/:threadId/turns/:turnId/basis`;
-  - `GET /api/orchestration/sessions/:threadId/turns/:turnId/assessment/target`;
+  - `GET /api/orchestration/sessions/:threadId/turns/:turnId/assessment/target`,
+    and `PUT` and `DELETE` of that turn's `assessment` and `narrative`;
   - `GET /api/tasks/:taskId/basis`, `POST /api/tasks/:taskId/basis/app-read`
     and the Task reference reads, when an answer, input or kept tool result
     in them came from the chat;
-  - `POST /api/orchestration/session-control/send`;
+  - `POST /api/orchestration/session-control/send` and
+    `POST /api/orchestration/session-control/interrupt`;
   - `POST /api/orchestration/chat` naming the chat's `conversationId`;
   - `POST /api/orchestration/chat/:conversationId/continue`;
   - `GET /api/orchestration/delegations/:taskId` and its `events`, for a
@@ -1214,24 +1216,42 @@ state:
 - An outside Agent's `search_conversations`, `list_active_work` and
   `list_project_activity` leave the held chat out, the same as a chat outside
   its grant.
-- In that caller's searches, `GET /api/conversations/work/search` and
-  `POST /api/search` leave the chat's rows out, so no snippet of it is
-  returned. In another Session's `GET /api/orchestration/station-control/task-brief`,
+- In that caller's searches, `GET /api/conversations/work/search`,
+  `POST /api/search` and the knowledge search
+  `POST /api/knowledge/index/search` leave the chat's rows out, so no snippet
+  of it is returned. On the `root:conversations` knowledge root,
+  `GET /api/knowledge/roots/:rootId/records` leaves it out and
+  `GET /api/knowledge/roots/:rootId/records/:id` answers 404 for it.
+  `GET /monitoring/events` (history and live) leaves out its rows. In
+  another Session's `GET /api/orchestration/station-control/task-brief`,
   the held chat's line keeps its state and loses its last request and
   outcome.
-- The held chat's own Agent sending work into, starting, interrupting or
-  renaming (`POST /api/conversations/:id/agent-title`) a conversation
+- The held chat's own Agent, or a delegate's, sending work into, starting,
+  interrupting, renaming (`POST /api/conversations/:id/agent-title`) or
+  deleting (`DELETE /agents/:slug/conversations/:id`) a conversation
   other than its own and its delegates, here or on another Station, through
   the same routes. These answer 403 `automation_chat_held` with
   `AUTOMATION_CHAT_HELD_SEND_MESSAGE`. A new chat it starts here is its
   delegate and is held with it.
+- The held chat's own Agent, or a delegate's, starting work outside its
+  chat: `POST /scheduler/jobs`, `PUT /scheduler/jobs/:target`, its `enable`
+  and `POST /scheduler/jobs/:target/run` for a job whose runs would not all
+  land in its own chat, and `POST /api/projects/:slug/reviews`. These answer
+  403 `automation_chat_held` with `AUTOMATION_CHAT_HELD_START_MESSAGE`. A
+  later Session a person's turn starts in the conversation acts for that
+  person, so this does not rest on the role.
 
 The chat's own Agent, its delegates, a person in the app and Station itself
 are not refused. A request from an Agent with no caller identity is refused,
 because it cannot show the chat is its own.
 
+A coordinator chat's wake names a held chat's Session and its state but
+quotes none of its notification title.
+
 Not held: the chat's title in lists (taken from the first prompt, and the
-Agent can set it); the session inventory (attachment names, tool names,
+Agent can set it); state in lists and the session read model (a claim's
+note in Project activity rows, a Session's child-work title and progress,
+last runtime error and blocked reason); the session inventory (attachment names, tool names,
 output items, child Session ids); what the chat's own Agent writes to its
 Task, Project memory, the library and notifications; the person's own export;
 and whole-home transfer.

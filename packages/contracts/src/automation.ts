@@ -225,14 +225,19 @@ export function admitsOutsideGitHubAuthors(
 /**
  * #5869: whether a chat is held. A chat an automation rule started is held,
  * and so is a chat its Agent delegated to. Another chat's Agent cannot read
- * its transcript, events, digest, turn or Task basis, search hits, delegated
- * task or that task's events, cannot wait on it, and cannot send it work or
- * a thread command; another Session's Task brief shows its line without its
- * last request; an outside Agent does not find it. Its own Agent cannot send work into, start, interrupt or
- * rename another chat. Fork, side chat, edit and resend, New Task, Add to
- * Task, share and Continue on another Station are refused. Chat titles in
- * lists, the session inventory, and what its own Agent writes to its Task,
- * Project memory, the library and notifications are not held.
+ * its transcript, events, digest, turn or Task basis, search hits (knowledge
+ * search included), knowledge records, monitoring rows, delegated task or
+ * that task's events, cannot wait on it, cannot write an assessment or
+ * narrative of its turns, and cannot send it work or a thread command;
+ * another Session's Task brief shows its line without its last request; a
+ * coordinator's wake names it without its title; an outside Agent does not
+ * find it. Its own Agent and its delegates' Agents cannot send work into,
+ * start, interrupt, rename or delete another chat, and start no scheduled
+ * job or review whose work lands outside their chat. Fork, side chat, edit
+ * and resend, New Task, Add to Task, share and Continue on another Station
+ * are refused. Chat titles and state in lists, the session inventory, and
+ * what its own Agent writes to its Task, Project memory, the library and
+ * notifications are not held.
  */
 export interface AutomationChatHold {
   held: boolean;
