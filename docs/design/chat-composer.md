@@ -1433,23 +1433,12 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
 
 ### 3.1 Provider and model picker
 
-- Chat replies, Home and dock starts share one **Agent & model** button, with the
-  Agent and engine marks and a compact model label (Agent · model when no
-  Agent mark is shown). Identical marks appear
-  once; different marks overlap with the smaller engine mark underneath. A missing
-  Agent mark uses the generic Agent glyph. Its accessible name starts with the full Agent · model label and adds only
-  available approval and mode values. The trigger has no setup caption. Full access,
-  pending or refused approval changes add a corner warning badge with matching
-  accessible text; inside the open panel the same mark follows that choice's
-  value, outside its visible label so Label in Name still holds. The trigger and Model row name a requested reasoning effort after the
-  model only when the model reports that level. Conversation overrides use a neutral dot, announced as
-  "changed for this conversation". ACP uses the connection engine mark when its
-  command resolves a known engine; unknown engines omit the engine mark. It opens a sheet on phones
-  and a popover on desktop containing the existing Agent, Model, Approval and
-  advertised Mode controls. Picker ownership, unavailable reasons, pending
-  approval states and engine-owned approval disclosures are preserved.
-  When the Agent name is visible it truncates first to keep the model visible
-  inside the button; the full values remain accessible.
+- In replies, the **Agent & model** chip shows the Agent and engine marks, model
+  and reported effort. Its accessible description names the active binding
+  and any refusal. Full access and pending or refused approval changes add a
+  warning mark to the chip. Open the picker to browse agents and provider
+  sections, adjust options, or read the approval posture. Home and dock starts
+  use **Run settings**.
   Once a chat has a Session, the Agent & model
   control names the engine that Session runs on (its own connection for a generic ACP
   engine), not the Agent's current connection: repointing an Agent does not move an
@@ -1462,11 +1451,10 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   there is one. The chat's connection counts as the Session's only when it was observed
   for that Session (conversation open, the Session's own `session.started`, or the
   receipt of the send that started it); otherwise the caption names only a native
-  engine's product and claims no move. When the Agent now points elsewhere, the caption
-  marks the Agent row. The stacked engine icon opens the current engine and Agent default. On narrow phones a dot replaces the text badge.
-  The picker identifies the connection in scope. Saving a model choice says
-  "Model selected" while the engine has yet to serve a turn. The closed Run settings
-  trigger says "Default differs" (see Agent & model in the composer toolbar). Once the Session's
+  engine's product and claims no move. When the Agent now points elsewhere,
+  the chip's description names the session engine and Agent default. Saving a
+  model choice says "Model selected" while the engine has yet to serve a turn.
+  Once the Session's
   engine binding has ended (`exited`, `closed`, `dead` or `error`), the caption says
   "Next turn on …", because the next turn starts a successor
   there. Since the closed trigger has no room for a destination name, the composer also
@@ -1479,13 +1467,13 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   both name only the Session's engine. The picker distinguishes duplicate model
   names by Provider identity. Compact neutral controls use clear hover/focus states and
   preserve the 44px mobile touch floor.
-- Choosing or resetting a Model closes the picker, in a chat, in the start
-  composer and in a fork's Agent list; changing a runtime option such as
-  effort keeps it open. The reset names the default it restores by its source
+- A pointer selection on the current reply route keeps the picker open.
+  Enter, Escape, or a click outside closes it. Starting or forking a chat
+  uses its current model selection flow. Changing effort keeps the picker open. The reset names the default it restores by its source
   (**Use project default**, **Use agent default**), or **Use source turn** for
   a fork's own Agent, never the choice it clears.
-- Search spans all ready Providers. A compact rail exposes Favorites, All, and
-  each Provider without teaching internal connection categories.
+- Reply search covers the selected Agent's provider sections. Search in
+  **Favorites** covers every Agent.
 - Unavailable Providers explain their status and are disabled. They can never
   create a new invalid chat selection.
 - Favorites, recents, hidden models, and explicit order use one versioned
@@ -1550,16 +1538,16 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   a folder with no trust entry; workspace-write without network, temp
   writable, for a trusted host folder and under Station's `station-workspace`
   profile).
-  An engine's advertised Mode (OpenCode's build or plan agent)
-  is a separate picker beside it. In an existing chat, the picker stages the
-  request on the live session even when the model is engine-selected. The picker
-  shows it as pending until the engine reports the mode. If the model picker
+  In a reply, advertised engine modes such as OpenCode's Build or Plan appear
+  in the options column. Choosing a mode applies it to the idle session without
+  sending a message. The picker shows the request until the engine reports the
+  mode. If the model picker
   is available only at start, the composer offers the model and its advertised
   thinking effort when starting a new chat. While Station
   governs OpenCode it offers only build and plan; on OpenCode's own settings
   it lists every agent. A refusal because Station's approval mode cannot
   apply names the OpenCode setting and the next step, and offers no Retry.
-  Confirming Full access closes the composer settings. If Station refuses, the notice shows
+  If Station refuses Full access, the notice shows
   the outcome first and keeps the operator's instructions under **Full access
   recovery**.
 - The capsule owns one textarea focus ring. Keyboard-focused toolbar controls retain
@@ -2231,8 +2219,8 @@ shelves behave as before.
 
 Appearance offers Comfortable, Wide and Full answer widths.
 The compact context ring places its percentage inside the ring beside Send;
-Agent, Model, Mode and Approval remain choices inside **Run settings**. Basis stays
-answer-scoped. Chat inventory and Browse turns are conversation overflow actions.
+Replies show the **Agent & model** chip next to Autopilot.
+Basis stays answer-scoped. Chat inventory and Browse turns are conversation overflow actions.
 
 The dev UI proxy uses the production unavailable envelope during API restarts.
 The access screen retries temporary unavailability while visible, preserving
