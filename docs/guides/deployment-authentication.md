@@ -433,6 +433,11 @@ available for others. Failed, excess and pending checks stay charged to
 the peer. Enough of those can temporarily block everyone using the same
 address. A 429 response includes `Retry-After` in seconds.
 
+Opening a shared Task checks the account for Chat, Brief and reply access.
+Checks queued together for the same Station and person share one request.
+Once that request starts, later checks need a fresh response. This lets
+the browser discard protected results if the account changed during a read.
+
 Ordinary browser POST requires an exact configured allowed browser origin. The public Station
 origin is included; additional origins must be explicitly configured through
 `STATION_AUTHENTICATION_BROWSER_ORIGINS` as well as the existing CORS policy.
