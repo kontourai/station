@@ -5,8 +5,7 @@ Before changing a surface, read the [module map](../docs/architecture/module-map
 Fetch remote data through existing React Query SDK hooks. Reuse contract fields or shared selectors for counts, status, eligibility and labels, and name filtered or actionable subsets. Use canonical `setLayout` for layout navigation and `setProject` for Project entries without a layout. `useUnsavedGuard` registers dirty state with the navigation store. Call canonical `navigate` for route changes and reserve `guard` for local state changes. Guarding a registered route twice can lose the pending action.
 
 Cover changed user-visible behavior at the narrowest appropriate layer.
-For cold Home loading changes before composer paint, pass the merge queue's [Cold Home first paint](../docs/guides/development.md#cold-home-first-paint) check. Measure with `npm run ui:first-paint`.
-Entry JS size is a report. Follow the guide's owner-approved path for an intended increase.
+Before arming UI changes, check the PR bundle report's [Cold Home first paint](../docs/guides/development.md#cold-home-first-paint) deltas. Use `npm run ui:first-paint` if missing. The queue permits no extra requests or normalized bytes without owner approval.
 
 ## Conversation boundaries
 
