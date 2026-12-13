@@ -1960,7 +1960,8 @@ describe('BrowserPane wave 2 fix round', () => {
       },
       { kind: 'new' },
     );
-    const error = await screen.findByRole('alert');
+    const sessions = await screen.findByRole('region', { name: 'Sessions' });
+    const error = await within(sessions).findByRole('alert');
     expect(
       within(error).getByText('Browser sessions could not be listed'),
     ).toBeTruthy();
