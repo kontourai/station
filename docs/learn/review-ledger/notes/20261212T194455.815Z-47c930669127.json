@@ -1,0 +1,7 @@
+{
+  "revision": "b1e5f2d6e49ce2ade74bed0962c3326330c7da86",
+
+  "notes": [
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the Chat workspace guide against the mounted palette: Settings and Actions groups, modifier+Enter for the no-match draft, and distinct chat counts only for resolved approvals.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/CommandPalette.tsx"]}
+  ]
+}

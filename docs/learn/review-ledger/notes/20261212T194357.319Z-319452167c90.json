@@ -1,0 +1,7 @@
+{
+  "revision": "b1e5f2d6e49ce2ade74bed0962c3326330c7da86",
+
+  "notes": [
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Global find still uses the shared command registry, filters to unfiltered no-match searches before offering Ask, and delegates activation to the same draft action. It now shows that row’s descriptive text and shortcut.","inputs":["src-ui/src/components/search/GlobalFind.tsx"]}
+  ]
+}
