@@ -66,13 +66,8 @@ const STATE_ONLY =
 const OWN_ONLY = "the caller's own conversation, Session or Task only";
 const PERSON_APPROVES =
   "the caller's own conversation; what it proposes exists only once a person approves it";
-const SCHEDULER_RUNS =
-  'scheduler jobs and runs, admitted per job; a rule’s chat is not a scheduler run';
 
-/**
- * Every Station Control tool. Unsure rows are named in the PR's K7 notes:
- * `list_jobs`, `get_job_logs`, `read_logs`, `watch_pull_request_status`.
- */
+/** Every Station Control tool. */
 const STATION_CONTROL_TOOLS: Record<string, Row> = {
   // Devices, agents, skills, appearance, personal boards.
   request_device_agent_access: exempt(NO_CHAT),
@@ -146,7 +141,12 @@ const STATION_CONTROL_TOOLS: Record<string, Row> = {
   list_automation_rules: exempt(STATE_ONLY),
   list_automation_deliveries: exempt(STATE_ONLY),
   list_automation_episodes: exempt(STATE_ONLY),
-  list_jobs: exempt(SCHEDULER_RUNS),
+  // The job's state and schedule stay listed; a run that landed in a held
+  // chat is left out of the run reads (`/api/runs`, its read and output).
+  list_jobs: asks(
+    'src-server/routes/automation-chat-held-refusal.ts',
+    'scheduleRunHeldFromRequest(automationChatHold',
+  ),
   add_job: asks(SCHEDULER, 'heldCallerStartsOutside: (c, target) =>'),
   update_job: asks(SCHEDULER, 'heldCallerStartsOutside: (c, target) =>'),
   run_job: asks(SCHEDULER, 'heldCallerStartsOutside: (c, target) =>'),
@@ -157,7 +157,10 @@ const STATION_CONTROL_TOOLS: Record<string, Row> = {
   get_scheduler_stats: exempt(STATE_ONLY),
   get_scheduler_status: exempt(STATE_ONLY),
   preview_schedule: exempt(NO_CHAT),
-  get_job_logs: exempt(SCHEDULER_RUNS),
+  get_job_logs: asks(
+    SCHEDULER,
+    'heldConversationFromRequest: (c, conversationId) =>',
+  ),
   coordinator_picture_read: exempt(OWN_ONLY),
   coordinator_picture_update: exempt(OWN_ONLY),
   schedule_wake_up: exempt(OWN_ONLY),
@@ -173,8 +176,12 @@ const STATION_CONTROL_TOOLS: Record<string, Row> = {
   // System, logs, monitoring, setup.
   system_status: exempt(NO_CHAT),
   list_models: exempt(NO_CHAT),
+  // Pending a decision: the log can carry conversation text (redaction
+  // removes secrets, not text). An Agent reads it only as a bound,
+  // operator-eligible caller after the person approves that read in chat,
+  // warned that it may contain private conversation content.
   read_logs: exempt(
-    'the server log, in the rendering redacted for agents; not a transcript',
+    'pending decision: may carry conversation text; read only after the person approves it in chat',
   ),
   read_monitoring_events: asks(
     'src-server/routes/operations/monitoring.ts',
@@ -220,7 +227,7 @@ const STATION_CONTROL_TOOLS: Record<string, Row> = {
   send_to_session: asks(SESSION_CONTROL),
   cancel_coordination_subscription: exempt(OWN_ONLY),
   watch_pull_request_status: exempt(
-    "state only: a pull request's status, delivered to the caller's own chat",
+    "pull request status delivered to the caller's own chat",
   ),
   interrupt_session: asks(SESSION_CONTROL),
   wait_session: asks(SESSION_CONTROL),

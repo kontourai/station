@@ -66,7 +66,9 @@ import {
 import {
   automationChatCallerStartsOutside,
   automationChatHeldFromRequest,
+  automationChatHeldReadRefusal,
   automationChatHeldStartRefusal,
+  scheduleRunHeldFromRequest,
 } from '../../routes/automation-chat-held-refusal.js';
 import { createBrowserRoutes } from '../../routes/browser.js';
 import { createBrowserAgentRoutes } from '../../routes/browser-agent.js';
@@ -15757,6 +15759,13 @@ export function configureRuntimeRoutes(
           target,
         ),
       heldStartRefusal: automationChatHeldStartRefusal,
+      heldConversationFromRequest: (c, conversationId) =>
+        automationChatHeldFromRequest(
+          automationChatHold,
+          c.req.raw,
+          conversationId,
+        ),
+      heldReadRefusal: automationChatHeldReadRefusal,
       ...(scheduledConversationRuns
         ? { admitAutomationTarget: agentSchedule.admitAutomationTarget }
         : {}),
@@ -15880,7 +15889,13 @@ export function configureRuntimeRoutes(
       conversationReadAuthorityForRequest,
       async (c) => {
         const jobs = await schedulerService.listJobs();
-        return agentSchedule.scheduleRunReadFilter(c, jobs);
+        const mayRead = agentSchedule.scheduleRunReadFilter(c, jobs);
+        // #5869: a run that landed in a held automation chat is not given to
+        // another chat's Agent: absent from the list, its read and its
+        // output. A read that throws counts as held.
+        return (run) =>
+          mayRead(run) &&
+          !scheduleRunHeldFromRequest(automationChatHold, c.req.raw, run, jobs);
       },
     ),
   );

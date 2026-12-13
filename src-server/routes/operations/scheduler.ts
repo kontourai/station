@@ -304,6 +304,17 @@ export function createSchedulerRoutes(
     ) => boolean;
     /** The refusal for {@link heldCallerStartsOutside}. */
     heldStartRefusal?: (c: Context) => Response;
+    /**
+     * #5869: whether a conversation is a held automation chat kept from this
+     * request (another chat's Agent). A job whose runs land there keeps its
+     * state and schedule in the list, but its logs are refused.
+     */
+    heldConversationFromRequest?: (
+      c: Context,
+      conversationId: string,
+    ) => boolean;
+    /** The refusal for {@link heldConversationFromRequest}. */
+    heldReadRefusal?: (c: Context) => Response;
   } = {},
 ) {
   const app = new Hono();
@@ -659,6 +670,25 @@ export function createSchedulerRoutes(
           : canReadJob(c, job),
       );
       if (!canReadJob(c, job) && visible.length === 0) return jobNotFound(c);
+      // #5869: decided after the route's own read. A read that throws counts
+      // as held.
+      const landsIn = new Set(
+        [job.target, ...visible.map((run) => run.runTarget)].flatMap(
+          (target) => {
+            const id = automationTargetConversationId(target ?? undefined);
+            return id ? [id] : [];
+          },
+        ),
+      );
+      const held = [...landsIn].some((id) => {
+        if (!options.heldConversationFromRequest) return false;
+        try {
+          return options.heldConversationFromRequest(c, id);
+        } catch {
+          return true;
+        }
+      });
+      if (held) return options.heldReadRefusal?.(c) ?? jobNotFound(c);
       return c.json({ success: true, data: visible });
     } catch (error: unknown) {
       logger.error('Failed to get job logs', { error });

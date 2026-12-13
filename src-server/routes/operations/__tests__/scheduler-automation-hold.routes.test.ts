@@ -20,9 +20,13 @@ import { createAutomationChatHold } from '../../../services/automation/automatio
 import type { StationControlCaller } from '../../../tools/station-control-shared.js';
 import {
   automationChatCallerStartsOutside,
+  automationChatHeldFromRequest,
+  automationChatHeldReadRefusal,
   automationChatHeldStartRefusal,
+  scheduleRunHeldFromRequest,
 } from '../../automation-chat-held-refusal.js';
 import { createReviewEvidenceRoutes } from '../../evidence/reviews.js';
+import { createRunRoutes } from '../../orchestration/runs.js';
 import { createSchedulerRoutes } from '../scheduler.js';
 
 /** `held` runs a rule's Task; `other` is an ordinary chat. */
@@ -78,6 +82,7 @@ const JOBS = [
 function app(authority: StationControlRequestAuthority | undefined) {
   const service = {
     listJobs: vi.fn(async () => JOBS),
+    listRunSummaries: vi.fn(async () => []),
     createJob: vi.fn(async (opts: { name?: string }) => ({
       output: 'created',
       name: opts.name ?? 'derived',
@@ -85,6 +90,15 @@ function app(authority: StationControlRequestAuthority | undefined) {
     editJob: vi.fn(async () => 'updated'),
     runJob: vi.fn(async () => ({ outcome: 'completed', message: 'started' })),
     enableJob: vi.fn(async () => undefined),
+    getJobLogs: vi.fn(async (name: string) => [
+      {
+        id: `${name}-run-1`,
+        job: name,
+        startedAt: '2026-12-01T00:00:00Z',
+        success: true,
+        output: `output of ${name}`,
+      },
+    ]),
   };
   const routes = createSchedulerRoutes(
     service as never,
@@ -95,9 +109,17 @@ function app(authority: StationControlRequestAuthority | undefined) {
         createdBy: { userId: 'local-operator' } as never,
       }),
       admitAutomationJob: () => ({ ok: true }),
+      // Production already lists an Agent only its own conversation's
+      // targeted jobs and runs (`agent-schedule-composition.ts`); these admit
+      // every one, so any refusal below is the hold's, a second layer.
+      mayReadAutomationJob: () => true,
+      mayReadAutomationRun: () => true,
       heldCallerStartsOutside: (c, target) =>
         automationChatCallerStartsOutside(hold, c.req.raw, target),
       heldStartRefusal: automationChatHeldStartRefusal,
+      heldConversationFromRequest: (c, conversationId) =>
+        automationChatHeldFromRequest(hold, c.req.raw, conversationId),
+      heldReadRefusal: automationChatHeldReadRefusal,
     },
   );
   const host = new Hono();
@@ -125,6 +147,8 @@ function app(authority: StationControlRequestAuthority | undefined) {
       send('PUT', `/jobs/${name}`, body),
     run: (name: string) => send('POST', `/jobs/${name}/run`, {}),
     enable: (name: string) => send('PUT', `/jobs/${name}/enable`),
+    logs: (name: string) => send('GET', `/jobs/${name}/logs`),
+    list: () => send('GET', '/jobs'),
   };
 }
 
@@ -245,5 +269,102 @@ describe('run_independent_review and a held automation chat’s Agent (#5869)', 
       expect((await h.start()).status).toBe(202);
       expect(h.run).toHaveBeenCalledOnce();
     }
+  });
+});
+
+describe('list_jobs and get_job_logs for a job that runs in a held chat (#5869)', () => {
+  test('another chat’s Agent gets the job but not its logs; its own Agent and a person read them', async () => {
+    const other = app(agent('other-session', 'other'));
+    const listed = await other.list();
+    expect(listed.status).toBe(200);
+    expect(JSON.stringify(await listed.json())).toContain('into-held');
+    const refused = await other.logs('into-held');
+    expect(refused.status).toBe(403);
+    const body = JSON.stringify(await refused.json());
+    expect(body).toContain(AUTOMATION_CHAT_HELD_CODE);
+    expect(body).not.toContain('output of into-held');
+    expect((await other.logs('into-other')).status).toBe(200);
+    for (const authority of [agent('rule-session', 'held'), undefined]) {
+      const admitted = await app(authority).logs('into-held');
+      expect(admitted.status).toBe(200);
+      expect(JSON.stringify(await admitted.json())).toContain(
+        'output of into-held',
+      );
+    }
+  });
+
+  test('a run that landed in a held chat is absent from another chat’s Agent’s run list, read and output', async () => {
+    const runs = [
+      {
+        runId: 'schedule:held-run',
+        providerId: 'builtin',
+        source: 'schedule' as const,
+        sourceId: 'into-held',
+        status: 'completed',
+        startedAt: '2026-12-01T00:00:00Z',
+        updatedAt: '2026-12-01T00:00:01Z',
+        retryEligible: false,
+        attempt: 1,
+        metadata: {
+          runTarget: { kind: 'conversation', conversationId: 'held' },
+        },
+      },
+      {
+        runId: 'schedule:other-run',
+        providerId: 'builtin',
+        source: 'schedule' as const,
+        sourceId: 'into-other',
+        status: 'completed',
+        startedAt: '2026-12-01T00:00:00Z',
+        updatedAt: '2026-12-01T00:00:01Z',
+        retryEligible: false,
+        attempt: 1,
+        metadata: {
+          runTarget: { kind: 'conversation', conversationId: 'other' },
+        },
+      },
+    ];
+    const jobs = JOBS.map((job) => ({ ...job, provider: 'builtin' }));
+    const runApp = (authority: StationControlRequestAuthority | undefined) => {
+      const service = {
+        listRuns: vi.fn(async () => runs),
+        readRun: vi.fn(async (id: string) =>
+          runs.find((run) => run.runId === id),
+        ),
+        readOutput: vi.fn(async () => 'run output marker'),
+      };
+      const routes = createRunRoutes(
+        service as never,
+        { error: vi.fn() } as never,
+        () => ({ mode: 'personal', userId: 'local-operator' }) as never,
+        async (c) => (run) =>
+          !scheduleRunHeldFromRequest(hold, c.req.raw, run, jobs),
+      );
+      const host = new Hono();
+      host.use('*', async (c, next) => {
+        if (authority) bindStationControlRequestAuthority(c.req.raw, authority);
+        await next();
+      });
+      host.route('/', routes);
+      return host;
+    };
+    const other = runApp(agent('other-session', 'other'));
+    const listed = JSON.stringify(await (await other.request('/')).json());
+    expect(listed).toContain('schedule:other-run');
+    expect(listed).not.toContain('schedule:held-run');
+    expect((await other.request('/schedule:held-run')).status).toBe(404);
+    const output = await other.request('/output', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source: 'schedule', runId: 'schedule:held-run' }),
+    });
+    expect(output.status).toBe(404);
+    expect(await output.text()).not.toContain('run output marker');
+
+    const own = runApp(agent('rule-session', 'held'));
+    expect(JSON.stringify(await (await own.request('/')).json())).toContain(
+      'schedule:held-run',
+    );
+    expect((await own.request('/schedule:held-run')).status).toBe(200);
   });
 });

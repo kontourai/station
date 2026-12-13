@@ -77,6 +77,45 @@ export function automationChatCallerStartsOutside(
   );
 }
 
+/**
+ * #5869: whether a scheduled run landed in a held chat kept from this
+ * request: the conversation its claim recorded, or its job's target. Such a
+ * run is not given to another chat's Agent. A read that throws counts as
+ * held.
+ */
+export function scheduleRunHeldFromRequest(
+  hold: HoldForRequest | undefined,
+  request: Request,
+  run: Readonly<{
+    sourceId?: string;
+    providerId: string;
+    metadata?: Readonly<Record<string, unknown>>;
+  }>,
+  jobs: readonly Readonly<{
+    name: string;
+    provider: string;
+    target?: Readonly<{ conversationId?: string }>;
+  }>[],
+): boolean {
+  if (!hold) return false;
+  const recorded = run.metadata?.runTarget as
+    | { conversationId?: unknown }
+    | null
+    | undefined;
+  const job = jobs.find(
+    (candidate) =>
+      candidate.name === run.sourceId && candidate.provider === run.providerId,
+  );
+  const ids = [recorded?.conversationId, job?.target?.conversationId].filter(
+    (id): id is string => typeof id === 'string' && id.length > 0,
+  );
+  try {
+    return ids.some((id) => automationChatHeldFromRequest(hold, request, id));
+  } catch {
+    return true;
+  }
+}
+
 /** The typed refusal a held chat's own Agent receives for starting work outside it. */
 export function automationChatHeldStartRefusal(c: Context) {
   return c.json(
