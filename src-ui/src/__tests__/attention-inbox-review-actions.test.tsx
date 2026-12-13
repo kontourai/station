@@ -300,7 +300,7 @@ describe('deciding review work from the attention inbox', () => {
 
     expect(
       within(attentionRow('src/index.ts'))
-        .getByRole('link', { name: 'Open in Review' })
+        .getByRole('link', { name: 'Open in review' })
         .getAttribute('href'),
     ).toBe('/projects/campfit/layouts/review?change=change-1');
   });

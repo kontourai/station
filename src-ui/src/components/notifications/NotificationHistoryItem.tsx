@@ -139,7 +139,7 @@ export function NotificationHistoryItem({
       notification.status !== 'delivered' ? (
         <UpdateLink
           href="/automations"
-          label="Open Automations"
+          label="View automations"
           authority={authority}
           onOpen={onOpen}
         />
@@ -149,7 +149,7 @@ export function NotificationHistoryItem({
           onClick={execute}
           disabled={action.isPending}
         >
-          Open Automations
+          View automations
         </NoticeAction>
       );
   } else if (target) {

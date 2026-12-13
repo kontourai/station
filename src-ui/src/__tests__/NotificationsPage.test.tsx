@@ -2051,7 +2051,7 @@ test.each(settledStatuses)(
     expect(updates.getByText('Nightly checks failed')).toBeTruthy();
     expect(
       updates
-        .getByRole('link', { name: 'Open Automations' })
+        .getByRole('link', { name: 'View automations' })
         .getAttribute('href'),
     ).toBe('/automations');
     expect(updates.queryAllByText(/^Settled /)).toHaveLength(0);
@@ -2134,7 +2134,7 @@ test('the explained failure and the redacted scheduler notice offer their own st
     screen.getByRole('link', { name: 'Sign in to Codex' }).getAttribute('href'),
   ).toBe('/customize/engines/codex');
   expect(screen.getByText('An automation failed')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Open Automations' }));
+  fireEvent.click(screen.getByRole('button', { name: 'View automations' }));
   expect(genericAction).toHaveBeenCalledWith(
     {
       actionId: 'view-scheduler',

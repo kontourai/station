@@ -174,7 +174,7 @@ export function InboxUpdateRows({
             item.kind === 'setup-incomplete'
               ? 'Open providers'
               : isFlowGateKind(item.kind)
-                ? 'Open Flow'
+                ? 'Open run'
                 : 'Open chat',
         }
       : undefined;

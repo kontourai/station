@@ -259,7 +259,7 @@ describe('Notifications inbox: a paired-Station approval', () => {
           .queryAllByRole('button', { name: /^(Allow|Deny)/ })
           .map((button) => button.textContent),
       ).toEqual(expected);
-      expect(row.getByRole('link', { name: 'Open in Activity' })).toBeTruthy();
+      expect(row.getByRole('link', { name: 'Open in activity' })).toBeTruthy();
       expect(respond).not.toHaveBeenCalled();
     },
   );

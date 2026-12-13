@@ -230,7 +230,7 @@ describe('Notifications inbox: a paired-Station item offers no local reply', () 
     ).toBe('Answer this on Station B, the paired Station that runs the task.');
     expect(
       within(peer)
-        .getByRole('link', { name: 'Open in Activity' })
+        .getByRole('link', { name: 'Open in activity' })
         .getAttribute('href'),
     ).toBe(PEER_HREF);
     expect(sendTurn).not.toHaveBeenCalled();
@@ -316,7 +316,7 @@ describe('Notifications inbox: a paired-Station review offers no request inspect
     ).toBe('Answer this on the paired Station that runs the task.');
     expect(
       within(peer)
-        .getByRole('link', { name: 'Open in Activity' })
+        .getByRole('link', { name: 'Open in activity' })
         .getAttribute('href'),
     ).toBe(activityDeepLink({ sessionId: 'peer-delegation-review' }));
   });
@@ -349,7 +349,7 @@ describe('Bell popover: a paired-Station item says where it is answered', () => 
     );
     expect(
       within(peerRow)
-        .getByRole('link', { name: 'Open in Activity' })
+        .getByRole('link', { name: 'Open in activity' })
         .getAttribute('href'),
     ).toBe(PEER_HREF);
   });

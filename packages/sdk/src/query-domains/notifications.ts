@@ -158,7 +158,7 @@ export async function completeInboxUpdate(
     throw new Error('This Station needs an update to mark Inbox rows done.');
   const data = await readEnvelopeOrThrow<{ saved: boolean }>(response);
   if (typeof data?.saved !== 'boolean')
-    throw new Error('Missing Inbox completion result');
+    throw new Error('The inbox did not return a completion result.');
   return data.saved;
 }
 

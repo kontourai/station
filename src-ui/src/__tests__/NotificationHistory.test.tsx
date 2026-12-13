@@ -625,7 +625,7 @@ test.each(settledStatuses)(
     expect(screen.getByText('Nightly checks failed')).toBeTruthy();
     expect(
       screen
-        .getByRole('link', { name: 'Open Automations' })
+        .getByRole('link', { name: 'View automations' })
         .getAttribute('href'),
     ).toBe('/automations');
     expect(screen.queryByText('Review the build')).toBeNull();
@@ -910,7 +910,7 @@ test('each update row has one next action and the scheduler action keeps its dis
     rows[1].querySelectorAll('.notification-history__action'),
   ).toHaveLength(1);
   fireEvent.click(
-    within(rows[1]).getByRole('button', { name: 'Open Automations' }),
+    within(rows[1]).getByRole('button', { name: 'View automations' }),
   );
   expect(genericAction).toHaveBeenCalledWith(
     expect.objectContaining({

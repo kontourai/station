@@ -328,7 +328,7 @@ export function AttentionDecisionReceipt({
     <p className="exact-request__note" role="status">
       {label}{' '}
       {isPeerHostedAttentionItem(item) ? (
-        <OpenSessionLink href={item.openHref} label="Open in Activity" />
+        <OpenSessionLink href={item.openHref} label="Open in activity" />
       ) : item.kind === 'approval' ||
         item.kind === 'review_pending' ||
         item.kind === 'needs_input' ? (
@@ -730,7 +730,7 @@ function ProposedChangeActions({
         className="button notice-action notice-action--secondary"
         href={item.openHref}
       >
-        Open in Review
+        Open in review
       </a>
       <MutationError error={decision.error} />
     </>
@@ -896,7 +896,7 @@ function PeerHostedAction({
         </div>
       )}
       {/* The projection links a peer item to the Activity detail. */}
-      <OpenSessionLink href={item.openHref} label="Open in Activity" />
+      <OpenSessionLink href={item.openHref} label="Open in activity" />
     </>
   );
 }
