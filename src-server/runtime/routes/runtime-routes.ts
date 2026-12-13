@@ -7720,12 +7720,7 @@ export function configureRuntimeRoutes(
     );
   const checkpointHome = context.configLoader.getProjectHomeDir();
   const checkpointIndexStore = new CheckpointIndexStore(checkpointHome);
-  const chatWorkspacePreview = context.featurePreviews.bind({
-    id: 'chat-workspace',
-    label: 'Chat workspace',
-    description:
-      'Try a new chat header, conversation controls and resizable workspace regions.',
-  });
+  const chatWorkspacePreview = context.featurePreviews.chatWorkspace;
   const turnPatchComments = new TurnPatchComments(checkpointHome);
   const requireTurnPatchComments = () => {
     requireFeaturePreview(
