@@ -10,7 +10,6 @@ import {
 import { useFixedMenuPlacement } from '../../hooks/useFixedMenuPlacement';
 import { useMenuTriggerToggle } from '../../hooks/useMenuTriggerToggle';
 import { countWords } from '../../utils/text-display';
-import { FollowUpEnabled } from '../../views/work-follow-up/WorkMap';
 import type { OverflowMenuHandle } from '../ActionOverflowMenu';
 import { AnchoredMenu } from '../AnchoredMenu';
 import { Dialog } from '../Dialog';
@@ -99,7 +98,7 @@ const TURN_MENU_PLACEMENT = {
 
 export interface TurnActionsMenuProps {
   taskTarget?: {
-    messageId?: string;
+    followUpMessageId?: string;
     sessionId: string;
     turnId: string;
     projectId?: string;
@@ -169,7 +168,7 @@ export default function TurnActionsMenu({
   const closeSheet = useContext(MessageDetailsCloseContext);
 
   const reasoningWordCount = reasoning ? countWords(reasoning.content) : 0;
-  const follow = useContext(FollowUpEnabled) && !!taskTarget;
+  const follow = taskTarget?.followUpMessageId;
   const rowCount =
     (customizeSignature ? 1 : 0) +
     (provenance ? 1 : 0) +
@@ -292,7 +291,7 @@ export default function TurnActionsMenu({
             source: {
               sessionId: taskTarget.sessionId,
               turnId: taskTarget.turnId,
-              messageId: taskTarget.messageId,
+              messageId: follow,
             },
             excerpt: taskTarget.excerpt,
             onClose: closeDialog,

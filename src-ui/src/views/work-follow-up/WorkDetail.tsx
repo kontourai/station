@@ -1,4 +1,3 @@
-import { activityDeepLink } from '@kontourai/station-contracts/surface-deep-link';
 import {
   pullSignal,
   type WorkCommitment,
@@ -6,14 +5,13 @@ import {
   type WorkItem,
   type WorkSource,
 } from '@kontourai/station-contracts/work-follow-up';
-import { useTaskMemoryQuery } from '@kontourai/station-sdk';
 import { useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
-import { ErrorState, SkeletonList } from '../../components/state';
+import { ErrorState } from '../../components/state';
 import { useNavigation } from '../../contexts/NavigationContext';
+import { openChatsStore } from '../../contexts/open-chats-store';
 import { useOpenPullRequestInRegion } from '../../contexts/useOpenInRegion';
-import { chatMessageHash } from '../../lib/chat-message-link';
 import { requestTaskShaping } from '../../lib/task-shaping';
 import { errorText } from '../../utils/errorText';
 import { useSaveWork } from './useWorkFollowUp';
@@ -27,27 +25,6 @@ import {
   type WorkRow,
 } from './work-follow-up-model';
 
-function Memory({ id }: { id: string }) {
-  const memory = useTaskMemoryQuery(id);
-  if (memory.error)
-    return <ErrorState variant="compact" title="Task memory unavailable" />;
-  if (!memory.data)
-    return <SkeletonList count={2} label="Loading Task memory" />;
-  return (
-    <>
-      {memory.data.records.length
-        ? memory.data.records.map((r) => (
-            <p key={r.kind + r.key}>
-              <strong>
-                {r.kind} · {r.state}
-              </strong>{' '}
-              {r.text} {r.answer}
-            </p>
-          ))
-        : 'No decisions or questions recorded.'}
-    </>
-  );
-}
 export function Tracker({ value }: { value: string }) {
   const href = trackerUrl(value);
   return href ? (
@@ -78,7 +55,6 @@ export function WorkDetail({
     source: WorkSource;
     record?: WorkCommitment;
   }>();
-  const [memory, showMemory] = useState(false);
   const [failed, fail] = useState(false);
   const { item } = row;
   const { task } = item;
@@ -92,11 +68,18 @@ export function WorkDetail({
   const source: WorkSource = task
     ? { task: { taskId: task.taskId, taskCreatedAt: task.taskCreatedAt } }
     : { sessionId: item.chats[0]?.sessionId };
-  const chat = (id: string, message?: string) =>
-    navigate(
-      activityDeepLink({ sessionId: id }) +
-        (message ? chatMessageHash(message) : ''),
-    );
+  const chat = (threadId: string, messageId?: string) => {
+    // A saved answer can belong to an older session in the same conversation.
+    const source = item.chats.find((c) => c.sessionId === threadId);
+    openChatsStore.focus({
+      sessionId: source?.id ?? threadId,
+      conversationId: source?.id,
+      agentSlug: source?.agent,
+      projectSlug: source?.project,
+      threadId,
+      messageId,
+    });
+  };
   const openTask = () =>
     task &&
     navigate(`/tasks/${encodeURIComponent(task.taskId)}`, {
@@ -127,7 +110,7 @@ export function WorkDetail({
                 })
               }
             >
-              Plan
+              Plan & memory
             </Button>
           }
           overflow={
@@ -392,7 +375,7 @@ export function WorkDetail({
           ))}
         </section>
       )}
-      {task && (
+      {task && task.references.length > 0 && (
         <section>
           <h4>Knowledge & evidence</h4>
           {task.references.map((r) => (
@@ -403,10 +386,6 @@ export function WorkDetail({
               {r.label}
             </Button>
           ))}
-          <Button aria-expanded={memory} onClick={() => showMemory(!memory)}>
-            {memory ? 'Hide Task memory' : 'Show Task memory'}
-          </Button>
-          {memory && <Memory id={task.taskId} />}
         </section>
       )}
       <WorkTimeline item={item} />

@@ -118,7 +118,6 @@ import { steerRefusalMessage } from '../../utils/steerTurn';
 import { turnToolsRunning } from '../../utils/turn-tools-running';
 import { requestsWaitingOnUser } from '../../utils/waiting-approvals';
 import { AutopilotPostureControl } from '../../views/settings/AutopilotGrantSettings';
-import { FollowUpEnabled } from '../../views/work-follow-up/WorkMap';
 import { Button } from '../Button';
 import { ChatEmptyState } from '../chat/ChatEmptyState';
 import { durableMentionAuthority } from '../chat/composer-mentions';
@@ -150,10 +149,7 @@ import { latestSideChatSource } from '../chat-dock/sideChat';
 import { UsageLimitBanner } from '../chat-dock/UsageLimitBanner';
 import { useChatStatusPill } from '../chat-dock/useChatStatusPill';
 import { useSessionWorktreeFacts } from '../chat-dock/useSessionWorktree';
-import {
-  ContextPercentage,
-  ConversationStats,
-} from '../conversation-stats/ConversationStats';
+import { ContextPercentage } from '../conversation-stats/ContextPercentage';
 import ProgressSilenceObservation from '../home/ProgressSilenceObservation';
 import { AgentIcon } from '../icons/AgentIcon';
 import { LazyBoundary } from '../LazyBoundary';
@@ -205,6 +201,13 @@ function EmptyTranscriptStatus({
   );
 }
 
+// The context meter stays live. Load the panel and its queries together on demand.
+const loadConversationStats = () =>
+  import('../conversation-stats/ConversationStats').then(
+    ({ ConversationStats }) => ({
+      default: ConversationStats,
+    }),
+  );
 const loadAgentScheduleNotes = () => import('../chat-dock/AgentScheduleNotes');
 const loadTerminalRunNotes = () => import('../chat-dock/TerminalRunNotes');
 
@@ -881,27 +884,17 @@ function LiveConversationBody({
   );
   // A history or continuation read failed: what the session record last said
   // (Running, background work) is no longer current proof.
-  const workObservation = useWorkObservation(
-    activeSession.conversationId ?? activeSession.id,
-    station,
-  );
+  const conversationKey = activeSession.conversationId ?? activeSession.id;
+  const workObservation = useWorkObservation(conversationKey, station);
   useEffect(() => {
     if (
       unverifiedOpen &&
       !activeSession.replay &&
-      workObservation?.unavailable(
-        activeSession.conversationId ?? activeSession.id,
-      ) === undefined
+      workObservation?.unavailable(conversationKey) === undefined
     ) {
-      workObservation?.failed(activeSession.conversationId ?? activeSession.id);
+      workObservation?.failed(conversationKey);
     }
-  }, [
-    workObservation,
-    unverifiedOpen,
-    activeSession.conversationId,
-    activeSession.id,
-    activeSession.replay,
-  ]);
+  }, [workObservation, unverifiedOpen, conversationKey, activeSession.replay]);
   const observationUnavailable =
     unverifiedOpen ||
     Boolean(
@@ -1024,6 +1017,9 @@ function LiveConversationBody({
     // so its retained rows stay (station#2530).
     stickyTranscriptRef.current.messages = [];
   }
+  const readOnlyTranscript = Boolean(
+    activeSession.replay || connectionRecord?.readOnly,
+  );
   const displayedTranscriptMessages =
     transcript.messages.length > 0
       ? transcript.messages
@@ -1571,10 +1567,7 @@ function LiveConversationBody({
     try {
       if (station && station.routeKind !== 'host')
         throw new MemoryContinuationUnsupportedError();
-      await continueAfterMemoryExhaustion(
-        activeSession.conversationId ?? activeSession.id,
-        apiBase,
-      );
+      await continueAfterMemoryExhaustion(conversationKey, apiBase);
     } catch (error) {
       if (error instanceof MemoryContinuationUnsupportedError) {
         await runRecoveredTurn(
@@ -1586,8 +1579,7 @@ function LiveConversationBody({
       surfaceRecoveryFailure(error);
     }
   }, [
-    activeSession.conversationId,
-    activeSession.id,
+    conversationKey,
     apiBase,
     station,
     runRecoveredTurn,
@@ -1688,6 +1680,9 @@ function LiveConversationBody({
   );
 
   const agent = agents.find((a) => a.slug === activeSession.agentSlug);
+  const executionThreadId = readOnlyTranscript
+    ? undefined
+    : (activeSession.currentSessionId ?? activeSession.id);
   const replyDraftTarget = useMemo(() => {
     if (
       !agent ||
@@ -1697,21 +1692,18 @@ function LiveConversationBody({
       resolvingOpen ||
       queueEditing ||
       busyWaitBlocksSend ||
-      connectionRecord?.readOnly ||
-      activeSession.replay
+      executionThreadId === undefined
     )
       return null;
     return {
-      conversationId: activeSession.conversationId ?? activeSession.id,
-      sessionId: activeSession.currentSessionId ?? activeSession.id,
+      conversationId: conversationKey,
+      sessionId: executionThreadId,
       prefill(choice, page) {
         if (
           station?.isCurrent() === false ||
           mentionRequestScope?.isCurrent() === false ||
-          (page.conversationId !==
-            (activeSession.conversationId ?? activeSession.id) &&
-            page.reference.sessionId !==
-              (activeSession.currentSessionId ?? activeSession.id)) ||
+          (page.conversationId !== conversationKey &&
+            page.reference.sessionId !== executionThreadId) ||
           !chatInput.textareaRef.current
         )
           return false;
@@ -1734,11 +1726,8 @@ function LiveConversationBody({
     resolvingOpen,
     queueEditing,
     busyWaitBlocksSend,
-    connectionRecord?.readOnly,
-    activeSession.replay,
-    activeSession.conversationId,
-    activeSession.id,
-    activeSession.currentSessionId,
+    conversationKey,
+    executionThreadId,
     station,
     mentionRequestScope,
     chatInput.handleInputChange,
@@ -2235,37 +2224,31 @@ function LiveConversationBody({
     : undefined;
   const content = (
     <SessionRewindProvider
-      executionThreadId={
-        activeSession.replay || connectionRecord?.readOnly
-          ? undefined
-          : (activeSession.currentSessionId ?? activeSession.id)
-      }
+      executionThreadId={executionThreadId}
       openTurnId={activeSession.conversationActivity?.openTurn?.turnId}
     >
       {!activeSession.replay && (
-        <CoordinatorToolsNotice
-          conversationId={activeSession.conversationId ?? activeSession.id}
-        />
+        <CoordinatorToolsNotice conversationId={conversationKey} />
       )}
       {showStatsPanel && (
-        <ConversationStats
-          agentSlug={activeSession.agentSlug}
-          conversationId={activeSession.conversationId || ''}
-          apiBase={apiBase}
-          isVisible={showStatsPanel}
-          onToggle={() => setShowStatsPanel(!showStatsPanel)}
-          messageCount={activeSession.messages.length}
-          showContextCache={showContextCache}
-          engineMcpServers={activeSession.engineMcpServers}
-          engineMcpReconnect={activeSession.engineMcpReconnect === true}
-          engineMcpComplete={activeSession.engineMcpComplete === true}
-          engineName={activeAcpConnection?.name}
-          executionThreadId={
-            activeSession.replay || connectionRecord?.readOnly
-              ? undefined
-              : (activeSession.currentSessionId ?? activeSession.id)
-          }
+        <LazyBoundary
           key={`${activeSession.conversationId || activeSession.agentSlug}-${activeSession.orchestrationStatus || activeSession.status}`}
+          load={loadConversationStats}
+          pending={null}
+          componentProps={{
+            agentSlug: activeSession.agentSlug,
+            conversationId: activeSession.conversationId || '',
+            apiBase,
+            isVisible: showStatsPanel,
+            onToggle: () => setShowStatsPanel(false),
+            messageCount: activeSession.messages.length,
+            showContextCache,
+            engineMcpServers: activeSession.engineMcpServers,
+            engineMcpReconnect: activeSession.engineMcpReconnect === true,
+            engineMcpComplete: activeSession.engineMcpComplete === true,
+            engineName: activeAcpConnection?.name,
+            executionThreadId,
+          }}
         />
       )}
       {historyFailure &&
@@ -2353,99 +2336,88 @@ function LiveConversationBody({
         </EmptyTranscriptStatus>
       )}
       {displayedTranscriptMessages.length > 0 && (
-        <FollowUpEnabled.Provider
-          value={
-            visibilityFlags.has('work-follow-up') &&
-            !activeSession.replay &&
-            !connectionRecord?.readOnly
-          }
+        <BoundBrowserActivityProvider
+          enabled={visibilityFlags.has('inline-browser-activity')}
+          apiBase={apiBase}
+          requestScope={mentionRequestScope}
+          routeKind={station?.routeKind}
+          readOnly={readOnlyTranscript}
+          session={activeSession}
         >
-          <BoundBrowserActivityProvider
-            enabled={visibilityFlags.has('inline-browser-activity')}
-            apiBase={apiBase}
-            requestScope={mentionRequestScope}
-            routeKind={station?.routeKind}
-            readOnly={Boolean(
-              activeSession.replay || connectionRecord?.readOnly,
-            )}
-            session={activeSession}
-          >
-            <LazyBoundary
-              load={loadChatMessageList}
-              pending={CHAT_MESSAGE_LIST_PENDING}
-              shareAcrossMounts
-              componentProps={{
-                activeSession: renderedSession,
-                recordAgents: agents,
-                suppressStreamingRow: transcript.openTurnProjected,
-                fontSize: chatFontSize,
-                layoutHeight: dockHeight,
-                scrollControlsTarget,
-                composerLayoutReservationRef,
-                pendingSteerRef: setPendingSteerTarget,
-                showReasoning,
-                showToolDetails,
-                renderOverride,
-                renderAfterMessage,
-                emptyState: historyFailureNotice,
-                historyNotice: historyElisionNotice,
-                transcriptFooter: settled ? (
-                  <SettledConversationFooter
-                    conversationId={settledConversationId}
-                  />
-                ) : undefined,
-                hasOlderMessages: transcript.enabled && transcript.hasMore,
-                // #2316: the pending-approvals strip derives from the window's
-                // events inside the lazily loaded list.
-                approvalEvents: transcript.enabled
-                  ? transcript.events
-                  : undefined,
-                approvalEventsSettled: transcript.settled,
-                // A cached paint offers no answer until its re-read lands.
-                approvalsHeld: transcript.revalidating === true,
-                historyLoading: transcript.loading,
-                // The status pill owns turn activity for a live chat.
-                suppressActivity: statusInPill || Boolean(streamStatus),
-                statusShownElsewhere: statusInPill,
-                // The stall notice presents the silence.
-                progressSilenceShownElsewhere: Boolean(
-                  turnProgressSilence && turnInFlight,
-                ),
-                onLoadOlder: transcript.loadOlder,
-                onLoadTurn: transcript.loadTurn,
-                readerPositionKey: transcript.readerPositionKey,
-                readerHistory: !transcript.enabled
-                  ? 'disabled'
-                  : transcript.settled &&
-                      !transcript.revalidating &&
-                      !transcript.loading &&
-                      !transcript.catchingUp
-                    ? 'ready'
-                    : 'waiting',
-                onReaderPlaceChange: transcript.enabled
-                  ? transcript.setReaderPlace
-                  : undefined,
-                onOpenBackgroundTasks,
-                liveStatusUnavailable: activeSession.replay
-                  ? observationUnavailable
-                  : (workObservation?.unavailable(
-                      activeSession.conversationId ?? activeSession.id,
-                    ) ?? observationUnavailable),
-                accountableHuman,
-                owner,
-                onQuote: quoteMessage,
-                onForkFromTurn: forkFromTurn,
-                onNewChatFromMessage: onNewChat
-                  ? newChatFromMessage
-                  : undefined,
-                onResendFromMessage: resendFromMessage,
-                // The dock's header gear opens ChatSettingsPanel, which carries the
-                // Summarize entry point (#3310).
-                hasSettingsEntryPoint: true,
-              }}
-            />
-          </BoundBrowserActivityProvider>
-        </FollowUpEnabled.Provider>
+          <LazyBoundary
+            load={loadChatMessageList}
+            pending={CHAT_MESSAGE_LIST_PENDING}
+            shareAcrossMounts
+            componentProps={{
+              activeSession: renderedSession,
+              followUpEnabled:
+                visibilityFlags.has('work-follow-up') && !readOnlyTranscript,
+              recordAgents: agents,
+              suppressStreamingRow: transcript.openTurnProjected,
+              fontSize: chatFontSize,
+              layoutHeight: dockHeight,
+              scrollControlsTarget,
+              composerLayoutReservationRef,
+              pendingSteerRef: setPendingSteerTarget,
+              showReasoning,
+              showToolDetails,
+              renderOverride,
+              renderAfterMessage,
+              emptyState: historyFailureNotice,
+              historyNotice: historyElisionNotice,
+              transcriptFooter: settled ? (
+                <SettledConversationFooter
+                  conversationId={settledConversationId}
+                />
+              ) : undefined,
+              hasOlderMessages: transcript.enabled && transcript.hasMore,
+              // #2316: the pending-approvals strip derives from the window's
+              // events inside the lazily loaded list.
+              approvalEvents: transcript.enabled
+                ? transcript.events
+                : undefined,
+              approvalEventsSettled: transcript.settled,
+              // A cached paint offers no answer until its re-read lands.
+              approvalsHeld: transcript.revalidating === true,
+              historyLoading: transcript.loading,
+              // The status pill owns turn activity for a live chat.
+              suppressActivity: statusInPill || Boolean(streamStatus),
+              statusShownElsewhere: statusInPill,
+              // The stall notice presents the silence.
+              progressSilenceShownElsewhere: Boolean(
+                turnProgressSilence && turnInFlight,
+              ),
+              onLoadOlder: transcript.loadOlder,
+              onLoadTurn: transcript.loadTurn,
+              readerPositionKey: transcript.readerPositionKey,
+              readerHistory: !transcript.enabled
+                ? 'disabled'
+                : transcript.settled &&
+                    !transcript.revalidating &&
+                    !transcript.loading &&
+                    !transcript.catchingUp
+                  ? 'ready'
+                  : 'waiting',
+              onReaderPlaceChange: transcript.enabled
+                ? transcript.setReaderPlace
+                : undefined,
+              onOpenBackgroundTasks,
+              liveStatusUnavailable: activeSession.replay
+                ? observationUnavailable
+                : (workObservation?.unavailable(conversationKey) ??
+                  observationUnavailable),
+              accountableHuman,
+              owner,
+              onQuote: quoteMessage,
+              onForkFromTurn: forkFromTurn,
+              onNewChatFromMessage: onNewChat ? newChatFromMessage : undefined,
+              onResendFromMessage: resendFromMessage,
+              // The dock's header gear opens ChatSettingsPanel, which carries the
+              // Summarize entry point (#3310).
+              hasSettingsEntryPoint: true,
+            }}
+          />
+        </BoundBrowserActivityProvider>
       )}
       {streamStatus && !statusInPill && streamStatus.kind !== 'restored' && (
         <div

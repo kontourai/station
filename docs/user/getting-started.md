@@ -738,7 +738,7 @@ pull request's number, URL or title.
 On a personal Station, enable **Work map** in
 [Feature previews](settings.md#feature-previews). In a Project's Overview,
 open **Work map** and select a Task to see its subtasks. Choose **Open Task
-room** for the conversation or **Plan** for the brief. On narrow screens use
+room** for the conversation or **Plan & memory** for decisions and the brief. On narrow screens use
 **Back to list** to return to the same filters. A Task's Overview also offers
 the map with that Task selected.
 

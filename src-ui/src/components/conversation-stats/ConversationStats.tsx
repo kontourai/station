@@ -10,7 +10,7 @@ import type { ChatEngineMcpServer } from '../../contexts/active-chats-state';
 import { useStats } from '../../contexts/StatsContext';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
-import { LazyBoundary } from '../LazyBoundary';
+import { ConversationStatsModal } from './ConversationStatsModal';
 import type { EngineMcpReconnect } from './EngineMcpStatusPanel';
 
 // The stats panel is opened from a toolbar toggle and closed most of the time,
@@ -53,11 +53,6 @@ export function engineMcpReconnectNotice(
       return "This Station can't reconnect an engine's MCP servers. Updating Station may add it.";
   }
 }
-
-const loadConversationStatsModal = () =>
-  import('./ConversationStatsModal').then((m) => ({
-    default: m.ConversationStatsModal,
-  }));
 
 interface ConversationStatsProps {
   agentSlug: string;
@@ -193,30 +188,25 @@ export function ConversationStats({
   if (!isVisible) return null;
 
   return (
-    <LazyBoundary
-      load={loadConversationStatsModal}
-      componentProps={{
-        context: { apiBase, conversationId },
-        showContextCache,
-        isVisible,
-        isLoading,
-        stats,
-        error,
-        onRetry: () => void refetch(),
-        onToggle,
-        usageTree: usageTree.data,
-        usageTreeLoading:
-          usageTree.isPending && usageTree.fetchStatus !== 'idle',
-        usageTreeError: usageTreeMissing ? undefined : usageTree.error,
-        engineMcpServers: mcpServers,
-        ...(engineName ? { engineName } : {}),
-        ...(executionThreadId && mcpReconnectable
-          ? { onReconnectMcpServer }
-          : {}),
-        mcpReconnectPendingServer: mcpReconnect.pendingServer,
-        mcpReconnectNotice: mcpReconnect.notice,
-      }}
-      pending={null}
+    <ConversationStatsModal
+      context={{ apiBase, conversationId }}
+      showContextCache={showContextCache}
+      isVisible={isVisible}
+      isLoading={isLoading}
+      stats={stats}
+      error={error}
+      onRetry={() => void refetch()}
+      onToggle={onToggle}
+      usageTree={usageTree.data}
+      usageTreeLoading={usageTree.isPending && usageTree.fetchStatus !== 'idle'}
+      usageTreeError={usageTreeMissing ? undefined : usageTree.error}
+      engineMcpServers={mcpServers}
+      engineName={engineName || undefined}
+      onReconnectMcpServer={
+        executionThreadId && mcpReconnectable ? onReconnectMcpServer : undefined
+      }
+      mcpReconnectPendingServer={mcpReconnect.pendingServer}
+      mcpReconnectNotice={mcpReconnect.notice}
     />
   );
 }

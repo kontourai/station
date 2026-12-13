@@ -16,6 +16,8 @@ test.beforeAll(async () => {
  import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
  import {setClientCredentialResolver} from '@kontourai/station-sdk/client';
  import {_setApiBase} from '@kontourai/station-sdk';
+ import {openChatsStore} from './src-ui/src/contexts/open-chats-store';
+ openChatsStore.registerNavigation({focus:target=>document.body.dataset.chat=JSON.stringify(target)});
  import WorkFollowUpEntry from './src-ui/src/views/work-follow-up/WorkFollowUpEntry';
  import './src-ui/src/index.css';
  window.scope={apiBase:'http://station.test',authorityKey:'owner',isCurrent:()=>true};
@@ -132,7 +134,8 @@ for (const width of [390, 1440])
             chats: [
               {
                 id: 'chat',
-                sessionId: 'chat',
+                sessionId: 'successor',
+                project: 'app',
                 title: 'Investigate crash',
                 state: 'idle',
                 agent: 'Scout',
@@ -157,7 +160,28 @@ for (const width of [390, 1440])
                       },
                     },
                   ],
-            commitments: t === task ? notes : [],
+            commitments:
+              t === task
+                ? notes
+                : [
+                    {
+                      id: 'original',
+                      source: {
+                        sessionId: 'successor',
+                        messageId: 'answer-42',
+                        turnId: 'turn',
+                      },
+                      history: [
+                        {
+                          next: 'Check cookies',
+                          owner: 'Me',
+                          resume: 'After CI',
+                          at,
+                          complete: false,
+                        },
+                      ],
+                    },
+                  ],
           }));
           return route.fulfill({
             json: {
@@ -286,6 +310,27 @@ for (const width of [390, 1440])
       await info.attach('detail', {
         body: await page.screenshot({ path: info.outputPath('detail.png') }),
         contentType: 'image/png',
+      });
+      await detail.getByRole('button', { name: 'Plan & memory' }).click();
+      await expect(page.locator('body')).toHaveAttribute(
+        'data-route',
+        JSON.stringify(['/tasks/ios', { taskView: 'plan' }]),
+      );
+      await detail
+        .getByRole('button', { name: 'More follow-up actions' })
+        .click();
+      await page.getByText('View source', { exact: true }).click();
+      expect(
+        await page
+          .locator('body')
+          .evaluate((el) => JSON.parse(el.dataset.chat!)),
+      ).toEqual({
+        sessionId: 'chat',
+        conversationId: 'chat',
+        agentSlug: 'Scout',
+        projectSlug: 'app',
+        threadId: 'successor',
+        messageId: 'answer-42',
       });
       await page.getByRole('button', { name: 'Back to list' }).click();
       await page.getByLabel('Find work').fill('unmatched');
