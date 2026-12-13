@@ -285,7 +285,11 @@ function SharingControls({
       setDraft(undefined);
       await client.invalidateQueries({ queryKey: key });
     } catch (cause) {
-      if (cause instanceof StationHttpError && cause.status < 500) {
+      if (
+        cause instanceof StationHttpError &&
+        cause.status >= 400 &&
+        cause.status < 500
+      ) {
         setError(userFacingErrorMessage(cause));
         return;
       }
