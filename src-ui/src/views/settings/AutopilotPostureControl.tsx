@@ -1,8 +1,10 @@
 import {
   AUTOPILOT_DEFAULT_DURATION_SECONDS,
   AUTOPILOT_MAX_DURATION_SECONDS,
+  AUTOPILOT_PREVIEW_ID,
   type AutopilotPosture,
 } from '@kontourai/station-contracts/autopilot';
+import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import { authenticatedFetch, getJson } from '@kontourai/station-sdk/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
@@ -15,13 +17,34 @@ import {
 import { ErrorState } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { userFacingErrorMessage } from '../../utils/errorText';
-import {
-  AUTOPILOT_GRANTS_PATH,
-  formatAutopilotExpiry,
-  readAutopilotPayload,
-  useAutopilotPreviewEnabled,
-} from './autopilot-grants';
 import './AutopilotPostureControl.css';
+
+export const AUTOPILOT_GRANTS_PATH = '/config/autopilot-grants';
+
+export async function readAutopilotPayload<T>(
+  request: Promise<Response>,
+): Promise<T> {
+  const response = await request;
+  const result = await response.json();
+  if (!response.ok || !result.success) {
+    throw new Error(result.error ?? 'Unable to read autopilot grants.');
+  }
+  return result as T;
+}
+
+export function useAutopilotPreviewEnabled(): boolean {
+  const previews = useFeaturePreviewsQuery();
+  return Boolean(
+    previews.data?.some(
+      ({ id, enabled }) => id === AUTOPILOT_PREVIEW_ID && enabled,
+    ),
+  );
+}
+
+export function formatAutopilotExpiry(expiresAt: number | null): string {
+  if (expiresAt === null) return 'Until restart';
+  return `Ends ${new Date(expiresAt).toLocaleTimeString()}`;
+}
 
 interface AutopilotSessionPosturePayload {
   data: AutopilotPosture;

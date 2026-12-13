@@ -18,7 +18,7 @@ import {
   formatAutopilotExpiry,
   readAutopilotPayload,
   useAutopilotPreviewEnabled,
-} from './autopilot-grants';
+} from './AutopilotPostureControl';
 
 type Authority = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 
