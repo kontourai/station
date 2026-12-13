@@ -306,3 +306,41 @@
 .account-identity details {
   padding: var(--k-space-3) var(--k-space-4);
 }
+
+.account-role {
+  margin-inline-start: auto;
+  padding: var(--k-space-1) var(--k-space-3);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel);
+  font-size: var(--k-text-sm);
+  font-weight: 600;
+}
+.account-stations {
+  padding: var(--k-space-3);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-md);
+}
+.account-stations summary {
+  font-weight: 600;
+}
+.account-stations ul {
+  margin: 0;
+  padding: 0;
+}
+.account-stations li {
+  border-top: 1px solid var(--k-line);
+  padding-block: var(--k-space-2);
+}
+.account-stations li div {
+  flex: 1;
+  min-width: 0;
+}
+.account-stations small,
+.account-stations p {
+  display: block;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.account-stations p {
+  padding-block: var(--k-space-2);
+}

@@ -3,7 +3,17 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { AccountWorkspace } from './AccountWorkspace';
 
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => null,
+}));
+vi.mock('@kontourai/station-connect', () => ({
+  useConnections: () => ({
+    activeConnection: { id: state.station },
+    connections: [],
+  }),
+}));
 const state = vi.hoisted(() => ({
+  station: 'Studio',
   operator: false,
   navigate: vi.fn(),
   date: new Date().toISOString().slice(0, 10),
@@ -23,7 +33,7 @@ vi.mock('../views/agent-editor/ToolLibraryContext', () => ({
 vi.mock('@kontourai/station-sdk/tool-library', () => ({
   useOwnToolAccess: () => ({
     data: {
-      station: { operator: state.operator, name: 'Studio' },
+      station: { operator: state.operator, name: state.station },
       projects: [{ id: 'a', slug: 'demo', name: 'Demo', role: 'admin' }],
     },
   }),
@@ -91,6 +101,7 @@ vi.mock('../contexts/AnalyticsContext', () => ({
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  state.station = 'Studio';
   state.operator = false;
   window.history.replaceState({}, '', '/');
 });
@@ -167,4 +178,18 @@ test('daily views filter, compare, persist and restore without exposing operator
   click('Restore defaults');
   expect(screen.getByText('43')).toBeTruthy();
   expect(screen.queryByText('Previous period')).toBeNull();
+});
+
+test('switching between operator Stations resets the selected administration panel', () => {
+  state.operator = true;
+  const page = open('?section=access');
+  click('Requests');
+  expect(screen.getByText('Pending tool decisions')).toBeTruthy();
+  state.station = 'Garden';
+  page.rerender(<AccountWorkspace />);
+  expect(screen.getByRole('heading', { name: 'Garden' })).toBeTruthy();
+  expect(screen.queryByText('Pending tool decisions')).toBeNull();
+  expect(screen.getByText('Project rights')).toBeTruthy();
+  click('Devices');
+  expect(screen.getByText(/revoke access on Garden/)).toBeTruthy();
 });

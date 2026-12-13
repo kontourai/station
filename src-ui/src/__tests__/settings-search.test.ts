@@ -111,6 +111,7 @@ describe('settings catalog search', () => {
       isDesktop: false,
     });
     const hiddenIds = [
+      'experimental-account',
       'experimental-flow',
       'experimental-readiness',
       'experimental-trust',

@@ -13,12 +13,7 @@ import { readDisplay, saveDisplay } from '../lib/account-display';
 
 const widgets = ['Summary', 'Daily records', 'Comparison'] as const;
 type Widget = (typeof widgets)[number];
-export const metrics = [
-  'Messages',
-  'Input tokens',
-  'Output tokens',
-  'Cost',
-] as const;
+const metrics = ['Messages', 'Input tokens', 'Output tokens', 'Cost'] as const;
 export type Layout = {
   period: UsagePeriod | 'custom';
   from: string;

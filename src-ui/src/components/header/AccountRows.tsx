@@ -1,5 +1,4 @@
 import { useNavigationActions } from '../../contexts/NavigationContext';
-import { StationToolLibraryProvider } from '../../views/agent-editor/ToolLibraryContext';
 import {
   ChartGlyph,
   EditGlyph,
@@ -7,7 +6,6 @@ import {
   SettingsGlyph,
   ShieldGlyph,
 } from '../icons/Glyph';
-import { MyAccessPanel } from '../profile/MyAccessPanel';
 import { useAccountIdentity } from './AccountIdentity';
 
 export function AccountRows({
@@ -47,9 +45,6 @@ export function AccountRows({
           {avatar || initials}
         </span>
         <strong>{name}</strong>
-        <StationToolLibraryProvider>
-          <MyAccessPanel compact />
-        </StationToolLibraryProvider>
       </div>
       {rows.map(([label, icon, path]) => (
         <button

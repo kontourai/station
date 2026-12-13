@@ -1,3 +1,4 @@
+import { useConnections } from '@kontourai/station-connect';
 import { MS_PER_DAY } from '@kontourai/station-contracts/time';
 import type {
   DailyStats,
@@ -36,6 +37,7 @@ import { useAnalytics } from '../contexts/AnalyticsContext';
 import { useAuth } from '../contexts/AuthContext';
 import { pluginRegistry } from '../core/PluginRegistry';
 import { useShowEstimatedCosts } from '../lib/cost-formatting';
+import { StationPicker } from './StationPicker';
 import { bounds, defaults, type Layout, LayoutEditor } from './UsageLayout';
 
 function measure(
@@ -340,7 +342,12 @@ export function UsageExplorer({
     ...(operator ? ['Breakdown', 'Across Stations', 'Diagnostics'] : []),
   ];
   const current = views.includes(view) ? view : 'Overview';
-  const key = JSON.stringify(['station.usage.views.v1', station, user?.alias]);
+  const { activeConnection } = useConnections();
+  const key = JSON.stringify([
+    'station.usage.views.v1',
+    activeConnection?.environmentId ?? activeConnection?.id ?? station,
+    user?.alias,
+  ]);
   return (
     <>
       <div className="account-banner">
@@ -356,6 +363,7 @@ export function UsageExplorer({
           </h2>
         </div>
       </div>
+      <StationPicker section="usage" />
       <nav aria-label="Usage views" className="account-views">
         {views.map((v) => (
           <Button

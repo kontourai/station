@@ -57,6 +57,7 @@
 
 .account-menu-summary {
   display: grid;
+  align-items: center;
   grid-template-columns: auto minmax(0, 1fr);
   background: color-mix(in srgb, var(--st-accent) 9%, var(--k-panel));
   border-radius: var(--k-radius-md);
@@ -68,7 +69,6 @@
 }
 
 .account-menu-summary .account-menu-avatar {
-  grid-row: span 2;
   align-self: center;
   display: grid;
   place-items: center;
@@ -79,9 +79,6 @@
   color: var(--st-on-accent);
   border-radius: 50%;
   font-weight: 600;
-}
-.account-menu-summary .tool-access-panel--compact {
-  padding: 0;
 }
 .account-menu-item .menu-row__glyph {
   color: color-mix(in srgb, var(--st-accent) 78%, var(--k-text));

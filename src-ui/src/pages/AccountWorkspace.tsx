@@ -1,3 +1,4 @@
+import { useConnections } from '@kontourai/station-connect';
 import { AuthStatusBadge } from '@kontourai/station-sdk';
 import { useOwnToolAccess } from '@kontourai/station-sdk/tool-library';
 import { useState, useSyncExternalStore } from 'react';
@@ -29,6 +30,7 @@ import {
 } from '../views/agent-editor/ToolLibraryContext';
 import { stationSectionPath } from '../views/station/station-sections';
 import { PersonalPreferences } from './PersonalPreferences';
+import { StationPicker } from './StationPicker';
 import { UsageExplorer } from './UsageExplorer';
 import './AccountWorkspace.css';
 
@@ -37,6 +39,7 @@ function section() {
   return value === 'usage' || value === 'access' ? value : 'account';
 }
 export function AccountWorkspace() {
+  const { activeConnection } = useConnections();
   const page = useSyncExternalStore(navigationStore.subscribe, section);
   const title = {
     account: 'My account',
@@ -52,7 +55,7 @@ export function AccountWorkspace() {
             <Identity />
           ) : (
             <StationToolLibraryProvider>
-              <StationView page={page} />
+              <StationView key={activeConnection?.id} page={page} />
             </StationToolLibraryProvider>
           )}
         </div>
@@ -149,11 +152,13 @@ function StationView({ page }: { page: 'usage' | 'access' }) {
             <ShieldGlyph />
           </span>
           <div>
-            <small>{station.name}</small>
-            <h2>{operator ? 'Station operator' : 'Station member'}</h2>
+            <small>Current Station</small>
+            <h2>{station.name}</h2>
           </div>
+          <div className="account-role">{operator ? 'Operator' : 'Member'}</div>
         </div>
       )}
+      <StationPicker section="access" />
       <nav className="account-views" aria-label="Access views">
         {tabs.map((label) => (
           <Button

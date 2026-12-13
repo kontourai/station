@@ -667,7 +667,17 @@ and the management controls available to your role. Existing Profile links open
 My account. Select **Edit appearance on this device** to choose a local name,
 initials or emoji, and the time zone for usage refresh times. Turn the switch off to return to Profile and the original menus.
 The preview loads reports on demand and stores saved layouts in this browser.
-It grants no additional permissions. On a phone, open the sidebar and select
+It grants no additional permissions.
+
+With more than one saved Station, expand **Your Stations** in **Access & permissions**
+or **Usage & insights**. Each saved Station reports its own role when available.
+Choose **Switch** to change the active Station throughout the app and reopen
+the same page there. Check the Station name before managing people, devices,
+projects or requests. Controls follow the permissions confirmed by that Station.
+If a Station needs access, reconnect from the header. Usage views are saved
+separately for each Station.
+
+On a phone, open the sidebar and select
 **Dock** to bring back a hidden panel.
 
 In **Usage & insights**, choose a UTC period, then open **Customize and save views**
