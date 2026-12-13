@@ -123,6 +123,7 @@ import {
   DevicePairingService,
   type PairingApproval,
 } from '../../../services/ssh/device-pairing-service.js';
+import { STATION_CONTROL_CALLER_TOKEN_HEADER } from '../../../tools/station-control-shared.js';
 import {
   getInternalApiToken,
   INTERNAL_API_TOKEN_HEADER,
@@ -134,6 +135,7 @@ import {
   RuntimeEventLog,
   type RuntimeEventQueryOptions,
 } from '../../conversation/runtime-event-log.js';
+import { mintStationControlMcpToken } from '../../mcp/station-control-mcp-token.js';
 import { configureRuntimeRoutes as configureRuntimeRoutesProduction } from '../runtime-routes.js';
 
 // Deliberately NOT mocked (unlike the room-principal composition test): this
@@ -430,6 +432,8 @@ describe('device-session chat principal resolution over the REAL auth path (stat
        * orchestration service, behind `/api/knowledge`.
        */
       knowledge?: boolean;
+      /** Resolve a Station Control caller's records from the real service. */
+      stationControlCallers?: boolean;
       ownerDeviceStanding?: boolean;
       onKnowledgeEmbed?: (texts: string[]) => void;
       fileMemoryKnowledge?: boolean;
@@ -772,6 +776,22 @@ describe('device-session chat principal resolution over the REAL auth path (stat
                 : {}),
               canUserReadConversation:
                 orchestration!.canUserReadConversation.bind(orchestration),
+              ...(orchestrationExtras.stationControlCallers
+                ? {
+                    resolveSessionActingPrincipal:
+                      orchestration!.resolveSessionActingPrincipal.bind(
+                        orchestration,
+                      ),
+                    stationControlOwnTaskGrant:
+                      orchestration!.stationControlOwnTaskGrant.bind(
+                        orchestration,
+                      ),
+                    firstStartedMetadataOfThread:
+                      orchestration!.firstStartedMetadataOfThread.bind(
+                        orchestration,
+                      ),
+                  }
+                : {}),
               listSessions: orchestration!.listSessions.bind(orchestration),
               attachmentCandidateOwnerIds:
                 orchestration!.attachmentCandidateOwnerIds.bind(orchestration),
@@ -3910,6 +3930,108 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         clearNeo4jGraphViewConnection();
         neo4jFake.driver = undefined;
       }
+    });
+
+    // #5869: a chat an automation rule started is held. Another chat's Agent
+    // (a Station Control caller) finds it in no knowledge search, record
+    // list or record read; the held chat's own Agent still reads it.
+    test("another chat's Agent finds no held automation chat in knowledge search, list or read; its own Agent reads it", async () => {
+      const { app } = await principalSetup({
+        knowledge: true,
+        stationControlCallers: true,
+        seed: (seedStore) => {
+          seedConversations(seedStore, [
+            ['rule-held', LOCAL_OPERATOR_PRINCIPAL_ID],
+            ['op-plain', LOCAL_OPERATOR_PRINCIPAL_ID],
+            ['op-asker', LOCAL_OPERATOR_PRINCIPAL_ID],
+          ]);
+          seedStore.recordAutomationRuleSessionStart({
+            sessionId: 'rule-held',
+            taskId: 'rule-task',
+            ruleId: 'rule-1',
+            intentId: 'intent-1',
+          });
+        },
+      });
+      const as = (sessionId: string) => ({
+        'Content-Type': 'application/json',
+        [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
+        [INTERNAL_PROXY_CALLER_HEADER]: 'local',
+        [STATION_CONTROL_CALLER_TOKEN_HEADER]: mintStationControlMcpToken(
+          sessionId,
+          'sdk-in-process',
+        ).token,
+      });
+      // The Station indexer builds the shared index from all sessions.
+      const rebuilt = await app.request(
+        '/api/knowledge/index/rebuild',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${OPERATOR_SECRET}`,
+          },
+          body: JSON.stringify({ rootId: 'root:conversations' }),
+        },
+        REMOTE_TAILNET_ENV,
+      );
+      expect(rebuilt.status, await rebuilt.clone().text()).toBe(200);
+      const call = async (sessionId: string, path: string, body?: unknown) => {
+        const response = await app.request(
+          `/api/knowledge${path}`,
+          {
+            method: body === undefined ? 'GET' : 'POST',
+            headers: as(sessionId),
+            ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+          },
+          LOOPBACK_SERVE_PROXY_ENV,
+        );
+        return {
+          status: response.status,
+          body: (await response.json()) as any,
+        };
+      };
+      const search = (sessionId: string) =>
+        call(sessionId, '/index/search', {
+          query: 'knowledge note',
+          rootIds: ['root:conversations'],
+        });
+      const ids = (rows: { recordId?: string; id?: string }[]) =>
+        rows.map((row) => row.recordId ?? row.id).sort();
+
+      // Another chat's Agent: search, list and read leave the held chat out.
+      const found = await search('op-asker');
+      expect(found.status, JSON.stringify(found.body)).toBe(200);
+      expect(ids(found.body.data)).toEqual(['op-asker', 'op-plain']);
+      const listed = await call(
+        'op-asker',
+        '/roots/root:conversations/records?type=raw',
+      );
+      expect(listed.status, JSON.stringify(listed.body)).toBe(200);
+      const listedIds = ids(listed.body.data.records ?? listed.body.data);
+      expect(listedIds).toContain('op-plain');
+      expect(listedIds).not.toContain('rule-held');
+      const read = await call(
+        'op-asker',
+        '/roots/root:conversations/records/rule-held',
+      );
+      expect(read.status).toBe(404);
+      expect(JSON.stringify(read.body)).not.toContain(
+        'knowledge note for rule-held',
+      );
+      const plain = await call(
+        'op-asker',
+        '/roots/root:conversations/records/op-plain',
+      );
+      expect(plain.status).toBe(200);
+
+      // The held chat's own Agent reads its own record and finds it.
+      const own = await call(
+        'rule-held',
+        '/roots/root:conversations/records/rule-held',
+      );
+      expect(own.status, JSON.stringify(own.body)).toBe(200);
+      expect(ids((await search('rule-held')).body.data)).toContain('rule-held');
     });
 
     // Only the operator rebuilds the conversation index; the Station indexer

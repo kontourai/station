@@ -63,6 +63,7 @@ import {
   findCliBinaryAsync,
   resolveAugmentedPath,
 } from '../../providers/auth/cli-auth.js';
+import { automationChatHeldFromRequest } from '../../routes/automation-chat-held-refusal.js';
 import { createBrowserRoutes } from '../../routes/browser.js';
 import { createBrowserAgentRoutes } from '../../routes/browser-agent.js';
 import { createDeviceAgentRoutes } from '../../routes/device-agent.js';
@@ -338,6 +339,7 @@ import {
   currentRequestReadAuthority,
   runAsStationKnowledgeIndexer,
   runWithoutRequestReadAuthority,
+  runWithRequestHoldFilter,
   runWithRequestReadAuthority,
 } from '../request-read-authority-context.js';
 import { createProjectRoomAccess } from './project-room-access.js';
@@ -2811,7 +2813,18 @@ export function configureRuntimeRoutes(
     } catch {
       return runWithoutRequestReadAuthority(() => next());
     }
-    return runWithRequestReadAuthority(authority, () => next());
+    // #5869: the same request's hold check, for readers (the conversation
+    // knowledge adapter) that run without the request in hand.
+    const hold = automationChatHold;
+    return runWithRequestReadAuthority(authority, () =>
+      hold
+        ? runWithRequestHoldFilter(
+            (conversationId) =>
+              automationChatHeldFromRequest(hold, c.req.raw, conversationId),
+            () => next(),
+          )
+        : next(),
+    );
   };
   const bindConversationReadAuthority = async (
     c: Parameters<typeof resolveOrchestrationRequestPrincipal>[0],

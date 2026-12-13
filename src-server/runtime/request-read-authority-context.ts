@@ -68,3 +68,28 @@ export function currentKnowledgeReadScope():
     ? INTERNAL_SESSION_READ_SCOPE
     : requestAuthorities.getStore();
 }
+
+/**
+ * #5869: whether a conversation is a held automation chat kept from the HTTP
+ * request a process-singleton reader runs inside (another chat's Agent, a
+ * caller-less Agent request, or a paired Station's forwarded request). The
+ * runtime binds it beside the request's read authority; absent (no request,
+ * or no hold composed), nothing is withheld by it, and the read authority
+ * still decides what may be read at all.
+ */
+const requestHoldFilters = new AsyncLocalStorage<
+  (conversationId: string) => boolean
+>();
+
+export function runWithRequestHoldFilter<T>(
+  heldFromRequest: (conversationId: string) => boolean,
+  run: () => T,
+): T {
+  return requestHoldFilters.run(heldFromRequest, run);
+}
+
+export function currentRequestHoldFilter():
+  | ((conversationId: string) => boolean)
+  | undefined {
+  return requestHoldFilters.getStore();
+}
