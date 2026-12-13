@@ -3516,42 +3516,9 @@ function LiveConversationBody({
               stagedAgentChange?.models ?? scopedPickerModels ?? pickerModels
             }
             modelFavoriteCatalog={stagedAgentChange?.models ?? executionModels}
-            modelAgentControl={
-              chatWorkspace && (
-                <fieldset className="chat-model-popover__agents">
-                  <legend className="sr-only">Agent</legend>
-                  {modelAgentChoices?.agents.length ? (
-                    modelAgentChoices.agents.map((candidate) => (
-                      <Button
-                        key={candidate.slug}
-                        variant="secondary"
-                        aria-pressed={
-                          candidate.slug ===
-                          (stagedSelection?.agent.slug ??
-                            activeSession.agentSlug)
-                        }
-                        onClick={() => {
-                          if (
-                            candidate.slug ===
-                            (stagedSelection?.agent.slug ??
-                              activeSession.agentSlug)
-                          )
-                            return;
-                          modelAgentChoices.onSelect(candidate);
-                        }}
-                      >
-                        {candidate.name}
-                      </Button>
-                    ))
-                  ) : (
-                    <span>
-                      {agent?.name ??
-                        activeSession.agentName ??
-                        activeSession.agentSlug}
-                    </span>
-                  )}
-                </fieldset>
-              )
+            modelAgentChoices={modelAgentChoices}
+            modelAgentSlug={
+              stagedSelection?.agent.slug ?? activeSession.agentSlug
             }
             onModelOpenEngines={() => navigate('/customize/engines')}
             currentExecutionAgentId={
