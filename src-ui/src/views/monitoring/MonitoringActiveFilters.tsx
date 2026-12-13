@@ -1,5 +1,32 @@
+import { Button } from '../../components/Button';
 import { getAgentColor } from '../monitoring-utils';
 import { monitoringConversationCaption } from './conversationCaption';
+
+function ActiveFilter({
+  label,
+  color,
+  onRemove,
+}: {
+  label: string;
+  color: string;
+  onRemove: () => void;
+}) {
+  return (
+    <Button
+      size="sm"
+      className="filter-badge-inline"
+      aria-label={`Remove ${label} filter`}
+      onClick={onRemove}
+      style={{
+        borderLeft: `3px solid ${color}`,
+        background: `color-mix(in srgb, ${color} 15%, var(--bg-tertiary))`,
+      }}
+    >
+      <span>{label}</span>
+      <span aria-hidden="true">×</span>
+    </Button>
+  );
+}
 
 export function MonitoringActiveFilters({
   selectedAgents,
@@ -32,81 +59,33 @@ export function MonitoringActiveFilters({
   return (
     <div className="active-filters-inline">
       {selectedAgents.map((agent) => (
-        <span
+        <ActiveFilter
           key={agent}
-          className="filter-badge-inline"
-          style={{
-            borderLeft: `3px solid ${getAgentColor(agent)}`,
-            background: `color-mix(in srgb, ${getAgentColor(agent)} 15%, var(--bg-tertiary))`,
-          }}
-        >
-          agent:{agent}
-          <button
-            type="button"
-            onClick={() => onRemoveAgent(agent)}
-            aria-label={`Remove agent filter ${agent}`}
-          >
-            ×
-          </button>
-        </span>
+          label={`agent:${agent}`}
+          color={getAgentColor(agent)}
+          onRemove={() => onRemoveAgent(agent)}
+        />
       ))}
       {selectedConversation && (
-        <span
-          className="filter-badge-inline"
-          style={{
-            borderLeft: '3px solid var(--event-agent-start)',
-            background:
-              'color-mix(in srgb, var(--event-agent-start) 15%, var(--bg-tertiary))',
-          }}
-        >
-          conversation:
-          {monitoringConversationCaption(selectedConversation)}
-          <button
-            type="button"
-            onClick={onClearConversation}
-            aria-label="Remove conversation filter"
-          >
-            ×
-          </button>
-        </span>
+        <ActiveFilter
+          label={`conversation:${monitoringConversationCaption(selectedConversation)}`}
+          color="var(--event-agent-start)"
+          onRemove={onClearConversation}
+        />
       )}
       {selectedToolCallId && (
-        <span
-          className="filter-badge-inline"
-          style={{
-            borderLeft: '3px solid var(--event-tool-call)',
-            background:
-              'color-mix(in srgb, var(--event-tool-call) 15%, var(--bg-tertiary))',
-          }}
-        >
-          tool:{selectedToolCallId}
-          <button
-            type="button"
-            onClick={onClearToolCall}
-            aria-label="Remove tool call filter"
-          >
-            ×
-          </button>
-        </span>
+        <ActiveFilter
+          label={`tool:${selectedToolCallId}`}
+          color="var(--event-tool-call)"
+          onRemove={onClearToolCall}
+        />
       )}
       {selectedTraceId && (
-        <span
-          className="filter-badge-inline"
-          style={{
-            borderLeft: '3px solid var(--color-primary)',
-            background:
-              'color-mix(in srgb, var(--color-primary) 15%, var(--bg-tertiary))',
-          }}
-        >
-          trace:...{selectedTraceId.slice(-8)}
-          <button
-            type="button"
-            onClick={onClearTrace}
-            aria-label="Remove trace filter"
-          >
-            ×
-          </button>
-        </span>
+        <ActiveFilter
+          label={`trace:...${selectedTraceId.slice(-8)}`}
+          color="var(--color-primary)"
+          onRemove={onClearTrace}
+        />
       )}
     </div>
   );

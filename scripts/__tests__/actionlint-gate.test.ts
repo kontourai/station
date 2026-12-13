@@ -3036,7 +3036,7 @@ describe('persistent runner policy', () => {
       file: '.github/workflows/ci.yml',
       jobId: 'fast-checks',
       message:
-        'Required browser smoke must execute once whenever the heavy checks run, with its real exit status inside fast-checks-statics.',
+        'Required browser smoke must execute once for applicable PRs and every viable merge group, with its real exit status inside fast-checks-statics.',
     });
   });
 

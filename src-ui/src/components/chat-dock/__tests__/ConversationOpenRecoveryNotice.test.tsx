@@ -79,3 +79,24 @@ test('a disconnected engine offers handoff while keeping the chat read-only', ()
   );
   expect(onContinue).toHaveBeenCalledOnce();
 });
+
+test('a failed check offers Retry first and keeps starting over separate', () => {
+  const retry = vi.fn();
+  const start = vi.fn();
+  render(
+    <ConversationOpenRecoveryNotice
+      state="unverified"
+      title="Notes"
+      onRetry={retry}
+      onStartNew={start}
+    />,
+  );
+  const [first, second] = screen.getAllByRole('button');
+  expect(first?.textContent).toBe('Retry');
+  expect(first?.classList.contains('button--primary')).toBe(true);
+  fireEvent.click(first!);
+  expect(retry).toHaveBeenCalledOnce();
+  expect(start).not.toHaveBeenCalled();
+  fireEvent.click(second!);
+  expect(start).toHaveBeenCalledOnce();
+});

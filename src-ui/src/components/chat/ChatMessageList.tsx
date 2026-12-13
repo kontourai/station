@@ -1,4 +1,5 @@
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import { isSubagentApprovalRequest } from '@kontourai/station-shared/runtime-event-projection';
 import React, {
   useCallback,
   useEffect,
@@ -3193,6 +3194,31 @@ function ChatMessageListComponent({
       <ApprovalSheetProvider
         apiBase={apiBase}
         reviewInPlace={chatWorkspace}
+        conversationLabel={[
+          activeSession.title,
+          activeSession.projectName,
+          target?.station?.stationName && `on ${target.station.stationName}`,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+        describeRequest={(request) => {
+          const opened = approvalEvents?.find(
+            ({ event }) =>
+              event.method === 'request.opened' &&
+              event.threadId === request.approvalThreadId &&
+              event.eventId === request.approvalEventId,
+          )?.event;
+          if (opened?.method !== 'request.opened') return undefined;
+          return {
+            createdAt: opened.createdAt,
+            title: opened.title,
+            agent:
+              opened.threadId === liveSessionId &&
+              !isSubagentApprovalRequest(opened.payload)
+                ? (agent?.name ?? activeSession.agentName)
+                : undefined,
+          };
+        }}
         requests={sheetRequests}
         catchingUp={sheetCatchingUp}
         onCheck={async (request) => {
