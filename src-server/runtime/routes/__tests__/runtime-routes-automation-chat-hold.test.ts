@@ -622,7 +622,21 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
           data?: { held?: boolean };
         }
       ).data?.held;
-    return { request, heldRead, readAssistantTurn, createTask, marks, store };
+    const remove = (path: string, caller: CallerName) =>
+      app.request(
+        path,
+        { method: 'DELETE', headers: { 'x-test-caller': caller } },
+        { incoming: { socket: { remoteAddress: '127.0.0.1' } } } as never,
+      );
+    return {
+      request,
+      remove,
+      heldRead,
+      readAssistantTurn,
+      createTask,
+      marks,
+      store,
+    };
   }
 
   /** The route refused for the hold, with the given message. */
@@ -1184,6 +1198,19 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
     const other = await rename('other');
     expect(other.status).toBe(200);
     expect(await readJson(other)).toMatchObject({ success: true });
+  });
+
+  test("a held chat's Agent deletes no other conversation; another chat's Agent is not refused for the hold", async () => {
+    const { remove } = await compose(true);
+    const path = `/agents/station/conversations/${NOTE}`;
+    await expectHeld(
+      await remove(path, 'own'),
+      AUTOMATION_CHAT_HELD_SEND_MESSAGE,
+      'held delete',
+    );
+    const other = await remove(path, 'other');
+    expect(await other.text()).not.toContain(AUTOMATION_CHAT_HELD_CODE);
+    expect(other.status).not.toBe(403);
   });
 
   test("a paired Station that cannot read a held chat gets the route's own answer, not the hold", async () => {

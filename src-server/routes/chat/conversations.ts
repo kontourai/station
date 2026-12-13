@@ -116,6 +116,8 @@ import type { Logger } from '../../utils/logger.js';
 import {
   automationChatHeldFromRequest,
   automationChatHeldReadRefusal,
+  automationChatHeldSendRefusal,
+  automationChatSendsOutside,
 } from '../automation-chat-held-refusal.js';
 import { refuseOutOfScopeDispatch } from '../orchestration/dispatch-scope.js';
 import {
@@ -752,7 +754,7 @@ export function createConversationRoutes(
    */
   automationChatHold?: Pick<
     AutomationChatHoldReader,
-    'forConversation' | 'heldFrom' | 'peerStationRequest'
+    'forConversation' | 'heldFrom' | 'peerStationRequest' | 'sendsOutside'
   >,
 ) {
   const app = new Hono();
@@ -2283,6 +2285,16 @@ export function createConversationRoutes(
             404,
           );
       }
+      // #5869: a held chat's Agent deletes no conversation outside its own
+      // and its delegates; decided once the conversation was found.
+      if (
+        automationChatSendsOutside(
+          automationChatHold,
+          c.req.raw,
+          conversationId,
+        )
+      )
+        return automationChatHeldSendRefusal(c);
       const current = () =>
         mayUseOwnedConversationRoute?.(c, authority.userId) === true;
       const ownsStoredConversation = (
