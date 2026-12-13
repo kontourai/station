@@ -510,21 +510,25 @@ export function GuestSharedTaskView({
               </>
             }
           >
-            <SharedTaskHistoryList
-              records={historyProjection.records}
-              readable={readable}
-              pending={history.isPending}
-              failed={history.isError}
-              outcome={historyProjection.outcome}
-              hasEarlier={history.hasNextPage}
-              loadingEarlier={history.isFetchingNextPage}
-              onLoadEarlier={() => void history.fetchNextPage()}
-              onRetry={() =>
-                void (history.isFetchNextPageError
-                  ? history.fetchNextPage()
-                  : history.refetch())
-              }
-            />
+            {tasks.isFetching ? (
+              <SkeletonList count={2} label="Checking Task access" />
+            ) : (
+              <SharedTaskHistoryList
+                records={historyProjection.records}
+                readable={readable}
+                pending={history.isPending}
+                failed={history.isError}
+                outcome={historyProjection.outcome}
+                hasEarlier={history.hasNextPage}
+                loadingEarlier={history.isFetchingNextPage}
+                onLoadEarlier={() => void history.fetchNextPage()}
+                onRetry={() =>
+                  void (history.isFetchNextPageError
+                    ? history.fetchNextPage()
+                    : history.refetch())
+                }
+              />
+            )}
           </GuestTaskHistory>
           <GuestTypingStatus view={currentPresence} />
           <GuestTaskReply

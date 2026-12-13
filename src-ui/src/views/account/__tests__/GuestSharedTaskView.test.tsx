@@ -815,16 +815,22 @@ test('a wrong-scope document snapshot closes the shared Project detail', async (
 
 test('a publication refresh closes selected leaf content when sharing disappears', async () => {
   let published = true;
+  let release!: () => void;
+  const checking = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   const onScopeLost = vi.fn();
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string) => {
       const path = new URL(input).pathname;
       if (path === '/api/account-auth/session') return account();
-      if (path.endsWith('/shared-work'))
+      if (path.endsWith('/shared-work')) {
+        if (!published) await checking;
         return success(
           published ? [summary('project-a', 'alpha', 'Shared planning')] : [],
         );
+      }
       if (path.endsWith('/history'))
         return success(history('Initially shared'));
       if (path.endsWith('/document')) return success({ kind: 'unavailable' });
@@ -839,6 +845,9 @@ test('a publication refresh closes selected leaf content when sharing disappears
   expect(await screen.findByText('Initially shared')).toBeTruthy();
   published = false;
   fireEvent.click(screen.getByRole('button', { name: 'Refresh shared Tasks' }));
+  await screen.findByRole('status', { name: 'Checking Task access' });
+  expect(screen.queryByText('Initially shared')).toBeNull();
+  release();
   await waitFor(() => expect(onScopeLost).toHaveBeenCalledOnce());
   expect(screen.queryByText('Initially shared')).toBeNull();
 });

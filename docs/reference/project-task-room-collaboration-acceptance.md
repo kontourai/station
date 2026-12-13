@@ -50,8 +50,8 @@ readers at the start of a long Chat. The operator posts another message.
 Both readers keep their place, the Commenter keeps a selected draft and
 the Viewer keeps selected message text. **New messages** takes each reader
 to the end independently by keyboard or touch. Returning from the Brief
-must restore the Commenter's place. Repeat at 390 and 1440 pixels in each
-saved theme.
+and refreshing the Task must restore the Commenter's place and draft
+when access still holds. Repeat at 390 and 1440 pixels in each saved theme.
 
 The Commenter returns from the Task to its Project and the Project list, then reopens
 the same Brief with the keyboard. The unpublished Task must stay absent.

@@ -30,6 +30,14 @@ export function GuestTaskHistory({
   const chat = tab === 'Chat';
   const region = useRef<HTMLElement>(null);
   const place = useRef<ChatScrollAnchor | null>(null);
+  // Publication checks temporarily remove the rows. Remember only this
+  // visit’s scroll offset until the same publication is admitted again.
+  const lastTop = useRef(0);
+  const available = through !== undefined;
+  useLayoutEffect(() => {
+    if (available && region.current) region.current.scrollTop = lastTop.current;
+  }, [available]);
+
   const [readThrough, setReadThrough] = useState<number>();
   // A checkpoint can include private records. Only a newly admitted human
   // message beyond it signals activity. Paging the same snapshot doesn't.
@@ -54,6 +62,7 @@ export function GuestTaskHistory({
     const element = region.current;
     if (!element) return;
     element.scrollTop = element.scrollHeight;
+    lastTop.current = element.scrollTop;
     element.focus({ preventScroll: true });
     setReadThrough(through);
   }
@@ -97,9 +106,10 @@ export function GuestTaskHistory({
             // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard readers use Page Up, Page Down and End in this scroll region.
             tabIndex={0}
             onScroll={(event) => {
+              if (through === undefined) return;
               const element = event.currentTarget;
-              if (through !== undefined && atEnd(element))
-                setReadThrough(through);
+              lastTop.current = element.scrollTop;
+              if (atEnd(element)) setReadThrough(through);
             }}
           >
             {children}

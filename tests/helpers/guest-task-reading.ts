@@ -124,6 +124,16 @@ export async function checkGuestReading(
       await expect(
         messages(guest).getByText(note, { exact: true }),
       ).toBeInViewport();
+      const refreshed = guest.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname.endsWith('/shared-work') &&
+          response.request().method() === 'GET',
+      );
+      await guest.getByRole('button', { name: 'Refresh shared Tasks' }).click();
+      expect((await refreshed).status()).toBe(200);
+      await expect(
+        messages(guest).getByText(note, { exact: true }),
+      ).toBeInViewport();
       await expect(reply).toHaveValue(draft);
       await reply.fill('');
     }
