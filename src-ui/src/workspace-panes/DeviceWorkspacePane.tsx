@@ -49,6 +49,7 @@ import {
   SkeletonBlock,
 } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
+import { useSessionEnd } from '../float-over-chat/EndSession';
 import {
   type DeviceFloatSource,
   deviceFloatSourceKey,
@@ -79,6 +80,7 @@ import {
   DeviceImmersiveActions,
   NEXT_ORIENTATION,
 } from './device/DeviceImmersiveActions';
+import { DeviceLabEntry } from './device/DeviceLabEntry';
 import { useDeviceSetupDialog } from './device/DeviceSetupEntry';
 import { DeviceThumbnail } from './device/DeviceThumbnail';
 import type { DeviceToolsView } from './device/DeviceToolsDrawer';
@@ -606,6 +608,7 @@ function DevicePaneContent({
   // (the operator, D12). A server that does not say is treated as yes; the
   // routes refuse a caller who may not either way.
   const canManage = inventory.data?.canManageDevices !== false;
+  const end = useSessionEnd();
 
   const failureCard = failure ? (
     <ErrorState
@@ -619,6 +622,7 @@ function DevicePaneContent({
     return (
       <div className="device-pane device-pane--live">
         {failureCard}
+        {end.dialog}
         <DeviceStage
           hostLabel={hostLabel(active.session.hostId, hosts.data)}
           projectSlug={projectSlug}
@@ -628,8 +632,12 @@ function DevicePaneContent({
           // Close only detaches THIS viewer: the session stays listed for
           // others and ends by itself once nobody watches it.
           onClose={() => setActive(null)}
-          onEndForEveryone={() => void endForEveryone(active.session)}
-          onPowerOff={() => void powerOffDevice(active.session)}
+          onEndForEveryone={() =>
+            end.ask('device', () => void endForEveryone(active.session))
+          }
+          onPowerOff={() =>
+            end.ask('power', () => void powerOffDevice(active.session))
+          }
           onReconnect={() => void reconnect(active.session)}
           poweringOff={powerOff.isPending}
           reconnecting={open.isPending}
@@ -654,6 +662,18 @@ function DevicePaneContent({
       />
     ) : null;
 
+  const lab =
+    hostId === 'local' ? (
+      <DeviceLabEntry
+        scope={requestScope}
+        projectSlug={projectSlug}
+        refresh={() => {
+          void inventory.refetch();
+          void sessions.refetch();
+          void hosts.refetch();
+        }}
+      />
+    ) : null;
   if (inventory.isLoading)
     return (
       <div className="device-pane">
@@ -666,6 +686,7 @@ function DevicePaneContent({
     return (
       <div className="device-pane">
         {hostPicker}
+        {lab}
         <ErrorState
           variant="compact"
           title="The device list could not be read"
@@ -692,6 +713,7 @@ function DevicePaneContent({
       return (
         <div className="device-pane">
           {hostPicker}
+          {lab}
           <Empty
             variant="compact"
             label="Devices are not set up on this host"
@@ -703,6 +725,7 @@ function DevicePaneContent({
       return (
         <div className="device-pane">
           {hostPicker}
+          {lab}
           <DeviceSetupSlot
             onSetup={onSetup}
             failure={hostFailure}
@@ -714,6 +737,7 @@ function DevicePaneContent({
     return (
       <div className="device-pane">
         {hostPicker}
+        {lab}
         <ErrorState
           variant="compact"
           title={copy.title}
@@ -756,6 +780,7 @@ function DevicePaneContent({
         </h2>
         <div className="device-pane__picker-actions">
           {manageDevices}
+          {lab}
           <Button
             size="sm"
             onClick={() => {
@@ -1112,15 +1137,7 @@ function DeviceStage({
   // one the person is viewing it from), and says so in the chat if it
   // cannot show it there.
   const floatOverChat = () => {
-    const source = {
-      kind: 'device',
-      hostId: session.hostId,
-      platform,
-      deviceId: session.deviceId,
-      surfaceId: session.surfaceId,
-      projectSlug,
-      name: session.name,
-    } as const;
+    const source = deviceFloatSource(session, projectSlug);
     // No chat to take it (a phone shows one pane at a time): it floats in
     // the next chat the person opens, and this pane lets go then.
     if (!requestFloat(source, onClose)) requestFloatInNextChat(source, onClose);
@@ -1195,12 +1212,7 @@ function DeviceStage({
           onOpenTools={setToolsView}
           menuButtonRef={menuButtonRef}
           toolsView={toolsView}
-          onClose={() => {
-            if (deviceLoopEnabled) {
-              requestFloat(deviceFloatSource(session, projectSlug));
-            }
-            onClose();
-          }}
+          onClose={onClose}
           onEndForEveryone={onEndForEveryone}
           onPowerOff={onPowerOff}
           onReconnect={onReconnect}

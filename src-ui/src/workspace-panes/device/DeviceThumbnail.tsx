@@ -7,7 +7,7 @@ export function DeviceThumbnail({
   device,
   children,
 }: {
-  device: MobileDeviceSummary;
+  device: Pick<MobileDeviceSummary, 'platform' | 'name'>;
   children: ReactNode;
 }) {
   const ios = device.platform === 'ios';
@@ -67,7 +67,9 @@ export function DeviceThumbnail({
         />
       </svg>
       <div>
-        <strong>{device.name}</strong>
+        <strong>
+          {device.name.replace(/^station_lab_([a-f0-9]{12,32})$/, 'Lab $1')}
+        </strong>
         <div className="device-thumbnail__detail">{children}</div>
       </div>
     </div>

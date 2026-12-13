@@ -1,0 +1,98 @@
+.device-lab,
+.device-lab fieldset,
+.device-lab section,
+.device-lab__empty,
+.device-lab label {
+  display: grid;
+  gap: var(--k-space-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.device-lab fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.device-lab__empty {
+  justify-items: center;
+  padding: var(--k-space-4);
+}
+.device-lab__empty svg {
+  width: 44px;
+  height: 44px;
+  color: var(--k-action);
+}
+.device-lab__row {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  flex-wrap: wrap;
+}
+.device-lab__row > :last-child {
+  margin-inline-start: auto;
+}
+.device-lab section,
+.device-lab fieldset > .device-lab__row {
+  border-top: 1px solid var(--k-line);
+  padding-top: var(--k-space-3);
+}
+.device-lab form {
+  display: grid;
+  gap: var(--k-space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  align-items: end;
+}
+.device-lab label {
+  gap: var(--k-space-1);
+  font-size: var(--k-text-sm);
+}
+.device-lab small {
+  display: block;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.device-lab input,
+.device-lab select {
+  background: var(--k-bg);
+  color: var(--k-text);
+  border: 1px solid var(--k-line);
+  padding: var(--k-space-2);
+  max-width: 100%;
+  min-width: 0;
+  border-radius: var(--k-space-2);
+  font: inherit;
+}
+.device-lab :is(input, select, button) {
+  min-height: 44px;
+  min-width: 44px;
+}
+.device-lab__screen {
+  padding: 0;
+  justify-self: center;
+  cursor: crosshair;
+  background: transparent;
+  border: 0;
+}
+.device-lab__screen img {
+  display: block;
+  max-width: 100%;
+  max-height: 45dvh;
+}
+.device-lab__tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--k-space-1);
+}
+.device-lab__provider input {
+  order: 1;
+  flex-basis: 100%;
+}
+@media (max-width: 560px) {
+  .device-lab__tabs button {
+    flex-direction: column;
+    gap: var(--k-space-1);
+    padding-inline: var(--k-space-1);
+    font-size: var(--k-text-sm);
+  }
+}

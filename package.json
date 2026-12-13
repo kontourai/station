@@ -362,6 +362,7 @@
     "@anthropic-ai/sdk": "^0.122.0",
     "@aws-sdk/client-bedrock": "^3.1176.0",
     "@aws-sdk/client-bedrock-runtime": "^3.1176.0",
+    "@aws-sdk/client-device-farm": "3.1176.0",
     "@aws-sdk/client-pricing": "^3.1176.0",
     "@aws-sdk/client-s3": "^3.1176.0",
     "@aws-sdk/credential-providers": "^3.1176.0",

@@ -215,7 +215,7 @@ cursor is an unauthenticated position marker, not a capability: any
 well-formed one is accepted and only sets where listing resumes, while what a
 page may contain is still limited to the caller's own Project profile.
 `browser_close` closes a session through the same registry effect as
-the pane's **Close session**, recorded with the Agent as actor, and only when an
+the pane's **End for everyone**, recorded with the Agent as actor, and only when an
 Agent opened the session, it is bound to the caller's own conversation, and no
 person or other Agent Session holds control. Otherwise it is refused
 `opened-by-person`, `other-thread`, `human-controlling` or `held-by-other`; a
@@ -492,7 +492,7 @@ and Alt+Left/Right reorders them. **New tab** opens a blank session. Closing a
 tab closes that server session; **Reopen tab** creates a new session from its
 last recorded, redacted URL. It does not restore POST data, secrets removed from
 the recorded URL, page history or the closed session's authority. The last tab
-can be ended through **Close session**.
+can be ended through **End for everyone**.
 
 A `target=_blank` link or `window.open` is admitted as its actual Chromium
 target, with a separate session in the opener's Project/profile and an opener
@@ -520,7 +520,7 @@ before the chrome moved into the grouped **⋯** menu; the
 [guide](../guides/browser-workspace.md) describes the current layout. The pane's chrome was one row: the address field (host and path, with back,
 forward and reload inside it), the driver chip, **Console** (with a count of
 errors not yet seen), and **⋯**, which holds Screenshot (Mod+Shift+S),
-Viewport, Sessions, Agent access, Local servers and, last, Close session. On
+Viewport, Sessions, Agent access, Local servers and, last, End for everyone. On
 a coarse pointer or a window up to 768px wide every control is at least 44px
 and the row does not wrap; the path gives way first, then the host. The 390px
 check below found no control under 44px.
@@ -617,6 +617,42 @@ This guide describes current code, replacing the earlier capture-only slice of
 [#1967](https://github.com/kontourai/station/issues/1967). Physical device/app,
 remote-host and release qualification require their own receipts. A visible
 screen alone does not identify the foreground application or its build.
+
+### Device lab preview
+
+[Reserve a fresh device](../guides/mobile-device-workspace.md#reserve-a-fresh-device)
+from the local Device pane on a personal Station. Each pool or account
+accepts one reservation at a time. A regular device share stays independent.
+
+| Provider | Setup | What Station offers |
+| --- | --- | --- |
+| Local | Managed hub, Xcode simulator or Android SDK with latest command-line tools and a matching system image | Fresh simulator or AVD, normal pane and chat controls. Local pool creation is for the operator on macOS or Linux, with iOS on macOS only. |
+| Simlock | Operator-approved HTTPS gateway, agent token, virtual model | Lease request, status, lease ID and release. Use a separately authorized Simlock client for the device. |
+| BrowserStack | App Automate username, key, model and existing `bs://` app | Appium screenshots and taps |
+| Sauce Labs | US West username, access key, model and existing `storage:` app | Appium screenshots and taps |
+| AWS Device Farm | US West (Oregon) project and device ARNs, access key ID and secret | Open a running remote access session in the provider viewer |
+| Firebase Test Lab | Project ID, OAuth access token, Android model ID/API level and APK at `gs://` | One Android Robo matrix, status and cancellation. Results go under `station-results` beside the APK. |
+
+Accounts belong to the operator or a canonical Project. Project admins and
+owners may use their own account or an explicitly shared operator account.
+The account selected at reservation time pays. Station stores credentials
+on the host in a private file under `devices/lab/security`. Anyone with the
+same operating-system account can read that file. Use a trusted Station
+and narrow provider permissions. No automatic key renewal is provided.
+
+The daily allowance is a per-connection limit on requested minutes, reset at
+UTC midnight. It includes early returns and attempted starts. It cannot cap
+a provider invoice. A reservation lasts 5–60 minutes. The queue expires
+after an hour. Local devices are created with empty storage. Cleanup
+targets only the generated device, never the source or a physical phone.
+
+The host checks for expired or idle reservations every 15 seconds. A return
+withdraws temporary access before cleanup. Revoking a grant, disabling a
+provider or turning off the preview ends affected reservations. Restart
+attempts cleanup without starting replacements. An unreachable provider
+can keep billing. Verify the session in its console before the operator
+confirms manual cleanup of a blocked remote reservation. Re-enable the
+preview to inspect blocked entries or remove saved accounts.
 
 ### Configure a device host
 
@@ -928,8 +964,9 @@ selected app's bounded log sample, screenshot, device identity, available instal
 receipt and session history. If the app has stopped, the bundle records that state instead of refusing the capture. Log samples pass through secret redaction, but the screenshot and logs may still contain private data.
 If publication cannot be confirmed, check the Task before retrying.
 
-With the preview on and a chat floater available, closing the Device stage,
-closing its tab, or hiding its visible region requests a host-qualified float.
+With the preview on and a chat floater available, closing the Device tab or
+hiding its visible region requests a host-qualified float. Choosing **Close**
+in the Device menu explicitly dismisses the view.
 The floater still checks current access and session availability.
 
 ### Capture a device Screen to a Task

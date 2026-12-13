@@ -72,7 +72,9 @@ Everything else is in **⋯**: **Save screenshot**, **Record to Task**, **Logs**
 - **Close** only closes your view. An unwatched session ends after ten
   minutes; the device keeps running.
 - **End for everyone** ends the session for every viewer. **Power off** stops
-  the device. Only the operator can do either.
+  the device. Only the operator can do either. Both ask for confirmation.
+- In a chat floater, **×** dismisses the view. **End** asks before
+  disconnecting everyone. Return a reservation separately in **Device lab**.
 
 On a phone, **Device settings** fills the Device pane. Press Escape or use Close
 to return focus to the **⋯** button. On a wide screen the drawer sits beside
@@ -96,6 +98,32 @@ before making changes.
 Turning agent access off also revokes Agents' current access. See
 [Agent tools](../reference/browser-and-devices.md#view-control-and-end-a-session)
 for the full rules.
+
+## Reserve a fresh device
+
+A regular share lets several Projects use the same screen, apps and data.
+Only one person or Agent drives at a time. For a clean device between
+Projects, turn on **Device lab** under **Settings → Advanced → Feature
+previews** on a personal Station.
+
+1. In **Device → Device lab → Providers**, the operator allows **Local** or a
+   remote service. Allowing an integration saves no credentials.
+2. Under **Accounts**, choose the owner. A Project admin or owner can supply
+   a Project key without an existing device share. The operator can also
+   create an operator account or local pool, select a Project, and choose
+   **Share with**. Repeat for each Project.
+3. In **Reservations**, pick a device and duration. Remote runs ask you to
+   confirm which account pays. **Join queue** saves your place. Claim it
+   within two minutes of availability. Waiting never starts a paid session.
+4. For local reservations, choose **View devices** and start the matching
+   **Lab** device. The local helper must be enabled. The iOS model determines
+   the runtime and hardware. Android uses an installed system image.
+5. Choose **Return device** when finished. Station deletes the disposable
+   copy and frees the slot after cleanup. Local copies also return after five
+   idle minutes. A blocked slot needs **Retry cleanup**.
+
+See [provider requirements and limits](../reference/browser-and-devices.md#device-lab-preview)
+for account setup, cleanup and the differences between interactive and test runs.
 
 ## Install and run an app
 

@@ -1,0 +1,170 @@
+import { PAIRING_SCOPE_TERMINAL_OPERATE } from '@kontourai/station-contracts';
+import { afterEach, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
+import { requiredPairingScope } from '../../security/pairing-route-scopes.js';
+import { DeviceLab } from '../../services/devices/device-lab.js';
+import { DeviceShareStore } from '../../services/devices/device-shares.js';
+import {
+  createDeviceToolchainRoutes,
+  type DeviceToolchainRoutesDeps,
+} from '../device-toolchain.js';
+
+const make = trackTempDirs();
+const labs: DeviceLab[] = [];
+afterEach(async () => {
+  await Promise.all(labs.splice(0).map((l) => l.dispose()));
+});
+const secret = 'test-only-never-return';
+const account = {
+  provider: 'browserstack',
+  platform: 'android',
+  label: 'Beta test',
+  model: 'Pixel',
+  username: 'test',
+  secret,
+  app: 'bs://test',
+  dailyMinutes: 30,
+};
+function setup() {
+  const home = make('lab-routes-');
+  let enabled = false;
+  const shares = new DeviceShareStore(home);
+  const driver = {
+    create: vi.fn(async () => 'remote-session'),
+    release: vi.fn(async () => {}),
+  };
+  const lab = new DeviceLab(
+    home,
+    () => enabled,
+    driver,
+    () => true,
+  );
+  labs.push(lab);
+  const app = createDeviceToolchainRoutes({
+    service: {} as DeviceToolchainRoutesDeps['service'],
+    lab,
+    shares,
+    isRequestPrincipalCurrent: () => true,
+    listProjects: () =>
+      ['alpha', 'beta'].map((slug) => ({ id: `id-${slug}`, slug })),
+    access: {
+      shares,
+      resolveProject: (slug) =>
+        ['alpha', 'beta'].includes(slug) ? { id: `id-${slug}` } : undefined,
+      authorizeOperator: async (r) => r.headers.get('actor') === 'operator',
+      authorizeProject: async (r, id) =>
+        r.headers.get('actor') === `admin-${id}`
+          ? { kind: 'project-admin', principalId: 'admin' }
+          : undefined,
+    },
+  });
+  const request = (actor: string, slug: string, body?: unknown) =>
+    app.request(`/toolchain/lab?projectSlug=${slug}`, {
+      headers: { actor },
+      ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),
+    });
+  return {
+    request,
+    enable: () => {
+      enabled = true;
+    },
+    driver,
+    shares,
+  };
+}
+test('disabled, undelegated and out-of-scope Project routes refuse before any allocation', async () => {
+  const { request, enable, driver } = setup();
+  expect(
+    requiredPairingScope('POST', '/api/mobile-devices/toolchain/lab'),
+  ).toBe(PAIRING_SCOPE_TERMINAL_OPERATE);
+  const disabled = await request('operator', 'alpha');
+  expect(disabled.status).toBe(404);
+  expect(await disabled.json()).toMatchObject({
+    code: 'feature_preview_disabled',
+    previewId: 'device-lab',
+  });
+  enable();
+  expect((await request('admin-id-alpha', 'beta')).status).toBe(403);
+  expect((await request('viewer', 'alpha')).status).toBe(403);
+  expect(
+    (
+      await request('admin-id-alpha', 'alpha', {
+        kind: 'policy',
+        provider: 'browserstack',
+        enabled: true,
+        gateway: '',
+      })
+    ).status,
+  ).toBe(403);
+  expect(
+    (
+      await request('operator', 'alpha', {
+        kind: 'connect',
+        account,
+        owner: 'operator',
+      })
+    ).status,
+  ).toBe(403);
+  expect(
+    (
+      await request('operator', 'alpha', {
+        kind: 'connect',
+        account: { ...account, endpoint: 'https://other.example' },
+        owner: 'operator',
+      })
+    ).status,
+  ).toBe(400);
+  expect(driver.create).not.toHaveBeenCalled();
+});
+test('operator opt-in lets an admin add BYOK with no shares and choose a separately granted operator account', async () => {
+  const { request, enable, driver, shares } = setup();
+  enable();
+  const admin = (body?: unknown) => request('admin-id-alpha', 'alpha', body);
+  const op = (body: unknown) => request('operator', 'alpha', body);
+  expect(
+    (
+      await op({
+        kind: 'policy',
+        provider: 'browserstack',
+        enabled: true,
+        gateway: '',
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    (await admin({ kind: 'connect', owner: 'operator', account })).status,
+  ).toBe(403);
+  const own = await admin({ kind: 'connect', owner: 'project', account });
+  expect(own.status).toBe(200);
+  expect(await own.text()).not.toContain(secret);
+  const other = await request('admin-id-beta', 'beta');
+  expect(await other.json()).toMatchObject({ data: { slots: [] } });
+  const shared = await op({
+    kind: 'connect',
+    owner: 'operator',
+    account: { ...account, secret: 'operator-key' },
+  });
+  const body = (await shared.json()) as {
+    data: { slots: { owner: string; id: string }[] };
+  };
+  const slot = body.data.slots.find((row) => row.owner === 'operator')!.id;
+  const reserve = { kind: 'reserve', minutes: 5, slot, confirmCharge: true };
+  expect((await admin(reserve)).status).toBe(403);
+  expect((await op({ kind: 'grant', slot, enabled: true })).status).toBe(200);
+  expect((await admin({ ...reserve, confirmCharge: false })).status).toBe(409);
+  expect(driver.create).not.toHaveBeenCalled();
+  const answer = await admin(reserve);
+  expect(answer.status).toBe(200);
+  const text = await answer.text();
+  expect(text).not.toContain('operator-key');
+  expect(text).not.toContain(secret);
+  expect(text).not.toContain('remote-session');
+  expect(driver.create).toHaveBeenCalledWith(
+    expect.objectContaining({ secret: 'operator-key' }),
+    expect.anything(),
+    '',
+  );
+  expect(shares.list('id-alpha')).toEqual([]);
+  expect((await op({ kind: 'grant', slot, enabled: false })).status).toBe(200);
+  expect(driver.release).toHaveBeenCalledOnce();
+});
