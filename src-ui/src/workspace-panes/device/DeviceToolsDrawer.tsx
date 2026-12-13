@@ -351,7 +351,7 @@ export function DeviceToolsDrawer(props: DeviceToolsDrawerProps) {
             {!deviceLoopEnabled ? (
               <Empty
                 label="Install and run apps"
-                description="Enable Device developer loop in Feature previews."
+                description="Installing apps requires Device developer loop."
                 action={
                   <Button
                     size="sm"
