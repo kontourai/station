@@ -1021,6 +1021,32 @@ test.each([true, false])(
   },
 );
 
+test('an accepted fold reaches the producer without publishing an unsupported activity kind', async () => {
+  const h = harness('sdk-in-process', { agentActions: true });
+  const id = await h.open();
+  const entry = h.surfaces.get(h.sessions.get(id)!.surfaceId)!;
+  Object.defineProperty(entry.producer, 'capabilities', {
+    value: { ...entry.producer.capabilities, input: ['fold'] },
+  });
+  const dispatch = vi
+    .spyOn(entry.producer, 'dispatch')
+    .mockResolvedValue(undefined);
+  // The hub rejects unknown kinds. Check the producer boundary too so a
+  // silently rejected publication cannot masquerade as a valid omission.
+  const publish = vi.spyOn(entry.hub, 'publishAgentActivity');
+  const fold = { kind: 'fold', posture: 'closed' };
+  expect(
+    parsed(
+      await h.run('device_input', { deviceSessionId: id, events: [fold] }),
+    ),
+  ).toMatchObject({ ok: true, accepted: 1 });
+  expect(dispatch.mock.calls.map(([event]) => event)).toEqual([fold]);
+  expect(publish).not.toHaveBeenCalled();
+  expect(
+    entry.hub.state(undefined, () => true, false, true).agentActivity!.events,
+  ).toEqual([]);
+});
+
 test('key, text and app activity reach the stream without private payloads or fabricated coordinates', async () => {
   const h = harness('sdk-in-process', { agentActions: true });
   const id = await h.open();

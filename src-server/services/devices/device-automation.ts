@@ -547,6 +547,8 @@ export class DeviceAutomation {
               if (event.type === 'up') pointer = null;
             } else if (
               event.kind !== 'pointer' &&
+              // Fold changes travel in the surface's fold state, not activity.
+              event.kind !== 'fold' &&
               !(event.kind === 'key' && event.type === 'up')
             ) {
               this.publishActivity(
