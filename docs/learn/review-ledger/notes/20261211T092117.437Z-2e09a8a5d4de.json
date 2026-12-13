@@ -1,0 +1,121 @@
+{
+  "revision": "d21600824466e610f68f70286ed9056e8cd9afaa",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Reviewed the checkout wire shape and Git comparison. The optional upstream commit identifies the compared ref across repeated fetches. Existing clients can ignore it and newer clients retain a fallback for older hosts.","inputs":["packages/contracts/src/project-checkout-freshness.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the additive unavailable-recovery reason. The existing not-restored and restored-copy states and their fields are preserved. Older Stations may omit the reason.","inputs":["packages/contracts/src/system-status.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the additive unavailable-recovery reason. The existing not-restored and restored-copy states and their fields are preserved. Older Stations may omit the reason.","inputs":["packages/contracts/src/system-status.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the malformed and oversized recovery marker fixtures and their expected reason. No new claim about successful restore behavior.","inputs":["packages/shared/src/__tests__/station-home-archive.test.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Reviewed the malformed and oversized recovery marker fixtures and their expected reason. No new claim about successful restore behavior.","inputs":["packages/shared/src/__tests__/station-home-archive.test.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Reviewed the malformed and oversized recovery marker fixtures and their expected reason. No new claim about successful restore behavior.","inputs":["packages/shared/src/__tests__/station-home-archive.test.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Reviewed the existing checked marker read. Unavailable now reports a bounded reason without exposing file contents or paths. Restore metadata and authority-transfer handling are unchanged.","inputs":["packages/shared/src/station-home-archive.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the existing checked marker read. Unavailable now reports a bounded reason without exposing file contents or paths. Restore metadata and authority-transfer handling are unchanged.","inputs":["packages/shared/src/station-home-archive.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed the existing checked marker read. Unavailable now reports a bounded reason without exposing file contents or paths. Restore metadata and authority-transfer handling are unchanged.","inputs":["packages/shared/src/station-home-archive.ts"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Reviewed the existing checked marker read. Unavailable now reports a bounded reason without exposing file contents or paths. Restore metadata and authority-transfer handling are unchanged.","inputs":["packages/shared/src/station-home-archive.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Reviewed the existing checked marker read. Unavailable now reports a bounded reason without exposing file contents or paths. Restore metadata and authority-transfer handling are unchanged.","inputs":["packages/shared/src/station-home-archive.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the existing checked marker read. Unavailable now reports a bounded reason without exposing file contents or paths. Restore metadata and authority-transfer handling are unchanged.","inputs":["packages/shared/src/station-home-archive.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the checkout wire shape and Git comparison. The optional upstream commit identifies the compared ref across repeated fetches. Existing clients can ignore it and newer clients retain a fallback for older hosts.","inputs":["src-server/services/projects/project-checkout-freshness.ts"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Reviewed update offer and error branches. The launch announcement can be hidden by version or checkout comparison. Release-feed validation, endpoint trust, and update execution retain their existing contract. Local test execution was slot-blocked.","inputs":["src-ui/src/__tests__/CoreUpdateLaunchCheck.test.tsx"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed update offer and error branches. The launch announcement can be hidden by version or checkout comparison. Release-feed validation, endpoint trust, and update execution retain their existing contract. Local test execution was slot-blocked.","inputs":["src-ui/src/__tests__/CoreUpdateLaunchCheck.test.tsx"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Reviewed update offer and error branches. The launch announcement can be hidden by version or checkout comparison. Release-feed validation, endpoint trust, and update execution retain their existing contract. Local test execution was slot-blocked.","inputs":["src-ui/src/__tests__/CoreUpdateLaunchCheck.test.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Reviewed the new checkout case and retained existing Project settings fixtures. The changes cover preview-gated warning visibility and do not alter knowledge or other settings journeys.","inputs":["src-ui/src/__tests__/ProjectSettingsView.test.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the added Project identity, retained timestamp and failure inputs to the existing pane picker. Placement, route selection, Project creation and the scenes in the historical Project walkthrough captures are unaffected by the failed-refresh control. No screenshots were recaptured for those scenes. This review checked that the warning predicate and retry use the classified failure instead of carrying raw transport errors into persistent warning facts.","inputs":["src-ui/src/app-shell/ProjectLayoutRenderer.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the added Project identity, retained timestamp and failure inputs to the existing pane picker. Placement, route selection, Project creation and the scenes in the historical Project walkthrough captures are unaffected by the failed-refresh control. No screenshots were recaptured for those scenes. This review checked that the warning predicate and retry use the classified failure instead of carrying raw transport errors into persistent warning facts.","inputs":["src-ui/src/app-shell/ProjectLayoutRenderer.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the waiting-stop fingerprint and chat-title label. A routine admission backoff does not bring a hidden warning back. Resume, hold and account-switch requests remain in their existing owners.","inputs":["src-ui/src/components/chat-dock/UsageLimitBanner.tsx"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Reviewed the waiting-stop fingerprint and chat-title label. A routine admission backoff does not bring a hidden warning back. Resume, hold and account-switch requests remain in their existing owners.","inputs":["src-ui/src/components/chat-dock/UsageLimitBanner.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the waiting-stop fingerprint and chat-title label. A routine admission backoff does not bring a hidden warning back. Resume, hold and account-switch requests remain in their existing owners.","inputs":["src-ui/src/components/chat-dock/UsageLimitBanner.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed project refresh recovery and warning cleanup after a successful answer. Navigation, shell layout, focus handling and project rows retain the documented contract.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"Reviewed project refresh recovery and warning cleanup after a successful answer. Navigation, shell layout, focus handling and project rows retain the documented contract.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Reviewed project refresh recovery and warning cleanup after a successful answer. Navigation, shell layout, focus handling and project rows retain the documented contract.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Reviewed project refresh recovery and warning cleanup after a successful answer. Navigation, shell layout, focus handling and project rows retain the documented contract.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed project refresh recovery and warning cleanup after a successful answer. Navigation, shell layout, focus handling and project rows retain the documented contract.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"examples/custom-branding/README.md","note":"Reviewed project refresh recovery and warning cleanup after a successful answer. Navigation, shell layout, focus handling and project rows retain the documented contract.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed Apps warning retirement on a successful refresh. App placement, install, and library behavior retain their documented paths.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed Apps warning retirement on a successful refresh. App placement, install, and library behavior retain their documented paths.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed Apps warning retirement on a successful refresh. App placement, install, and library behavior retain their documented paths.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the retained allowance wording and test expectations. Cached windows and their timestamp remain in view after hiding. No change to provider reads or historical data admission.","inputs":["src-ui/src/views/EngineAccountOverview.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the added Project identity, retained timestamp and failure inputs to the existing pane picker. Placement, route selection, Project creation and the scenes in the historical Project walkthrough captures are unaffected by the failed-refresh control. No screenshots were recaptured for those scenes. This review checked that the warning predicate and retry use the classified failure instead of carrying raw transport errors into persistent warning facts.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the added Project identity, retained timestamp and failure inputs to the existing pane picker. Placement, route selection, Project creation and the scenes in the historical Project walkthrough captures are unaffected by the failed-refresh control. No screenshots were recaptured for those scenes. This review checked that the warning predicate and retry use the classified failure instead of carrying raw transport errors into persistent warning facts.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Reviewed the added Project identity, retained timestamp and failure inputs to the existing pane picker. Placement, route selection, Project creation and the scenes in the historical Project walkthrough captures are unaffected by the failed-refresh control. No screenshots were recaptured for those scenes. This review checked that the warning predicate and retry use the classified failure instead of carrying raw transport errors into persistent warning facts.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Reviewed the added Project identity, retained timestamp and failure inputs to the existing pane picker. Placement, route selection, Project creation and the scenes in the historical Project walkthrough captures are unaffected by the failed-refresh control. No screenshots were recaptured for those scenes. This review checked that the warning predicate and retry use the classified failure instead of carrying raw transport errors into persistent warning facts.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Reviewed the added Project identity, retained timestamp and failure inputs to the existing pane picker. Placement, route selection, Project creation and the scenes in the historical Project walkthrough captures are unaffected by the failed-refresh control. No screenshots were recaptured for those scenes. This review checked that the warning predicate and retry use the classified failure instead of carrying raw transport errors into persistent warning facts.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the added Project identity, retained timestamp and failure inputs to the existing pane picker. Placement, route selection, Project creation and the scenes in the historical Project walkthrough captures are unaffected by the failed-refresh control. No screenshots were recaptured for those scenes. This review checked that the warning predicate and retry use the classified failure instead of carrying raw transport errors into persistent warning facts.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the added Project identity, retained timestamp and failure inputs to the existing pane picker. Placement, route selection, Project creation and the scenes in the historical Project walkthrough captures are unaffected by the failed-refresh control. No screenshots were recaptured for those scenes. This review checked that the warning predicate and retry use the classified failure instead of carrying raw transport errors into persistent warning facts.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the added Project identity, retained timestamp and failure inputs to the existing pane picker. Placement, route selection, Project creation and the scenes in the historical Project walkthrough captures are unaffected by the failed-refresh control. No screenshots were recaptured for those scenes. This review checked that the warning predicate and retry use the classified failure instead of carrying raw transport errors into persistent warning facts.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the saved Project display name passed into checkout and kept-worktree warnings. Existing project identity, paths, and mutation contracts are unchanged.","inputs":["src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Reviewed the saved Project display name passed into checkout and kept-worktree warnings. Existing project identity, paths, and mutation contracts are unchanged.","inputs":["src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the saved Project display name passed into checkout and kept-worktree warnings. Existing project identity, paths, and mutation contracts are unchanged.","inputs":["src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed retained Home work and its shared notice. Failed read identities and cached timestamps affect warning visibility; the recent-work selection and actions are unchanged. This review checked that the warning predicate and retry use the classified failure instead of carrying raw transport errors into persistent warning facts.","inputs":["src-ui/src/views/home/useHomeViewModel.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed retained Home work and its shared notice. Failed read identities and cached timestamps affect warning visibility; the recent-work selection and actions are unchanged. This review checked that the warning predicate and retry use the classified failure instead of carrying raw transport errors into persistent warning facts.","inputs":["src-ui/src/views/home/useHomeViewModel.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed failed refreshes over retained Tasks and worktrees. The list and manual recovery actions remain available; worktree inspection and Task operations retain their existing contract. This review checked that the warning predicate and retry use the classified failure instead of carrying raw transport errors into persistent warning facts.","inputs":["src-ui/src/views/project-page/ProjectTasksSection.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the upstream-commit fingerprint and saved Project label. The fetching timestamp still dates the display but does not trigger the warning by itself.","inputs":["src-ui/src/views/project-settings/ProjectCheckoutFreshnessNotice.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed failed refreshes over retained Tasks and worktrees. The list and manual recovery actions remain available; worktree inspection and Task operations retain their existing contract.","inputs":["src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed the direct-pane catalog warning and retained answer. Existing missing-pane errors and admitted pane rendering retain their route and authority checks. This review checked that the warning predicate and retry use the classified failure instead of carrying raw transport errors into persistent warning facts.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the direct-pane catalog warning and retained answer. Existing missing-pane errors and admitted pane rendering retain their route and authority checks. This review checked that the warning predicate and retry use the classified failure instead of carrying raw transport errors into persistent warning facts.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the direct-pane catalog warning and retained answer. Existing missing-pane errors and admitted pane rendering retain their route and authority checks. This review checked that the warning predicate and retry use the classified failure instead of carrying raw transport errors into persistent warning facts.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Reviewed the direct-pane catalog warning and retained answer. Existing missing-pane errors and admitted pane rendering retain their route and authority checks. This review checked that the warning predicate and retry use the classified failure instead of carrying raw transport errors into persistent warning facts.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Reviewed the direct-pane catalog warning and retained answer. Existing missing-pane errors and admitted pane rendering retain their route and authority checks. This review checked that the warning predicate and retry use the classified failure instead of carrying raw transport errors into persistent warning facts.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Reviewed the direct-pane catalog warning and retained answer. Existing missing-pane errors and admitted pane rendering retain their route and authority checks. This review checked that the warning predicate and retry use the classified failure instead of carrying raw transport errors into persistent warning facts.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the direct-pane catalog warning and retained answer. Existing missing-pane errors and admitted pane rendering retain their route and authority checks. This review checked that the warning predicate and retry use the classified failure instead of carrying raw transport errors into persistent warning facts.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Reviewed the direct-pane catalog warning and retained answer. Existing missing-pane errors and admitted pane rendering retain their route and authority checks. This review checked that the warning predicate and retry use the classified failure instead of carrying raw transport errors into persistent warning facts.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/workspace-pane-authoring.md","note":"Reviewed the direct-pane catalog warning and retained answer. Existing missing-pane errors and admitted pane rendering retain their route and authority checks. This review checked that the warning predicate and retry use the classified failure instead of carrying raw transport errors into persistent warning facts.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the direct-pane catalog warning and retained answer. Existing missing-pane errors and admitted pane rendering retain their route and authority checks. This review checked that the warning predicate and retry use the classified failure instead of carrying raw transport errors into persistent warning facts.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]}
+  ]
+}
