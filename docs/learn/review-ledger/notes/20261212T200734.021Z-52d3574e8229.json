@@ -1,0 +1,7 @@
+{
+  "revision": "957a0bc3b63762e651a35d5f916c7dacee1e5abc",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the workspace destination projection against the mounted Command bar test. The exact app match keeps its destination when Settings also matches. The existing empty Go to list and the routes for opening beside stay intact.","inputs":["src-ui/src/__tests__/CommandPalette.test.tsx"]}
+  ]
+}
