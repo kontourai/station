@@ -190,6 +190,8 @@ describe.skipIf(!chromiumAvailable)('a row with a separate action', () => {
         const open = page.getByRole('button', { name: 'Station Control' });
         const check = page.getByRole('button', { name: 'Check now' });
         const geometry = await open.evaluate((button) => {
+          if (!(button instanceof HTMLButtonElement))
+            throw new Error('Expected a native row selection button');
           const content = button.offsetParent;
           const status = content
             ?.querySelector('.page-row__status')
