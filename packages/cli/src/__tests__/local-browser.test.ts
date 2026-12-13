@@ -79,25 +79,31 @@ describe('packaged local browser open', () => {
     );
     expect(JSON.stringify(stdout.mock.calls)).not.toContain(token);
   });
-  test('--print hands over the one-time link instead of launching a browser (#2612)', async () => {
-    const token = 'b'.repeat(43);
-    const open = vi.fn().mockResolvedValue(true);
-    const stdout = vi.fn();
-    await runOpenCommand(['--instance=preview', '--print'], {
-      readRegistry: () => ({ version: 1, instances: { preview: instance } }),
-      isLive: () => true,
-      mintToken: vi.fn().mockResolvedValue(token),
-      open,
-      stdout,
-    });
-    expect(open).not.toHaveBeenCalled();
-    const lines = stdout.mock.calls.map(([line]) => line);
-    expect(lines).toContain(
-      `http://localhost:5492/#station-ui-bootstrap=${token}`,
-    );
-    // Minting replaced any unspent link; the output says so.
-    expect(lines.join('\n')).toContain('replaces any earlier unspent link');
-  });
+  test.each([
+    { flags: [], path: '/' },
+    { flags: ['--manage'], path: '/station?stationTarget=local' },
+  ])(
+    '--print hands over the one-time link to $path without launching a browser (#2612)',
+    async ({ flags, path }) => {
+      const token = 'b'.repeat(43);
+      const open = vi.fn().mockResolvedValue(true);
+      const stdout = vi.fn();
+      await runOpenCommand(['--instance=preview', '--print', ...flags], {
+        readRegistry: () => ({ version: 1, instances: { preview: instance } }),
+        isLive: () => true,
+        mintToken: vi.fn().mockResolvedValue(token),
+        open,
+        stdout,
+      });
+      expect(open).not.toHaveBeenCalled();
+      const lines = stdout.mock.calls.map(([line]) => line);
+      expect(lines).toContain(
+        `http://localhost:5492${path}#station-ui-bootstrap=${token}`,
+      );
+      // Minting replaced any unspent link; the output says so.
+      expect(lines.join('\n')).toContain('replaces any earlier unspent link');
+    },
+  );
   test.each([
     ['127.0.0.1', '127.0.0.1'],
     ['::1', '[::1]'],
@@ -163,7 +169,7 @@ describe('packaged local browser open', () => {
     };
     await runOpenCommand(['--manage'], deps);
     expect(open).toHaveBeenCalledWith(
-      `http://localhost:5492/station#station-ui-bootstrap=${token}`,
+      `http://localhost:5492/station?stationTarget=local#station-ui-bootstrap=${token}`,
     );
     expect(JSON.stringify(stdout.mock.calls)).not.toContain(token);
     await expect(

@@ -43,6 +43,7 @@ import {
 } from '@kontourai/station-contracts/task-graph';
 import { TASK_ROOM_CONTEXT_VERSION } from '@kontourai/station-contracts/task-room-work';
 import { REPOSITORY_SIGN_IN_COMMANDS } from '@kontourai/station-contracts/terminal-transport';
+import { resolveWorkspaceIsolationMode } from '@kontourai/station-contracts/workspace-isolation';
 import { knowledgeRootIncarnationKey } from '@kontourai/station-shared/knowledge-root-identity';
 import { HANDOFF_DEFAULTS } from '@kontourai/station-supervisor/protocol';
 import { zodSchema } from 'ai';
@@ -58,6 +59,7 @@ import {
 } from '../../analytics/source-grant-store.js';
 import { acquireAgentIdentityMutationLockAtHome } from '../../domain/agent-registry.js';
 import { agentIncarnationUnderLock } from '../../domain/config-loader-agents.js';
+import { installedManagedAppSettings } from '../../domain/managed-settings.js';
 import { ProjectFileTransactions } from '../../domain/project-file-transactions.js';
 import { parseProjectPortableIdentity } from '../../domain/project-identity-record.js';
 import {
@@ -923,6 +925,7 @@ import { LocalV1Gateway } from '../../services/inference/local-v1-gateway.js';
 import { DiagnosticsService } from '../../services/infra/diagnostics-service.js';
 import { OperatingStateService } from '../../services/infra/operating-state-service.js';
 import { createServerLogReader } from '../../services/infra/server-log-reader.js';
+import { createStationStorageProbe } from '../../services/infra/station-storage.js';
 import { createStorageReport } from '../../services/infra/storage-report.js';
 import { TroubleshootService } from '../../services/infra/troubleshoot-service.js';
 import {
@@ -4185,6 +4188,12 @@ export function configureRuntimeRoutes(
     createSystemRoutes(
       {
         ...createRuntimeSystemRouteDeps(context),
+        stationStorage: workloadOperator
+          ? createStationStorageProbe(
+              context.configLoader.getProjectHomeDir(),
+              context.featurePreviews.stationFleet,
+            )
+          : undefined,
         workload: {
           ...(workloadOperator ? { operator: workloadOperator } : {}),
           resolveCallerSession: (request) =>
@@ -5133,6 +5142,11 @@ export function configureRuntimeRoutes(
   // principal as the chat that produced the answer. An OS-alias fallback here
   // rejects new principal-owned Sessions and can select legacy-owned history.
   context.app.use('/agents/*', bindConversationReadAuthority);
+  // Tool review also checks Project membership on each save. Give it the
+  // same verified person as the Tool Library, including on the bare POST.
+  context.app.post('/agents', primeRoomRequestPrincipal);
+  context.app.put('/agents/:slug', primeRoomRequestPrincipal);
+  context.app.post('/agents/:slug/tools', primeRoomRequestPrincipal);
   context.app.use('/api/conversations', bindConversationReadAuthority);
   context.app.use('/api/conversations/*', bindConversationReadAuthority);
   context.app.use('/api/search', bindConversationReadAuthority);
@@ -7711,12 +7725,7 @@ export function configureRuntimeRoutes(
     );
   const checkpointHome = context.configLoader.getProjectHomeDir();
   const checkpointIndexStore = new CheckpointIndexStore(checkpointHome);
-  const chatWorkspacePreview = context.featurePreviews.bind({
-    id: 'chat-workspace',
-    label: 'Chat workspace',
-    description:
-      'Try a new chat header, conversation controls and resizable workspace regions.',
-  });
+  const chatWorkspacePreview = context.featurePreviews.chatWorkspace;
   const turnPatchComments = new TurnPatchComments(checkpointHome);
   const requireTurnPatchComments = () => {
     requireFeaturePreview(
@@ -9081,6 +9090,12 @@ export function configureRuntimeRoutes(
     conversationIdOf: conversationIdForResolution,
     logger: context.logger,
   });
+  const startWorkspaceChoice = context.featurePreviews.bind({
+    id: 'start-workspace-choice',
+    label: 'Chat workspace choice',
+    description:
+      'Choose a new worktree or the current checkout for a Project chat on this Station.',
+  });
   const stagedHandoffPreview = context.featurePreviews.bind({
     id: 'staged-agent-changes',
     label: STAGED_CONVERSATION_HANDOFF_PREVIEW.label,
@@ -9416,6 +9431,7 @@ export function configureRuntimeRoutes(
           references,
           binding,
         ),
+      startWorkspaceChoice,
       stagedHandoffEnabled: () =>
         stagedHandoffPreview.select({
           enabled: () => true,
@@ -12388,11 +12404,32 @@ export function configureRuntimeRoutes(
             options,
           );
           if (!options.includeWorktreeBase) return view;
-          const worktreeBase = await readProjectChatWorktreeBase(
-            project,
+          const setting = installedManagedAppSettings()?.entries.get(
+            'defaultWorkspaceIsolation',
+          );
+          const locked = setting?.locked === true;
+          const defaultMode = resolveWorkspaceIsolationMode(
+            locked ? undefined : project.defaultWorkspaceIsolation,
             await context.orchestrationService.resolveStationDefaultWorkspaceIsolation?.(),
           );
-          return worktreeBase ? { ...view, worktreeBase } : view;
+          const showChoice = startWorkspaceChoice.select({
+            enabled: () => true,
+            disabled: () => false,
+          });
+          if (!showChoice && defaultMode !== 'worktree') return view;
+          const worktreeBase = await readProjectChatWorktreeBase(project);
+          return {
+            ...view,
+            ...(defaultMode === 'worktree'
+              ? {
+                  worktreeBase:
+                    worktreeBase === 'not-git' ? 'unchecked' : worktreeBase,
+                }
+              : {}),
+            ...(showChoice
+              ? { workspaceChoice: { defaultMode, locked, worktreeBase } }
+              : {}),
+          };
         },
         identityMutationCurrent: (request, choosingDirectory) => {
           return (
@@ -13093,6 +13130,10 @@ export function configureRuntimeRoutes(
         peerCredentialStore,
         hostname(),
         context.configLoader.getProjectHomeDir(),
+        undefined,
+        async () =>
+          (await context.environmentSecurityService.getPublicHandshake())
+            .environmentId,
       ),
       peerReadiness,
     ),

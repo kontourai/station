@@ -23,10 +23,8 @@ import type { AgentData } from '../../contexts/AgentsContext';
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
 import type { PreparedOutgoingText } from '../../hooks/useChatInput';
 import { useConversationStartTarget } from '../../hooks/useConversationStartTarget';
-import {
-  useExecutionStationCatalog,
-  useExecutionStations,
-} from '../../hooks/useExecutionStationCatalog';
+import { useExecutionStations } from '../../hooks/useExecutionStationCatalog';
+import { useStationModelCatalog } from '../../hooks/useStationModelCatalog';
 import {
   type DraftQuote,
   draftQuoteKeys,
@@ -209,7 +207,7 @@ export function ConversationStationHandoff({
 }) {
   const fieldId = useId();
   const target = useConversationStartTarget(environmentId, true);
-  const catalog = useExecutionStationCatalog(agent, environmentId, false);
+  const catalog = useStationModelCatalog(agent, environmentId, false);
   const gitStatus = useGitStatusQuery(
     sourceProject?.workingDirectory
       ? {

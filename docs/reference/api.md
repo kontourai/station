@@ -577,6 +577,12 @@ that reaches its deadline. Shared workspace mode and shared member reads
 omit the field. The composer blocks Start on `no-commits` when the draft runs
 on this Station and rechecks while the blocked composer is visible.
 
+When **Chat workspace choice** is enabled, an eligible local Project read
+also returns `workspaceChoice` with the effective `defaultMode`, the managed
+`locked` flag and a `worktreeBase` for either default mode. In this view
+`not-git` identifies a folder without a repository and `unchecked` means
+Station could not verify the repository. Shared member reads omit this view.
+
 The person's personal per-engine approval default is queued for a chat's
 first send as before (with its account namespace, so offline replay and
 account switches behave as they did). In a Project chat it travels on `/chat`
@@ -7833,6 +7839,12 @@ is observed at the request; CPU may come from the shared sampler cache and keeps
 its own sample time/age. Older hosts omit `resources`. A missing CPU probe still
 returns 503; unknown CPU load is never fabricated as zero. These observations
 do not grant execution authority or influence admission.
+
+With **Station Fleet** enabled, the personal Station operator can also receive
+`data.resources.storage` with `totalBytes` and `availableBytes` on the volume
+containing the Station home. Available space excludes blocks reserved from the
+Station process. A slow or failed probe omits the field. The response includes
+no directory name or per-Project quota.
 
 `data.workloads` reports workload enforcement state, configured budgets, active
 scopes, recent outcomes and available slice measurements. A recent outcome's

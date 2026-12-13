@@ -2,9 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { STATION_CHIP_NAME } from './helpers/station-chrome';
 import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 
-async function seedUnreachable(page: Page) {
-  let handshakeRequests = 0;
-  await mockShellRecoveryStatus(page, 'https://station.example.ts.net');
+async function seedRemoteSelection(page: Page) {
   await page.addInitScript(() => {
     localStorage.setItem(
       'station-connect-connections',
@@ -29,6 +27,12 @@ async function seedUnreachable(page: Page) {
     );
     localStorage.setItem('station-connect-connections-active', 'remote');
   });
+}
+
+async function seedUnreachable(page: Page) {
+  let handshakeRequests = 0;
+  await mockShellRecoveryStatus(page, 'https://station.example.ts.net');
+  await seedRemoteSelection(page);
   // Readiness owns initial shell rendering; reachability has its own
   // compatibility probe below.
   await page.route('**/api/system/status', (route) =>
@@ -59,6 +63,71 @@ async function seedUnreachable(page: Page) {
     handshakeRequests: () => handshakeRequests,
   };
 }
+
+test('a local management link asks before replacing a saved remote selection', async ({
+  page,
+}) => {
+  await seedRemoteSelection(page);
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'station-locations-v1',
+      JSON.stringify({
+        remote: {
+          pathname: '/projects',
+          search: '?view=recent',
+          savedAt: Date.now(),
+        },
+      }),
+    );
+  });
+  const remoteRequests: string[] = [];
+  await page.route('https://station.example.ts.net/**', async (route) => {
+    remoteRequests.push(route.request().url());
+    await route.abort('connectionrefused');
+  });
+  await page.goto('/station?stationTarget=local');
+  const switchLocal = page.getByRole('button', {
+    name: 'Switch to local Station',
+  });
+  await expect(switchLocal).toBeVisible();
+  await expect(
+    page.getByRole('group', { name: 'Server controls' }),
+  ).toHaveCount(0);
+  const selection = () =>
+    page.evaluate(() =>
+      localStorage.getItem('station-connect-connections-active'),
+    );
+  expect(await selection()).toBe('remote');
+  expect(remoteRequests).toEqual([]);
+  await switchLocal.click();
+  await expect(page).toHaveURL(/\/station$/);
+  await expect(
+    page.getByRole('group', { name: 'Server controls' }),
+  ).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const active = localStorage.getItem(
+          'station-connect-connections-active',
+        );
+        const saved = JSON.parse(
+          localStorage.getItem('station-connect-connections') ?? '[]',
+        );
+        return saved.find((row: { id: string }) => row.id === active)?.url;
+      }),
+    )
+    .toBe(new URL(page.url()).origin);
+  expect(
+    await page.evaluate(
+      () =>
+        JSON.parse(localStorage.getItem('station-locations-v1') ?? '{}').remote,
+    ),
+  ).toMatchObject({ pathname: '/projects', search: '?view=recent' });
+  await page
+    .getByRole('button', { name: 'Server updates', exact: true })
+    .click();
+  await expect(page.getByRole('dialog', { name: 'Updates' })).toBeVisible();
+});
 
 /**
  * A saved connection on a loopback address, from a browser that is not the

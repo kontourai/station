@@ -364,7 +364,7 @@ test('names the active seeded Station the way the chip does', () => {
 test('Switch to says how many Stations this browser saved, and lists only the others', () => {
   openMenu([station, laptop, extras[0]]);
   const scope = document.querySelector('.station-switcher__scope');
-  expect(scope?.textContent).toBe('Switch toon this device · 2');
+  expect(scope?.textContent).toBe('Switch to on this device · 2');
   expect(stationRows()).toEqual(['Laptop', 'Build box']);
 });
 
@@ -406,6 +406,7 @@ test('a Station whose host is down behind its UI proxy reads Unreachable and is 
   const recovering = await screen.findByRole('menuitem', {
     name: 'Laptop, Unreachable',
   });
+  expect(recovering.textContent).toBe('Laptop Unreachable');
   expect(recovering.querySelector('[aria-label="error"]')).not.toBeNull();
   fireEvent.click(recovering);
   expect(select).not.toHaveBeenCalled();
@@ -740,7 +741,7 @@ test('a phone that is itself a device says its access in place of how it is reac
     'This phone’s access: Standard',
   );
   expect(document.querySelector('.station-switcher__scope')?.textContent).toBe(
-    'Switch toon this device · 1',
+    'Switch to on this device · 1',
   );
   expect(
     screen.queryByRole('menuitem', { name: 'Connect a device' }),

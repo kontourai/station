@@ -290,7 +290,11 @@
 
     "packages/cli/src/commands/device-access.ts",
 
-    "packages/cli/src/commands/prompt.ts"
+    "packages/cli/src/commands/prompt.ts",
+
+    "src-ui/src/components/LocalManagementLaunch.tsx",
+
+    "src-ui/src/lib/local-management-destination.ts"
   ],
 
   "checks": [

@@ -33,7 +33,8 @@ const DEV_TRAY_ICON: &[u8] = include_bytes!("../icons/dev/64x64.png");
 /// The installed-service browser opens the service's own fixed
 /// settings destination; the renderer destinations are closed enum members
 /// and never build URLs here.
-const CORE_UPDATE_SETTINGS_PATH: &str = "/settings?view=system&highlight=core-app-updates";
+const CORE_UPDATE_SETTINGS_PATH: &str =
+    "/settings?view=system&highlight=core-app-updates&stationTarget=local";
 const TRAY_NAVIGATION_EVENT: &str = "station://tray-navigation";
 const TRAY_NAVIGATION_TTL: Duration = Duration::from_secs(30);
 const DESKTOP_UPDATE_SETTINGS_ID: &str = "tray-desktop-updates";
@@ -1649,11 +1650,17 @@ fn station_connections_url(manifest: &ServiceManifest) -> Result<String, String>
 }
 
 fn station_overview_url(manifest: &ServiceManifest) -> Result<String, String> {
-    Ok(format!("{}/station", station_ui_url(manifest)?))
+    Ok(format!(
+        "{}/station?stationTarget=local",
+        station_ui_url(manifest)?
+    ))
 }
 
 fn station_paired_devices_url(manifest: &ServiceManifest) -> Result<String, String> {
-    Ok(format!("{}/devices", station_overview_url(manifest)?))
+    Ok(format!(
+        "{}/station/devices?stationTarget=local",
+        station_ui_url(manifest)?
+    ))
 }
 
 fn station_api_origin(manifest: &ServiceManifest) -> Result<String, String> {
@@ -2377,7 +2384,7 @@ mod tests {
         assert_eq!(service_snapshot.ui_label, "Open Station UI (port 3000)");
         assert_eq!(
             service_snapshot.server_updates_url.as_deref(),
-            Some("http://127.0.0.1:3000/settings?view=system&highlight=core-app-updates")
+            Some("http://127.0.0.1:3000/settings?view=system&highlight=core-app-updates&stationTarget=local")
         );
         assert_eq!(
             tray_backend_snapshot(
@@ -3492,7 +3499,7 @@ mod tests {
     fn opens_the_installed_service_fallback_only_at_the_fixed_core_update_path() {
         assert_eq!(
             station_core_update_url(&manifest("127.0.0.1")).unwrap(),
-            "http://127.0.0.1:3000/settings?view=system&highlight=core-app-updates"
+            "http://127.0.0.1:3000/settings?view=system&highlight=core-app-updates&stationTarget=local"
         );
         assert!(station_core_update_url(&manifest("https://example.com")).is_err());
     }
@@ -3553,20 +3560,21 @@ mod tests {
     }
 
     #[test]
-    fn paired_devices_url_is_one_fixed_safe_destination() {
+    fn management_urls_select_the_serving_station() {
         assert_eq!(
             serde_json::to_value(TrayNavigationDestination::StationOverview).unwrap(),
             "stationOverview"
         );
         assert_eq!(
             station_overview_url(&manifest("127.0.0.1")).unwrap(),
-            "http://127.0.0.1:3000/station"
+            "http://127.0.0.1:3000/station?stationTarget=local"
         );
         assert!(station_overview_url(&manifest("https://example.com")).is_err());
         assert_eq!(
             station_paired_devices_url(&manifest("127.0.0.1")).unwrap(),
-            "http://127.0.0.1:3000/station/devices"
+            "http://127.0.0.1:3000/station/devices?stationTarget=local"
         );
+        assert!(station_paired_devices_url(&manifest("https://example.com")).is_err());
     }
 
     #[test]

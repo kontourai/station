@@ -286,13 +286,17 @@ You can use the packaged CLI without installing Desktop.
 | Connect a device | Choose an existing HTTPS address, private Tailscale Serve publication or this computer only. Scan the QR code on the joining device. Keep the invitation private. |
 | Review access requests | Select the request and enter the number shown on the joining device to approve, or deny access. |
 | Devices with access | Inspect a device's scopes. Revoking access requires confirmation and the device must pair again to return. |
-| Server updates | Check the installation and release. For a supported launcher service, confirm the download, then reopen this menu to schedule that staged version when agent turns finish. Reopen it again to cancel a pending restart. |
+| Server updates | Check the installation and release. For a supported launcher service, confirm the download, then reopen this menu to schedule a restart on the staged version when agent turns finish. |
 | Start or stop | Control the installed service. Stopping disconnects devices and asks for confirmation. |
 
 The browser opens on the machine running the command. Over SSH, use the
 terminal options directly. A loopback invitation works only on the host.
 A remote device needs a reachable address. Tailscale publication is opt-in.
-Use `station service status` to check the outcome of a restart.
+
+To cancel a pending restart, reopen **Server updates** and confirm cancellation.
+You can still cancel if the release feed is unavailable. New downloads and
+restart requests require a verified release. Check the outcome with
+`station service status`.
 
 From a checkout, `./station service` also offers installation and removal.
 Lifecycle selections use the same command and rollback receipts as explicit
@@ -656,8 +660,14 @@ launcher does (station#1991).
 station open [--home=<directory>] [--instance=<name>] [--dev-ui-port=<port>] [--manage] [--print]
 ```
 
-Use `station open --manage` to go straight to the Station overview at
-`/station`. Choose **Connect a device** or **Server updates**. Keep any
+Use `station open --manage` or **Manage in browser** to open the local
+Station overview at `/station`. If this browser has another Station selected,
+check the address and choose **Switch to local Station**. This also switches
+other tabs for the same site. To keep the current selection, close the tab
+without switching. If an API override points elsewhere, local controls stay
+closed. Run `station service` on the host instead.
+
+On the overview, choose **Connect a device** or **Server updates**. Keep any
 printed sign-in link private. Use a pairing invitation for another device.
 
 `--print` prints the one-time sign-in link instead of launching a browser, for a
