@@ -9006,6 +9006,15 @@ export function configureRuntimeRoutes(
               sessionId,
               readAuthorityForExecution(userId),
             ),
+          ...(automationChatHold
+            ? {
+                heldFrom: (sessionId: string, coordinator: string) =>
+                  automationChatHold.heldFrom(sessionId, {
+                    sessionId: coordinator,
+                    conversationId: coordinator,
+                  }),
+              }
+            : {}),
           logger: context.logger,
         })
       : undefined;

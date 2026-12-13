@@ -177,6 +177,13 @@ describe('configureRuntimeRoutes: coordinator-session preview', () => {
         conversationSessions: () => [],
         readSessionByThread: () => undefined,
         sessionControlRequestKeys: () => store.sessionControlRequestKeys(),
+        // The held automation chat (#5869) is read from the real store.
+        readAutomationRuleSessionStart: (sessionId: string) =>
+          store.readAutomationRuleSessionStart(sessionId),
+        verifiedSessionOwner: (sessionId: string) =>
+          store.verifiedSessionOwner(sessionId),
+        automationRuleSessionStartsSince: () =>
+          store.automationRuleSessionStartsSince(),
       }),
       orchestrationService: deepStub({
         resolveSessionActingPrincipal: () => ({
@@ -445,5 +452,38 @@ describe('configureRuntimeRoutes: coordinator-session preview', () => {
     const accepted = await initialize();
     expect(accepted.status).toBe(200);
     await accepted.text();
+  });
+
+  // #5869: a held automation chat's notification still wakes the
+  // coordinator, but the wake quotes none of its Agent's text.
+  test('a wake keeps an item for a held automation chat but quotes none of its title', async () => {
+    const { bus, store } = await setup({ previewEnabled: true });
+    store.recordAutomationRuleSessionStart({
+      sessionId: 'worker-held',
+      taskId: 'rule-task',
+      ruleId: 'rule-1',
+      intentId: 'intent-1',
+    });
+    const notify = (sessionId: string, title: string) =>
+      bus.emit(SERVER_EVENTS.NOTIFICATION_DELIVERED, {
+        id: `n-${sessionId}`,
+        category: 'turn-failed',
+        title,
+        metadata: {
+          sessionId,
+          dedupeTag: `turn-completion:${sessionId}:t1`,
+        },
+      });
+    notify('worker-held', 'Held agent title marker');
+    notify('worker-plain', 'Plain worker failed');
+    expect(
+      store
+        .coordinatorStore()
+        .waitingItems(LOCAL_OPERATOR_PRINCIPAL_ID)
+        .map((item) => [item.sessionId, item.title]),
+    ).toEqual([
+      ['worker-held', ''],
+      ['worker-plain', 'Plain worker failed'],
+    ]);
   });
 });
