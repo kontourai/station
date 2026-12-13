@@ -1,0 +1,7 @@
+{
+  "revision": "68911167b1e51eb89fd6b178c2952c9dfc73747c",
+
+  "notes": [
+    {"path":"docs/guides/acp.md","note":"Fix round 2: the serialization sentence now reads as one subject (requests are serialized per engine, npm installs one at a time until the installing process has exited), and says Stop checks who is asking again just before it ends the process. Checked against engine-setup-actions.ts, terminal-sessions.ts closeInternal and the authority route tests.","inputs":["docs/guides/acp.md"]}
+  ]
+}

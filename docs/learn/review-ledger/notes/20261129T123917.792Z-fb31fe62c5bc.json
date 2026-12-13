@@ -1,0 +1,7 @@
+{
+  "revision": "f2d31da7ade02bd038ad1f935d2b5b91c57e7f19",
+
+  "notes": [
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed Browser workspace fit-to-pane and closed-session/reopen claims, plus the current-implementation and proposed capability/replay boundaries in the two design proposals. Only the redundant Browser-specific route min-height override is removed because the shell fill modifier owns it. No session, permission, frame-delivery, viewport protocol or replay behavior changes. Closed-session fixture checks geometry, not live delivery.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.css"]}
+  ]
+}

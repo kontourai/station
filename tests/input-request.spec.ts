@@ -15,7 +15,6 @@ import {
 import { monitorBrowserHealth } from './helpers/browser-health';
 import { test } from './helpers/fixture-audit';
 import {
-  dismissSetupLauncher,
   emitMockOrchestrationEvent,
   installMockOrchestrationConversationEventWindow,
   installMockOrchestrationEventWindow,
@@ -250,7 +249,6 @@ async function openChatWith(
   });
   await page.setViewportSize(DESKTOP);
   await page.goto('/projects/dev/layouts/code?chat=conv-1');
-  await dismissSetupLauncher(page);
   await openChatRegion(page);
   await waitForMockOrchestrationSse(page);
   await page.addStyleTag({
@@ -459,10 +457,10 @@ for (const [label, viewport] of VIEWPORTS) {
         await expect(strip.getByRole('button', { name: 'Deny' })).toBeVisible();
       }
       await expect(
-        decisions.getByRole('button', { name: 'Allow Once' }),
+        decisions.getByRole('button', { name: 'Allow once' }),
       ).toBeVisible();
       await shot(page, testInfo, `${label}-approval-decision`);
-      await decisions.getByRole('button', { name: 'Allow Once' }).click();
+      await decisions.getByRole('button', { name: 'Allow once' }).click();
       await expect
         .poll(() => answers(posted))
         .toEqual([

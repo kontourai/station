@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs';
 import { isIP } from 'node:net';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
-import { PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_MINT_PATH } from '@kontourai/station-contracts/environment-security';
+import {
+  PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_MINT_PATH,
+  PUBLIC_STATION_HANDSHAKE_PATH,
+} from '@kontourai/station-contracts/environment-security';
 import {
   entryOwnedByLiveProcess,
   readInstanceRegistry,
@@ -71,6 +74,37 @@ export function browserHostFor(host: string | undefined): string {
   return isIP(host) === 6 ? `[${host}]` : host;
 }
 
+async function readBrowserTarget(
+  origin: string,
+  browserOrigin?: string,
+): Promise<string> {
+  const response = await fetch(new URL(PUBLIC_STATION_HANDSHAKE_PATH, origin), {
+    redirect: 'error',
+    signal: AbortSignal.timeout(5000),
+    headers: {
+      Accept: 'application/json',
+      ...(browserOrigin && { Origin: browserOrigin }),
+    },
+  });
+  if (browserOrigin && response.status === 403) {
+    throw new Error(
+      `Station refused the dev UI origin. The target must be started with --allowed-origin=${browserOrigin}.`,
+    );
+  }
+  if (!response.ok) {
+    throw new Error(
+      `Station discovery at ${origin} returned HTTP ${response.status}.`,
+    );
+  }
+  const body = (await response.json()) as { environmentId?: unknown } | null;
+  if (typeof body?.environmentId !== 'string' || !body.environmentId) {
+    throw new Error(
+      `Station discovery at ${origin} did not identify a Station.`,
+    );
+  }
+  return body.environmentId;
+}
+
 export async function runOpenCommand(
   args: string[],
   dependencies: {
@@ -82,15 +116,20 @@ export async function runOpenCommand(
   } = {},
 ): Promise<void> {
   const parsed = parseCoreArgs(args);
-  const { print, ...pathFlags } = parsed.flags;
+  const { print, 'dev-ui-port': devUiPort, ...pathFlags } = parsed.flags;
   if (
     parsed.positionals.length ||
     (print !== undefined && print !== true) ||
+    (devUiPort !== undefined &&
+      (typeof devUiPort !== 'string' ||
+        !/^\d{1,5}$/.test(devUiPort) ||
+        Number(devUiPort) < 1024 ||
+        Number(devUiPort) > 65535)) ||
     Object.keys(pathFlags).some((key) => !['home', 'instance'].includes(key)) ||
     Object.values(pathFlags).some((value) => typeof value !== 'string')
   ) {
     throw new Error(
-      'Usage: station open [--home=<directory>] [--instance=<name>] [--print]',
+      'Usage: station open [--home=<directory>] [--instance=<name>] [--dev-ui-port=<port>] [--print]',
     );
   }
   const home = admitStationRuntimeHome(
@@ -114,6 +153,28 @@ export async function runOpenCommand(
     throw new Error(
       'This Station has no recorded browser address. Open it through its owning app.',
     );
+  let visibleUrl = `http://${browserHostFor(target.host)}:${target.uiPort}/`;
+  if (typeof devUiPort === 'string') {
+    const port = Number(devUiPort);
+    if (port === target.port || port === target.uiPort) {
+      throw new Error('Choose a separate loopback port for the dev UI.');
+    }
+    const origin = `http://127.0.0.1:${port}`;
+    const targetId = await readBrowserTarget(`http://127.0.0.1:${target.port}`);
+    let proxiedId: string;
+    try {
+      proxiedId = await readBrowserTarget(origin, origin);
+    } catch (error) {
+      throw new Error(
+        `Dev UI preflight failed at ${origin}. Check that Vite is running with STATION_DEV_API_PORT=${target.uiPort}. ${error instanceof Error ? error.message : ''}`,
+        { cause: error },
+      );
+    }
+    if (proxiedId !== targetId) {
+      throw new Error('The dev UI proxy reached a different Station.');
+    }
+    visibleUrl = `${origin}/`;
+  }
   const token = await (dependencies.mintToken ?? mintLocalBrowserToken)(
     target.port,
     home,
@@ -123,7 +184,6 @@ export async function runOpenCommand(
     throw new Error(
       'This Station could not authorize the browser. Verify that the selected home belongs to the running instance.',
     );
-  const visibleUrl = `http://${browserHostFor(target.host)}:${target.uiPort}/`;
   const link = `${visibleUrl}#station-ui-bootstrap=${token}`;
   const stdout = dependencies.stdout ?? console.log;
   // #2612: for a browser this command cannot launch (a simulator, another
@@ -137,7 +197,7 @@ export async function runOpenCommand(
   }
   if (!(await (dependencies.open ?? openBrowser)(link))) {
     throw new Error(
-      'Could not launch the browser. Run `station open --print` to get a link to open yourself, or open Station from its tray menu.',
+      'Could not launch the browser. Run the same command with --print (station open --print) to get a fresh sign-in link.',
     );
   }
   stdout(`Opened Station ${id} at ${visibleUrl}`);

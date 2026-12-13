@@ -23,6 +23,20 @@ import {
   clipboardWrites,
 } from './clipboard-stubs';
 
+vi.mock('../components/browser-activity/InlineBrowserActivity', () => ({
+  InlineBrowserActivity: ({
+    active,
+    children,
+  }: {
+    active: boolean;
+    children: React.ReactNode;
+  }) => (
+    <section className="inline-browser-activity" data-active={String(active)}>
+      {children}
+    </section>
+  ),
+}));
+
 vi.mock('../contexts/AgentsContext', () => ({
   useAgents: () => [],
 }));
@@ -66,9 +80,124 @@ vi.mock('../components/icons/UserIcon', () => ({
   UserIcon: () => <span aria-hidden="true">U</span>,
 }));
 
+import { BrowserActivityContext } from '../components/chat/BrowserActivityContext';
 import { ChatMessageList } from '../components/chat/ChatMessageList';
 import { CHAT_READER_RESTORE_EVENT } from '../components/chat/chatScrollAnchor';
+import { activeChatsStore } from '../contexts/active-chats-store';
 import { deviceSettingsStore } from '../lib/device-settings-store';
+
+test('keeps one live browser activity through persisted rows and settlement', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const first = {
+    type: 'tool-invocation' as const,
+    toolCallId: 'open',
+    toolName: 'mcp__station-browser__browser_open',
+    input: {},
+    output: { ok: true, session: { browserSessionId: 'tab-a' } },
+  };
+  const click = {
+    type: 'tool-invocation' as const,
+    toolCallId: 'click',
+    toolName: 'mcp__station-browser__browser_click',
+    input: { browserSessionId: 'tab-a' },
+    output: 'ok',
+  };
+  const base = {
+    id: 'browser-thread',
+    currentSessionId: 'browser-thread',
+    openTurnId: 'turn-a',
+    orchestrationSessionStarted: true,
+    orchestrationTurnOpen: true,
+    agentSlug: agentId('dev-agent'),
+    agentName: 'Dev Agent',
+    title: 'Browser',
+    input: '',
+    attachments: [],
+    queuedMessages: [],
+    inputHistory: [],
+    status: 'idle' as const,
+    createdAt: 1,
+    updatedAt: 1,
+    source: 'manual' as const,
+  };
+  const messages = [
+    {
+      role: 'assistant' as const,
+      id: 'browser-message-one',
+      content: '',
+      turnId: 'turn-a',
+      contentParts: [first],
+    },
+    {
+      role: 'assistant' as const,
+      id: 'browser-message-two',
+      content: 'Between calls',
+      turnId: 'turn-a',
+      contentParts: [
+        { type: 'text' as const, content: 'Between calls' },
+        click,
+      ],
+    },
+  ];
+  const scope = {
+    apiBase: '/station',
+    requestScope: { apiBase: '/station', authorityKey: 'a' },
+    projectSlug: 'p',
+    threadIds: ['browser-thread'],
+    conversationKey: 'c',
+  };
+  activeChatsStore.initChat('browser-thread', {
+    agentSlug: 'dev-agent',
+    agentName: 'Dev Agent',
+    title: 'Browser',
+  });
+  activeChatsStore.updateChat('browser-thread', {
+    streamingMessage: { role: 'assistant', content: '', contentParts: [first] },
+  });
+  const view = (live: boolean, rows = messages, suppress = true) => (
+    <QueryClientProvider client={client}>
+      <BrowserActivityContext.Provider value={scope}>
+        <ChatMessageList
+          activeSession={{
+            ...base,
+            orchestrationTurnOpen: live,
+            messages: rows,
+          }}
+          fontSize={14}
+          showReasoning={false}
+          showToolDetails={false}
+          suppressStreamingRow={suppress}
+        />
+      </BrowserActivityContext.Provider>
+    </QueryClientProvider>
+  );
+  const rendered = render(view(true, [], false));
+  await waitFor(() =>
+    expect(
+      document
+        .querySelector('.inline-browser-activity')
+        ?.getAttribute('data-active'),
+    ).toBe('true'),
+  );
+  const viewer = document.querySelector('.inline-browser-activity');
+  rendered.rerender(view(true, messages, false));
+  await waitFor(() => expect(screen.getByText('Between calls')).toBeTruthy());
+  expect(document.querySelector('.inline-browser-activity')).toBe(viewer);
+  expect(document.querySelectorAll('.inline-browser-activity')).toHaveLength(1);
+  rendered.rerender(view(false));
+  await waitFor(() =>
+    expect(
+      document
+        .querySelector('.inline-browser-activity')
+        ?.getAttribute('data-active'),
+    ).toBe('false'),
+  );
+  expect(document.querySelectorAll('.inline-browser-activity')).toHaveLength(1);
+  activeChatsStore.removeChat('browser-thread');
+  client.clear();
+});
 
 describe('ChatMessageList', () => {
   test('only the current Station completion notices appear in the transcript', () => {
@@ -123,7 +252,6 @@ describe('ChatMessageList', () => {
       attachments: [],
       queuedMessages: [],
       inputHistory: [],
-      hasUnread: false,
       status: 'idle' as const,
       createdAt: 1,
       updatedAt: 1,
@@ -605,7 +733,6 @@ describe('ChatMessageList', () => {
           attachments: [],
           queuedMessages: [],
           inputHistory: [],
-          hasUnread: false,
           status: 'sending',
           createdAt: Date.now(),
           updatedAt: Date.now(),
@@ -632,13 +759,26 @@ describe('ChatMessageList', () => {
   });
 
   test('consumes a routed message anchor and reveals its transcript row', () => {
-    const previousHash = window.location.hash;
+    const previousUrl = window.location.href;
+    const previousScrollIntoView = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'scrollIntoView',
+    );
+    const layout = vi
+      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.getAttribute('role') === 'log' ? 400 : 0;
+      });
     const scrollIntoView = vi.fn();
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
       configurable: true,
       value: scrollIntoView,
     });
-    window.location.hash = 'station-message=returned-anchor';
+    window.history.replaceState(
+      window.history.state,
+      '',
+      '#station-message=returned-anchor',
+    );
     try {
       render(
         <ChatMessageList
@@ -661,8 +801,23 @@ describe('ChatMessageList', () => {
         />,
       );
       expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
+      expect(scrollIntoView.mock.contexts).toEqual([
+        screen
+          .getByText('the search destination')
+          .closest('[data-chat-message-key]'),
+      ]);
     } finally {
-      window.location.hash = previousHash;
+      window.history.replaceState(window.history.state, '', previousUrl);
+      layout.mockRestore();
+      if (previousScrollIntoView) {
+        Object.defineProperty(
+          HTMLElement.prototype,
+          'scrollIntoView',
+          previousScrollIntoView,
+        );
+      } else {
+        Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+      }
     }
   });
 
@@ -723,10 +878,7 @@ describe('ChatMessageList', () => {
     ).toEqual(['short question', 'short answer']);
   });
 
-  test('renders settled work inline, inside the message row, in reading order', () => {
-    // archive#2652 redesign: no "Show N work activities" gate — a settled
-    // turn's activities interleave with its prose exactly as `contentParts`
-    // orders them, as quiet rows inside the one message row.
+  test('keeps settled work in reading order when the summary opens', async () => {
     const messages = [
       {
         role: 'assistant' as const,
@@ -764,20 +916,26 @@ describe('ChatMessageList', () => {
       </QueryClientProvider>,
     );
 
-    expect(
-      screen.queryByRole('button', { name: /work activities/ }),
-    ).toBeNull();
-    const messageRow = container.querySelector('.message-row');
-    expect(messageRow).toBeTruthy();
-    const text = messageRow!.textContent ?? '';
-    const order = [
-      text.indexOf('Searched anchor contract'),
-      text.indexOf('Interleaved narration.'),
-      text.indexOf('Read app.tsx'),
-      text.indexOf('Completed'),
-    ];
-    expect(order.every((position) => position >= 0)).toBe(true);
-    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(screen.getByText('Completed')).toBeTruthy();
+    const summary = await screen.findByRole('button', {
+      name: /Read 1 file, ran 1 search/i,
+    });
+    expect(container.querySelector('.message-row')?.contains(summary)).toBe(
+      true,
+    );
+    fireEvent.click(summary);
+
+    const items = await Promise.all([
+      screen.findByText('Searched anchor contract'),
+      screen.findByText('Interleaved narration.'),
+      screen.findByText('Read app.tsx'),
+    ]);
+    for (const [index, item] of items.slice(0, -1).entries()) {
+      expect(
+        item.compareDocumentPosition(items[index + 1]!) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
   });
 
   test('renders the streaming message when a session is active with no persisted messages', () => {
@@ -793,7 +951,6 @@ describe('ChatMessageList', () => {
           attachments: [],
           queuedMessages: [],
           inputHistory: [],
-          hasUnread: false,
           status: 'sending',
           createdAt: Date.now(),
           updatedAt: Date.now(),
@@ -826,7 +983,6 @@ describe('ChatMessageList', () => {
           attachments: [],
           queuedMessages: [],
           inputHistory: [],
-          hasUnread: false,
           status: 'sending',
           createdAt: 1,
           updatedAt: 1,
@@ -859,7 +1015,6 @@ describe('ChatMessageList', () => {
       attachments: [],
       queuedMessages: [],
       inputHistory: [],
-      hasUnread: false,
       status: 'idle' as const,
       createdAt: 1,
       updatedAt: 1,
@@ -918,7 +1073,6 @@ describe('ChatMessageList', () => {
           attachments: [],
           queuedMessages: [],
           inputHistory: [],
-          hasUnread: false,
           status: 'idle',
           createdAt: Date.now(),
           updatedAt: Date.now(),
@@ -949,7 +1103,6 @@ describe('ChatMessageList', () => {
           attachments: [],
           queuedMessages: [],
           inputHistory: [],
-          hasUnread: false,
           status: 'idle',
           createdAt: Date.now(),
           updatedAt: Date.now(),
@@ -1231,7 +1384,6 @@ describe('ChatMessageList', () => {
             attachments: [],
             queuedMessages: [],
             inputHistory: [],
-            hasUnread: false,
             status: 'idle',
             createdAt: Date.now(),
             updatedAt: Date.now(),

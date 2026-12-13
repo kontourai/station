@@ -1,6 +1,7 @@
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement, ReactNode } from 'react';
+import { conversationConnection } from '../components/conversation/__tests__/fixtures';
 /**
  * @vitest-environment jsdom
  *
@@ -25,7 +26,6 @@ import {
   engineConnectionId,
   engineId,
 } from '@kontourai/station-contracts/agent-identity';
-import { ENGINE_CAPABILITY_MATRICES } from '@kontourai/station-contracts/engine-capability-matrix';
 import type {
   InstalledSkillExperienceV1,
   SkillExperienceDefinitionV1,
@@ -42,7 +42,15 @@ import {
   within,
 } from '@testing-library/react';
 import type { ComponentProps } from 'react';
-import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest';
 import type { AgentData } from '../contexts/AgentsContext';
 import type { ProjectMetadata } from '../contexts/ProjectsContext';
 import {
@@ -54,6 +62,14 @@ import { resetStartChoicesForTests } from '../hooks/useStartSelection';
 
 // The Station control reads this caller's Station inventory; its own
 // behavior is covered in `StartStationControl.test.tsx`.
+const stationResolver = vi.hoisted(() => ({
+  current: null as ReturnType<
+    typeof import('../connections/StationConnectionsContext').useStationConnectionsOptional
+  >,
+}));
+vi.mock('../connections/StationConnectionsContext', () => ({
+  useStationConnectionsOptional: () => stationResolver.current,
+}));
 vi.mock('../components/chat-start/StartStationControl', () => ({
   StartStationControl: () => <span>Runs on this Station</span>,
 }));
@@ -123,6 +139,36 @@ const selectionModelState = {
   loading: false,
   refreshSetup: undefined as (() => Promise<void>) | undefined,
 };
+
+// What the engine's accounts read answers when a start held for a sign-in
+// checks the account at the last moment.
+const accountRead = vi.hoisted(() => ({
+  activeProfileRef: null as string | null,
+  authState: 'authenticated',
+  namespace: 'ns-1' as string | undefined,
+  fails: false,
+}));
+vi.mock('@kontourai/station-sdk/engine-accounts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fetchEngineAccounts: async () => {
+    if (accountRead.fails) throw new Error('unavailable');
+    return {
+      engine: 'codex',
+      activeProfileRef: accountRead.activeProfileRef,
+      accounts: [
+        {
+          ref: null,
+          label: 'Default account',
+          authState: accountRead.authState,
+          login: 'device-code',
+          ...(accountRead.namespace !== undefined
+            ? { namespace: accountRead.namespace }
+            : {}),
+        },
+      ],
+    };
+  },
+}));
 
 // Undefined except where a test needs the task launcher's authority scope.
 const hostScope = vi.hoisted(() => ({
@@ -292,6 +338,16 @@ const { pluginAuthoringComposerDraft } = await import(
   '../views/plugin-management/plugin-authoring-primer'
 );
 
+beforeEach(() => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+});
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -342,77 +398,6 @@ function renderModal(onSelect = vi.fn()) {
   return onSelect;
 }
 
-function renderForkModal(
-  onSelect = vi.fn(),
-  mode: {
-    pending?: boolean;
-    error?: string | null;
-  } = {},
-) {
-  render(
-    <NewChatModal
-      projectIconBySlug={new Map()}
-      agents={selectionModelState.agents}
-      projects={[]}
-      onSelect={onSelect}
-      onClose={vi.fn()}
-      mode={{
-        kind: 'fork',
-        preferredAgentSlug: 'assistant',
-        sourceModel: 'historical-source-model',
-        disclosure:
-          'Engine cursor, tool state, and approval state do not carry.',
-        ...mode,
-      }}
-    />,
-  );
-  return onSelect;
-}
-
-test('late project context preserves the preferred fork Agent', () => {
-  selectionModelState.agents = [
-    { ...AGENT, slug: agentId('other'), name: 'Other' },
-    AGENT,
-  ];
-  const props = {
-    agents: selectionModelState.agents,
-    activeProjectSlug: 'dev',
-    onSelect: vi.fn(),
-    onClose: vi.fn(),
-    mode: {
-      kind: 'fork' as const,
-      preferredAgentSlug: 'assistant',
-      sourceModel: 'historical-source-model',
-      disclosure: 'Fork independently',
-    },
-  };
-  const view = render(
-    <NewChatModal projectIconBySlug={new Map()} {...props} projects={[]} />,
-  );
-  const source = () =>
-    document.querySelector('button[data-agent-slug="assistant"]')!;
-  expect(source().className).toContain('new-chat-modal__agent--selected');
-  view.rerender(
-    <NewChatModal
-      projectIconBySlug={new Map()}
-      {...props}
-      projects={[
-        {
-          id: 'dev',
-          slug: 'dev',
-          name: 'Dev',
-          description: '',
-          workingDirectory: '/workspace/dev',
-          hasWorkingDirectory: true,
-          layoutCount: 0,
-          hasKnowledge: false,
-        },
-      ]}
-    />,
-  );
-  expect(source().className).toContain('new-chat-modal__agent--selected');
-});
-
 function clickAgent(slug: string) {
   // Two buttons carry the agent's accessible name (the row and its model
   // configurator); target the row by its slug attribute.
@@ -425,67 +410,6 @@ function clickAgent(slug: string) {
 }
 
 describe('NewChatModal select dispatch invariant (#3013)', () => {
-  test.each([
-    ['none', 'Native engine fork unavailable'],
-    ['emulated', 'Engine fork is emulated'],
-    ['native', 'Native engine fork declared'],
-  ] as const)(
-    'fork disclosure follows the selected engine durability profile: %s',
-    (state, label) => {
-      const profile = ENGINE_CAPABILITY_MATRICES.station.durability.fork;
-      const original = profile.state;
-      try {
-        profile.state = state;
-        renderForkModal();
-        expect(screen.getByText(label)).toBeTruthy();
-      } finally {
-        profile.state = original;
-      }
-    },
-  );
-  test('fork mode defaults to the source Agent and explicitly discloses replay-only state', async () => {
-    selectionModelState.agents = [AUTHORED_CODEX, AGENT];
-    renderForkModal();
-
-    expect(screen.getByRole('region', { name: 'Fork from here' })).toBeTruthy();
-    expect(screen.getByRole('note').textContent).toMatch(
-      /new independent conversation.*engine cursor.*tool state.*approval state do not carry/i,
-    );
-    await waitFor(() => {
-      const preferred = document.querySelector(
-        'button[data-agent-slug="assistant"]',
-      ) as HTMLButtonElement;
-      expect(preferred.className).toContain('new-chat-modal__agent--selected');
-    });
-  });
-
-  test('fork pending state blocks duplicate selection and keeps cancel available', () => {
-    const onSelect = renderForkModal(vi.fn(), { pending: true });
-    const row = document.querySelector(
-      'button[data-agent-slug="assistant"]',
-    ) as HTMLButtonElement;
-    expect(row.disabled).toBe(true);
-    fireEvent.click(row);
-    expect(onSelect).not.toHaveBeenCalled();
-    expect(screen.getByRole('status').getAttribute('aria-busy')).toBe('true');
-    expect(
-      (screen.getByRole('button', { name: 'Cancel fork' }) as HTMLButtonElement)
-        .disabled,
-    ).toBe(false);
-  });
-
-  test('fork failure remains visible so the same selection can retry', () => {
-    const onSelect = renderForkModal(vi.fn(), {
-      error: 'Temporary fork failure',
-    });
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Temporary fork failure',
-    );
-    clickAgent('assistant');
-    expect(onSelect).toHaveBeenCalledTimes(1);
-    expect(onSelect.mock.calls[0][4]).toBe('historical-source-model');
-  });
-
   test('global context dispatches', () => {
     selectionModelState.isGlobal = true;
     const onSelect = renderModal();
@@ -785,7 +709,7 @@ describe('NewChatModal select dispatch invariant (#3013)', () => {
     expect(onSelect.mock.calls[0][0].slug).toBe('codex-agent');
   });
 
-  test('a failed Enable surfaces the server message instead of failing silently', async () => {
+  test('a failed Enable surfaces recovery copy without leaking the registry error', async () => {
     selectionModelState.agents = [ENABLEABLE_ALIAS];
     materializeMock.mockRejectedValueOnce(new Error('registry write refused'));
     const onSelect = renderModal();
@@ -798,9 +722,10 @@ describe('NewChatModal select dispatch invariant (#3013)', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('alert').textContent).toMatch(
-        /could not enable codex.*registry write refused/i,
+        /Station couldn't turn on Codex\. Open it in Customize › Engines to see what it needs\./,
       );
     });
+    expect(screen.queryByText(/registry write refused/i)).toBeNull();
     expect(onSelect).not.toHaveBeenCalled();
   });
 
@@ -1426,9 +1351,11 @@ describe('the start composer in the dock', () => {
   const startButton = () =>
     screen.getByRole('button', { name: 'Start' }) as HTMLButtonElement;
   async function chooseInMenu(chip: string, slug: string) {
+    fireEvent.click(screen.getByTestId('run-setup-trigger'));
     fireEvent.click(screen.getByRole('button', { name: chip }));
     await screen.findByRole('dialog', { name: 'Choose agent' });
     clickAgent(slug);
+    fireEvent.click(screen.getByRole('button', { name: 'Close settings' }));
   }
 
   test('typing and choosing another Agent do not open a chat; Start starts the chosen Agent once with the message', async () => {
@@ -1440,9 +1367,7 @@ describe('the start composer in the dock', () => {
     expect(onSelect).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog', { name: 'Choose agent' })).toBeNull();
     expect(message().value).toBe('Review this change');
-    expect(
-      screen.getByRole('button', { name: 'Agent: Codex Agent' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Codex Agent/ })).toBeTruthy();
     fireEvent.click(startButton());
     fireEvent.submit(screen.getByRole('form', { name: 'Start work' }));
     expect(onSelect).toHaveBeenCalledTimes(1);
@@ -1468,7 +1393,7 @@ describe('the start composer in the dock', () => {
     const onSelect = start();
     fireEvent.change(message(), { target: { value: 'Keep this draft' } });
     expect(
-      (await screen.findByRole('region', { name: 'Set up an AI connection' }))
+      (await screen.findByRole('region', { name: 'Set up an engine' }))
         .textContent,
     ).toContain('connection offline');
     expect(startButton().disabled).toBe(true);
@@ -1504,9 +1429,7 @@ describe('the start composer in the dock', () => {
     fireEvent.change(message(), { target: { value: 'Wait until I send' } });
     fireEvent.click(await screen.findByRole('button', { name: /Enable/ }));
     await waitFor(() =>
-      expect(
-        screen.getByRole('button', { name: 'Agent: Codex Agent' }),
-      ).toBeTruthy(),
+      expect(screen.getByRole('button', { name: /^Codex Agent/ })).toBeTruthy(),
     );
     expect(onSelect).not.toHaveBeenCalled();
     expect(materializeMock).not.toHaveBeenCalled();
@@ -1630,14 +1553,18 @@ describe('the start composer in the dock', () => {
     },
   );
 
-  test.each([false, true])(
-    'a paired chat chooses the receiver project and reports open failures (failure: %s)',
-    async (openFails) => {
+  test.each([
+    [false, true],
+    [true, true],
+    [false, false],
+  ])(
+    'a paired chat chooses the receiver project and reports open failures (failure: %s, locally ready: %s)',
+    async (openFails, locallyReady) => {
       const fingerprint = 'c'.repeat(64);
       const profile: AgentData = {
         slug: agentId('codex'),
         name: 'Codex',
-        available: true,
+        available: locallyReady,
         definitionFingerprint: fingerprint,
       };
       selectionModelState.agents = [profile];
@@ -1670,13 +1597,30 @@ describe('the start composer in the dock', () => {
         credential: 'source-token',
         requestAuthority: hostScope.current!,
       }));
-      const onPeerChatStarted = vi.fn(() => {
+      const connection = conversationConnection('relay');
+      const startConnection = {
+        ...connection,
+        environmentId: 'peer-kontour',
+        targetApiBase:
+          'http://station.test/api/environments/peers/peer-kontour/chat-api',
+        requestScope: hostScope.current!,
+        binding: { ...connection.binding, environmentId: 'peer-kontour' },
+      };
+      stationResolver.current = {
+        ready: true,
+        remoteEnabled: true,
+        resolve: async () => ({
+          connection: startConnection,
+          release: () => {},
+        }),
+      };
+      const onConversationStarted = vi.fn(() => {
         if (openFails) throw new Error('Could not open the chat.');
       });
       const onTaskStarted = vi.fn();
       const onSelect = start(vi.fn(), {
         initialPrompt: 'Which machine is this?',
-        onPeerChatStarted,
+        onConversationStarted,
         onTaskStarted,
         startSelection: {
           context: '__global__',
@@ -1701,22 +1645,18 @@ describe('the start composer in the dock', () => {
       );
       await waitFor(() => expect(startButton().disabled).toBe(false));
       fireEvent.click(startButton());
-      expect(onPeerChatStarted).toHaveBeenCalledWith(
+      expect(onConversationStarted).toHaveBeenCalledWith(
         profile,
         expect.objectContaining({
-          environmentId: 'peer-kontour',
+          connection: startConnection,
           projectSlug: 'windows-checkout',
           model: 'remote-model',
-          pending: expect.objectContaining({
-            text: 'Which machine is this?',
-            dispatched: false,
-          }),
+          text: 'Which machine is this?',
         }),
       );
       if (openFails)
-        expect(
-          await screen.findByText('Could not open the chat.'),
-        ).toBeTruthy();
+        expect(await screen.findByText('Try again in a moment.')).toBeTruthy();
+      expect(screen.queryByText('Could not open the chat.')).toBeNull();
       expect(onTaskStarted).not.toHaveBeenCalled();
       expect(onSelect).not.toHaveBeenCalled();
       expect(
@@ -1863,6 +1803,181 @@ describe('the start composer in the dock', () => {
     });
   });
 
+  describe('a start held for a sign-in is bound to what the person signed in to', () => {
+    const SCOPE = {
+      apiBase: 'http://station.test',
+      authorityKey: 'authority-a',
+      isCurrent: () => true,
+    };
+    const BINDING = {
+      stationKey: JSON.stringify([SCOPE.apiBase, SCOPE.authorityKey]),
+      station: 'current',
+      connectionId: 'codex',
+      agentSlug: 'codex-agent',
+      account: 'default' as const,
+      namespace: 'ns-1',
+    };
+    beforeEach(() => {
+      Object.assign(accountRead, {
+        activeProfileRef: null,
+        authState: 'authenticated',
+        namespace: 'ns-1',
+        fails: false,
+      });
+    });
+    const bound = (
+      binding: Partial<typeof BINDING> | undefined = {},
+      extra: Partial<ComponentProps<typeof NewChatModal>> = {},
+    ) => {
+      selectionModelState.agents = [AGENT, AUTHORED_CODEX];
+      selectionModelState.recommendedAgent = AGENT;
+      hostScope.current = SCOPE;
+      const onBoundStart = vi.fn();
+      const onSelect = start(vi.fn(), {
+        startWithDefault: true,
+        initialPrompt: 'From Home',
+        startSelection: { context: '__global__', agentSlug: 'codex-agent' },
+        startBinding: { ...BINDING, ...binding },
+        onBoundStart,
+        ...extra,
+      });
+      return { onSelect, onBoundStart };
+    };
+
+    test('a binding that still holds starts the chat once and leaves the verdict to its first send', async () => {
+      const { onSelect, onBoundStart } = bound();
+      await waitFor(() => expect(onSelect).toHaveBeenCalledTimes(1));
+      expect(onSelect.mock.calls[0][0].slug).toBe('codex-agent');
+      // The chat is open, but Station has not admitted its first send: the
+      // dock reports the start accepted only once it has.
+      expect(onBoundStart).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      [
+        'the Agent now runs on another connection',
+        { connectionId: 'another-connection' },
+        /runs on a different connection/,
+      ],
+      [
+        'the page is connected to another Station',
+        {
+          stationKey: JSON.stringify([SCOPE.apiBase, 'authority-b']),
+        },
+        /different Station than the one you signed in on/,
+      ],
+      [
+        'the message would run on another Station',
+        { station: 'env-elsewhere' },
+        /would now run on a different Station/,
+      ],
+      [
+        'the start names another Agent',
+        { agentSlug: 'assistant' },
+        /not the one this would start/,
+      ],
+    ])(
+      'nothing starts and the message is kept when %s after Home handed off',
+      async (_what, change, sentence) => {
+        const { onSelect, onBoundStart } = bound(change);
+        expect(await screen.findByText(sentence)).toBeTruthy();
+        expect(screen.getByText(/Your message was not sent/)).toBeTruthy();
+        expect(message().value).toBe('From Home');
+        expect(onSelect).not.toHaveBeenCalled();
+        expect(onBoundStart).toHaveBeenCalledExactlyOnceWith('refused');
+      },
+    );
+
+    test.each([
+      [
+        'a saved profile became the one chats run on after Home read the account',
+        () => {
+          accountRead.activeProfileRef = 'work';
+        },
+        /run on a saved account/,
+      ],
+      [
+        'the engine now keeps its sign-in in another credential namespace',
+        () => {
+          accountRead.namespace = 'ns-2';
+        },
+        /keeps its sign-in somewhere other than where you signed in/,
+      ],
+      [
+        'the default account is no longer signed in',
+        () => {
+          accountRead.authState = 'unauthenticated';
+        },
+        /could not confirm the sign-in/,
+      ],
+      [
+        'the read cannot say',
+        () => {
+          accountRead.fails = true;
+        },
+        /could not confirm the sign-in/,
+      ],
+    ])(
+      'the account is read at the final start: %s, so nothing is sent and the message is kept',
+      async (_what, change, sentence) => {
+        change();
+        const { onSelect, onBoundStart } = bound();
+        expect(await screen.findByText(sentence)).toBeTruthy();
+        expect(message().value).toBe('From Home');
+        expect(onSelect).not.toHaveBeenCalled();
+        expect(onBoundStart).toHaveBeenCalledExactlyOnceWith('refused');
+      },
+    );
+
+    test('a start the dock does not accept is not reported as verified', async () => {
+      selectionModelState.agents = [AGENT, AUTHORED_CODEX];
+      selectionModelState.recommendedAgent = AGENT;
+      hostScope.current = SCOPE;
+      const onBoundStart = vi.fn();
+      const onSelect = start(
+        vi.fn(async () => {
+          throw new Error('the chat could not open');
+        }),
+        {
+          startWithDefault: true,
+          initialPrompt: 'From Home',
+          startSelection: { context: '__global__', agentSlug: 'codex-agent' },
+          startBinding: BINDING,
+          onBoundStart,
+        },
+      );
+      await waitFor(() => expect(onSelect).toHaveBeenCalledTimes(1));
+      await waitFor(() =>
+        expect(onBoundStart).toHaveBeenCalledExactlyOnceWith('refused'),
+      );
+    });
+
+    test('a binding that did not parse starts nothing and keeps the message', async () => {
+      const { onSelect } = bound(undefined, {
+        startBinding: undefined,
+        startBindingInvalid: true,
+      });
+      expect(await screen.findByText(/Your message was not sent/)).toBeTruthy();
+      expect(message().value).toBe('From Home');
+      expect(onSelect).not.toHaveBeenCalled();
+    });
+
+    test('a start the dock already refused when it took the request shows the message and says why', async () => {
+      selectionModelState.agents = [AGENT, AUTHORED_CODEX];
+      const onSelect = start(vi.fn(), {
+        initialPrompt: 'From Home',
+        startRefusal: 'this page is connected to a different Station',
+      });
+      expect(
+        await screen.findByText(
+          /this page is connected to a different Station/,
+        ),
+      ).toBeTruthy();
+      expect(message().value).toBe('From Home');
+      expect(onSelect).not.toHaveBeenCalled();
+    });
+  });
+
   // #3350 item 1: the dock names a project the list has not loaded. The
   // start waits instead of running global with the global Model.
   test('a bound project whose list is still loading holds the chips and the start', async () => {
@@ -2003,6 +2118,7 @@ describe('the start composer in the dock', () => {
   test('Enter on an Agent that cannot start does not choose it', async () => {
     selectionModelState.agents = [AGENT, UNAVAILABLE_AGENT];
     start();
+    fireEvent.click(screen.getByTestId('run-setup-trigger'));
     fireEvent.click(screen.getByRole('button', { name: 'Agent: Assistant' }));
     const menu = await screen.findByRole('dialog', { name: 'Choose agent' });
     const search = within(menu).getByRole('textbox', { name: 'Search agents' });
@@ -2215,4 +2331,41 @@ test('New Task start surface retains its label and Escape closes it', () => {
     key: 'Escape',
   });
   expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+// The draft reports what it holds: its text, and whether it has attachments, so
+// the pane that owns it can tell an empty draft from one that is only files.
+describe('the draft reports its text and its attachments', () => {
+  const renderWith = (extra: Partial<ComponentProps<typeof NewChatModal>>) => {
+    const onDraftChange = vi.fn();
+    render(
+      <NewChatModal
+        projectIconBySlug={new Map()}
+        agents={selectionModelState.agents}
+        projects={[]}
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+        onDraftChange={onDraftChange}
+        {...extra}
+      />,
+    );
+    return onDraftChange;
+  };
+
+  test('files alone: no text, one attachment', () => {
+    const onDraftChange = renderWith({
+      initialFiles: [new File(['x'], 'notes.txt')],
+    });
+    expect(onDraftChange).toHaveBeenLastCalledWith('', true);
+  });
+
+  test('text alone: no attachment', () => {
+    const onDraftChange = renderWith({ initialPrompt: 'Some words' });
+    expect(onDraftChange).toHaveBeenLastCalledWith('Some words', false);
+  });
+
+  test('nothing: empty and no attachment', () => {
+    const onDraftChange = renderWith({});
+    expect(onDraftChange).toHaveBeenLastCalledWith('', false);
+  });
 });

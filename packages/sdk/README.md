@@ -55,7 +55,8 @@ npm install @kontourai/station-sdk
 ## Exact tool results
 
 `@kontourai/station-sdk/client` also exports
-`readConversation(apiBase, conversationId, { cursor, aroundMessageId, limit })`.
+`readConversation(apiBase, conversationId, { cursor, aroundMessageId, from, limit })`;
+`from: 'end'` reads the newest page first.
 It returns the canonical compact history page with message Session/model
 attribution and optional versioned continuity provenance. Provider switches
 remain linked Sessions in one Conversation; explicit fork ancestry is separate.
@@ -88,6 +89,9 @@ request authority before a read or mutation.
 Plugin install mutations expose typed current parent/dependency permission status
 through `PluginInstallResult`. See the canonical [Plugin Query Hooks reference](../../docs/reference/sdk.md#plugin-query-hooks)
 for older-server unknown-status handling and registry result types.
+
+Use [the status-aware plugin update hook](../../docs/reference/sdk.md#update-discovery)
+to distinguish a completed empty scan from unavailable or partial coverage.
 
 ## Plugin publisher counts
 
@@ -691,6 +695,7 @@ out of the first-paint root barrel.
   captured host authority), `/answer-support` (support bundles, claims and
   cards), `/answer-assessment-events` and `/answer-narrative-events` (owner
   update events and the Basis queries they refresh).
+- Project Library: `/project-library` (Library page, upload and remove, content).
 - Outputs and Session inventory: `/task-outputs`, `/session-outputs`
   (inspection point queries), `/session-output-actions` (keep a Session output
   in a Task), `/session-inventory`, `/task-user-input-references`.

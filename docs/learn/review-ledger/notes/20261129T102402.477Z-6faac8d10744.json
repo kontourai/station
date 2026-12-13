@@ -1,0 +1,17 @@
+{
+  "revision": "157eb49d5f568d5c1fcceb4ad4382fa55e3eac68",
+
+  "notes": [
+    {"path":"docs/decisions/telemetry-tiers.md","note":"Checked for workspace isolation, parallel writer and Project policy claims after #5701: a second delegated writer in a busy shared folder gets its own pinned worktree by default, the operator can choose share-with-warning or refuse per Project, agents cannot change it, and the policy covers delegated Project Session starts only. Nothing else this document says is affected.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Checked for workspace isolation, parallel writer and Project policy claims after #5701: a second delegated writer in a busy shared folder gets its own pinned worktree by default, the operator can choose share-with-warning or refuse per Project, agents cannot change it, and the policy covers delegated Project Session starts only. Nothing else this document says is affected.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Checked for workspace isolation, parallel writer and Project policy claims after #5701: a second delegated writer in a busy shared folder gets its own pinned worktree by default, the operator can choose share-with-warning or refuse per Project, agents cannot change it, and the policy covers delegated Project Session starts only. Nothing else this document says is affected.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked for workspace isolation, parallel writer and Project policy claims after #5701: a second delegated writer in a busy shared folder gets its own pinned worktree by default, the operator can choose share-with-warning or refuse per Project, agents cannot change it, and the policy covers delegated Project Session starts only. Nothing else this document says is affected.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/reference/config.md","note":"Checked for workspace isolation, parallel writer and Project policy claims after #5701: a second delegated writer in a busy shared folder gets its own pinned worktree by default, the operator can choose share-with-warning or refuse per Project, agents cannot change it, and the policy covers delegated Project Session starts only. Nothing else this document says is affected.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked for workspace isolation, parallel writer and Project policy claims after #5701: a second delegated writer in a busy shared folder gets its own pinned worktree by default, the operator can choose share-with-warning or refuse per Project, agents cannot change it, and the policy covers delegated Project Session starts only. Nothing else this document says is affected.","inputs":["schemas/app.schema.json"]}
+  ]
+}

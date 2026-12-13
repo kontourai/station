@@ -1,0 +1,7 @@
+{
+  "revision": "2e2e3f32a9f9c7443ca17da756ab53d4be585d8d",
+
+  "notes": [
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Operator sign-in and step-up screens are unaffected: the runtime-routes change only passes the media tools acquisition to the device toolchain service.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

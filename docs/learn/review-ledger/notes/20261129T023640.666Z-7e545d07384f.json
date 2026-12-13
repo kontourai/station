@@ -1,0 +1,7 @@
+{
+  "revision": "3dba90ddd78ae709f3b92c38172b267651d0bc9c",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Cites docs/guides/connections.md, whose landing paragraph changed again. This guide's claims about devices and machine relationships are unchanged.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

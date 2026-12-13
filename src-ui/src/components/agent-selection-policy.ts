@@ -1,4 +1,7 @@
-import type { AgentId } from '@kontourai/station-contracts/agent-identity';
+import {
+  type AgentId,
+  STATION_AGENT_ID,
+} from '@kontourai/station-contracts/agent-identity';
 import { projectAllowsAgent } from '@kontourai/station-contracts/project-reference-integrity';
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import type { AgentData } from '../contexts/AgentsContext';
@@ -149,5 +152,56 @@ export function selectFirstChatTarget({
       (agent.project === undefined || agent.project === selectedProjectSlug) &&
       agentRunnability(agent).runnable &&
       canAgentStartChat(agent, agentConnections),
+  );
+}
+
+/**
+ * Where the header's "Ask Station" prompts start. Each one runs Station's own
+ * tools (`system_status`, `list_active_work`, …), which the built-in Station
+ * Assistant receives, so the Assistant is the target whenever a click can
+ * start a chat on it. It is a global Agent: a Project the header is inside
+ * scopes the chat, not the choice.
+ *
+ * This used to be `selectFirstChatTarget`, which answers with whichever
+ * chat-ready Agent the catalog lists first. It still does when the Assistant
+ * cannot start a chat (no engine yet, or the server marks it unavailable), so
+ * the menu keeps working on a Station that has not set the Assistant up.
+ *
+ * A surface that names the Agent new chats start on passes it as
+ * `preferredAgentSlug`: when the Assistant cannot start, that Agent is the
+ * target if it can start a chat, so the draft opens on the Agent the page just
+ * named. Without one, or when it cannot start, the first Agent that can is used.
+ */
+export function selectHelpPromptTarget({
+  agents,
+  agentConnections,
+  selectedProjectSlug,
+  preferredAgentSlug,
+}: {
+  agents: AgentData[];
+  agentConnections: ConnectionConfig[];
+  selectedProjectSlug?: string;
+  preferredAgentSlug?: string;
+}): AgentData | undefined {
+  const station = agents.find((agent) => agent.slug === STATION_AGENT_ID);
+  if (
+    station &&
+    selectChatReadyAgents({
+      agents: [station],
+      agentConnections,
+      selectedProjectSlug,
+    }).length > 0
+  )
+    return station;
+  const preferred = preferredAgentSlug
+    ? selectChatReadyAgents({
+        agents: agents.filter((agent) => agent.slug === preferredAgentSlug),
+        agentConnections,
+        selectedProjectSlug,
+      })[0]
+    : undefined;
+  return (
+    preferred ??
+    selectFirstChatTarget({ agents, agentConnections, selectedProjectSlug })
   );
 }

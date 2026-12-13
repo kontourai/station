@@ -1,0 +1,41 @@
+{
+  "revision": "f54577bb7a8f27f6ddee2f91676d77bfa792b579",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Edited the scheduler ledger paragraph: the fatigue row also stores whether the paused runs each recorded a reason and the reasons differed (reasons_differed, null on an older pause), and the list read carries it as pausedItself.reasonsDiffered. Checked against failureReasons, applyFatigue and pausedItselfUnsafe in scheduler-ledger.ts; other sections were not re-read.","inputs":["docs/architecture/module-map.md","packages/contracts/src/scheduler.ts","src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Edited the GET /scheduler/jobs paragraph: pausedItself is now {failures, at, reason?, reasonsDiffered?}. Checked against pausedItselfUnsafe and the contract; the rest of the page was not re-read for this change.","inputs":["docs/reference/api.md","packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Edited the scheduler contract paragraph to name reasonsDiffered beside failures, at and reason. Checked against packages/contracts/src/scheduler.ts.","inputs":["docs/reference/contracts.md","packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Edited the SchedulerJob interface copy to include pausedItself.reasonsDiffered as optional, matching packages/contracts/src/scheduler.ts. Nothing else on the page depends on it.","inputs":["docs/reference/shared.md","packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked the automation-state row against the contracts reference edit it cites: it names the page notice and the shared reason, and the added optional reasonsDiffered changes neither. No wording change needed; other rows were not re-read.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Cites the API reference only for terminal routes; the edit is the GET /scheduler/jobs paragraph, which the terminal design does not describe.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Cites the API and contracts references for integration routing. Their edits add an optional pausedItself.reasonsDiffered; the guide's routing, authentication and deployment claims do not depend on it.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Cites the contracts reference. Its edit names one more optional pausedItself field; the AGENTS rules (domain modules, pure helpers, explicit compatibility) are unchanged and the field is additive and optional, as the compatibility rule asks.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/design/automations.md","note":"Cites the scheduler contract for SchedulerJob and rule types. The added optional pausedItself.reasonsDiffered is read-only list-read data; the automation rule and source design does not describe it.","inputs":["docs/design/automations.md","packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the automation-rule design and the station-docs manual against the one added optional field, pausedItself.reasonsDiffered (additive, absent on an older pause and after a resume). Neither page describes the pausedItself shape, so both remain accurate; the reference pages that state it are edited and noted separately.","inputs":["packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Checked the automation-rule design and the station-docs manual against the one added optional field, pausedItself.reasonsDiffered (additive, absent on an older pause and after a resume). Neither page describes the pausedItself shape, so both remain accurate; the reference pages that state it are edited and noted separately.","inputs":["packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the automation-rule design and the station-docs manual against the one added optional field, pausedItself.reasonsDiffered (additive, absent on an older pause and after a resume). Neither page describes the pausedItself shape, so both remain accurate; the reference pages that state it are edited and noted separately.","inputs":["packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the automation-rule design and the station-docs manual against the one added optional field, pausedItself.reasonsDiffered (additive, absent on an older pause and after a resume). Neither page describes the pausedItself shape, so both remain accurate; the reference pages that state it are edited and noted separately.","inputs":["packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the automation-rule design and the station-docs manual against the one added optional field, pausedItself.reasonsDiffered (additive, absent on an older pause and after a resume). Neither page describes the pausedItself shape, so both remain accurate; the reference pages that state it are edited and noted separately.","inputs":["packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the automation-rule design and the station-docs manual against the one added optional field, pausedItself.reasonsDiffered (additive, absent on an older pause and after a resume). Neither page describes the pausedItself shape, so both remain accurate; the reference pages that state it are edited and noted separately.","inputs":["packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the Starter Work guide's scheduler claims against the ledger change: the fatigue announcement row gained a second nullable column, reasons_differed, written in the disable's own transaction beside reason. Prepared-before-activation recovery, one-time dispatch and intent claims are untouched.","inputs":["src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the Starter Work guide's scheduler claims against the ledger change: the fatigue announcement row gained a second nullable column, reasons_differed, written in the disable's own transaction beside reason. Prepared-before-activation recovery, one-time dispatch and intent claims are untouched.","inputs":["src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated with npm run docs:mcp:generate after the canonical inputs changed (module map, Automations guide, glossary and the reference pages): a one-line change to the generated bundle only. The manual describes the bundle's topics and generator, which did not change.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

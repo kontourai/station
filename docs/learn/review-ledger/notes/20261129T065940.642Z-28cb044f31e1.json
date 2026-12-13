@@ -1,0 +1,7 @@
+{
+  "revision": "7aca96d3b3e1b23f9201e3cf18f695e5f68db474",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Checked for Android SDK, ANDROID_HOME, device helper URL and settings-row claims: this page lists no device settings or SDK variables, and its Android mentions (SSH device hosts) are unaffected. The change adds a live Android SDK location setting (androidSdkPath) read by device readiness, adb lookup and hub launch.","inputs":["docs/reference/sdk.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

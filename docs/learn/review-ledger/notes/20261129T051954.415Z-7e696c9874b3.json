@@ -1,0 +1,11 @@
+{
+  "revision": "a083811bc96dd5bb599afe7058cf72f3aab4b762",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"Reviewed dependent terminology and integration guidance after adding the non-retryable worktree start refusal to the provider failure table. No existing integration or glossary claim changes.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed dependent terminology and integration guidance after adding the non-retryable worktree start refusal to the provider failure table. No existing integration or glossary claim changes.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Reviewed dependent terminology and integration guidance after adding the non-retryable worktree start refusal to the provider failure table. No existing integration or glossary claim changes.","inputs":["docs/reference/contracts.md"]}
+  ]
+}

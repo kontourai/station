@@ -1,0 +1,7 @@
+{
+  "revision": "3dba90ddd78ae709f3b92c38172b267651d0bc9c",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Edited in fix round 2: a repeat Ask keeps a draft with text and fills an empty one; the Engines card names Station's own ready engine; Change stays with the sentence's last word. Checked against AskStationButton.tsx, useCustomizeSummaries.ts, NewChatDefaultLine.tsx and dockNewChatDraftPresence.ts.","inputs":["docs/guides/connections.md"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "73e859cd47f000c88f4d621e264bdcaa57688e40",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the initial-draft dispatch and compact composer claims against fixture-only commit 73e859cd4. The per-test inert jsdom ResizeObserver is restored after cleanup and does not synthesize resize notifications, geometry or dispatch outcomes. Existing caller assertions are unchanged and the two affected suites pass 132 tests after reproducing the missing-global failures. Browser coverage, not this fixture, owns width-change sizing proof. No prose change needed.","inputs":["src-ui/src/__tests__/NewChatModalSelectDispatch.test.tsx"]}
+  ]
+}

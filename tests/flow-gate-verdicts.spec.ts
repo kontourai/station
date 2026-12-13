@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test';
 import {
-  dismissSetupLauncher,
   emitMockOrchestrationEvent,
   installMockOrchestrationSse,
   openChatRegion,
@@ -31,7 +30,6 @@ test.describe('Flow gate verdicts in session UI', () => {
     page,
   }) => {
     await page.goto('/projects/dev/layouts/code?chat=conv-1');
-    await dismissSetupLauncher(page);
     await openChatRegion(page);
     await waitForMockOrchestrationSse(page);
 

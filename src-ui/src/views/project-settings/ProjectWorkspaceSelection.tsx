@@ -1,4 +1,7 @@
-import type { ProjectExecutionRootMutationRequest } from '@kontourai/station-contracts/project-identity';
+import {
+  type ProjectExecutionRootMutationRequest,
+  selectPrimaryResource,
+} from '@kontourai/station-contracts/project-identity';
 import {
   useProjectIdentityQuery,
   useProjectResolutionQuery,
@@ -58,14 +61,16 @@ export function ProjectWorkspaceSelection({
     return true;
   });
   const view = identity.data;
-  const primary =
-    view?.identity.repos.find((repo) => repo.role === 'primary') ??
-    (view?.identity.repos.length === 1 ? view.identity.repos[0] : undefined);
-  const currentRepo = view?.identity.executionRoot?.repoId ?? primary?.id ?? '';
+  const primary = view ? selectPrimaryResource(view.identity.repos) : undefined;
+  const currentRepo =
+    view?.identity.executionRoot?.repoId ??
+    (primary?.ok ? primary.resource.id : '');
   const selectedRepo = draft?.repoId ?? currentRepo;
   const selectedPath = draft?.path ?? view?.identity.executionRoot?.path ?? '.';
   const resources =
-    resolution.data?.posture === 'backing' ? resolution.data.resources : [];
+    !resolution.isError && resolution.data?.posture === 'backing'
+      ? resolution.data.resources
+      : [];
   const busy = save.isPending || save.isError;
   function change(repoId: string, path: string) {
     if (!view || busy) return;
@@ -85,11 +90,8 @@ export function ProjectWorkspaceSelection({
     <section className="project-sources__form" aria-label="Project workspace">
       <h3>Agent starting directory</h3>
       <p>
-        A Project can contain several repositories. New sessions start in the
-        selected checkout and directory. Other attached repositories remain
-        separate sources; this does not combine checkouts into a shared parent
-        folder. Existing sessions keep their original directory. Documents
-        remain available through Knowledge tools.
+        Agents in new chats and Tasks start in this folder. Existing work keeps
+        its folder, and other repositories stay available as sources.
       </p>
       {identity.isError || resolution.isError ? (
         <p role="alert">
@@ -136,7 +138,8 @@ export function ProjectWorkspaceSelection({
                   )
                 }
               >
-                {repo.id}
+                {repo.label ||
+                  (repo.kind === 'git' ? repo.canonicalRemote : 'Local folder')}
               </option>
             ))}
           </select>

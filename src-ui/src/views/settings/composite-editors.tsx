@@ -50,14 +50,12 @@ export const COMPOSITE_EDITORS: Readonly<
  *   `AgentDefaultsSection.tsx` (not routed through the generic registry-row
  *   path at all) — deferred here only for this completeness classification,
  *   not because it lacks UI.
- * - `firstRun`: progress state the first-run chapter writes about itself
- *   (`FirstRunHomeChapter.tsx`), not a preference. A JSON editor here would
- *   let an operator declare the run completed without it having run, which is
- *   a label nothing derived; re-offering the run has its own control (Home's
- *   "Set up Station" card).
- * - `userProfile`: already has its purpose-built first-run editor in
- *   `AboutYouStep.tsx`; exposing a generic composite editor here would bypass
- *   its role/comfort vocabulary and reach disclosure.
+ * - `firstRun`: progress state Station records about the home itself, not a
+ *   preference. A JSON editor here would let an operator declare the run
+ *   completed without it having run, which is a label nothing derived.
+ * - `userProfile`: has its purpose-built editor in `AboutYouSettings.tsx`;
+ *   a generic composite editor here would bypass its role/comfort vocabulary
+ *   and reach disclosure.
  * - `fleetContribution` (archive#1398): the opt-in ships ahead of
  *   any surface that can present it honestly. Its per-connection toggle
  *   belongs next to the model connections it names — global Station scope
@@ -85,12 +83,20 @@ export const COMPOSITE_EDITORS: Readonly<
  *   re-applied and rechecked under the mutation authority
  *   (docs/design/registry-trust-policy.md). No row until the UI can show the
  *   applied decision beside the candidate.
+ * - `confinedNetwork` (#4769): the restricted-network policy for confined
+ *   sessions. Its allowed-host list needs an editor that shows what each
+ *   entry admits and the broker's refusals beside it; until then it is set
+ *   through `PUT /config/app`, `station config set` or a managed policy.
+ * - `projectParallelWriterPolicies` (#5701): this operator policy needs a
+ *   Project-aware editor. Until then, operators set it through `PUT /config/app`.
  */
 export const DEFERRED_COMPOSITE_KEYS: readonly string[] = [
   'agentConnections',
+  'confinedNetwork',
   'contribution',
   'firstRun',
   'fleetContribution',
+  'projectParallelWriterPolicies',
   'registryTrust',
   'telemetryTier',
   'templateVariables',

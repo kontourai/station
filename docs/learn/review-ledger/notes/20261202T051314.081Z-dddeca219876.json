@@ -1,0 +1,9 @@
+{
+  "revision": "68911167b1e51eb89fd6b178c2952c9dfc73747c",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"No edit this round; the citing pages are re-reviewed because feature-previews.ts changed. They do not name Guided engine setup.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"No edit this round; the citing pages are re-reviewed because feature-previews.ts changed. They do not name Guided engine setup.","inputs":["docs/user/settings.md"]}
+  ]
+}

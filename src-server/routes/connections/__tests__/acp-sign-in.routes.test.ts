@@ -250,6 +250,9 @@ describe.runIf(posix)('engine sign-in route authority', () => {
     const start = await f.call(phone.credential, 'POST', 'pi/sign-in/start', {
       methodId: 'pi_terminal_login',
     });
+    // The pairing boundary refuses a device without engine:login before the
+    // route runs (insufficient_scope), so the route's own sentence is pinned
+    // on the agent-origin case below, which the route itself refuses.
     expect(start.status).toBe(403);
     // An engine-run sign-in needs no terminal grant, so only engine:login
     // stands between this device and it: nothing may have started.
@@ -331,6 +334,12 @@ describe.runIf(posix)('engine sign-in route authority', () => {
       { [STATION_CONTROL_ORIGIN_HEADER]: STATION_CONTROL_ORIGIN_AGENT_TOOL },
     );
     expect(res.status).toBe(403);
+    // One sentence for the refusal, the one the panel's own line says; the
+    // retired first sentence would read twice beside it.
+    expect(res.body.code).toBe('engine-login-not-granted');
+    expect(res.body.error).toBe(
+      "Sign-in access is disabled for this device. The Station's operator can allow it from this device's access settings.",
+    );
     const attempt = await f.call(
       f.operator.credential,
       'GET',

@@ -1,0 +1,29 @@
+{
+  "revision": "1f88428ca4a1f57c38c39320e030f99cc32be1f2",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Searched for claims about turn finish reasons and engine stop reasons; none. The Claude Code adapter change only maps a second stop reason to the existing max-tokens finish reason, so the module map stays accurate.","inputs":["docs/architecture/module-map.md","src-server/providers/__tests__/claude-adapter-events.test.ts","src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Searched for finish-reason and stop-reason claims; none. The Claude Code change touches only the turn.completed finish reason, not tool policy delivery.","inputs":["docs/conformance/tool-policy-delivery.md","src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Searched for finish-reason claims; none. The change maps one more Claude Code stop reason to max-tokens and does not alter the runtime context.","inputs":["docs/contexts/agent-runtime/CONTEXT.md","src-server/providers/__tests__/claude-adapter-events.test.ts","src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Added the cut-off wording to the finished-alert episode section; it matches deliverTurnCompletionPush and the held, writing and replayed episode rows, which carry the flag. The phone card's Agent finished alert is unchanged and still described as before.","inputs":["docs/design/notification-delivery.md","src-server/services/orchestration/finished-alert-episodes.ts","src-server/services/orchestration/turn-completion-notifications.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Added the Cut off delegate state to the child-work status sentence; it matches childWorkCutOff, the subagent card and the Agents row.","inputs":["docs/design/placement.md","src-ui/src/components/chat/SubagentTranscriptCard.css","src-ui/src/components/chat/SubagentTranscriptCard.tsx","src-ui/src/utils/child-work-display.ts","src-ui/src/workspace-panes/agents/ChildWorkRow.css","src-ui/src/workspace-panes/agents/ChildWorkRow.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Its Cut off status word entry stays accurate: a cut-off delegate now reads Cut off on its card and row, and the push reads cut off. No wording change needed.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the contracts references it cites; it makes no claim about which engines report an output-limit stop, so the contracts reference edit does not change it.","inputs":["docs/guides/integrating-station.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Searched for stop-reason claims; none. The Claude Code change maps a second stop reason to max-tokens only.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/providers/__tests__/claude-adapter-events.test.ts","src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Its finishReason mentions concern cancelled turns only; the new max-tokens sources (OpenCode, Copilot, Claude Code context window) use the existing value. Accurate as written.","inputs":["docs/reference/session-api.md","src-server/providers/__tests__/claude-adapter-events.test.ts","src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Its subagent card text does not name statuses; a cut-off delegate reads Cut off instead of Run finished, which the page does not contradict.","inputs":["docs/user/getting-started.md","src-ui/src/utils/child-work-display.ts"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Reviewed against the contracts reference edit; the scope rules are unaffected. ChildWorkItem gains an optional cutOff member with a pure helper in the owning module.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/README.md","note":"Reviewed against child-work.ts: the optional cutOff member and the pure childWorkCutOff helper sit beside the existing reducers and stay in the owning module.","inputs":["packages/contracts/README.md","packages/contracts/src/child-work.ts"]}
+  ]
+}

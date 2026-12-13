@@ -1,0 +1,23 @@
+{
+  "revision": "b6f23a7e7cf4ed8ae637084fff3b0f74abe5540e",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Searched the citing pages for claims about the periodic ACP probe and the ACP switch; none contradicts the change: the running sweep reads the saved ACP switch each round and starts nothing while it is off. The module map states the rule.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Searched the citing pages for claims about the periodic ACP probe and the ACP switch; none contradicts the change: the running sweep reads the saved ACP switch each round and starts nothing while it is off. The module map states the rule.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Searched the citing pages for claims about the periodic ACP probe and the ACP switch; none contradicts the change: the running sweep reads the saved ACP switch each round and starts nothing while it is off. The module map states the rule.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Searched the citing pages for claims about the periodic ACP probe and the ACP switch; none contradicts the change: the running sweep reads the saved ACP switch each round and starts nothing while it is off. The module map states the rule.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Searched the citing pages for claims about the periodic ACP probe and the ACP switch; none contradicts the change: the running sweep reads the saved ACP switch each round and starts nothing while it is off. The module map states the rule.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"Searched the citing pages for claims about the periodic ACP probe and the ACP switch; none contradicts the change: the running sweep reads the saved ACP switch each round and starts nothing while it is off. The module map states the rule.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Searched the citing pages for claims about the periodic ACP probe and the ACP switch; none contradicts the change: the running sweep reads the saved ACP switch each round and starts nothing while it is off. The module map states the rule.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Searched the citing pages for claims about the periodic ACP probe and the ACP switch; none contradicts the change: the running sweep reads the saved ACP switch each round and starts nothing while it is off. The module map states the rule.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Searched the citing pages for claims about the periodic ACP probe and the ACP switch; none contradicts the change: the running sweep reads the saved ACP switch each round and starts nothing while it is off. The module map states the rule.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]}
+  ]
+}

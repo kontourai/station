@@ -2,12 +2,19 @@ import type {
   AppConfig,
   FirstRunState,
   FirstRunTransitionRequest,
+  NewChatDefault,
 } from '@kontourai/station-contracts/config';
 import type { AgentMcpPromptListing } from '@kontourai/station-contracts/mcp-prompts';
 import type { ConversationStatsResponse } from '@kontourai/station-contracts/runtime';
 import type { SettingProvenanceEntry } from '@kontourai/station-contracts/settings-registry';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
+import { hasCapability } from '../capability';
+import { readPublicStationCapabilities } from '../client/publicStationCapabilities';
+import {
+  captureConnectionReadTarget,
+  connectionQueryKey,
+} from '../connection-read-target';
 
 export {
   type UpdateAppLogLevelResult,
@@ -139,14 +146,18 @@ export function useUserQuery(alias: string, config?: QueryConfig<any>) {
  * agents as they are" from "these are the last snapshot we had".
  */
 export function useAgentsQuery(config?: QueryConfig<AgentCatalogProjection>) {
+  const readTarget = captureConnectionReadTarget(config?.readTarget);
   // Agents change outside this client (plugins, the CLI, other devices), so
   // an invalidation that lands while no view observes `['agents']` must
   // refetch on the next mount (#2345).
   const query = useApiQueryRefetchingInvalidatedOnMount(
-    ['agents'],
+    connectionQueryKey('agents', readTarget),
     async () => {
-      const apiBase = await _getApiBase();
-      return fetchAgentCatalog(apiBase);
+      const apiBase = readTarget?.targetApiBase ?? (await _getApiBase());
+      return fetchAgentCatalog(
+        apiBase,
+        readTarget ? { requestScope: readTarget.requestScope } : undefined,
+      );
     },
     config,
   );
@@ -215,7 +226,13 @@ export function useMaterializeEngineAgentMutation(
   });
 }
 
-/** Connect a detected local Engine registry entry, then return its Agent receipt. */
+/**
+ * Connect a detected local Engine registry entry, then return its Agent
+ * receipt. The route saves the connection before it probes the engine, so a
+ * failed probe still leaves a saved record without an Agent: the same reads a
+ * success refreshes are refreshed on failure too, or the catalogue would not
+ * know the saved record is there.
+ */
 export function useConnectAndMaterializeEngineMutation(
   options?: MutationOptions<
     { data: unknown; created: boolean; warnings?: string[] },
@@ -223,16 +240,26 @@ export function useConnectAndMaterializeEngineMutation(
   >,
 ) {
   const queryClient = useQueryClient();
+  const refreshInventory = () => {
+    for (const key of [
+      'agents',
+      'acp-connections',
+      'acp-unregistered-connections',
+      'acp-connection-registry',
+      'system-status',
+    ])
+      void queryClient.invalidateQueries({ queryKey: [key] });
+  };
   return useMutation({
     mutationFn: connectAndMaterializeACPRegistryEngine,
     onSuccess: (data, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['agents'] });
-      queryClient.invalidateQueries({ queryKey: ['acp-connections'] });
-      queryClient.invalidateQueries({ queryKey: ['system-status'] });
+      refreshInventory();
       options?.onSuccess?.(data, variables);
     },
-    onError: (error, variables) =>
-      options?.onError?.(error as Error, variables),
+    onError: (error, variables) => {
+      refreshInventory();
+      options?.onError?.(error as Error, variables);
+    },
   });
 }
 
@@ -288,7 +315,7 @@ export function useAgentQuery(
   config?: QueryConfig<any>,
 ) {
   return useQuery({
-    ...agentQueries.agent(agentSlug!),
+    ...agentQueries.agent(agentSlug!, config?.readTarget),
     ...config,
     enabled: !!agentSlug && (config?.enabled ?? true),
   });
@@ -299,13 +326,17 @@ export function useAgentTemplatesQuery(config?: QueryConfig<AgentTemplate[]>) {
 }
 
 export function useModelsQuery(config?: QueryConfig<any>) {
+  const readTarget = captureConnectionReadTarget(config?.readTarget);
   return useApiQuery(
     // Dedicated safe catalog key: the broader `models` prefix also owns AWS
     // profile and pricing queries and therefore must not be persisted wholesale.
-    ['model-catalog'],
+    connectionQueryKey('model-catalog', readTarget),
     async () => {
-      const apiBase = await _getApiBase();
-      const response = await authenticatedFetch(`${apiBase}/api/models`);
+      const apiBase = readTarget?.targetApiBase ?? (await _getApiBase());
+      const response = await authenticatedFetch(
+        `${apiBase}/api/models`,
+        ...(readTarget ? [{ requestScope: readTarget.requestScope }] : []),
+      );
       const result = await response.json();
       if (!result.success) {
         throw new Error(result.error);
@@ -395,7 +426,7 @@ export function useAgentToolsQuery(
   config?: QueryConfig<any>,
 ) {
   return useQuery({
-    ...agentQueries.tools(agentSlug!),
+    ...agentQueries.tools(agentSlug!, config?.readTarget),
     // Retry ONLY the activating case, and only within the window. Any other
     // failure keeps react-query's configured behaviour: a 409 is a real
     // answer, and retrying it would just delay saying so.
@@ -635,13 +666,82 @@ export function useRecordFirstRunDecisionMutation(
   );
 }
 
+/**
+ * Whether the host records a default for new chats (`newChatDefault`).
+ * `null`: its handshake could not be read. An older host has no such record,
+ * so a client keeps its own fixed-order pick for the session instead.
+ */
+export function useNewChatDefaultCapability(enabled = true) {
+  return useApiQuery(
+    ['config', 'new-chat-default', 'capability'],
+    async () => {
+      const handshake = await readPublicStationCapabilities(
+        await _getApiBase(),
+      );
+      return handshake ? hasCapability(handshake, 'newChatDefault') : null;
+    },
+    { staleTime: 5 * 60_000, retry: false, enabled },
+  );
+}
+
+/** What `POST /config/new-chat-default` left standing. */
+export interface RecordNewChatDefaultResult {
+  /** `false`: a default already stood and a first-signed-in pick never replaces it. */
+  recorded: boolean;
+  newChatDefault: NewChatDefault;
+}
+
+/**
+ * Record the Station's default for new chats. A `first-signed-in` pick is
+ * written only while none exists; the server's 409 for a later pick is an
+ * answer, not a failure, and carries the default that stands.
+ */
+async function recordNewChatDefault(
+  next: NewChatDefault,
+): Promise<RecordNewChatDefaultResult> {
+  const apiBase = await _getApiBase();
+  const response = await authenticatedFetch(
+    `${apiBase}/config/new-chat-default`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(next),
+    },
+  );
+  const result = await response.json();
+  if (result.success) {
+    return { recorded: true, newChatDefault: result.data as NewChatDefault };
+  }
+  if (response.status === 409 && result.data) {
+    return { recorded: false, newChatDefault: result.data as NewChatDefault };
+  }
+  throw new Error(result.error);
+}
+
+export function useRecordNewChatDefaultMutation(
+  options?: MutationOptions<RecordNewChatDefaultResult, NewChatDefault>,
+) {
+  return useApiMutation<RecordNewChatDefaultResult, NewChatDefault>(
+    (next) => recordNewChatDefault(next),
+    {
+      invalidateKeys: [['config']],
+      onSuccess: options?.onSuccess,
+      onError: options?.onError,
+    },
+  );
+}
+
 export function useStatsQuery(
   agentSlug: string | undefined,
   conversationId: string | undefined,
   config?: QueryConfig<ConversationStatsResponse>,
 ) {
   return useQuery({
-    ...agentQueries.stats(agentSlug || '', conversationId || ''),
+    ...agentQueries.stats(
+      agentSlug || '',
+      conversationId || '',
+      config?.readTarget,
+    ),
     ...config,
     enabled: !!agentSlug && !!conversationId && (config?.enabled ?? true),
   });

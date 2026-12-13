@@ -1,0 +1,9 @@
+{
+  "revision": "203c70cfa335bc825be575b3be5e0d4bd2458777",
+
+  "notes": [
+    {"path":"docs/design/notification-delivery.md","note":"Round 3 changed only the phone card's row label constant: agent-activity-card.ts now reads SESSION_STATUS_WORDS.cutOff, which is the same text, 'Cut off'. The amended card paragraph (row 'Cut off', alert 'Reply cut off', 'N agent updates') is unchanged and accurate.","inputs":["docs/design/notification-delivery.md","src-server/services/notifications/agent-activity-card.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Round 3 changed the dock entry's live handling (the terminal event carries the cut-off fact; reopen clears it; an authoritative summary corrects a settled card), sized the chip's warning mark to the word, and made the group word one constant. The placement text (Cut off with a warning mark on the Agents row and the chip, N cut off in group tallies, the sub-agent card waiting on a producer) matches the code; the card-only claims stay as amended in round 2.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/BackgroundTasksSheet.css","src-ui/src/components/chat/SubagentTranscriptCard.tsx","src-ui/src/contexts/background-tasks-store.ts","src-ui/src/utils/child-work-display.ts","src-ui/src/workspace-panes/AgentsWorkspacePane.tsx","src-ui/src/workspace-panes/agents/childWorkSelectors.ts"]}
+  ]
+}

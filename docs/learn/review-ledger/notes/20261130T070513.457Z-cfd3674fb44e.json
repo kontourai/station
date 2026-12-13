@@ -1,0 +1,9 @@
+{
+  "revision": "db85d262aaaa308521ca1b56a82b234b7d98f0d3",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the e2e coverage matrix's Automations row against the history spec: it still covers run history, output and exact-run deep links by run id or log id. The history journey now reaches the row's name link by Tab, checks its 44px bounds and centre hit, follows it by Enter and by a pointer click, and reads the run table and its output on the automation's page; the matrix row says so. The spec also declares the page's schedule preview read. The rest of the page was not re-read.","inputs":["tests/schedule-runs.spec.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the open-file passage of the API reference that cites JobDetail.tsx: scheduled output is still opened from the run table with its RunOutputRef through /api/runs/output. The component keeps the pending, refused and retry handling for history reads, and only changes when a deep link's run takes focus (after the launch intro, and on the newest attempt); neither touches the route or the output contract. The rest of the page was not re-read.","inputs":["src-ui/src/components/scheduler/JobDetail.tsx"]}
+  ]
+}

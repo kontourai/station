@@ -7,6 +7,7 @@ import {
   useApiBase,
   useHostRequestAuthorityScope,
 } from '../../contexts/ApiBaseContext';
+import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useScopedProjectsQuery } from '../../contexts/ProjectsContext';
 import {
   BrowserApiError,
@@ -35,6 +36,7 @@ function initialProject(projects: readonly { slug: string }[]) {
  * authority; a caller the routes refuse sees the refusal, not the control.
  */
 export function BrowserDevicesSection() {
+  const { developerToolsEnabled } = useDeviceSettings();
   const { apiBase } = useApiBase();
   const requestScope = useHostRequestAuthorityScope();
   const api = useMemo(
@@ -95,7 +97,7 @@ export function BrowserDevicesSection() {
                 description={describeBrowserFailure(access.error)}
                 action={
                   <Button size="sm" onClick={() => void access.refetch()}>
-                    Try again
+                    Retry
                   </Button>
                 }
               />
@@ -118,18 +120,21 @@ export function BrowserDevicesSection() {
           </>
         )}
       </div>
-      <div {...settingsRow('device-setup')} tabIndex={-1}>
-        <p className="settings__field-hint">
-          Device hub, sharing with Projects, and agent device access.
-        </p>
-        {requestScope ? (
-          <DeviceSetupEntry
-            requestScope={requestScope}
-            label="Open device setup"
-            variant="secondary"
-          />
-        ) : null}
-      </div>
+      {/* Hidden for the first release: shown only with Developer tools on. */}
+      {developerToolsEnabled ? (
+        <div {...settingsRow('device-setup')} tabIndex={-1}>
+          <p className="settings__field-hint">
+            Device helper, sharing with Projects, and agent device access.
+          </p>
+          {requestScope ? (
+            <DeviceSetupEntry
+              requestScope={requestScope}
+              label="Open device setup"
+              variant="secondary"
+            />
+          ) : null}
+        </div>
+      ) : null}
     </SettingsSection>
   );
 }

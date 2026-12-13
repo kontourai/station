@@ -1,0 +1,7 @@
+{
+  "revision": "540cb88cb1380c72cf7c7f567025bce5747e0c33",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Checked after classifying parallel_writer_refused, deferring the Project policy editor, and restoring staged-file validation order; the contracts table lists the new code.","inputs":["packages/contracts/src/__tests__/provider-failure.test.ts"]}
+  ]
+}

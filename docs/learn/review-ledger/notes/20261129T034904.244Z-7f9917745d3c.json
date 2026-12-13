@@ -1,0 +1,11 @@
+{
+  "revision": "0e3db0374c1f0dd9b885e498c0ba85f33202f9ea",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/execution-target/__tests__/execution-target-execution.test.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/execution-target/__tests__/execution-target-execution.test.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/execution-target/__tests__/execution-target-execution.test.ts"]}
+  ]
+}

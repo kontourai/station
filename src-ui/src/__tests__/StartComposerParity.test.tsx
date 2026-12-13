@@ -31,6 +31,8 @@ import {
   test,
   vi,
 } from 'vitest';
+import { publishDockNewChatDraftOpen } from '../components/chat-dock/dockNewChatDraftPresence';
+import { StartComposer } from '../components/chat-start/StartComposer';
 import { displayableProjectIcon } from '../components/icons/ProjectIcon';
 import { projectAccents } from '../components/project-sidebar/projectAccent';
 import type { AgentData } from '../contexts/AgentsContext';
@@ -40,7 +42,10 @@ import {
   buildLastChosenModelBindingKey,
   trackLastChosenModel,
 } from '../hooks/lastChosenModel';
-import { resetStartChoicesForTests } from '../hooks/useStartSelection';
+import {
+  resetStartChoicesForTests,
+  seedHomeStartProjectForTests,
+} from '../hooks/useStartSelection';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 
 /** jsdom runs `history.back()` as chained 0ms tasks; let queued ones land. */
@@ -64,7 +69,10 @@ vi.mock('../contexts/AccountPreferencesContext', () => ({
     saving: false,
     data: {
       schemaVersion: 1,
-      values: { interactiveApprovalModes: { claude: 'never', codex: 'never' } },
+      values: {
+        interactiveApprovalModes: { claude: 'never', codex: 'never' },
+        interactiveApprovalDefault: state.approvalDefault,
+      },
     },
   }),
 }));
@@ -73,11 +81,18 @@ vi.mock('../contexts/ConfigContext', () => ({
 }));
 
 const state = vi.hoisted(() => ({
+  /** App config as `useConfig` serves it; absent unless a test sets it. */
+  config: undefined as Record<string, unknown> | undefined,
+  dockOpen: false,
+  /** The chat the dock shows (`?chat=`), or null for an empty dock. */
+  activeChat: null as string | null,
   agents: [] as unknown[],
   projects: [] as unknown[],
   projectsLoading: false,
   projectsError: false,
   agentConnections: [] as unknown[],
+  acpConnections: [] as unknown[],
+  approvalDefault: undefined as 'ask' | 'never' | undefined,
   /** `GET /api/projects/run-locations`; undefined until it answers. */
   runLocations: undefined as Record<string, unknown> | undefined,
   /** `GET /api/environments/peers`, as this caller may read it. */
@@ -104,6 +119,10 @@ vi.mock('../hooks/useDevicePresentation', () => ({
   useDevicePresentation: () => state.device,
 }));
 vi.mock('@kontourai/station-sdk', () => ({
+  // #5401: no host records a default here; the fixed-order pick applies.
+  useNewChatDefaultCapability: () => ({ data: false }),
+  useRecordNewChatDefaultMutation: () => ({ mutate: () => undefined }),
+  useEngineConnectionsQuery: () => ({ data: undefined, isFetching: false }),
   useFeaturePreviewsQuery: () => ({ data: state.featurePreviews }),
   useSshEnvironmentsQuery: () => ({
     data: state.environments,
@@ -159,7 +178,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     refetch: async () => ({}),
   }),
   useACPConnectionsQuery: () => ({
-    data: [],
+    data: state.acpConnections,
     isFetching: false,
     error: null,
     refetch: async () => ({}),
@@ -174,7 +193,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   useMaterializeEngineAgentMutation: () => ({ mutateAsync: vi.fn() }),
   telemetry: { track: vi.fn() },
 }));
-vi.mock('../contexts/ConfigContext', () => ({ useConfig: () => undefined }));
+vi.mock('../contexts/ConfigContext', () => ({ useConfig: () => state.config }));
 // The caller's server-reported grant: this Station's operator.
 vi.mock('@kontourai/station-sdk/authority-observation', () => ({
   getAuthorityObservation: async () => ({
@@ -227,6 +246,8 @@ vi.mock('../components/session/SessionModelPicker', () => ({
 }));
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({
+    isDockOpen: state.dockOpen,
+    activeChat: state.activeChat,
     selectedProject: null,
     selectedProjectLayout: null,
     setDockState: vi.fn(),
@@ -279,6 +300,10 @@ beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
 });
 beforeEach(() => {
+  state.config = undefined;
+  state.dockOpen = false;
+  state.activeChat = null;
+  publishDockNewChatDraftOpen(false);
   resetStartChoicesForTests();
   localStorage.clear();
   sessionStorage.clear();
@@ -288,6 +313,8 @@ beforeEach(() => {
   state.projectsLoading = false;
   state.projectsError = false;
   state.agentConnections = [];
+  state.acpConnections = [];
+  state.approvalDefault = undefined;
   state.runLocations = undefined;
   state.peers = [];
   state.chatDefaults = {};
@@ -311,6 +338,41 @@ afterEach(async () => {
   for (const listener of dockListeners.splice(0))
     window.removeEventListener('station:open-new-chat', listener);
 });
+
+/**
+ * The dock is bound to `slug` and Home's own chip picked it too, under the
+ * Station access `renderBoth` renders (`ns-1`).
+ */
+function rememberProject(slug: string) {
+  deviceSettingsStore.set('chatDockProjectSlug', slug);
+  seedHomeStartProjectForTests(slug, 'ns-1');
+}
+
+/** Home alone, under the Station access `namespace`. */
+function renderHomeUnder(namespace: string) {
+  return render(
+    <AuthorityPersistenceContext.Provider
+      value={{ status: 'verified', namespace, observation: null }}
+    >
+      <div data-testid="home">
+        <HomeStartComposer />
+      </div>
+    </AuthorityPersistenceContext.Provider>,
+  );
+}
+
+/** Picks `slug` (a context value) in `root`'s project chip. */
+async function pickProject(root: HTMLElement, slug: string) {
+  fireEvent.click(projectChip(root));
+  const menu = await screen.findByRole(
+    'dialog',
+    { name: 'Choose project' },
+    { timeout: 15_000 },
+  );
+  fireEvent.click(
+    menu.querySelector<HTMLButtonElement>(`[data-context-value="${slug}"]`)!,
+  );
+}
 
 function renderBoth(projectSlug?: string) {
   const dockSelect = vi.fn();
@@ -369,10 +431,199 @@ function renderBoth(projectSlug?: string) {
 
 const formOf = (root: HTMLElement) =>
   within(root).getByRole('form', { name: 'Start work' });
+function setupOf(root: HTMLElement) {
+  const trigger = within(formOf(root)).getByTestId('run-setup-trigger');
+  if (trigger.getAttribute('aria-expanded') !== 'true')
+    fireEvent.click(trigger);
+  return document.getElementById(trigger.getAttribute('aria-controls')!)!;
+}
 const agentChip = (root: HTMLElement) =>
-  within(formOf(root)).getByRole('button', { name: /^Agent:/ });
+  within(setupOf(root)).getByRole('button', { name: /^Agent:/ });
 const projectChip = (root: HTMLElement) =>
   within(formOf(root)).getByRole('button', { name: /^Project:/ });
+
+function HomeWithDockToggle() {
+  const [, update] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          state.dockOpen = !state.dockOpen;
+          update(state.dockOpen);
+        }}
+      >
+        Toggle dock
+      </button>
+      <HomeStartComposer />
+    </>
+  );
+}
+
+test('Home yields its start surface to an open dock showing a chat and restores the held draft', () => {
+  state.activeChat = 'chat-1';
+  render(<HomeWithDockToggle />);
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'What would you like done?' }),
+    {
+      target: { value: 'Keep my Home draft' },
+    },
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Toggle dock' }));
+  expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Toggle dock' }));
+  expect(
+    (
+      screen.getByRole('textbox', {
+        name: 'What would you like done?',
+      }) as HTMLTextAreaElement
+    ).value,
+  ).toBe('Keep my Home draft');
+});
+
+// #5493: an open dock with no chat in it has no composer of its own, so Home
+// keeps its start surface rather than leaving the page with none.
+test('Home keeps its start surface beside an open dock with no chat in it', () => {
+  render(<HomeWithDockToggle />);
+  fireEvent.click(screen.getByRole('button', { name: 'Toggle dock' }));
+  expect(state.dockOpen).toBe(true);
+  const box = screen.getByRole('textbox', {
+    name: 'What would you like done?',
+  });
+  expect(box.closest('[hidden]')).toBeNull();
+  expect(screen.getByRole('form', { name: 'Start work' })).toBeTruthy();
+});
+
+// …and steps aside again for the dock's own New chat draft opened from that
+// empty dock, so the page never shows two start composers.
+test('Home yields to a New chat draft opened in an empty dock, and returns when it closes', () => {
+  render(<HomeWithDockToggle />);
+  fireEvent.click(screen.getByRole('button', { name: 'Toggle dock' }));
+  expect(screen.getByRole('form', { name: 'Start work' })).toBeTruthy();
+  act(() => publishDockNewChatDraftOpen(true));
+  expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
+  act(() => publishDockNewChatDraftOpen(false));
+  expect(screen.getByRole('form', { name: 'Start work' })).toBeTruthy();
+});
+
+test('a draft can choose an unavailable profile to configure another execution Station', async () => {
+  state.agents = [{ ...CLAUDE, available: false }];
+  const { dock, dockSelect } = renderBoth();
+  fireEvent.click(agentChip(dock()));
+  const row = await screen.findByRole('button', { name: /Claude/ });
+  expect((row as HTMLButtonElement).disabled).toBe(false);
+  fireEvent.click(row);
+  expect(agentChip(dock()).textContent).toContain('Claude');
+  expect(dockSelect).not.toHaveBeenCalled();
+});
+
+describe('an Agent that is not set up is never selected for you', () => {
+  const MUSE = {
+    slug: 'muse',
+    name: 'Muse Code',
+    available: false,
+    unavailableReason:
+      "Agent 'muse' has no authored Agent definition, so Station cannot start new sessions.",
+    unavailableFix: { kind: 'unknown' },
+  } as unknown as AgentData;
+  const remember = (slug: string) =>
+    localStorage.setItem(
+      'station.newChat.lastAgentByContext',
+      JSON.stringify({ [JSON.stringify(['ns-1', '__global__'])]: slug }),
+    );
+  const remembered = () =>
+    JSON.parse(
+      localStorage.getItem('station.newChat.lastAgentByContext') ?? '{}',
+    )[JSON.stringify(['ns-1', '__global__'])];
+
+  test('a remembered Agent that cannot start yields to one that can, with no setup panel', async () => {
+    state.agents = [MUSE, CLAUDE];
+    remember('muse');
+    const { dock, home } = renderBoth();
+    expect(agentChip(dock()).textContent).toContain('Claude');
+    expect(agentChip(screen.getByTestId('home')).textContent).toContain(
+      'Claude',
+    );
+    expect(
+      within(dock()).queryByRole('region', { name: 'Set up an engine' }),
+    ).toBeNull();
+    expect(
+      home().queryByRole('region', { name: 'Set up an engine' }),
+    ).toBeNull();
+  });
+
+  test('picking an Agent that cannot start shows it in this tab but does not remember it', async () => {
+    state.agents = [CLAUDE, MUSE];
+    const { dock } = renderBoth();
+    fireEvent.click(agentChip(dock()));
+    await screen.findAllByRole('button', { name: /Muse Code/ });
+    const rows = document.querySelectorAll<HTMLButtonElement>(
+      'button[data-agent-slug="muse"]',
+    );
+    expect(rows).toHaveLength(1);
+    fireEvent.click(rows[0]);
+    expect(agentChip(dock()).textContent).toContain('Muse Code');
+    expect(remembered()).toBeUndefined();
+  });
+
+  test('Home shows no setup card when nothing can start: its Start prepares one', async () => {
+    state.agents = [MUSE];
+    const { home, dock } = renderBoth();
+    await within(dock()).findByRole(
+      'region',
+      { name: 'Set up an engine' },
+      { timeout: 15_000 },
+    );
+    expect(
+      home().queryByRole('region', { name: 'Set up an engine' }),
+    ).toBeNull();
+  }, 30_000);
+
+  test('a stale default for new chats is passed over: no missing-Agent alert, and Start still prepares one', async () => {
+    // #5401: the Station default names an Agent this Station no longer has,
+    // and nothing can start. It must read as "nothing chosen", as with no
+    // record at all, not as a missing Agent that blocks Start.
+    state.config = {
+      newChatDefault: { agent: 'deleted-agent', reason: 'chosen' },
+    };
+    state.agents = [MUSE];
+    const { home, starts, cleanupListener } = renderBoth();
+    try {
+      const form = home().getByRole('form', { name: 'Start work' });
+      fireEvent.change(
+        within(form).getByRole('textbox', {
+          name: 'What would you like done?',
+        }),
+        { target: { value: 'Tidy the notes' } },
+      );
+      expect(
+        home().queryByText(/Your previous Agent is no longer available/),
+      ).toBeNull();
+      const start = within(form).getByRole('button', { name: 'Start' });
+      await waitFor(() => expect(start.hasAttribute('disabled')).toBe(false));
+      fireEvent.click(start);
+      await waitFor(() => expect(starts).toHaveLength(1));
+    } finally {
+      cleanupListener();
+    }
+  }, 30_000);
+
+  test('when nothing can start, setup is one compact card with the reason folded away', async () => {
+    state.agents = [MUSE];
+    const { dock } = renderBoth();
+    const card = await within(dock()).findByRole(
+      'region',
+      { name: 'Set up an engine' },
+      { timeout: 15_000 },
+    );
+    expect(within(card).getByText('Not set up')).toBeTruthy();
+    const reason = within(card).getByText(/no authored Agent definition/);
+    expect(reason.closest('details')?.open).toBe(false);
+    expect(
+      within(card).getByRole('button', { name: 'Set up an engine' }),
+    ).toBeTruthy();
+  }, 30_000);
+});
 
 describe('a Project’s new-chat defaults preselect the composer', () => {
   const CLAUDE_APP = {
@@ -439,14 +690,14 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
     state.chatDefaults = { station: lastUsed('last-used', 'sonnet') };
     const ui = renderBoth();
     const dock = ui.dock();
-    const model = await within(formOf(dock)).findByRole('button', {
+    const model = await within(setupOf(dock)).findByRole('button', {
       name: /^Model: Sonnet/,
     });
     expect(model.getAttribute('title')).toBe(
       'The model your last chat in this project started with.',
     );
     // The Project layer replaces the account default (Full access here).
-    expect(within(formOf(dock)).getByText('Auto')).toBeTruthy();
+    expect(within(setupOf(dock)).getByText('Auto')).toBeTruthy();
     startInDock(dock);
     expect(ui.dockSelect).toHaveBeenCalledTimes(1);
     expect(ui.dockSelect.mock.calls[0][1]).toBe('station');
@@ -460,11 +711,11 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
     state.chatDefaults = { station: lastUsed('fixed', 'sonnet') };
     const ui = renderBoth();
     const dock = ui.dock();
-    const model = await within(formOf(dock)).findByRole('button', {
+    const model = await within(setupOf(dock)).findByRole('button', {
       name: /^Model: Opus/,
     });
     expect(model.getAttribute('title')).toBeNull();
-    expect(within(formOf(dock)).getByText('Full access')).toBeTruthy();
+    expect(within(setupOf(dock)).getByText('Full access')).toBeTruthy();
     startInDock(dock);
     expect(ui.dockSelect.mock.calls[0][4]).toBe('opus');
     ui.cleanupListener();
@@ -476,7 +727,7 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
     state.chatDefaults = { station: null };
     const ui = renderBoth();
     expect(
-      await within(formOf(ui.dock())).findByText('Full access'),
+      await within(setupOf(ui.dock())).findByText('Full access'),
     ).toBeTruthy();
     ui.cleanupListener();
     cleanup();
@@ -484,7 +735,7 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
     state.chatDefaults = {};
     const unread = renderBoth();
     expect(
-      await within(formOf(unread.dock())).findByText('Set at start'),
+      await within(setupOf(unread.dock())).findByText('Set at start'),
     ).toBeTruthy();
     unread.cleanupListener();
   });
@@ -499,7 +750,7 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
     state.chatDefaults = { station: lastUsed('last-used', 'retired-model') };
     const ui = renderBoth();
     const dock = ui.dock();
-    const model = await within(formOf(dock)).findByRole('button', {
+    const model = await within(setupOf(dock)).findByRole('button', {
       name: /^Model: Opus/,
     });
     expect(model.getAttribute('title')).toBe(
@@ -534,13 +785,51 @@ describe('Home and the dock start the same way', () => {
     ];
     const ui = renderBoth();
     expect(
-      await within(formOf(screen.getByTestId('home'))).findByText(
+      await within(setupOf(screen.getByTestId('home'))).findByText(
         'Full access',
       ),
     ).toBeTruthy();
     expect(
-      await within(formOf(ui.dock())).findByText('Full access'),
+      await within(setupOf(ui.dock())).findByText('Full access'),
     ).toBeTruthy();
+  });
+
+  test('Home and the dock show the account-wide default for a Station-handled ACP engine', async () => {
+    state.approvalDefault = 'ask';
+    state.agents = [
+      {
+        ...CLAUDE,
+        engineConnectionType: 'acp',
+        execution: { agentConnectionId: 'custom-acp' },
+      },
+    ];
+    state.agentConnections = [
+      {
+        id: 'custom-acp',
+        name: 'Custom ACP',
+        type: 'acp',
+        kind: 'agent',
+        config: {},
+        enabled: true,
+        status: 'ready',
+        capabilities: ['agent-runtime'],
+      },
+    ];
+    state.acpConnections = [
+      {
+        id: 'custom-acp',
+        command: 'kiro-cli',
+        stationApprovalRequests: true,
+      },
+    ];
+    const ui = renderBoth();
+    for (const root of [screen.getByTestId('home'), ui.dock()]) {
+      const permissions = await within(setupOf(root)).findByRole('button', {
+        name: /^Permissions: Ask.*account default/,
+      });
+      expect(permissions).toBeTruthy();
+    }
+    ui.cleanupListener();
   });
 
   test('the Permissions chip picks this start’s mode, and the start carries it', async () => {
@@ -584,13 +873,13 @@ describe('Home and the dock start the same way', () => {
 
     // Home: Ask, chosen in the picker, is what the start sends.
     fireEvent.click(
-      await within(formOf(home)).findByRole('button', {
+      await within(setupOf(home)).findByRole('button', {
         name: /^Permissions: Full access/,
       }),
     );
     fireEvent.click(await screen.findByRole('radio', { name: /^Ask first/ }));
     expect(
-      await within(formOf(home)).findByRole('button', {
+      await within(setupOf(home)).findByRole('button', {
         name: /^Permissions: Ask\. Chosen for this chat/,
       }),
     ).toBeTruthy();
@@ -602,10 +891,10 @@ describe('Home and the dock start the same way', () => {
 
     // Default delegates to engine settings and explains the unknown startup mode.
     fireEvent.click(
-      within(formOf(home)).getByRole('button', { name: /^Permissions: Ask/ }),
+      within(setupOf(home)).getByRole('button', { name: /^Permissions: Ask/ }),
     );
     fireEvent.click(await screen.findByRole('radio', { name: /^Default/ }));
-    const engineDefault = await within(formOf(home)).findByRole('button', {
+    const engineDefault = await within(setupOf(home)).findByRole('button', {
       name: /^Permissions: Default/,
     });
     expect(within(engineDefault).getByText('Permissions')).toBeTruthy();
@@ -620,19 +909,17 @@ describe('Home and the dock start the same way', () => {
 
     // The dock: full access takes its confirmation, then reaches onSelect.
     fireEvent.click(
-      within(formOf(ui.dock())).getByRole('button', {
+      within(setupOf(ui.dock())).getByRole('button', {
         name: /^Permissions: /,
       }),
     );
     fireEvent.click(await screen.findByRole('radio', { name: /^Auto/ }));
     fireEvent.click(
-      within(formOf(ui.dock())).getByRole('button', {
+      within(setupOf(ui.dock())).getByRole('button', {
         name: /^Permissions: Auto/,
       }),
     );
-    fireEvent.click(
-      await screen.findByRole('radio', { name: /^Never ask \(full access\)/ }),
-    );
+    fireEvent.click(await screen.findByRole('radio', { name: /^Full access/ }));
     fireEvent.click(
       await screen.findByRole('button', { name: 'Enable full access' }),
     );
@@ -651,7 +938,7 @@ describe('Home and the dock start the same way', () => {
       'Project: No project',
     );
     expect(
-      within(formOf(home)).getByRole('button', {
+      within(setupOf(home)).getByRole('button', {
         name: 'Model: Opus',
       }),
     ).toBeTruthy();
@@ -745,20 +1032,36 @@ describe('Home and the dock start the same way', () => {
     ui.cleanupListener();
   });
 
-  test('with the dock bound to a project both open on that project', () => {
+  test('with the dock bound to a project Home still starts in No project', async () => {
+    // Opening a project rebinds the dock silently; the chip on Home says No
+    // project, and so does the chat Start sends.
     deviceSettingsStore.set('chatDockProjectSlug', 'station');
     const ui = renderBoth();
     const home = screen.getByTestId('home');
     const dock = ui.dock();
     expect(projectChip(home).getAttribute('aria-label')).toBe(
-      'Project: Station',
+      'Project: No project',
     );
     expect(projectChip(dock).getAttribute('aria-label')).toBe(
       'Project: Station',
     );
-    expect(agentChip(home).getAttribute('aria-label')).toBe(
-      agentChip(dock).getAttribute('aria-label'),
+    fireEvent.change(
+      within(formOf(home)).getByRole('textbox', {
+        name: 'What would you like done?',
+      }),
+      { target: { value: 'Hello' } },
     );
+    const start = within(formOf(home)).getByRole('button', { name: 'Start' });
+    await waitFor(() =>
+      expect((start as HTMLButtonElement).disabled).toBe(false),
+    );
+    fireEvent.click(start);
+    expect(ui.starts.at(-1)?.detail.selection).toMatchObject({
+      context: '__global__',
+    });
+    expect(ui.starts.at(-1)?.detail.selection.context).not.toBe('station');
+    // Starting did not rewrite what the dock remembers.
+    expect(deviceSettingsStore.get('chatDockProjectSlug')).toBe('station');
     ui.cleanupListener();
   });
 
@@ -989,7 +1292,7 @@ describe('Home and the dock start the same way', () => {
     ui.cleanupListener();
   }, 30_000);
 
-  test("Home's project pick yields when the dock is rebound elsewhere", async () => {
+  test("Home's project pick stays when the dock is rebound elsewhere", async () => {
     const ui = renderBoth();
     const home = screen.getByTestId('home');
     fireEvent.click(projectChip(home));
@@ -1006,43 +1309,112 @@ describe('Home and the dock start the same way', () => {
         'Project: Station',
       ),
     );
+    // Navigating into another project rebinds the dock; the chip the person
+    // chose on Home does not move under them.
     act(() => deviceSettingsStore.set('chatDockProjectSlug', null));
-    await waitFor(() =>
-      expect(projectChip(home).getAttribute('aria-label')).toBe(
-        'Project: No project',
-      ),
+    expect(projectChip(home).getAttribute('aria-label')).toBe(
+      'Project: Station',
     );
     ui.cleanupListener();
   }, 30_000);
 
-  test('the project chip rebinds the dock, and No workspace clears the binding', async () => {
+  // Home's pick is Home's own: the dock never follows it, in either
+  // direction (a project picked on Home, or No project declining the one
+  // the dock remembers).
+  test("Home's project pick writes nothing the dock reads", async () => {
+    deviceSettingsStore.set('chatDockProjectSlug', 'notes');
+    state.projects = [
+      STATION,
+      { id: 'p2', slug: 'notes', name: 'Notes', workingDirectory: '/w/n' },
+    ];
     const ui = renderBoth();
     const home = screen.getByTestId('home');
-    fireEvent.click(projectChip(home));
-    const menu = await screen.findByRole('dialog', { name: 'Choose project' });
-    fireEvent.click(
-      menu.querySelector<HTMLButtonElement>('[data-context-value="station"]')!,
-    );
-    expect(deviceSettingsStore.get('chatDockProjectSlug')).toBe('station');
+    await pickProject(home, 'station');
     await waitFor(() =>
       expect(projectChip(home).getAttribute('aria-label')).toBe(
         'Project: Station',
       ),
     );
-    fireEvent.click(projectChip(home));
-    const again = await screen.findByRole('dialog', { name: 'Choose project' });
-    fireEvent.click(
-      again.querySelector<HTMLButtonElement>(
-        '[data-context-value="__global__"]',
-      )!,
+    expect(deviceSettingsStore.get('chatDockProjectSlug')).toBe('notes');
+    await pickProject(home, '__global__');
+    await waitFor(() =>
+      expect(projectChip(home).getAttribute('aria-label')).toBe(
+        'Project: No project',
+      ),
     );
-    expect(deviceSettingsStore.get('chatDockProjectSlug')).toBeNull();
+    expect(deviceSettingsStore.get('chatDockProjectSlug')).toBe('notes');
+    expect(projectChip(ui.dock()).getAttribute('aria-label')).toBe(
+      'Project: Notes',
+    );
     ui.cleanupListener();
-  });
+  }, 30_000);
+
+  test("the dock's project chip rebinds the dock, and No workspace clears the binding", async () => {
+    const ui = renderBoth();
+    const dock = ui.dock();
+    await pickProject(dock, 'station');
+    expect(deviceSettingsStore.get('chatDockProjectSlug')).toBe('station');
+    await waitFor(() =>
+      expect(projectChip(dock).getAttribute('aria-label')).toBe(
+        'Project: Station',
+      ),
+    );
+    await pickProject(dock, '__global__');
+    expect(deviceSettingsStore.get('chatDockProjectSlug')).toBeNull();
+    // Home did not follow either choice.
+    expect(
+      projectChip(screen.getByTestId('home')).getAttribute('aria-label'),
+    ).toBe('Project: No project');
+    ui.cleanupListener();
+  }, 30_000);
+
+  // Leaving Home unmounts its composer; navigating into a project rebinds
+  // the dock. Neither moves the project the person picked on Home.
+  test('a Home pick holds across navigation within the tab', async () => {
+    state.projects = [
+      STATION,
+      { id: 'p2', slug: 'notes', name: 'Notes', workingDirectory: '/w/n' },
+    ];
+    renderHomeUnder('ns-1');
+    await pickProject(screen.getByTestId('home'), 'station');
+    await waitFor(() =>
+      expect(
+        projectChip(screen.getByTestId('home')).getAttribute('aria-label'),
+      ).toBe('Project: Station'),
+    );
+    cleanup();
+    act(() => deviceSettingsStore.set('chatDockProjectSlug', 'notes'));
+    renderHomeUnder('ns-1');
+    expect(
+      projectChip(screen.getByTestId('home')).getAttribute('aria-label'),
+    ).toBe('Project: Station');
+  }, 30_000);
+
+  // Like the Agent choices beside it, a pick belongs to the Station access
+  // it was made under: switching Station in the same tab does not carry it.
+  test('a Home pick does not carry into another Station access in the same tab', async () => {
+    renderHomeUnder('ns-1');
+    await pickProject(screen.getByTestId('home'), 'station');
+    await waitFor(() =>
+      expect(
+        projectChip(screen.getByTestId('home')).getAttribute('aria-label'),
+      ).toBe('Project: Station'),
+    );
+    cleanup();
+    renderHomeUnder('ns-2');
+    expect(
+      projectChip(screen.getByTestId('home')).getAttribute('aria-label'),
+    ).toBe('Project: No project');
+    cleanup();
+    renderHomeUnder('ns-1');
+    expect(
+      projectChip(screen.getByTestId('home')).getAttribute('aria-label'),
+    ).toBe('Project: Station');
+  }, 30_000);
 
   // #3350 item 1, on Home: the dock names a project the list has not loaded.
   test('Home holds its chips and Start while the bound project list loads', () => {
-    deviceSettingsStore.set('chatDockProjectSlug', 'station');
+    rememberProject('station');
     state.projectsLoading = true;
     render(
       <AuthorityPersistenceContext.Provider
@@ -1083,10 +1455,6 @@ describe('Home and the dock start the same way', () => {
       starts.push(event as CustomEvent);
     };
     window.addEventListener('station:open-new-chat', listener);
-    localStorage.setItem(
-      'station.newChat.lastAgentByContext',
-      JSON.stringify({ [JSON.stringify(['ns-1', '__global__'])]: 'claude' }),
-    );
     render(
       <AuthorityPersistenceContext.Provider
         value={{ status: 'verified', namespace: 'ns-1', observation: null }}
@@ -1098,6 +1466,14 @@ describe('Home and the dock start the same way', () => {
     fireEvent.change(
       within(form).getByRole('textbox', { name: 'What would you like done?' }),
       { target: { value: 'Keep this' } },
+    );
+    // Home offers setup only for an Agent picked from the menu.
+    fireEvent.click(agentChip(document.body));
+    await screen.findAllByRole('button', { name: /Claude/ });
+    fireEvent.click(
+      document.querySelector<HTMLButtonElement>(
+        'button[data-agent-slug="claude"]',
+      )!,
     );
     // The setup guidance is a lazy chunk; a cold transform can be slow.
     const connect = await screen.findByRole(
@@ -1153,7 +1529,6 @@ describe('Home and the dock start the same way', () => {
         ?.getAttribute('title'),
     ).toBe('Runs in your home folder (~)');
     fireEvent.click(notes);
-    expect(deviceSettingsStore.get('chatDockProjectSlug')).toBe('notes');
     await waitFor(() =>
       expect(
         projectChip(screen.getByTestId('home')).getAttribute('aria-label'),
@@ -1162,9 +1537,13 @@ describe('Home and the dock start the same way', () => {
     expect(projectChip(screen.getByTestId('home')).getAttribute('title')).toBe(
       'Runs in your home folder (~)',
     );
+    // The dock remembers its own choice (Home's is not written to it).
+    await pickProject(first.dock(), 'notes');
+    expect(deviceSettingsStore.get('chatDockProjectSlug')).toBe('notes');
     first.cleanupListener();
     cleanup();
-    // Remounted: both read the remembered binding the same way.
+    // Remounted: Home keeps its pick for the tab and the dock reads its
+    // binding, and both name it the same way.
     const second = renderBoth();
     for (const root of [screen.getByTestId('home'), second.dock()]) {
       expect(projectChip(root).getAttribute('aria-label')).toBe(
@@ -1251,7 +1630,7 @@ describe('Home and the dock start the same way', () => {
   // Review FI-B: an errored project list is not a loaded one. Home must not
   // resolve the dock's bound project to No project and start there.
   test('an errored project list holds Home rather than starting in No project', async () => {
-    deviceSettingsStore.set('chatDockProjectSlug', 'station');
+    rememberProject('station');
     state.projectsError = true;
     const taken: CustomEvent[] = [];
     window.addEventListener('station:open-new-chat', (event) => {
@@ -1292,7 +1671,7 @@ describe('Home and the dock start the same way', () => {
       STATION,
       { id: 'p2', slug: 'notes', name: 'Notes', workingDirectory: '' },
     ];
-    deviceSettingsStore.set('chatDockProjectSlug', 'notes');
+    rememberProject('notes');
     const ui = renderBoth();
     const home = screen.getByTestId('home');
     await waitFor(() =>
@@ -1333,6 +1712,128 @@ describe('Home and the dock start the same way', () => {
     expect(ui.dockSelect.mock.calls[0][1]).toBe('notes');
     ui.cleanupListener();
   }, 30_000);
+
+  describe('Copy link to this draft (Prompt links preview)', () => {
+    const copied: string[] = [];
+    beforeEach(() => {
+      copied.length = 0;
+      state.featurePreviews = [{ id: 'prompt-links', enabled: true }];
+      vi.stubGlobal('navigator', {
+        ...navigator,
+        clipboard: {
+          writeText: async (text: string) => {
+            copied.push(text);
+          },
+        },
+      });
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    async function copyLinkFrom(form: HTMLElement) {
+      fireEvent.click(
+        within(form).getByRole('button', { name: 'More start options' }),
+      );
+      const row = await screen.findByRole('menuitem', {
+        name: 'Copy link to this draft',
+      });
+      fireEvent.click(row);
+      return row;
+    }
+
+    test('Home and New Chat both offer it, and each link reads back as its own draft', async () => {
+      const ui = renderBoth();
+      const surfaces = [
+        ['Home request', formOf(screen.getByTestId('home'))],
+        ['Dock request', formOf(ui.dock())],
+      ] as const;
+      for (const [text, form] of surfaces) {
+        fireEvent.change(
+          within(form).getByRole('textbox', {
+            name: 'What would you like done?',
+          }),
+          { target: { value: text } },
+        );
+        await copyLinkFrom(form);
+        await waitFor(() => expect(copied).toHaveLength(1));
+        const url = new URL(copied.pop()!);
+        expect(url.origin).toBe(window.location.origin);
+        expect(url.search).toBe('');
+        expect(new URLSearchParams(url.hash.slice(1)).get('prompt')).toBe(text);
+        // Nothing was started by copying.
+        expect(ui.starts).toHaveLength(0);
+        expect(ui.dockSelect).not.toHaveBeenCalled();
+      }
+      ui.cleanupListener();
+    }, 30_000);
+
+    test('a draft opened the way a link opens it starts nothing and remembers nothing', async () => {
+      const onSelect = vi.fn();
+      const stored = () =>
+        JSON.stringify([
+          Object.entries(localStorage).sort(),
+          Object.entries(sessionStorage).sort(),
+          deviceSettingsStore.get('chatDockProjectSlug'),
+        ]);
+      const before = stored();
+      render(
+        <AuthorityPersistenceContext.Provider
+          value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+        >
+          <NewChatModal
+            startSurface
+            agents={state.agents as AgentData[]}
+            projects={state.projects as ProjectMetadata[]}
+            activeProjectSlug={null}
+            projectBindable
+            projectAccentBySlug={projectAccents([STATION.slug])}
+            projectIconBySlug={new Map()}
+            initialPrompt="From a link"
+            startSelection={{ context: STATION.slug }}
+            onSelect={onSelect}
+            onClose={vi.fn()}
+          />
+        </AuthorityPersistenceContext.Provider>,
+      );
+      const form = formOf(screen.getByRole('region', { name: 'New chat' }));
+      const field = within(form).getByRole('textbox', {
+        name: 'What would you like done?',
+      }) as HTMLTextAreaElement;
+      await waitFor(() => expect(field.value).toBe('From a link'));
+      // The link's Project is the draft's Project.
+      await waitFor(() =>
+        expect(
+          projectChip(screen.getByRole('region', { name: 'New chat' }))
+            .textContent,
+        ).toContain(STATION.name),
+      );
+      await act(async () => {});
+      expect(onSelect).not.toHaveBeenCalled();
+      // Nothing the person would find changed next time: no remembered Agent,
+      // Project or dock binding was written by opening the draft.
+      expect(stored()).toBe(before);
+    }, 30_000);
+
+    test('an empty draft cannot be copied, and the row says why', async () => {
+      const ui = renderBoth();
+      const row = await copyLinkFrom(formOf(screen.getByTestId('home')));
+      expect(row.getAttribute('aria-disabled')).toBe('true');
+      expect(
+        document.getElementById(row.getAttribute('aria-describedby')!)
+          ?.textContent,
+      ).toBe('Write the request first');
+      expect(copied).toEqual([]);
+      ui.cleanupListener();
+    });
+
+    test('with the preview off, neither composer has the row', () => {
+      state.featurePreviews = [];
+      const ui = renderBoth();
+      expect(
+        screen.queryByRole('button', { name: 'More start options' }),
+      ).toBeNull();
+      ui.cleanupListener();
+    });
+  });
 
   describe("Home's draft survives every way a start or hand-off can end", () => {
     function renderHome() {
@@ -1791,8 +2292,10 @@ test("the dock's draft reports its text as it changes, so a dismissal can return
     within(dock).getByRole('textbox', { name: 'What would you like done?' }),
     { target: { value: 'From Home, edited in the dock' } },
   );
+  // The text, and whether the draft holds attachments (it holds none).
   expect(onDraftChange).toHaveBeenLastCalledWith(
     'From Home, edited in the dock',
+    false,
   );
 });
 
@@ -1802,7 +2305,7 @@ test("the dock's draft reports its text as it changes, so a dismissal can return
 // text. Home keeps its start box with the hero above it.
 describe("the dock's New chat is a draft, not a dialog", () => {
   test('Home and New Chat put the Project in the heading and the Station below the composer', async () => {
-    deviceSettingsStore.set('chatDockProjectSlug', 'station');
+    rememberProject('station');
     state.device = { hostName: 'Kontour' };
     const ui = renderBoth();
     const dock = ui.dock();
@@ -1827,7 +2330,7 @@ describe("the dock's New chat is a draft, not a dialog", () => {
   });
 
   test('the inline Project remains available while drafting', async () => {
-    deviceSettingsStore.set('chatDockProjectSlug', 'station');
+    rememberProject('station');
     const dock = renderBoth().dock();
     const heading = await within(dock).findByRole('heading', {
       name: /What would you like to do.*Station/,
@@ -2117,7 +2620,7 @@ describe('project icons in the start composer', () => {
     ['legacy', { img: null, glyph: null, dot: true }],
   ])('the chip on both surfaces draws %s', async (slug, expected) => {
     state.projects = iconProjects;
-    deviceSettingsStore.set('chatDockProjectSlug', slug);
+    rememberProject(slug);
     const ui = renderBoth();
     for (const root of [screen.getByTestId('home'), ui.dock()]) {
       await waitFor(() => expect(markOf(projectChip(root))).toEqual(expected));
@@ -2189,7 +2692,7 @@ describe('the run-location hint follows the server resolution (#3370)', () => {
     state.runLocations = {
       mono: { kind: 'execution-root', path: '/work/mono/packages/app' },
     };
-    deviceSettingsStore.set('chatDockProjectSlug', 'mono');
+    rememberProject('mono');
     const ui = renderBoth();
     for (const root of [screen.getByTestId('home'), ui.dock()]) {
       await waitFor(() =>
@@ -2229,7 +2732,7 @@ describe('the run-location hint follows the server resolution (#3370)', () => {
         workingDirectory: '/work/mono',
       },
     ] as ProjectMetadata[];
-    deviceSettingsStore.set('chatDockProjectSlug', 'mono');
+    rememberProject('mono');
     const before = renderBoth();
     for (const root of [screen.getByTestId('home'), before.dock()])
       await waitFor(() =>
@@ -2265,7 +2768,7 @@ describe('the run-location hint follows the server resolution (#3370)', () => {
       },
     ] as ProjectMetadata[];
     state.runLocations = { slow: { kind: 'unchecked', reason } };
-    deviceSettingsStore.set('chatDockProjectSlug', 'slow');
+    rememberProject('slow');
     const ui = renderBoth();
     const home = screen.getByTestId('home');
     await waitFor(() =>
@@ -2305,7 +2808,7 @@ describe('the run-location hint follows the server resolution (#3370)', () => {
       },
     ] as ProjectMetadata[];
     state.runLocations = { gone: { kind: 'unavailable', reason } };
-    deviceSettingsStore.set('chatDockProjectSlug', 'gone');
+    rememberProject('gone');
     const ui = renderBoth();
     const home = screen.getByTestId('home');
     await waitFor(() =>
@@ -2327,4 +2830,70 @@ describe('the run-location hint follows the server resolution (#3370)', () => {
     expect(menu.querySelector('.start-menu__hint')?.textContent).toBe(reason);
     ui.cleanupListener();
   }, 30_000);
+});
+
+test('start setup exposes an execution override independently of approval state', () => {
+  render(
+    <StartComposer
+      prompt=""
+      onPromptChange={vi.fn()}
+      agent={{
+        status: 'ready',
+        needsSetup: false,
+        agent: {
+          slug: 'profile',
+          name: 'Writer',
+          engineId: 'station-agent',
+        } as AgentData,
+        executionAgentId: 'other-engine',
+      }}
+      onOpenAgents={vi.fn()}
+      project={{ status: 'ready', label: 'No project', isGlobal: true }}
+      onOpenProject={vi.fn()}
+      canStart={false}
+      pending={false}
+      onStart={vi.fn()}
+    />,
+  );
+  const trigger = screen.getByTestId('run-setup-trigger');
+  expect(trigger.textContent).not.toContain('⚠');
+  expect(trigger.textContent).toContain('·');
+  expect(trigger.getAttribute('aria-label')).toContain(
+    'changed for this conversation',
+  );
+});
+
+test('start setup names the requested effort on the trigger and the Model row', () => {
+  render(
+    <StartComposer
+      prompt=""
+      onPromptChange={vi.fn()}
+      agent={{
+        status: 'ready',
+        needsSetup: false,
+        agent: {
+          slug: 'claude-code',
+          name: 'Claude Code',
+          engineId: 'claude',
+        } as AgentData,
+        modelLabel: 'Opus',
+        effortLabel: 'High',
+      }}
+      onOpenAgents={vi.fn()}
+      onOpenModel={vi.fn()}
+      project={{ status: 'ready', label: 'No project', isGlobal: true }}
+      onOpenProject={vi.fn()}
+      canStart={false}
+      pending={false}
+      onStart={vi.fn()}
+    />,
+  );
+  const trigger = screen.getByTestId('run-setup-trigger');
+  expect(
+    trigger.querySelector('.composer-run-control__label')?.textContent,
+  ).toBe('Opus · High');
+  fireEvent.click(trigger);
+  expect(
+    screen.getByRole('button', { name: /^Model: Opus · High/ }),
+  ).toBeTruthy();
 });

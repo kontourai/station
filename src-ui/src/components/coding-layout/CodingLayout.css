@@ -85,14 +85,6 @@
   flex: none;
 }
 
-.coding-terminal {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-  background: var(--terminal-background);
-}
-
 /* Terminal tabs */
 .coding-layout__terminal-tabs {
   display: flex;
@@ -127,11 +119,6 @@
 }
 
 /* How a script tab's run is going or ended, inside the tab's height. */
-.coding-layout__terminal-tab-status {
-  padding: 0 var(--k-space-1);
-  line-height: 1.4;
-}
-
 .coding-layout__terminal-tab:hover {
   color: var(--text-primary);
 }
@@ -243,57 +230,6 @@
   font-size: var(--text-md);
   padding: 0 4px;
   width: 80px;
-}
-
-/* Terminal new-tab modal */
-.coding-layout__new-terminal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding-top: 20vh;
-  z-index: var(--layer-dialog);
-}
-
-.coding-layout__new-terminal-modal {
-  background: var(--bg-primary);
-  border: 1px solid var(--border-primary);
-  border-radius: 8px;
-  width: 90%;
-  max-width: 400px;
-  max-height: 50vh;
-  display: flex;
-  flex-direction: column;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
-}
-
-.coding-layout__new-terminal-header {
-  display: flex;
-  align-items: stretch;
-  border-bottom: 1px solid var(--border-primary);
-}
-
-.coding-layout__new-terminal-filter {
-  min-width: 0;
-  flex: 1;
-  background: transparent;
-  border: none;
-  color: var(--text-primary);
-  padding: 12px 16px;
-  font: inherit;
-  font-size: var(--text-lg);
-  outline: none;
-}
-
-.coding-layout__new-terminal-filter::placeholder {
-  color: var(--text-muted);
-}
-
-.coding-layout__new-terminal-list {
-  overflow-y: auto;
-  padding: 4px 0;
 }
 
 .coding-layout__new-terminal-option {
@@ -450,26 +386,9 @@
     font-size: var(--text-md);
   }
 
-  .coding-layout__new-terminal-overlay {
-    inset: auto 0;
-    top: var(--responsive-visual-viewport-top, 0px);
-    height: var(--responsive-visual-viewport-height, 100dvh);
-    box-sizing: border-box;
-    align-items: flex-end;
-    padding: 0;
-  }
-
-  .coding-layout__new-terminal-modal {
-    width: 100%;
-    max-width: none;
-    max-height: min(70%, 420px);
-    border-width: 1px 0 0;
-    border-radius: 14px 14px 0 0;
-    padding-bottom: var(--safe-bottom, 0px);
-  }
-
   .coding-layout__new-terminal-option {
     min-height: 48px;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -623,15 +542,13 @@
   line-height: 1.5;
 }
 
-.workflow-plan-panel__actions,
-.workflow-plan-panel__view-switcher {
+.workflow-plan-panel__actions {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
 }
 
-.workflow-plan-panel__action,
-.workflow-plan-panel__view-tab {
+.workflow-plan-panel__action {
   border: 1px solid var(--border-primary);
   background: transparent;
   color: var(--text-secondary);
@@ -641,8 +558,7 @@
   cursor: pointer;
 }
 
-.workflow-plan-panel__action:disabled,
-.workflow-plan-panel__view-tab:disabled {
+.workflow-plan-panel__action:disabled {
   cursor: not-allowed;
   opacity: 0.5;
 }
@@ -655,9 +571,7 @@
   color: var(--status-error);
 }
 
-.workflow-plan-panel__action:hover:not(:disabled),
-.workflow-plan-panel__view-tab:hover:not(:disabled),
-.workflow-plan-panel__view-tab.is-active {
+.workflow-plan-panel__action:hover:not(:disabled) {
   border-color: var(--accent-primary);
   color: var(--text-primary);
 }
@@ -701,13 +615,6 @@
   min-height: 0;
   overflow: auto;
   padding: 16px;
-}
-
-.workflow-plan-panel__view-tab {
-  transition:
-    border-color var(--motion-fast) var(--ease-standard),
-    color var(--motion-fast) var(--ease-standard),
-    background-color var(--motion-fast) var(--ease-standard);
 }
 
 .workflow-plan-panel__summary > div {
@@ -820,22 +727,4 @@
 
 .workflow-plan-panel__markdown > *:first-child {
   margin-top: 0;
-}
-.coding-terminal-shell {
-  display: flex;
-  min-height: 0;
-  flex: 1;
-  flex-direction: column;
-}
-
-.coding-terminal-connection {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--k-space-2);
-  padding: var(--k-space-2);
-  flex-shrink: 0;
-  border-bottom: var(--k-border-thin) solid var(--k-line);
-  color: var(--k-text);
-  font-size: var(--k-text-sm);
 }

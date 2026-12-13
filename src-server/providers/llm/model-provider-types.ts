@@ -13,6 +13,8 @@ export type LLMExecutionIdentity = ModelInventoryExecutionIdentity;
 export interface LLMModel {
   id: string;
   name: string;
+  /** Size on disk in bytes, when the provider reports one (a local server does). */
+  sizeBytes?: number;
   contextWindow?: number;
   /**
    * archive#1430: whether this specific model genuinely reports tool-call

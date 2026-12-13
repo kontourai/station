@@ -7,15 +7,25 @@ import {
   type DevicePairingRequest,
   type PairedDevice,
   PUBLIC_DEVICE_PAIRING_LOCAL_GRANT_PATH,
+  PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_PATH,
 } from '@kontourai/station-contracts';
+import type { DevicePairingAttentionItem } from '@kontourai/station-contracts/attention';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
+import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
 import { DEVICE_WITHOUT_HOST_SHELL } from '../../__test-utils__/owner-standing.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
+import { createAttentionRoutes } from '../../routes/orchestration/attention.js';
 import { reportOperatorCredentialUse } from '../../security/host-operator-credential.js';
-import { isRuntimeRequestPrincipalCurrent } from '../../security/runtime-request-security.js';
+import {
+  isRuntimeRequestPrincipalCurrent,
+  type RuntimeAuthenticatedRequestPrincipal,
+  setRuntimeAuthenticatedRequestPrincipal,
+} from '../../security/runtime-request-security.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
+import { AttentionProjectionService } from '../../services/projects/attention-projection.js';
 import { EnvironmentSecurityService } from '../../services/ssh/environment-security-service.js';
 import {
   getInternalApiToken,
@@ -27,6 +37,7 @@ import {
 } from '../../utils/internal-api-token.js';
 import type { Logger } from '../../utils/logger.js';
 import { configureRuntimeHttp } from '../bootstrap/runtime-http.js';
+import { runtimeAttentionRouteOptions } from '../routes/runtime-attention-route-options.js';
 import {
   configureDevicePairingHostRoutes,
   configureDevicePairingPublicRoutes,
@@ -49,6 +60,7 @@ const ORIGIN = 'https://station.example.test';
 const LOOPBACK = '127.0.0.1';
 const REMOTE_PEER = '100.96.12.7';
 const LOOPBACK_HOST = '127.0.0.1:3241';
+const UI_BOOTSTRAP_TOKEN = 'launcher-ui-bootstrap-token';
 const makeTempDir = trackTempDirs();
 
 type TestBindings = HttpBindings & {
@@ -83,6 +95,7 @@ async function createHarness(
   configureDevicePairingPublicRoutes(app as never, security.devicePairing, {
     allowedOrigins: [ORIGIN],
     localGrant: { secretPath },
+    uiBootstrapToken: UI_BOOTSTRAP_TOKEN,
   });
   configureRuntimeHttp({
     app: app as never,
@@ -109,6 +122,8 @@ async function createHarness(
         security.devicePairing.credentialLocality(credential),
       resolveCredentialMintKind: (credential) =>
         security.devicePairing.credentialMintKind(credential),
+      resolveCredentialOwnerStanding: (credential) =>
+        security.credentialHasOwnerStanding(credential),
       allowedOrigins: [ORIGIN],
     },
   });
@@ -256,7 +271,70 @@ async function createHarness(
     return result;
   }
 
+  /**
+   * The operator's own browser: the launcher link opened through Station's UI
+   * proxy on this machine. Its credential is the host-issued browser session
+   * (`ui-bootstrap` mint, home possession, holding `access:manage`).
+   */
+  async function hostBrowser() {
+    const response = await call(
+      PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_PATH,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: ORIGIN },
+        body: JSON.stringify({ token: UI_BOOTSTRAP_TOKEN }),
+      },
+      {
+        peer: LOOPBACK,
+        headers: {
+          [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
+          [INTERNAL_PROXY_CALLER_HEADER]: 'remote',
+          [INTERNAL_PROXY_PEER_HEADER]: LOOPBACK,
+          [INTERNAL_PROXY_FORWARDED_HOST_HEADER]: '127.0.0.1:5274',
+        },
+      },
+    );
+    expect(response.status).toBe(200);
+    const { device } = (await response.json()) as { device: PairedDevice };
+    const credential = /station-device(?:-[a-f0-9]{16})?=([^;]+)/.exec(
+      response.headers.get('set-cookie') ?? '',
+    )?.[1];
+    expect(credential).toEqual(expect.any(String));
+    expect(security.devicePairing.credentialMintKind(credential!)).toBe(
+      'ui-bootstrap',
+    );
+    return { device, credential: credential! };
+  }
+
+  /** A delegation record, as a peer Station's grant is stored. */
+  function delegation(name: string) {
+    const pairing = security.devicePairing;
+    const offer = pairing.createOffer({
+      endpoint: ORIGIN,
+      scope: DEVICE_WITHOUT_HOST_SHELL,
+      kind: 'delegation',
+    });
+    const pending = pairing.requestPairing({
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      deviceName: name,
+      source: 'pairing-code',
+      requesterPosition: 'off-box',
+    });
+    pairing.confirmRequest(pending.requestId, {
+      kind: 'presented-credential',
+    });
+    const granted = pairing.exchange({
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      requestId: pending.requestId,
+    });
+    expect(granted.device.kind).toBe('delegation');
+    return granted;
+  }
+
   return {
+    app,
     security,
     homeDir,
     operatorCredential,
@@ -266,6 +344,8 @@ async function createHarness(
     bearer,
     pairDevice,
     desktopLocalGrant,
+    hostBrowser,
+    delegation,
   };
 }
 
@@ -913,6 +993,343 @@ describe('explicit remote device administration', () => {
     expect(JSON.stringify(h.deviceAccessAudit)).not.toContain(admin.credential);
   });
 
+  test('naming a device is limited to the people who may change its access, and is recorded', async () => {
+    const h = await createHarness();
+    const admin = await h.pairDevice('Admin laptop');
+    const target = await h.pairDevice('Phone');
+    const bystander = await h.pairDevice(
+      'Guest tablet',
+      DEVICE_WITHOUT_HOST_SHELL,
+    );
+    h.security.devicePairing.setDeviceScope(
+      admin.device.id,
+      ['orchestration:read', 'access:devices'],
+      { kind: 'presented-credential' },
+    );
+    const renameAs = (credential: string, deviceId: string, name: string) =>
+      h.call(
+        `/api/pairing/devices/${deviceId}/name`,
+        {
+          method: 'POST',
+          headers: {
+            ...h.bearer(credential),
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ name }),
+        },
+        positions.remotePeer,
+      );
+
+    // A device with no administration grant is refused at the boundary.
+    expect(
+      (await renameAs(bystander.credential, target.device.id, 'Mine')).status,
+    ).toBe(403);
+    expect(
+      h.security.devicePairing
+        .listDevices()
+        .find((device) => device.id === target.device.id)?.name,
+    ).toBe('Phone');
+
+    // A device explicitly granted access:devices may, and the record says who.
+    const byAdmin = await renameAs(
+      admin.credential,
+      target.device.id,
+      'Casey phone',
+    );
+    expect(byAdmin.status).toBe(200);
+    expect(h.deviceAccessAudit.at(-1)).toMatchObject({
+      action: 'rename',
+      actor: 'device-access',
+      actorDeviceId: admin.device.id,
+      deviceId: target.device.id,
+    });
+    // The access it was renamed under did not move.
+    expect(h.security.resolveGrantedScope(target.credential)).toBe(
+      target.device.scope,
+    );
+
+    // The operator credential may too, and that use is observed like the rest.
+    const byOperator = await renameAs(
+      h.operatorCredential,
+      target.device.id,
+      'Casey iPhone',
+    );
+    expect(byOperator.status).toBe(200);
+    expect(h.observed.at(-1)).toMatchObject({
+      route: 'POST /api/pairing/devices/:deviceId/name',
+    });
+    expect(JSON.stringify(h.deviceAccessAudit)).not.toContain(admin.credential);
+  });
+
+  test('a host-issued browser keeps its standing through an edit of its base level, and the token is never added to another device', async () => {
+    const h = await createHarness();
+    const browser = await h.hostBrowser();
+    const phone = await h.pairDevice('Phone', DEVICE_WITHOUT_HOST_SHELL);
+    expect(browser.device.scope).toContain('access:manage');
+    expect(
+      h.security.devicePairing.isHostBrowserSessionCredential(
+        browser.credential,
+      ),
+    ).toBe(true);
+    const setScope = (deviceId: string, scope: string[]) =>
+      h.call(
+        `/api/pairing/devices/${deviceId}/scope`,
+        {
+          method: 'POST',
+          headers: {
+            ...h.bearer(h.operatorCredential),
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ scope }),
+        },
+        positions.hostCli,
+      );
+
+    // The base level changes; what the editor never showed is carried across.
+    const narrowed = await setScope(browser.device.id, [
+      'orchestration:read',
+      'access:manage',
+    ]);
+    expect(narrowed.status).toBe(200);
+    expect(
+      h.security.devicePairing.isHostBrowserSessionCredential(
+        browser.credential,
+      ),
+      'the host browser lost its standing in the edit',
+    ).toBe(true);
+
+    // Granting it to a device that never held it stays refused.
+    const added = await setScope(phone.device.id, [
+      'orchestration:read',
+      'access:manage',
+    ]);
+    expect(added.status).toBe(400);
+    expect(await added.json()).toMatchObject({ error: 'scope_not_grantable' });
+  });
+
+  describe('renaming is limited to ordinary devices, whoever asks (#5774)', () => {
+    /** An administrator admitted by nothing but an explicit access:devices grant. */
+    async function explicitAdministrator(
+      h: Awaited<ReturnType<typeof createHarness>>,
+    ) {
+      const admin = await h.pairDevice(
+        'Admin laptop',
+        DEVICE_WITHOUT_HOST_SHELL,
+      );
+      h.security.devicePairing.setDeviceScope(
+        admin.device.id,
+        ['orchestration:read', 'access:devices'],
+        { kind: 'presented-credential' },
+      );
+      expect(
+        h.security.credentialHasOwnerStanding(admin.credential),
+        'the caller must hold no standing beyond the grant',
+      ).toBe(false);
+      expect(
+        h.security.devicePairing.credentialMayManagePairing(admin.credential),
+      ).toBe(false);
+      return admin;
+    }
+    const renameAs = (
+      h: Awaited<ReturnType<typeof createHarness>>,
+      credential: string,
+      deviceId: string,
+      name: string,
+    ) =>
+      h.call(
+        `/api/pairing/devices/${deviceId}/name`,
+        {
+          method: 'POST',
+          headers: {
+            ...h.bearer(credential),
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ name }),
+        },
+        positions.remotePeer,
+      );
+    const nameOf = (
+      h: Awaited<ReturnType<typeof createHarness>>,
+      deviceId: string,
+    ) =>
+      h.security.devicePairing
+        .listDevices()
+        .find((device) => device.id === deviceId)?.name;
+
+    test('an explicit administrator renames an ordinary device', async () => {
+      const h = await createHarness();
+      const admin = await explicitAdministrator(h);
+      const target = await h.pairDevice('Tablet', DEVICE_WITHOUT_HOST_SHELL);
+
+      const response = await renameAs(
+        h,
+        admin.credential,
+        target.device.id,
+        'Kitchen tablet',
+      );
+
+      expect(response.status).toBe(200);
+      expect(nameOf(h, target.device.id)).toBe('Kitchen tablet');
+    });
+
+    test.each([
+      ['a delegation record', 'delegation'],
+      ['a host-issued browser', 'hostBrowser'],
+      ["the operator's own desktop credential", 'desktopLocalGrant'],
+    ] as const)(
+      'an explicit administrator cannot rename %s',
+      async (_label, make) => {
+        const h = await createHarness();
+        const admin = await explicitAdministrator(h);
+        const target =
+          make === 'delegation' ? h.delegation('Peer: box-b') : await h[make]();
+        const before = nameOf(h, target.device.id);
+
+        const response = await renameAs(
+          h,
+          admin.credential,
+          target.device.id,
+          'Relabelled',
+        );
+
+        expect(response.status).toBe(403);
+        expect(nameOf(h, target.device.id)).toBe(before);
+        expect(
+          h.deviceAccessAudit.filter((r) => r.action === 'rename'),
+        ).toEqual([]);
+        // The operator's own approval is not limited by the target's standing.
+        expect(
+          (
+            await renameAs(
+              h,
+              h.operatorCredential,
+              target.device.id,
+              'Named by the operator',
+            )
+          ).status,
+        ).toBe(200);
+      },
+    );
+
+    test('an explicit administrator cannot rename its own record', async () => {
+      const h = await createHarness();
+      const admin = await explicitAdministrator(h);
+
+      const response = await renameAs(
+        h,
+        admin.credential,
+        admin.device.id,
+        'Renamed myself',
+      );
+
+      expect(response.status).toBe(403);
+      expect(nameOf(h, admin.device.id)).toBe('Admin laptop');
+    });
+
+    test('a host-issued browser and an owner device are held to the same targets', async () => {
+      const h = await createHarness();
+      const browser = await h.hostBrowser();
+      const owner = await h.pairDevice('Owner laptop');
+      expect(h.security.credentialHasOwnerStanding(owner.credential)).toBe(
+        true,
+      );
+      const peer = h.delegation('Peer: box-b');
+
+      for (const [caller, targetId] of [
+        [browser.credential, peer.device.id],
+        [browser.credential, browser.device.id],
+        [owner.credential, peer.device.id],
+        [owner.credential, owner.device.id],
+        [owner.credential, browser.device.id],
+      ] as const) {
+        const before = nameOf(h, targetId);
+        expect((await renameAs(h, caller, targetId, 'Relabelled')).status).toBe(
+          403,
+        );
+        expect(nameOf(h, targetId)).toBe(before);
+      }
+      const tablet = await h.pairDevice('Tablet', DEVICE_WITHOUT_HOST_SHELL);
+      expect(
+        (await renameAs(h, browser.credential, tablet.device.id, 'Hall tablet'))
+          .status,
+      ).toBe(200);
+      expect(
+        (await renameAs(h, owner.credential, tablet.device.id, 'Den tablet'))
+          .status,
+      ).toBe(200);
+    });
+
+    /**
+     * The device list tells each reader, per device, whether Rename would go
+     * through (`viewerCanRename`), so the page offers it only where the route
+     * would take it. This holds the list to the route: for every caller and
+     * every kind of target, the flag is true exactly when the rename that
+     * follows is accepted. A rule changed on one side only fails here.
+     */
+    test('the list offers Rename exactly where the rename route accepts it, for every caller and target', async () => {
+      const h = await createHarness();
+      const admin = await explicitAdministrator(h);
+      const browser = await h.hostBrowser();
+      const owner = await h.pairDevice('Owner laptop');
+      const desktop = await h.desktopLocalGrant();
+      const peer = h.delegation('Peer: box-b');
+      const tablet = await h.pairDevice('Tablet', DEVICE_WITHOUT_HOST_SHELL);
+      const callers = {
+        operator: { credential: h.operatorCredential, own: undefined },
+        administrator: { credential: admin.credential, own: admin.device.id },
+        hostBrowser: { credential: browser.credential, own: browser.device.id },
+        ownerDevice: { credential: owner.credential, own: owner.device.id },
+      };
+      const targets = {
+        ordinary: tablet.device.id,
+        delegation: peer.device.id,
+        hostBrowser: browser.device.id,
+        desktopLocalGrant: desktop.device.id,
+        itself: undefined,
+      };
+      const listFor = async (credential: string) => {
+        const response = await h.call(
+          '/api/pairing/devices',
+          { headers: h.bearer(credential) },
+          positions.remotePeer,
+        );
+        expect(response.status).toBe(200);
+        return new Map(
+          (
+            (await response.json()) as {
+              devices: { id: string; viewerCanRename?: boolean }[];
+            }
+          ).devices.map((device) => [device.id, device.viewerCanRename]),
+        );
+      };
+      const seen = new Set<boolean>();
+      let attempt = 0;
+      for (const [who, caller] of Object.entries(callers)) {
+        const flags = await listFor(caller.credential);
+        for (const [what, id] of Object.entries(targets)) {
+          const targetId = id ?? caller.own;
+          // The operator has no record of its own to name.
+          if (targetId === undefined) continue;
+          attempt += 1;
+          const offered = flags.get(targetId);
+          const response = await renameAs(
+            h,
+            caller.credential,
+            targetId,
+            `Relabelled ${attempt}`,
+          );
+          expect(
+            offered,
+            `${who} renaming ${what}: the list said ${offered}, the route answered ${response.status}`,
+          ).toBe(response.status === 200);
+          seen.add(response.status === 200);
+        }
+      }
+      // Both outcomes were exercised, so the equality above is not vacuous.
+      expect([...seen].sort()).toEqual([false, true]);
+    });
+  });
+
   test('a bound administrator loses administration when their person is demoted to Member', async () => {
     const h = await createHarness();
     const pairing = h.security.devicePairing;
@@ -1035,4 +1452,221 @@ describe('explicit remote device administration', () => {
     );
     expect(h.deviceAccessAudit).toEqual([]);
   });
+});
+
+/**
+ * The Station page offers Approve and Deny from the attention read. That read
+ * names, per request and per action, what the caller could do; these tests run
+ * the same callers through the real approve and deny routes and require the
+ * two to agree, so a button is shown only where its call succeeds (#5774).
+ */
+describe('the attention read agrees with the approve and deny routes', () => {
+  type Harness = Awaited<ReturnType<typeof createHarness>>;
+  type Caller = {
+    credential: string;
+    position: { peer: string; headers?: Record<string, string> };
+  };
+  const shapes = {
+    ordinary: { kind: 'device', scope: DEVICE_WITHOUT_HOST_SHELL },
+    withCommands: {
+      kind: 'device',
+      scope: `${DEVICE_WITHOUT_HOST_SHELL} coding:exec`,
+    },
+    delegation: { kind: 'delegation', scope: DEVICE_WITHOUT_HOST_SHELL },
+  } as const;
+
+  async function callers(h: Harness) {
+    const browser = await h.hostBrowser();
+    const owner = await h.pairDevice('Owner laptop');
+    expect(h.security.credentialHasOwnerStanding(owner.credential)).toBe(true);
+    const approver = await h.pairDevice('Approver', DEVICE_WITHOUT_HOST_SHELL);
+    h.security.devicePairing.setDeviceScope(
+      approver.device.id,
+      ['orchestration:read', 'orchestration:operate', 'access:approve'],
+      { kind: 'presented-credential' },
+    );
+    return {
+      operator: {
+        credential: h.operatorCredential,
+        position: positions.hostCli,
+      },
+      hostBrowser: {
+        credential: browser.credential,
+        position: positions.hostBrowserViaUiProxy(),
+      },
+      ownerDevice: {
+        credential: owner.credential,
+        position: positions.remotePeer,
+      },
+      approver: {
+        credential: approver.credential,
+        position: positions.remotePeer,
+      },
+    } satisfies Record<string, Caller>;
+  }
+
+  function pending(h: Harness, shape: (typeof shapes)[keyof typeof shapes]) {
+    const pairing = h.security.devicePairing;
+    const offer = pairing.createOffer({
+      endpoint: ORIGIN,
+      scope: shape.scope,
+      kind: shape.kind,
+    });
+    return pairing.requestPairing({
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      deviceName: 'Asking device',
+      source: 'pairing-code',
+      requesterPosition: 'off-box',
+    }).requestId;
+  }
+
+  /** What `GET /api/attention` offers `caller` for one pending request. */
+  async function offered(h: Harness, caller: Caller, requestId: string) {
+    const pairing = h.security.devicePairing;
+    const projection = new AttentionProjectionService(
+      { list: () => [] } as never,
+      { listSessionReadModel: async () => [] } as never,
+      { getRunConsole: async () => ({ gates: [] }) } as never,
+      undefined,
+      undefined,
+      undefined,
+      () => pairing,
+    );
+    // The principal the runtime sets from the credential the routes see.
+    const principal: RuntimeAuthenticatedRequestPrincipal =
+      h.security.verifyOperatorCredential(caller.credential)
+        ? {
+            kind: 'credential',
+            credential: caller.credential,
+            authority: 'operator-credential',
+            source: 'bearer',
+          }
+        : {
+            kind: 'credential',
+            credential: caller.credential,
+            authority: 'device-credential',
+            deviceId: pairing.identifyDevice(caller.credential)!.id,
+            deviceKind: 'device',
+            source: 'bearer',
+            ...(pairing.credentialLocality(caller.credential)
+              ? { locality: 'home-possession' as const }
+              : {}),
+            ...(pairing.credentialHasOwnerStanding(caller.credential)
+              ? { standing: 'owner-device' as const }
+              : {}),
+          };
+    const app = new Hono();
+    app.use('*', async (c, next) => {
+      setRuntimeAuthenticatedRequestPrincipal(c.req.raw, principal);
+      await next();
+    });
+    app.route(
+      '/api/attention',
+      createAttentionRoutes(
+        projection,
+        runtimeAttentionRouteOptions({
+          readAuthorityForRequest: () =>
+            sessionReadAuthorityFromRequest('default', undefined, undefined),
+          resolvePrincipal: () => ({ id: LOCAL_OPERATOR_PRINCIPAL_ID }),
+          security: h.security,
+          stationControlDispatchScope: undefined,
+        }),
+      ),
+    );
+    const body = (await (
+      await app.request('/api/attention', {
+        headers: { [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken() },
+      })
+    ).json()) as { data: { items: DevicePairingAttentionItem[] } };
+    const item = body.data.items.find(
+      (entry): entry is DevicePairingAttentionItem =>
+        entry.kind === 'device-pairing' && entry.source.requestId === requestId,
+    );
+    return {
+      approve: item?.viewerCanApprove ?? false,
+      deny: item?.viewerCanDeny ?? false,
+      item,
+    };
+  }
+
+  const expected = {
+    operator: {
+      ordinary: [true, true],
+      withCommands: [true, true],
+      delegation: [true, true],
+    },
+    hostBrowser: {
+      ordinary: [true, true],
+      withCommands: [true, true],
+      delegation: [false, false],
+    },
+    ownerDevice: {
+      ordinary: [true, true],
+      withCommands: [true, true],
+      delegation: [false, false],
+    },
+    approver: {
+      ordinary: [true, true],
+      withCommands: [false, true],
+      delegation: [true, true],
+    },
+  } as const;
+
+  test.each(
+    Object.entries(expected).flatMap(([who, byShape]) =>
+      Object.entries(byShape).map(([shape, flags]) => [who, shape, flags]),
+    ) as [keyof typeof expected, keyof typeof shapes, [boolean, boolean]][],
+  )(
+    '%s asked about a %s request is offered what its call would do',
+    async (who, shape, [approve, deny]) => {
+      const h = await createHarness();
+      const caller: Caller = (await callers(h))[who];
+      const approveId = pending(h, shapes[shape]);
+      const denyId = pending(h, shapes[shape]);
+
+      const shown = await offered(h, caller, approveId);
+      expect(shown.approve).toBe(approve);
+      expect((await offered(h, caller, denyId)).deny).toBe(deny);
+      // Whose and what it asks for goes to a viewer who can act on it, and
+      // to nobody else.
+      if (approve || deny)
+        expect(shown.item).toMatchObject({
+          deviceName: 'Asking device',
+          // A delegation's scope travels in its own field, never in the one an
+          // older client lets the approver edit.
+          ...(shapes[shape].kind === 'delegation'
+            ? { delegationScope: shapes[shape].scope }
+            : { requestedScope: shapes[shape].scope }),
+          requestKind: shapes[shape].kind,
+          viewerCanDecide: true,
+        });
+      else
+        expect(shown.item).toMatchObject({
+          deviceName: 'A device',
+          viewerCanDecide: false,
+        });
+
+      const confirmed = await h.call(
+        `/api/pairing/requests/${approveId}/confirm`,
+        { method: 'POST', headers: h.bearer(caller.credential) },
+        caller.position,
+      );
+      const denied = await h.call(
+        `/api/pairing/requests/${denyId}`,
+        { method: 'DELETE', headers: h.bearer(caller.credential) },
+        caller.position,
+      );
+      expect(
+        confirmed.status === 200,
+        `confirm answered ${confirmed.status}: ${await confirmed.clone().text()}`,
+      ).toBe(approve);
+      expect(
+        denied.status === 200,
+        `deny answered ${denied.status}: ${await denied.clone().text()}`,
+      ).toBe(deny);
+      if (!approve) expect(confirmed.status).toBe(403);
+      if (!deny) expect(denied.status).toBe(403);
+    },
+  );
 });

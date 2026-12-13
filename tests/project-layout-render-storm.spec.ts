@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { selectCodingPane } from './helpers/coding-stack';
 import {
-  dismissSetupLauncher,
   seedActiveChats,
   seedOrchestrationRoutes,
 } from './helpers/orchestration';
@@ -94,7 +93,6 @@ test.describe('Project layout render storm', () => {
 
   test('the settled project-layout route stops rendering', async ({ page }) => {
     await page.goto('/projects/dev/layouts/code?chat=conv-1');
-    await dismissSetupLauncher(page);
 
     // The detector only means something if the surface it detects is mounted:
     // the Files drill-in (its file tree below), with the conversation kept mounted
@@ -122,7 +120,6 @@ test.describe('Project layout render storm', () => {
       await seedOrchestrationRoutes(page);
       await stubOrchestrationCommands(page);
       await page.goto('/projects/dev/layouts/code?chat=conv-1');
-      await dismissSetupLauncher(page);
 
       // A phone lands on the Chat page, which is its maximized dock; the
       // detector samples a drilled-in pane, as the desktop case does. Collapse

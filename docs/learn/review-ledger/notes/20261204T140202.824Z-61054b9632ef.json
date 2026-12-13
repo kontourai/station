@@ -1,0 +1,21 @@
+{
+  "revision": "63992c1877e85af497d2e6d05e3a59266bcafa5f",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Edited the Check again paragraph: the settings-unreadable card now says two earlier reads are stuck past their ceiling, and that the pair clears on a later Check again once either settles. Matches the cap of two retired reads in acp.ts and shared-read.ts.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Edited the Home install parenthetical to say two earlier reads of the engine settings are stuck, not one. Matches the retired-read cap in acp.ts; the card line itself is unchanged.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Cites connections.md. The edit is the Check again paragraph about unreadable engine settings; nothing about machine relationships changes.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Cites acp.ts. The route comment about the stuck-read cause changed wording and the shared read now ages on a monotonic clock; module ownership and boundaries are unchanged.","inputs":["docs/architecture/module-map.md","src-server/routes/connections/acp.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Cites agent-registry.ts. Only a code comment at the home-schema wait changed (it names the synchronous lock limit, #5842); the registry's role is unchanged.","inputs":["docs/contexts/agent-runtime/CONTEXT.md","src-server/domain/agent-registry.ts"]},
+
+    {"path":"docs/glossary.md","note":"Cites agent-registry.ts. Only a code comment changed; no term defined here changes.","inputs":["docs/glossary.md","src-server/domain/agent-registry.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Cites agent-registry.ts. Only a code comment changed; nothing this page says about the registry changes.","inputs":["docs/reference/station-docs.md","src-server/domain/agent-registry.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Cites agent-registry.ts. Only a code comment changed; no concept described here changes.","inputs":["docs/user/concepts.md","src-server/domain/agent-registry.ts"]}
+  ]
+}

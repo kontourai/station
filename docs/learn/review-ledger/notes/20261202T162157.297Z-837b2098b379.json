@@ -1,0 +1,7 @@
+{
+  "revision": "a336ff99300a672d43fa59f288e7206e37b8924f",
+
+  "notes": [
+    {"path":"docs/learn/media/connections-models.png","note":"The image shows a model connection's editor; the connections-crud spec change renames locators and does not alter the page it captures. Not recaptured.","inputs":["docs/learn/media/connections-models.png","tests/connections-crud.spec.ts"]}
+  ]
+}

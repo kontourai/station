@@ -22,6 +22,9 @@ vi.mock('../hooks/useManagedRemoteClientsRefusal', () => ({
   useManagedRemoteClientsRefusal: () => undefined,
 }));
 
+vi.mock('../contexts/NavigationContext', () => ({
+  useNavigation: () => ({ navigate: vi.fn() }),
+}));
 // #3557: tested on its own (PeopleSection.test); it needs a query client.
 vi.mock('../views/settings/OwnAccessTokensPanel', () => ({
   OwnAccessTokensPanel: () => null,

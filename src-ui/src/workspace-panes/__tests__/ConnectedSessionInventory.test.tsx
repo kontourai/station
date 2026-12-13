@@ -447,7 +447,7 @@ describe('ConnectedSessionInventory', () => {
     ).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Open session' }));
     expect(onDismiss).toHaveBeenCalledOnce();
-    expect(hooks.showSurface).toHaveBeenCalledWith('activity', {
+    expect(hooks.showSurface).toHaveBeenCalledWith('chat', {
       session: 'session',
     });
   });
@@ -506,7 +506,7 @@ describe('ConnectedSessionInventory', () => {
     expect(failure.textContent).toContain('update Station on the host');
     expect(failure.textContent).not.toContain('runs an older version');
     // Not a retry of the read: a re-ask of the host, for after it updates.
-    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     expect(
       [...failure.querySelectorAll('button')].map((b) => b.textContent),
     ).toEqual(['Check again', 'Open session']);
@@ -615,7 +615,7 @@ describe('ConnectedSessionInventory', () => {
 
   test.each([
     [404, "This input isn't available", false],
-    [403, "This input isn't available", false],
+    [403, "This input didn't load", false],
     [200, "This input couldn't be shown", false],
     [503, "This input didn't load", true],
     [0, "This input didn't load", true],
@@ -632,8 +632,12 @@ describe('ConnectedSessionInventory', () => {
       });
       const failure = screen.getByRole('alert');
       expect(failure.textContent).toContain(title);
+      if (status === 403)
+        expect(failure.textContent).toContain(
+          "Station didn't accept this message.",
+        );
       expect(screen.queryByText('Recorded origin')).toBeNull();
-      const retry = screen.queryByRole('button', { name: 'Try again' });
+      const retry = screen.queryByRole('button', { name: 'Retry' });
       expect(Boolean(retry)).toBe(retryable);
       if (retry) {
         fireEvent.click(retry);

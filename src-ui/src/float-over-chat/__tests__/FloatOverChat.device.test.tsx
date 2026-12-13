@@ -48,8 +48,10 @@ vi.mock('../../contexts/useOpenDeviceInRegion', () => ({
   useOpenDeviceInRegion: () => openDevice,
 }));
 
+import { deviceSettingsStore } from '../../lib/device-settings-store';
+import { inputSourceFixture } from '../../live-surface/__tests__/fixtures/inputSourceFixture';
 import FloatOverChat from '../FloatOverChat';
-import { deviceFloatSourceKey } from '../floatSource';
+import { browserShownSourceKey, deviceFloatSourceKey } from '../floatSource';
 import {
   getFloatingSource,
   requestFloat,
@@ -101,7 +103,10 @@ function lease(
   };
 }
 
-let push: (holder: LiveSurfaceControlLease['holder']) => Promise<void>;
+let push: (
+  holder: LiveSurfaceControlLease['holder'],
+  status?: Record<string, unknown>,
+) => Promise<void>;
 let pushFrame: () => Promise<void>;
 let calls: string[] = [];
 /** What the host's session route answers: the rows this viewer may view. */
@@ -113,6 +118,7 @@ let browserOn = false;
 const BROWSER_SESSION = 'bs_0f8f7c1e-9a41-4f2b-9d4a-2b8b1c0e5a77';
 
 function transport() {
+  const sources = inputSourceFixture();
   return vi.fn(async (input: unknown, init?: RequestInit) => {
     const url = new URL(String(input));
     calls.push(`${init?.method ?? 'GET'} ${url.pathname}${url.search}`);
@@ -158,16 +164,27 @@ function transport() {
           },
         ],
       });
-    if (url.pathname === INPUT)
+    if (url.pathname === INPUT) {
+      const body = JSON.parse(String(init?.body));
+      if (!sources.accepts(body.sourceId))
+        return Response.json({ success: false }, { status: 409 });
       return Response.json({
         success: true,
-        data: { ok: true, accepted: 1, lease: lease({ kind: 'human', ...ME }) },
+        data: {
+          ok: true,
+          accepted: body.events.length,
+          lease: lease({ kind: 'human', ...ME }),
+        },
       });
-    if (url.pathname === LEASE)
+    }
+    if (url.pathname === LEASE) {
+      const response = sources.leaseReply(JSON.parse(String(init?.body)));
+      if (response) return response;
       return Response.json({
         success: true,
         data: { ok: true, lease: lease({ kind: 'human', ...ME }) },
       });
+    }
     if (url.pathname === FRAMES) {
       let controller!: ReadableStreamDefaultController<Uint8Array>;
       const stream = new ReadableStream<Uint8Array>({
@@ -180,7 +197,7 @@ function transport() {
           controller.error(new DOMException('aborted', 'AbortError'));
         } catch {}
       });
-      push = async (holder) => {
+      push = async (holder, status = {}) => {
         await act(async () => {
           controller.enqueue(
             encodeLiveSurfaceRecord({
@@ -195,6 +212,7 @@ function transport() {
                   maxHeight: 1280,
                 },
                 viewer: ME,
+                ...status,
               },
             }),
           );
@@ -306,6 +324,7 @@ beforeEach(() => {
     toJSON: () => ({}),
   } as DOMRect);
   window.localStorage.clear();
+  deviceSettingsStore.reset('deviceFoldBentView');
   resetFloatStoreForTests();
   calls = [];
   listed = [SESSION];
@@ -378,7 +397,7 @@ test('a requested device floats, read from ITS host with the chat’s Project, a
 
   fireEvent.click(dot);
   const pill = screen.getByRole('toolbar', { name: 'Floating device' });
-  within(pill).getByText('Someone else is in control');
+  within(pill).getByRole('img', { name: 'Someone else is in control' });
   const take = within(pill).getByRole('button', { name: 'Take control' });
   // One Take control on the page: the canvas's own is not drawn too.
   expect(screen.getAllByRole('button', { name: 'Take control' })).toHaveLength(
@@ -636,7 +655,9 @@ test('a person’s float is not replaced by an auto-float decided in the same co
   // auto-floats and this conversation has no floater yet.
   let releaseBrowser!: () => void;
   act(() => {
-    releaseBrowser = announceShownSource(`browser:${BROWSER_SESSION}`);
+    releaseBrowser = announceShownSource(
+      browserShownSourceKey(BROWSER_SESSION, SCOPE.apiBase, SCOPE.authorityKey),
+    );
   });
   renderChat();
   await waitFor(() =>
@@ -797,4 +818,27 @@ test('LOW-1: floating the same device again as a NEW session, while its old one 
   expect(getFloatingSource('conversation-1')?.surfaceId).toBe(SURFACE_2);
   // Never re-attached to the ended s1 from the old float's cached list.
   expect(framesOf(SURFACE)).toBe(deadBefore);
+});
+
+test('a floated foldable is drawn bent at its hinge, from the fold its stream reports', async () => {
+  deviceSettingsStore.set('deviceFoldBentView', true);
+  renderChat();
+  await floatDevice();
+  await screen.findByTestId('live-surface-canvas');
+  await push(null, {
+    fold: {
+      activeDisplay: 'inner',
+      hingeAngle: 90,
+      posture: 'book',
+      postures: ['closed', 'open', 'book', 'laptop', 'tent'],
+      angleControl: true,
+    },
+  });
+  await pushFrame();
+  const view = await screen.findByTestId('device-fold-view');
+  // The floated frame is taller than wide: the crease lies across it.
+  expect(view.dataset.crease).toBe('horizontal');
+  expect(
+    [...view.querySelectorAll('canvas')].map((half) => half.dataset.turn),
+  ).toEqual(['45', '45']);
 });

@@ -6,10 +6,23 @@ import { getJson, readEnvelopeOrThrow } from '@kontourai/station-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
-import { userFacingErrorMessage } from '../../utils/errorText';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
+import { ForgeMark } from '../icons/ForgeMark';
+import { LinkGlyph } from '../icons/Glyph';
+import { RepositoryProviderRecovery } from './RepositoryProviderRecovery';
+import './RepositoryProviderPicker.css';
 
+const hosts = [
+  { id: 'github', label: 'GitHub' },
+  { id: 'gitlab', label: 'GitLab' },
+] as const;
+
+/**
+ * "Clone from: GitHub · GitLab · URL". GitHub and GitLab list what the
+ * account signed in on this Station can see; choosing one fills the URL and
+ * returns to URL, so the chosen address is the one field left to read.
+ */
 export function RepositoryProviderPicker({
   scope,
   onChoose,
@@ -21,7 +34,8 @@ export function RepositoryProviderPicker({
   const [page, setPage] = useState(1);
   const [protocol, setProtocol] = useState<'https' | 'ssh'>('https');
   const protocolId = useId();
-  const providerId = useId();
+  const labelId = useId();
+
   const catalog = useQuery({
     queryKey: [
       'repository-provider',
@@ -47,41 +61,55 @@ export function RepositoryProviderPicker({
     },
   });
   return (
-    <section aria-label="Choose a hosted repository">
-      <label htmlFor={providerId}>Repository provider</label>
-      <select
-        id={providerId}
-        className="editor-input"
-        value={provider ?? ''}
-        onChange={(event) => {
-          const value = event.target.value;
-          setProvider(
-            value === 'github' || value === 'gitlab' ? value : undefined,
-          );
-          setPage(1);
-        }}
+    <section aria-label="Repository source">
+      {/* biome-ignore lint/a11y/useSemanticElements: the label sits inline with the chips, which a fieldset legend cannot do. */}
+      <div
+        className="repository-provider-picker"
+        role="group"
+        aria-labelledby={labelId}
       >
-        <option value="">Choose a provider</option>
-        <option value="github">GitHub</option>
-        <option value="gitlab">GitLab</option>
-      </select>
+        <span
+          className="repository-provider-picker__label editor-label"
+          id={labelId}
+        >
+          Clone from
+        </span>
+        {hosts.map(({ id, label }) => (
+          <Button
+            key={id}
+            type="button"
+            variant="secondary"
+            aria-pressed={provider === id}
+            onClick={() => {
+              setProvider(id);
+              setPage(1);
+            }}
+          >
+            <ForgeMark forge={id} /> {label}
+          </Button>
+        ))}
+        <Button
+          type="button"
+          variant="secondary"
+          aria-pressed={!provider}
+          onClick={() => setProvider(undefined)}
+        >
+          <LinkGlyph /> URL
+        </Button>
+      </div>
       {provider && (
         <>
-          <p>
-            Uses the {provider === 'github' ? 'GitHub gh' : 'GitLab glab'}{' '}
-            account signed in on this Station. Clone access is checked
-            separately using the host's Git credentials.
-          </p>
           {catalog.isFetching ? (
             <p role="status">Reading accessible repositories…</p>
           ) : catalog.isError ? (
-            <p role="alert">{userFacingErrorMessage(catalog.error)}</p>
+            <RepositoryProviderRecovery
+              provider={provider}
+              authority={scope}
+              error={catalog.error}
+              onRetry={() => void catalog.refetch()}
+            />
           ) : catalog.data ? (
             <>
-              <p>
-                Signed in as {catalog.data.account.login}. Page{' '}
-                {catalog.data.page}, observed {catalog.data.observedAt}.
-              </p>
               <label htmlFor={protocolId}>Clone protocol</label>
               <select
                 id={protocolId}
@@ -94,16 +122,19 @@ export function RepositoryProviderPicker({
                 <option value="https">HTTPS</option>
                 <option value="ssh">SSH</option>
               </select>
-              <ul>
+              <ul className="repository-provider-picker__list">
                 {catalog.data.repositories.map((repository) => (
                   <li key={repository.id}>
-                    <strong>{repository.fullName}</strong> ·{' '}
-                    {repository.visibility}
-                    {repository.defaultBranch
-                      ? ` · ${repository.defaultBranch}`
-                      : ''}
+                    <span>
+                      <strong>{repository.fullName}</strong> ·{' '}
+                      {repository.visibility}
+                      {repository.defaultBranch
+                        ? ` · ${repository.defaultBranch}`
+                        : ''}
+                    </span>
                     <Button
                       type="button"
+                      aria-label={`Use ${repository.fullName}`}
                       onClick={() => {
                         if (
                           catalog.isError ||
@@ -117,9 +148,10 @@ export function RepositoryProviderPicker({
                             : repository.httpsCloneUrl,
                           repository.defaultBranch,
                         );
+                        setProvider(undefined);
                       }}
                     >
-                      Use {repository.fullName}
+                      Use
                     </Button>
                   </li>
                 ))}

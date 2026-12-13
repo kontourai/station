@@ -10,7 +10,6 @@ import type {
 import { expect, type Page } from '@playwright/test';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
-import { dismissSetupLauncher } from './helpers/orchestration';
 import { fulfillStationShellRead } from './helpers/station-shell-fixtures';
 
 /**
@@ -268,7 +267,6 @@ for (const scenario of [
     await page.setViewportSize({ width: 1440, height: 900 });
     await mockShell(page);
     await page.goto('/?dock=open');
-    await dismissSetupLauncher(page);
 
     // Bind a chat to the scenario's project so the dock renders its
     // project-context row.
@@ -304,7 +302,6 @@ test('project-context clicks do not toggle the dock (#1064)', async ({
   await page.setViewportSize({ width: 1440, height: 900 });
   await mockShell(page);
   await page.goto('/?dock=open');
-  await dismissSetupLauncher(page);
 
   await bindChatToProject(page, 'home-proj');
 

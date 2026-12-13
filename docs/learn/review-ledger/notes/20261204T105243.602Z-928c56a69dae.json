@@ -1,0 +1,7 @@
+{
+  "revision": "bb15f7edd05d81ff4a9685a8e0f390b5140ff4f9",
+
+  "notes": [
+    {"path":"src-ui/AGENTS.md","note":"Reviewed narrowest-behavior testing, canonical navigation/query state and real-surface evidence boundaries against the Home diagnostic documentation. Only fixture clocks and retained metadata changed; no UI state, navigation, responsive controls or native behavior is modified or newly qualified.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

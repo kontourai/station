@@ -1,6 +1,7 @@
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import { describe, expect, test } from 'vitest';
 import {
+  ProviderKeyDestinationError,
   redactConnectionSecrets,
   restoreConnectionSecrets,
 } from '../provider-secrets.js';
@@ -38,24 +39,40 @@ describe('provider response secrets', () => {
     const existing = model({ apiKey: 'sk-saved', baseUrl: 'https://old.test' });
     const incoming = model({
       apiKeyConfigured: true,
-      baseUrl: 'https://new.test',
+      baseUrl: 'https://old.test/',
+      defaultModel: 'glm-5.3',
     });
 
     expect(restoreConnectionSecrets(incoming, existing).config).toEqual({
       apiKey: 'sk-saved',
-      baseUrl: 'https://new.test',
+      baseUrl: 'https://old.test/',
+      defaultModel: 'glm-5.3',
     });
   });
 
+  test('refuses to carry the saved secret to another address', () => {
+    const existing = model({ apiKey: 'sk-saved', baseUrl: 'https://old.test' });
+    const incoming = model({
+      apiKeyConfigured: true,
+      baseUrl: 'https://new.test',
+    });
+
+    expect(() => restoreConnectionSecrets(incoming, existing)).toThrow(
+      ProviderKeyDestinationError,
+    );
+  });
+
   test('replaces the saved secret only when a new value is supplied', () => {
-    const existing = model({ apiKey: 'sk-saved' });
+    const existing = model({ apiKey: 'sk-saved', baseUrl: 'https://old.test' });
     const incoming = model({
       apiKeyConfigured: true,
       apiKey: ' sk-replacement ',
+      baseUrl: 'https://new.test',
     });
 
     expect(restoreConnectionSecrets(incoming, existing).config).toEqual({
       apiKey: 'sk-replacement',
+      baseUrl: 'https://new.test',
     });
   });
 

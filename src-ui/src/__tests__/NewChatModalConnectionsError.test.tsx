@@ -163,8 +163,8 @@ describe('NewChatModal connections read failure (#771)', () => {
     expect(refetchModelConnections).not.toHaveBeenCalled();
   });
 
-  test('renders an error state with retry instead of the empty state when the model connections read fails', () => {
-    modelsError = new Error('model connections unavailable');
+  test('renders an error state with retry instead of the empty state when the providers read fails', () => {
+    modelsError = new Error('providers unavailable');
 
     render(
       <NewChatModal

@@ -58,17 +58,10 @@
   flex-direction: column;
   gap: 0.125rem;
   padding: 0.5rem;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--bg-primary) 92%, var(--surface-lift) 8%),
-    var(--bg-secondary)
-  );
-  border: 1px solid
-    color-mix(in srgb, var(--border-primary) 82%, var(--surface-lift) 18%);
-  border-radius: 14px;
-  box-shadow:
-    0 20px 48px rgba(0, 0, 0, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  background: var(--k-panel-raised);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-overlay);
+  box-shadow: var(--k-elevation-overlay);
   max-height: min(16rem, calc(100dvh - 7rem));
   overflow-y: auto;
   max-width: 100%;
@@ -143,6 +136,14 @@
   text-transform: uppercase;
 }
 
+/* The Git tag is a word, not a code: sentence case in the UI font, outlined. */
+.path-autocomplete__badge--git {
+  border: 1px solid var(--border-primary);
+  font-family: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
 .path-autocomplete__path {
   color: var(--text-muted);
   font-family: var(--font-mono);
@@ -153,6 +154,12 @@
 }
 
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  /* A narrow field cuts a long path from its start, so the folder name at
+     the end stays in view (`…codemarketing-site`). */
+  .path-autocomplete__path {
+    direction: rtl;
+    text-align: left;
+  }
   .path-autocomplete__dropdown {
     position: static;
     margin-top: 0.35rem;
@@ -167,4 +174,18 @@
     min-width: 44px;
     min-height: 44px;
   }
+}
+
+/* A Browse button with words in it sizes to them and takes the height of its
+   input (36px, 44px on a phone, where the rule above sets the floor). */
+.path-autocomplete__browse-btn--labelled {
+  color: var(--k-text);
+  background: var(--bg-primary);
+  /* Beside the secondary buttons, so the same border and type size. */
+  border-color: var(--k-line-strong);
+  inline-size: auto;
+  block-size: auto;
+  align-self: stretch;
+  padding-inline: var(--k-space-4);
+  font-size: var(--k-text-md);
 }

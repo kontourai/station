@@ -1,0 +1,289 @@
+import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
+import { useMemo, useRef, useState } from 'react';
+import { Button } from '../../components/Button';
+import {
+  CheckGlyph,
+  CloseGlyph,
+  TimeGlyph,
+  WarningGlyph,
+} from '../../components/icons/Glyph';
+import { PageSection } from '../../components/PageSection';
+import { JobDetail } from '../../components/scheduler/JobDetail';
+import { useDeepLinkRunFocus } from '../../components/scheduler/useDeepLinkRunFocus';
+import {
+  describeReadFailure,
+  Empty,
+  ErrorState,
+  SkeletonBlock,
+  useRetainedReadFailure,
+} from '../../components/state';
+import { useRunsQuery } from '../../hooks/useScheduler';
+import { runMoment } from './AutomationFacts';
+import {
+  type AutomationRun,
+  automationRuns,
+  durationText,
+  findRunTarget,
+  runDestination,
+  runsSummary,
+  skippedReason,
+} from './automationRuns';
+import { OutcomeCells, OutcomeLegend } from './ScheduleAutomationList';
+import type { useRunDestinations } from './useAutomationActions';
+
+/** Runs the log shows before "Show more". */
+const LOG_PREVIEW_ROWS = 5;
+
+const OUTCOME_WORDS: Record<AutomationRun['outcome'], string> = {
+  worked: 'Worked',
+  failed: 'Failed',
+  skipped: 'Skipped',
+  unknown: 'Outcome unknown',
+  running: 'Running',
+};
+
+function RunOutcomeGlyph({ outcome }: { outcome: AutomationRun['outcome'] }) {
+  if (outcome === 'worked') return <CheckGlyph />;
+  if (outcome === 'failed') return <CloseGlyph />;
+  if (outcome === 'running') return <TimeGlyph />;
+  // A routine skip is not an alarm: it is the strip's own muted cell.
+  if (outcome === 'skipped')
+    return (
+      <span
+        className="automations-strip__cell automations-strip__cell--skipped"
+        aria-hidden="true"
+      />
+    );
+  return <WarningGlyph />;
+}
+
+/**
+ * This automation's runs as the page reads them: the rows, newest first.
+ * The run list is read again when the page is entered, and an empty list is
+ * not said until that read has answered, so a stale snapshot never says "No
+ * runs yet".
+ */
+export function useAutomationRunRows(job: SchedulerJob) {
+  const query = useRunsQuery({ refetchOnMount: 'always' });
+  const rows = useMemo(
+    () => automationRuns(query.data ?? [], job),
+    [job, query.data],
+  );
+  return { query, rows };
+}
+
+function RunRow({
+  row,
+  job,
+  focused,
+  focusRef,
+  destinations,
+}: {
+  row: AutomationRun;
+  job: SchedulerJob;
+  focused: boolean;
+  focusRef: React.RefObject<HTMLLIElement | null>;
+  destinations: ReturnType<typeof useRunDestinations>;
+}) {
+  const destination = runDestination(row, job);
+  const when = runMoment(Date.parse(row.startedAt));
+  return (
+    <li
+      ref={focused ? focusRef : undefined}
+      tabIndex={focused ? -1 : undefined}
+      className={`automation-page__run automation-page__run--${row.outcome}`}
+      data-run-id={row.id}
+    >
+      <span className="automation-page__run-glyph">
+        <RunOutcomeGlyph outcome={row.outcome} />
+      </span>
+      <span className="automation-page__run-when">{when}</span>
+      <span className="automation-page__run-what">
+        <strong>{OUTCOME_WORDS[row.outcome]}</strong>
+        {row.manual && row.outcome !== 'skipped' ? ' · run now' : ''}
+        {row.outcome === 'skipped' && (
+          <span className="automation-page__muted">{skippedReason()}</span>
+        )}
+        {row.reason && (
+          <span className="automation-page__muted automation-page__run-reason">
+            {row.reason}
+          </span>
+        )}
+      </span>
+      <span className="automation-page__run-end">
+        <span className="automation-page__run-length">
+          {row.outcome === 'skipped' ? '—' : durationText(row.durationSecs)}
+        </span>
+        {destination ? (
+          <Button
+            variant="ghost"
+            tone="link"
+            aria-label={`${when}, ${OUTCOME_WORDS[row.outcome].toLowerCase()}, ${destination.label.toLowerCase()}`}
+            onClick={() =>
+              destination.kind === 'chat'
+                ? void destinations.openChat(destination.conversationId)
+                : void destinations.openTask(row)
+            }
+          >
+            {destination.label}
+          </Button>
+        ) : null}
+      </span>
+    </li>
+  );
+}
+
+/** The Runs card: the strip, its legend and the log. */
+export function AutomationRunsSection({
+  job,
+  rows,
+  query,
+  runTarget,
+  linkArrival,
+  destinations,
+}: {
+  job: SchedulerJob;
+  rows: readonly AutomationRun[];
+  query: ReturnType<typeof useAutomationRunRows>['query'];
+  runTarget: string | null;
+  /** The page's `useLinkArrival` for `runTarget`. */
+  linkArrival: number;
+  destinations: ReturnType<typeof useRunDestinations>;
+}) {
+  const [showAll, setShowAll] = useState(false);
+  const focusRef = useRef<HTMLLIElement | null>(null);
+  const target = findRunTarget(rows, runTarget);
+  // Whether the read has settled and lists no run the link names, counting
+  // runs the short log leaves out (those are older, not missing).
+  const allRows = useMemo(
+    () => automationRuns(query.data ?? [], job, Number.POSITIVE_INFINITY),
+    [job, query.data],
+  );
+  const targetIndex = target ? rows.indexOf(target) : -1;
+  const expanded = showAll || targetIndex >= LOG_PREVIEW_ROWS;
+  const visible = expanded ? rows : rows.slice(0, LOG_PREVIEW_ROWS);
+  const targetId = target?.id;
+  useDeepLinkRunFocus(runTarget, targetId, focusRef, linkArrival);
+
+  const finished = rows.filter((row) => row.outcome !== 'running');
+  const outcomes = finished
+    .map((row) => row.outcome as Exclude<AutomationRun['outcome'], 'running'>)
+    .reverse();
+  // A file-output or monitor automation has no chat to open: its log is the
+  // run table, which also shows each run's output.
+  const plainLog = !(job.target || job.projectId) || Boolean(job.monitor);
+  // A read that failed stays a failure while it is retried (the card does not
+  // flicker to a skeleton), and neither it nor a read still on the wire is
+  // ever said as "hasn't run yet": only a read that answered empty is.
+  const retained = useRetainedReadFailure(query);
+  const failure =
+    retained ??
+    (query.error
+      ? { error: query.error, retrying: query.fetchStatus !== 'idle' }
+      : null);
+  const waiting =
+    rows.length === 0 && (query.isPending || !query.isFetchedAfterMount);
+  const runMissing =
+    Boolean(runTarget) &&
+    !failure &&
+    query.data !== undefined &&
+    query.isFetchedAfterMount &&
+    !findRunTarget(allRows, runTarget);
+
+  // A failed read says so with a Retry, in the card's own place: alone when
+  // there is nothing cached to show, above the cached runs otherwise.
+  const failureNotice = failure ? (
+    <ErrorState
+      className="automation-page__notice"
+      variant="compact"
+      title="Run history unavailable"
+      description={describeReadFailure(failure.error)}
+      action={
+        <Button
+          size="sm"
+          pending={failure.retrying}
+          onClick={() => void query.refetch()}
+        >
+          Retry
+        </Button>
+      }
+    />
+  ) : null;
+
+  let body: React.ReactNode;
+  if (failure && rows.length === 0) body = failureNotice;
+  else if (waiting)
+    body = <SkeletonBlock count={3} label="Loading run history" />;
+  else if (rows.length === 0)
+    body = <Empty variant="compact" label="Hasn’t run yet" />;
+  else
+    body = (
+      <>
+        {failureNotice}
+        <div className="automation-page__strip">
+          <OutcomeCells
+            outcomes={outcomes}
+            label={runsSummary(rows)}
+            className="automation-strip--page"
+          />
+          <span className="automation-page__muted">{runsSummary(rows)}</span>
+        </div>
+        {plainLog ? (
+          <JobDetail
+            name={job.name}
+            providerId={job.provider}
+            autoOpenRun={runTarget}
+            showHistoryNotice={false}
+            linkArrival={linkArrival}
+          />
+        ) : (
+          <>
+            <ul className="automation-page__runs" aria-label="Runs">
+              {visible.map((row) => (
+                <RunRow
+                  key={row.id}
+                  row={row}
+                  job={job}
+                  focused={row.id === targetId}
+                  focusRef={focusRef}
+                  destinations={destinations}
+                />
+              ))}
+            </ul>
+            {rows.length > LOG_PREVIEW_ROWS && !expanded && (
+              <Button
+                variant="ghost"
+                tone="link"
+                className="automation-page__more"
+                onClick={() => setShowAll(true)}
+              >
+                {`Show ${rows.length - LOG_PREVIEW_ROWS} more`}
+              </Button>
+            )}
+          </>
+        )}
+      </>
+    );
+
+  return (
+    <PageSection
+      title="Runs"
+      className="automation-page__card"
+      actions={
+        <OutcomeLegend
+          jobs={[{ ...job, recentOutcomes: { outcomes, more: false } }]}
+        />
+      }
+    >
+      {runMissing && (
+        <p
+          role="status"
+          className="automation-page__muted automation-page__notice"
+        >
+          That run is no longer available.
+        </p>
+      )}
+      {body}
+    </PageSection>
+  );
+}

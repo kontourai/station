@@ -45,11 +45,20 @@ function resolveHostName(): string {
   return name === '' ? 'the host' : name;
 }
 
+/**
+ * `stationName` is the name the operator saved (`stationName` in app
+ * config), else the computer's name, so a Station that was never renamed
+ * already shows one name on every device.
+ */
 export function resolveDevicePresentation(
   request: Request,
+  savedStationName?: string,
 ): DevicePresentation {
+  const hostName = resolveHostName();
+  const saved = savedStationName?.trim();
   return {
     deviceClass: isBoundRuntimeLocalOperator(request) ? 'host' : 'paired',
-    hostName: resolveHostName(),
+    hostName,
+    stationName: saved ? saved : hostName,
   };
 }

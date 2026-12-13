@@ -1,0 +1,7 @@
+{
+  "revision": "d40663f6474e89db945460a593954f48c9e42648",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Changed sources: the Claude, Codex and Muse adapters, whose last edit only removed imports that the shared app-home start-environment function made unused. No behavior and no documented claim changed. This page was reviewed against the shared-function refactor in this same round: the adapters resolveAppHomeEnv now calls one function and the selected-profile failure, degrade-to-global and credential-refusal rules are unchanged; nothing on this page describes the adapters imports.","inputs":["docs/reference/contracts.md","src-server/providers/adapters/muse-adapter.ts"]}
+  ]
+}

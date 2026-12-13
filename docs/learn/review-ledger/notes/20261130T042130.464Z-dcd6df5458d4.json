@@ -1,0 +1,7 @@
+{
+  "revision": "5d82d73e4be9a0ce28d4598403db4b1d169e4a13",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Independent follow-up review found the previous Focus wording too broad because this section also includes New Task and its separate unchanged initialFocusRef. Narrowed the guarantee explicitly to a plain New chat draft on desktop. This corrects the prior note claim that the prose already excluded task shaping; the production autofocus guard and all tested source bytes remain unchanged. Reviewed plain-draft focus ownership, task-shaping dialog focus, ordinary dismissal and explicit New chat control against their callers. Retained final df5d9c5b0 six-case production-browser pass, ef723d092 intended guard-removal failure and clean restored pass, and 113 focused passes are unchanged source evidence, not fresh execution on this prose-only revision. Also visually inspected the existing before/after new-chat-start PNGs: neither contains an open menu, so they remain dated layout illustrations and are not evidence for this focus guarantee, a new capture, or physical-phone behavior.","inputs":["docs/design/chat-composer.md"]}
+  ]
+}

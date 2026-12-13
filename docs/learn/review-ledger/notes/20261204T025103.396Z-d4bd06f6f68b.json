@@ -1,0 +1,11 @@
+{
+  "revision": "6f30efb5742c27abbfbd82d0a2f2b10b81b9f825",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Cites docs/reference/api.md, which changed only in its pairing sections (the Needs attention scope fields and the device list's viewerCanRename). Re-read the terminal design's claims against api.md: none touches pairing, attention items or the device list.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Cites docs/reference/connect.md, which changed one sentence: a delegation's attention item carries delegationScope, not requestedScope. Checked the glossary's Device, Delegation and rename entries: they state that the operator can rename a device and that a delegation is approved as asked, both still true.","inputs":["docs/glossary.md","docs/reference/connect.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Cites docs/reference/api.md, which changed only in its pairing sections (attention scope fields, viewerCanRename on the device list). Re-read the guide's claims: it describes integration endpoints and does not mention pairing attention items or the device list.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]}
+  ]
+}

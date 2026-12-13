@@ -1,0 +1,212 @@
+/**
+ * @vitest-environment jsdom
+ */
+
+import { resolve } from 'node:path';
+import { chromium } from '@playwright/test';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest';
+import {
+  assertNoImportsSurvive,
+  chromiumIsInstalled,
+  resolveCssImports,
+} from '../../../tests/helpers/css-cascade-fixture';
+
+/**
+ * The toast stack loads after the entry bundle (`main.tsx`). When its chunk
+ * fails, the failure reads as the stack's own: "Unable to load notifications.",
+ * drawn where the toasts stand (fixed, top right) and not in the page flow,
+ * where it once squeezed the shell from the bottom edge. Retry imports again
+ * and the notices that waited in the eager store draw once.
+ */
+const chunk = vi.hoisted(() => ({ fail: true, attempts: 0 }));
+const notifications = vi.hoisted(
+  () =>
+    [
+      {
+        id: 'waited',
+        message: 'Raised while the stack was unavailable',
+        type: 'info',
+        timestamp: Date.now(),
+        dismissed: false,
+      },
+    ] as Array<Record<string, unknown>>,
+);
+
+// A failed import: reading the module's export throws while `chunk.fail` is
+// set, which rejects the loader's promise as a dropped chunk request does.
+vi.mock(
+  '../components/notifications/NotificationContainer',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('../components/notifications/NotificationContainer')
+      >();
+    return {
+      get NotificationContainer() {
+        chunk.attempts += 1;
+        if (chunk.fail)
+          throw new Error('Failed to fetch dynamically imported module');
+        return actual.NotificationContainer;
+      },
+    };
+  },
+);
+vi.mock('../contexts/ToastContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../contexts/ToastContext')>()),
+  useNotificationHistory: () => notifications,
+  useToast: () => ({ dismissToast: vi.fn(), dismissAllToasts: vi.fn() }),
+}));
+vi.mock('../contexts/NavigationContext', () => {
+  const navigation = () => ({
+    setProject: vi.fn(),
+    setLayout: vi.fn(),
+    navigate: vi.fn(),
+  });
+  return {
+    useNavigation: (
+      selector?: (state: ReturnType<typeof navigation>) => unknown,
+    ) => (selector ? selector(navigation()) : navigation()),
+    useNavigationActions: navigation,
+  };
+});
+
+import { LazyNotificationContainer } from '../components/notifications/LazyNotificationContainer';
+
+afterEach(() => {
+  cleanup();
+  chunk.fail = true;
+  chunk.attempts = 0;
+});
+
+const REPO_ROOT = resolve(import.meta.dirname, '../../../');
+const css = [
+  '../index.css',
+  '../components/LazyBoundary.css',
+  '../components/notifications/LazyNotificationContainer.css',
+]
+  .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
+  .join('\n');
+assertNoImportsSurvive(css);
+
+describe('a failed load of the toast stack', () => {
+  test('is named for what failed, stands where the toasts stand, and Retry draws the waiting notices once', async () => {
+    const view = render(<LazyNotificationContainer />);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Unable to load notifications.');
+    expect(alert.textContent).not.toContain('this part of Station');
+    expect(alert.parentElement?.className).toBe(
+      'notification-container-unavailable',
+    );
+    // Nothing of the stack is drawn while it is unavailable.
+    expect(
+      screen.queryByText('Raised while the stack was unavailable'),
+    ).toBeNull();
+
+    chunk.fail = false;
+    const before = chunk.attempts;
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() =>
+      expect(
+        screen.getAllByText('Raised while the stack was unavailable'),
+      ).toHaveLength(1),
+    );
+    expect(chunk.attempts).toBeGreaterThan(before);
+    expect(screen.queryByRole('alert')).toBeNull();
+    view.unmount();
+  });
+});
+
+const chromiumAvailable = chromiumIsInstalled(REPO_ROOT);
+
+describe.skipIf(!chromiumAvailable)(
+  'the failed toast stack row, in a real engine',
+  () => {
+    let browser: Awaited<ReturnType<typeof chromium.launch>>;
+    beforeAll(async () => {
+      browser = await chromium.launch();
+    });
+    afterAll(async () => {
+      await browser?.close();
+    });
+
+    test('is a fixed row at the top right and leaves the workspace at the full height', async () => {
+      const view = render(<LazyNotificationContainer />);
+      await screen.findByRole('alert');
+      const row = view.container.innerHTML;
+      view.unmount();
+      const page = await browser.newPage({
+        viewport: { width: 1440, height: 900 },
+      });
+      try {
+        // The app's root is a viewport-high flex column whose last child is the
+        // stack's mount, so a row in the page flow would shrink the workspace.
+        const html = (withRow: boolean) => `<!doctype html>
+<html><head><style>${css}</style></head>
+<body style="margin:0"><div id="root" style="display:flex;flex-direction:column;height:100dvh">
+<main id="workspace" style="flex:1;min-height:0">workspace</main>${withRow ? row : ''}</div></body></html>`;
+        const measure = async (withRow: boolean) => {
+          await page.setContent(html(withRow));
+          return page.evaluate(() => {
+            const workspace = document
+              .getElementById('workspace')!
+              .getBoundingClientRect();
+            const box = document
+              .querySelector('.notification-container-unavailable')
+              ?.getBoundingClientRect();
+            return {
+              workspaceHeight: workspace.height,
+              position: box
+                ? getComputedStyle(
+                    document.querySelector(
+                      '.notification-container-unavailable',
+                    )!,
+                  ).position
+                : null,
+              top: box?.top ?? null,
+              right: box ? window.innerWidth - box.right : null,
+              width: box?.width ?? null,
+            };
+          });
+        };
+        const without = await measure(false);
+        const withIt = await measure(true);
+        expect(without.workspaceHeight).toBe(900);
+        expect(withIt.workspaceHeight).toBe(900);
+        expect(withIt.position).toBe('fixed');
+        expect(withIt.top).toBeGreaterThan(0);
+        expect(withIt.top).toBeLessThan(120);
+        expect(withIt.right).toBe(20);
+        expect(withIt.width).toBeLessThanOrEqual(400);
+      } finally {
+        await page.close();
+      }
+    }, 120_000);
+  },
+);
+
+test.skipIf(chromiumAvailable)(
+  'failed toast stack row geometry — Chromium not installed, cannot verify',
+  () => {
+    throw new Error(
+      'Playwright Chromium is not installed in this worktree, so the failed ' +
+        'toast stack row could not be measured. This is a missing ' +
+        'precondition, not a passing check. Install it with ' +
+        '`npm run install:playwright` and re-run.',
+    );
+  },
+);

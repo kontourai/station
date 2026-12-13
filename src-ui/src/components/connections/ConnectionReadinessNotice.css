@@ -1,0 +1,11 @@
+/* The reason, then what to do about it, one under the other inside the
+   engine page's filled callout. */
+.connection-readiness-callout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-2);
+}
+.connection-readiness-callout .provider-detail__notice-steps {
+  margin: 0;
+  padding-inline-start: var(--k-space-5);
+}

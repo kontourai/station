@@ -1,12 +1,19 @@
 import {
   type AgentConnectionView,
   type ConnectionReadinessEvidence,
+  type ConnectionSmokeEvidence,
+  type ConnectionSmokeFailureReason,
   connectionCheckOutranksSmoke,
   type Prerequisite,
 } from '@kontourai/station-contracts/tool';
 import type { ReactNode } from 'react';
+import {
+  ACP_SLOW_DETAIL,
+  ACP_SLOW_LABEL,
+} from '../../components/acp-connections/utils';
 import type { HostActionId } from '../../components/host-action/host-action-copy';
-import type { ProviderTypeOption } from './types';
+import type { ProviderConnection, ProviderTypeOption } from './types';
+import { savedKeyIsUsed } from './utils';
 
 /**
  * The provider catalog is the one source of truth for provider choices and
@@ -14,117 +21,6 @@ import type { ProviderTypeOption } from './types';
  * the server; catalog-only discovery cards explicitly carry no such
  * observation. Screens must not manufacture a setup state from booleans.
  */
-
-interface ProviderPreset {
-  id: string;
-  name: string;
-  desc: string;
-  type: string;
-  config: Record<string, string>;
-  icon?: string;
-}
-
-export const PROVIDER_PRESETS: ProviderPreset[] = [
-  {
-    id: 'openai',
-    name: 'OpenAI',
-    desc: 'GPT models · api.openai.com',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://api.openai.com/v1', apiKey: '' },
-    icon: 'brand:codex',
-  },
-  {
-    id: 'openrouter',
-    name: 'OpenRouter',
-    desc: 'Many models, one API key',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://openrouter.ai/api/v1', apiKey: '' },
-  },
-  {
-    id: 'groq',
-    name: 'Groq',
-    desc: 'Fast open-model inference',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://api.groq.com/openai/v1', apiKey: '' },
-  },
-  {
-    id: 'fireworks',
-    name: 'Fireworks AI',
-    desc: 'Open models · api.fireworks.ai',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://api.fireworks.ai/inference/v1', apiKey: '' },
-  },
-  {
-    id: 'meta',
-    name: 'Meta',
-    desc: 'Muse Spark models · api.meta.ai',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://api.meta.ai/v1', apiKey: '' },
-  },
-  {
-    id: 'xai',
-    name: 'xAI',
-    desc: 'Grok models · api.x.ai',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://api.x.ai/v1', apiKey: '' },
-  },
-  {
-    id: 'mistral',
-    name: 'Mistral',
-    desc: 'Mistral models · api.mistral.ai',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://api.mistral.ai/v1', apiKey: '' },
-  },
-  {
-    id: 'deepseek',
-    name: 'DeepSeek',
-    desc: 'DeepSeek models · api.deepseek.com',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://api.deepseek.com/v1', apiKey: '' },
-  },
-  {
-    id: 'together',
-    name: 'Together AI',
-    desc: 'Open models · api.together.xyz',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://api.together.xyz/v1', apiKey: '' },
-  },
-  {
-    id: 'cerebras',
-    name: 'Cerebras',
-    desc: 'Fast open-model inference · api.cerebras.ai',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://api.cerebras.ai/v1', apiKey: '' },
-  },
-  {
-    id: 'vercel-gateway',
-    name: 'Vercel AI Gateway',
-    desc: 'Many models, one API key · ai-gateway.vercel.sh',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://ai-gateway.vercel.sh/v1', apiKey: '' },
-  },
-  {
-    id: 'azure-foundry',
-    name: 'Azure AI Foundry',
-    desc: 'Your resource endpoint + /openai/v1',
-    type: 'openai-compat',
-    config: { baseUrl: '', apiKey: '' },
-  },
-  {
-    id: 'lmstudio',
-    name: 'LM Studio',
-    desc: 'Local models · no API key',
-    type: 'openai-compat',
-    config: { baseUrl: 'http://localhost:1234/v1', apiKey: '' },
-  },
-  {
-    id: 'litellm',
-    name: 'LiteLLM',
-    desc: 'Self-hosted model router/proxy',
-    type: 'openai-compat',
-    config: { baseUrl: 'http://localhost:4000/v1', apiKey: '' },
-  },
-];
 
 function providerTypeIcon(children: ReactNode) {
   return (
@@ -203,42 +99,10 @@ export const PROVIDER_TYPES: ProviderTypeOption[] = [
   },
 ];
 
-const OPENAI_COMPATIBLE_PROVIDER_TYPE = PROVIDER_TYPES.find(
-  (option) => option.type === 'openai-compat',
-)!;
-
-type ModelProviderChoice = {
-  id: string;
-  type: string;
-  name: string;
-  desc: string;
-  config?: Record<string, string>;
-  icon?: string;
-};
-
-export const MODEL_PROVIDER_CHOICES: ModelProviderChoice[] = [
-  ...PROVIDER_PRESETS.map((preset) => ({
-    ...preset,
-    id: `preset:${preset.id}`,
-  })),
-  ...PROVIDER_TYPES.filter((option) => option.type !== 'openai-compat').map(
-    (option) => ({
-      id: `type:${option.type}`,
-      type: option.type,
-      name: option.name,
-      desc: option.desc,
-    }),
-  ),
-  {
-    id: 'type:openai-compat',
-    type: 'openai-compat',
-    name: OPENAI_COMPATIBLE_PROVIDER_TYPE.name,
-    desc: OPENAI_COMPATIBLE_PROVIDER_TYPE.desc,
-  },
-];
-
 export type ProviderReadiness =
   | 'Ready'
+  | typeof ACP_SLOW_LABEL
+  | 'Unavailable'
   | 'Sign in required'
   /** A key is pasted into this page -- there is no sign-in to perform. */
   | 'API key required'
@@ -286,6 +150,7 @@ interface ProviderCatalogInputBase {
   brand?: string;
   enabled: boolean;
   status: string;
+  acpProbeStatus?: { status: 'slow' | 'unavailable'; reason?: string };
   href: string;
   prerequisites?: Prerequisite[];
   /** Provider-specific setup copy when no stronger readiness applies. */
@@ -297,6 +162,11 @@ interface ProviderCatalogInputBase {
    * this Station has never observed).
    */
   readinessEvidence?: ConnectionReadinessEvidence;
+  /**
+   * A model connection Station holds a key for. A refused key is replaced, so
+   * its fix reads "Update key"; a keyless connection has no key to update.
+   */
+  holdsKey?: boolean;
 }
 
 /**
@@ -306,7 +176,7 @@ interface ProviderCatalogInputBase {
  * callers may attach the one discovery fact the row actually observed, but
  * may not synthesize a three-state setup tuple from it.
  */
-type ProviderCatalogInput =
+export type ProviderCatalogInput =
   | (ProviderCatalogInputBase & {
       setup: AgentConnectionView['setup'];
       discovery?: never;
@@ -432,6 +302,35 @@ export function blockingPrerequisite(
   );
 }
 
+/** What a failed check says when it recorded no reason Station can show. */
+const SMOKE_FAILURE_WORDS: Partial<
+  Record<ConnectionSmokeFailureReason, string>
+> = {
+  'start-failed': "The engine didn't start.",
+  timeout: "The engine didn't answer in time.",
+  'turn-failed': "The engine couldn't finish a turn.",
+  'empty-response': 'The engine answered with nothing.',
+  'unexpected-response': "The engine's answer wasn't one Station could read.",
+};
+
+/** A recorded reason that reads as an error message, not as a sentence. */
+const TRANSPORT_TEXT =
+  /\b(?:ECONN\w*|ENOENT|EPIPE|ETIMEDOUT|EAI_AGAIN)\b|fetch failed|json-?rpc|stderr|^\s*[{[]|\bat\s.+:\d+:\d+|\w+Error:/i;
+
+/**
+ * Why the last connection check failed, in the words the check recorded.
+ * Text that reads as a transport error is never shown: the reason's code says
+ * it in Station's words instead.
+ */
+function smokeFailureDetail(smoke: ConnectionSmokeEvidence): string {
+  const reason = smoke.reason?.trim();
+  if (reason && !TRANSPORT_TEXT.test(reason)) return reason;
+  return (
+    (smoke.reasonCode && SMOKE_FAILURE_WORDS[smoke.reasonCode]) ||
+    "The last connection check didn't finish."
+  );
+}
+
 /**
  * Which host-naming entry describes this remedy. The map owns the sentences;
  * this owns only the choice of which one applies, and it is deliberately the
@@ -517,6 +416,19 @@ export function resolveProviderPresentation(
     };
   }
 
+  if (input.acpProbeStatus) {
+    const slow = input.acpProbeStatus.status === 'slow';
+    return {
+      brand,
+      readiness: slow ? ACP_SLOW_LABEL : 'Unavailable',
+      tone: slow ? 'warn' : 'error',
+      detail: slow
+        ? ACP_SLOW_DETAIL
+        : (input.acpProbeStatus.reason ?? 'The engine check failed.'),
+      actionLabel: 'Retry check',
+    };
+  }
+
   if (
     input.kind === 'agent' &&
     input.readinessEvidence?.smoke.status === 'failed' &&
@@ -526,8 +438,7 @@ export function resolveProviderPresentation(
       brand,
       readiness: 'Check failed',
       tone: 'error',
-      detail:
-        'The last connection check did not complete. Check your connection settings and try again.',
+      detail: smokeFailureDetail(input.readinessEvidence.smoke),
       actionLabel: 'Check connection',
     };
   }
@@ -615,7 +526,7 @@ export function resolveProviderPresentation(
           detail:
             evidence.summary ||
             'The last connection test was refused by the service.',
-          actionLabel: 'Fix and test again',
+          actionLabel: input.holdsKey ? 'Update key' : 'Fix and test again',
         };
       }
       /*
@@ -659,7 +570,7 @@ export function resolveProviderPresentation(
           readiness: 'Reachable — no model catalog',
           tone: 'warn',
           detail:
-            'The service answered but offers no model list. Run Test Connection or start a chat to verify it can actually run work.',
+            'The service answered but offers no model list. Run Test connection or start a chat to verify it can actually run work.',
           actionLabel: 'Test connection',
         };
       }
@@ -669,8 +580,8 @@ export function resolveProviderPresentation(
      * runs catalogue discovery — so a connection could read "Ready" with
      * `check.status: 'not-checked'`, which is the claim exists to remove.
      * Discovery is now recorded as a real bound check
-     * (`source: 'catalog-discovery'`), so the ONLY things that make a model
-     * connection Ready are a provider that answered and a smoke that passed.
+     * (`source: 'catalog-discovery'`). A model connection reads Ready
+     * with a passed provider check or a matching passed smoke receipt.
      * A level with no receipt behind it means nobody reached the provider —
      * a timeout, an abort, or a fallback to configured selectors.
      */
@@ -683,8 +594,7 @@ export function resolveProviderPresentation(
         brand,
         readiness: 'Saved — not verified',
         tone: 'warn',
-        detail:
-          'Settings are saved. Nothing has asked this connection yet — test it to be sure.',
+        detail: evidence.summary,
         actionLabel: 'Test connection',
       };
     }
@@ -739,4 +649,25 @@ export function resolveProviderChoicePresentation(
 ): ProviderChoicePresentation {
   const presentation = resolveProviderPresentation(input);
   return { badge: presentation.readiness, detail: presentation.detail };
+}
+
+/** The catalog input for a model connection; the one shape every reader uses. */
+export function modelCatalogInput(
+  connection: ProviderConnection,
+): ProviderCatalogInput {
+  return {
+    id: connection.id,
+    kind: 'model',
+    type: connection.type,
+    name: connection.name,
+    enabled: connection.enabled,
+    status: connection.status,
+    prerequisites: connection.prerequisites,
+    ...(connection.readinessEvidence
+      ? { readinessEvidence: connection.readinessEvidence }
+      : {}),
+    ...(savedKeyIsUsed(connection) ? { holdsKey: true } : {}),
+    setup: null,
+    href: '',
+  };
 }

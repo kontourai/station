@@ -8,6 +8,7 @@ import {
   type ColorThemeFamily,
   type ColorThemeFlavor,
 } from '../lib/color-theme-catalog';
+import { STATE_TONES, stateToneColours } from './state-tone-formulas';
 
 /**
  * Rates every family × flavor × accent (and the per-flavor channel brands)
@@ -104,6 +105,37 @@ function rules(
       { [tone]: r[tone] },
       TEXT,
     );
+  }
+  // The five state tones of the role layer (--st-*, tokens.css): the ink on
+  // its soft fill over the page, the panel and the raised panel, and the ink
+  // on those surfaces themselves, in every flavor. A Count pill is the
+  // neutral and warning tones' ink on their soft fills, so it is rated here;
+  // Count.chromium.test.tsx measures the painted result. The kit's neutral is not a catalog
+  // role, so it is the kit's own value for the flavor's mode.
+  const kit = {
+    ...r,
+    '--k-neutral': flavor.mode === 'light' ? '#5f6975' : '#6f8095',
+    // The system text colour follows the scheme the mode sets.
+    CanvasText: flavor.mode === 'light' ? '#000000' : '#ffffff',
+  };
+  for (const tone of STATE_TONES) {
+    const colours = stateToneColours(tone, kit);
+    rate(
+      `--st-${tone}-ink`,
+      colours.ink,
+      {
+        '--k-bg': r['--k-bg'],
+        '--k-panel': r['--k-panel'],
+        '--k-panel-raised': r['--k-panel-raised'],
+        [`--st-${tone}-soft on --k-bg`]: colours.softOn(r['--k-bg']),
+        [`--st-${tone}-soft on --k-panel`]: colours.softOn(r['--k-panel']),
+        [`--st-${tone}-soft on --k-panel-raised`]: colours.softOn(
+          r['--k-panel-raised'],
+        ),
+      },
+      TEXT,
+    );
+    rate(`--st-${tone}`, colours.tone, pagePanel, NON_TEXT);
   }
   // Status text on its own tint and on a 15% self-tint over the page (index.css).
   for (const name of ['error', 'success', 'warning'] as const) {

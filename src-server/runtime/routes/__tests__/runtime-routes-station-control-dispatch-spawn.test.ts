@@ -608,6 +608,7 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
     const result = await runner.run({
       jobId: randomUUID(),
       jobName: 'dedicated-probe',
+      jobLabel: 'Dedicated probe',
       runId: randomUUID(),
       prompt: 'Check the workspace',
       target: { kind: 'dedicated', agent: 'writer' },
@@ -644,6 +645,7 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
     const recovered = await runner.run({
       jobId: randomUUID(),
       jobName: 'dedicated-probe',
+      jobLabel: 'Dedicated probe',
       runId: randomUUID(),
       prompt: 'Check the workspace again',
       target: { kind: 'dedicated', agent: 'writer' },

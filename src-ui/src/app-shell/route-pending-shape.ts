@@ -3,8 +3,6 @@
 import type { PageFrameSpec } from '../components/page-frame/PageFrame';
 import {
   AGENTS_PANE_ID,
-  CONNECTIONS_ENGINES_PANE_ID,
-  CONNECTIONS_MODELS_PANE_ID,
   readPersistedPaneCollapsed,
   shouldShowMobileDetailSheet,
 } from '../components/split-pane-metrics';
@@ -71,15 +69,15 @@ function baseShape(
  * So the overlap is a consequence, not a definition, and any future route whose
  * pane opens on a detail without changing its identity belongs here and not
  * there. Deliberately a switch and not a truthiness test over unknown fields:
- * `plugins`, `review-queue`, `connections-models`, `connections-engines`,
- * `connections-tools` and bare `agents` name no record and open on their list.
+ * `plugins`, `review-queue`, `connections-tools` and bare `agents` name no
+ * record and open on their list. The Providers and Engines lists and a
+ * provider's or an engine's page are flow pages, so they are not panes and
+ * never reach this question.
  */
 function routeOpensDetailPane(view: NavigationView): boolean {
   switch (view.type) {
     case 'agent-new':
     case 'agent-edit':
-    case 'connections-model-edit':
-    case 'connections-engine-edit':
     case 'connections-tool-edit':
       return true;
     // `/guidance/new` selects `__new__` in the tab's own pane, so any selected
@@ -95,7 +93,7 @@ function routeOpensDetailPane(view: NavigationView): boolean {
  * The persisted pane the arriving route will mount, or `null` for a route whose
  * pane persists nothing (it always starts expanded).
  *
- * Three views mount a pane with an id; the ids themselves are declared once in
+ * Only the Agents views mount a pane with an id; it is declared once in
  * `split-pane-metrics.ts` and imported by both the view and this file.
  */
 function paneIdForRoute(view: NavigationView): string | null {
@@ -104,12 +102,6 @@ function paneIdForRoute(view: NavigationView): string | null {
     case 'agent-new':
     case 'agent-edit':
       return AGENTS_PANE_ID;
-    case 'connections-engines':
-    case 'connections-engine-edit':
-      return CONNECTIONS_ENGINES_PANE_ID;
-    case 'connections-models':
-    case 'connections-model-edit':
-      return CONNECTIONS_MODELS_PANE_ID;
     default:
       return null;
   }
@@ -121,9 +113,9 @@ const PENDING_SELECTION = 'pending-selection';
  * The shape to hold for `view`, given its registered frame and whether the
  * viewport is currently the mobile one.
  *
- * `isMobile` comes in as an argument because it is a `matchMedia`
- * subscription — the caller owns it via `useIsMobile`, the same hook
- * `SplitPaneLayout` uses, so both read one breakpoint. The two storage reads
+ * `isMobile` (the split is stacked) comes in as an argument because it is a
+ * `matchMedia` subscription — the caller owns it via `useStackedListDetail`,
+ * the same hook `SplitPaneLayout` uses, so both read one breakpoint. The two storage reads
  * are made here rather than passed in because they are the same synchronous
  * reads the arriving view will make, from the same keys.
  */

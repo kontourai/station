@@ -77,7 +77,7 @@ describe('settings registry generator', () => {
         ...sources,
         catalog: keyedFirst.slice(0, MINIMUM_REGISTRY_ENTRIES - 1),
       };
-      expect(short.catalog).toHaveLength(39);
+      expect(short.catalog).toHaveLength(MINIMUM_REGISTRY_ENTRIES - 1);
       await expect(
         generateSettingsRegistry({ sources: short, outputPath }),
       ).rejects.toThrow(/below the floor/);
@@ -231,9 +231,16 @@ const DECLARED_SCOPE: ReadonlyMap<string, string> = new Map(
 
 const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'account-preference-sync': 'account',
+  'chat-default-send-mode': 'account',
+  // On the account preferences page, but stored on the Station (`userProfile`).
+  'about-you': 'station',
+  'personal-all-engines-approval': 'account',
   'personal-codex-approval': 'account',
   'personal-claude-approval': 'account',
   'personal-muse-approval': 'account',
+  'personal-opencode-approval': 'account',
+  'personal-acp-approval': 'account',
+  'personal-antigravity-approval': 'account',
   'review-guides': 'station',
   'server-update-download-policy': 'station',
   'review-guide-model': 'station',
@@ -241,6 +248,7 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'approval-guardian': 'station',
   'usage-telemetry': 'station',
   'telemetry-destination': 'informational',
+  'usage-disclosure': 'informational',
   'product-telemetry-delivery': 'station',
   productTelemetryEndpoint: 'station',
   productTelemetryKeyRef: 'station',
@@ -261,6 +269,8 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'surface-trust': 'station',
   'attached-sessions-outside-projects': 'station',
   'device-helper-url': 'station',
+  'android-sdk-location': 'station',
+  'java-location': 'station',
   'default-skill-registries': 'station',
   'workspace-checkpoints': 'station',
   'usage-limit-auto-resume': 'station',
@@ -281,6 +291,7 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'deployed-build': 'informational',
   'log-level': 'station',
   'backup-restore': 'mixed',
+  'local-accounts': 'station',
   'reset-defaults': 'station',
   'reset-device-defaults': 'device',
   'feature-previews': 'station',
@@ -289,8 +300,11 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'experimental-readiness': 'device',
   'experimental-trust': 'device',
   'experimental-station-routes': 'device',
+  'experimental-station-updates': 'device',
   'experimental-sheet-gestures': 'device',
+  'experimental-inbox-row-actions': 'device',
   'shared-answers': 'station',
+  'github-automations': 'station',
   'plugin-visibility': 'station',
   'host-runtime': 'informational',
   'diagnostics-bundle': 'informational',
@@ -315,19 +329,23 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'confirm-conversation-delete': 'account',
   'accent-color': 'account',
   'keyboard-shortcuts': 'device',
+  'skill-shortcuts': 'device',
+  'model-picker-preferences': 'account',
   'push-notifications': 'device',
   'speech-to-text': 'device',
   'text-to-speech': 'device',
   'message-context': 'temporary',
   'voice-pill': 'device',
-  'mobile-pairing': 'informational',
   'lan-discovery': 'station',
-  'station-routes': 'device',
+  'station-name': 'station',
+  'station-routes': 'station',
   'open-last-station': 'device',
   'tts-readback': 'device',
-  'personal-knowledge-store': 'station',
+  'personal-knowledge-store': 'personal',
+  'station-page': 'informational',
+  // knowledgeStores, a Station setting, shown in My knowledge store.
+  'knowledge-conversation-history': 'station',
   // #3557: groups and personal access tokens are stored on the Station.
-  people: 'station',
   // Settings → About: build facts and links, nothing written.
   'app-version': 'informational',
   'open-source-licenses': 'informational',

@@ -21,7 +21,7 @@ with its own persisted event history. Direct chat does not silently create a
 Task. A **turn** is one interaction within a Session.
 
 An **Agent** is the identity selected for the work; its **engine** executes
-it. Station's engine uses a Model connection. External engines such as Claude
+it. Station's engine uses a provider. External engines such as Claude
 Code, Codex, Muse, and compatible custom CLIs own their agent loop. ACP is a
 transport to some external engines, not another Agent category.
 
@@ -77,7 +77,7 @@ and the [integration guide](docs/guides/integrating-station.md).
 ## Work surfaces
 
 The shell contains **regions**. A placement **Surface**, such as Chat or
-Activity, occupies a region. A Project **Layout** or Surface can contain a
+Agents, occupies a region. A Project **Layout** or Surface can contain a
 **pane host**, whose tabs and splits arrange **Workspace Pane instances**.
 A **Panel** is a visual grouping inside that UI, not a persisted Pane.
 These terms are separate from the Kontour product named Surface.

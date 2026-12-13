@@ -1,0 +1,7 @@
+{
+  "revision": "47c02b045b4d92278f03e766f59fa7a43ce4a996",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Weekly dependency bump (#5622 via #5802): 40 runtime/UI version moves plus Koffi 3.3.8 (lifecycle entry re-reviewed), Hono node-server override aligned to 2.1.11, Flow Agents 11.2.1 and playwright-core 1.65.1 pins. @hono/node-server row and paragraph now say 2.1.11. The VoltAgent child override follows the root again, so one copy is installed; a probe through VoltAgent's resolution served a Hono app on 2.1.11. The Koffi lifecycle entry names 3.3.8 and stays denied.","inputs":["docs/guides/dependency-security.md","config/dependency-lifecycle-allowlist.json","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots","pnpm-workspace.yaml"]}
+  ]
+}

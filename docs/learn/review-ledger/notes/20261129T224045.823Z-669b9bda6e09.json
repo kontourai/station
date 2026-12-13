@@ -1,0 +1,11 @@
+{
+  "revision": "296da53b39202d460e217c9ede621c10bb7fe64f",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Appended the design owner's amendment after the Cut off sentence: the chat's sub-agent card words the fact the same way but nothing sends it one today. Checked against transcript-child-work.ts (the reporter check is untouched, a delegate has no card in its parent's transcript) and SubagentTranscriptCard.tsx, which keeps the Cut off label, mark and N cut off tally.","inputs":["docs/design/placement.md","src-ui/src/__tests__/ChatMessageList.subagentCards.test.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed against the corrected ChildWorkItem.cutOff docblock in child-work.ts. The reference names no producer for cutOff; its engine list covers output-limit finish reasons, which this edit does not change.","inputs":["docs/reference/contracts.md","packages/contracts/src/child-work.ts"]},
+
+    {"path":"packages/contracts/README.md","note":"Reviewed against child-work.ts: only a comment on the optional cutOff member changed, so the README's description of the child-work reducers and helpers stays accurate.","inputs":["packages/contracts/README.md","packages/contracts/src/child-work.ts"]}
+  ]
+}

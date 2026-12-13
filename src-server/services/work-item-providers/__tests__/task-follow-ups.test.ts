@@ -14,6 +14,7 @@ import {
   existsSync,
   mkdirSync,
   openSync,
+  readFileSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
@@ -327,6 +328,44 @@ describe.skipIf(process.platform === 'win32')('Task tracker follow-ups', () => {
     expect(calls(ghDir).map((call) => call.number)).toEqual(['14883']);
     // Recorded and visible, and the ended Task keeps its status.
     expect(graph.readTask(recent.id)?.status).toBe('done');
+  });
+
+  // #4554: the window runs from the Task's own end time, which edits never
+  // move; only a Task that ended before end times existed falls back to
+  // `updatedAt`.
+  test('an edit after the end no longer extends following; a Task without an end time still follows by updatedAt', async () => {
+    const edited = await trackerTask('2026-10-01T09:00:00.000Z', {
+      keepPullRequest: false,
+    });
+    await endTask(edited.id, new Date(NOW - 15 * DAY).toISOString());
+    vi.setSystemTime(new Date(NOW - 1 * DAY));
+    await graph.updateTaskTitle(
+      edited.id,
+      'Renamed after it ended',
+      edited.createdAt,
+    );
+    expect(graph.readTask(edited.id)?.endedAt).toBe(
+      new Date(NOW - 15 * DAY).toISOString(),
+    );
+
+    const legacy = await trackerTask('2026-10-01T09:00:00.000Z', {
+      keepPullRequest: false,
+      ref: 'github:acme/widgets#14883',
+    });
+    await endTask(legacy.id, new Date(NOW - 15 * DAY).toISOString());
+    vi.setSystemTime(new Date(NOW - 1 * DAY));
+    await graph.updateTaskTitle(legacy.id, 'Renamed', legacy.createdAt);
+    // A record written before `endedAt` existed: no end time on file.
+    const path = `${home}/task-graph.json`;
+    const document = JSON.parse(readFileSync(path, 'utf8'));
+    for (const task of document.tasks)
+      if (task.id === legacy.id) delete task.endedAt;
+    writeFileSync(path, JSON.stringify(document));
+
+    await enable();
+    answer(ghDir, { number: 14883 }, issuePage2);
+    const summary = await poll();
+    expect(summary.tasks.map((t) => t.taskId)).toEqual([legacy.id]);
   });
 
   test('an item at a pagination boundary is not lost, and the next poll resumes after the last item kept', async () => {
@@ -878,6 +917,8 @@ describe.skipIf(process.platform === 'win32')('Task tracker follow-ups', () => {
     };
     let permitted: boolean;
     let wakePoller: TaskFollowUpPoller;
+    /** Items pull request agent feedback owns (its claim is on). */
+    let forgeOwned: (itemRef: string, kind: string) => boolean;
 
     beforeEach(() => {
       submits = [];
@@ -887,6 +928,7 @@ describe.skipIf(process.platform === 'win32')('Task tracker follow-ups', () => {
         ownerUserId: 'owner-1',
       };
       permitted = true;
+      forgeOwned = () => false;
       const wake = new TaskFollowUpWake({
         store: () => holder.forRead(),
         enabled: () => wakePoller.previewEnabled(),
@@ -899,6 +941,7 @@ describe.skipIf(process.platform === 'win32')('Task tracker follow-ups', () => {
         conversationOf: (sessionId) =>
           sessionId === 'session-lead' ? 'conversation-lead' : sessionId,
         mayReadTask: () => permitted,
+        forgeFeedbackOwned: (itemRef, kind) => forgeOwned(itemRef, kind),
         submit: (input) => {
           submits.push(input as Submit);
           return { outcome: 'queued', entry: {} as never };
@@ -974,6 +1017,37 @@ describe.skipIf(process.platform === 'win32')('Task tracker follow-ups', () => {
       answerNothingNew();
       await wakePoll(NOW + 6 * 60_000);
       expect(submits).toHaveLength(1);
+    });
+
+    test('a pull request whose agent feedback is on sends its checks and reviews there, not here', async () => {
+      const task = await trackerTask();
+      await enable();
+      forgeOwned = (itemRef) => itemRef === 'github:acme/widgets#14804';
+      answerFirstPoll();
+      await wakePoll();
+      // The same poll without the claim wakes the lead with both (the test
+      // above and 'a failing check wakes the lead').
+      expect(submits).toEqual([]);
+      expect(state(task, 'review_comment', '4363072349')).toBe('skipped');
+      expect(state(task, 'check_run', '120612876932')).toBe('skipped');
+    });
+
+    test('with only its checks switch on, a review comment on that pull request still wakes the lead', async () => {
+      const task = await trackerTask();
+      await enable();
+      forgeOwned = (itemRef, kind) =>
+        itemRef === 'github:acme/widgets#14804' && kind === 'check_run';
+      answerFirstPoll();
+      await wakePoll();
+      expect(submits).toHaveLength(1);
+      expect(submits[0]!.payload.message).toContain(
+        'Review comment 4363072349',
+      );
+      expect(submits[0]!.payload.message).not.toContain(
+        'Check run 120612876932',
+      );
+      expect(state(task, 'review_comment', '4363072349')).toBe('sent');
+      expect(state(task, 'check_run', '120612876932')).toBe('skipped');
     });
 
     test('a [bot] comment, and an outside author, never wake the lead', async () => {

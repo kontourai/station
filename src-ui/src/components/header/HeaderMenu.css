@@ -19,16 +19,15 @@
   border-color: transparent;
 }
 
-/* #4519: "Pair phone" under a managed policy without remote clients. Drawn
-   like a refused row (muted, no hover fill); the policy's sentence and Get
-   help link show below the footer (`.station-switcher__managed-note`). */
+/* #4519: "Connect a device" under a managed policy without remote clients.
+   Drawn like a refused row (muted, no hover fill); the policy's sentence and
+   Get help link show below the footer (`.station-switcher__managed-note`). */
 .menu-row.station-switcher__row--refused,
 .menu-row.station-switcher__row--refused:hover {
   background: transparent;
   color: var(--k-text-muted);
   cursor: default;
-  /* The footer rows are already muted text; this keeps the refused one
-     visibly apart from Details and Manage. */
+  /* Keeps the refused row visibly apart from Manage Station. */
   opacity: 0.55;
 }
 
@@ -37,4 +36,21 @@
   font-size: var(--k-text-sm);
   color: var(--k-text-muted);
   line-height: 1.4;
+}
+
+/* Compound: `.menu-row` (index.css) resets padding at equal specificity. */
+.menu-row.station-switcher__row {
+  padding-block: var(--k-space-2);
+}
+/* Station notices read in the caution ink, as the chip's "!" does. The ink is
+   the status pill's recipe (the caution tone pulled toward the text colour, so
+   it holds contrast in both themes). Compound: `.menu-row` (index.css) sets
+   colour at equal weight. */
+.menu-row.station-switcher__notices {
+  color: color-mix(in srgb, var(--k-caution) 45%, var(--k-text));
+}
+/* A switch under way: the rows hold still and read as unavailable. */
+.menu-row.station-switcher__row[aria-disabled="true"] {
+  color: var(--k-text-faint);
+  cursor: default;
 }

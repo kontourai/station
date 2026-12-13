@@ -1,9 +1,18 @@
 // @vitest-environment jsdom
 
+import { agentId, engineId } from '@kontourai/station-contracts/agent-identity';
+import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { isTurnInFlight } from '../contexts/active-chats-state';
 import { activeChatsStore } from '../contexts/active-chats-store';
 import { projectOutboundQueueEntries } from '../hooks/outboundQueueProjection';
-import type { QueuedOutboundTurn } from '../lib/outboundQueue';
+import type {
+  OutboundStationIdentity,
+  QueuedOutboundTurn,
+} from '../lib/outboundQueue';
+import { reportOutboundQueueUnavailable } from '../lib/outboundQueueReporting';
+
+import { buildHomeWorkItems } from '../views/home/home-view-model';
 
 function turn(
   clientTurnId: string,
@@ -22,10 +31,141 @@ function turn(
 }
 
 describe('outboundQueueProjection (station#1224 restart hydration)', () => {
+  const remote: OutboundStationIdentity = {
+    apiBase: 'https://source.test/relay/b',
+    environmentId: 'b',
+    authorityNamespace: 'source:principal-b',
+    binding: {
+      version: 1,
+      environmentId: 'b',
+      stationName: 'B',
+      affinity: {
+        kind: 'peer',
+        sourceEnvironmentId: 'source',
+        sourceConnectionId: 'profile',
+        principalNamespace: 'principal-b',
+      },
+    },
+  };
   beforeEach(() => {
     for (const sessionId of Object.keys(activeChatsStore.getSnapshot())) {
       activeChatsStore.removeChat(sessionId);
     }
+  });
+
+  it('keeps an unloaded conversation’s inventory title and catalog Agent after outbox hydration', () => {
+    const id = 'conversation:review';
+    const now = new Date().toISOString();
+    const inventory: OrchestrationSessionSummary = {
+      threadId: id,
+      conversationId: id,
+      displayTitle: 'Review the release checklist',
+      assignedAgentSlug: agentId('assistant'),
+      provider: engineId('codex'),
+      controlMode: 'station-owned',
+      status: 'ready',
+      createdAt: now,
+      updatedAt: now,
+      isLoaded: false,
+      isPersisted: true,
+      answerability: { answerable: true },
+      eventCount: 1,
+    };
+    projectOutboundQueueEntries([
+      { ...turn('held', id, 'Check my follow-up'), conversationId: id },
+    ]);
+    const chats = activeChatsStore.getSnapshot();
+    expect(chats[id]?.outboundQueuedTurns).toHaveLength(1);
+    expect(
+      buildHomeWorkItems({
+        chats,
+        sessions: [inventory],
+        agents: [{ slug: agentId('assistant'), name: 'Release Assistant' }],
+      }),
+    ).toMatchObject([
+      {
+        title: 'Review the release checklist',
+        agentLabel: 'Release Assistant',
+        conversationId: id,
+        chatSessionId: id,
+      },
+    ]);
+  });
+
+  it('retains readable peer delivery while unavailable without changing a host chat or inventing a running turn', () => {
+    activeChatsStore.initChat('host', {
+      agentSlug: 'assistant',
+      agentName: 'Assistant',
+      title: 'Host',
+    });
+    activeChatsStore.updateChat('host', {
+      status: 'sending',
+      orchestrationTurnOpen: true,
+    });
+    projectOutboundQueueEntries(
+      [
+        {
+          ...turn('same', 'peer', 'retained text'),
+          station: remote,
+          conversationId: 'same-conversation',
+          status: 'invoking',
+        },
+      ],
+      undefined,
+      undefined,
+      remote,
+    );
+    expect(activeChatsStore.getSnapshot().peer).toMatchObject({
+      stationBinding: remote.binding,
+      outboundQueuedTurns: [
+        { content: 'retained text', waitingForStation: remote.apiBase },
+      ],
+    });
+    expect(isTurnInFlight(activeChatsStore.getSnapshot().peer)).toBe(false);
+    expect(activeChatsStore.getSnapshot().host).toMatchObject({
+      status: 'sending',
+      orchestrationTurnOpen: true,
+    });
+  });
+
+  it('settles retired bubbles only in the owning conversation and Station', () => {
+    for (const [id, conversationId] of [
+      ['one', 'one'],
+      ['two', 'two'],
+      ['host', 'one'],
+    ]) {
+      activeChatsStore.initChat(id, {
+        agentSlug: 'assistant',
+        agentName: 'Assistant',
+        title: id,
+        conversationId,
+        ...(id !== 'host' ? { stationBinding: remote.binding } : {}),
+      });
+      activeChatsStore.updateChat(id, {
+        messages: [
+          { id: 'bubble', role: 'user', content: id, clientId: 'same' },
+        ],
+      });
+    }
+    projectOutboundQueueEntries(
+      [],
+      {
+        accepted: ['same'],
+        discarded: [],
+        byConversation: { one: { accepted: ['same'], discarded: [] } },
+      },
+      undefined,
+      remote,
+    );
+    expect(activeChatsStore.getSnapshot().one?.deliveryChecks?.same).toBe(
+      'started',
+    );
+    expect(
+      activeChatsStore.getSnapshot().two?.deliveryChecks?.same,
+    ).toBeUndefined();
+    expect(
+      activeChatsStore.getSnapshot().host?.deliveryChecks?.same,
+    ).toBeUndefined();
   });
 
   it('does not list a live send this renderer is still waiting on, nor call its chat queued', () => {
@@ -193,6 +333,111 @@ describe('outboundQueueProjection (station#1224 restart hydration)', () => {
     expect(activeChatsStore.getSnapshot()['session-1']).toMatchObject({
       status: 'idle',
       outboundQueuedTurns: [],
+    });
+  });
+
+  it('does not call a chat queued when Station accepted every message left in its outbox', () => {
+    activeChatsStore.initChat('session-1', {
+      agentSlug: 'assistant',
+      agentName: 'Assistant',
+      title: 'Chat',
+    });
+    projectOutboundQueueEntries([turn('turn-1', 'session-1', 'replayed')]);
+    expect(activeChatsStore.getSnapshot()['session-1']?.status).toBe('queued');
+
+    // Station accepted it: the row only waits for its turn to end.
+    const accepted = {
+      ...turn('turn-1', 'session-1', 'replayed'),
+      status: 'accepted' as const,
+      providerTurnId: 'provider-turn-1',
+    };
+    projectOutboundQueueEntries([accepted]);
+    expect(activeChatsStore.getSnapshot()['session-1']).toMatchObject({
+      status: 'idle',
+      outboundQueuedTurns: [{ clientTurnId: 'turn-1', status: 'accepted' }],
+    });
+
+    // The turn it started is running: a later projection leaves that alone.
+    activeChatsStore.updateChat('session-1', { status: 'sending' });
+    projectOutboundQueueEntries([accepted]);
+    expect(activeChatsStore.getSnapshot()['session-1']?.status).toBe('sending');
+
+    // A message still waiting behind it keeps the chat queued.
+    projectOutboundQueueEntries([
+      accepted,
+      turn('turn-2', 'session-1', 'waiting'),
+    ]);
+    expect(activeChatsStore.getSnapshot()['session-1']?.status).toBe('queued');
+  });
+
+  it('reports an outbox outage only on a chat that holds an outbox message and has no turn in flight', () => {
+    for (const id of ['holder', 'streaming', 'bystander', 'failed-elsewhere'])
+      activeChatsStore.initChat(id, {
+        agentSlug: 'assistant',
+        agentName: 'Assistant',
+        title: id,
+      });
+    projectOutboundQueueEntries([
+      turn('turn-1', 'holder', 'waiting'),
+      turn('turn-2', 'streaming', 'waiting'),
+    ]);
+    activeChatsStore.updateChat('streaming', {
+      status: 'sending',
+      orchestrationTurnOpen: true,
+    });
+    activeChatsStore.updateChat('failed-elsewhere', {
+      status: 'error',
+      error: 'The engine stopped.',
+    });
+
+    reportOutboundQueueUnavailable('IndexedDB is unavailable');
+
+    expect(activeChatsStore.getSnapshot().holder).toMatchObject({
+      status: 'error',
+      error: expect.stringContaining('delivery status is unavailable'),
+    });
+    expect(activeChatsStore.getSnapshot().streaming).toMatchObject({
+      status: 'sending',
+    });
+    expect(activeChatsStore.getSnapshot().streaming?.error ?? null).toBeNull();
+    expect(activeChatsStore.getSnapshot().bystander?.status).not.toBe('error');
+    expect(activeChatsStore.getSnapshot().bystander?.error ?? null).toBeNull();
+    expect(activeChatsStore.getSnapshot()['failed-elsewhere']).toMatchObject({
+      status: 'error',
+      error: 'The engine stopped.',
+    });
+  });
+
+  it("clears an outbox outage report at the next successful read, and never a chat's own error", () => {
+    for (const id of ['holder', 'drained', 'failed-elsewhere'])
+      activeChatsStore.initChat(id, {
+        agentSlug: 'assistant',
+        agentName: 'Assistant',
+        title: id,
+      });
+    const rows = [
+      turn('turn-1', 'holder', 'waiting'),
+      turn('turn-2', 'drained', 'waiting'),
+      turn('turn-3', 'failed-elsewhere', 'waiting'),
+    ];
+    projectOutboundQueueEntries(rows);
+    reportOutboundQueueUnavailable('IndexedDB is unavailable');
+    activeChatsStore.updateChat('failed-elsewhere', {
+      status: 'error',
+      error: 'The engine stopped.',
+    });
+
+    // The queue reads again: one chat still holds its message, the others'
+    // messages have gone.
+    projectOutboundQueueEntries([rows[0]!]);
+
+    expect(activeChatsStore.getSnapshot().holder?.status).toBe('queued');
+    expect(activeChatsStore.getSnapshot().holder?.error ?? null).toBeNull();
+    expect(activeChatsStore.getSnapshot().drained?.status).toBe('idle');
+    expect(activeChatsStore.getSnapshot().drained?.error ?? null).toBeNull();
+    expect(activeChatsStore.getSnapshot()['failed-elsewhere']).toMatchObject({
+      status: 'error',
+      error: 'The engine stopped.',
     });
   });
 

@@ -55,6 +55,13 @@ const snoozePreviews: { id: string; enabled: boolean }[] = [];
 const snoozeAttention = vi.fn();
 const unsnoozeAttention = vi.fn();
 const snoozeNotification = vi.fn();
+vi.mock('../contexts/AgentsContext', () => ({
+  useAgents: () => [],
+}));
+vi.mock('../contexts/ProjectsContext', () => ({
+  useProjects: () => ({ projects: [] }),
+}));
+
 vi.mock('@kontourai/station-sdk', () => ({
   LIVE_NOTIFICATION_STATUSES: ['pending', 'delivered'],
   useNotificationsQuery: () => ({ data: notifications, isLoading: false }),
@@ -118,6 +125,7 @@ function Header() {
       onCloseOverflow={vi.fn()}
       onHelpPrompt={vi.fn()}
       onOpenConnections={vi.fn()}
+      onOpenStation={() => {}}
       onOpenProfile={vi.fn()}
       onOpenHelp={vi.fn()}
       onOpenNotifications={() => setShowNotifications(true)}
@@ -179,7 +187,7 @@ describe('#2081 — the notification bell closes its own popover', () => {
     // always is for this control, so the helper satisfied the assertion
     // whatever the product did. Deleting `applyReturnFocus` from
     // `useMenuFocus` left it green while reddening four tests in
-    // `portalled-menu-focus.test.tsx` and `ProjectSidebarFooter.test.tsx`,
+    // `portalled-menu-focus.test.tsx` and `QuietSidebar.test.tsx`,
     // which is where that contract is actually pinned. A test that retires a
     // question it does not answer is worse than no test.
   });

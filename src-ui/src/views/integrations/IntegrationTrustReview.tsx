@@ -3,9 +3,10 @@ import {
   type IntegrationViewModel,
   useDecideIntegrationTrustReviewMutation,
 } from '@kontourai/station-sdk';
-import { StatusBadge } from '@kontourai/ui/react';
 import { Button } from '../../components/Button';
+import { StatusChip } from '../../components/StatusChip';
 import { ErrorState } from '../../components/state';
+import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { userFacingErrorMessage } from '../../utils/errorText';
 
 const FIELD_LABEL: Record<IntegrationTrustReviewField['field'], string> = {
@@ -38,6 +39,7 @@ export function IntegrationTrustReview({
 }: {
   form: IntegrationViewModel;
 }) {
+  useDecisionSurface('integration-trust-review');
   const decide = useDecideIntegrationTrustReviewMutation();
   const fields = form.trustReview?.fields ?? [];
   if (fields.length === 0) return null;
@@ -53,11 +55,9 @@ export function IntegrationTrustReview({
         >
           Trust settings
         </h3>
-        <StatusBadge
-          className="integration-trust-review__status"
-          tone="caution"
-          status="Needs your review"
-        />
+        <StatusChip tone="caution" className="integration-trust-review__status">
+          Needs your review
+        </StatusChip>
       </div>
       <p className="agent-editor__section-desc">
         These saved settings allow more than Station&rsquo;s defaults. They stay

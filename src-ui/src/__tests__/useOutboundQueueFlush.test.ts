@@ -2,11 +2,18 @@
  * @vitest-environment jsdom
  */
 
+import { AUTHORITY_OBSERVATION_SCHEMA_VERSION } from '@kontourai/station-contracts/authority-observation';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { createElement, StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  conversationCapabilitiesFromAuthority,
+  type StationConnection,
+} from '../connections/station-connection';
+import { outboundStationIdentity } from '../connections/station-state';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { activeChatsStore } from '../contexts/active-chats-store';
+import { setStreamConnectionState } from '../hooks/orchestration/streamConnectionState';
 import {
   _resetOutboundQueueChangeChannel,
   _resetOutboundQueueStorage,
@@ -41,8 +48,238 @@ import { projectOutboundQueueEntries } from '../hooks/outboundQueueProjection';
 import { useOutboundQueueFlush } from '../hooks/useOutboundQueueFlush';
 
 describe('useOutboundQueueFlush', () => {
+  function target(id: string): StationConnection {
+    return {
+      environmentId: id,
+      stationName: id,
+      stationKey: id,
+      runtimeKey: `runtime-${id}`,
+      routeKind: 'relay',
+      targetApiBase: `https://source.test/relay/${id}`,
+      authorityNamespace: `principal-${id}`,
+      requestScope: {
+        apiBase: 'https://source.test',
+        authorityKey: 'source-owner',
+      },
+      binding: {
+        version: 1,
+        environmentId: id,
+        stationName: id,
+        affinity: {
+          kind: 'peer',
+          sourceEnvironmentId: 'source',
+          sourceConnectionId: 'source-profile',
+          principalNamespace: `principal-${id}`,
+        },
+      },
+      capabilities: conversationCapabilitiesFromAuthority(
+        {
+          schemaVersion: AUTHORITY_OBSERVATION_SCHEMA_VERSION,
+          environmentId: id,
+          principal: { kind: 'human', id: 'human:owner' },
+          grant: {
+            kind: 'device',
+            deviceId: id,
+            grantedScopes: ['orchestration:read', 'orchestration:operate'],
+          },
+        },
+        { remote: true, mutationAllowed: true },
+      ),
+      isCurrent: () => true,
+    };
+  }
+
+  it('waits for B’s own stream and uses B’s lookup/sender while another supervisor is mounted', async () => {
+    let stored: unknown;
+    _setOutboundQueueStorage({
+      getItem: async () => stored,
+      setItem: async (_key, next) => {
+        stored = next;
+      },
+      updateItem: async (_key, update) => {
+        stored = update(stored);
+      },
+    });
+    const a = target('a');
+    const b = target('b');
+    activeChatsStore.updateChat('session-1', {
+      stationBinding: b.binding,
+      conversationId: 'conversation-b',
+    });
+    await outboundDispatch.recordUnanswered({
+      station: outboundStationIdentity(b),
+      clientTurnId: 'b-key',
+      sessionId: 'session-1',
+      conversationId: 'conversation-b',
+      agentSlug: 'codex',
+      content: 'B only',
+    });
+    setStreamConnectionState(a.targetApiBase, 'caught-up');
+    setStreamConnectionState(b.targetApiBase, 'interrupted');
+    getTurnDelivery.mockResolvedValue({
+      outcome: 'not-received',
+      conversationId: 'conversation-b',
+      clientTurnId: 'b-key',
+    });
+    sendMessage.mockResolvedValue({ kind: 'queued' });
+    renderHook(() => useOutboundQueueFlush(a.targetApiBase, a));
+    renderHook(() => useOutboundQueueFlush(b.targetApiBase, b));
+    await waitFor(() =>
+      expect(
+        activeChatsStore.getSnapshot()['session-1']?.outboundQueuedTurns?.[0]
+          ?.clientTurnId,
+      ).toBe('b-key'),
+    );
+    expect(getTurnDelivery).not.toHaveBeenCalled();
+    expect(sendMessage).not.toHaveBeenCalled();
+    act(() => {
+      setStreamConnectionState(b.targetApiBase, 'caught-up');
+    });
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledOnce());
+    expect(getTurnDelivery).toHaveBeenCalledWith(
+      b.targetApiBase,
+      'conversation-b',
+      'b-key',
+      { requestScope: b.requestScope },
+    );
+    expect(sendMessage.mock.calls[0]?.[7]).toMatchObject({ connection: b });
+    await waitFor(async () =>
+      expect(await outboundDispatch.snapshot()).toEqual([]),
+    );
+  });
+
+  it('syncs only B’s held intents without allowing A to adopt or erase them', async () => {
+    let stored: unknown;
+    _setOutboundQueueStorage({
+      getItem: async () => stored,
+      setItem: async (_key, next) => {
+        stored = next;
+      },
+      updateItem: async (_key, update) => {
+        stored = update(stored);
+      },
+    });
+    const a = target('held-a');
+    const b = target('held-b');
+    activeChatsStore.updateChat('session-1', {
+      stationBinding: b.binding,
+      conversationId: 'conversation-b',
+      queuedMessages: ['B follow-up'],
+      queuedMessageMetadata: [{ id: 'held-b-key', mode: 'queue' }],
+    });
+    setStreamConnectionState(a.targetApiBase, 'caught-up');
+    setStreamConnectionState(b.targetApiBase, 'caught-up');
+    const bMount = renderHook(() => useOutboundQueueFlush(b.targetApiBase, b));
+    await waitFor(async () =>
+      expect(await outboundDispatch.snapshot()).toEqual([
+        expect.objectContaining({
+          station: outboundStationIdentity(b),
+          clientTurnId: 'held-b-key',
+          heldHere: true,
+        }),
+      ]),
+    );
+    renderHook(() => useOutboundQueueFlush(a.targetApiBase, a));
+    activeChatsStore.initChat('a-held-tab', {
+      agentSlug: 'codex',
+      agentName: 'Codex',
+      title: 'A',
+      stationBinding: a.binding,
+    });
+    act(() =>
+      activeChatsStore.updateChat('a-held-tab', {
+        queuedMessages: ['A follow-up'],
+        queuedMessageMetadata: [{ id: 'held-a-key', mode: 'queue' }],
+      }),
+    );
+    await waitFor(async () =>
+      expect(await outboundDispatch.snapshot()).toHaveLength(2),
+    );
+    bMount.unmount();
+    expect(await outboundDispatch.snapshot()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          station: outboundStationIdentity(b),
+          clientTurnId: 'held-b-key',
+          heldHere: true,
+        }),
+        expect.objectContaining({
+          station: outboundStationIdentity(a),
+          clientTurnId: 'held-a-key',
+          heldHere: true,
+        }),
+      ]),
+    );
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('lets A flush while B’s supervised send is still awaiting its answer', async () => {
+    let stored: unknown;
+    _setOutboundQueueStorage({
+      getItem: async () => stored,
+      setItem: async (_key, next) => {
+        stored = next;
+      },
+      updateItem: async (_key, update) => {
+        stored = update(stored);
+      },
+    });
+    const a = target('overlap-a');
+    const b = target('overlap-b');
+    activeChatsStore.updateChat('session-1', { stationBinding: b.binding });
+    activeChatsStore.initChat('a-held-tab', {
+      agentSlug: 'codex',
+      agentName: 'Codex',
+      title: 'A',
+      stationBinding: a.binding,
+    });
+    await outboundDispatch.enqueue({
+      station: outboundStationIdentity(b),
+      sessionId: 'session-1',
+      agentSlug: 'codex',
+      clientTurnId: 'b-overlap',
+      content: 'B',
+    });
+    await outboundDispatch.enqueue({
+      station: outboundStationIdentity(a),
+      sessionId: 'a-held-tab',
+      agentSlug: 'codex',
+      clientTurnId: 'a-overlap',
+      content: 'A',
+    });
+    let release = () => {};
+    const answer = new Promise<{ kind: 'queued' }>((resolve) => {
+      release = () => resolve({ kind: 'queued' });
+    });
+    sendMessage.mockImplementation((sessionId: string) =>
+      sessionId === 'session-1' ? answer : Promise.resolve({ kind: 'queued' }),
+    );
+    setStreamConnectionState(a.targetApiBase, 'caught-up');
+    setStreamConnectionState(b.targetApiBase, 'caught-up');
+    renderHook(() => useOutboundQueueFlush(b.targetApiBase, b));
+    try {
+      await waitFor(() => expect(sendMessage).toHaveBeenCalledOnce());
+      renderHook(() => useOutboundQueueFlush(a.targetApiBase, a));
+      await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(2));
+      expect(sendMessage.mock.calls[1]?.[7]).toMatchObject({ connection: a });
+      await waitFor(async () =>
+        expect(await outboundDispatch.snapshot()).toEqual([
+          expect.objectContaining({
+            clientTurnId: 'b-overlap',
+            status: 'invoking',
+          }),
+        ]),
+      );
+    } finally {
+      release();
+    }
+    await waitFor(async () =>
+      expect(await outboundDispatch.snapshot()).toEqual([]),
+    );
+  });
   beforeEach(() => {
     vi.clearAllMocks();
+    sendMessage.mockReset();
     connection.status = 'connected';
     _setOutboundQueueStorage({
       getItem: async () => [],
@@ -60,6 +297,7 @@ describe('useOutboundQueueFlush', () => {
 
   afterEach(() => {
     activeChatsStore.removeChat('session-1');
+    activeChatsStore.removeChat('a-held-tab');
     _resetOutboundQueueStorage();
   });
 
@@ -169,6 +407,7 @@ describe('useOutboundQueueFlush', () => {
         message: 'change course',
         expectedHead: '["session-1",1]',
       },
+      { requestScope: undefined },
     );
     expect(sendMessage).not.toHaveBeenCalled();
   });
@@ -349,6 +588,23 @@ describe('useOutboundQueueFlush', () => {
   );
 
   it('surfaces a durable-settlement outage without invoking transport', async () => {
+    // The chat the last successful read showed holding an outbox message.
+    activeChatsStore.updateChat('session-1', {
+      outboundQueuedTurns: [
+        {
+          clientTurnId: 'waiting-key',
+          content: 'waiting in the outbox',
+          createdAt: Date.now(),
+          status: 'pending',
+        },
+      ],
+    });
+    // A chat with nothing in the outbox has no delivery status to lose.
+    activeChatsStore.initChat('a-held-tab', {
+      agentSlug: 'codex',
+      agentName: 'Codex',
+      title: 'Bystander',
+    });
     renderHook(() => useOutboundQueueFlush('http://api.test'));
 
     await waitFor(() =>
@@ -359,6 +615,12 @@ describe('useOutboundQueueFlush', () => {
     );
 
     expect(sendMessage).not.toHaveBeenCalled();
+    expect(activeChatsStore.getSnapshot()['a-held-tab']?.status).not.toBe(
+      'error',
+    );
+    expect(
+      activeChatsStore.getSnapshot()['a-held-tab']?.error ?? null,
+    ).toBeNull();
   });
 
   it('drops the unsent bubble of a message discarded in another window', async () => {
@@ -998,6 +1260,83 @@ describe('useOutboundQueueFlush', () => {
     expect(sendMessage.mock.calls[0]?.[6]).toBe('waits-for-open');
   });
 
+  it('asks Station about a message released while a pass was still sending another, once that pass ends', async () => {
+    let stored: unknown;
+    _setOutboundQueueStorage({
+      getItem: async () => stored,
+      setItem: async (_key, value) => {
+        stored = value;
+      },
+      updateItem: async (_key, updater) => {
+        stored = updater(stored);
+      },
+    });
+    // A turn is running in a conversation Station knows, so the outbox
+    // message is handed to its inbox, and the chat never newly becomes
+    // sendable (the one other thing that starts a pass).
+    activeChatsStore.updateChat('session-1', {
+      conversationId: 'conversation-1',
+      status: 'sending',
+      orchestrationTurnOpen: true,
+    });
+    await outboundDispatch.enqueue({
+      clientTurnId: 'slow-handoff',
+      sessionId: 'session-1',
+      conversationId: 'conversation-1',
+      agentSlug: 'codex',
+      content: 'written offline',
+    });
+    let answerSend!: (result: { kind: 'queued' }) => void;
+    sendMessage.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answerSend = resolve;
+        }),
+    );
+    getTurnDelivery.mockImplementation(
+      async (_apiBase, conversationId, clientTurnId) => ({
+        outcome: 'started',
+        conversationId,
+        clientTurnId,
+        sessionId: 'session-1',
+        turnId: 'provider-turn-released',
+      }),
+    );
+    const view = renderHook(() => useOutboundQueueFlush('http://api.test'));
+    try {
+      await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1));
+      // While that send is out, a follow-up from the composer gets no answer
+      // and is released for the delivery lookup.
+      const live = await outboundDispatch.beginLive({
+        clientTurnId: 'released-mid-pass',
+        sessionId: 'session-1',
+        conversationId: 'conversation-1',
+        agentSlug: 'codex',
+        content: 'typed meanwhile',
+      });
+      await live.unanswered();
+      expect(getTurnDelivery).not.toHaveBeenCalled();
+      answerSend({ kind: 'queued' });
+      await waitFor(() =>
+        expect(getTurnDelivery).toHaveBeenCalledWith(
+          'http://api.test',
+          'conversation-1',
+          'released-mid-pass',
+          { requestScope: undefined },
+        ),
+      );
+      await waitFor(async () =>
+        expect(await outboundDispatch.snapshot()).toEqual([]),
+      );
+      // One extra pass for the one released message, not a loop.
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      expect(getTurnDelivery).toHaveBeenCalledTimes(1);
+      expect(sendMessage).toHaveBeenCalledTimes(1);
+    } finally {
+      view.unmount();
+    }
+  });
+
   it("keeps a durable copy of each follow-up held in a chat's queue, and drops it when the queue no longer holds it", async () => {
     let stored: unknown;
     _setOutboundQueueStorage({
@@ -1025,7 +1364,7 @@ describe('useOutboundQueueFlush', () => {
           content: 'held one',
           status: 'pending',
           heldBy: expect.objectContaining({ bootId: expect.any(String) }),
-          station: { apiBase: 'http://api.test' },
+          station: { apiBase: 'http://api.test', host: true },
         }),
       ]),
     );
@@ -1232,7 +1571,7 @@ describe('useOutboundQueueFlush', () => {
       'pagehide then hidden pageshow',
       'pagehide then reconnect',
     ] as const)(
-      'pauses lookup backoff while %s and resumes immediately at two seconds',
+      'pauses lookup backoff while %s and resumes before the failure limit',
       async (pause) => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
         let visibility: DocumentVisibilityState = 'visible';
@@ -1330,13 +1669,89 @@ describe('useOutboundQueueFlush', () => {
             await vi.advanceTimersByTimeAsync(1);
           });
           await settleImports();
-          expect(getTurnDelivery).toHaveBeenCalledTimes(4);
+          expect(getTurnDelivery).toHaveBeenCalledTimes(3);
+          expect((await outboundDispatch.snapshot())[0]?.status).toBe(
+            'may-have-started',
+          );
+          expect(vi.getTimerCount()).toBe(0);
           expect(sendMessage).not.toHaveBeenCalled();
         } finally {
           view.unmount();
           await settleImports();
           vi.restoreAllMocks();
           vi.useRealTimers();
+        }
+      },
+    );
+
+    it.each(['hidden', 'browser offline'] as const)(
+      'a lookup cut short because the window went %s is not one of the three failures that park the message',
+      async (pause) => {
+        let visibility: DocumentVisibilityState = 'visible';
+        let online = true;
+        vi.spyOn(document, 'visibilityState', 'get').mockImplementation(
+          () => visibility,
+        );
+        vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online);
+        await orphanedLiveRow();
+        let failLookup!: (error: Error) => void;
+        let answerLookup = false;
+        getTurnDelivery.mockImplementation(
+          (_apiBase, conversationId, clientTurnId) =>
+            answerLookup
+              ? Promise.resolve({
+                  outcome: 'started',
+                  conversationId,
+                  clientTurnId,
+                  sessionId: 'session-1',
+                  turnId: 'provider-turn-orphan',
+                })
+              : new Promise((_resolve, reject) => {
+                  failLookup = reject;
+                }),
+        );
+        const view = renderHook(() => useOutboundQueueFlush('http://api.test'));
+        try {
+          for (let interruption = 1; interruption <= 3; interruption++) {
+            await waitFor(() =>
+              expect(getTurnDelivery).toHaveBeenCalledTimes(interruption),
+            );
+            // The window goes away while the lookup is out; its request then
+            // fails, as a request cut off that way does.
+            await act(async () => {
+              if (pause === 'hidden') {
+                visibility = 'hidden';
+                document.dispatchEvent(new Event('visibilitychange'));
+              } else {
+                online = false;
+                window.dispatchEvent(new Event('offline'));
+              }
+            });
+            failLookup(new TypeError('Failed to fetch'));
+            await settleImports();
+            if (interruption === 3) answerLookup = true;
+            await act(async () => {
+              if (pause === 'hidden') {
+                visibility = 'visible';
+                document.dispatchEvent(new Event('visibilitychange'));
+              } else {
+                online = true;
+                window.dispatchEvent(new Event('online'));
+              }
+            });
+            await settleImports();
+          }
+          // No lookup of Station's failed, so the message was still asked
+          // about, and Station's answer settled it.
+          await waitFor(async () =>
+            expect(await outboundDispatch.snapshot()).toEqual([]),
+          );
+          expect(getTurnDelivery).toHaveBeenCalledTimes(4);
+          expect(sendMessage).not.toHaveBeenCalled();
+        } finally {
+          view.unmount();
+          await settleImports();
+          vi.restoreAllMocks();
         }
       },
     );
@@ -1460,7 +1875,7 @@ describe('useOutboundQueueFlush', () => {
       next.unmount();
     });
 
-    it('backs failed lookups off to 60 seconds and cancels on unmount', async () => {
+    it('backs failed lookups off, then pauses after three failures without resending', async () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
       await orphanedLiveRow();
       getTurnDelivery.mockRejectedValue(new Error('lookup unavailable'));
@@ -1468,9 +1883,7 @@ describe('useOutboundQueueFlush', () => {
       try {
         await settleImports();
         let calls = 1;
-        for (const delay of [
-          2_000, 4_000, 8_000, 16_000, 32_000, 60_000, 60_000,
-        ]) {
+        for (const delay of [2_000, 4_000]) {
           await act(async () => {
             await vi.advanceTimersByTimeAsync(delay - 1);
           });
@@ -1482,8 +1895,15 @@ describe('useOutboundQueueFlush', () => {
           await settleImports();
           expect(getTurnDelivery).toHaveBeenCalledTimes(++calls);
         }
-        view.unmount();
-        await vi.advanceTimersByTimeAsync(120_000);
+        expect((await outboundDispatch.snapshot())[0]).toMatchObject({
+          status: 'may-have-started',
+          lastError: expect.stringContaining(
+            'Automatic delivery checks paused',
+          ),
+        });
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(120_000);
+        });
         await settleImports();
         expect(getTurnDelivery).toHaveBeenCalledTimes(calls);
         expect(sendMessage).not.toHaveBeenCalled();
@@ -1576,7 +1996,7 @@ describe('useOutboundQueueFlush', () => {
         'http://api.test',
         'session-1',
         'key-orphan',
-        undefined,
+        { requestScope: undefined },
       );
       expect(sendMessage.mock.calls[0]?.[6]).toBe('key-orphan');
       expect(sendMessage.mock.calls[0]?.[3]).toBe('sent as the app closed');

@@ -1,0 +1,29 @@
+{
+  "revision": "085f986c00652bf1ebb3fcc2bca1097df534ac1d",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Edited the re-check paragraph: a check waits its turn for at most the discovery's two-second budget, works for at most that long before its look, answers unobserved/timed_out with an empty data list when it runs out, never starts for a caller that has gone, and on Windows treats a half-read machine/user Path as failed. Checked against acp.ts, cli-auth.ts and the new queue and Path tests.","inputs":["docs/reference/api.md","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Edited the Check again paragraph: on Windows both the machine and user Path must be readable or no look is made, and a look that waited behind another check too long is one that ran out of time. Words the person sees are unchanged; checked against the Home couldn't-check lines and the server routes.","inputs":["docs/guides/connections.md","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Edited the recheck result paragraph: failed also covers a half-read Windows Path, timed_out also covers waiting behind another check, and entries is empty then. Checked against the route reply and the SDK client, which reads only detection and status.","inputs":["docs/reference/sdk.md","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Cites api.md for terminal authorization; the edit is the re-check paragraph only. No terminal claim changes.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Cites api.md; the edit is the re-check paragraph, which this guide does not restate. No claim here changes.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Cites connections.md for machine relationships; the edit is the Check again install paragraph. No claim here changes.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Cites system-status-routes.ts, which now exports its two-second discovery budget for the re-check route; the status scan, its cache and its replies are unchanged and this page makes no claim about the re-check.","inputs":["docs/guides/agent-configuration.md","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Cites system-status-routes.ts, which now exports its discovery budget constant; the status scan and its replies are unchanged and no claim here concerns the re-check.","inputs":["docs/guides/self-configuring-agent.md","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Cites cli-auth.ts, which now reads a fresh Windows Path only in full and lets a fresh read be skipped when its caller has gone; the login-path variables and the ordinary cached capture this page describes are unchanged.","inputs":["docs/guides/development.md","src-server/providers/auth/cli-auth.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Cites system-status-routes.ts; only a constant became exported. The status contract shapes this page describes are unchanged.","inputs":["docs/reference/contracts.md","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Cites system-status-routes.ts; only a constant became exported. Nothing this page states about shared types changes.","inputs":["docs/reference/shared.md","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Cites system-status-routes.ts; only a constant became exported. The example does not call the re-check.","inputs":["examples/self-configuring-agent/README.md","src-server/routes/system/system-status-routes.ts"]}
+  ]
+}

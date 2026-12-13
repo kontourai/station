@@ -1,0 +1,7 @@
+{
+  "revision": "d7fa8049cc649bbef2180d528ea96d84bf306910",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked the open-file passage of the API reference that cites JobDetail.tsx: scheduled output is still opened from the run table with its RunOutputRef through /api/runs/output. This change only decides when focus is handed to a newer attempt (it now stays on a control inside the earlier attempt's row); it does not touch the route or the output contract. The rest of the page was not re-read.","inputs":["src-ui/src/components/scheduler/JobDetail.tsx"]}
+  ]
+}

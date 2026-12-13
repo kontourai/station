@@ -1,17 +1,19 @@
-import { Badge } from '@kontourai/ui/react';
 import type { RefObject } from 'react';
 import { useManagedApprovalCeiling } from '../../contexts/ManagedPolicyContext';
+import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import type { AdvertisedAcpMode } from '../../utils/acpSessionMode';
 import { ManagedApprovalCeilingNote } from '../managed/ManagedApprovalCeilingNote';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
+import { Tag } from '../Tag';
 
 interface AcpSessionModeSheetProps {
   triggerRef: RefObject<HTMLButtonElement | null>;
   modes: AdvertisedAcpMode[];
-  currentModeId: string;
+  currentModeId?: string;
+  pendingName?: string;
   onClose: () => void;
   onSelect: (modeId: string) => void;
 }
@@ -20,13 +22,16 @@ export function AcpSessionModeSheet({
   triggerRef,
   modes,
   currentModeId,
+  pendingName,
   onClose,
   onSelect,
 }: AcpSessionModeSheetProps) {
+  useDecisionSurface('acp-session-mode');
   const { acpModeAboveCeiling } = useManagedApprovalCeiling();
   return (
     <ResponsiveDialogSurface
       layer="popover"
+      preserveComposerFocus
       ariaLabel="Session mode"
       onClose={onClose}
       historyMode="entry"
@@ -40,11 +45,16 @@ export function AcpSessionModeSheet({
         closeLabel="Close session mode picker"
         onClose={onClose}
       />
-      {modes.some((mode) => acpModeAboveCeiling(mode.id)) ? (
-        <div className="composer-mode-sheet__notes">
+      <div className="composer-mode-sheet__notes">
+        {modes.some((mode) => acpModeAboveCeiling(mode.id)) && (
           <ManagedApprovalCeilingNote className="composer-mode-sheet__confirm-body" />
-        </div>
-      ) : null}
+        )}
+        <p className="composer-mode-sheet__confirm-body">
+          {pendingName
+            ? `Station will request ${pendingName} on your next send.`
+            : 'Station requests a new mode when you send your next message.'}
+        </p>
+      </div>
       <div role="radiogroup" aria-label="Session mode">
         {modes.map((mode) => {
           const isSelected = mode.id === currentModeId;
@@ -78,7 +88,7 @@ export function AcpSessionModeSheet({
                   {managed ? (
                     <>
                       {' '}
-                      <Badge value="Managed" tone="neutral" />
+                      <Tag>Managed</Tag>
                     </>
                   ) : null}
                 </strong>

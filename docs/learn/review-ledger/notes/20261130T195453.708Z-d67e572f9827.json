@@ -1,0 +1,7 @@
+{
+  "revision": "59c67719e0ff23b167f1b92d0a46adb5ffc1fd63",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Cites the connections guide, whose only change is a paragraph saying listing engines never starts them; this page makes no claim about engine detection or probes, so it stays accurate.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "364bf8d621c10fbac7abe679c7955303e7dd1d25",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed held queue recovery actions. A refused row exposes Dismiss. The redesigned queue confirms before dismissing an unconfirmed row and releasing later messages through the existing server endpoint. Focused queue UI tests cover the confirmation and removal action.","inputs":["src-ui/src/components/chat/QueuedMessages.tsx"]}
+  ]
+}

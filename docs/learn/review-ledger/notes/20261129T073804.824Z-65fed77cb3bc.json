@@ -1,0 +1,7 @@
+{
+  "revision": "8216a804e70a6a236c6b1bad92e21c6ec0df390a",
+
+  "notes": [
+    {"path":"README.md","note":"nightly.md changed only its sentence about the recaptured Updates status summaries (they now show the Nightly date/build label). README's Releases row only links the Nightly guide, which still exists at that path; no claim changed.","inputs":["README.md","docs/guides/nightly.md"]}
+  ]
+}

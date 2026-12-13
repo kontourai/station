@@ -14,6 +14,11 @@ vi.mock('../hooks/useKeyboardShortcut', () => ({
   useShortcutDisplay: () => '⌘W',
 }));
 
+vi.mock('../hooks/useReportedDelegationStart', () => ({
+  useReportedDelegationStart: (threadId: string) =>
+    threadId === 'task:review' ? 'CLI (reported)' : null,
+}));
+
 afterEach(cleanup);
 
 /**
@@ -129,6 +134,28 @@ describe('ChatDockActiveIdentity agent identity (#3309)', () => {
     expect(
       screen.getByText('Driven from delegation').getAttribute('title'),
     ).toBe('Driven from a delegated task');
+  });
+
+  test('shows a reported start for the host delegation in a working chat', () => {
+    const { rerender } = render(
+      <ChatDockActiveIdentity
+        session={session}
+        inputOrigin={{ kind: 'delegation', taskId: 'task:review' }}
+        reportedStartThreadId="task:review"
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Started from CLI (reported)')).toBeTruthy();
+
+    rerender(
+      <ChatDockActiveIdentity
+        session={session}
+        inputOrigin={{ kind: 'delegation', taskId: 'task:review' }}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText('Started from CLI (reported)')).toBeNull();
+    expect(screen.getByText('Driven from delegation')).toBeTruthy();
   });
 
   test('the title and the context each carry their full text as a tooltip; the title names the context too, which may have stepped aside', () => {
@@ -446,6 +473,12 @@ describe('ChatDockActiveIdentity session engine', () => {
         executionAgent={executionAgent}
         acpConnections={[
           { id: 'opencode', name: 'OpenCode' },
+          {
+            id: 'agy',
+            name: 'Antigravity',
+            registryId: 'antigravity',
+            icon: 'brand:antigravity',
+          },
           // Resolvable, so a header that trusts a stale connection would
           // name it rather than coincidentally finding nothing.
           { id: 'codex', name: 'Stale ACP' },
@@ -463,6 +496,19 @@ describe('ChatDockActiveIdentity session engine', () => {
   test('an ACP Session is named by its own connection', () => {
     renderHeader(observed('acp', 'opencode'), agentOn('codex', 'Codex'));
     expect(engineText()).toBe('OpenCode');
+  });
+
+  test('a continued ACP Session uses the Antigravity connection mark', () => {
+    renderHeader(observed('acp', 'agy'), {
+      ...agentOn('codex', 'Codex'),
+      icon: 'brand:codex',
+    });
+    expect(engineText()).toBe('Antigravity');
+    expect(
+      document
+        .querySelector('.chat-dock__active-identity-avatar')
+        ?.getAttribute('data-brand-key'),
+    ).toBe('antigravity');
   });
 
   test('an Agent still bound to the Session keeps its own connection name', () => {

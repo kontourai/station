@@ -1,0 +1,11 @@
+{
+  "revision": "e5166350cf5607f58fa5b76c38fce89387e2372c",
+
+  "notes": [
+    {"path":"docs/design/developer-surface.md","note":"Phase 1 finish: the shell mounts a footer slot (DetailFooterSlot) between the route outlet and the chat dock for a detail view's mobile Save bar; the bar moves there from inside the route outlet with no change to its position, tab order or layering. Searched for claims about the shell's child order, the pop-out and the full-screen dock; none changes.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Phase 1 finish: the shell mounts a footer slot (DetailFooterSlot) between the route outlet and the chat dock for a detail view's mobile Save bar; the bar moves there from inside the route outlet with no change to its position, tab order or layering. Searched for claims about the shell's child order, the pop-out and the full-screen dock; none changes.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Phase 1 finish: the shell mounts a footer slot (DetailFooterSlot) between the route outlet and the chat dock for a detail view's mobile Save bar; the bar moves there from inside the route outlet with no change to its position, tab order or layering. Searched for claims about the shell's child order, the pop-out and the full-screen dock; none changes.","inputs":["src-ui/src/App.tsx"]}
+  ]
+}

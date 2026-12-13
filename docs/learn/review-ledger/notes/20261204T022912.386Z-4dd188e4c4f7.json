@@ -1,0 +1,7 @@
+{
+  "revision": "39d8782511f1983f1e4c0bcf57bfc5a3e63e62d8",
+
+  "notes": [
+    {"path":"docs/guides/nightly.md","note":"desktop-server-runtime.mjs changed only the byte budget value (512 -> 640 MiB); this guide states no runtime size, so its claims stand.","inputs":["docs/guides/nightly.md","scripts/lib/desktop-server-runtime.mjs"]}
+  ]
+}

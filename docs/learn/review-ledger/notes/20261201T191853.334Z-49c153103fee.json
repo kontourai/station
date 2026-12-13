@@ -1,0 +1,7 @@
+{
+  "revision": "6c000e7bbc8ce16a1dba2f1ea0f92027c8a7b902",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Added that a turned-off command engine is not started at boot, reload or the periodic check and page open does not check it; checked against the same code and the mounted tests.","inputs":["docs/guides/connections.md"]}
+  ]
+}

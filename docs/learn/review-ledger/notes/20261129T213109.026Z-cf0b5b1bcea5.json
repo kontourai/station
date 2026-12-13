@@ -1,0 +1,7 @@
+{
+  "revision": "1224954590d743042982cfec4cb2fa61f513219f",
+
+  "notes": [
+    {"path":"docs/decisions/telemetry-tiers.md","note":"Replaced the Usage sharing presentation paragraphs with the design owner's text; checked against UsageSharingPrompt (only Save choice records the notice; close in card mode records nothing), the publisher service (send needs a current receipt; a non-desktop start writes its own) and the slot tests.","inputs":["docs/decisions/telemetry-tiers.md"]}
+  ]
+}

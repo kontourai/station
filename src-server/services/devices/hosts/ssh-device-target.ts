@@ -200,6 +200,10 @@ const REMOTE_PRELUDE_SH = [
   'PATH="$HOME/.local/bin:$HOME/.volta/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"',
   'if [ -z "$ANDROID_HOME" ]; then if [ -d "$HOME/Library/Android/sdk" ]; then ANDROID_HOME="$HOME/Library/Android/sdk"; elif [ -d "$HOME/Android/Sdk" ]; then ANDROID_HOME="$HOME/Android/Sdk"; fi; fi',
   'if [ -n "$ANDROID_HOME" ]; then PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"; export ANDROID_HOME; fi',
+  // avdmanager (how the hub lists emulators) needs Java: use Android
+  // Studio's bundled runtime when the host has none on PATH.
+  'if [ -z "$JAVA_HOME" ] && ! command -v java >/dev/null 2>&1; then for j in "/Applications/Android Studio.app/Contents/jbr/Contents/Home" "$HOME/Applications/Android Studio.app/Contents/jbr/Contents/Home" "$HOME/android-studio/jbr" /opt/android-studio/jbr /usr/local/android-studio/jbr /snap/android-studio/current/jbr; do if [ -x "$j/bin/java" ]; then JAVA_HOME="$j"; break; fi; done; fi',
+  'if [ -n "$JAVA_HOME" ]; then PATH="$JAVA_HOME/bin:$PATH"; export JAVA_HOME; fi',
   'export PATH',
   'command -v node >/dev/null 2>&1 || { echo STATION_DEVICE_HOST_NODE_MISSING >&2; exit 97; }',
   `exec node -e "${REMOTE_LOADER_JS}"`,

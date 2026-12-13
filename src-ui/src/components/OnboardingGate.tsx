@@ -1,4 +1,3 @@
-import { OPEN_NEW_CHAT_EVENT, readNewChatIntent } from '../lib/newChatIntent';
 import { PairingEndpointSuggestions } from './PairingEndpointSuggestions';
 import { StationExtensionsAccess } from './registry/StationExtensionsAccess';
 /**
@@ -32,25 +31,16 @@ import {
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
-import { getPathForView } from '../app-shell/routing';
 import {
   BANNER_IDS,
   BANNER_PRIORITY,
   bannerStore,
 } from '../contexts/banner-store';
-import { useNavigation } from '../contexts/NavigationContext';
 import { navigationStore } from '../contexts/navigation-store';
-import {
-  shouldRenderSetupLauncher,
-  shouldRenderUsageTelemetryDisclosure,
-  useFirstRunChapterOpen,
-  useOnboardingSetupState,
-} from '../contexts/onboarding-setup-store';
 import { useToast } from '../contexts/ToastContext';
+import { useConnectionLabel } from '../hooks/useActiveStationName';
 import { useManagedRemoteClientsLimit } from '../hooks/useManagedRemoteClientsRefusal';
 import { usePairingDeepLink } from '../hooks/usePairingDeepLink';
-import { useRecoveryConfig } from '../hooks/useRecoveryConfig';
 import { useSystemStatus } from '../hooks/useSystemStatus';
 import { checkHostCompatibility } from '../lib/compatibilityLoader';
 import {
@@ -59,14 +49,15 @@ import {
   OPEN_CONNECTIONS_MODAL_EVENT,
   type OpenConnectionsModalDetail,
 } from '../lib/connectionModalEvents';
-import { hasRealSavedConnection } from '../lib/saved-connections';
 import {
   checkServerHealth,
   checkServerHealthDetailed,
   probeServerConnection,
 } from '../lib/serverHealth';
 import { hasLocalStationForProfile } from '../platform/client-origin-surface';
+import { triggerHaptic } from '../platform/native/haptics';
 import { reconnectLocalService } from '../platform/native/localServiceReconnect';
+import { primeNativeNotifications } from '../platform/native/notify';
 import { invokeTauri } from '../platform/native/tauriInvoke';
 import {
   nativeProfileBootstrapRecoveryError,
@@ -78,13 +69,8 @@ import {
   useBundledServerStatus,
 } from '../platform/useBundledServerStatus';
 import { Button } from './Button';
-import { buildSetupBannerContent } from './onboardingGateUtils';
-import './OnboardingGate.css';
-import { triggerHaptic } from '../platform/native/haptics';
-import { primeNativeNotifications } from '../platform/native/notify';
 import { LazyBoundary } from './LazyBoundary';
 import { ManagedRemoteClientsNote } from './managed/ManagedRemoteClientsNote';
-import { UsageTelemetryDisclosure } from './UsageTelemetryDisclosure';
 
 type ConnectionModalMode =
   | 'list'
@@ -168,7 +154,6 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   const forceRefetch = useForceRefetchSystemStatus(apiBase);
   const profile = usePlatformProfile();
   const bundledStatus = useBundledServerStatus(profile.supervisesBundledServer);
-  const { navigate, pathname, activeChat } = useNavigation();
   const { showToast, upsertToast, dismissToast } = useToast();
   const bootstrapRecoveryError = nativeProfileBootstrapRecoveryError();
   const [showModal, setShowModal] = useState(false);
@@ -180,9 +165,24 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     showModalRef.current = showModal;
   }, [showModal]);
+  // The request the open manager is showing a waiting view for. The shell's
+  // reconciler owns its completion; the manager closes once it settles.
+  const modalAwaitingRequestIdRef = useRef<string | null>(null);
+  const closeConnectionModal = () => {
+    modalAwaitingRequestIdRef.current = null;
+    showModalRef.current = false;
+    setShowModal(false);
+    pairingPayloadRef.current = undefined;
+    setPairingPayload(undefined);
+    setPairingLinkError(undefined);
+  };
+  const closeModalAwaiting = (requestId: string) => {
+    if (modalAwaitingRequestIdRef.current === requestId) closeConnectionModal();
+  };
   // #4519: the connected Station's policy allows no remote clients, so its
   // pairing panel explains that instead of offering a code.
   const remoteClientsLimit = useManagedRemoteClientsLimit();
+  const connectionLabel = useConnectionLabel();
   const [connectionModalMode, setConnectionModalMode] =
     useState<ConnectionModalMode>('list');
   const [pairingPayload, setPairingPayload] = useState<string | undefined>();
@@ -229,20 +229,6 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     title: string;
     message: string;
   } | null>(null);
-  const {
-    visible: setupBannerVisible,
-    content: setupBannerContent,
-    dismiss,
-    defer: deferSetupBanner,
-    rearm: rearmSetupBanner,
-  } = useOnboardingSetupState();
-  const firstRunChapterOpen = useFirstRunChapterOpen();
-  // Identity-scoped recovery read (not the shared bare-key `useConfig`):
-  // under the stable boundary a bare entry would survive its connection.
-  const unconfiguredPhone =
-    profile.isMobile && !hasRealSavedConnection(connections);
-  const { data: config } = useRecoveryConfig({ enabled: !unconfiguredPhone });
-  const wasInConnections = useRef(pathname.startsWith('/connections'));
   const credentialRequired = activeConnection?.credentialState === 'required';
   const connectionEvidence = `${activeConnection?.id ?? ''}:${activeConnection?.lastSuccessAt ?? ''}:${activeConnection?.credentialState ?? ''}`;
   const previousConnectionEvidence = useRef(connectionEvidence);
@@ -294,8 +280,10 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   // when the shell becomes available.
   const reportedBootstrapRecoveryError = useRef<string | undefined>(undefined);
   useEffect(() => {
+    // A mobile launch records one too, when the host would not authorize its
+    // saved Station; the shell mounts without it and this is the only notice.
     if (
-      !profile.isDesktop ||
+      !(profile.isDesktop || profile.isMobile) ||
       !bootstrapRecoveryError ||
       reportedBootstrapRecoveryError.current === bootstrapRecoveryError
     ) {
@@ -303,7 +291,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     }
     reportedBootstrapRecoveryError.current = bootstrapRecoveryError;
     showToast(bootstrapRecoveryError);
-  }, [bootstrapRecoveryError, profile.isDesktop, showToast]);
+  }, [bootstrapRecoveryError, profile.isDesktop, profile.isMobile, showToast]);
 
   const restartNoticeId = useRef<string | null>(null);
   const restartRequestSequence = useRef(0);
@@ -326,7 +314,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
         duration: 0,
         recallText: 'The local Station could not restart.',
         actions: [
-          { label: 'Try again', onClick: () => handleRestartBundledServer() },
+          { label: 'Retry', onClick: () => handleRestartBundledServer() },
         ],
       });
       if (noticeId) restartNoticeId.current = noticeId;
@@ -424,17 +412,6 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     setShowModal(true);
   }, []);
 
-  // A deferral covers the trip into Connections; leaving that area again ends
-  // it, so an abandoned setup does not stay hidden for the whole session while
-  // chat is still unready (archive#794).
-  useEffect(() => {
-    const isInConnections = pathname.startsWith('/connections');
-    if (wasInConnections.current && !isInConnections) {
-      void refetch().finally(rearmSetupBanner);
-    }
-    wasInConnections.current = isInConnections;
-  }, [pathname, rearmSetupBanner, refetch]);
-
   useEffect(() => {
     if (previousConnectionEvidence.current === connectionEvidence) return;
     previousConnectionEvidence.current = connectionEvidence;
@@ -503,7 +480,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     // one twice over here, since the sentence before it had just named the
     // Station. Naming it again is what the map does.
     if (effectivePendingExchange?.exchangeAttempt)
-      return `Pairing with ${serverLabel} may have granted access without saving it, and won’t be retried. On that computer, revoke that access, then start again.`;
+      return `Access to ${serverLabel} wasn’t saved here. Pair again to replace it.`;
     const waitMessage = waitingForTransport
       ? `Waiting to reach ${serverLabel} again. The request stays open.`
       : pairingStateCopy(
@@ -534,7 +511,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
       actions: [
         {
           label: effectivePendingExchange?.exchangeAttempt
-            ? 'Review connection'
+            ? 'Pair again'
             : 'Cancel request',
           variant: 'secondary',
           onClick: () => {
@@ -721,70 +698,6 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     };
   }, [profile.isDesktop, observedAuthFailure, forceRefetch]);
 
-  useEffect(() => {
-    const startWork = (event: Event) => {
-      if (readNewChatIntent(event).startWithDefault) deferSetupBanner();
-    };
-    window.addEventListener(OPEN_NEW_CHAT_EVENT, startWork);
-    return () => window.removeEventListener(OPEN_NEW_CHAT_EVENT, startWork);
-  }, [deferSetupBanner]);
-
-  // `shouldRenderSetupLauncher` already requires non-null content; the
-  // explicit `&& setupBannerContent` only exists so TypeScript narrows the
-  // prop type here without a cast.
-  const setupLauncherVisible =
-    shouldRenderSetupLauncher({
-      credentialRequired,
-      setupVisible: setupBannerVisible,
-      setupContent: setupBannerContent,
-      pathname,
-      conversationOpen: Boolean(activeChat),
-    }) && setupBannerContent;
-  const connectedNotice: ReactNode =
-    !unconfiguredPhone && setupLauncherVisible ? (
-      <SetupLauncher
-        content={setupBannerContent}
-        firstRun={
-          config?.firstRun?.status === 'pending' ||
-          config?.firstRun?.status === 'skipped'
-        }
-        onOpenTarget={() => {
-          // Going to Connections to *do* the setup is not evidence the setup
-          // worked — defer for this page lifetime instead of recording a
-          // permanent dismissal (archive#794).
-          deferSetupBanner();
-          navigate(
-            setupBannerContent.actionTarget === 'providers'
-              ? getPathForView({ type: 'connections-models' })!
-              : setupBannerContent.actionTarget === 'engine' &&
-                  setupBannerContent.engineConnectionId
-                ? getPathForView({
-                    type: 'connections-engine-edit',
-                    id: setupBannerContent.engineConnectionId,
-                  })!
-                : getPathForView({ type: 'connections' })!,
-          );
-        }}
-        onOpenHub={() => {
-          deferSetupBanner();
-          navigate(getPathForView({ type: 'connections' })!);
-        }}
-        onDismiss={dismiss}
-      />
-    ) : null;
-
-  // THE THIRD OVERLAY, under the same one-at-a-time rule as the other two.
-  // It is mounted after `{children}`, so wherever it renders it renders on
-  // top: over the launcher (which is why the first-run E2E specs used to have
-  // to answer it before they could click anything) and, on a fresh home, over
-  // the first-run chapter. A `pending` home shows it as the chapter's first
-  // step instead; nothing here changes for any other home.
-  const usageTelemetryDisclosureMounted = shouldRenderUsageTelemetryDisclosure({
-    firstRunStatus: config?.firstRun?.status,
-    setupLauncherVisible: Boolean(setupLauncherVisible),
-    firstRunChapterOpen,
-  });
-
   // The shell is invariant across ready, loading, and local-service repair
   // states. Service lifecycle is disclosed in chrome, never by withholding
   // local, cached, settings, or connection-management affordances.
@@ -807,8 +720,8 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
           pending={null}
           componentProps={{
             pending: effectivePendingExchange,
-            enabled: !showModal,
             onCompleted: () => {
+              closeModalAwaiting(effectivePendingExchange.requestId);
               setPairingFailure(null);
               setPendingExchange(null);
               setIgnoredPendingRequestId(effectivePendingExchange.requestId);
@@ -828,6 +741,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
             // phone went on reading that it was still waiting, with the
             // decline and its only remedy collapsed behind the stack cap.
             onTerminalFailure: (title: string, message: string) => {
+              closeModalAwaiting(effectivePendingExchange.requestId);
               // The target is optional on the record's type. Every producer
               // sets it (`resolvePendingTarget`), and `restoredPendingExchange`
               // will not surface a record missing it — so the fallback is for a
@@ -852,6 +766,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
             onConnectionWaiting: () => setWaitingForTransport(true),
             onApprovalWaiting: () => setWaitingForTransport(false),
             onIndeterminate: (held: PendingPairingExchange) => {
+              closeModalAwaiting(held.requestId);
               setWaitingForTransport(false);
               setPendingExchange((current) =>
                 current?.exchangeAttempt ? current : held,
@@ -860,11 +775,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
           }}
         />
       )}
-      {connectedNotice}
       {children}
-      {!unconfiguredPhone && usageTelemetryDisclosureMounted ? (
-        <UsageTelemetryDisclosure firstRun />
-      ) : null}
       {stationSetup ? (
         <LazyBoundary
           key={stationSetupSession}
@@ -894,14 +805,9 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
         />
       ) : null}
       <ConnectionManagerModal
+        connectionLabel={connectionLabel}
         isOpen={showModal}
-        onClose={() => {
-          showModalRef.current = false;
-          setShowModal(false);
-          pairingPayloadRef.current = undefined;
-          setPairingPayload(undefined);
-          setPairingLinkError(undefined);
-        }}
+        onClose={closeConnectionModal}
         checkHealth={checkServerHealthDetailed}
         activeHealth={
           activeConnection
@@ -990,107 +896,21 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
           setIgnoredPendingRequestId(null);
           setWaitingForTransport(false);
           setPairingPayload(undefined);
-          setShowModal(false);
+          // The manager stays open on its waiting view (or closes itself for
+          // an address-only request); the reconciler polls either way.
+          modalAwaitingRequestIdRef.current = pending.requestId;
+        }}
+        onApprovalCancelled={(pending) => {
+          if (modalAwaitingRequestIdRef.current === pending.requestId)
+            modalAwaitingRequestIdRef.current = null;
+          // Retiring the shell's copy unmounts the reconciler, aborting its
+          // flight; without this it would keep claiming a request the person
+          // abandoned. An exchange already in flight stays held, as on any abort.
+          setPendingExchange(null);
+          setIgnoredPendingRequestId(pending.requestId);
+          setWaitingForTransport(false);
         }}
       />
     </>
   );
-}
-
-/**
- * Owns the bounded exchange after the chooser has handed a submitted request
- * back to the shell. The proof stays in the narrowly-scoped pending record;
- * this component only resumes that exact record and clears it on every
- * terminal result. It deliberately does not queue offline work.
- */
-function SetupLauncher({
-  content,
-  firstRun,
-  onOpenTarget,
-  onOpenHub,
-  onDismiss,
-}: {
-  content: ReturnType<typeof buildSetupBannerContent>;
-  /**
-   * #765 B2: "First run" was a hard-coded literal here, with no relation to
-   * the home's durable `config.firstRun.status` — so a readiness flap could
-   * stamp FIRST RUN on a home whose first run finished an hour ago, minutes
-   * into a working session. The eyebrow now derives from the one durable
-   * fact: `pending`/`skipped` homes are genuinely mid-first-run; a
-   * `completed` (or pre-field, already-used) home gets the claim this card
-   * can actually support — setup needs attention.
-   */
-  firstRun: boolean;
-  onOpenTarget: () => void;
-  onOpenHub: () => void;
-  onDismiss: () => void;
-}) {
-  const launcher = (
-    <aside
-      className="onboarding-setup-launcher"
-      data-testid="setup-launcher"
-      aria-label={firstRun ? 'First-run setup reminder' : 'Setup reminder'}
-    >
-      <div className="onboarding-setup-launcher__panel" role="status">
-        <div className="onboarding-setup-launcher__eyebrow">
-          {firstRun ? 'First run' : 'Setup needed'}
-        </div>
-        <div className="onboarding-setup-launcher__header">
-          <div>
-            <div className="onboarding-setup-launcher__title">
-              {content.title}
-            </div>
-            <div className="onboarding-setup-launcher__description">
-              {content.description}
-            </div>
-          </div>
-          <button
-            type="button"
-            aria-label="Dismiss setup launcher"
-            onClick={onDismiss}
-            className="onboarding-setup-launcher__dismiss"
-          >
-            ×
-          </button>
-        </div>
-
-        {content.badges.length > 0 && (
-          <div className="onboarding-setup-launcher__badges">
-            {content.badges.map((badge) => (
-              <span key={badge} className="onboarding-setup-launcher__badge">
-                {badge}
-              </span>
-            ))}
-          </div>
-        )}
-
-        {/*
-          SHELL-02/SHELL-12: this card carried the app's fifth primary-button
-          treatment — a hard-coded blue gradient (#3b82f6 -> #2563eb), outside
-          the token system, on the one surface that follows the user from route
-          to route. The audit saw an amber variant here; the colour had changed
-          but the fork had not. It is the shared Button now; the launcher keeps
-          only the full-width layout that is genuinely its own.
-*/}
-        <Button
-          variant="primary"
-          className="onboarding-setup-launcher__primary"
-          onClick={onOpenTarget}
-        >
-          {content.actionLabel}
-        </Button>
-        <div className="onboarding-setup-launcher__actions">
-          <Button variant="secondary" size="sm" onClick={onOpenHub}>
-            View All Connections
-          </Button>
-          <Button variant="secondary" size="sm" onClick={onDismiss}>
-            Continue Without Setup
-          </Button>
-        </div>
-      </div>
-    </aside>
-  );
-  return typeof document === 'undefined'
-    ? launcher
-    : createPortal(launcher, document.body);
 }

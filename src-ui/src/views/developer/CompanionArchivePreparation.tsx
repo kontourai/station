@@ -6,6 +6,7 @@ import {
 import { Button } from '../../components/Button';
 import { SkeletonBlock } from '../../components/state';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
 import { newCompanionOperationId } from './companion-operation-id';
 
 export function CompanionArchivePreparation({
@@ -34,6 +35,50 @@ export function CompanionArchivePreparation({
       enabled: prepare.isError,
     },
   );
+  const receipt = prepare.isSuccess
+    ? prepare.data
+    : prepare.isError
+      ? !recovered.isError && recovered.data?.operationId === operationId
+        ? recovered.data
+        : null
+      : state.data?.latest?.operationId === operationId
+        ? state.data.latest
+        : null;
+  const unconfirmed =
+    prepare.isError && (!receipt || receipt.phase === 'pending');
+  const needsBackgroundCheck = Boolean(
+    state.data &&
+      !prepare.isPending &&
+      (state.data.hasOperationLock ||
+        receipt?.phase === 'pending' ||
+        unconfirmed ||
+        (state.data.latestOperationId && !state.data.latest)),
+  );
+  const reconcile = useBackgroundStatusReconciliation({
+    active: needsBackgroundCheck,
+    resetKey: `${authority.apiBase}:${authority.authorityKey}:${operationId ?? ''}:${state.data?.hasOperationLock ? '1' : '0'}:${unconfirmed ? 'u' : 'c'}`,
+    initialDelayMs: 1_500,
+    intervalsMs: [2_500, 5_000, 8_000],
+    check: async () => {
+      const next = await state.refetch();
+      const recoveredNext =
+        operationId && prepare.isError ? await recovered.refetch() : undefined;
+      const resolvedReceipt =
+        recoveredNext?.data?.operationId === operationId
+          ? recoveredNext.data
+          : next.data?.latest?.operationId === operationId
+            ? next.data.latest
+            : null;
+      if (
+        next.data &&
+        !next.data.hasOperationLock &&
+        (!operationId ||
+          (resolvedReceipt !== null && resolvedReceipt.phase !== 'pending'))
+      )
+        return 'settled';
+      return 'pending';
+    },
+  });
   if (state.isError)
     return (
       <>
@@ -50,21 +95,8 @@ export function CompanionArchivePreparation({
         </Button>
       </>
     );
-  if (!state.data || state.isFetching)
+  if (!state.data)
     return <SkeletonBlock count={1} label="Checking archive preparation" />;
-  const receipt = prepare.isSuccess
-    ? prepare.data
-    : prepare.isError
-      ? !recovered.isError &&
-        !recovered.isFetching &&
-        recovered.data?.operationId === operationId
-        ? recovered.data
-        : null
-      : state.data.latest?.operationId === operationId
-        ? state.data.latest
-        : null;
-  const unconfirmed =
-    prepare.isError && (!receipt || receipt.phase === 'pending');
   const cryptoAvailable =
     typeof globalThis.crypto?.getRandomValues === 'function';
   const canPrepare =
@@ -80,25 +112,23 @@ export function CompanionArchivePreparation({
   return (
     <section aria-label="Companion archive preparation">
       <p>
-        Prepare the signed parent archive in this Station's private storage.
-        This downloads, verifies and prepares companion files; it does not start
-        services or enable sending.
+        Download and verify the signed companion archive into this Station's
+        private storage. This doesn't start services or turn on sending.
       </p>
       {!state.data.supported ? (
         <p>
-          This Station host does not support archive preparation. Connect to a
-          supported Unix host.
+          This Station can't prepare the archive. Use a Station running on macOS
+          or Linux.
         </p>
       ) : !state.data.mayPrepare ? (
         <p>
-          This session lacks companion-management authority. An operator can
-          explicitly grant Manage telemetry companion to an eligible operator
+          Ask a Station operator to grant “Manage telemetry companion” to this
           device in device access settings.
         </p>
       ) : !artifactReady ? (
         <p>
-          A verified parent release and host prerequisites are required before
-          preparation.
+          Preparation needs a verified companion release and the Station
+          prerequisites above.
         </p>
       ) : null}
       {prepare.isPending ? <p role="status">Preparing archive…</p> : null}
@@ -107,8 +137,8 @@ export function CompanionArchivePreparation({
           {receipt.phase === 'authenticated'
             ? `Archive bytes verified for ${receipt.version}. Installation is still unavailable.`
             : receipt.phase === 'failed'
-              ? 'Preparation failed. Captured files were retained; a new attempt requires another explicit action.'
-              : 'Preparation intent recorded. This does not confirm a running operation.'}
+              ? 'Preparation failed; downloaded files were kept. Prepare again to retry.'
+              : "Preparation started. Station hasn't confirmed it's still running."}
         </p>
       ) : null}
       {receipt?.payloadPrepared ? (
@@ -116,20 +146,19 @@ export function CompanionArchivePreparation({
       ) : null}
       {unconfirmed ? (
         <p role="alert">
-          The preparation outcome is unconfirmed. Check its receipt before
-          starting another attempt.
+          Station didn't confirm the result. Check status before retrying.
         </p>
       ) : null}
       {state.data.hasOperationLock && !prepare.isPending ? (
         <p>
-          An operation lock is recorded. Its running state is unknown; reconcile
-          it before preparing another archive.
+          Another operation may still be running. Check status before
+          continuing.
         </p>
       ) : null}
       {state.data.latestOperationId && !state.data.latest ? (
         <p>
-          The recorded operation has no readable receipt and needs
-          reconciliation.
+          The last operation's result can't be read. Check status before
+          continuing.
         </p>
       ) : null}
       {!cryptoAvailable ? (
@@ -145,16 +174,18 @@ export function CompanionArchivePreparation({
       >
         Prepare signed archive
       </Button>
-      <Button
-        variant="secondary"
-        disabled={state.isFetching || recovered.isFetching}
-        onClick={() => {
-          void state.refetch();
-          if (operationId && prepare.isError) void recovered.refetch();
-        }}
-      >
-        Check preparation status
-      </Button>
+      {needsBackgroundCheck && reconcile.exhausted ? (
+        <Button
+          variant="secondary"
+          disabled={state.isFetching || recovered.isFetching}
+          onClick={() => {
+            void state.refetch();
+            if (operationId && prepare.isError) void recovered.refetch();
+          }}
+        >
+          Check preparation status
+        </Button>
+      ) : null}
     </section>
   );
 }

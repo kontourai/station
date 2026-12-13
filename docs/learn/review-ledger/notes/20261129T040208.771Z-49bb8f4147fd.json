@@ -1,0 +1,7 @@
+{
+  "revision": "0e3db0374c1f0dd9b885e498c0ba85f33202f9ea",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed this branch's edits against the implementation: worktree-mode starts fail closed with worktree_unavailable, delegated children get their own provisioned worktree, legacy records refuse new turns with start-fresh guidance, and room and portable starts explain their refusal.","inputs":["docs/architecture/module-map.md"]}
+  ]
+}

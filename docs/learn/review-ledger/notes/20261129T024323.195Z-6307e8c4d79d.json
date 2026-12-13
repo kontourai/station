@@ -1,0 +1,7 @@
+{
+  "revision": "2a260a2f6282771ddacbda197b080fc71b418481",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Cites device setup for missing prerequisites only; the hub's default Android SDK lookup changes nothing it states.","inputs":["docs/guides/desktop-build.md","src-server/services/devices/toolchain/device-hub-supervisor.ts"]}
+  ]
+}

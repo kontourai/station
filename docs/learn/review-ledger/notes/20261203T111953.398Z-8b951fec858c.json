@@ -1,0 +1,11 @@
+{
+  "revision": "3ba2063c76ac5a9b34f3d923fa6c816b56bf4837",
+
+  "notes": [
+    {"path":"docs/patterns/frontend.md","note":"Checked the citing pages: the save mutation now rejects with a StationHttpError that keeps the status and the same message; no cited page describes the save error type. docs/reference/sdk.md is updated for it.","inputs":["packages/sdk/src/query-domains/workspaceConnections.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the citing pages: the save mutation now rejects with a StationHttpError that keeps the status and the same message; no cited page describes the save error type. docs/reference/sdk.md is updated for it.","inputs":["packages/sdk/src/query-domains/workspaceConnections.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the citing pages: the save mutation now rejects with a StationHttpError that keeps the status and the same message; no cited page describes the save error type. docs/reference/sdk.md is updated for it.","inputs":["packages/sdk/src/query-domains/workspaceConnections.ts"]}
+  ]
+}

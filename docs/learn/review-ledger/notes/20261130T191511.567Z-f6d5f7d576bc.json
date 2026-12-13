@@ -1,0 +1,7 @@
+{
+  "revision": "45b1acb44f24d25372d39898757e7ef62cac1276",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"A test gained a boot-window case for a tier saved before the service exists; no claim depends on it.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-usage-telemetry-late-binding.test.ts"]}
+  ]
+}

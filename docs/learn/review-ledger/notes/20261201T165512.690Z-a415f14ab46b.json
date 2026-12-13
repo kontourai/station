@@ -1,0 +1,61 @@
+{
+  "revision": "bf16728350797ec0c15dfe63d7b296f55c41f517",
+
+  "notes": [
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]}
+  ]
+}

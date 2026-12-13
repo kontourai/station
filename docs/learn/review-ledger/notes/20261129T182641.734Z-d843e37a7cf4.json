@@ -1,0 +1,7 @@
+{
+  "revision": "56095f1774c3f8895b24c269c37270b13f77563b",
+
+  "notes": [
+    {"path":"docs/guides/home-transfer-controller.md","note":"Only HomeView changed (usage callout removed); transfer and binding claims are unchanged.","inputs":["docs/guides/home-transfer-controller.md","src-ui/src/views/HomeView.tsx"]}
+  ]
+}

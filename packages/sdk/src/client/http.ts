@@ -41,6 +41,7 @@ import {
 } from './request-deadline';
 import {
   forgetStationOrigin,
+  hasStationEnvelopeMarker,
   observeStationResponse,
 } from './station-envelope';
 
@@ -108,9 +109,9 @@ export interface ClientRawEgressPolicy {
   isCurrent: () => boolean;
 }
 
-export type ClientRawEgressPolicyResolver = () =>
-  | ClientRawEgressPolicy
-  | undefined;
+export type ClientRawEgressPolicyResolver = (
+  selector?: ClientRequestSelector,
+) => ClientRawEgressPolicy | undefined;
 
 let rawEgressPolicyResolver: ClientRawEgressPolicyResolver | undefined;
 
@@ -122,8 +123,10 @@ export function setClientRawEgressPolicyResolver(
 }
 
 /** Read the current explicit route policy without inspecting transport presence. */
-export function getClientRawEgressPolicy(): ClientRawEgressPolicy | undefined {
-  return rawEgressPolicyResolver?.();
+export function getClientRawEgressPolicy(
+  selector?: ClientRequestSelector,
+): ClientRawEgressPolicy | undefined {
+  return rawEgressPolicyResolver?.(selector);
 }
 
 export type ClientRawEgressChannel = 'attachment upload' | 'terminal' | 'voice';
@@ -144,7 +147,10 @@ export function assertClientRawEgressAllowed(
   channel: ClientRawEgressChannel,
   expected?: string | ApiRequestScope,
 ): void {
-  const policy = getClientRawEgressPolicy();
+  const policy = getClientRawEgressPolicy({
+    url: apiBase,
+    ...(typeof expected === 'object' ? { requestScope: { ...expected } } : {}),
+  });
   if (!policy) return;
   if (!policy.isCurrent()) throw new StationRequestAuthorityError();
   if (policy.kind === 'broker' && sameOrigin(apiBase, policy.apiBase)) {
@@ -222,7 +228,7 @@ function resolveTimeoutMs(opts?: ClientRequestOptions): number | undefined {
 }
 
 /** Native abort ordering where available, with an iOS 16.4 fallback. */
-function composeRequestSignals(
+export function composeRequestSignals(
   deadline: AbortSignal,
   ...callers: Array<AbortSignal | null | undefined>
 ): { signal: AbortSignal; cleanup: () => void } {
@@ -556,7 +562,8 @@ export type ClientCredential = {
   onAccountUnauthorized?: () => void | Promise<void>;
   /**
    * Records that this Station accepted an authenticated request, and names the
-   * URL it was accepted on. The URL matters to the recipient: a connection
+   * URL it was accepted on. Requires a direct, Station-marked JSON success.
+   * The URL matters to the recipient: a connection
    * keeps its identity across a rebind, so "this connection was reachable" and
    * "THIS ADDRESS accepted us" are different facts.
    */
@@ -664,10 +671,14 @@ export async function readJsonBody(response: Response): Promise<unknown> {
   }
 }
 
-export type ClientCredentialResolver = () =>
-  | ClientCredential
-  | undefined
-  | Promise<ClientCredential | undefined>;
+export interface ClientRequestSelector {
+  url: string;
+  requestScope?: ApiRequestScope;
+}
+
+export type ClientCredentialResolver = (
+  selector?: ClientRequestSelector,
+) => ClientCredential | undefined | Promise<ClientCredential | undefined>;
 
 let credentialResolver: ClientCredentialResolver | undefined;
 
@@ -760,12 +771,164 @@ function bindRequestAuthority(
 }
 
 /** Guard owned body readers as well as the request/response boundary. */
+function guardResponseStream(
+  body: ReadableStream<Uint8Array>,
+  assertCurrent: () => void,
+): ReadableStream<Uint8Array> {
+  return new Proxy(body, {
+    get(target, property) {
+      if (property === 'getReader') {
+        return (...args: unknown[]) => {
+          assertCurrent();
+          const reader = Reflect.apply(target.getReader, target, args);
+          return new Proxy(reader, {
+            get(ownedReader, readerProperty) {
+              const value = Reflect.get(
+                ownedReader,
+                readerProperty,
+                ownedReader,
+              );
+              if (readerProperty === 'read') {
+                return async (...readArgs: unknown[]) => {
+                  try {
+                    assertCurrent();
+                    const chunk: unknown = await Reflect.apply(
+                      value,
+                      ownedReader,
+                      readArgs,
+                    );
+                    assertCurrent();
+                    return chunk;
+                  } catch (error) {
+                    // A tee branch's cancellation waits for its sibling; it
+                    // must not hold this reader's authority refusal open.
+                    void ownedReader.cancel(error).catch(() => {});
+                    throw error;
+                  }
+                };
+              }
+              return typeof value === 'function'
+                ? value.bind(ownedReader)
+                : value;
+            },
+          });
+        };
+      }
+      if (property === 'tee') {
+        return () => {
+          assertCurrent();
+          return target
+            .tee()
+            .map((branch) => guardResponseStream(branch, assertCurrent));
+        };
+      }
+      if (property === 'values' || property === Symbol.asyncIterator) {
+        return (...args: unknown[]) => {
+          assertCurrent();
+          const iterator: unknown = Reflect.apply(
+            Reflect.get(target, property, target),
+            target,
+            args,
+          );
+          if (!iterator || typeof iterator !== 'object')
+            throw new TypeError('Invalid response body iterator');
+          const guardedIterator: object = new Proxy(iterator, {
+            get(ownedIterator, iteratorProperty) {
+              if (iteratorProperty === Symbol.asyncIterator)
+                return () => guardedIterator;
+              const value = Reflect.get(
+                ownedIterator,
+                iteratorProperty,
+                ownedIterator,
+              );
+              if (iteratorProperty === 'next')
+                return async (...nextArgs: unknown[]) => {
+                  try {
+                    assertCurrent();
+                    const chunk: unknown = await Reflect.apply(
+                      value,
+                      ownedIterator,
+                      nextArgs,
+                    );
+                    assertCurrent();
+                    return chunk;
+                  } catch (error) {
+                    void Promise.resolve(
+                      Reflect.apply(
+                        Reflect.get(ownedIterator, 'return', ownedIterator),
+                        ownedIterator,
+                        [],
+                      ),
+                    ).catch(() => {});
+                    throw error;
+                  }
+                };
+              return typeof value === 'function'
+                ? value.bind(ownedIterator)
+                : value;
+            },
+          });
+          return guardedIterator;
+        };
+      }
+      if (property === 'pipeTo' || property === 'pipeThrough') {
+        return (...args: unknown[]) => {
+          assertCurrent();
+          const reader = target.getReader();
+          const guarded = new ReadableStream<Uint8Array>(
+            {
+              async pull(controller) {
+                try {
+                  assertCurrent();
+                  const chunk = await reader.read();
+                  assertCurrent();
+                  if (chunk.done) {
+                    controller.close();
+                    reader.releaseLock();
+                  } else controller.enqueue(chunk.value);
+                } catch (error) {
+                  controller.error(error);
+                  await reader.cancel(error).catch(() => {});
+                  reader.releaseLock();
+                }
+              },
+              cancel: (reason) =>
+                reader.cancel(reason).finally(() => reader.releaseLock()),
+            },
+            { highWaterMark: 0 },
+          );
+          const result = Reflect.apply(
+            Reflect.get(guarded, property, guarded),
+            guarded,
+            args,
+          );
+          if (property !== 'pipeThrough') return result;
+          if (!(result instanceof ReadableStream))
+            throw new TypeError('Invalid response body transform');
+          return guardResponseStream(result, assertCurrent);
+        };
+      }
+      const value = Reflect.get(target, property, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+}
+
 function guardResponseAuthority(
   response: Response,
   assertCurrent: () => void,
 ): Response {
+  let guardedBody: ReadableStream<Uint8Array> | null | undefined;
   return new Proxy(response, {
     get(target, property) {
+      if (property === 'body') {
+        assertCurrent();
+        if (guardedBody === undefined)
+          guardedBody = target.body
+            ? guardResponseStream(target.body, assertCurrent)
+            : null;
+        return guardedBody;
+      }
       if (
         property === 'json' ||
         property === 'text' ||
@@ -836,13 +999,17 @@ function needsAuthorityGuard(
  * header builder and the reporters.
  */
 async function resolveRequestCredential(
+  url: string,
   opts?: ClientRequestOptions,
 ): Promise<ClientCredential | undefined> {
   // An explicitly supplied per-call credential opts OUT of the ambient
   // resolver: it carries no transport and no callbacks, and the ambient
   // connection it does not belong to must not be told anything about it.
   if (opts?.credential && opts.credentialOrigin) return undefined;
-  return credentialResolver?.();
+  return credentialResolver?.({
+    url,
+    ...(opts?.requestScope ? { requestScope: { ...opts.requestScope } } : {}),
+  });
 }
 
 function resolveRequestHeaders(
@@ -999,9 +1166,8 @@ async function reportUnauthorized(
 }
 
 /**
- * The mirror of `reportUnauthorized`, and deliberately gated on the same two
- * facts: a request that did not carry this Station's credentials says nothing
- * about them either way.
+ * Credential recovery requires a direct JSON success marked by Station.
+ * This check leaves the response untouched for normal caller validation.
  *
  * `authentication: 'omit'` is a DELIBERATELY public request — the event-stream
  * resume probe and the session-event-window probe both use it against
@@ -1016,11 +1182,24 @@ async function reportAuthenticated(
   configured: ClientCredential | undefined,
   opts?: ClientRequestOptions,
 ): Promise<void> {
-  if (!response.ok || opts?.authentication === 'omit') return;
-  if (configured && sameOrigin(url, configured.origin)) {
-    // Awaited, and bounded, for the same reasons as `reportUnauthorized`.
-    await awaitCredentialReport(configured.onAuthenticated?.(url));
-  }
+  if (
+    !configured?.onAuthenticated ||
+    !response.ok ||
+    opts?.authentication === 'omit' ||
+    !sameOrigin(url, configured.origin) ||
+    response.redirected ||
+    (response.url && !sameOrigin(response.url, configured.origin)) ||
+    !hasStationEnvelopeMarker(response)
+  )
+    return;
+  const mediaType = response.headers
+    .get('content-type')
+    ?.split(';')[0]
+    ?.trim()
+    .toLowerCase();
+  if (mediaType !== 'application/json') return;
+
+  await awaitCredentialReport(configured.onAuthenticated(url));
 }
 
 /** Preserve the three authority boundaries around both awaited reporters. */
@@ -1044,6 +1223,7 @@ async function settleCredentialResponse(
  * pass `timeoutMs: null` to opt out of the host default.
  */
 export type AuthenticatedFetchInit = RequestInit & {
+  requestScope?: ApiRequestScope;
   /** Opt-in header/body inactivity timeout with a five-minute total cap; supersedes timeoutMs. */
   progressTimeoutMs?: number;
   timeoutMs?: number | null;
@@ -1073,13 +1253,24 @@ async function dispatchAuthenticatedFetch(
     timeoutMs: initTimeoutMs,
     progressTimeoutMs,
     readOnly,
+    requestScope: suppliedScope,
     ...rest
   } = args[0] ?? {};
+  const opts = snapshotRequestOptions(
+    suppliedScope ? { requestScope: suppliedScope } : undefined,
+  );
   const progressTimeout = normalizeTimeout(progressTimeoutMs);
   const init = args[0] === undefined ? undefined : (rest as RequestInit);
   const hasInitArgument = args.length > 0;
   const url = input instanceof Request ? input.url : input.toString();
-  const configured = await credentialResolver?.();
+  const configured = await resolveRequestCredential(url, opts);
+  const assertAuthority = bindRequestAuthority(url, opts, configured);
+  assertAuthority();
+  if (
+    opts?.requestScope &&
+    (!configured || !sameOrigin(url, configured.origin))
+  )
+    throw new StationRequestAuthorityError();
   const timeoutMs = resolveTimeoutMs({
     ...(initTimeoutMs !== undefined ? { timeoutMs: initTimeoutMs } : {}),
     ...(init?.signal ? { signal: init.signal } : {}),
@@ -1179,8 +1370,6 @@ async function dispatchAuthenticatedFetch(
     request !== fetch,
   );
   if (originHeaders) requestInit.headers = originHeaders;
-  const assertAuthority = bindRequestAuthority(url, undefined, configured);
-  assertAuthority();
   const transportInit = nativeTransportInit(
     requestInit,
     undefined,
@@ -1210,7 +1399,7 @@ async function dispatchAuthenticatedFetch(
     { authentication: 'required' },
     assertAuthority,
   );
-  return needsAuthorityGuard(url, undefined, configured)
+  return needsAuthorityGuard(url, opts, configured)
     ? guardResponseAuthority(response, assertAuthority)
     : response;
 }
@@ -1272,7 +1461,7 @@ export async function getJson(
   return getJsonWithResolvedCredential(
     url,
     requestOptions,
-    await resolveRequestCredential(requestOptions),
+    await resolveRequestCredential(url, requestOptions),
   );
 }
 
@@ -1406,12 +1595,22 @@ export async function mutateBinary(
   return mutateBody(url, method, opts, body, 'binary');
 }
 
+/** Text uploads retain scoped credential selection and transport/currentness guards. */
+export async function mutateText(
+  url: string,
+  method: string,
+  opts: ClientRequestOptions | undefined,
+  body: string,
+): Promise<Response> {
+  return mutateBody(url, method, opts, body, 'text');
+}
+
 async function mutateBody(
   url: string,
   method: string,
   opts: ClientRequestOptions | undefined,
   body: unknown,
-  kind: 'json' | 'binary',
+  kind: 'json' | 'binary' | 'text',
 ): Promise<Response> {
   const requestOptions = snapshotRequestOptions(opts);
   const maximum = requestOptions?.maxResponseBytes;
@@ -1426,13 +1625,15 @@ async function mutateBody(
                 'Content-Type':
                   kind === 'json'
                     ? 'application/json'
-                    : 'application/octet-stream',
+                    : kind === 'text'
+                      ? 'text/plain;charset=utf-8'
+                      : 'application/octet-stream',
               }
             : {}),
           ...(requestOptions?.headers || {}),
         }
       : undefined;
-  const configured = await resolveRequestCredential(requestOptions);
+  const configured = await resolveRequestCredential(url, requestOptions);
   const assertAuthority = bindRequestAuthority(url, requestOptions, configured);
   const headers = withClientOriginHeaders(
     resolveRequestHeaders(url, configured, {
@@ -1445,13 +1646,21 @@ async function mutateBody(
         requestOptions?.authentication !== 'omit',
     ),
   );
-  const init: RequestInit = { method };
+  const init: RequestInit = {
+    method,
+    ...(requestOptions?.redirect ? { redirect: requestOptions.redirect } : {}),
+  };
   if (requestOptions?.signal) init.signal = requestOptions.signal;
   if (headers) {
     init.headers = headers;
   }
   if (hasBody) {
-    init.body = kind === 'json' ? JSON.stringify(body) : (body as Blob);
+    init.body =
+      kind === 'json'
+        ? JSON.stringify(body)
+        : kind === 'text'
+          ? (body as string)
+          : (body as Blob);
   }
   const timeoutMs = resolveTimeoutMs(requestOptions);
   const request =
@@ -1505,6 +1714,8 @@ export interface FetchSseMessage {
 }
 
 export interface FetchSseOptions extends ClientRequestOptions {
+  /** Opening deadline until response headers arrive; defaults to 30s. Null/0 disables it. Body lifetime is governed by stallTimeoutMs. */
+  timeoutMs?: number | null;
   signal?: AbortSignal;
   /** Resume cursor for this transport's first request. */
   initialLastEventId?: string;
@@ -1582,10 +1793,11 @@ export interface FetchSseConnection {
   readonly signal: AbortSignal;
   readonly completed: Promise<void>;
   /**
-   * Force-resume a stream that is currently waiting out a terminal (401/403)
-   * stop — station#1094. A no-op when the stream is not currently blocked
-   * (e.g. it is mid-backoff on a transient failure, which will retry on its
-   * own schedule already).
+   * Ends the wait a stream is currently in and starts its next attempt now:
+   * a terminal (401/403) stop (station#1094), which has no timer of its own,
+   * or a transient backoff (station#1848). After a transient wait the ladder
+   * keeps its place, so an attempt that fails again waits the next step. A
+   * no-op while an attempt is opening or a response is being read.
    */
   retry(): void;
   /** Restarts only the current request while preserving Last-Event-ID. */
@@ -1681,6 +1893,27 @@ type HostEventTarget = {
   ): void;
 };
 
+function hostSupportsEvents(
+  target: HostEventTarget | undefined,
+): target is HostEventTarget {
+  return (
+    typeof target?.addEventListener === 'function' &&
+    typeof target.removeEventListener === 'function'
+  );
+}
+
+function listenToHost(
+  target: HostEventTarget | undefined,
+  type: string,
+  listener: (event?: { persisted?: boolean }) => void,
+): (() => void) | undefined {
+  if (!hostSupportsEvents(target)) return;
+  // The stream can settle after the page is torn down.
+  const remove = target.removeEventListener.bind(target, type, listener);
+  target.addEventListener(type, listener);
+  return remove;
+}
+
 function browserDocument():
   | (HostEventTarget & { hidden?: boolean })
   | undefined {
@@ -1747,18 +1980,21 @@ function interruptibleDelay(
       clearTimeout(timer);
       if (resumeTimer !== undefined) clearTimeout(resumeTimer);
       signal.removeEventListener('abort', finish);
-      browserDocument()?.removeEventListener('visibilitychange', onWake);
-      const scope = browserWindow();
-      scope?.removeEventListener('focus', onWake);
-      scope?.removeEventListener('online', onWake);
+      removeVisibility?.();
+      removeFocus?.();
+      removeOnline?.();
       resolve();
     };
+    const page = browserWindow();
+    const removeVisibility = listenToHost(
+      browserDocument(),
+      'visibilitychange',
+      onWake,
+    );
+    const removeFocus = listenToHost(page, 'focus', onWake);
+    const removeOnline = listenToHost(page, 'online', onWake);
     const timer = setTimeout(() => finish(), ms);
     signal.addEventListener('abort', finish, { once: true });
-    browserDocument()?.addEventListener('visibilitychange', onWake);
-    const scope = browserWindow();
-    scope?.addEventListener('focus', onWake);
-    scope?.addEventListener('online', onWake);
   });
   return { promise, wake: () => finish() };
 }
@@ -1825,13 +2061,20 @@ function dispatchSseFrame(
   return { accepted, id, retry };
 }
 
-async function consumeSseResponse(
+export async function consumeSseResponse(
   response: Response,
   signal: AbortSignal,
   onMessage: (message: FetchSseMessage) => unknown,
-  onCheckpoint: (checkpoint: { id?: string; retry?: number }) => void,
+  onCheckpoint: (checkpoint: {
+    id?: string;
+    retry?: number;
+  }) => void = () => {},
   stallTimeoutMs?: number,
 ): Promise<void> {
+  if (signal.aborted) {
+    void response.body?.cancel().catch(() => {});
+    throw signal.reason;
+  }
   if (!response.ok) {
     // The body is left unread: a refused stream's body has no deadline. The
     // helper still keeps the status and `Retry-After`.
@@ -1843,7 +2086,7 @@ async function consumeSseResponse(
   const decoder = new TextDecoder();
   let buffer = '';
   const cancelReader = () => {
-    void reader.cancel();
+    void reader.cancel().catch(() => {});
   };
   signal.addEventListener('abort', cancelReader, { once: true });
   const stopWatchdog = watchForStall(stallTimeoutMs, cancelReader);
@@ -1861,9 +2104,12 @@ async function consumeSseResponse(
       if (chunk.done) break;
     }
   } finally {
-    stopWatchdog.stop();
-    signal.removeEventListener('abort', cancelReader);
-    reader.releaseLock();
+    try {
+      stopWatchdog.stop();
+    } finally {
+      signal.removeEventListener('abort', cancelReader);
+      reader.releaseLock();
+    }
   }
   // Cancelling the reader resolves the pending read as `done`, which on its
   // own reads exactly like a server that closed cleanly. Name the cause.
@@ -1892,26 +2138,58 @@ function watchForStall(
     stalled = true;
     cancel();
   };
+  const page = browserWindow();
+  const removeVisibility = listenToHost(
+    browserDocument(),
+    'visibilitychange',
+    check,
+  );
+  const removeFocus = listenToHost(page, 'focus', check);
+  const removeOnline = listenToHost(page, 'online', check);
   const timer = setInterval(check, Math.max(1, Math.floor(stallTimeoutMs / 3)));
-  const doc = browserDocument();
-  const scope = browserWindow();
-  doc?.addEventListener('visibilitychange', check);
-  scope?.addEventListener('focus', check);
-  scope?.addEventListener('online', check);
   return {
     touch() {
       lastActivityAt = Date.now();
     },
     stop() {
       clearInterval(timer);
-      doc?.removeEventListener('visibilitychange', check);
-      scope?.removeEventListener('focus', check);
-      scope?.removeEventListener('online', check);
+      removeVisibility?.();
+      removeFocus?.();
+      removeOnline?.();
     },
     get stalled() {
       return stalled;
     },
   };
+}
+
+/** A retired opening attempt must settle even when its transport ignores abort. */
+function waitForSseResponse(
+  work: Promise<Response>,
+  signal: AbortSignal,
+): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    const abort = () => {
+      signal.removeEventListener('abort', abort);
+      reject(signal.reason);
+    };
+    signal.addEventListener('abort', abort, { once: true });
+    work.then(
+      (response) => {
+        signal.removeEventListener('abort', abort);
+        if (signal.aborted) {
+          // A late response belongs to the retired attempt, never its successor.
+          void response.body?.cancel().catch(() => {});
+          reject(signal.reason);
+        } else resolve(response);
+      },
+      (error) => {
+        signal.removeEventListener('abort', abort);
+        reject(error);
+      },
+    );
+    if (signal.aborted) abort();
+  });
 }
 
 /**
@@ -1923,6 +2201,11 @@ export function fetchSSE(
   url: string,
   opts: FetchSseOptions,
 ): FetchSseConnection {
+  opts = {
+    ...opts,
+    ...(opts.requestScope ? { requestScope: { ...opts.requestScope } } : {}),
+    ...(opts.headers ? { headers: { ...opts.headers } } : {}),
+  };
   const controller = new AbortController();
   const abort = () => controller.abort();
   // Resolve this once per browser-owned stream. A non-persisted pagehide is
@@ -1930,13 +2213,22 @@ export function fetchSSE(
   // can retain a stale UI tree and its credentials. BFCache entry is different:
   // the same page may resume, so it intentionally keeps the stream alive.
   const page = browserWindow();
-  const abortOnPageHide = (event?: { persisted?: boolean }) => {
+  const pageIsCurrent = () =>
+    page === undefined ||
+    (browserWindow() === page && hostSupportsEvents(page));
+  const removePageHide = listenToHost(page, 'pagehide', (event) => {
     if (!event?.persisted) abort();
-  };
-  page?.addEventListener('pagehide', abortOnPageHide);
+  });
+  if (page !== undefined && !removePageHide) {
+    throw new TypeError('SSE browser window cannot register pagehide');
+  }
   opts.signal?.addEventListener('abort', abort, { once: true });
   const origin = requestOrigin(url);
   const initialRetryDelay = opts.retryDelayMs ?? 1000;
+  const openingTimeoutMs =
+    opts.timeoutMs === undefined
+      ? DEFAULT_CLIENT_REQUEST_TIMEOUT_MS
+      : normalizeTimeout(opts.timeoutMs);
   // Set while a stop is being waited out — a terminal (401/403) park, or a
   // transient backoff (station#1848) — so `retry()` cuts either one short.
   let wake: (() => void) | null = null;
@@ -1965,6 +2257,10 @@ export function fetchSSE(
     let retryCount = 0;
     const resetAfterMessages = Math.max(1, opts.retryResetAfterMessages ?? 1);
     while (!controller.signal.aborted) {
+      if (!pageIsCurrent()) {
+        abort();
+        break;
+      }
       if (restartPending) {
         restartPending = false;
         retryDelay = baseRetryDelay;
@@ -1979,20 +2275,47 @@ export function fetchSSE(
         const headers = { ...(opts.headers ?? {}) };
         headers.Accept = 'text/event-stream';
         if (lastEventId) headers['Last-Event-ID'] = lastEventId;
-        const response = await getJson(url, {
-          ...opts,
-          headers,
-          signal: AbortSignal.any([
-            controller.signal,
-            attemptController.signal,
-          ]),
-          // An event stream's body is open-ended by construction: a deadline
-          // here would tear down a healthy connection on its first quiet
-          // minute. Cancellation is `controller`'s job, not a timer's.
-          timeoutMs: null,
-          progressTimeoutMs: undefined,
+        const attemptSignal = AbortSignal.any([
+          controller.signal,
+          attemptController.signal,
+        ]);
+        const openingWatchdog = watchForStall(openingTimeoutMs, () => {
+          if (openingTimeoutMs !== undefined)
+            attemptController.abort(
+              new StationRequestTimeoutError(url, openingTimeoutMs, {
+                method: 'GET',
+              }),
+            );
         });
-        if (controller.signal.aborted) break;
+        let response: Response;
+        try {
+          const requestOptions = {
+            ...opts,
+            headers,
+            signal: attemptSignal,
+            // The opening watchdog ends at headers; a healthy body's lifetime is open-ended.
+            timeoutMs: null,
+            progressTimeoutMs: undefined,
+          };
+          const opening = resolveRequestCredential(url, requestOptions).then(
+            (credential) => {
+              if (!pageIsCurrent()) abort();
+              attemptSignal.throwIfAborted();
+              return getJsonWithResolvedCredential(
+                url,
+                requestOptions,
+                credential,
+              );
+            },
+          );
+          response = await waitForSseResponse(opening, attemptSignal);
+        } finally {
+          openingWatchdog.stop();
+        }
+        if (attemptSignal.aborted) {
+          void response.body?.cancel().catch(() => {});
+          throw attemptSignal.reason;
+        }
         attemptOpenedAt = Date.now();
         // station#3458: `onOpen` promises "this stream is now consuming a
         // response", not merely "a response arrived" — a rejected response
@@ -2005,7 +2328,7 @@ export function fetchSSE(
         if (response.ok) opts.onOpen?.(response);
         await consumeSseResponse(
           response,
-          controller.signal,
+          attemptSignal,
           (message) => {
             const accepted = opts.onMessage(message) !== false;
             if (accepted) attemptMessages++;
@@ -2164,8 +2487,11 @@ export function fetchSSE(
       retryDelay = Math.min(Math.max(retryDelay * 2, 1), maxRetryDelay);
     }
   })().finally(() => {
-    page?.removeEventListener('pagehide', abortOnPageHide);
-    opts.signal?.removeEventListener('abort', abort);
+    try {
+      removePageHide?.();
+    } finally {
+      opts.signal?.removeEventListener('abort', abort);
+    }
   });
   return {
     close: abort,

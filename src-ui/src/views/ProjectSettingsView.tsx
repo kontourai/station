@@ -1,15 +1,16 @@
+import { PROJECT_ROOM_COORDINATOR_PREVIEW_ID } from '@kontourai/station-contracts/project-room-coordinator';
+import { PULL_REQUEST_FEEDBACK_PREVIEW_ID } from '@kontourai/station-contracts/pull-request-feedback';
 import type { ModelConnectionConfig } from '@kontourai/station-contracts/tool';
 import {
   resolveWorkspaceIsolationMode,
   type WorkspaceIsolationMode,
 } from '@kontourai/station-contracts/workspace-isolation';
 import {
-  useDeleteProjectMutation,
   useModelConnectionsQuery,
   useProjectIconCandidatesQuery,
   useUpdateProjectMutation,
 } from '@kontourai/station-sdk';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   AccountIdentityConflict,
   isAccountIdentityConflict,
@@ -17,16 +18,13 @@ import {
 import { Button } from '../components/Button';
 import { DetailHeader } from '../components/DetailHeader';
 import { EnvironmentPicker } from '../components/EnvironmentPicker';
+import { ArrowLeftGlyph } from '../components/icons/Glyph';
 import {
   displayableProjectIcon,
   ProjectIcon,
 } from '../components/icons/ProjectIcon';
 import { ModelSelector } from '../components/ModelSelector';
-import { ConfirmModal } from '../components/modals/ConfirmModal';
-import {
-  getWorkingDirectoryLeaf,
-  normalizeWorkingDirectory,
-} from '../components/modals/project-form-utils';
+import { normalizeWorkingDirectory } from '../components/modals/project-form-utils';
 import { PageRow } from '../components/PageRow';
 import { PageSection } from '../components/PageSection';
 import { PathAutocomplete } from '../components/PathAutocomplete';
@@ -34,7 +32,8 @@ import {
   ProjectIconPicker,
   projectIconInputProblem,
 } from '../components/project-icon/ProjectIconPicker';
-import { SectionNav } from '../components/SectionNav';
+import { SectionNavigation } from '../components/SectionNavigation';
+import { StationPath } from '../components/StationPath';
 import { ErrorState, Skeleton } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useConfig } from '../contexts/ConfigContext';
@@ -46,16 +45,29 @@ import {
 } from '../contexts/ProjectsContext';
 import { useShowSurface } from '../contexts/useShowSurface';
 import { useCloseShortcut } from '../hooks/useCloseShortcut';
+import { useDevicePresentation } from '../hooks/useDevicePresentation';
 import { useSectionNavigation } from '../hooks/useSectionNavigation';
+import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { userFacingErrorMessage } from '../utils/errorText';
+import { useProjectOverviewPreview } from './project-page/projectOverviewPreview';
 import { AccessSection } from './project-settings/AccessSection';
 import { AgentsSection } from './project-settings/AgentsSection';
+import { BriefSection } from './project-settings/BriefSection';
 import { KnowledgeSection } from './project-settings/KnowledgeSection';
 import { LayoutsSection } from './project-settings/LayoutsSection';
+import { MemorySection } from './project-settings/MemorySection';
 import { NewChatDefaultsSection } from './project-settings/NewChatDefaultsSection';
+import { OverviewNotificationsSection } from './project-settings/OverviewNotificationsSection';
 import { ProjectCheckoutFreshnessNotice } from './project-settings/ProjectCheckoutFreshnessNotice';
+import { ProjectLifecycleSection } from './project-settings/ProjectLifecycleSection';
+import { ProjectModelsSection } from './project-settings/ProjectModelsSection';
+import { ProjectPullRequestSettings } from './project-settings/ProjectPullRequestSettings';
+import { ProjectSchedulesSection } from './project-settings/ProjectSchedulesSection';
 import { ProjectSourcesSection } from './project-settings/ProjectSourcesSection';
+import { ProjectUsageSection } from './project-settings/ProjectUsageSection';
+import { useProjectCoordinationPreview } from './project-settings/projectCoordinationPreview';
+import { RoomCoordinatorSection } from './project-settings/RoomCoordinatorSection';
 import { ToolsSection } from './project-settings/ToolsSection';
 import type { ProjectForm } from './project-settings/types';
 import {
@@ -69,17 +81,41 @@ import './ProjectSettingsView.css';
 const PROJECT_SETTINGS_SECTIONS = [
   ['workspace', 'Workspace'],
   ['basic-info', 'Basic info'],
+  ['brief', 'Brief'],
+  ['memory', 'Memory'],
   ['model', 'Model'],
+  ['models', 'Models and effort'],
+  ['usage', 'Usage'],
   ['new-chat', 'New chats'],
-  ['thread-execution', 'Thread execution'],
+  ['overview', 'Overview and notifications'],
+  ['thread-execution', 'Chat workspace'],
   ['agents', 'Agents'],
   ['tools', 'Tools'],
   ['layouts', 'Layouts'],
+  ['pull-requests', 'Pull requests'],
+  ['coordinator', 'Coordinator'],
   ['resources', 'Sources'],
   ['access', 'People and access'],
   ['knowledge', 'Project knowledge'],
+  ['schedules', 'Schedules'],
   ['danger', 'Danger zone'],
 ] as const;
+
+/** Sections only the `project-coordination` preview shows. */
+const PROJECT_COORDINATION_SECTIONS: ReadonlySet<string> = new Set([
+  'brief',
+  'memory',
+  'models',
+  'usage',
+]);
+
+const SECTION_SAVE_HINTS: Partial<Record<string, string>> = {
+  overview: 'Changes in this section save automatically.',
+  'pull-requests': 'Changes in this section save automatically.',
+  brief: 'Saved changes reach new Sessions, not ones already running.',
+  models: 'Saved changes reach new Sessions, not ones already running.',
+  usage: 'Usage on this Station only.',
+};
 
 /** How each stored workspace mode reads in this picker. */
 const WORKSPACE_MODE_LABELS: Record<WorkspaceIsolationMode, string> = {
@@ -168,23 +204,35 @@ function connectionInitialModelId(
 export function ProjectSettingsView({ slug }: { slug: string }) {
   const authority = useHostRequestAuthorityScope();
   const stationConfig = useConfig();
+  const stationName = useDevicePresentation()?.hostName ?? 'This Station';
   const { navigate } = useNavigation();
   const showSurface = useShowSurface();
 
   const [form, setForm] = useState<ProjectForm | null>(null);
+  // #5069/#5070: Pause/Archive and Project schedules are Feature Previews.
+  const previewFlags = useSurfaceVisibilityFlags();
   const [savedForm, setSavedForm] = useState<ProjectForm | null>(null);
-  const [deleteOpen, setDeleteOpen] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  // `SectionNav` forwards this ref to its own `<nav>` element (archive#4463
-  // review — no wrapper `<div>` needed, so this flex child's
-  // `flex-shrink: 0` (`.project-settings__section-nav` in the CSS) lands on
-  // the real scrolling strip, not an inert wrapper one level out).
-  const sectionNavRef = useRef<HTMLElement | null>(null);
+  const projectOverviewOn = useProjectOverviewPreview();
+  const projectCoordination = useProjectCoordinationPreview();
+  const schedulesOn = previewFlags.has('project-schedules');
+  // A rail item whose panel is behind a preview off would open a blank page.
+  const settingsSections = PROJECT_SETTINGS_SECTIONS.filter(
+    ([id]) =>
+      (projectCoordination || !PROJECT_COORDINATION_SECTIONS.has(id)) &&
+      (schedulesOn || id !== 'schedules'),
+  );
+  const agentFeedback = previewFlags.has(PULL_REQUEST_FEEDBACK_PREVIEW_ID);
+  const roomCoordinator = previewFlags.has(PROJECT_ROOM_COORDINATOR_PREVIEW_ID);
+  // Keep preview section links navigable while their flags load.
   const { activeSection, hrefForSection, navigateToSection } =
     useSectionNavigation(
       PROJECT_SETTINGS_SECTIONS.map(([id]) => id),
       'workspace',
+      {
+        scrollOnNavigate: false,
+        sectionAliases: { 'agent-feedback': 'pull-requests' },
+      },
     );
 
   const {
@@ -193,7 +241,13 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
     isError: isLoadError,
     error: loadError,
     refetch: refetchProject,
-  } = useScopedProjectQuery(slug) as {
+  } = useScopedProjectQuery(slug, {
+    // A form edits what it was opened on: serve the cached copy at once, but
+    // always revalidate it. A copy restored from an earlier visit (or from
+    // before a save made elsewhere) shows a stale Default agent, and saving
+    // from it writes that stale value back.
+    refetchOnMount: 'always',
+  }) as {
     data?: ProjectConfig;
     isLoading: boolean;
     isError: boolean;
@@ -226,22 +280,13 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
     setSavedForm(next);
   }, [project, slug, form, savedForm]);
 
-  useEffect(() => {
-    if (!form) return;
-    sectionNavRef.current
-      ?.querySelector<HTMLElement>(
-        `[aria-current="location"][href*="section=${activeSection}"]`,
-      )
-      ?.scrollIntoView?.({ block: 'nearest', inline: 'start' });
-  }, [activeSection, form]);
-
   // Connections a project default could actually run through. `status` on a
   // model connection is derived from "a non-empty key is saved", so `ready`
   // is the weakest honest filter available here; offering a disabled or
   // unconfigured connection would persist a pair that resolves to nothing.
-  const { data: modelConnections = [] } = useModelConnectionsQuery() as {
-    data?: ModelConnectionConfig[];
-  };
+  const modelConnectionsQuery = useModelConnectionsQuery();
+  const modelConnections: ModelConnectionConfig[] =
+    modelConnectionsQuery.data ?? [];
   const selectableModelConnections = modelConnections.filter(
     (connection) =>
       connection.kind === 'model' &&
@@ -251,12 +296,18 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
   const selectedConnection = selectableModelConnections.find(
     (connection) => connection.id === form?.defaultProviderId,
   );
+  const unavailableConnection = Boolean(
+    form?.defaultProviderId && !selectedConnection,
+  );
   // Undefined (not an empty array) when there is no catalog to offer, so the
   // picker falls back to the global model list rather than rendering empty,
   // and an off-catalog id typed into it still commits.
   const selectedConnectionModels = connectionModelOptions(selectedConnection);
 
   const saveMutation = useUpdateProjectMutation();
+  const backButton = useRef<HTMLButtonElement>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
+  const restoreFocusAfterSave = useRef(false);
   const { data: chatDefaultsAnswer } = useScopedProjectChatDefaultsQuery(slug);
   const chatDefaults = chatDefaultsAnswer ?? undefined;
 
@@ -269,12 +320,19 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
     { enabled: iconPickerOpen },
   );
 
-  const deleteMutation = useDeleteProjectMutation();
-
   const isDirty =
     !isLoading && !!form && JSON.stringify(form) !== JSON.stringify(savedForm);
   const { DiscardModal } = useUnsavedGuard(isDirty);
-  useCloseShortcut(() => navigate(`/projects/${slug}`));
+  const goBack = () => navigate(`/projects/${slug}`);
+  useCloseShortcut(goBack);
+
+  useLayoutEffect(() => {
+    if (isDirty || saveMutation.isPending || !restoreFocusAfterSave.current)
+      return;
+    restoreFocusAfterSave.current = false;
+    if (document.activeElement === document.body)
+      backButton.current?.focus({ preventScroll: true });
+  }, [isDirty, saveMutation.isPending]);
 
   if (
     isLoadError &&
@@ -327,13 +385,6 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
   const workingDirectory = normalizeWorkingDirectory(
     form.workingDirectory ?? '',
   );
-  const workingDirectoryLeaf = getWorkingDirectoryLeaf(workingDirectory);
-  // The header preview start-truncates the parent so the leaf folder stays in
-  // view (#2799); a root (`/`, `~`, `D:\`) has no leaf to split off.
-  const workingDirectoryParent = workingDirectoryLeaf
-    ? workingDirectory.slice(0, -workingDirectoryLeaf.length)
-    : workingDirectory;
-
   // Only a CHANGED icon can block Save: a stored value the icon rule now
   // refuses (a legacy remote URL) is not re-sent by an unrelated edit — see
   // `buildProjectSavePayload` — so it must not block one either.
@@ -358,12 +409,16 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
   }
 
   async function saveProject() {
-    if (!form) return;
+    if (!form || !isDirty || saveMutation.isPending) return;
+    restoreFocusAfterSave.current =
+      saveButton.current?.matches(':focus-visible') ?? false;
     setSaveError(null);
     try {
       const saved = await saveMutation.mutateAsync({
         slug,
-        ...buildProjectSavePayload(form, workingDirectory, savedForm),
+        ...buildProjectSavePayload(form, workingDirectory, savedForm, {
+          projectCoordination,
+        }),
       });
       const savedProjectForm = buildProjectForm(saved);
       setSavedForm(savedProjectForm);
@@ -377,22 +432,10 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
     }
   }
 
-  async function deleteProject() {
-    setDeleteError(null);
-    try {
-      await deleteMutation.mutateAsync(slug);
-      // The project this view was about is gone, so there is no "back" to
-      // return to: land on Home BY NAME — the Home surface, placed in `main`
-      // (the model navigates to `/`) — not on whatever occupies `main` (#1523).
-      showSurface('home');
-    } catch (deleteFailure) {
-      setDeleteError(userFacingErrorMessage(deleteFailure));
-    }
-  }
-
   return (
-    <div className="page page--full">
-      {/* Header */}
+    <div
+      className={`page page--full${activeSection === 'resources' || activeSection === 'memory' ? ' project-settings--bounded-list' : ''}`}
+    >
       <DetailHeader
         title={form.name}
         badge={
@@ -400,384 +443,581 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
             ? { label: 'unsaved', variant: 'warning' as const }
             : undefined
         }
+        navigation={
+          <Button
+            ref={backButton}
+            variant="ghost"
+            aria-label="Back to project"
+            title="Back to project"
+            onClick={goBack}
+          >
+            <ArrowLeftGlyph />
+          </Button>
+        }
       >
-        <Button onClick={() => navigate(`/projects/${slug}`)}>← Back</Button>
-        <Button
-          variant="primary"
-          disabled={
-            saveMutation.isPending || !form.name.trim() || !!iconProblem
-          }
-          onClick={() => void saveProject()}
-        >
-          {saveMutation.isPending ? 'Saving…' : 'Save'}
-        </Button>
+        {(isDirty || saveMutation.isPending) && (
+          <Button
+            ref={saveButton}
+            variant="primary"
+            pending={saveMutation.isPending}
+            pendingLabel="Saving…"
+            disabled={!form.name.trim() || !!iconProblem}
+            onClick={() => void saveProject()}
+          >
+            Save
+          </Button>
+        )}
       </DetailHeader>
 
-      <SectionNav
-        ref={sectionNavRef}
-        className="project-settings__section-nav"
-        aria-label="Project settings sections"
-        items={PROJECT_SETTINGS_SECTIONS.map(([id, label]) => ({
-          key: id,
-          label,
-          href: hrefForSection(id),
-        }))}
-        activeKey={activeSection}
-        onNavigate={navigateToSection}
-      />
-
-      {/* Body */}
-      <div className="project-settings__body">
-        <p className="project-settings__save-hint">
-          Save to apply changes to project defaults.
-        </p>
-        {saveError && (
-          <ErrorState
-            variant="compact"
-            title="Could not save project settings"
-            description={saveError}
-          />
-        )}
-
-        <PageSection
-          id="section-workspace"
-          className="project-settings__section project-settings__section--hero"
-          eyebrow="Project home"
-          title="Workspace"
-          description="The folder used for work in this project."
-          actions={
-            <div className="project-settings__identity-preview">
-              <ProjectIcon
-                project={{ name: form.name, icon: form.icon }}
-                size={46}
-                fallback="initials"
-              />
-              <div className="project-settings__identity-copy">
-                <div className="project-settings__identity-name">
-                  {form.name}
-                </div>
-                {workingDirectory ? (
-                  <div
-                    className="project-settings__identity-path"
-                    title={workingDirectory}
-                  >
-                    {/* The line is rtl only for the start-side ellipsis; the
-                        ltr isolate restores character order (#304). Both parts
-                        stay inline, so the path reads and copies as one. */}
-                    <span dir="ltr">
-                      <span className="project-settings__identity-path-parent">
-                        {workingDirectoryParent}
-                      </span>
-                      {workingDirectoryLeaf && (
-                        <span className="project-settings__identity-path-leaf">
-                          {workingDirectoryLeaf}
-                        </span>
-                      )}
-                    </span>
-                  </div>
-                ) : (
-                  <div className="project-settings__identity-path project-settings__identity-path--unset">
-                    No working directory configured
-                  </div>
-                )}
-              </div>
-            </div>
-          }
-        >
-          <div className="project-settings__hero-grid">
-            <div className="editor-field project-settings__field--featured">
-              <label
-                className="editor-label"
-                htmlFor="project-working-directory"
-              >
-                Working Directory
-              </label>
-              <PathAutocomplete
-                id="project-working-directory"
-                autoFocus={false}
-                suggestionsInitiallyOpen={false}
-                value={form.workingDirectory ?? ''}
-                onChange={(v) => setField('workingDirectory', v)}
-                placeholder="~/code/my-project"
-                className="editor-input path-autocomplete__input project-settings__working-dir-input"
-              />
-              <span className="editor-hint">
-                Use an absolute path or <code>~/…</code>.
-              </span>
-              {workingDirectory && (
-                <div className="project-settings__path-pills">
-                  <span className="project-settings__path-pill">
-                    leaf <code>{workingDirectoryLeaf || 'project'}</code>
-                  </span>
-                  <span className="project-settings__path-pill">
-                    path{' '}
-                    <code>
-                      {workingDirectory
-                        .split(/(?<=[/\\])/)
-                        .map((part, index) => (
-                          <Fragment key={index}>
-                            {part}
-                            <wbr />
-                          </Fragment>
-                        ))}
-                    </code>
-                  </span>
-                </div>
-              )}
-            </div>
-          </div>
-          <div className="project-settings__checkout-freshness">
-            <ProjectCheckoutFreshnessNotice slug={slug} />
-          </div>
-        </PageSection>
-
-        <PageSection
-          id="section-basic-info"
-          className="project-settings__section"
-          eyebrow="Project identity"
-          title="Basic info"
-        >
-          <div className="project-settings__identity-grid">
-            <div className="editor-field">
-              <label className="editor-label" htmlFor="project-name">
-                Name *
-              </label>
-              <div className="project-settings__name-row">
-                <button
-                  type="button"
-                  className="project-settings__icon-button"
-                  aria-label="Choose project icon"
-                  aria-expanded={iconPickerOpen}
-                  onClick={() => setIconPickerOpen((open) => !open)}
-                >
-                  <ProjectIcon
-                    project={{ name: form.name, icon: form.icon }}
-                    size={40}
-                    fallback="initials"
-                  />
-                </button>
-                <input
-                  id="project-name"
-                  required
-                  className="editor-input project-settings__name-input"
-                  type="text"
-                  value={form.name}
-                  onChange={(e) => setField('name', e.target.value)}
-                />
-              </div>
-              {legacyIcon && (
-                <p className="project-settings__icon-notice">
-                  This project’s icon can’t be shown any more. Choose a new one.
-                </p>
-              )}
-              {iconPickerOpen && (
-                <ProjectIconPicker
-                  idPrefix="project-settings-icon"
-                  name={form.name}
-                  value={legacyIcon ? '' : (form.icon ?? '')}
-                  onChange={(icon) => setField('icon', icon)}
-                  candidates={iconCandidates.data ?? []}
-                  fetching={iconCandidates.isFetching}
-                />
-              )}
-            </div>
-          </div>
-          <div className="editor-field">
-            <label className="editor-label" htmlFor="project-description">
-              Description
-            </label>
-            <textarea
-              id="project-description"
-              className="editor-textarea"
-              value={form.description ?? ''}
-              rows={2}
-              onChange={(e) => setField('description', e.target.value)}
-            />
-          </div>
-        </PageSection>
-
-        {/* Default AI Model */}
-        <PageSection
-          id="section-model"
-          className="project-settings__section"
-          eyebrow="Conversation default"
-          title="AI model"
-          description="Choose a connection and model, or follow the Station default."
-        >
-          <PageRow
-            label="Model connection"
-            description="The connection used for this project’s model."
-            control={
-              <select
-                id="project-default-provider"
-                className="editor-input"
-                aria-label="Model connection"
-                value={form.defaultProviderId ?? ''}
-                onChange={(event) => {
-                  const providerId = event.target.value;
-                  // A model id only means something against the connection
-                  // that offers it. Choosing or switching a connection
-                  // commits a model THAT connection offers, so the field
-                  // never carries the previous connection's id (which the
-                  // server refuses outright). Clearing the connection clears
-                  // the model with it.
-                  //
-                  // One case still leaves the pair half-set: a ready
-                  // connection that declares no `config.defaultModel` and
-                  // lists no `modelOptions` has no id to commit, so the
-                  // field lands empty. The server then resolves this project
-                  // to the Station default, which is what the model field's
-                  // own hint says happens when either half is missing.
-                  setForm((current) =>
-                    current
-                      ? {
-                          ...current,
-                          defaultProviderId: providerId,
-                          defaultModel: connectionInitialModelId(
-                            selectableModelConnections.find(
-                              (connection) => connection.id === providerId,
-                            ),
-                          ),
-                        }
-                      : current,
-                  );
-                }}
-              >
-                <option value="">Station default</option>
-                {selectableModelConnections.map((connection) => (
-                  <option key={connection.id} value={connection.id}>
-                    {connection.name}
-                  </option>
-                ))}
-              </select>
-            }
-          />
-          <PageRow
-            label="Default model"
-            // Derived from what the field actually holds. A connection that
-            // offered nothing to pre-fill leaves this empty, and saying
-            // "pre-filled" over an empty box is the class of claim this whole
-            // change exists to remove.
-            description={
-              !form.defaultProviderId
-                ? 'Choose a connection to override the Station default.'
-                : form.defaultModel
-                  ? 'Used with the selected connection.'
-                  : 'This connection offers no model to pre-fill. Choose one, or this project uses the Station default.'
-            }
-            control={
-              <ModelSelector
-                value={form.defaultModel ?? ''}
-                models={selectedConnectionModels}
-                disabled={!form.defaultProviderId}
-                onChange={(modelId) => setField('defaultModel', modelId)}
-                placeholder="System default"
-              />
-            }
-          />
-        </PageSection>
-
-        <NewChatDefaultsSection
-          form={form}
-          setField={setField}
-          chatDefaults={chatDefaults}
-          stationApprovalDefault={stationConfig?.defaultApprovalMode}
-          stationConfigLoaded={stationConfig !== null}
-          projectModelSet={!!form.defaultProviderId && !!form.defaultModel}
+      <div className="section-nav-rail project-settings__layout">
+        <SectionNavigation
+          label="Project settings sections"
+          pickerLabel="Project settings section"
+          items={settingsSections
+            .filter(
+              ([id]) =>
+                (id !== 'overview' || projectOverviewOn) &&
+                (id !== 'coordinator' || roomCoordinator),
+            )
+            .map(([id, label]) => ({
+              key: id,
+              label,
+              href: hrefForSection(id),
+            }))}
+          activeKey={activeSection}
+          onNavigate={navigateToSection}
         />
 
-        <PageSection
-          id="section-thread-execution"
-          className="project-settings__section"
-          eyebrow="New thread default"
-          title="Thread execution"
-          description="A thread's own selection takes precedence."
-        >
-          <EnvironmentPicker
-            id="project-default-environment"
-            value={form.defaultEnvironment ?? { kind: 'current' }}
-            onChange={(value) => setField('defaultEnvironment', value)}
-          />
-          <PageRow
-            label="Execution environment"
-            description="A fresh worktree isolates changes. The current checkout shares this project’s working directory."
-            control={
-              <select
-                id="project-default-workspace-isolation"
-                className="editor-input"
-                aria-label="Execution environment"
-                value={form.defaultWorkspaceIsolation}
-                onChange={(event) =>
-                  setField(
-                    'defaultWorkspaceIsolation',
-                    event.target
-                      .value as ProjectForm['defaultWorkspaceIsolation'],
-                  )
+        {/* Body */}
+        <div className="section-nav-rail__body project-settings__body">
+          {SECTION_SAVE_HINTS[activeSection] && (
+            <p className="project-settings__save-hint">
+              {SECTION_SAVE_HINTS[activeSection]}
+            </p>
+          )}
+          {isDirty &&
+            activeSection !== 'basic-info' &&
+            (!form.name.trim() || iconProblem) && (
+              <ErrorState
+                variant="compact"
+                title="Review Basic info before saving"
+                description={
+                  !form.name.trim()
+                    ? 'Enter a project name.'
+                    : (iconProblem ?? undefined)
                 }
-              >
-                <option value="inherit">
-                  {inheritOptionLabel(
-                    stationConfig?.defaultWorkspaceIsolation,
-                    stationConfig !== null,
-                  )}
-                </option>
-                <option value="worktree">Use a fresh git worktree</option>
-                <option value="shared">Use the current checkout</option>
-              </select>
-            }
-          />
-        </PageSection>
+                action={
+                  <Button onClick={() => navigateToSection('basic-info')}>
+                    Fix Basic info
+                  </Button>
+                }
+              />
+            )}
+          {isLoadError && project && (
+            <ErrorState
+              variant="compact"
+              title="Could not refresh project settings"
+              description={userFacingErrorMessage(loadError)}
+              action={<Button onClick={() => refetchProject()}>Retry</Button>}
+            />
+          )}
+          {saveError && (
+            <ErrorState
+              variant="compact"
+              title="Could not save project settings"
+              description={saveError}
+            />
+          )}
 
-        {/* Layouts — list + save as template */}
-        <AgentsSection form={form} setForm={setForm} projectSlug={slug} />
-        <ToolsSection slug={slug} form={form} setForm={setForm} />
-
-        <p className="project-settings__save-hint">
-          Layouts, sources, access, and knowledge actions apply immediately.
-        </p>
-        <LayoutsSection slug={slug} />
-
-        <ProjectSourcesSection slug={slug} projectId={project?.id} />
-        {project && <AccessSection slug={slug} projectId={project.id} />}
-
-        {/* Knowledge */}
-        <KnowledgeSection slug={slug} />
-
-        {/* Danger Zone */}
-        <PageSection
-          id="section-danger"
-          className="project-settings__section"
-          eyebrow="Destructive action"
-          title="Danger zone"
-          description="Deleting this project cannot be undone."
-          tone="danger"
-        >
-          <Button
-            variant="danger-outline"
-            onClick={() => {
-              setDeleteError(null);
-              setDeleteOpen(true);
-            }}
+          <div
+            className="project-settings__panel"
+            hidden={activeSection !== 'workspace'}
           >
-            Delete Project
-          </Button>
-        </PageSection>
-      </div>
+            <PageSection
+              id="section-workspace"
+              className="project-settings__section project-settings__section--hero"
+              title="Workspace"
+              description="The folder used for work in this project."
+              actions={
+                <div className="project-settings__identity-preview">
+                  <ProjectIcon
+                    project={{
+                      name: form.name,
+                      icon: form.icon || undefined,
+                      derivedIcon: project?.derivedIcon,
+                      iconDisabled: form.iconDisabled,
+                    }}
+                    size={46}
+                    fallback="initials"
+                  />
+                  <div className="project-settings__identity-copy">
+                    <div className="project-settings__identity-name">
+                      {form.name}
+                    </div>
+                    {workingDirectory ? (
+                      <StationPath
+                        path={workingDirectory}
+                        stationName={stationName}
+                        className="project-settings__identity-path"
+                      />
+                    ) : (
+                      <div className="project-settings__identity-path project-settings__identity-path--unset">
+                        No working directory configured
+                      </div>
+                    )}
+                  </div>
+                </div>
+              }
+            >
+              <div className="project-settings__hero-grid">
+                <div className="editor-field project-settings__field--featured">
+                  <label
+                    className="editor-label"
+                    htmlFor="project-working-directory"
+                  >
+                    Working Directory
+                  </label>
+                  <PathAutocomplete
+                    id="project-working-directory"
+                    autoFocus={false}
+                    suggestionsInitiallyOpen={false}
+                    value={form.workingDirectory ?? ''}
+                    onChange={(v) => setField('workingDirectory', v)}
+                    placeholder="~/code/my-project"
+                    className="editor-input path-autocomplete__input project-settings__working-dir-input"
+                  />
+                  <span className="editor-hint">
+                    On {stationName}. Use an absolute path or <code>~/…</code>.
+                  </span>
+                </div>
+              </div>
+              <div className="project-settings__checkout-freshness">
+                <ProjectCheckoutFreshnessNotice slug={slug} />
+              </div>
+            </PageSection>
+          </div>
 
-      <ConfirmModal
-        isOpen={deleteOpen}
-        title="Delete Project"
-        message={`Delete "${form.name}"? Project settings and layouts will be deleted. Tasks and chats stay in history, but they will no longer have a live Project workspace. This cannot be undone.`}
-        confirmLabel="Delete"
-        variant="danger"
-        pending={deleteMutation.isPending}
-        error={deleteError}
-        onConfirm={() => void deleteProject()}
-        onCancel={() => {
-          setDeleteOpen(false);
-          setDeleteError(null);
-        }}
-      />
+          <div
+            className="project-settings__panel"
+            hidden={activeSection !== 'basic-info'}
+          >
+            <PageSection
+              id="section-basic-info"
+              className="project-settings__section"
+              title="Basic info"
+            >
+              <div className="project-settings__identity-grid">
+                <div className="editor-field">
+                  <label className="editor-label" htmlFor="project-name">
+                    Name *
+                  </label>
+                  <div className="project-settings__name-row">
+                    <button
+                      type="button"
+                      className="project-settings__icon-button"
+                      aria-label="Choose project icon"
+                      aria-expanded={iconPickerOpen}
+                      onClick={() => setIconPickerOpen((open) => !open)}
+                    >
+                      <ProjectIcon
+                        project={{
+                          name: form.name,
+                          icon: form.icon || undefined,
+                          derivedIcon: project?.derivedIcon,
+                          iconDisabled: form.iconDisabled,
+                        }}
+                        size={40}
+                        fallback="initials"
+                      />
+                    </button>
+                    <input
+                      id="project-name"
+                      required
+                      className="editor-input project-settings__name-input"
+                      type="text"
+                      value={form.name}
+                      onChange={(e) => setField('name', e.target.value)}
+                    />
+                  </div>
+                  {legacyIcon && (
+                    <p className="project-settings__icon-notice">
+                      This project’s icon can’t be shown any more. Choose a new
+                      one.
+                    </p>
+                  )}
+                  {project?.derivedIcon && !form.iconDisabled && !form.icon && (
+                    <p className="project-settings__icon-notice">
+                      Detected icon · Choose No icon to hide it.
+                    </p>
+                  )}
+                  {iconPickerOpen && (
+                    <ProjectIconPicker
+                      idPrefix="project-settings-icon"
+                      iconDisabled={legacyIcon || form.iconDisabled}
+                      name={form.name}
+                      value={legacyIcon ? '' : (form.icon ?? '')}
+                      onUseDetected={() =>
+                        setForm((current) =>
+                          current
+                            ? { ...current, icon: '', iconDisabled: false }
+                            : current,
+                        )
+                      }
+                      onChange={(icon, disabled) => {
+                        setForm((current) =>
+                          current
+                            ? {
+                                ...current,
+                                icon,
+                                iconDisabled: disabled ?? false,
+                              }
+                            : current,
+                        );
+                      }}
+                      candidates={iconCandidates.data ?? []}
+                      fetching={iconCandidates.isFetching}
+                    />
+                  )}
+                </div>
+              </div>
+              <div className="editor-field">
+                <label className="editor-label" htmlFor="project-description">
+                  Description
+                </label>
+                <textarea
+                  id="project-description"
+                  className="editor-textarea"
+                  value={form.description ?? ''}
+                  rows={2}
+                  onChange={(e) => setField('description', e.target.value)}
+                />
+              </div>
+            </PageSection>
+          </div>
+
+          {projectCoordination && (
+            <>
+              <div
+                className="project-settings__panel"
+                hidden={activeSection !== 'brief'}
+              >
+                <BriefSection form={form} setField={setField} />
+              </div>
+              <div
+                className="project-settings__panel"
+                hidden={activeSection !== 'memory'}
+              >
+                {activeSection === 'memory' && <MemorySection slug={slug} />}
+              </div>
+            </>
+          )}
+
+          {/* Default AI Model */}
+          <div
+            className="project-settings__panel"
+            hidden={activeSection !== 'model'}
+          >
+            <PageSection
+              id="section-model"
+              className="project-settings__section"
+              title="AI model"
+              description="Choose a connection and model, or follow the Station default."
+            >
+              <PageRow
+                label="Provider"
+                description="The connection used for this project’s model."
+                control={
+                  <select
+                    id="project-default-provider"
+                    className="editor-input"
+                    aria-label="Provider"
+                    value={form.defaultProviderId ?? ''}
+                    onChange={(event) => {
+                      const providerId = event.target.value;
+                      // A model id only means something against the connection
+                      // that offers it. Choosing or switching a connection
+                      // commits a model THAT connection offers, so the field
+                      // never carries the previous connection's id (which the
+                      // server refuses outright). Clearing the connection clears
+                      // the model with it.
+                      //
+                      // One case still leaves the pair half-set: a ready
+                      // connection that declares no `config.defaultModel` and
+                      // lists no `modelOptions` has no id to commit, so the
+                      // field lands empty. The server then resolves this project
+                      // to the Station default, which is what the model field's
+                      // own hint says happens when either half is missing.
+                      setForm((current) =>
+                        current
+                          ? {
+                              ...current,
+                              defaultProviderId: providerId,
+                              defaultModel: connectionInitialModelId(
+                                selectableModelConnections.find(
+                                  (connection) => connection.id === providerId,
+                                ),
+                              ),
+                            }
+                          : current,
+                      );
+                    }}
+                  >
+                    <option value="">Station default</option>
+                    {unavailableConnection && (
+                      <option value={form.defaultProviderId}>
+                        {form.defaultProviderId} — saved connection unavailable
+                      </option>
+                    )}
+                    {selectableModelConnections.map((connection) => (
+                      <option key={connection.id} value={connection.id}>
+                        {connection.name}
+                      </option>
+                    ))}
+                  </select>
+                }
+              />
+              <PageRow
+                label="Default model"
+                // Derived from what the field actually holds. A connection that
+                // offered nothing to pre-fill leaves this empty, and saying
+                // "pre-filled" over an empty box is the class of claim this whole
+                // change exists to remove.
+                description={
+                  !form.defaultProviderId
+                    ? 'Choose a connection to override the Station default.'
+                    : unavailableConnection
+                      ? 'The saved connection is unavailable. Its model is preserved until you choose another connection.'
+                      : form.defaultModel
+                        ? 'Used with the selected connection.'
+                        : 'This connection offers no model to pre-fill. Choose one, or this project uses the Station default.'
+                }
+                control={
+                  <ModelSelector
+                    value={form.defaultModel ?? ''}
+                    models={selectedConnectionModels}
+                    disabled={!form.defaultProviderId || unavailableConnection}
+                    onChange={(modelId) => setField('defaultModel', modelId)}
+                    placeholder="Station default"
+                  />
+                }
+              />
+              {modelConnectionsQuery.isError && (
+                <ErrorState
+                  variant="compact"
+                  title="Could not load providers"
+                  description={userFacingErrorMessage(
+                    modelConnectionsQuery.error,
+                  )}
+                  action={
+                    <Button
+                      onClick={() => void modelConnectionsQuery.refetch()}
+                    >
+                      Retry
+                    </Button>
+                  }
+                />
+              )}
+            </PageSection>
+          </div>
+
+          {projectCoordination && (
+            <>
+              <div
+                className="project-settings__panel"
+                hidden={activeSection !== 'models'}
+              >
+                <ProjectModelsSection form={form} setField={setField} />
+              </div>
+              <div
+                className="project-settings__panel"
+                hidden={activeSection !== 'usage'}
+              >
+                {activeSection === 'usage' && (
+                  <ProjectUsageSection slug={slug} />
+                )}
+              </div>
+            </>
+          )}
+
+          <div
+            className="project-settings__panel"
+            hidden={activeSection !== 'new-chat'}
+          >
+            <NewChatDefaultsSection
+              form={form}
+              setField={setField}
+              chatDefaults={chatDefaults}
+              stationApprovalDefault={stationConfig?.defaultApprovalMode}
+              stationConfigLoaded={stationConfig !== null}
+              projectModelSet={!!form.defaultProviderId && !!form.defaultModel}
+            />
+          </div>
+
+          <div
+            className="project-settings__panel"
+            hidden={activeSection !== 'thread-execution'}
+          >
+            <PageSection
+              id="section-thread-execution"
+              className="project-settings__section"
+              title="Chat workspace"
+              description="Where new chats in this Project run. A chat's own choice takes precedence."
+            >
+              <EnvironmentPicker
+                id="project-default-environment"
+                value={form.defaultEnvironment ?? { kind: 'current' }}
+                onChange={(value) => setField('defaultEnvironment', value)}
+              />
+              <PageRow
+                label="Execution environment"
+                description="A fresh worktree isolates changes. The current checkout shares this project’s working directory."
+                control={
+                  <select
+                    id="project-default-workspace-isolation"
+                    className="editor-input"
+                    aria-label="Execution environment"
+                    value={form.defaultWorkspaceIsolation}
+                    onChange={(event) =>
+                      setField(
+                        'defaultWorkspaceIsolation',
+                        event.target
+                          .value as ProjectForm['defaultWorkspaceIsolation'],
+                      )
+                    }
+                  >
+                    <option value="inherit">
+                      {inheritOptionLabel(
+                        stationConfig?.defaultWorkspaceIsolation,
+                        stationConfig !== null,
+                      )}
+                    </option>
+                    <option value="worktree">Use a fresh git worktree</option>
+                    <option value="shared">Use the current checkout</option>
+                  </select>
+                }
+              />
+            </PageSection>
+          </div>
+
+          {/* Layouts — list + save as template */}
+          <div
+            className="project-settings__panel"
+            hidden={activeSection !== 'agents'}
+          >
+            <AgentsSection form={form} setForm={setForm} projectSlug={slug} />
+          </div>
+          <div
+            className="project-settings__panel"
+            hidden={activeSection !== 'tools'}
+          >
+            <ToolsSection slug={slug} form={form} setForm={setForm} />
+          </div>
+
+          <div
+            className="project-settings__panel"
+            hidden={activeSection !== 'overview'}
+          >
+            {projectOverviewOn && (
+              <OverviewNotificationsSection
+                slug={slug}
+                projectId={project?.id}
+                autoResolveDays={project?.overviewAutoResolveDays}
+              />
+            )}
+          </div>
+
+          <div
+            className="project-settings__panel"
+            hidden={activeSection !== 'layouts'}
+          >
+            <LayoutsSection slug={slug} />
+          </div>
+
+          <div
+            className="project-settings__panel"
+            hidden={activeSection !== 'pull-requests'}
+          >
+            <ProjectPullRequestSettings
+              project={project}
+              slug={slug}
+              active={activeSection === 'pull-requests'}
+              feedbackAvailable={agentFeedback}
+              onSaved={refetchProject}
+              onSources={() => navigateToSection('resources')}
+            />
+          </div>
+
+          {roomCoordinator && (
+            <div
+              className="project-settings__panel"
+              hidden={activeSection !== 'coordinator'}
+            >
+              <RoomCoordinatorSection
+                slug={slug}
+                settings={project?.roomCoordinator}
+                onSaved={refetchProject}
+              />
+            </div>
+          )}
+
+          <div
+            className="project-settings__panel"
+            hidden={activeSection !== 'resources'}
+          >
+            <ProjectSourcesSection
+              slug={slug}
+              projectId={project?.id}
+              stationName={stationName}
+              onNavigateToSection={navigateToSection}
+              hrefForSection={hrefForSection}
+            />
+          </div>
+          <div
+            className="project-settings__panel"
+            hidden={activeSection !== 'access'}
+          >
+            {project && <AccessSection slug={slug} projectId={project.id} />}
+          </div>
+
+          {/* Knowledge */}
+          <div
+            className="project-settings__panel"
+            hidden={activeSection !== 'knowledge'}
+          >
+            <KnowledgeSection slug={slug} />
+          </div>
+
+          {/* #5070: the Project's own schedules (`project-schedules` preview) */}
+          <div
+            className="project-settings__panel"
+            hidden={activeSection !== 'schedules'}
+          >
+            {project && schedulesOn && (
+              <ProjectSchedulesSection
+                projectId={project.id}
+                projectName={form.name}
+                held={project.lifecycle !== undefined}
+              />
+            )}
+          </div>
+
+          {/* #5069: Pause, Archive, Delete */}
+          <div
+            className="project-settings__panel"
+            hidden={activeSection !== 'danger'}
+          >
+            <ProjectLifecycleSection
+              slug={slug}
+              name={form.name}
+              lifecycle={project?.lifecycle}
+              pauseArchiveEnabled={previewFlags.has('project-pause-archive')}
+              // The Project is gone, so there is no "back": land on Home BY
+              // NAME, placed in `main`, not on whatever occupies it (#1523).
+              onDeleted={() => showSurface('home')}
+            />
+          </div>
+        </div>
+      </div>
 
       <DiscardModal />
     </div>

@@ -17,6 +17,7 @@ import {
 import {
   birthProvesReuse,
   lookupProcessBirthFingerprint,
+  resolveOwnProcessIdentity,
 } from '@kontourai/station-shared/process-identity';
 import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
 import { quarantineLegacyServiceManifest } from './legacy-service-manifest-quarantine.js';
@@ -62,6 +63,11 @@ const INSTANCE_TYPES = new Set(['service', 'sidecar', 'worktree', 'inline']);
 
 function fail(message: string): never {
   throw new Error(message);
+}
+
+function desktopParentBirth(): string | undefined {
+  const observed = resolveOwnProcessIdentity(process.ppid);
+  return observed.state === 'exact' ? observed.identity.start : undefined;
 }
 
 function object(value: unknown): Record<string, unknown> {
@@ -285,7 +291,7 @@ export async function runInstanceRegistryBridge(): Promise<void> {
   ) {
     ensureStationHomeSchemaSync(stationHome!);
     if (operation === 'ensureHomeSchemaAndIdentity') {
-      const birth = lookupProcessBirthFingerprint(process.ppid);
+      const birth = desktopParentBirth();
       if (!birth)
         throw Object.assign(new Error('supervisor identity unavailable'), {
           code: 'SUPERVISOR_IDENTITY_UNAVAILABLE',
@@ -328,7 +334,7 @@ export async function runInstanceRegistryBridge(): Promise<void> {
     return;
   }
   if (operation === 'supervisorIdentity') {
-    const birth = lookupProcessBirthFingerprint(process.ppid);
+    const birth = desktopParentBirth();
     if (!birth)
       throw Object.assign(new Error('supervisor identity unavailable'), {
         code: 'SUPERVISOR_IDENTITY_UNAVAILABLE',
@@ -341,7 +347,12 @@ export async function runInstanceRegistryBridge(): Promise<void> {
   if (operation === 'profileLockIdentity') {
     const pid = inputValue.pid;
     if (!Number.isInteger(pid) || (pid as number) <= 0) fail('invalid input');
-    const birth = lookupProcessBirthFingerprint(pid as number);
+    // Only our live desktop parent gets the startup retry budget. A foreign
+    // lock owner must remain fenced when its short identity probe is unavailable.
+    const birth =
+      pid === process.ppid
+        ? desktopParentBirth()
+        : lookupProcessBirthFingerprint(pid as number);
     if (!birth) fail('profile lock identity unavailable');
     process.stdout.write(`${JSON.stringify({ ok: true, pid, birth })}\n`);
     return;

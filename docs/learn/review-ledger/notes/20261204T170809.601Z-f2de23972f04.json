@@ -1,0 +1,9 @@
+{
+  "revision": "6875024507c4aaa74a43f8889aed24f2cab8767f",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked the stale-model paragraph against connection-service-helpers.ts. The source change is one explanatory comment next to the fallback and no behaviour, so the guide's claims about the global model, the move on the first changing save and the cleared model staying cleared still hold.","inputs":["docs/guides/connections.md","src-server/services/connections/connection-service-helpers.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked that station-docs-content.ts was regenerated with docs:mcp:generate, differs from the previous bundle only in the architecture-connectioninspector topic text taken from the module-map edit, and passes docs:mcp:check at 139 topics. The reference page's description of the shipped bundle is unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

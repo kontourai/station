@@ -1,0 +1,7 @@
+{
+  "revision": "f7d5ee2c0672d6cdf322ea63b3b5958e336c7f2f",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked after restoring the Ref import and aligning CLI confirmation tests; the CLI no-destination message is driven by endpointConfigured, as the usage reference describes.","inputs":["src-ui/src/components/__tests__/TelemetryConsent.routes.test.tsx"]}
+  ]
+}

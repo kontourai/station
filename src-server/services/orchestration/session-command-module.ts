@@ -15,7 +15,10 @@ import type {
 import type { ProviderFailure } from '@kontourai/station-contracts/provider-failure';
 import type { TenantExecutionContext } from '@kontourai/station-contracts/tenancy';
 import type { ProviderAdapterShape } from '../../providers/adapter-shape.js';
-import { SessionStartRefusedError } from '../../providers/adapter-shape.js';
+import {
+  ProviderSessionStartingError,
+  SessionStartRefusedError,
+} from '../../providers/adapter-shape.js';
 import { ProviderRefusalError } from '../../providers/provider-failure.js';
 import type { FullAccessGrant } from '../../security/coding-authority.js';
 import { errorMessage } from '../../utils/error-message.js';
@@ -148,6 +151,7 @@ export interface ReceiverExecutionEffectAdmission {
 
 /** Service-only recovery choices. They cannot cross the public command seam. */
 export type SessionCommandInternalOptions = {
+  parallelWriterDecision?: import('@kontourai/station-contracts/workspace-isolation').ParallelWriterDecision;
   /** Derived from the saved fork owner; retains the actual requester for the spawn recheck. */
   forkContextRequester?: {
     userId?: string;
@@ -157,6 +161,16 @@ export type SessionCommandInternalOptions = {
   sessionStartAdmission?: SessionStartBoundaryClaim;
   /** Server-only final start admission; never accepted from a command body. */
   beforeProviderStart?: (threadId: string) => void;
+  /** Server-owned check at the initial turn handoff. */
+  beforeProviderSend?: (
+    threadId: string,
+    clientTurnId: string | undefined,
+  ) => void;
+  /** Server-owned cancellation authority for an exact delegated turn. */
+  beforeProviderInterrupt?: (
+    threadId: string,
+    turnId: string | undefined,
+  ) => void;
   /** Exact server-owned Task reservation scope; never read from public metadata. */
   roomExecutionBinding?: { projectId: string; taskId: string };
   /**
@@ -175,6 +189,7 @@ export type SessionCommandInternalOptions = {
   /** Receiver-owned portable-execution recheck, run inside the effect path. */
   receiverExecutionAdmission?: ReceiverExecutionEffectAdmission;
   executionWorkspace?: ExecutionWorkspaceBinding;
+  delegationLaunch?: import('../../security/confinement/delegation-grants.js').DelegationLaunch;
   /** Server-minted correlation for an exact higher-level start claim. */
   commandId?: string;
   skipModelOptionSupportCheck?: boolean;
@@ -182,6 +197,11 @@ export type SessionCommandInternalOptions = {
   workflowSidecarAttachMode?: WorkflowSidecarAttachMode;
   /** Server-owned execution policy for independent review sessions. */
   reviewIsolation?: ProviderSessionStartInput['reviewIsolation'];
+  /**
+   * The credential selection a foreground first send was shown, judged where
+   * the adapter selects its credential. Refuse-only; never accepted from a body.
+   */
+  expectedCredential?: ProviderSessionStartInput['expectedCredential'];
   /**
    * archive#2821 hardening L3: re-stamps `metadata.sessionVisibility =
    * 'ephemeral'` after `stripReservedCapabilityMetadata` removes any
@@ -220,6 +240,8 @@ export type SessionCommandInternalOptions = {
   };
   /** Server-derived caller topology; never accepted from a command body. */
   resourceAdmissionIntent?: RuntimeEngineStartIntent;
+  /** Accepted foreground submission key, supplied by server composition only. */
+  pendingStartClientTurnId?: string;
   /**
    * A person's own interactive chat, derived by the `/chat` route
    * (`ForegroundMessageInput.personChatStart`). Never accepted from a body.
@@ -624,9 +646,7 @@ export function createSessionCommandModule(
       if (afterAdmission) return afterAdmission;
 
       if (!deps.sessionState.claimStart(input.threadId)) {
-        throw new Error(
-          `Session is already starting for thread: ${input.threadId}`,
-        );
+        throw new ProviderSessionStartingError();
       }
       let adapter: ProviderAdapterShape | undefined;
       try {

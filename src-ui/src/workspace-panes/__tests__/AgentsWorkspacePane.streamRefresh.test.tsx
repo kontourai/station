@@ -21,8 +21,9 @@ import {
   QueryClientProvider,
   useQuery,
 } from '@tanstack/react-query';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { renderWithIsolatedConnections as render } from '../../__tests__/renderWithIsolatedConnections';
 
 type StreamOptions = {
   onMessage: (raw: { event: string; data: string; id?: string }) => void;
@@ -139,7 +140,7 @@ test('a delegate that starts after the pane mounted appears, with no Chat dock m
   });
 
   expect(await screen.findByText('Arrived after mount')).toBeTruthy();
-  expect(screen.getByText('Running (1)')).toBeTruthy();
+  expect(screen.getByText('Running: 1 agent')).toBeTruthy();
 });
 
 test('work that started while the pane was closed appears when it mounts over a fresh cached list', async () => {

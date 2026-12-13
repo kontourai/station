@@ -1,0 +1,7 @@
+{
+  "revision": "9f4b5e96bc02987bb6d4e8b4b6c168ea29893f75",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"The guide points at the provider catalog and the landing as owners for setup steps. The resolver's refused-key action label changed (Update key when Station holds a key) and the landing's heading markup moved to a shared component; the described steps are unchanged.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/views/customize/CustomizeLanding.tsx","src-ui/src/views/provider-settings/providerCatalog.tsx"]}
+  ]
+}

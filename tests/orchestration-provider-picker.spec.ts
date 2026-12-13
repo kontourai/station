@@ -2,7 +2,6 @@ import { expect, test } from '@playwright/test';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import {
-  dismissSetupLauncher,
   openChatRegion,
   seedActiveChats,
   seedOrchestrationRoutes,
@@ -37,30 +36,23 @@ test.describe('Orchestration Execution Settings', () => {
   test('shows the active execution summary without triggering onboarding', async ({
     page,
   }) => {
-    // The runner's established-user profile has already dismissed the setup
-    // launcher; clear that so its absence below is the chat-ready status's
-    // own answer rather than the stored dismissal.
-    await page.addInitScript(() => {
-      localStorage.removeItem('station:onboarding-setup-dismissed');
-    });
     const status = page.waitForResponse(
       (response) => new URL(response.url()).pathname === '/api/system/status',
     );
     await page.goto('/projects/dev/layouts/code?chat=conv-1');
     await status;
 
-    // The status was read and the dock is up, so the launcher has had its
-    // chance to render.
+    // The status was read and the dock is up.
     const dockActions = page.getByRole('button', { name: 'More dock actions' });
     await expect(dockActions).toBeVisible();
-    await expect(page.getByTestId('setup-launcher')).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
 
-    await dockActions.click();
+    // Chat settings is the bar's gear, beside ⋯.
     await page
-      .getByRole('menuitem', { name: 'Chat settings', exact: true })
+      .getByRole('button', { name: 'Chat settings', exact: true })
       .click();
     await expect(
-      page.getByRole('heading', { name: 'Chat Settings' }),
+      page.getByRole('heading', { name: 'Chat settings' }),
     ).toBeVisible();
     await expect(
       page.getByRole('switch', { name: 'Show reasoning' }),
@@ -165,7 +157,6 @@ test.describe('Orchestration Execution Settings', () => {
     });
 
     await page.goto('/projects/dev/layouts/code?chat=conv-1');
-    await dismissSetupLauncher(page);
     await openChatRegion(page);
 
     await page.getByPlaceholder(/^Type a message/).fill('Inspect the repo');

@@ -5,7 +5,7 @@ import { parsePublicStationHandshake } from '@kontourai/station-contracts';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import packageJson from '../../../../package.json' with { type: 'json' };
-import { STATION_CAPABILITY_FLAGS } from '../../../capabilities/station-capability-flags.js';
+import { resolveStationCapabilityFlags } from '../../../capabilities/station-capability-flags.js';
 import { HOSTED_TENANT_REGISTRY_FILE_ENV } from '../../../runtime/bootstrap/hosted-tenant-mode.js';
 import { configureRuntimePublicRoutes } from '../../../runtime/routes/runtime-routes.js';
 import { projectFleetContributionManifest } from '../../connections/fleet-contribution-manifest.js';
@@ -94,22 +94,36 @@ describe('public handshake capability flags (station#1095)', () => {
     });
   });
 
-  test('a personal deployment advertises the whole flag registry', async () => {
+  test('a personal deployment advertises served flags and withholds the disabled chat preview', async () => {
     const service = new EnvironmentSecurityService({ homeDir: makeHome() });
 
     const handshake = await service.getPublicHandshake();
 
-    expect(handshake.capabilities).toEqual(STATION_CAPABILITY_FLAGS);
+    expect(handshake.capabilities).toEqual(
+      resolveStationCapabilityFlags({ hosted: false }),
+    );
     expect(handshake.capabilities).toEqual({
+      delegationLocalConversationV1: true,
       childWorkSteering: true,
       privateOperationalOutcomes: true,
+      projectRoomMessageActions: true,
+      projectRoomLive: true,
       scheduledConversationTarget: true,
+      projectSchedules: true,
+      schedulerJobDisplayName: true,
+      projectRoomCoordinator: true,
       sshEnvironments: true,
+      remoteSessionHistory: true,
+      conversationStationHandoff: true,
+      pullRequestFeedback: true,
+      projectLibrary: true,
+      taskResume: true,
       privateMemoryReview: true,
       webPushNotifications: true,
       eventStreamResume: true,
       sessionEventWindow: true,
       sessionInventoryInputRead: true,
+      readMarkers: true,
       scopedPairing: true,
       fleetInference: true,
       portableExecutionOffers: true,
@@ -120,7 +134,25 @@ describe('public handshake capability flags (station#1095)', () => {
       coordinatorSession: true,
       sessionPersonReads: true,
       troubleshootPrepare: true,
+      usageConnectionFilters: true,
+      followUpAttachments: true,
+      newChatDefault: true,
+      cliSessionGroups: true,
     });
+  });
+
+  test('the HTTP handshake withdraws the coordinator for shared Project Rooms', async () => {
+    const service = new EnvironmentSecurityService({ homeDir: makeHome() });
+    const app = new Hono();
+    configureRuntimePublicRoutes(app as never, service, () => false, true);
+
+    const response = await app.request('/.well-known/station/v1');
+    expect(response.status).toBe(200);
+    const handshake = (await response.json()) as {
+      capabilities?: Record<string, boolean>;
+    };
+    expect(handshake.capabilities).not.toHaveProperty('projectRoomCoordinator');
+    expect(handshake.capabilities).toHaveProperty('projectRoomLive', true);
   });
 
   test('server route test: the live HTTP response includes the seeded flags', async () => {
@@ -145,15 +177,27 @@ describe('public handshake capability flags (station#1095)', () => {
     // affordance no human can reach. Add it here only in the change that
     // ships those surfaces.
     expect(body.capabilities).toEqual({
+      delegationLocalConversationV1: true,
       childWorkSteering: true,
       privateOperationalOutcomes: true,
+      projectRoomMessageActions: true,
+      projectRoomLive: true,
       scheduledConversationTarget: true,
+      projectSchedules: true,
+      schedulerJobDisplayName: true,
+      projectRoomCoordinator: true,
       sshEnvironments: true,
+      remoteSessionHistory: true,
+      conversationStationHandoff: true,
+      pullRequestFeedback: true,
+      projectLibrary: true,
+      taskResume: true,
       privateMemoryReview: true,
       webPushNotifications: true,
       eventStreamResume: true,
       sessionEventWindow: true,
       sessionInventoryInputRead: true,
+      readMarkers: true,
       scopedPairing: true,
       fleetInference: true,
       portableExecutionOffers: true,
@@ -164,6 +208,10 @@ describe('public handshake capability flags (station#1095)', () => {
       coordinatorSession: true,
       sessionPersonReads: true,
       troubleshootPrepare: true,
+      usageConnectionFilters: true,
+      followUpAttachments: true,
+      newChatDefault: true,
+      cliSessionGroups: true,
     });
     for (const buildIdentityField of [
       'build',

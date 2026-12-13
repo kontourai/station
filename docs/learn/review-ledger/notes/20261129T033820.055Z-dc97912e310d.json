@@ -1,0 +1,7 @@
+{
+  "revision": "7c645f9939e30666189041361f74abcfe818f52b",
+
+  "notes": [
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Prerequisite sentence (ANDROID_HOME/ANDROID_SDK_ROOT, else Android Studio default) still matches: a named SDK is used as given, the default only when none is named.","inputs":["docs/guides/mobile-device-workspace.md","src-server/services/devices/toolchain/__tests__/device-tool-runtime.process.test.ts","src-server/services/devices/toolchain/device-hub-supervisor.ts"]}
+  ]
+}

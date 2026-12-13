@@ -1,8 +1,5 @@
 import { expect, test } from '@playwright/test';
-import {
-  dismissSetupLauncher,
-  seedOrchestrationRoutes,
-} from './helpers/orchestration';
+import { seedOrchestrationRoutes } from './helpers/orchestration';
 
 // The Flow run console is a builtin layout component
 // ({ kind: 'builtin-component', name: 'flow-run-console' }) — this spec
@@ -226,7 +223,6 @@ test.describe('Flow run console layout', () => {
     page,
   }) => {
     await page.goto('/projects/dev/layouts/flow-console');
-    await dismissSetupLauncher(page);
 
     // Run list shows every run with id, definition, status, step, updated.
     const sidebar = page.getByRole('complementary', { name: 'Flow runs' });
@@ -253,7 +249,6 @@ test.describe('Flow run console layout', () => {
     page,
   }) => {
     await page.goto('/projects/dev/layouts/flow-console');
-    await dismissSetupLauncher(page);
 
     await page
       .getByRole('button', { name: /dogfood-004-survey-workbench-plugin/ })
@@ -309,7 +304,6 @@ test.describe('Flow run console layout', () => {
     });
 
     await page.goto('/projects/dev/layouts/flow-console');
-    await dismissSetupLauncher(page);
     await page.getByRole('button', { name: 'Inspect evaluation' }).click();
     await expect(page.getByText(/Original verdict: wait/)).toBeVisible();
     expect(taskReads).toBe(0);
@@ -364,7 +358,6 @@ test.describe('Flow run console layout', () => {
     );
 
     await page.goto('/projects/dev/layouts/flow-console');
-    await dismissSetupLauncher(page);
 
     await expect(page.getByText(/No Flow runs yet/)).toBeVisible();
   });

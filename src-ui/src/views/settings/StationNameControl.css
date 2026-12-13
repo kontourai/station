@@ -1,0 +1,31 @@
+/* The Station name editor: loaded with the control, wherever it is shown. */
+.station-name-control {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+  max-width: 28rem;
+}
+
+/* The managed badge and "Get help" share one line, at their own width. */
+.station-name-control__managed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+
+/* "Get help" is a 44px touch box on a phone; centre its text in that box so it
+   sits on the badge's line instead of above it. */
+.station-name-control__managed .button--link {
+  display: inline-flex;
+  align-items: center;
+}
+
+.station-name-control__managed:empty {
+  display: none;
+}
+
+.station-name-control__actions {
+  display: flex;
+  gap: var(--k-space-2);
+}

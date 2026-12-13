@@ -30,7 +30,7 @@ describe('Station assistant setup', () => {
       slug: agentId('station'),
       name: 'Station',
       available: false,
-      unavailableReason: 'No model connection is configured.',
+      unavailableReason: 'No provider is configured.',
       unavailableFix: { kind: 'model-connection' },
     };
     render(
@@ -49,7 +49,7 @@ describe('Station assistant setup', () => {
     );
     expect(
       await screen.findByRole('dialog', {
-        name: 'Choose what powers the Station assistant',
+        name: 'Choose what powers the Station agent',
       }),
     ).toBeTruthy();
     expect(onRepair).not.toHaveBeenCalled();

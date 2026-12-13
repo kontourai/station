@@ -105,7 +105,8 @@ function clearInlineGeometry(panel: HTMLElement) {
 }
 
 /**
- * Whether the Sheet gestures device preview is on. Read from the store
+ * Whether the Swipe actions device preview is on (swipe row actions; the
+ * sheet handle itself is no longer behind it). Read from the store
  * directly rather than through `useDeveloperFeatures`: every dialog renders
  * this surface, and `DeviceSettingsContext` arms haptics when it loads, which
  * the surface has no business depending on.
@@ -122,7 +123,7 @@ export function useSheetGesturesPreview(): boolean {
 
 /**
  * Drag-to-expand and drag-to-dismiss for a `ResponsiveDialogSurface` sheet on
- * a phone, behind the Sheet gestures device preview.
+ * a phone.
  *
  * The gesture lives on a handle the surface renders next to (not inside) the
  * panel, so it needs no knowledge of the consumer's markup and never competes

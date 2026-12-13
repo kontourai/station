@@ -55,12 +55,6 @@
       "evidence": "src-ui/src/__tests__/ApprovalModeChip.test.tsx drives the sheet's radio rows, the full-access confirm step, and back-out; src-ui/src/__tests__/ChatInputArea.test.tsx opens it from the composer"
     },
     {
-      "path": "src-ui/src/components/chat-dock/BackgroundTasksSheet.tsx",
-      "strategy": "covered",
-      "contract": "ResponsiveDialogSurface",
-      "evidence": "src-ui/src/__tests__/BackgroundTasksSheet.test.tsx covers the shared responsive dialog, named close action, running rows, expandable finished actions, and empty state"
-    },
-    {
       "path": "src-ui/src/components/chat-dock/ChatDockMobileOverflowSheet.tsx",
       "strategy": "covered",
       "contract": "ResponsiveDialogSurface",
@@ -72,10 +66,10 @@
       "evidence": "tests/mobile-chat-composer.spec.ts"
     },
     {
-      "path": "src-ui/src/components/chat-dock/ChatDockProjectSwitcherSheet.tsx",
+      "path": "src-ui/src/components/chat-dock/ChildChatActionsSheet.tsx",
       "strategy": "covered",
       "contract": "ResponsiveDialogSurface",
-      "evidence": "src-ui/src/__tests__/ChatDockProjectSwitcherSheet.test.tsx drives every row's Continue-in-<project> row action and demoted icon-only Open <project> action (#3319), the decorative Current flag, and empty state; src-ui/src/__tests__/ChatDockProjectContext.test.tsx and ChatDockMobileHeader.test.tsx cover the desktop-anchored and mobile-edge-sheet trigger sites; tests/cross-runtime-chat-switching.spec.ts proves the desktop anchored popover and mobile edge sheet in a real browser"
+      "evidence": "The child header opens the shared dialog and restores focus to its trigger. The 320px and 390px Chromium child-reader journeys exercise its transcript-only inventory state."
     },
     {
       "path": "src-ui/src/components/chat-dock/MobileSheetPending.tsx",
@@ -114,6 +108,7 @@
     {
       "path": "src-ui/src/components/coding-layout/NewTerminalModal.tsx",
       "strategy": "covered",
+      "contract": "Dialog",
       "evidence": "tests/coding-layout-plan-panel.spec.ts"
     },
     {
@@ -121,6 +116,12 @@
       "strategy": "covered",
       "contract": "ResponsiveDialogSurface",
       "evidence": "src-ui/src/__tests__/responsive-dialog-contract.test.ts"
+    },
+    {
+      "path": "src-ui/src/components/engine-sign-in/EngineAccountSignInSheet.tsx",
+      "strategy": "covered",
+      "contract": "Dialog",
+      "evidence": "src-ui/src/components/home/__tests__/SignInAndStart.test.tsx opens it from Home's Start and from an engine row, waits, cancels and finishes it"
     },
     {
       "path": "src-ui/src/components/modals/AutoSelectModal.tsx",
@@ -191,7 +192,7 @@
     {
       "path": "src-ui/src/components/project-sidebar/SidebarPopover.tsx",
       "strategy": "covered",
-      "evidence": "src-ui/src/__tests__/ProjectSidebarRow.test.tsx and ProjectSidebarFooter.test.tsx cover focus, pointer dismissal, StrictMode and canonical navigation; ProjectSidebar.test.tsx retires the portal on mobile presentation changes. A nonmodal desktop rail popup; the mobile drawer owns phone navigation."
+      "evidence": "src-ui/src/__tests__/ProjectSidebarRow.test.tsx covers focus, pointer dismissal, StrictMode and canonical navigation; ProjectSidebar.test.tsx retires the portal on mobile presentation changes. A nonmodal desktop rail popup; the mobile drawer owns phone navigation."
     },
     {
       "path": "src-ui/src/components/review/IndependentReviewRunModal.tsx",
@@ -203,6 +204,12 @@
       "path": "src-ui/src/components/scheduler/JobFormModal.tsx",
       "strategy": "covered",
       "evidence": "tests/schedule-runs.spec.ts"
+    },
+    {
+      "path": "src-ui/src/components/status/ChatAgentsSheet.tsx",
+      "strategy": "covered",
+      "contract": "ResponsiveDialogSurface",
+      "evidence": "src-ui/src/components/status/__tests__/ChatAgentsSheet.test.tsx covers the Agents dialog hosting the Agents pane and closing once a subagent opens over the chat"
     },
     {
       "path": "src-ui/src/components/usage-stats/UsageDrillDownModal.tsx",
@@ -256,6 +263,12 @@
       "evidence": "src-ui/src/__tests__/responsive-dialog-contract.test.ts"
     },
     {
+      "path": "src-ui/src/views/plugin-management/RemovePluginModal.tsx",
+      "strategy": "covered",
+      "contract": "ResponsiveDialogSurface",
+      "evidence": "src-ui/src/views/apps/__tests__/DiscoverView.test.tsx (Remove asks, Cancel removes nothing, Remove removes once); shared by PluginModalStack (Apps › Library) and Apps › Discover"
+    },
+    {
       "path": "src-ui/src/views/plugin-management/StartPluginModal.tsx",
       "strategy": "covered",
       "contract": "ResponsiveDialogSurface",
@@ -285,7 +298,7 @@
     {
       "path": "src-ui/src/workspace-panes/device/DeviceToolsDrawer.tsx",
       "strategy": "covered",
-      "evidence": "#1971 Device Tools drawer. tests/device-pane.spec.ts \"Device Tools drawer at 390x844\" opens its Apps and Device settings views from the ⋯ menu in a real browser, unfolding every settings section, (session and read-back values supplied through page.route in the server's envelopes; the live surface unintercepted) and MEASURES it: it overlays the stage (data-layout overlay) inside the 390px viewport at no more than 288px, the document does not scroll sideways, and every button, input, select and textarea in the drawer (20+) is at least 44px tall and inside the drawer's right edge. src-ui/src/workspace-panes/__tests__/DeviceToolsDrawer.test.tsx drives the overlay/docked switch from the measured pane width, focus on open and its return to the ⋯ menu button, Escape, and every section."
+      "evidence": "#1971 Device Tools drawer. tests/device-pane.spec.ts \"Device Tools drawer at 390x844\" opens its Apps and Device settings views from the \u22ef menu in a real browser, unfolding every settings section, (session and read-back values supplied through page.route in the server's envelopes; the live surface unintercepted) and MEASURES it: it overlays the stage (data-layout overlay) inside the 390px viewport at no more than 288px, the document does not scroll sideways, and every button, input, select and textarea in the drawer (20+) is at least 44px tall and inside the drawer's right edge. src-ui/src/workspace-panes/__tests__/DeviceToolsDrawer.test.tsx drives the overlay/docked switch from the measured pane width, focus on open and its return to the \u22ef menu button, Escape, and every section."
     }
   ]
 }

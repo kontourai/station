@@ -1,0 +1,17 @@
+{
+  "revision": "3df3edfbccda13e1a3dfce78c01330f8fcc21db0",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Re-checked each page citing the Customize landing after fix round 3: none describes the landing's ACP warning condition or banners, so no claim changed.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Re-checked each page citing the Customize landing after fix round 3: none describes the landing's ACP warning condition or banners, so no claim changed.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Re-checked each page citing the Customize landing after fix round 3: none describes the landing's ACP warning condition or banners, so no claim changed.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Re-checked each page citing the Customize landing after fix round 3: none describes the landing's ACP warning condition or banners, so no claim changed.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Re-checked each page citing the Customize landing after fix round 3: none describes the landing's ACP warning condition or banners, so no claim changed.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Re-checked each page citing the Customize landing after fix round 3: none describes the landing's ACP warning condition or banners, so no claim changed.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]}
+  ]
+}

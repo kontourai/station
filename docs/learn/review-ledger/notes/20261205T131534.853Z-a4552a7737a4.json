@@ -1,0 +1,39 @@
+{
+  "revision": "49df5215e09619027a527c350641b24a43a6f032",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Checked the statics-job claims against ci.yml: the change sets only the typecheck slot count (4 to 2) and its comment in fast-checks-statics. It still runs ci:fast with the statics scope and the readiness call; the page names no slot count.","inputs":[".veritas/README.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/design/motion.md","note":"Checked against tests/screenshots.spec.ts: the change pins stationName in the gallery status fake and rewrites the Home screens' assertions for the first-run engine choice. It touches no motion rule; the page's only first-run mention is the principle that a first-run moment may animate only with a reason.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the fast-checks-statics claims against ci.yml: the job, its FAST_STATIC_COMMANDS and its receipts are unchanged. Only the typecheck slot count and its comment changed; the page states no slot count.","inputs":["docs/guides/code-quality.md",".github/workflows/ci.yml","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked against ci.yml: the change is the statics job's typecheck slot count and comment only. No delegation, attempt or claim step is touched.","inputs":["docs/guides/delegation-attempt-claims.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked against ci.yml: no dependency-install, pinned-runner or permission setting changed; only STATION_TYPECHECK_SLOTS in the statics job's ci:fast step.","inputs":["docs/guides/dependency-security.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the hosted-lane description (fast-checks-shard runs the affected tests, fast-checks-statics the fixed static invariants) against ci.yml: unchanged. The page states no hosted slot count.","inputs":["docs/guides/development.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked against ci.yml: the transfer controller's steps and settings are untouched; only the statics job's typecheck slot count and comment changed.","inputs":["docs/guides/home-transfer-controller.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Checked against ci.yml: runner selection and partitioning are untouched; only the statics job's typecheck slot count and comment changed.","inputs":["docs/guides/private-runner-partition.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Checked against ci.yml: no product-law step changed; only the statics job's typecheck slot count and comment.","inputs":["docs/guides/product-law-authoring.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Checked the hosted-slot and concurrency-group claims (statics queue slots, hosted runner totals) against ci.yml: those are separate from STATION_TYPECHECK_SLOTS and unchanged.","inputs":["docs/guides/releasing.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Checked against ci.yml: no file, directory or workflow was added, moved or removed; the only workflow change is a value and comment in an existing step.","inputs":["docs/guides/repository-layout.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/testing.md","note":"Updated the gallery status-handler sentence: it now replaces the hostname with Gallery host and the reported stationName with the seeded connection's name, Station E2E, because useActiveStationName prefers the reported name for the chip, the Station page and the Connect dialog. Checked the typecheck-slot section (one slot per 8 GiB, 2 on a ~15.6 GiB hosted runner) against the new ci.yml value of 2: it is now consistent with the RAM default, and no page text names the statics job's old value.","inputs":["docs/guides/testing.md",".github/workflows/ci.yml","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked against ci.yml: no work-board or security step changed; only the statics job's typecheck slot count and comment.","inputs":["docs/guides/work-board-security.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Checked against ci.yml: no package build, test or publish step changed; only the statics job's typecheck slot count and comment.","inputs":["docs/guides/workspace-packages.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/reference/interactive-workspace-performance.md","note":"Checked the claim that the PR smoke is wired into the fast-checks-statics job against ci.yml: the smoke step is untouched. Only the typecheck slot count and comment changed.","inputs":["docs/reference/interactive-workspace-performance.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the gallery paragraph against tests/screenshots.spec.ts: the usage-sharing screens are not edited. The change pins stationName in the shared status fake and rewrites the Home screens' assertions.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Checked the claim that fast-checks-statics runs the PR smoke against ci.yml: the smoke step is untouched. Only the typecheck slot count and comment changed.","inputs":["docs/testing/browser-smoke.md",".github/workflows/ci.yml"]}
+  ]
+}

@@ -1,5 +1,11 @@
 import type { LiveSurfaceFrameHeader } from '@kontourai/station-contracts/live-surface';
 import { describe, expect, test, vi } from 'vitest';
+import {
+  closeHumanInputSource,
+  dispatchHumanInput,
+  LiveSurfaceRegistry,
+  openHumanInputSource,
+} from '../../live-surface/registry.js';
 import type { CdpTransport } from '../browser-host.js';
 import { CdpProtocolError } from '../cdp-pipe-transport.js';
 import {
@@ -494,6 +500,48 @@ describe('ChromiumScreencastProducer input', () => {
 });
 
 describe('ChromiumScreencastProducer held-input cancel', () => {
+  test('cancelling a viewer key leaves another viewer touch active', async () => {
+    const { fake, producer: p } = producer();
+    await p.dispatch({
+      kind: 'key',
+      type: 'down',
+      key: 'Shift',
+      code: 'ShiftLeft',
+    });
+    await p.dispatch({
+      kind: 'pointer',
+      type: 'down',
+      x: 4,
+      y: 4,
+      button: 'left',
+      pointerType: 'touch',
+    });
+    fake.calls.length = 0;
+    await p.cancelHeldInput({
+      buttons: [],
+      keys: [{ key: 'Shift', code: 'ShiftLeft' }],
+      pointer: { x: 4, y: 4 },
+      pointerType: 'touch',
+      buttonPointerTypes: {},
+    });
+    expect(fake.calls).toHaveLength(1);
+    expect(fake.calls[0]).toMatchObject({
+      method: 'Input.dispatchKeyEvent',
+      params: { type: 'keyUp', key: 'Shift' },
+    });
+    await p.dispatch({
+      kind: 'pointer',
+      type: 'move',
+      x: 6,
+      y: 8,
+      pointerType: 'touch',
+    });
+    expect(fake.calls.at(-1)).toMatchObject({
+      method: 'Input.dispatchTouchEvent',
+      params: { type: 'touchMove', touchPoints: [{ x: 6, y: 8, id: 0 }] },
+    });
+  });
+
   test('a held touch is cancelled with touchCancel, never a touchEnd tap', async () => {
     const { fake, producer: p } = producer();
     await p.dispatch({
@@ -576,6 +624,74 @@ describe('ChromiumScreencastProducer held-input cancel', () => {
         },
       },
     ]);
+  });
+});
+
+describe('ChromiumScreencastProducer: a release that is not delivered is still held (round 8, item 1)', () => {
+  test('a mouse release the page did not get keeps the button held, so the cancel releases it', async () => {
+    let refuse = true;
+    const fake = fakeCdp(({ params }) => {
+      if (params?.type === 'mouseReleased' && refuse) {
+        refuse = false;
+        throw new Error('not delivered');
+      }
+      return {};
+    });
+    const { producer: p } = producer(fake);
+    await p.dispatch({
+      kind: 'pointer',
+      type: 'down',
+      x: 5,
+      y: 5,
+      button: 'left',
+      clickCount: 1,
+    });
+    await expect(
+      p.dispatch({
+        kind: 'pointer',
+        type: 'up',
+        x: 5,
+        y: 5,
+        button: 'left',
+        clickCount: 1,
+      }),
+    ).rejects.toThrow('not delivered');
+    fake.calls.length = 0;
+    await p.cancelHeldInput({
+      buttons: ['left'],
+      keys: [],
+      pointer: { x: 5, y: 5 },
+      pointerType: 'mouse',
+      buttonPointerTypes: { left: 'mouse' },
+    });
+    // Still held when it leaves the page, and released there.
+    expect(fake.calls.map(({ params }) => params?.buttons)).toEqual([1, 0]);
+  });
+
+  test('a touch lift the page did not get keeps the touch active, so a later lift still goes', async () => {
+    let refuse = true;
+    const fake = fakeCdp(({ params }) => {
+      if (params?.type === 'touchEnd' && refuse) {
+        refuse = false;
+        throw new Error('not delivered');
+      }
+      return {};
+    });
+    const { producer: p } = producer(fake);
+    const touch = (type: 'down' | 'up') =>
+      p.dispatch({
+        kind: 'pointer',
+        type,
+        x: 4,
+        y: 4,
+        button: 'left',
+        pointerType: 'touch',
+      });
+    await touch('down');
+    await expect(touch('up')).rejects.toThrow('not delivered');
+    fake.calls.length = 0;
+    await touch('up');
+    expect(fake.calls.map(({ params }) => params?.type)).toEqual(['touchEnd']);
   });
 });
 
@@ -937,4 +1053,76 @@ describe("ChromiumScreencastProducer: a person's answer that does not land", () 
     });
     expect(broken.producer.pendingDialog()).toMatchObject({ dialogId: 'd1' });
   });
+});
+
+test('registry cancels displaced touch before a replacement mouse press and retires both sources', async () => {
+  const { fake, producer: p } = producer();
+  const inputEvents = () =>
+    fake.calls
+      .filter(({ method }) => method.startsWith('Input.'))
+      .map(({ method, params }) => [method, params?.type]);
+  const registry = new LiveSurfaceRegistry();
+  registry.register(p, { authorize: () => true });
+  const entry = registry.get(p.surfaceId)!;
+  const human = {
+    kind: 'human',
+    principal: 'human:test',
+    device: 'device:test',
+  } as const;
+  const first = openHumanInputSource(entry, human)!;
+  const second = openHumanInputSource(entry, human)!;
+  try {
+    expect(
+      await dispatchHumanInput(
+        entry,
+        human,
+        0,
+        [
+          {
+            kind: 'pointer',
+            type: 'down',
+            x: 4,
+            y: 4,
+            button: 'left',
+            pointerType: 'touch',
+          },
+        ],
+        first,
+      ),
+    ).toMatchObject({ ok: true });
+    expect(
+      await dispatchHumanInput(
+        entry,
+        human,
+        1,
+        [
+          {
+            kind: 'pointer',
+            type: 'down',
+            x: 8,
+            y: 8,
+            button: 'left',
+            pointerType: 'mouse',
+          },
+        ],
+        second,
+      ),
+    ).toMatchObject({ ok: true });
+    expect(inputEvents()).toEqual([
+      ['Input.dispatchTouchEvent', 'touchStart'],
+      ['Input.dispatchTouchEvent', 'touchCancel'],
+      ['Input.dispatchMouseEvent', 'mousePressed'],
+    ]);
+    expect(await closeHumanInputSource(entry, human, first)).toBe(true);
+    expect(await closeHumanInputSource(entry, human, second)).toBe(true);
+    expect(inputEvents()).toEqual([
+      ['Input.dispatchTouchEvent', 'touchStart'],
+      ['Input.dispatchTouchEvent', 'touchCancel'],
+      ['Input.dispatchMouseEvent', 'mousePressed'],
+      ['Input.dispatchMouseEvent', 'mouseMoved'],
+      ['Input.dispatchMouseEvent', 'mouseReleased'],
+    ]);
+  } finally {
+    await registry.dispose();
+  }
 });

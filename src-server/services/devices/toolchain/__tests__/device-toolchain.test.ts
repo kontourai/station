@@ -101,8 +101,8 @@ async function installOutcome(tamper: InstallTamper) {
 }
 
 describe('device toolchain: pins', () => {
-  test('the real pins are expo-device-hub 0.10.1 and agent-device 0.21.12, and are sound', () => {
-    expect(DEVICE_TOOL_PINS['expo-device-hub'].version).toBe('0.10.1');
+  test('the real pins are expo-device-hub 0.19.1 and agent-device 0.21.12, and are sound', () => {
+    expect(DEVICE_TOOL_PINS['expo-device-hub'].version).toBe('0.19.1');
     expect(DEVICE_TOOL_PINS['agent-device'].version).toBe('0.21.12');
     expect(
       assertPinnedLock(DEVICE_TOOL_PINS['expo-device-hub']),
@@ -201,6 +201,89 @@ describe('device toolchain: install', () => {
       'node_modules/dep was recorded with integrity',
     );
     expect(outcome.published).toBe(false);
+  });
+
+  /** A pin whose lock lists a platform-specific optional package. */
+  function withOptionalPlatformPackage(): SyntheticTool {
+    const tool = syntheticTool('expo-device-hub');
+    tool.pin.lock.packages['node_modules/@native/other-os'] = {
+      version: '1.0.0',
+      resolved:
+        'https://registry.npmjs.org/@native/other-os/-/other-os-1.0.0.tgz',
+      integrity: `sha512-${'B'.repeat(86)}==`,
+      optional: true,
+    };
+    return tool;
+  }
+
+  async function optionalOutcome(
+    tamper: NonNullable<InstallTamper['record']> | InstallTamper,
+  ) {
+    const home = tempHome();
+    const tool = withOptionalPlatformPackage();
+    const installer: DeviceToolInstaller = {
+      run: async ({ dir }) =>
+        writeFakeInstall(
+          dir,
+          tool,
+          typeof tamper === 'function' ? { record: tamper } : tamper,
+        ),
+    };
+    const toolchain = new DeviceToolchain({
+      stationHome: home,
+      installer,
+      pins: { ...pins, 'expo-device-hub': tool.pin },
+    });
+    await toolchain.install('expo-device-hub', { consent: true }).completion;
+    return toolchain.state('expo-device-hub', true);
+  }
+
+  test('an optional platform package the install omitted is not a mismatch', async () => {
+    // Omitted as npm --omit=optional omits it: not recorded, not on disk.
+    const state = await optionalOutcome({
+      omit: ['node_modules/@native/other-os'],
+    });
+    expect(state).toMatchObject({ state: 'installed' });
+  });
+
+  test('an optional package on disk but not in npm’s record is present, and fails its pin', async () => {
+    // A 999.0.0 binary package where the pin says 1.0.0, left unrecorded.
+    const state = await optionalOutcome({
+      versions: { 'node_modules/@native/other-os': '999.0.0' },
+      record: (packages) => {
+        delete packages['node_modules/@native/other-os'];
+      },
+    });
+    expect(state).toMatchObject({
+      state: 'failed',
+      reason: 'integrity-mismatch',
+    });
+    expect(state.state === 'failed' && state.detail).toContain(
+      'node_modules/@native/other-os was recorded with integrity none',
+    );
+  });
+
+  test('an optional package that IS installed must still match its pin', async () => {
+    const state = await optionalOutcome((packages) => {
+      packages['node_modules/@native/other-os'] = {
+        version: '1.0.0',
+        integrity: `sha512-${'C'.repeat(86)}==`,
+      };
+    });
+    expect(state).toMatchObject({
+      state: 'failed',
+      reason: 'integrity-mismatch',
+    });
+  });
+
+  test('a REQUIRED package missing from the installed tree is still a mismatch', async () => {
+    const state = await optionalOutcome((packages) => {
+      delete packages['node_modules/dep'];
+    });
+    expect(state).toMatchObject({
+      state: 'failed',
+      reason: 'integrity-mismatch',
+    });
   });
 
   test('a changed file in the installed tool fails content verification', async () => {
@@ -383,6 +466,83 @@ describe('device toolchain: install', () => {
     expect(toolchain.state('expo-device-hub', true).state).toBe('installed');
   });
 
+  test('a failed install still reads as failed after a restart, until a retry succeeds', async () => {
+    const home = tempHome();
+    let fail = true;
+    const installer = fakeInstaller((dir) => {
+      if (fail)
+        throw new DeviceToolInstallError(
+          'package-manager-unavailable',
+          'npm is missing',
+          false,
+        );
+      writeFakeInstall(dir, hub);
+    });
+    await new DeviceToolchain({ stationHome: home, pins, installer }).install(
+      'expo-device-hub',
+      { consent: true },
+    ).completion;
+
+    // A new toolchain over the same home is a Station restart.
+    const restarted = new DeviceToolchain({
+      stationHome: home,
+      pins,
+      installer,
+    });
+    expect(restarted.state('expo-device-hub', true)).toEqual({
+      tool: 'expo-device-hub',
+      state: 'failed',
+      requiredVersion: '9.9.9',
+      reason: 'package-manager-unavailable',
+      detail: 'npm is missing',
+      retryable: false,
+    });
+
+    fail = false;
+    await restarted.install('expo-device-hub', { consent: true }).completion;
+    expect(restarted.state('expo-device-hub', true).state).toBe('installed');
+    expect(
+      existsSync(
+        join(home, 'devices', 'tools', 'expo-device-hub', '.last-failure.json'),
+      ),
+    ).toBe(false);
+  });
+
+  test('a failure record for another version or of the wrong shape is ignored', () => {
+    const home = tempHome();
+    const root = join(home, 'devices', 'tools', 'expo-device-hub');
+    mkdirSync(root, { recursive: true });
+    const record = join(root, '.last-failure.json');
+    const toolchain = new DeviceToolchain({
+      stationHome: home,
+      pins,
+      installer: fakeInstaller(),
+    });
+    writeFileSync(
+      record,
+      JSON.stringify({
+        requiredVersion: '1.0.0',
+        reason: 'install-failed',
+        detail: 'old',
+        retryable: true,
+      }),
+    );
+    expect(toolchain.state('expo-device-hub', true).state).toBe(
+      'not-installed',
+    );
+    writeFileSync(
+      record,
+      JSON.stringify({ requiredVersion: '9.9.9', reason: 'made-up' }),
+    );
+    expect(toolchain.state('expo-device-hub', true).state).toBe(
+      'not-installed',
+    );
+    writeFileSync(record, '{not json');
+    expect(toolchain.state('expo-device-hub', true).state).toBe(
+      'not-installed',
+    );
+  });
+
   test('stale staging directories are removed, fresh ones are left alone', () => {
     const home = tempHome();
     const root = join(home, 'devices', 'tools', 'expo-device-hub');
@@ -526,6 +686,7 @@ describe('npm ci installer', () => {
       'ci',
       '--ignore-scripts',
       '--omit=dev',
+      '--omit=optional',
       '--no-audit',
       '--no-fund',
       '--no-update-notifier',

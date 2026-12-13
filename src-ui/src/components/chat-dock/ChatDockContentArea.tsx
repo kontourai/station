@@ -9,7 +9,7 @@ import type {
 } from '../chat/fork-turn-source';
 import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { NewChatAction } from '../NewChatAction';
-import { Empty, ErrorState, SkeletonList } from '../state';
+import { Empty, SkeletonList } from '../state';
 import '../skill-experiences/skill-experiences.css';
 import { ChatDockBody } from './ChatDockBody';
 import type { ComposerActionsMenuProps } from './ComposerActionsMenu';
@@ -17,10 +17,12 @@ import type { ComposerActionsMenuProps } from './ComposerActionsMenu';
 // Stable module-scope loader: LazyBoundary rebuilds its lazy component when
 // the load identity changes, so an inline loader re-suspends on every parent
 // render (station#2605).
-const loadPeerChatBody = () =>
-  import('./PeerChatBody').then(({ PeerChatBody }) => ({
-    default: PeerChatBody,
-  }));
+const loadLegacyConversationRecovery = () =>
+  import('../conversation/LegacyConversationRecovery').then(
+    ({ LegacyConversationRecovery }) => ({
+      default: LegacyConversationRecovery,
+    }),
+  );
 
 const loadConversationHistory = () =>
   import('../chat/ConversationHistory').then(({ ConversationHistory }) => ({
@@ -34,6 +36,15 @@ const loadSkillExperiencePanel = () =>
 
 interface ChatDockContentAreaProps {
   activeSession: ChatSession | null;
+  /**
+   * #5592: with no chat open the desktop dock shows its New chat draft
+   * instead of an empty card. With no Agents the card remains and says so.
+   */
+  noAgentReady?: boolean;
+  transcriptSnapshotRef?: ComponentProps<
+    typeof ChatDockBody
+  >['transcriptSnapshotRef'];
+  connection?: import('../../connections/station-connection').StationConnection;
   workingDirectory?: string | null;
   /**
    * station#3213: the serving Station's own record of this chat, correlated
@@ -69,12 +80,14 @@ interface ChatDockContentAreaProps {
     typeof ChatDockBody
   >['toolPolicyDelivery'];
   availableModels: ComponentProps<typeof ChatDockBody>['availableModels'];
+  stagedAgentChange?: ComponentProps<typeof ChatDockBody>['stagedAgentChange'];
   executionModels?: ComponentProps<typeof ChatDockBody>['executionModels'];
   onExecutionModelSelect?: ComponentProps<
     typeof ChatDockBody
   >['onExecutionModelSelect'];
   modelsLoading?: ComponentProps<typeof ChatDockBody>['modelsLoading'];
   onComposerEnabledChange?: (element: HTMLTextAreaElement | null) => void;
+  sendQueuedForUploads?: boolean;
   chatInput: ComponentProps<typeof ChatDockBody>['chatInput'];
   secondaryActions?: ComposerActionsMenuProps;
   onOpenAgentHandoff?: ComponentProps<
@@ -89,6 +102,7 @@ interface ChatDockContentAreaProps {
   onTitleUpdate: (sessionId: string, title: string) => void;
   onDeleteSession: (sessionId: string) => void;
   onFocusSession: (sessionId: string) => void;
+  onOpenImportedSession?: (threadId: string) => void;
   onOpenConversation: (
     conversationId: string,
     agentSlug: string,
@@ -112,6 +126,8 @@ interface ChatDockContentAreaProps {
 
 function ChatDockContentAreaImpl({
   activeSession,
+  transcriptSnapshotRef,
+  connection,
   workingDirectory,
   activeOrchestrationSession,
   activeOrchestrationSessionRead,
@@ -136,11 +152,13 @@ function ChatDockContentAreaImpl({
   stationApprovalModeDefault,
   toolPolicyDelivery,
   availableModels,
+  stagedAgentChange,
   executionModels,
   onExecutionModelSelect,
   modelsLoading,
   chatInput,
   onComposerEnabledChange,
+  sendQueuedForUploads,
   secondaryActions,
   onOpenAgentHandoff,
   agentHandoffTriggerRef,
@@ -151,32 +169,21 @@ function ChatDockContentAreaImpl({
   onDeleteSession,
   onFocusSession,
   onOpenConversation,
+  onOpenImportedSession,
   onForkFromTurn,
   onResendFromMessage,
   onNewChat,
+  noAgentReady = false,
   onRetryConversationOpen,
-  onEditPeerChatDraft,
   onOpenBackgroundTasks,
 }: ChatDockContentAreaProps) {
-  if (activeSession?.peerChatInvalid)
-    return (
-      <ErrorState
-        title="This remote chat’s saved destination could not be read"
-        description="Start a new chat and choose its Station again."
-        action={<NewChatAction onClick={() => onNewChat()} />}
-      />
-    );
-  if (activeSession?.peerChat)
+  if (activeSession?.peerChat || activeSession?.peerChatInvalid)
     return (
       <LazyBoundary
         key={activeSession.id}
-        load={loadPeerChatBody}
-        componentProps={{
-          chat: activeSession,
-          binding: activeSession.peerChat,
-          onEditDraft: onEditPeerChatDraft,
-        }}
-        pending={<SkeletonList label="Opening remote chat" />}
+        load={loadLegacyConversationRecovery}
+        componentProps={{ chat: activeSession, onNewChat: () => onNewChat() }}
+        pending={<SkeletonList label="Opening saved chat" />}
       />
     );
   return (
@@ -217,7 +224,10 @@ function ChatDockContentAreaImpl({
                   </div>
                 </div>
                 <div className="conversation-history__list">
-                  <LazyBoundaryError onRetry={onRetry} />
+                  <LazyBoundaryError
+                    onRetry={onRetry}
+                    surface={{ id: 'conversation-history', label: 'History' }}
+                  />
                 </div>
               </div>
             )}
@@ -238,6 +248,7 @@ function ChatDockContentAreaImpl({
               onTitleUpdate,
               onDelete: onDeleteSession,
               onSelect: onFocusSession,
+              onOpenImportedSession,
               onOpenConversation,
               onClose: onCloseHistory,
             }}
@@ -264,7 +275,10 @@ function ChatDockContentAreaImpl({
         <div className="chat-dock__body">
           {activeSession ? (
             <ChatDockBody
+              connection={connection}
               activeSession={activeSession}
+              readerPositionProject={projectScope?.slug ?? null}
+              transcriptSnapshotRef={transcriptSnapshotRef}
               workingDirectory={workingDirectory}
               activeOrchestrationSession={activeOrchestrationSession}
               activeOrchestrationSessionRead={activeOrchestrationSessionRead}
@@ -284,11 +298,13 @@ function ChatDockContentAreaImpl({
               stationApprovalModeDefault={stationApprovalModeDefault}
               toolPolicyDelivery={toolPolicyDelivery}
               availableModels={availableModels}
+              stagedAgentChange={stagedAgentChange}
               executionModels={executionModels}
               onExecutionModelSelect={onExecutionModelSelect}
               modelsLoading={modelsLoading}
               chatInput={chatInput}
               onComposerEnabledChange={onComposerEnabledChange}
+              sendQueuedForUploads={sendQueuedForUploads}
               secondaryActions={secondaryActions}
               onOpenAgentHandoff={onOpenAgentHandoff}
               agentHandoffTriggerRef={agentHandoffTriggerRef}
@@ -307,7 +323,10 @@ function ChatDockContentAreaImpl({
             <Empty
               variant="prominent"
               className="chat-dock__no-chat"
-              label="No chat open"
+              label={noAgentReady ? 'No Agents yet' : 'No chat open'}
+              description={
+                noAgentReady ? 'Create an Agent to start a chat.' : undefined
+              }
               action={<NewChatAction onClick={() => onNewChat()} />}
             />
           )}

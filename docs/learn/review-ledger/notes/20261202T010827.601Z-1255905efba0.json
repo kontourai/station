@@ -1,0 +1,9 @@
+{
+  "revision": "95e1689f38719f9ceb2646da3d4af06a6ade6f30",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Slice 1.10b changed the installer rows and the engine setup read. The citing page (integrating-station.md) makes no claim about them.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Slice 1.10b changed the installer rows and the engine setup read. The citing page (integrating-station.md) makes no claim about them.","inputs":["docs/reference/api.md"]}
+  ]
+}

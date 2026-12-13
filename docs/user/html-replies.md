@@ -6,9 +6,17 @@ other Agents, configure the `station-control` attachment as described below. The
 are available through Claude Code, Codex and capable ACP connections. A
 connection that cannot carry MCP servers reports that delivery limitation.
 
-Ask the Agent to preview its page, inspect the screenshot, and publish the same
-HTML. Preview returns a PNG, the content height at the requested width, and
-console messages with stacks. It uses Station's existing Chromium acquisition
+| Goal | Tool | Result |
+| --- | --- | --- |
+| Inspect a static screenshot | `html_preview` | A PNG at the requested width, content height, and console messages with stacks. |
+| Share a clickable page in chat | `html_render` | A published page reference. Station uses that reference to show the interactive card in the conversation. |
+
+Ask the Agent to inspect a screenshot, then publish the same HTML for an
+interactive review. A publish receipt confirms Station stored the page.
+To verify delivery, open the card in the receiving chat and try an interaction.
+If the chat only shows PNG attachments, report that separately from publication.
+
+Preview uses Station's existing Chromium acquisition
 and a disposable profile. If Chromium is unavailable, install it through the
 Browser workspace; publishing itself does not need Chromium. Preview checks the
 browser's effective WebRTC policy before loading authored content. It refuses an
@@ -97,6 +105,12 @@ The Open button waits 500 ms; Cancel mutes further link requests from that reply
 until its viewer is remounted.
 
 Scripts run in an opaque sandbox with no Station session or tool bridge.
+On the phone or another computer the reply renders in that same opaque
+sandbox without the loopback proxy. In Station's app shells the page document
+is staged on the shell's own delivery scheme, so its scripts run there as
+well. An older app without that scheme renders the reply as a document child,
+where the shell's own policy refuses its scripts; HTML, CSS and SVG still
+render.
 CSP blocks ordinary network loads. Direct WebRTC constructors are disabled,
 but a nested srcdoc frame can obtain a fresh constructor and send ICE UDP
 packets in Chromium and WebKit. Published pages are **not network-isolated**:

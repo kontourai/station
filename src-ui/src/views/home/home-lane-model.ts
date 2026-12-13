@@ -4,7 +4,11 @@ import {
   isTerminalLifecycle,
 } from './home-view-model';
 import type { WorkFactsById } from './work-facts';
-import { type LiveLaneId, workStatus } from './work-status';
+import {
+  hasUnseenDelegationResult,
+  type LiveLaneId,
+  workStatus,
+} from './work-status';
 
 export type { LiveLaneId };
 
@@ -170,6 +174,7 @@ interface LaneInputs<T extends HomeWorkItem = HomeLaneItem> {
   workFacts?: WorkFactsById;
   /** Explicit personal resolution, when the Open/Settled preview is enabled. */
   resolution?: ReadonlySet<string>;
+  shouldFoldMember?: (member: T, root: T) => boolean;
 }
 
 interface LanePartition<T extends HomeWorkItem = HomeLaneItem> {
@@ -198,6 +203,7 @@ export function partitionHomeWorkItems<T extends HomeWorkItem>({
   snoozedUntil,
   workFacts,
   resolution,
+  shouldFoldMember,
 }: LaneInputs<T>): LanePartition<T> {
   const live: Record<LiveLaneId, T[]> = {
     needsYou: [],
@@ -223,7 +229,8 @@ export function partitionHomeWorkItems<T extends HomeWorkItem>({
       snoozed.push(item);
       continue;
     }
-    const { lane } = workStatus(item, now);
+    const facts = workFacts?.get(item.id);
+    const { lane } = workStatus(item, now, facts);
     if (lane === 'external') {
       external.push(item);
       continue;
@@ -236,7 +243,8 @@ export function partitionHomeWorkItems<T extends HomeWorkItem>({
       const resolved =
         item.kind === 'task'
           ? lane === 'finished'
-          : resolution.has(item.conversationId ?? item.id);
+          : workFacts?.get(item.id)?.hostDetails !== false &&
+            resolution.has(item.conversationId ?? item.id);
       (resolved ? settled : live.idle).push(item);
       continue;
     }
@@ -246,8 +254,9 @@ export function partitionHomeWorkItems<T extends HomeWorkItem>({
       // they view it again. The last view is per person, not per device
       // (`conversationAcknowledgementKey` on the server).
       //
-      // With no view on record at all, only the time rule applies. Absence
-      // is ambiguous — history from before views were recorded, a thread an
+      // A ready delegation can carry an explicit unread result before the
+      // person has ever opened it. Otherwise, with no view on record, only
+      // the time rule applies. Absence is ambiguous — history from before views were recorded, a thread an
       // automation started that nobody watches, an entry trimmed from the
       // bounded store — and treating it as "never viewed" would park the
       // whole finished history here, which is the defect this replaced. A
@@ -255,7 +264,8 @@ export function partitionHomeWorkItems<T extends HomeWorkItem>({
       // chat pane records one while it is visible (`useAcknowledgeVisibleConversation`).
       const finishedAt = finishedAtOf(item);
       const unseen =
-        item.acknowledgedAt !== undefined && item.acknowledgedAt < finishedAt;
+        hasUnseenDelegationResult(item, facts) ||
+        (item.acknowledgedAt !== undefined && item.acknowledgedAt < finishedAt);
       (now - finishedAt < TERMINAL_LINGER_MS || unseen
         ? recentlyFinished
         : settled
@@ -289,8 +299,9 @@ export function partitionHomeWorkItems<T extends HomeWorkItem>({
       visited.add(rootId);
       rootId = workFacts.get(rootId)!.runRootId!;
     }
-    if (visited.has(rootId) || rootId === item.id || !byId.has(rootId))
-      continue;
+    const root = byId.get(rootId);
+    if (!root || visited.has(rootId) || root === item) continue;
+    if (shouldFoldMember && !shouldFoldMember(item, root)) continue;
     // A snoozed member keeps its own shelf and wake control. In particular,
     // snoozing a parent must never conceal an unsnoozed child's approval.
     if (locations.get(item.id) === 5 || locations.get(rootId) === 5) continue;
@@ -412,12 +423,15 @@ export function workAttentionCount(
   items: readonly HomeWorkItem[],
   now: number,
   childrenById?: ReadonlyMap<string, readonly HomeWorkItem[]>,
+  workFacts?: WorkFactsById,
 ): number {
   return items.reduce(
     (count, item) =>
       count +
       [item, ...(childrenById?.get(item.id) ?? [])].filter(
-        (member) => workStatus(member, now).lane === 'needsYou',
+        (member) =>
+          workStatus(member, now, workFacts?.get(member.id)).lane ===
+          'needsYou',
       ).length,
     0,
   );

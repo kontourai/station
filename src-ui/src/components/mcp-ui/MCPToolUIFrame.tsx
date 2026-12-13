@@ -62,9 +62,11 @@ import { useResolvedThemeMode } from '../../hooks/useResolvedThemeMode';
 import { useRootThemeVersion } from '../../lib/root-theme';
 import { openNativeExternalLink } from '../../platform/openExternalLink';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
+import { describeStationFailure } from '../../utils/stationFailure';
 import { ConfirmModal } from '../modals/ConfirmModal';
 import { SkeletonBlock } from '../state';
 import './MCPToolUIFrame.css';
+import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { isDistinctFrameOrigin } from './frameOrigin';
 
 interface MCPToolUIResourceContent {
@@ -374,7 +376,7 @@ export function MCPToolUIFrame({
       <MCPToolUIStatus
         status="invalid_ref"
         ref={component.ref}
-        reason="Expected canonical <serverId>/<toolName> reference"
+        reason="Expected a <serverId>/<toolName> reference"
         fallbackComponent={fallbackComponent}
         fallbackComponentName={fallbackComponentName}
       />
@@ -724,6 +726,7 @@ function MCPToolUISandbox({
     resolve: () => void;
     reject: () => void;
   } | null>(null);
+  useDecisionSurface('mcp-tool-call-approval', !!pendingCall);
   const readOnly = component.approvalPolicy === 'read-only';
   // Stable primitives so the bridge effect doesn't re-run on every render (the
   // refParts object identity changes each render in the parent).
@@ -1636,7 +1639,7 @@ function renderFallback(fallbackComponent?: FallbackComponent) {
 }
 
 function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'Unknown MCP UI error';
+  return describeStationFailure(error).body;
 }
 
 async function fetchMCPToolUIResolution(

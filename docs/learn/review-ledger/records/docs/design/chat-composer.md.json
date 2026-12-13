@@ -20,10 +20,6 @@
 
     "src-ui/src/lib/foregroundMessageDispatch.ts",
 
-    "src-ui/src/components/chat-dock/ChatDockProjectSwitcherSheet.tsx",
-
-    "src-ui/src/components/chat-dock/ChatDockProjectContext.tsx",
-
     "src-ui/src/components/PickerCreateAction.tsx",
 
     "src-ui/src/components/PickerCreateAction.css",
@@ -68,8 +64,6 @@
 
     "src-ui/src/components/status/chatStatus.ts",
 
-    "src-server/services/orchestration/event-store.ts",
-
     "src-ui/src/__tests__/ChatInputArea.test.tsx",
 
     "src-ui/src/__tests__/ChatDockBody.sessionFailureBanner.test.tsx",
@@ -81,8 +75,6 @@
     "src-ui/src/components/NewChatAction.tsx",
 
     "src-ui/src/components/modals/NewChatModal.tsx",
-
-    "src-ui/src/components/chat-dock/ChatDockProjectContext.css",
 
     "src-ui/src/components/badges/EngineApprovalDisclosureChip.tsx",
 
@@ -260,15 +252,7 @@
 
     "src-server/routes/environments/__tests__/peer-chat-routes.test.ts",
 
-    "src-ui/src/components/chat-dock/PeerChatBody.tsx",
-
-    "src-ui/src/hooks/usePeerChatStart.ts",
-
     "src-ui/src/lib/peer-chat.ts",
-
-    "src-ui/src/__tests__/PeerChatBody.test.tsx",
-
-    "src-ui/src/components/chat/ChatRequestContext.ts",
 
     "src-ui/src/components/chat-start/ChatStart.css",
 
@@ -284,7 +268,123 @@
 
     "src-ui/src/__tests__/ConversationHandoffDialog.test.tsx",
 
-    "src-ui/src/components/chat-start/__tests__/StartStationControl.test.tsx"
+    "src-ui/src/components/chat-start/__tests__/StartStationControl.test.tsx",
+
+    "src-ui/src/components/conversation/ConversationBody.tsx",
+
+    "src-ui/src/components/conversation/ConversationReader.tsx",
+
+    "src-ui/src/components/conversation/RecordConversationBody.tsx",
+
+    "src-ui/src/components/conversation/useRecordConversationController.ts",
+
+    "src-ui/src/components/conversation/ConversationConnectionContext.tsx",
+
+    "src-ui/src/components/conversation/ConversationStopControl.tsx",
+
+    "src-ui/src/components/conversation/useApprovalAnswering.ts",
+
+    "src-ui/src/components/conversation/SharedTaskHistoryList.tsx",
+
+    "src-ui/src/components/chat-dock/useInboxPanelController.ts",
+
+    "src-ui/src/utils/stationFailure.ts",
+
+    "src-ui/src/components/conversation/conversation-transport.ts",
+
+    "src-ui/src/components/conversation/LegacyConversationRecovery.tsx",
+
+    "src-ui/src/connections/resolve-station-connection.ts",
+
+    "src-ui/src/contexts/ManagedPolicyContext.tsx",
+
+    "src-ui/src/hooks/orchestration/childWorkHandlers.ts",
+
+    "src-server/routes/environments/peer-chat-policy.ts",
+
+    "src-server/services/remote-stations/remote-station-forwarder.ts",
+
+    "packages/contracts/src/peer-chat.ts",
+
+    "src-ui/src/components/chat-dock/useInboxGroups.ts",
+
+    "src-ui/src/components/chat/TranscriptTurnRail.tsx",
+
+    "src-ui/src/components/chat/TranscriptTurnRail.css",
+
+    "src-ui/src/hooks/useIsMobile.ts",
+
+    "src-ui/src/hooks/useCoarsePointer.ts",
+
+    "src-ui/src/hooks/useClipboardImagePaste.ts",
+
+    "src-ui/src/components/inbox-row/inbox-row-actions.ts",
+
+    "src-ui/src/utils/activity-snooze-store.ts",
+
+    "src-ui/src/components/drafts/DiscardDraftButton.tsx",
+
+    "packages/sdk/src/query-domains/chatRuntimeOrchestration.ts",
+
+    "src-server/services/orchestration/thread-inbox.ts",
+
+    "src-server/services/orchestration/post-tool-inbox.ts",
+
+    "src-server/services/orchestration/attachment-blob-store.ts",
+
+    "src-server/services/peers/peer-readiness-service.ts",
+
+    "src-ui/src/components/chat/IndexedTranscriptTurnRail.tsx",
+
+    "src-ui/src/components/chat/useTranscriptTurnDirectory.ts",
+
+    "src-ui/src/components/chat-dock/ChatDockInboxPanel.css",
+
+    "src-ui/src/components/chat/__tests__/BackgroundTaskNoticeCard.test.tsx",
+
+    "tests/chat-settings-and-task-notices.spec.ts",
+
+    "src-ui/src/hooks/useConversationInboxSnapshot.ts",
+
+    "src-ui/src/lib/composerForegroundDispatch.ts",
+
+    "src-ui/src/hooks/useSwipeActions.ts",
+
+    "src-ui/src/hooks/orchestration/engineStartWaits.ts",
+
+    "src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts",
+
+    "src-server/services/orchestration/__tests__/engine-start-capacity-recovery.test.ts",
+
+    "src-server/routes/orchestration/__tests__/engine-start-wait.routes.test.ts",
+
+    "src-ui/src/components/chat/TranscriptVirtualizer.tsx",
+
+    "src-ui/src/__tests__/ChatMessageList.scrollStability.test.tsx",
+
+    "src-ui/src/components/status/approvalReveal.ts",
+
+    "src-ui/src/components/chat/DeferredTaskShapingHost.tsx",
+
+    "src-ui/src/components/header/HeaderActions.tsx",
+
+    "src-ui/src/components/header/useHeaderViewModel.ts",
+
+    "src-ui/src/components/header/HelpMenu.tsx",
+
+    "src-ui/src/components/header/HelpMenuController.tsx",
+
+    "src-ui/src/components/header/HelpMenuSurface.tsx",
+
+    "src-ui/src/__tests__/TaskShapingHydration.test.tsx",
+
+    "src-ui/src/__tests__/TaskShapingComposer.test.tsx",
+
+    "src-ui/src/__tests__/HeaderActionsDeferredMenus.test.tsx",
+
+    "src-ui/src/__tests__/useHeaderViewModel.test.tsx",
+
+    "src-ui/src/__tests__/active-chats-store.test.ts"
   ],
 
   "checks": [

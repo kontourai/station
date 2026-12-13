@@ -1,0 +1,7 @@
+{
+  "revision": "269edb98159e21023fcd46f2e462ab4dce3c1189",
+
+  "notes": [
+    {"path":"src-ui/AGENTS.md","note":"Checked against the ui-copy guide change (one added sentence on the shell's retired destination words). AGENTS.md only links the guide and names the ratchets; no claim changed.","inputs":["src-ui/AGENTS.md","docs/guides/ui-copy.md"]}
+  ]
+}

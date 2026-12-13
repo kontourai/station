@@ -1,0 +1,9 @@
+{
+  "revision": "474fc9671a74b9c9cb5cefb069fec1bb3415a80b",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Read each citing page's links: the telemetry-destinations anchor and the current-limits reference. The edit changes the noun in proxy, defaultModel, defaultLLMProvider and execution rows; no key, default, type or anchor changed.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Read each citing page's links: the telemetry-destinations anchor and the current-limits reference. The edit changes the noun in proxy, defaultModel, defaultLLMProvider and execution rows; no key, default, type or anchor changed.","inputs":["docs/reference/config.md"]}
+  ]
+}

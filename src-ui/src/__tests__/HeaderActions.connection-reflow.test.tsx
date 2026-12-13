@@ -43,30 +43,24 @@ import {
  * used to trail it is gone; Settings lives in the sidebar drawer's footer).
  * Phone tests measure the action cluster's own width across states.
  *
- * Root cause: `.app-toolbar__conn-state` (`components/chat/chat.css`) was
- * `white-space: nowrap` with no reserved width, and the visible label text
- * differs in length across connection states ("Connected" vs "Reconnecting"
- * vs "Can't connect" vs "No Station" vs "Pair" — `HeaderActions.tsx`'s own
- * `connStateLabel`). `.app-toolbar__conn-name` (the identity chip, which
- * would otherwise be a second variable-width sibling) is hidden entirely
- * under the shell's mobile breakpoint (`index.css`, archive#3766).
- *
- * Two viewports, because the two rows now hold the contract differently. At
- * desktop widths the state text always shows, so the chip reserves its own
- * width (the 116px `min-width`) and the tests pin every label-bearing state
- * to one trailing-control position. On a phone the healthy chip keeps a short
- * "Station" label while the banner layer announces states that need a
- * decision. It reserves that label's width in every state so connection
- * changes cannot move neighboring controls.
+ * The chip's width follows its state: dot, name, a state word only while the
+ * Station is not connected, then a chevron. Nothing reserves room for the
+ * longest word, so a state change moves what sits to the chip's LEFT (the
+ * search entry), never what sits to its right. The row is right-anchored
+ * (`.app-toolbar__spacer` takes the slack), and the desktop test builds that
+ * row so it can see it: the trailing control must hold still across every
+ * state. On a phone the chip is a dot and a chevron in every state, with the
+ * name and the state in its accessible name and the name revealed by a long
+ * press, so the whole cluster holds one width.
  */
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '../../../');
 const INDEX_CSS_PATH = resolve(HERE, '../index.css');
-const CHAT_CSS_PATH = resolve(HERE, '../components/chat/chat.css');
+const CONTROL_CSS_PATH = resolve(HERE, '../components/control-surfaces.css');
 
 function buildFixtureCss(): string {
-  const css = `${resolveCssImports(INDEX_CSS_PATH)}\n${resolveCssImports(CHAT_CSS_PATH)}`;
+  const css = `${resolveCssImports(INDEX_CSS_PATH)}\n${resolveCssImports(CONTROL_CSS_PATH)}`;
   assertNoImportsSurvive(css);
   return css;
 }
@@ -103,6 +97,7 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => ({
   useConnectionStatus: () => ({
     status: connectionStatus,
     reason: connectionReason,
+    failureStreak: connectionReason === 'unreachable' ? 3 : 0,
     recheck: vi.fn(),
   }),
   // No pending record in this environment's real localStorage, so this
@@ -135,6 +130,19 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => ({
  * ceiling. A fixture pinned at zero cannot see that at all.
  */
 let attentionPendingCount = 0;
+/** Station notices: each one adds the chip's "!" mark. */
+let stationConditionCount = 0;
+
+vi.mock(
+  '../components/notifications/StationConditions',
+  async (importOriginal) => ({
+    ...(await importOriginal<Record<string, unknown>>()),
+    useStationConditions: () =>
+      Array.from({ length: stationConditionCount }, (_, index) => ({
+        id: `condition-${index}`,
+      })),
+  }),
+);
 
 vi.mock('@kontourai/station-sdk', () => ({
   useAttentionQuery: () => ({
@@ -167,7 +175,7 @@ vi.mock('../components/header/OverflowMenu', () => ({
  * Every label-bearing chip state, not just the original three — archive#4512
  * review widened this after `needs-repair` and `awaiting-approval`
  * shipped two labels LONGER than any this guard previously reproduced
- * ("Needs re-pairing" ≈97px, "Awaiting approval" ≈102px vs "Can't connect"
+ * ("Station changed", "Awaiting approval" ≈102px vs "Can't connect"
  * ≈81px), and a straight revert of the reserved-width bump these two
  * required stayed green here: nothing exercised the strings it was sized
  * for.
@@ -217,6 +225,7 @@ async function renderMarkupForState(state: ChipState): Promise<string> {
       onCloseOverflow={() => {}}
       onHelpPrompt={() => {}}
       onOpenConnections={() => {}}
+      onOpenStation={() => {}}
       onOpenProfile={() => {}}
       onOpenHelp={() => {}}
       onOpenNotifications={() => {}}
@@ -229,7 +238,11 @@ async function renderMarkupForState(state: ChipState): Promise<string> {
   return markup;
 }
 
-function buildFixtureHtml(markup: string): string {
+/**
+ * `toolbar` builds the real header row around the actions: the spacer takes
+ * the slack, so the cluster is anchored to the right edge as it is in the app.
+ */
+function buildFixtureHtml(markup: string, toolbar = false): string {
   const css = buildFixtureCss();
   return `<!doctype html>
 <html>
@@ -237,7 +250,11 @@ function buildFixtureHtml(markup: string): string {
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <style>${css}</style>
   </head>
-  <body style="margin:0">${markup}</body>
+  <body style="margin:0">${
+    toolbar
+      ? `<header class="app-toolbar"><div class="app-toolbar__spacer"></div>${markup}</header>`
+      : markup
+  }</body>
 </html>`;
 }
 
@@ -262,8 +279,9 @@ describe.skipIf(!chromiumAvailable)(
     });
 
     /**
-     * The x of the row's TRAILING control — the sibling furthest from the chip,
-     * so any width the chip fails to reserve shows up here.
+     * The x of the row's TRAILING control, in the right-anchored header row.
+     * The chip sits to its left, so a chip that grows with its state must not
+     * push it.
      *
      * Notifications: the `⋯` overflow is `display: none` at desktop widths,
      * the account menu moved to the sidebar footer and the phone-only Settings
@@ -278,7 +296,7 @@ describe.skipIf(!chromiumAvailable)(
     ): Promise<number> {
       const page = await browser.newPage({ viewport });
       try {
-        await page.setContent(buildFixtureHtml(markup));
+        await page.setContent(buildFixtureHtml(markup, true));
         const box = await page
           .locator('[aria-label^="Notifications"]')
           .boundingBox();
@@ -293,10 +311,10 @@ describe.skipIf(!chromiumAvailable)(
      * station#1401, retired arithmetic. This used to pin that the widest
      * labelled cluster still fits at the first width that keeps the label
      * (375px), against a 396px row budget derived term by term. There is no
-     * Remedy labels stay hidden on the toolbar at phone widths, while the
-     * healthy state retains the active saved Station label. The reserved
-     * width must keep the whole cluster invariant across every connection
-     * state, and the chip must meet the 44px target floor.
+     * Remedy labels stay hidden on the toolbar at phone widths, and every
+     * state shows the active saved Station name in a fixed-width slot. That
+     * slot must keep the chip and the whole cluster invariant across every
+     * connection state, and the chip must meet the 44px target floor.
      */
     test('the phone cluster is invariant across every state with a touchable status dot (#1401, #2406)', async () => {
       const viewport = { width: 390, height: 200 };
@@ -309,9 +327,16 @@ describe.skipIf(!chromiumAvailable)(
         'awaiting-approval',
       ];
       const clusterWidths: number[] = [];
-      for (const state of states) {
+      const chipWidths: number[] = [];
+      // Every state again with a Station notice: its "!" mark must not
+      // widen the chip either.
+      const cases = [0, 1].flatMap((notices) =>
+        states.map((state) => ({ state, notices })),
+      );
+      for (const { state, notices } of cases) {
         const page = await browser.newPage({ viewport });
         try {
+          stationConditionCount = notices;
           await page.setContent(
             buildFixtureHtml(await renderMarkupForState(state)),
           );
@@ -326,14 +351,15 @@ describe.skipIf(!chromiumAvailable)(
             const chip =
               document.querySelector<HTMLElement>('.app-toolbar__conn');
             if (!chip) throw new Error('connection chip not found');
-            // Hidden at this breakpoint; the compact healthy state has its
-            // saved name in the accessible label.
+            // Neither the state text nor the Station name is laid out at this
+            // breakpoint: the chip is the dot and the chevron.
             const label = document.querySelector<HTMLElement>(
               '.app-toolbar__conn-state',
             );
-            const compactLabel = document.querySelector<HTMLElement>(
+            const nameLabel = document.querySelector<HTMLElement>(
               '.app-toolbar__conn-label',
             );
+            if (!nameLabel) throw new Error('Station name not found');
             return {
               content:
                 Math.max(...boxes.map((box) => box.right)) -
@@ -342,7 +368,11 @@ describe.skipIf(!chromiumAvailable)(
               // Laid out, not merely present: `display: none` is exactly what
               // this test is about, and a hidden span has no boxes.
               labelBoxes: label?.getClientRects().length ?? 0,
-              compactLabelBoxes: compactLabel?.getClientRects().length ?? 0,
+              nameBoxes: nameLabel.getClientRects().length,
+              noticeBoxes:
+                chip
+                  .querySelector('.app-toolbar__conn-notice')
+                  ?.getClientRects().length ?? 0,
               accessibleName: chip.getAttribute('aria-label'),
             };
           });
@@ -351,49 +381,53 @@ describe.skipIf(!chromiumAvailable)(
             `the ${state} state lays out desktop remedy text on a phone`,
           ).toBe(0);
           expect(
-            Math.round(measured.chipWidth),
-            `the ${state} chip must meet the 44px touch floor on a phone`,
-          ).toBe(44);
+            measured.noticeBoxes,
+            `the ${state} chip with ${notices} notice(s) shows its notice mark`,
+          ).toBe(notices);
           expect(
-            measured.compactLabelBoxes,
-            `the phone chip must reserve its width for the status dot`,
+            measured.chipWidth,
+            `the ${state} chip must meet the 44px touch floor on a phone`,
+          ).toBeGreaterThanOrEqual(44);
+          expect(
+            measured.nameBoxes,
+            `the ${state} phone chip lays out its Station name beside the dot`,
           ).toBe(0);
+          // The words the chip does not draw are the ones it is named by.
           expect(
             measured.accessibleName,
             `the ${state} chip must keep its words in the accessible name`,
-          ).toBeTruthy();
+          ).toMatch(/^Default, (.+, )?Station menu$/);
           clusterWidths.push(Math.round(measured.content * 100) / 100);
+          chipWidths.push(Math.round(measured.chipWidth * 100) / 100);
         } finally {
+          stationConditionCount = 0;
           await page.close();
         }
       }
       expect(
         clusterWidths,
         'The phone action cluster changed width as the connection chip flipped state — the chip must not reflow the toolbar.',
-      ).toEqual(states.map(() => clusterWidths[0]));
+      ).toEqual(cases.map(() => clusterWidths[0]));
+      expect(
+        chipWidths,
+        'The phone connection chip changed width as it flipped state or gained a notice.',
+      ).toEqual(cases.map(() => chipWidths[0]));
     });
 
-    test('the trailing control holds its position across every label-bearing state on a desktop-width toolbar', async () => {
-      // Every visibly different label this chip can show — including the two
-      // widest, "Needs re-pairing" and "Awaiting approval" — must not move any
-      // sibling control.
-      //
-      // #1536 F removed `connected` from this list, and that is a trade, not
-      // an oversight: its single-Station form now renders NO label at all
-      // (`compactConn` in `HeaderActions.tsx`), so a connect or a drop moves
-      // the cluster once by design — the same trade #1401 already made at
-      // phone width, where the short saved Station label takes its place.
-      // What that buys is measured by the test below. The reservation this
-      // file pinned is still what holds the remaining states to one width, and
-      // `connected` is the only state leaving the set.
+    test('the trailing control holds its position across every chip state on a desktop-width toolbar', async () => {
+      // The chip's width follows its state, and the row is right-anchored: the
+      // chip grows into the slack on its left, so the control after it must
+      // not move whichever state it shows, including the widest words
+      // ("Station changed", "Awaiting approval") and the one with no word.
       const viewport = { width: 1280, height: 400 };
       const states: ChipState[] = [
+        'connected',
         'connecting',
         'error',
         'needs-credential',
         'needs-repair',
         'awaiting-approval',
-        'connecting',
+        'connected',
       ];
       const xs: number[] = [];
       for (const state of states) {
@@ -404,7 +438,7 @@ describe.skipIf(!chromiumAvailable)(
 
       expect(
         xs,
-        'The trailing toolbar control shifted horizontally as the connection chip flipped state — the chip must reserve its own width rather than reflow the rest of the toolbar.',
+        'The trailing toolbar control shifted horizontally as the connection chip flipped state — the chip must grow into the slack on its left, not push the controls after it.',
       ).toEqual(states.map(() => xs[0]));
     });
 
@@ -484,8 +518,8 @@ describe.skipIf(!chromiumAvailable)(
             if (!button || !label) throw new Error('Station label missing');
             const box = button.getBoundingClientRect();
             return {
-              label: label.textContent,
-              color: getComputedStyle(label).color,
+              name: button.getAttribute('aria-label'),
+              color: getComputedStyle(button).color,
               background: getComputedStyle(document.documentElement)
                 .getPropertyValue('--bg-primary')
                 .trim(),
@@ -496,9 +530,10 @@ describe.skipIf(!chromiumAvailable)(
               labelBoxes: label.getClientRects().length,
             };
           }, theme);
-          expect(measured.label).toBe('Default');
+          // A dot and a chevron: the Station's name is the button's name, not
+          // text beside the dot.
+          expect(measured.name).toBe('Default, Station menu');
           expect(measured.labelBoxes).toBe(0);
-          expect(measured.width).toBe(44);
           expect(measured.color).not.toBe('rgba(0, 0, 0, 0)');
           expect(measured.background).toBe(
             theme === 'light' ? '#f5f4ef' : '#0a0e13',
@@ -560,18 +595,15 @@ describe.skipIf(!chromiumAvailable)(
       };
 
       const desktop = await inventory({ width: 1280, height: 400 });
-      expect(desktop).toEqual([
-        'Choose Station — Connected · Default',
-        'Notifications',
-      ]);
+      expect(desktop).toEqual(['Default, Station menu', 'Notifications']);
       expect(desktop).not.toContain('Profile and settings');
       expect(desktop).not.toContain('Open settings');
 
-      // The `connected` fixture renders its active saved Station label in a
-      // compact chip at both widths; the accessible name also carries status.
+      // The `connected` fixture names its chip by the Station and its menu at
+      // both widths; a state word joins the name only while not connected.
       const phone = await inventory({ width: 390, height: 600 });
       expect(phone).toEqual([
-        'Choose Station — Connected · Default',
+        'Default, Station menu',
         'Notifications',
         'More actions',
       ]);
@@ -580,16 +612,15 @@ describe.skipIf(!chromiumAvailable)(
     });
 
     /**
-     * #1536 C3: the chip read "<state> · Default" with the middle dot detached
-     * from the state word and leading the identity — because the separator was
-     * the IDENTITY's `::before` while the state label sat centred inside its
-     * 116px reservation, leaving ~23px of empty box between the two.
+     * The chip's parts are separated by the row's own gap, not by a generated
+     * dot. It used to print "<state> · <name>" with a middle dot generated
+     * after the state, and a reserved state width left slack between the two.
+     * Now the order is dot, name, state word, chevron, so a generated mark
+     * would print after the last word with nothing following it, and any
+     * reserved slack would split the name from its state.
      *
-     * MEASURED ON A NON-COMPACT STATE. #1536 F collapsed the `connected` chip
-     * to its status dot when there is one Station and an identity to name
-     * (`compactConn`), so that state renders neither part and has no separator
-     * to place. Every label-bearing state still renders both, which is where
-     * the defect lived and where it must stay fixed.
+     * MEASURED ON A STATE WITH A WORD. The connected chip draws no state word,
+     * so it has no state to place.
      */
     async function measureChip(
       state: ChipState,
@@ -602,34 +633,21 @@ describe.skipIf(!chromiumAvailable)(
         );
         return await page.evaluate(() => {
           const stateSpan = document.querySelector('.app-toolbar__conn-state');
-          const nameSpan = document.querySelector('.app-toolbar__conn-name');
-          if (!stateSpan) throw new Error('no state span');
-          const textRight = (element: Element): number | null => {
-            const node = element.firstChild;
-            if (!node) return null;
+          const nameSpan = document.querySelector('.app-toolbar__conn-label');
+          if (!stateSpan || !nameSpan) throw new Error('chip parts missing');
+          const textBox = (element: Element) => {
             const range = document.createRange();
             range.selectNodeContents(element);
-            const rect = range.getBoundingClientRect();
-            return rect.width === 0 ? null : rect.right;
+            return range.getBoundingClientRect();
           };
-          const textLeft = (element: Element): number | null => {
-            const range = document.createRange();
-            range.selectNodeContents(element);
-            const rect = range.getBoundingClientRect();
-            return rect.width === 0 ? null : rect.left;
-          };
+          const name = textBox(nameSpan);
+          const word = textBox(stateSpan);
           return {
             stateAfter: window.getComputedStyle(stateSpan, '::after').content,
-            nameBefore: nameSpan
-              ? window.getComputedStyle(nameSpan, '::before').content
-              : null,
-            nameVisible: nameSpan
-              ? nameSpan.getBoundingClientRect().width > 0
-              : false,
-            gapBetweenPhrases:
-              nameSpan && textRight(stateSpan) !== null
-                ? (textLeft(nameSpan) ?? 0) - (textRight(stateSpan) ?? 0)
-                : null,
+            stateBefore: window.getComputedStyle(stateSpan, '::before').content,
+            nameAfter: window.getComputedStyle(nameSpan, '::after').content,
+            nameVisible: nameSpan.getBoundingClientRect().width > 0,
+            gapBetweenPhrases: word.width === 0 ? null : word.left - name.right,
           };
         });
       } finally {
@@ -637,31 +655,29 @@ describe.skipIf(!chromiumAvailable)(
       }
     }
 
-    test('the separator belongs to the part before it, next to the state it follows', async () => {
+    test('the name and its state word are one gap apart, with no generated separator', async () => {
       const chip = await measureChip('connecting', {
         width: 1280,
         height: 400,
       });
 
-      // Structural: the dot is the STATE's trailing separator, not the
-      // identity's leading one, so inline layout puts it against "Connected".
-      expect(chip.stateAfter).toBe('" · "');
-      expect(chip.nameBefore).toBe('none');
+      // Structural: nothing is generated around either part.
+      expect(chip.stateAfter).toBe('none');
+      expect(chip.stateBefore).toBe('none');
+      expect(chip.nameAfter).toBe('none');
       expect(chip.nameVisible).toBe(true);
-      // Geometric: and the reservation's slack no longer splits the phrase.
-      // Measured in this fixture, not estimated: 36.0px with the label
-      // centred inside its reservation, 18.0px with it aligned to the end.
-      // Each half of the fix reddens this on its own.
+      // Geometric: the state word follows the name by the row's gap and no
+      // reserved slack (a gap and a glyph's side bearings, measured in this
+      // fixture as under a dozen pixels).
       expect(chip.gapBetweenPhrases).not.toBeNull();
-      expect(chip.gapBetweenPhrases as number).toBeLessThanOrEqual(24);
+      expect(chip.gapBetweenPhrases as number).toBeGreaterThanOrEqual(0);
+      expect(chip.gapBetweenPhrases as number).toBeLessThanOrEqual(12);
     });
 
-    test('lays out no chip text on a phone, so there is no separator to place', async () => {
-      // The state span itself is `display: none` at this breakpoint, and a
-      // `::after` on a hidden element renders nothing — so the trailing "· "
-      // the desktop chip prints after the state cannot appear here either.
-      // `measureChip` still finds the span in the DOM (it is hidden, not
-      // absent) and reads zero text geometry out of it.
+    test('lays out neither the name nor the state word on a phone, so there is no gap to place', async () => {
+      // Both spans are `display: none` at this breakpoint: the chip is the dot
+      // and the chevron. `measureChip` still finds them in the DOM (hidden,
+      // not absent) and reads zero text geometry out of the state word.
       const chip = await measureChip('needs-credential', {
         width: 390,
         height: 200,
@@ -674,9 +690,9 @@ describe.skipIf(!chromiumAvailable)(
     /**
      * #1132, retired breakpoint. This used to pin that the chip drops its
      * label below the width the row can hold (375px keeps it, 374px drops
-     * it). The compact Station label stays only in the healthy state; error
-     * remedy text stays in the accessible name and banner, while the reserved
-     * width holds the same mobile toolbar geometry. A
+     * it). On a phone the Station name label shows in every state; error
+     * remedy text stays in the accessible name and banner, and the fixed
+     * name holds the same mobile toolbar geometry. A
      * screen reader reads the same sentence whatever the viewport, because
      * the name is the button's `aria-label` and never this span's text.
      *
@@ -687,7 +703,7 @@ describe.skipIf(!chromiumAvailable)(
      * The reachability claim itself is browser-measured against the whole app
      * in `tests/toolbar-reachability.spec.ts`.
      */
-    test('the error chip lays out no text at phone widths, keeping its accessible name (#1132)', async () => {
+    test('the error chip lays out no remedy text at phone widths, keeping its accessible name (#1132)', async () => {
       const measure = async (width: number) => {
         const page = await browser.newPage({
           viewport: { width, height: 200 },
@@ -716,14 +732,14 @@ describe.skipIf(!chromiumAvailable)(
       };
 
       // Both sides of the retired breakpoint: the error label stays gone and
-      // the chip reserves the same 136px width below it.
+      // the chip keeps its touch floor.
       for (const width of [375, 374, 360]) {
         const measured = await measure(width);
         expect(
           measured.labelBoxes,
           `the error state lays out remedy text at ${width}px`,
         ).toBe(0);
-        expect(measured.chipWidth).toBe(44);
+        expect(measured.chipWidth).toBeGreaterThanOrEqual(44);
         expect(measured.accessibleName).toContain("Can't connect");
       }
     });
@@ -809,7 +825,7 @@ describe.skipIf(!chromiumAvailable)(
     });
 
     // The old #1401 dot-only chip budget retired with its behavior; the
-    // fixed label width and 44px target are now measured above.
+    // fitted label width and 44px target are now measured above.
   },
 );
 

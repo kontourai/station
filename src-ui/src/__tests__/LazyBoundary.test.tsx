@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 import { LazyBoundary } from '../components/LazyBoundary';
@@ -153,6 +153,37 @@ describe('LazyBoundary', () => {
     expect(await screen.findByText('Loaded later')).toBeTruthy();
     expect(load).toHaveBeenCalledTimes(2);
     consoleError.mockRestore();
+  });
+
+  test('reopens after a shared import rejects while its last reader is unmounted', async () => {
+    let rejectFirstImport!: (reason: Error) => void;
+    const firstImport = new Promise<{ default: () => ReactElement }>(
+      (_resolve, reject) => {
+        rejectFirstImport = reject;
+      },
+    );
+    const load = vi
+      .fn()
+      .mockReturnValueOnce(firstImport)
+      .mockResolvedValueOnce({ default: () => <div>Loaded next reader</div> });
+    const surface = (
+      <LazyBoundary
+        load={load}
+        componentProps={{}}
+        pending={<div role="status">Preparing reader</div>}
+        shareAcrossMounts
+      />
+    );
+
+    const first = render(surface);
+    expect(screen.getByRole('status').textContent).toBe('Preparing reader');
+    first.unmount();
+    await act(async () => rejectFirstImport(new Error('chunk unavailable')));
+
+    render(surface);
+    expect(await screen.findByText('Loaded next reader')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(load).toHaveBeenCalledTimes(2);
   });
 
   test('without sharing, each mount suspends and imports on its own, as before', async () => {

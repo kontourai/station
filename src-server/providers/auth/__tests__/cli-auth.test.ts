@@ -1,9 +1,52 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
+import { scrubBootInternalSecrets } from '../../../utils/child-process-environment.js';
 import {
   buildCliRuntimePrerequisites,
   type CliCommandResult,
+  inheritedSpawnEnv,
   parseCliAuthState,
 } from '../cli-auth.js';
+
+describe('inheritedSpawnEnv (#4774)', () => {
+  // Pinned here, not read from the scrub list: the keys a start's spawn
+  // environment must never carry.
+  const SCRUBBED = {
+    STATION_INTERNAL_API_TOKEN: 'internal-token',
+    STATION_UI_BOOTSTRAP_TOKEN: 'bootstrap-token',
+    STATION_STDOUT_LOGS: '0',
+    NODE_COMPILE_CACHE: '/cache',
+    STATION_SUPERVISOR_PID: '1',
+    STATION_SUPERVISOR_BIRTH: '2',
+    STATION_SUPERVISOR_IPC: '3',
+    STATION_SUPERVISOR_GENERATION: '4',
+    STATION_SERVICE_MANAGED: '1',
+    STATION_SERVICE_LAUNCHER: 'context',
+  };
+  const ORDINARY = {
+    PATH: '/usr/bin',
+    HOME: '/home/someone',
+    TMPDIR: '/tmp/ambient',
+    ANTHROPIC_API_KEY: 'fixture-key',
+    ANTHROPIC_AUTH_TOKEN: 'fixture-auth-token',
+    CLAUDE_CODE_OAUTH_TOKEN: 'fixture-oauth-token',
+    CLAUDE_CONFIG_DIR: '/home/someone/.claude',
+  };
+
+  test('removes the boot-internal secrets and supervisor settings, passes every other key through', () => {
+    const input = { ...SCRUBBED, ...ORDINARY };
+    const env = inheritedSpawnEnv(input);
+    for (const key of Object.keys(SCRUBBED))
+      expect(env, `${key} must be scrubbed`).not.toHaveProperty(key);
+    expect(env).toEqual(ORDINARY);
+    // The caller's object is left as it was.
+    expect(input).toEqual({ ...SCRUBBED, ...ORDINARY });
+  });
+
+  test("scrubs exactly what the start-side spawn environment's scrub does", () => {
+    const input = { ...SCRUBBED, ...ORDINARY };
+    expect(inheritedSpawnEnv(input)).toEqual(scrubBootInternalSecrets(input));
+  });
+});
 
 describe('parseCliAuthState', () => {
   test('treats explicit login-required output as unauthenticated', () => {
@@ -265,5 +308,111 @@ describe('buildCliRuntimePrerequisites', () => {
 
     await expect(pending).rejects.toThrow('probe cancelled');
     expect(observedSignals).toEqual([controller.signal, controller.signal]);
+  });
+});
+
+describe('buildCliRuntimePrerequisites detecting only', () => {
+  const found = (command: string) => `/test/bin/${command}`;
+  const base = {
+    command: 'tool',
+    displayName: 'Tool',
+    versionArgs: ['--version'],
+    authArgs: ['login', 'status'],
+    installStep: 'Install it.',
+    authStep: 'Log in.',
+  };
+
+  test('a program found on the path reads as installed and nothing is run', async () => {
+    const run = vi.fn(async () => ({ stdout: 'x', stderr: '', code: 0 }));
+    const detectAuthState = vi.fn(async () => 'authenticated' as const);
+    const rows = await buildCliRuntimePrerequisites({
+      ...base,
+      findBinary: found,
+      runCommand: run,
+      // May start the program, so a detect-only read must not call it.
+      detectAuthState,
+      detectOnly: true,
+    });
+    expect(run).not.toHaveBeenCalled();
+    expect(detectAuthState).not.toHaveBeenCalled();
+    expect(rows[0]).toMatchObject({ id: 'tool-cli', status: 'installed' });
+    // Without a file-only answer the sign-in row says Station has not asked.
+    expect(rows[1]).toMatchObject({ id: 'tool-auth', status: 'error' });
+  });
+
+  test('the sign-in row comes from the file-only reader when the adapter has one', async () => {
+    const run = vi.fn(async () => ({ stdout: 'x', stderr: '', code: 0 }));
+    const rows = await buildCliRuntimePrerequisites({
+      ...base,
+      findBinary: found,
+      runCommand: run,
+      detectOnly: true,
+      detectAuthStateFromFiles: async () => 'authenticated',
+    });
+    expect(run).not.toHaveBeenCalled();
+    expect(rows[1]).toMatchObject({ id: 'tool-auth', status: 'installed' });
+  });
+
+  test('an unknown sign-in while detecting is optional, says Station checks it once the engine is on, and adds no remedy', async () => {
+    const rows = await buildCliRuntimePrerequisites({
+      ...base,
+      findBinary: found,
+      detectOnly: true,
+      detectAuthStateFromFiles: async () => 'unknown',
+      // The full check's wording must not win over the detect-only one.
+      unverifiedAuthDescription: 'Tool has no sign-in check Station can run.',
+    });
+    const login = rows.find((row) => row.id === 'tool-auth');
+    expect(login).toMatchObject({
+      category: 'optional',
+      description:
+        'Station checks the Tool sign-in once this engine is turned on.',
+    });
+    expect(login?.installGuide).toBeUndefined();
+    // A required row would block the engine; nothing here does.
+    expect(
+      rows.filter(
+        (row) => row.category === 'required' && row.status !== 'installed',
+      ),
+    ).toEqual([]);
+  });
+
+  test('the full check still owns a required sign-in row for an unknown state', async () => {
+    const rows = await buildCliRuntimePrerequisites({
+      ...base,
+      findBinary: found,
+      runCommand: async () => ({ stdout: 'x', stderr: '', code: 0 }),
+      detectAuthState: async () => 'unknown',
+    });
+    expect(rows.find((row) => row.id === 'tool-auth')).toMatchObject({
+      category: 'required',
+      description: expect.stringMatching(/could not be verified safely/),
+    });
+  });
+
+  test('a program that is not found still reads as missing, and nothing is run', async () => {
+    const run = vi.fn(async () => ({ stdout: 'x', stderr: '', code: 0 }));
+    const rows = await buildCliRuntimePrerequisites({
+      ...base,
+      findBinary: () => null,
+      runCommand: run,
+      detectOnly: true,
+    });
+    expect(run).not.toHaveBeenCalled();
+    expect(rows.map((row) => [row.id, row.status])).toEqual([
+      ['tool-cli', 'missing'],
+      ['tool-auth', 'missing'],
+    ]);
+  });
+
+  test('without detectOnly the same inputs run the program, as before', async () => {
+    const run = vi.fn(async () => ({ stdout: 'x', stderr: '', code: 0 }));
+    await buildCliRuntimePrerequisites({
+      ...base,
+      findBinary: found,
+      runCommand: run,
+      detectAuthStateFromFiles: async () => 'unauthenticated',
+    });
+    expect(run).toHaveBeenCalledTimes(2);
   });
 });

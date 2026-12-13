@@ -509,6 +509,15 @@ export function mergeAppConfigUpdate(
       } else {
         delete merged[key];
       }
+    } else if (key === 'providerAllowanceReceipts') {
+      const receipts = { ...existing.providerAllowanceReceipts };
+      for (const [account, revision] of Object.entries(
+        updates.providerAllowanceReceipts ?? {},
+      )) {
+        if (revision === null) delete receipts[account];
+        else receipts[account] = revision;
+      }
+      merged[key] = receipts;
     } else if (key === 'telemetryTier') {
       merged[key] = { ...existing.telemetryTier, ...updates.telemetryTier };
     } else if (key === 'telemetryEnabled' && typeof value === 'boolean') {

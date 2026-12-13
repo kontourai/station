@@ -29,7 +29,7 @@ function slugify(value: string): string {
  */
 async function chooseStationEngine(page: import('@playwright/test').Page) {
   await page
-    .getByRole('button', { name: /Use a model connection/i })
+    .getByRole('button', { name: /Use a provider/i })
     .first()
     .click({ timeout: 15_000 });
   await expect(page.locator('#ae-name')).toBeVisible({ timeout: 15_000 });
@@ -91,8 +91,10 @@ test.describe('UI CRUD Smoke', () => {
         page.getByRole('dialog', { name: 'Starting Station', exact: true }),
       ).toHaveCount(0);
 
-      await page.getByPlaceholder('My Project').fill(projectName);
-      await page.getByRole('button', { name: 'Create', exact: true }).click();
+      await page.locator('#new-project-name').fill(projectName);
+      await page
+        .getByRole('button', { name: 'Create project', exact: true })
+        .click();
 
       await page.waitForURL(new RegExp(`/projects/${projectSlug}$`), {
         timeout: 10_000,
@@ -168,7 +170,7 @@ test.describe('UI CRUD Smoke', () => {
     // system prompt is required for a Station-engine agent — Create stays
     // disabled until it is authored (archive#3741).
     await page.locator('#ae-prompt').fill('You are a helpful smoke test.');
-    const createButton = page.getByRole('button', { name: 'Create Agent' });
+    const createButton = page.getByRole('button', { name: 'Create agent' });
     await expect(createButton).toBeEnabled({ timeout: 15_000 });
     await createButton.click();
 
@@ -177,7 +179,7 @@ test.describe('UI CRUD Smoke', () => {
     await page.waitForURL(new RegExp(`/agents/${agentSlug}(\\?|$)`), {
       timeout: 10_000,
     });
-    const saveButton = page.getByRole('button', { name: 'Save Changes' });
+    const saveButton = page.getByRole('button', { name: 'Save changes' });
     await expect(saveButton).toBeVisible({ timeout: 10_000 });
     await expect(page.getByRole('button', { name: /^Saving/ })).toHaveCount(0);
 
@@ -199,7 +201,7 @@ test.describe('UI CRUD Smoke', () => {
     });
 
     await page.reload();
-    await page.getByRole('button', { name: 'Save Changes' }).waitFor({
+    await page.getByRole('button', { name: 'Save changes' }).waitFor({
       timeout: 15_000,
     });
     await expect(page.locator('#ae-description')).toHaveValue(
@@ -210,9 +212,11 @@ test.describe('UI CRUD Smoke', () => {
     // §8 moved Delete out of the header row and behind More actions.
     await page.getByRole('button', { name: 'More actions' }).click();
     await page.getByRole('menuitem', { name: 'Delete' }).click();
-    const deleteDialog = page.getByRole('dialog', { name: 'Delete Agent' });
+    const deleteDialog = page.getByRole('alertdialog', {
+      name: 'Delete agent',
+    });
     await expect(deleteDialog).toBeVisible();
-    // `exact` matters: the dialog's own close button is "Close Delete Agent".
+    // `exact` matters: the dialog's own close button is "Close Delete agent".
     await deleteDialog
       .getByRole('button', { name: 'Delete', exact: true })
       .click();

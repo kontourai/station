@@ -10,6 +10,7 @@ import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -22,7 +23,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const dispatch = vi.hoisted(() => vi.fn());
 vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useHostRequestAuthorityScope: () => undefined,
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'http://station.test',
+    authorityKey: 'draft-discard-test',
+    isCurrent: () => true,
+  }),
 }));
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -144,6 +149,20 @@ function accepted(threadId: string) {
   };
 }
 
+async function discardAfterUndoWindow(
+  button: HTMLElement,
+  during?: () => void,
+) {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  fireEvent.click(button);
+  await act(async () => {});
+  during?.();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(8000);
+  });
+  vi.useRealTimers();
+}
+
 describe('#2312 discarding Drafts from the inbox', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -152,17 +171,46 @@ describe('#2312 discarding Drafts from the inbox', () => {
     queryClient = new QueryClient();
   });
 
+  it('retains Search focus after a delayed discard while still closing its open tab', async () => {
+    dispatch.mockResolvedValue(accepted(FRESH.threadId));
+    const rows = items([FRESH, WORKED], {
+      [FRESH.threadId]: {
+        agentSlug: 'fresh-agent',
+        status: 'idle',
+        orchestrationSessionStarted: true,
+        currentSessionId: FRESH.threadId,
+        conversationId: FRESH.threadId,
+        createdAt: NOW - 23 * HOUR,
+        messages: [],
+      },
+    });
+    const { onCloseChat } = renderPanel(rows, [FRESH.threadId]);
+    const search = screen.getByRole('searchbox', { name: 'Search chats' });
+    const discard = screen.getByRole('button', {
+      name: `Discard draft ${titleOf(rows, FRESH.threadId)}`,
+    });
+    discard.focus();
+    await discardAfterUndoWindow(discard, () => search.focus());
+    await waitFor(() =>
+      expect(onCloseChat).toHaveBeenCalledWith(FRESH.threadId),
+    );
+    expect(document.activeElement).toBe(search);
+  });
+
   it('an orchestration-only Draft is discarded by the server command, and the session list is re-read', async () => {
     dispatch.mockResolvedValue(accepted(FRESH.threadId));
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
     const rows = items([FRESH, WORKED]);
     const { onCloseChat } = renderPanel(rows);
 
-    const drafts = screen.getByRole('region', { name: 'Drafts' });
-    fireEvent.click(
-      within(drafts).getByRole('button', {
-        name: `Discard draft ${titleOf(rows, FRESH.threadId)}`,
-      }),
+    const drafts = screen.getByRole('region', { name: 'Open' });
+    const discard = within(drafts).getByRole('button', {
+      name: `Discard draft ${titleOf(rows, FRESH.threadId)}`,
+    });
+    discard.focus();
+    await discardAfterUndoWindow(discard);
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: /^Draft claude:worked[, ]/ }),
     );
 
     await waitFor(() =>
@@ -171,7 +219,7 @@ describe('#2312 discarding Drafts from the inbox', () => {
       }),
     );
     expect(dispatch).toHaveBeenCalledTimes(1);
-    expect(dispatch).toHaveBeenCalledWith({
+    expect(dispatch.mock.calls[0]?.[0]).toEqual({
       type: 'discardDraft',
       threadId: FRESH.threadId,
     });
@@ -211,14 +259,14 @@ describe('#2312 discarding Drafts from the inbox', () => {
     expect(row?.orchestrationThreadId).toBe(FRESH.threadId);
     const { onCloseChat } = renderPanel(rows, [FRESH.threadId]);
 
-    fireEvent.click(
+    await discardAfterUndoWindow(
       screen.getByRole('button', { name: `Discard draft ${row?.title}` }),
     );
 
     await waitFor(() =>
       expect(onCloseChat).toHaveBeenCalledWith(FRESH.threadId),
     );
-    expect(dispatch).toHaveBeenCalledWith({
+    expect(dispatch.mock.calls[0]?.[0]).toEqual({
       type: 'discardDraft',
       threadId: FRESH.threadId,
     });
@@ -240,7 +288,7 @@ describe('#2312 discarding Drafts from the inbox', () => {
     const rows = items([FRESH]);
     renderPanel(rows);
 
-    fireEvent.click(
+    await discardAfterUndoWindow(
       screen.getByRole('button', {
         name: `Discard draft ${titleOf(rows, FRESH.threadId)}`,
       }),
@@ -263,7 +311,7 @@ describe('#2312 discarding Drafts from the inbox', () => {
     const rows = items([FRESH]);
     const { onCloseChat } = renderPanel(rows, [FRESH.threadId]);
 
-    fireEvent.click(
+    await discardAfterUndoWindow(
       screen.getByRole('button', {
         name: `Discard draft ${titleOf(rows, FRESH.threadId)}`,
       }),
@@ -287,7 +335,7 @@ describe('#2312 discarding Drafts from the inbox', () => {
     const rows = items([FRESH]);
     renderPanel(rows);
 
-    fireEvent.click(
+    await discardAfterUndoWindow(
       screen.getByRole('button', {
         name: `Discard draft ${titleOf(rows, FRESH.threadId)}`,
       }),
@@ -296,55 +344,42 @@ describe('#2312 discarding Drafts from the inbox', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(BUSY);
   });
 
-  it('a Draft untouched for more than a day folds under "N older drafts" until opened', () => {
+  it('keeps older drafts directly available in Open and discardable', () => {
     const rows = items([FRESH, STALE]);
     renderPanel(rows);
-    const drafts = screen.getByRole('region', { name: 'Drafts' });
+    const open = screen.getByRole('region', { name: 'Open' });
+    expect(within(open).getByText(titleOf(rows, FRESH.threadId))).toBeTruthy();
     const staleTitle = titleOf(rows, STALE.threadId);
-    // Fixture guard: both are Drafts with distinct titles.
-    expect(staleTitle).not.toBe(titleOf(rows, FRESH.threadId));
-
+    expect(within(open).getByText(staleTitle)).toBeTruthy();
     expect(
-      within(drafts).getByText(titleOf(rows, FRESH.threadId)),
+      within(open).getByRole('button', { name: `Discard draft ${staleTitle}` }),
     ).toBeTruthy();
-    expect(within(drafts).queryByText(staleTitle)).toBeNull();
-    const toggle = within(drafts).getByRole('button', {
-      name: /1 older draft$/,
-    });
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-
-    fireEvent.click(toggle);
-
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(within(drafts).getByText(staleTitle)).toBeTruthy();
-    // Folded, not hidden from action: the older Draft is still discardable.
-    expect(
-      within(drafts).getByRole('button', {
-        name: `Discard draft ${staleTitle}`,
-      }),
-    ).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Drafts' })).toBeNull();
   });
 
-  it('folds by creation, not by clocks a stop or engine housekeeping moves', () => {
-    // #2312 review: stopping an idle engine rewrites `updatedAt`, and engine
-    // notifications move `lastEventAt`; neither is anyone touching the Draft.
+  it('engine housekeeping does not erase an unsent session’s Draft status', () => {
     const restarted = {
       ...draft('grok-build:restarted', 30 * HOUR, 'restarted-agent'),
       updatedAt: iso(HOUR),
       lastEventAt: iso(HOUR),
     };
-    const rows = items([FRESH, restarted]);
+    const rows = items([restarted]);
     renderPanel(rows);
-    const drafts = screen.getByRole('region', { name: 'Drafts' });
+    const open = screen.getByRole('region', { name: 'Open' });
     expect(
-      within(drafts).queryByText(titleOf(rows, restarted.threadId)),
-    ).toBeNull();
+      within(open).getByText(titleOf(rows, restarted.threadId)),
+    ).toBeTruthy();
     expect(
-      within(drafts).getByRole('button', { name: /1 older draft$/ }),
+      within(open).getByText('Draft', { selector: '.inbox-row__word' }),
+    ).toBeTruthy();
+    expect(
+      within(open).getByRole('button', {
+        name: `Discard draft ${titleOf(rows, restarted.threadId)}`,
+      }),
     ).toBeTruthy();
   });
 
-  it('the mobile switcher offers the same discard and the same fold', async () => {
+  it('moves phone Details focus on discard and preserves newer focus after a late reply', async () => {
     dispatch.mockResolvedValue(accepted(STALE.threadId));
     const rows = items([FRESH, STALE]);
     render(
@@ -362,27 +397,80 @@ describe('#2312 discarding Drafts from the inbox', () => {
       { wrapper: withQueryClient },
     );
     const staleTitle = titleOf(rows, STALE.threadId);
-    expect(screen.queryByText(staleTitle)).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: /1 older draft$/ }));
-    // The picker keeps one ⋯ per row (#3144); Discard is in its sheet.
-    fireEvent.click(
-      screen.getByRole('button', { name: `Details for ${staleTitle}` }),
+    expect(screen.getByText(staleTitle)).toBeTruthy();
+    const details = screen
+      .getByText(staleTitle, { exact: true })
+      .closest('button')!;
+    details.focus();
+    fireEvent.contextMenu(details);
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    const sheet = await screen.findByRole('dialog', {
+      name: `Details for ${staleTitle}`,
+    });
+    const discard = within(sheet).getByRole('button', {
+      name: `Discard draft ${staleTitle}`,
+    });
+    discard.focus();
+    await discardAfterUndoWindow(discard);
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: `Details for ${staleTitle}` }),
+      ).toBeNull(),
     );
-    fireEvent.click(
-      await screen.findByRole(
-        'button',
-        { name: `Discard draft ${staleTitle}` },
-        { timeout: 8000 },
-      ),
+    expect(document.activeElement).toBe(
+      screen.getByText(titleOf(rows, FRESH.threadId)).closest('button'),
     );
 
     await waitFor(() =>
-      expect(dispatch).toHaveBeenCalledWith({
+      expect(dispatch.mock.calls[0]?.[0]).toEqual({
         type: 'discardDraft',
         threadId: STALE.threadId,
       }),
     );
+
+    const freshTitle = titleOf(rows, FRESH.threadId);
+    let accept!: (result: ReturnType<typeof accepted>) => void;
+    const response = new Promise<ReturnType<typeof accepted>>((resolve) => {
+      accept = resolve;
+    });
+    dispatch.mockImplementationOnce(() => response);
+    const freshDetails = screen
+      .getByText(freshTitle, { exact: true })
+      .closest('button')!;
+    freshDetails.focus();
+    fireEvent.contextMenu(freshDetails);
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    const freshSheet = await screen.findByRole('dialog', {
+      name: `Details for ${freshTitle}`,
+    });
+    const freshDiscard = within(freshSheet).getByRole('button', {
+      name: `Discard draft ${freshTitle}`,
+    });
+    freshDiscard.focus();
+    await discardAfterUndoWindow(freshDiscard);
+    expect(dispatch.mock.calls[1]?.[0]).toEqual({
+      type: 'discardDraft',
+      threadId: FRESH.threadId,
+    });
+    fireEvent.click(
+      within(freshSheet).getByRole('button', { name: 'Close details' }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: `Details for ${freshTitle}` }),
+      ).toBeNull(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Search chats' }));
+    const search = screen.getByRole('searchbox', {
+      name: 'Search chats and tasks',
+    });
+    expect(document.activeElement).toBe(search);
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    await act(async () => accept(accepted(FRESH.threadId)));
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ['orchestration-sessions'],
+    });
+    expect(document.activeElement).toBe(search);
   });
 
   it('the mobile inbox names a completed parent with reported background work as active', () => {

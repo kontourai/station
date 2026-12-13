@@ -1,0 +1,9 @@
+{
+  "revision": "3df3edfbccda13e1a3dfce78c01330f8fcc21db0",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the pages citing the dock overlay state after fix round 3: it now remembers whether the open draft holds attachments, per dock pane, for the fill-only-if-empty request. Nothing those pages describe changed.","inputs":["src-ui/src/components/chat-dock/useChatDockOverlays.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the pages citing the dock overlay state after fix round 3: it now remembers whether the open draft holds attachments, per dock pane, for the fill-only-if-empty request. Nothing those pages describe changed.","inputs":["src-ui/src/components/chat-dock/useChatDockOverlays.ts"]}
+  ]
+}

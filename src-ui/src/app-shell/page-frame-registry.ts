@@ -1,5 +1,6 @@
 import type { PageFrameSpec } from '../components/page-frame';
 import type { NavigationView } from '../types';
+import { CUSTOMIZE_EYEBROW } from './CustomizeShell';
 import { APP_DESTINATION_REGISTRY } from './destination-registry';
 
 /**
@@ -43,31 +44,50 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
   // an ancestor and duplicated the title instead.
   guidance: SPLIT_PANE,
 
-  connections: {
-    title: 'Connections',
-    subtitle: 'Where work runs and what powers it',
-    width: 'narrow',
+  customize: {
+    title: 'Customize',
+    subtitle: 'The agents you run, what they run on, and what they can reach.',
   },
-  'connections-models': SPLIT_PANE,
-  'connections-model-edit': SPLIT_PANE,
-  'connections-engines': SPLIT_PANE,
-  'connections-engine-edit': SPLIT_PANE,
-  // A deep link into Add engine renders the same split pane as the rest of
-  // the Engines section, so it shares its frame.
-  'connections-engine-new': SPLIT_PANE,
+  // The Providers list and each provider's page are pages of their own.
+  'connections-models': { width: 'full', body: 'flow' },
+  'connections-model-edit': { width: 'full', body: 'flow' },
+  'connections-subscription': { width: 'full', body: 'flow' },
+  // Engines is a page of its own, grouped by what can run now; an engine's
+  // page sits under it with a way back. Neither keeps a list beside it.
+  'connections-engines': { width: 'full', body: 'flow' },
+  'connections-engine-edit': { width: 'full', body: 'flow' },
+  'connections-engine-new': {
+    width: 'narrow',
+    body: 'flow',
+    title: 'Add engine',
+  },
   'connections-tools': SPLIT_PANE,
   'connections-tool-edit': SPLIT_PANE,
   'connections-knowledge': {
-    eyebrow: 'Connections',
     title: 'Knowledge',
-    subtitle: 'The knowledge store and its attached namespaces.',
+    subtitle: 'What agents can look up',
     width: 'narrow',
   },
-  'connections-computers': { width: 'full', body: 'flow', flush: true },
+  // Hidden for the first release: no door leads here, and the address keeps
+  // working for relay invites. Devices and Stations are on the Station page.
+  'connections-computers': {
+    width: 'full',
+    body: 'flow',
+    flush: true,
+  },
+  // The Station page: its own left list beside the section, so the frame
+  // takes the page's full width and each section lays itself out.
+  station: {
+    width: 'full',
+    body: 'flow',
+  },
 
-  plugins: SPLIT_PANE,
+  apps: SPLIT_PANE,
+  // Each remaining catalogue (skills, tool servers, layouts, kits) is a
+  // page of its own, entered from where its kind is used; the view
+  // publishes its title ("Browse skills"). This is only the loading word.
   registry: {
-    title: 'Registry',
+    title: 'Browse',
     width: 'full',
     body: 'fill',
   },
@@ -79,9 +99,12 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
   developer: { eyebrow: 'Developer', width: 'full', body: 'fill' },
   schedule: {
     title: 'Automations',
-    subtitle: 'Recurring work and check-backs that run in a chat',
-    firstRunAnchor: 'schedule',
+    subtitle: 'Work an agent does on a schedule',
   },
+  // One automation's page. The view publishes the name (with its status),
+  // the way back and the creation line; the actions travel to the frame's
+  // action cell.
+  automation: { width: 'full', title: 'Automation' },
   settings: {
     title: 'Settings',
     // #2144: says what the page holds, not which storage tiers it spans —
@@ -91,7 +114,6 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
   },
   appearance: {
     title: 'Appearance',
-    subtitle: 'Mode, color theme and accent.',
     width: 'narrow',
   },
   profile: {
@@ -103,11 +125,8 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
     title: 'Notifications',
     // states the page's model in its own subtitle, and the two regions
     // below are named for exactly these two halves.
-    subtitle: 'Things that need you, and what happened.',
+    subtitle: 'Things that need you, and what happened',
     width: 'narrow',
-    // #2065: the first-run "Decisions are part of the record" step points
-    // here now that the global review queue is retired.
-    firstRunAnchor: 'notifications',
   },
 
   'project-session-board': { width: 'full', body: 'fill' },
@@ -186,7 +205,7 @@ const RESOLVED_FRAMES = ((): Record<
   for (const [type, spec] of Object.entries(FRAMES) as Array<
     [NavigationView['type'], PageFrameSpec | null]
   >) {
-    if (!spec || spec.title !== undefined) {
+    if (!spec) {
       resolved[type] = spec;
       continue;
     }
@@ -196,12 +215,23 @@ const RESOLVED_FRAMES = ((): Record<
     const destination = APP_DESTINATION_REGISTRY.getDestinationForView({
       type,
     } as NavigationView);
-    const title = destination?.label() ?? UNSURFACED_FALLBACK_TITLES[type];
-    resolved[type] = title ? { ...spec, title } : spec;
+    const title =
+      spec.title ?? destination?.label() ?? UNSURFACED_FALLBACK_TITLES[type];
+    // A page a Customize item hosts names Customize above its title: on a
+    // phone, where the list is hidden, that eyebrow is the way back.
+    const eyebrow = destination?.customizeNav
+      ? CUSTOMIZE_EYEBROW
+      : spec.eyebrow;
+    resolved[type] =
+      title === spec.title && eyebrow === spec.eyebrow
+        ? spec
+        : { ...spec, title, eyebrow };
   }
   return resolved;
 })();
 
 export function resolvePageFrame(view: NavigationView): PageFrameSpec | null {
+  if (view.type === 'connections-engine-edit' && view.id === 'new')
+    return RESOLVED_FRAMES['connections-engine-new'];
   return RESOLVED_FRAMES[view.type];
 }

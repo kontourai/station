@@ -89,7 +89,13 @@ export type DevicePlatformReadinessReason =
   | 'xcode-missing'
   | 'android-sdk-missing'
   | 'adb-missing'
-  | 'emulator-missing';
+  | 'emulator-missing'
+  /** The SDK's Command-line Tools (avdmanager) are not installed. */
+  | 'android-cmdline-tools-missing'
+  /** No Java runtime for the SDK tools was found. */
+  | 'java-missing'
+  /** No ffmpeg for Android screenshots and video was found. */
+  | 'ffmpeg-missing';
 
 export interface DevicePlatformReadiness {
   platform: 'ios' | 'android';
@@ -112,6 +118,20 @@ export interface DeviceToolchainVersions {
   tools: DeviceToolVersionReport[];
 }
 
+/**
+ * ffmpeg for Android screenshots and video. Station can download a pinned
+ * copy into its own home (no system install, no elevated privileges) only
+ * with the operator's literal consent; `unavailable` means it cannot offer
+ * one here (no pinned build for this platform), so the person installs
+ * ffmpeg themselves.
+ */
+export type DeviceFfmpegState =
+  | { state: 'ready' }
+  | { state: 'installable'; version: string; bytes: number }
+  | { state: 'installing'; receivedBytes: number; totalBytes: number }
+  | { state: 'failed'; version: string; bytes: number; detail: string }
+  | { state: 'unavailable' };
+
 export interface DeviceToolchainStatus {
   /** Always Station: these installs live under the Station home. */
   managedBy: 'station';
@@ -130,4 +150,16 @@ export interface DeviceToolchainStatus {
   /** The operator's agent-access choice. Off keeps manual device controls. */
   agentAccess: boolean;
   platforms: DevicePlatformReadiness[];
+  /** Operator reads only; absent where Station cannot report it. */
+  ffmpeg?: DeviceFfmpegState;
+}
+
+export const DEVICE_SETUP_SETTINGS_PATH =
+  '/settings?view=advanced&highlight=device-setup';
+
+export interface DeviceAccessProposal {
+  id: string;
+  state: 'pending' | 'approved' | 'declined' | 'expired';
+  version: string;
+  expiresAt: number;
 }

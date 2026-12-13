@@ -21,6 +21,7 @@ import type {
   GateRouteBackAttentionItem,
   NeedsInputAttentionItem,
   ProposedChangeAttentionItem,
+  PullRequestFeedbackAttentionItem,
   ReviewPendingAttentionItem,
   SessionFailedAttentionItem,
 } from '@kontourai/station-sdk';
@@ -28,7 +29,6 @@ import {
   acceptFlowException,
   DevicePairingRequestActionError,
   evaluateFlowGate,
-  sendOrchestrationTurn,
   useAcknowledgeAttentionItemMutation,
   useConfirmDevicePairingRequestMutation,
   useDenyDevicePairingRequestMutation,
@@ -38,9 +38,9 @@ import {
   useSystemStatusForApiBaseQuery,
 } from '@kontourai/station-sdk';
 import {
-  continueDelegatedTask,
-  respondToDelegatedTaskRequest,
-} from '@kontourai/station-sdk/client';
+  sendPullRequestFeedbackAgain,
+  turnOffPullRequestFeedback,
+} from '@kontourai/station-sdk/pull-request-feedback';
 import { operatorCliCommand } from '@kontourai/station-shared/ports';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -48,26 +48,30 @@ import {
   useApiBase,
   useHostRequestAuthorityScope,
 } from '../../contexts/ApiBaseContext';
+import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { openApprovalConversation } from '../../lib/openApprovalConversation';
 import {
   attentionKindLabel,
+  explainSessionFailure,
   isAcknowledgeableAttentionItem,
   isApprovalLivePending,
   isPeerHostedAttentionItem,
   peerAttentionElsewhereText,
   peerRequestDecision,
   sessionFailedIdentity,
-  sessionFailureCause,
 } from '../../utils/attention';
 import {
-  acknowledgeThenOpen,
   isPlainLeftClick,
   navigateToAttentionTarget,
+  openThenAcknowledge,
 } from '../../utils/attentionOpen';
 import { formatNotificationTime } from '../../utils/notifications';
+import { describeStationFailure } from '../../utils/stationFailure';
 import { StationToolLibraryProvider } from '../../views/agent-editor/ToolLibraryContext';
+import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import { Dialog } from '../Dialog';
+import { FlowGateDiagnostics } from '../flow/FlowGateDiagnostics';
 import { LazyBoundary } from '../LazyBoundary';
 import { DecisionError } from '../notifications/DecisionError';
 import {
@@ -82,7 +86,10 @@ import { NoticeAction } from '../notifications/NoticeAction';
 import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
 import { SkeletonList } from '../state';
 import { ExactRequestInline } from './ExactRequestInline';
+import { GuardianApprovalReason } from './GuardianApprovalReason';
 import './AttentionCard.css';
+import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
+import { consentReviewUrl } from '../../utils/consentReviewUrl';
 import { useProposedChangeDecision } from '../review/proposedChangeDecision';
 import {
   ACKNOWLEDGE_ATTENTION_ACTION,
@@ -107,6 +114,7 @@ export function AttentionCard({
   focused = false,
   context = [],
   menuItems,
+  onMarkDone,
 }: {
   item: AttentionItem;
   focused?: boolean;
@@ -119,6 +127,12 @@ export function AttentionCard({
    * visible dismiss exactly as it was.
    */
   menuItems?: readonly RowMenuItem[];
+  /**
+   * The inbox page's Mark done, which holds the write behind an Undo and
+   * also marks done the notifications this row stands for. Absent, the menu
+   * writes at once.
+   */
+  onMarkDone?: (item: AttentionItem) => void;
 }) {
   const cardRef = useRef<HTMLElement>(null);
   const menuMode = menuItems !== undefined;
@@ -136,7 +150,9 @@ export function AttentionCard({
             label: DISMISS_NOTIFICATION_ACTION.label,
             disabled: dismissNotification.isPending,
             onSelect: () =>
-              dismissNotification.mutate(item.source.notificationId),
+              onMarkDone
+                ? onMarkDone(item)
+                : dismissNotification.mutate(item.source.notificationId),
           },
         ]
       : isAcknowledgeableAttentionItem(item)
@@ -145,7 +161,8 @@ export function AttentionCard({
               id: 'dismiss',
               label: ACKNOWLEDGE_ATTENTION_ACTION.label,
               disabled: acknowledge.isPending,
-              onSelect: () => acknowledge.mutate(item.id),
+              onSelect: () =>
+                onMarkDone ? onMarkDone(item) : acknowledge.mutate(item.id),
             },
           ]
         : [];
@@ -171,7 +188,7 @@ export function AttentionCard({
                 {formatNotificationTime(item.updatedAt)}
               </time>
               {menuMode ? (
-                <RowMenu items={[...(menuItems ?? []), ...dismissItems]} />
+                <RowMenu items={[...dismissItems, ...(menuItems ?? [])]} />
               ) : null}
             </span>
           </div>
@@ -185,6 +202,9 @@ export function AttentionCard({
             item.body && (
               <div className="attention-item__detail">{item.body}</div>
             )
+          )}
+          {item.kind === 'approval' && !item.requestReference && (
+            <GuardianApprovalReason reason={item.guardianReason} />
           )}
           {item.kind === 'gate-route-back' && (
             <GateRouteBackDetail item={item} />
@@ -232,14 +252,21 @@ function SessionFailedDetail({
   showIdentity: boolean;
 }) {
   const identity = showIdentity ? sessionFailedIdentity(item) : null;
+  const { cause, details } = explainSessionFailure(item);
   return (
     <>
       <div
         className="attention-item__detail attention-item__detail--cause"
         data-testid="attention-cause"
       >
-        {sessionFailureCause(item)}
+        {cause}
       </div>
+      {details && (
+        <details className="attention-item__raw" data-testid="attention-raw">
+          <summary>Details</summary>
+          <p>{details}</p>
+        </details>
+      )}
       {identity && (
         <div
           className="attention-item__identity"
@@ -338,7 +365,107 @@ function AttentionAction({
     // the item resolves by configuring a connection, not by answering here.
     case 'setup-incomplete':
       return <OpenModelConnectionsLink href={item.openHref} />;
+    case 'pull-request-feedback':
+      return <PullRequestFeedbackActions item={item} />;
   }
+}
+
+/**
+ * Pull request feedback that needs a person. Paused: Send again is the
+ * primary action (one more round). The agent stopped: Send again would
+ * answer "not paused", so the way forward is the chat itself. Turning
+ * feedback off resolves either. A reader who may not change it gets the
+ * remedy instead of buttons that could only be refused.
+ */
+function PullRequestFeedbackActions({
+  item,
+}: {
+  item: PullRequestFeedbackAttentionItem;
+}) {
+  const scope = useHostRequestAuthorityScope();
+  const queryClient = useQueryClient();
+  const change = useMutation({
+    mutationFn: async (action: 'send-again' | 'turn-off') => {
+      if (!scope?.isCurrent())
+        throw new Error('This Station is no longer the one in view.');
+      const { conversationId, identity } = item.source;
+      const options = { requestScope: scope };
+      if (action === 'send-again')
+        await sendPullRequestFeedbackAgain(
+          scope.apiBase,
+          conversationId,
+          identity,
+          options,
+        );
+      else
+        await turnOffPullRequestFeedback(
+          scope.apiBase,
+          conversationId,
+          identity,
+          options,
+        );
+    },
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['attention'] }),
+        queryClient.invalidateQueries({ queryKey: ['pull-request-feedback'] }),
+      ]);
+    },
+  });
+  const sendAgain = item.viewerMayChange && item.reason !== 'agent-stopped';
+  return (
+    <>
+      {/* The one primary action first, so on a narrow card it leads the
+          first row instead of wrapping alone onto the last. */}
+      <div className="notice-actions">
+        {sendAgain ? (
+          <NoticeAction
+            type="button"
+            className="notice-action--primary"
+            disabled={change.isPending}
+            onClick={() => change.mutate('send-again')}
+          >
+            Send again
+          </NoticeAction>
+        ) : (
+          <a
+            className="button notice-action notice-action--primary"
+            href={item.openHref}
+          >
+            Open chat
+          </a>
+        )}
+        {item.pullRequestUrl && (
+          <a
+            className="button notice-action"
+            href={item.pullRequestUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Open pull request
+          </a>
+        )}
+        {item.viewerMayChange && (
+          <NoticeAction
+            type="button"
+            disabled={change.isPending}
+            onClick={() => change.mutate('turn-off')}
+          >
+            Turn off agent feedback
+          </NoticeAction>
+        )}
+      </div>
+      {!item.viewerMayChange && (
+        <div
+          className="attention-item__detail"
+          data-testid="attention-pr-feedback-remedy"
+        >
+          Change this from the chat on this Station's owner device.
+        </div>
+      )}
+      <MutationError error={change.error} />
+    </>
+  );
 }
 
 const loadRequestInspection = () =>
@@ -411,6 +538,7 @@ function ExactRequestAction({
  * `HostDevicePairingPanel`'s copy for the same statuses).
  */
 function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
+  useDecisionSurface('device-pairing-review');
   const confirmMutation = useConfirmDevicePairingRequestMutation();
   const denyMutation = useDenyDevicePairingRequestMutation();
   const busy = confirmMutation.isPending || denyMutation.isPending;
@@ -423,8 +551,11 @@ function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
   // limited. An older Station sends no requested scope: no list, and
   // Approve keeps whatever the request carries.
   const requestedScope = item.requestedScope ?? '';
+  // A delegation's scope is only described: it is approved exactly as asked,
+  // so it is never sent back and never offered as boxes to untick.
+  const shownScope = requestedScope || (item.delegationScope ?? '');
   const [kept, setKept] = useState<ReadonlySet<PairingScope>>(() =>
-    defaultKeptScope(requestedScope),
+    defaultKeptScope(shownScope),
   );
   // The card only says a device is asking; the details and the decision
   // open in a dialog.
@@ -438,19 +569,8 @@ function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
         transaction?: { reviewUrl?: string };
       })
     | null;
-  const safeConsentUrl = (value: string | undefined) => {
-    try {
-      const url = new URL(value ?? '');
-      const app = new URL(apiBase);
-      return url.protocol === 'https:' &&
-        url.hostname === app.hostname &&
-        url.origin !== app.origin
-        ? url.href
-        : undefined;
-    } catch {
-      return undefined;
-    }
-  };
+  const safeConsentUrl = (value: string | undefined) =>
+    consentReviewUrl(apiBase, value);
   const signInUrl = safeConsentUrl(error?.signInUrl);
   const reviewUrl =
     error?.status === 202
@@ -458,38 +578,42 @@ function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
       : undefined;
   const decision = (
     <div className="notice-actions">
-      <NoticeAction
-        type="button"
-        className="notice-action--primary"
-        disabled={busy}
-        onClick={() => {
-          const scope = requestedScope
-            ? keptScopeForApproval(requestedScope, kept)
-            : undefined;
-          confirmMutation.mutate(
-            scope === undefined
-              ? item.source.requestId
-              : { requestId: item.source.requestId, scope },
-            // Decided: close rather than offer the same decision again
-            // until the item refreshes away.
-            { onSuccess: () => setReviewing(false) },
-          );
-        }}
-      >
-        Approve
-      </NoticeAction>
-      <NoticeAction
-        type="button"
-        className="notice-action--danger"
-        disabled={busy}
-        onClick={() =>
-          denyMutation.mutate(item.source.requestId, {
-            onSuccess: () => setReviewing(false),
-          })
-        }
-      >
-        Deny
-      </NoticeAction>
+      {item.viewerCanApprove !== false && (
+        <NoticeAction
+          type="button"
+          className="notice-action--primary"
+          disabled={busy}
+          onClick={() => {
+            const scope = requestedScope
+              ? keptScopeForApproval(requestedScope, kept)
+              : undefined;
+            confirmMutation.mutate(
+              scope === undefined
+                ? item.source.requestId
+                : { requestId: item.source.requestId, scope },
+              // Decided: close rather than offer the same decision again
+              // until the item refreshes away.
+              { onSuccess: () => setReviewing(false) },
+            );
+          }}
+        >
+          Approve
+        </NoticeAction>
+      )}
+      {item.viewerCanDeny !== false && (
+        <NoticeAction
+          type="button"
+          className="notice-action--danger"
+          disabled={busy}
+          onClick={() =>
+            denyMutation.mutate(item.source.requestId, {
+              onSuccess: () => setReviewing(false),
+            })
+          }
+        >
+          Deny
+        </NoticeAction>
+      )}
     </div>
   );
   return (
@@ -525,13 +649,15 @@ function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
           onClose={() => setReviewing(false)}
           footer={decision}
         >
-          {requestedScope ? (
+          {shownScope ? (
             <RequestedScopeChecklist
               deviceName={item.deviceName}
-              requestedScope={requestedScope}
+              requestedScope={shownScope}
               kept={kept}
               onChange={setKept}
               disabled={busy}
+              // A delegation is approved exactly as asked.
+              allowLimit={item.requestKind !== 'delegation'}
             />
           ) : (
             <p className="attention-item__detail">{item.body}</p>
@@ -554,7 +680,7 @@ function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
             </p>
           )}
           <MutationError
-            error={describePairingActionError(
+            safeDescription={describePairingActionError(
               reviewUrl ? null : confirmMutation.error,
               item,
               'approve',
@@ -564,7 +690,7 @@ function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
             )}
           />
           <MutationError
-            error={describePairingActionError(
+            safeDescription={describePairingActionError(
               denyMutation.error,
               item,
               'deny',
@@ -630,27 +756,20 @@ function describePairingActionError(
   action: 'approve' | 'deny',
   operatorCli: string,
   kept: ReadonlySet<PairingScope>,
-): unknown {
+): string | null {
   if (error == null) return null;
-  if (!(error instanceof DevicePairingRequestActionError)) return error;
+  if (!(error instanceof DevicePairingRequestActionError))
+    return describeStationFailure(error).body;
   if (error.status === 401) {
-    return new Error(
-      "This device's access to this Station needs review. Reconnect it, then try again.",
-    );
+    return "This device's access to this Station needs review. Reconnect it, then try again.";
   }
   if (error.status === 403 && action === 'approve') {
-    return new Error(
-      pairingApprovalRemedy(item, operatorCli, kept, elevatedLabels(kept)),
-    );
+    return pairingApprovalRemedy(item, operatorCli, kept, elevatedLabels(kept));
   }
   if (error.status === 404 || error.status === 410) {
-    return new Error(
-      'That access request has already expired or been removed.',
-    );
+    return 'That access request has already expired or been removed.';
   }
-  return new Error(
-    `This Station could not ${action} that access request. Try again.`,
-  );
+  return `This Station could not ${action} that access request. Try again.`;
 }
 
 /**
@@ -671,6 +790,7 @@ function ProposedChangeActions({
 }: {
   item: ProposedChangeAttentionItem;
 }) {
+  useDecisionSurface('proposed-change');
   const decision = useProposedChangeDecision(INBOX_DECISION_SURFACE);
   return (
     <>
@@ -739,6 +859,7 @@ function ApprovalActions({
   const mutation = useNotificationActionMutation();
   const dismissMutation = useDismissNotificationMutation();
   const livePending = isApprovalLivePending(item);
+  useDecisionSurface('attention-approval-actions', livePending);
   // archive#3779: measured — this does NOT delete. `DELETE /notifications/:id`
   // sets `status: 'dismissed'` and keeps the record; what differs from the bulk
   // acknowledge is the subject and terminality, not destruction.
@@ -879,22 +1000,15 @@ function PeerRequestDecisionActions({
 }: {
   reference: AttentionPeerRequestReference;
 }) {
+  useDecisionSurface('peer-request-decision');
   const scope = useHostRequestAuthorityScope();
+  const answer = useApprovalAnswering(scope?.apiBase ?? '');
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: (decision: 'accept' | 'decline') => {
       if (!scope?.isCurrent())
         throw new Error('Reconnect to this Station to decide this request.');
-      return respondToDelegatedTaskRequest(
-        scope.apiBase,
-        reference.taskId,
-        {
-          requestId: reference.requestId,
-          decision,
-          environmentId: reference.environmentId,
-        },
-        { requestScope: scope },
-      );
+      return answer.task(reference, decision, scope);
     },
     onSuccess: async () => {
       await Promise.all([
@@ -909,7 +1023,9 @@ function PeerRequestDecisionActions({
         <NoticeAction
           type="button"
           className="notice-action--primary"
-          disabled={mutation.isPending || mutation.isSuccess}
+          disabled={
+            !scope?.isCurrent() || mutation.isPending || mutation.isSuccess
+          }
           onClick={() => mutation.mutate('accept')}
         >
           Allow
@@ -917,7 +1033,9 @@ function PeerRequestDecisionActions({
         <NoticeAction
           type="button"
           className="notice-action--danger"
-          disabled={mutation.isPending || mutation.isSuccess}
+          disabled={
+            !scope?.isCurrent() || mutation.isPending || mutation.isSuccess
+          }
           onClick={() => mutation.mutate('decline')}
         >
           Deny
@@ -947,26 +1065,14 @@ function PeerInputAnswer({
   itemId: string;
 }) {
   const scope = useHostRequestAuthorityScope();
+  const answering = useApprovalAnswering(scope?.apiBase ?? '');
   const queryClient = useQueryClient();
   const [answer, setAnswer] = useState('');
   const mutation = useMutation({
     mutationFn: (message: string) => {
       if (!scope?.isCurrent())
         throw new Error('Reconnect to this Station to answer this request.');
-      return continueDelegatedTask(
-        scope.apiBase,
-        reference.taskId,
-        {
-          message,
-          environmentId: reference.environmentId,
-          expectedInputRequest: {
-            threadId: reference.threadId,
-            requestId: reference.requestId,
-            requestEventId: reference.requestEventId,
-          },
-        },
-        { requestScope: scope },
-      );
+      return answering.taskInput(reference, message, scope);
     },
     onSuccess: async () => {
       setAnswer('');
@@ -1045,50 +1151,14 @@ function ScopedInputReply({
   );
 }
 function LegacyNeedsInputAction({ item }: { item: NeedsInputAttentionItem }) {
-  const [answer, setAnswer] = useState('');
-  const queryClient = useQueryClient();
-  const mutation = useMutation({
-    mutationFn: (text: string) =>
-      sendOrchestrationTurn({ threadId: item.source.threadId, text }),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['attention'] }),
-        queryClient.invalidateQueries({ queryKey: ['orchestration-sessions'] }),
-      ]);
-    },
-  });
   return (
     <>
-      <form
-        className="attention-answer"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (answer.trim()) mutation.mutate(answer);
-        }}
-      >
-        <label htmlFor={`attention-answer-${item.id}`}>
-          Answer this session
-        </label>
-        <textarea
-          id={`attention-answer-${item.id}`}
-          value={answer}
-          onChange={(event) => setAnswer(event.target.value)}
-        />
-        <NoticeAction
-          type="submit"
-          className="notice-action--primary"
-          disabled={!answer.trim() || mutation.isPending}
-        >
-          Send answer
-        </NoticeAction>
-      </form>
+      <p>Open the session to answer this request.</p>
       <OpenSessionLink href={item.openHref} />
-      <MutationError error={mutation.error} />
     </>
   );
 }
 
-/** Without an exact request reference, review continues in the session. */
 function OpenSessionAction({ item }: { item: ReviewPendingAttentionItem }) {
   return (
     <a className="attention-open-link" href={item.openHref}>
@@ -1099,8 +1169,8 @@ function OpenSessionAction({ item }: { item: ReviewPendingAttentionItem }) {
 
 /**
  * archive#1914: `session-failed` is DERIVED on every read (see the item's
- * own doc comment), so "Dismiss" here does not delete a stored notification
- * the way every other Dismiss button does — it records an acknowledgement of
+ * own doc comment), so "Mark done" here (the shared action model's label) does
+ * not delete anything — it records an acknowledgement of
  * THIS version of the failure (`AttentionProjectionService.acknowledge`) and
  * the item drops out of the actionable count while staying visible as
  * history. A session that fails again later (a newer `updatedAt`) surfaces
@@ -1109,6 +1179,7 @@ function OpenSessionAction({ item }: { item: ReviewPendingAttentionItem }) {
 function SessionFailedAction({ item }: { item: SessionFailedAttentionItem }) {
   const { apiBase } = useApiBase();
   const mutation = useAcknowledgeAttentionItemMutation(apiBase);
+  const { action } = explainSessionFailure(item);
   return (
     <>
       {/*
@@ -1116,24 +1187,38 @@ function SessionFailedAction({ item }: { item: SessionFailedAttentionItem }) {
        * The asymmetry between the two was the bug — both are the user acting
        * on this row, and only one of them decremented the badge.
        *
-       * `onOpen` is what makes that true. `OpenSessionLink` returns early
-       * without it (`if (!onOpen || !isPlainLeftClick(event)) return`), so the
-       * comment above described a behaviour the DOM stopped having when D9
-       * (ed3e767) rewrote this component and dropped the prop — a label
-       * nothing derived, with its own test left red on main to say so.
+       * `onOpen` is what makes that true: without it `OpenSessionLink`
+       * navigates and records nothing. D9 (ed3e767) once dropped the prop,
+       * and its own test was left red on main to say so.
        */}
       <OpenSessionLink
         href={item.openHref}
         onOpen={() => mutation.mutateAsync(item.id)}
       />
+      {action && (
+        <a
+          className="attention-open-link"
+          href={action.href}
+          onClick={(event) => {
+            if (!isPlainLeftClick(event)) return;
+            event.preventDefault();
+            void openThenAcknowledge({
+              acknowledge: () => mutation.mutateAsync(item.id),
+              navigate: () => navigateToAttentionTarget(action.href),
+            });
+          }}
+        >
+          {action.label}
+        </a>
+      )}
     </>
   );
 }
 
 /**
  * A dismissal hides an attention fact; it does not resolve its source, and it
- * destroys nothing — so it keeps the word "Dismiss" (archive#3779), read from
- * the shared action model rather than written here.
+ * destroys nothing. Its label, "Mark done", is read from the shared action
+ * model (archive#3779) rather than written here.
  */
 function DismissAttentionItem({ item }: { item: AttentionItem }) {
   const { apiBase } = useApiBase();
@@ -1172,11 +1257,10 @@ function GateRouteBackDetail({ item }: { item: GateRouteBackAttentionItem }) {
 }
 
 /**
- * Shared affordance for `gate-route-back` and `gate-blocked`: a deep link
- * into the owning Flow run console plus an optional re-evaluate, which posts
- * to the same `POST .../runs/:runId/evaluate` route the console itself uses
- * — resolving the gate here produces the identical run-history trail as
- * resolving it in place.
+ * Shared affordance for `gate-route-back` and `gate-blocked`: Re-evaluate,
+ * which posts to the same `POST .../runs/:runId/evaluate` route the console
+ * uses (so the run history is identical), plus a link to the Flow run console
+ * while the Flow preview is on.
  */
 function GateReEvaluateAction({
   item,
@@ -1207,6 +1291,21 @@ function GateReEvaluateAction({
       </div>
       <OpenFlowConsoleLink href={item.openHref} />
       <MutationError error={mutation.error} />
+      {mutation.data?.reopened && (
+        <div className="attention-item__detail" role="status">
+          <p>
+            The completed run reopened after {mutation.data.reopened.gateId}{' '}
+            returned {mutation.data.reopened.verdict}.
+          </p>
+          {mutation.data.reopened.missing.length > 0 && (
+            <p>
+              Evidence still needed for{' '}
+              {mutation.data.reopened.missing.join(', ')}.
+            </p>
+          )}
+          <FlowGateDiagnostics details={mutation.data.reopened.diagnostics} />
+        </div>
+      )}
     </>
   );
 }
@@ -1267,6 +1366,7 @@ function AcceptExceptionDialog({
   onCancel: () => void;
   onSubmit: (input: { reason: string; authority: string }) => void;
 }) {
+  useDecisionSurface('gate-exception');
   const [reason, setReason] = useState('');
   const [authority, setAuthority] = useState('');
   const reasonId = useId();
@@ -1334,12 +1434,12 @@ function invalidateGateQueries(
 }
 
 /**
- * `onOpen`, when supplied, runs to completion before the browser leaves for
- * `href` (archive#3203) — see `acknowledgeThenOpen`. Without it the link keeps
- * its plain, untouched `<a href>` behaviour, which is what every kind other
- * than `session-failed` still wants: none of them has an acknowledgement to
- * record, and the server ignores an ack recorded against them anyway
- * (`decorateAcknowledgement` returns early for every other kind).
+ * A plain click opens `href` inside the running app, never a document
+ * reload; a modified click keeps the browser's own gesture. `onOpen`, when
+ * supplied, records the acknowledgement after the navigation (archive#3203,
+ * `openThenAcknowledge`). Only `session-failed` supplies one: the server
+ * ignores an ack recorded against any other kind
+ * (`decorateAcknowledgement` returns early for them).
  */
 function OpenSessionLink({
   href,
@@ -1355,9 +1455,9 @@ function OpenSessionLink({
       className="attention-open-link"
       href={href}
       onClick={(event) => {
-        if (!onOpen || !isPlainLeftClick(event)) return;
+        if (!isPlainLeftClick(event)) return;
         event.preventDefault();
-        void acknowledgeThenOpen({
+        void openThenAcknowledge({
           acknowledge: onOpen,
           navigate: () => navigateToAttentionTarget(href),
         });
@@ -1368,7 +1468,10 @@ function OpenSessionLink({
   );
 }
 
+/** No link while the Flow preview is off: the console would only say so. */
 function OpenFlowConsoleLink({ href }: { href: string }) {
+  const { flow } = useDeveloperFeatures();
+  if (!flow) return null;
   return (
     <a className="attention-open-link" href={href}>
       Open flow console
@@ -1379,16 +1482,22 @@ function OpenFlowConsoleLink({ href }: { href: string }) {
 function OpenModelConnectionsLink({ href }: { href: string }) {
   return (
     <a className="attention-open-link" href={href}>
-      Open model connections
+      Open providers
     </a>
   );
 }
 
-function MutationError({ error }: { error: unknown }) {
-  if (error == null) return null;
+function MutationError({
+  error,
+  safeDescription,
+}: {
+  error?: unknown;
+  safeDescription?: string | null;
+}) {
+  if (error == null && safeDescription == null) return null;
   return (
     <p className="attention-error" role="alert">
-      {error instanceof Error ? error.message : 'Unable to update inbox item.'}
+      {safeDescription ?? describeStationFailure(error).body}
     </p>
   );
 }

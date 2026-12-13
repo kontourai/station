@@ -1,0 +1,7 @@
+{
+  "revision": "9f4b5e96bc02987bb6d4e8b4b6c168ea29893f75",
+
+  "notes": [
+    {"path":"docs/learn/walkthroughs.md","note":"Read the Connections scene again. The Providers wording from the previous round stands; this round changed the Providers list page and the shared page-layout rules, which the scene's historical captures do not show (it still labels them as predating Customize).","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/ProviderSettingsView.tsx","src-ui/src/views/page-layout.css"]}
+  ]
+}

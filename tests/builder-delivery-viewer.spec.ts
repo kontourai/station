@@ -22,7 +22,6 @@ import {
   buildExamplePlugin,
   installPluginWithConsent,
 } from './helpers/install-plugin';
-import { dismissSetupLauncher } from './helpers/orchestration';
 
 const projectDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 const pluginDir = join(projectDir, 'examples', 'builder-delivery-viewer');
@@ -320,7 +319,6 @@ test.describe('Builder Delivery Viewer plugin', () => {
     // pending consent, so the viewer's data fetch 403s until the host
     // approval flow runs. Same walk as fieldwork-review.spec.ts.
     await page.goto('/plugins');
-    await dismissSetupLauncher(page);
     await page.getByText('Builder Delivery Viewer', { exact: true }).click();
     await page
       .getByRole('button', { name: 'Review request', exact: true })

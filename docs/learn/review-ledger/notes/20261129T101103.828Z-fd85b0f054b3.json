@@ -1,0 +1,9 @@
+{
+  "revision": "c9526c42ea544b3d53a84bb62b5b88b49a2123cf",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked for workload memory, OOM ordering and idle recycle claims after #5706: idle engines get a higher OOM score than one in a turn, an idle Session over the threshold parks early through the normal park path, the slice keeps its MemoryMax ceiling with no MemoryHigh throttle, and macOS gets process-only sampling. Nothing else this document says is affected.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked for workload memory, OOM ordering and idle recycle claims after #5706: idle engines get a higher OOM score than one in a turn, an idle Session over the threshold parks early through the normal park path, the slice keeps its MemoryMax ceiling with no MemoryHigh throttle, and macOS gets process-only sampling. Nothing else this document says is affected.","inputs":["docs/reference/config.md"]}
+  ]
+}

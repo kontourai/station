@@ -4,6 +4,7 @@ import {
   getBlockingAccessibilityViolations,
 } from './helpers/accessibility';
 import { contrastRatio } from './helpers/color-contrast';
+import { firstRunEngines } from './helpers/first-run-engines-fixture';
 
 const project = {
   id: 'project-a11y',
@@ -79,12 +80,23 @@ async function mockCoreApp(page: Page, firstRun = false) {
       await route.fulfill(json(firstRun ? [] : [project]));
       return;
     }
+    if (firstRun && path === '/api/connections/agents') {
+      await route.fulfill(json(firstRunEngines));
+      return;
+    }
     if (path === `/api/projects/${project.slug}`) {
       await route.fulfill(json(project));
       return;
     }
     if (path === `/api/projects/${project.slug}/layouts`) {
       await route.fulfill(json([]));
+      return;
+    }
+    // The first-run Home reads a real, pristine Station for everything it
+    // does not stage here (identity, authority, work): empty lists in the
+    // wrong shape would leave it loading.
+    if (firstRun) {
+      await route.fallback();
       return;
     }
     await route.fulfill(json([]));
@@ -96,7 +108,7 @@ test.describe('core journey accessibility gate', () => {
     page,
   }) => {
     // #1046: same measurement artifact the surface loop below documents —
-    // the setup launcher renders over `/`'s own `.route-transition`-wrapped
+    // the first-run Home is `/`'s own `.route-transition`-wrapped
     // HomeView, whose `route-enter` entrance starts at `opacity: 0`. Landing
     // an axe scan mid-entrance intermittently flagged real, passing token
     // pairs (`.home-view__eyebrow`'s --text-muted-on-bg-primary was 5.16:1
@@ -105,12 +117,18 @@ test.describe('core journey accessibility gate', () => {
     // motion here removes the artifact the same way it does for the
     // surface-loop tests; it weakens no assertion and allowlists nothing.
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.addInitScript(() => {
-      localStorage.removeItem('station:onboarding-setup-dismissed');
-    });
     await mockCoreApp(page, true);
     await page.goto('/');
-    await expect(page.getByTestId('setup-launcher')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Start your first conversation' }),
+    ).toBeVisible({ timeout: 20_000 });
+    // A rendered engine row, so the scan covers what the first-run Home lists.
+    await expect(page.getByTestId('home-found-engines')).toContainText(
+      'Claude Code',
+    );
+    await expect(page.getByTestId('home-found-engines')).toContainText(
+      'Sign-in not checked',
+    );
     await expectNoBlockingAccessibilityViolations(page, 'first-run');
   });
 
@@ -126,16 +144,14 @@ test.describe('core journey accessibility gate', () => {
       name: 'agents',
       path: '/agents',
       // views/AgentsView.tsx — SplitPaneLayout searchPlaceholder
-      ready: (page: Page) => page.getByPlaceholder('Search agents...'),
+      ready: (page: Page) => page.getByPlaceholder('Search agents…'),
     },
     {
-      name: 'connections',
-      path: '/connections',
-      // `ConnectionsHub` resolves this entry route to a section. The shared
-      // rail is the stable surface that proves that resolution completed,
-      // rather than auditing the otherwise-empty resolver frame.
-      ready: (page: Page) =>
-        page.getByRole('tablist', { name: 'Connection sections' }),
+      name: 'customize',
+      path: '/customize',
+      // The landing's own item list, which renders once the route's chunk has
+      // resolved, rather than the shell chrome that is there either way.
+      ready: (page: Page) => page.locator('.customize-landing'),
     },
     {
       name: 'guidance',
@@ -344,7 +360,7 @@ test.describe('core journey accessibility gate', () => {
     await trigger.focus();
     await trigger.press('Enter');
 
-    const dialog = page.getByRole('dialog', {
+    const dialog = page.getByRole('alertdialog', {
       name: 'Reset Station settings',
     });
     await expect(dialog).toBeVisible();
@@ -444,7 +460,7 @@ test.describe('core journey accessibility gate', () => {
     await mockCoreApp(page);
     await page.goto(`/projects/${project.slug}`);
     await page.getByRole('button', { name: 'New Project' }).click();
-    const name = page.getByPlaceholder('My Project');
+    const name = page.locator('#new-project-name');
     const close = page.getByRole('button', { name: 'Close new project' });
     await expect
       .poll(async () => (await name.boundingBox())?.width ?? 0)
@@ -453,7 +469,10 @@ test.describe('core journey accessibility gate', () => {
       .poll(async () => (await close.boundingBox())?.width ?? 0)
       .toBe(44);
     await name.fill('Contrast proof');
-    const create = page.getByRole('button', { name: 'Create', exact: true });
+    const create = page.getByRole('button', {
+      name: 'Create project',
+      exact: true,
+    });
 
     // `.editor-btn` animates `color` and `background-color`, so a measurement
     // taken right after the `data-theme` flip reads the PREVIOUS theme's

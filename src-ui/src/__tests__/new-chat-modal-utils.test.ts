@@ -27,6 +27,33 @@ import {
 import type { AgentData } from '../contexts/AgentsContext';
 
 describe('new-chat-modal-utils', () => {
+  test('older servers retain repository labels from acquisition provenance in both projections', () => {
+    const project = {
+      slug: 'demo',
+      name: 'Demo',
+      workingDirectory: '/work/demo',
+      repositorySource: {
+        canonicalRemote: 'https://github.com/example/demo.git',
+      },
+    } as any;
+    expect(
+      buildContextOptions([project]).find((option) => option.value === 'demo'),
+    ).toMatchObject({
+      repository: 'example/demo',
+      repositoryRemote: 'https://github.com/example/demo.git',
+    });
+    expect(
+      resolveNewChatWorkspaceHint({
+        agent: undefined,
+        project,
+        acpConnections: [],
+      }),
+    ).toMatchObject({
+      repository: 'example/demo',
+      repositoryRemote: 'https://github.com/example/demo.git',
+    });
+  });
+
   test('scopes pre-session model overrides to context and provider binding', () => {
     const agent = {
       slug: agentId('station'),
@@ -823,7 +850,7 @@ describe('new-chat-modal-utils', () => {
           slug: 'unavailable-global',
           name: 'Unavailable global',
           available: false,
-          unavailableReason: 'A model connection is required.',
+          unavailableReason: 'A provider is required.',
           execution: { agentConnectionId: 'removed-connection' },
         },
         {
@@ -1614,6 +1641,46 @@ describe('new-chat-modal-utils', () => {
       ]);
     });
 
+    test('a runnable alias stays beside an authored Agent: authoring never takes the engine away (#5401)', () => {
+      const runnableAlias = {
+        ...codexAlias,
+        available: true,
+        unavailableReason: undefined,
+        enable: undefined,
+      };
+      const viewModel = viewModelFor([runnableAlias, authoredCodexAgent]);
+      expect(viewModel.flatList.map((agent) => agent.slug).sort()).toEqual([
+        'codex',
+        'codex-agent',
+      ]);
+    });
+
+    test('an alias is still hidden behind an Agent the engine itself created, runnable or not (#5401)', () => {
+      const engineCreated = {
+        slug: 'codex-engine',
+        name: 'Codex',
+        available: true,
+        execution: { agentConnectionId: 'codex' },
+        provenance: {
+          origin: 'engine-detection',
+          engineId: 'codex',
+          detectedAt: '2026-11-23T00:00:00Z',
+        },
+      } as any;
+      const runnableAlias = {
+        ...codexAlias,
+        available: true,
+        unavailableReason: undefined,
+        enable: undefined,
+      };
+      for (const alias of [codexAlias, runnableAlias]) {
+        const viewModel = viewModelFor([alias, engineCreated]);
+        expect(viewModel.flatList.map((agent) => agent.slug)).toEqual([
+          'codex-engine',
+        ]);
+      }
+    });
+
     test('deleting the authored agent naturally un-hides the alias — derived state, no persistence', () => {
       const viewModel = viewModelFor([codexAlias]);
       expect(viewModel.flatList.map((agent) => agent.slug)).toEqual(['codex']);
@@ -1668,6 +1735,28 @@ describe('new-chat-modal-utils', () => {
    * read back `/private/tmp/s1089-elsewhere` — while this control said
    * "~ (defaults to home)".
    */
+  test('uses verified repository identity in workspace and project-picker labels while retaining the path', () => {
+    const project = {
+      id: 'repository-project',
+      slug: 'repository',
+      name: 'Repository',
+      workingDirectory: '/work/station',
+      repositoryDisplay: 'github.com/kontourai/station',
+    };
+    const hint = resolveNewChatWorkspaceHint({
+      project,
+      agent: undefined,
+      acpConnections: [],
+    });
+    expect(workspaceHintText(hint)).toBe('Runs in kontourai/station');
+    expect(hint).toMatchObject({ path: '/work/station' });
+    expect(buildContextOptions([project])[1]).toMatchObject({
+      repository: 'kontourai/station',
+      repositoryRemote: 'github.com/kontourai/station',
+      workingDirectory: '/work/station',
+    });
+  });
+
   describe('resolveNewChatWorkspaceHint (#1089)', () => {
     const acpConnections = [
       { id: 'oc-elsewhere', cwd: '/tmp/s1089-elsewhere', currentModel: null },

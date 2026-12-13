@@ -4,7 +4,6 @@ import { contrastRatio } from './helpers/color-contrast';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
-  dismissSetupLauncher,
   installMockOrchestrationConversationEventWindow,
   installMockOrchestrationEventWindow,
   installMockOrchestrationSse,
@@ -169,7 +168,6 @@ test.describe('MCP elicitation form (#3284)', () => {
 
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/projects/dev/layouts/code?chat=conv-1');
-    await dismissSetupLauncher(page);
     await openChatRegion(page);
     await waitForMockOrchestrationSse(page);
     await page.addStyleTag({
@@ -360,7 +358,6 @@ test.describe('MCP prompt in the slash menu (#3284)', () => {
 
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/projects/dev/layouts/code?chat=conv-1');
-    await dismissSetupLauncher(page);
     await openChatRegion(page);
     await waitForMockOrchestrationSse(page);
     await page.addStyleTag({

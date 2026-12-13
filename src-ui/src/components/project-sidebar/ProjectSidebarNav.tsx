@@ -49,9 +49,7 @@ export function ProjectSidebarNav({
     // `main` holds one surface. #1582 D4 made this row a pressed toggle
     // because it placed the surface in a DOCK beside whatever page was
     // current and never navigated; it now navigates, so it takes the
-    // current-page state and no longer reports `aria-pressed`. A docked
-    // Activity is a pane beside the page — its dock region's toolbar toggle
-    // and ⌘⇧A carry that state, not this row.
+    // current-page state and no longer reports `aria-pressed`.
     const isCurrent = destination.regionSurface
       ? (activePath ?? window.location.pathname) === '/' &&
         regionModel?.regions.main.occupant === destination.regionSurface
@@ -83,15 +81,6 @@ export function ProjectSidebarNav({
         }}
         title={collapsed ? label : undefined}
         aria-label={label}
-        // archive#2652: a stable anchor per management group so the
-        // first-run tour can point at a real nav affordance. Derived
-        // from the registry's semantic owner, so a group added or
-        // renamed later carries its anchor without a parallel list.
-        data-first-run-anchor={
-          destination.managementGroup
-            ? `nav-${destination.managementGroup}`
-            : undefined
-        }
       >
         {destination.icon ? destinationIcon(destination.icon) : null}
         <span className="sidebar__nav-label">{label}</span>

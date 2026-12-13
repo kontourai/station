@@ -122,6 +122,26 @@ describe('devicePresentation — derived from the bound locality fact', () => {
     expect(viaTailnet.hostName).toBe(hostname().split('.')[0]);
   });
 
+  it('names the Station by the computer until its operator saves a name, for every device alike', () => {
+    const machine = hostname().split('.')[0];
+    const unnamed = resolveDevicePresentation(boundRequest(pairedPhone));
+    expect(unnamed.stationName).toBe(machine);
+    // A saved name replaces it for the host's own browser and a paired phone:
+    // one name everywhere, while `hostName` keeps saying which machine.
+    for (const principal of [localGrant, pairedPhone]) {
+      const named = resolveDevicePresentation(
+        boundRequest(principal),
+        '  Studio Mac ',
+      );
+      expect(named.stationName).toBe('Studio Mac');
+      expect(named.hostName).toBe(machine);
+    }
+    // A blank saved name is not a name.
+    expect(
+      resolveDevicePresentation(boundRequest(pairedPhone), '   ').stationName,
+    ).toBe(machine);
+  });
+
   it('names the host machine in both classes', () => {
     const expected = hostname().split('.')[0];
     expect(resolveDevicePresentation(boundRequest(localGrant)).hostName).toBe(

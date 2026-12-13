@@ -1,0 +1,7 @@
+{
+  "revision": "5d558b1d6b96da533cf3eb36d343c449d56034b4",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Re-read the Gallery product assertions section against the audit and its Chromium fixtures. Rewrote the hit-target bullet: the containing-block set (adds active content-visibility: auto and the will-change tokens), clips above the containing block still apply, the viewport bounds a fixed control with no containing block, a control parked beside or above the page is exempt, and overflow-clip-margin applies to two-axis clip only, from its named box. Matches the header comment and the fixtures in scripts/__tests__/gallery-ui-audit.browser.test.ts; the findings judge, ceiling and allowlist prose are unchanged.","inputs":["docs/guides/testing.md","scripts/__tests__/gallery-ui-audit.browser.test.ts","tests/helpers/hit-target-audit.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "00e69d1d573b43b03999d17116ed4c6c02dbf7f4",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Rewrote the detection paragraph: sign-in from credential files where the engine has them, last recorded status for command engines, accounts and saved profiles read the same files, and a turn-off save starts nothing; checked against the Codex, Claude and Muse file readers and the app-home and save code.","inputs":["docs/guides/connections.md"]}
+  ]
+}

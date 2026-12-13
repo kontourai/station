@@ -1,0 +1,7 @@
+{
+  "revision": "f2d31da7ade02bd038ad1f935d2b5b91c57e7f19",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed DestinationRegistry and WorkspacePaneHostActions module-map claims against the committed shell diff: direct workspace panes now reuse the existing viewport fill modifier; canonical routing, host-action ownership and Layout behavior remain unchanged. Full production-shell Browser and ordinary-flow scrolling controls passed; no new capability or documented navigation contract.","inputs":["src-ui/src/app-shell/AppViewContent.tsx"]}
+  ]
+}

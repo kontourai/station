@@ -8,7 +8,9 @@ import {
   DIALOG_HISTORY_KEY,
   setCollapsedDialogEntryAdopter,
 } from '../components/dialog-history';
+import { hasChatMessageHash } from '../lib/chat-message-link';
 import { deviceSettingsStore } from '../lib/device-settings-store';
+import { noteLocationCommitted } from '../lib/page-presses';
 import { type DockMode, normalizeDockMode } from '../types';
 import {
   type OpenFilePreviewIntent,
@@ -880,7 +882,17 @@ class NavigationStore {
   navigate(
     pathname: string,
     params?: Record<string, string | null>,
-    options?: { preserveChatProjectDefault?: boolean },
+    options?: {
+      preserveChatProjectDefault?: boolean;
+      /**
+       * Replace the current history entry instead of adding one. For a
+       * navigation that only resolves where the entry should have pointed (a
+       * link's redirect to its canonical page): a push would leave the
+       * intermediate URL behind, and Back would land on it and be redirected
+       * forward again.
+       */
+      replace?: boolean;
+    },
   ) {
     const target = parseNavigationTarget(pathname, window.location.href);
     if (
@@ -901,7 +913,9 @@ class NavigationStore {
     this.isNavigating = true;
 
     const url = new URL(window.location.href);
-    const currentHash = url.hash;
+    const messageChat = hasChatMessageHash(url.hash)
+      ? url.searchParams.get('chat')
+      : undefined;
     // The pathname being LEFT, read from the live URL rather than
     // `this.state.pathname`: the two agree except when something outside this
     // store has written history (a `replaceState` elsewhere, or a test), and
@@ -977,8 +991,14 @@ class NavigationStore {
       );
     }
 
-    url.hash = currentHash;
-    const nextIndex = this.historyIndex + 1;
+    if (
+      messageChat !== undefined &&
+      url.searchParams.get('chat') !== messageChat
+    )
+      url.hash = '';
+    const nextIndex = options?.replace
+      ? this.historyIndex
+      : this.historyIndex + 1;
     const nextHistoryState = {
       ...(window.history.state ?? {}),
       [NAVIGATION_INDEX_KEY]: nextIndex,
@@ -991,11 +1011,17 @@ class NavigationStore {
     // Likewise `main`'s page stamp: it says what the entry being LEFT showed.
     // The region model stamps the destination itself when it is `/`.
     delete nextHistoryState[MAIN_PAGE_HISTORY_KEY];
-    window.history.pushState(nextHistoryState, '', url.toString());
+    if (options?.replace)
+      window.history.replaceState(nextHistoryState, '', url.toString());
+    else window.history.pushState(nextHistoryState, '', url.toString());
+    // The moment a link's URL is committed, before any route renders it: a
+    // press after this is the person using the arriving page.
+    noteLocationCommitted();
     this.historyIndex = nextIndex;
-    // A push discards every forward entry the browser held.
-    for (const index of [...this.entryLocations.keys()])
-      if (index > nextIndex) this.entryLocations.delete(index);
+    // A push discards every forward entry the browser held; a replace keeps them.
+    if (!options?.replace)
+      for (const index of [...this.entryLocations.keys()])
+        if (index > nextIndex) this.entryLocations.delete(index);
     const next = this.parseUrl();
     const previousProject = this.state.selectedProject;
     this.commitState(next, true);
@@ -1017,7 +1043,9 @@ class NavigationStore {
   updateParams(params: Record<string, string | null>) {
     const url = new URL(window.location.href);
     const prev = url.search;
-    const currentHash = url.hash;
+    const messageChat = hasChatMessageHash(url.hash)
+      ? url.searchParams.get('chat')
+      : undefined;
 
     Object.entries(closedDockNeverMaximized(params)).forEach(([key, value]) => {
       if (value === null) {
@@ -1029,7 +1057,11 @@ class NavigationStore {
 
     if (url.search === prev) return;
 
-    url.hash = currentHash;
+    if (
+      messageChat !== undefined &&
+      url.searchParams.get('chat') !== messageChat
+    )
+      url.hash = '';
     // Query normalization is not a new entry, but it must retain the store's
     // opaque index so later Back/Forward can restore and guard the real entry.
     window.history.replaceState(
@@ -1040,6 +1072,7 @@ class NavigationStore {
       '',
       url.toString(),
     );
+    noteLocationCommitted();
     this.commitState(this.parseUrl(), true);
     this.notify();
   }

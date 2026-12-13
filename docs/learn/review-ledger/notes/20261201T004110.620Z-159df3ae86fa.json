@@ -1,0 +1,7 @@
+{
+  "revision": "c7708f7b1b66587965d29d9367cec40abe4c197e",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"The Customize left list now counts Providers (subscriptions plus keys and local models) once both reads answer; the dots and the other counts are unchanged.","inputs":["src-ui/src/views/connections-hub/connection-section-signals.ts"]}
+  ]
+}

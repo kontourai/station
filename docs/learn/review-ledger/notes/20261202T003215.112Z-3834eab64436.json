@@ -1,0 +1,13 @@
+{
+  "revision": "307ecd430be2fbe8f4e9f2220e4b1ff5ddb970a6",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Searched the citing pages for claims about the engine page's account row, prerequisite chips and the optional sign-in row of a turned-off engine; none contradicts the change (the default account of an off engine says to turn the engine on, and the optional sign-in row reads Not checked in a neutral chip; real errors keep their label).","inputs":["src-ui/src/utils/execution.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Searched the citing pages for claims about the engine page's account row, prerequisite chips and the optional sign-in row of a turned-off engine; none contradicts the change (the default account of an off engine says to turn the engine on, and the optional sign-in row reads Not checked in a neutral chip; real errors keep their label).","inputs":["src-ui/src/utils/execution.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Searched the citing pages for claims about the engine page's account row, prerequisite chips and the optional sign-in row of a turned-off engine; none contradicts the change (the default account of an off engine says to turn the engine on, and the optional sign-in row reads Not checked in a neutral chip; real errors keep their label).","inputs":["src-ui/src/utils/execution.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Searched the citing pages for claims about the engine page's account row, prerequisite chips and the optional sign-in row of a turned-off engine; none contradicts the change (the default account of an off engine says to turn the engine on, and the optional sign-in row reads Not checked in a neutral chip; real errors keep their label).","inputs":["src-ui/src/utils/execution.ts"]}
+  ]
+}

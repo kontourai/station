@@ -97,7 +97,9 @@ function GuardedHarness({ dirty }: { dirty: boolean }) {
 
 describe('project-settings/KnowledgeSection (#242 shell port)', () => {
   it('renders the no-working-directory state through the canonical Empty component', () => {
-    render(<KnowledgeSection slug="demo-project" />);
+    const { container } = render(<KnowledgeSection slug="demo-project" />);
+    // The section title stands alone, without an eyebrow restating it.
+    expect(container.querySelector('.page-section__eyebrow')).toBeNull();
 
     // `.empty` is the hook the shared @kontourai/ui Empty primitive renders.
     expect(
@@ -131,9 +133,23 @@ describe('project-settings/KnowledgeSection (#242 shell port)', () => {
     render(<KnowledgeSection slug="demo-project" />);
     fireEvent.click(screen.getByRole('button', { name: /Index directory/ }));
     await waitFor(() =>
-      expect(screen.getByText('Index unavailable')).toBeTruthy(),
+      expect(screen.getByText('Try again in a moment.')).toBeTruthy(),
     );
     expect(screen.queryByText(/Indexed 0 files/)).toBeNull();
+  });
+
+  it('reports files a second scan found already indexed apart from skipped ones', async () => {
+    knowledgeMocks.workingDirectory = '/tmp/demo';
+    knowledgeMocks.scan.mockResolvedValueOnce({
+      indexed: 0,
+      alreadyIndexed: 3,
+      skipped: 1,
+    });
+    render(<KnowledgeSection slug="demo-project" />);
+    fireEvent.click(screen.getByRole('button', { name: /Index directory/ }));
+    expect(
+      await screen.findByText('Indexed 0 files, 3 already indexed, skipped 1'),
+    ).toBeTruthy();
   });
 
   it('reports a failed upload with its filename while continuing the remaining files', async () => {
@@ -150,7 +166,9 @@ describe('project-settings/KnowledgeSection (#242 shell port)', () => {
       },
     });
     await waitFor(() => {
-      expect(screen.getByText('failed.md: Store unavailable')).toBeTruthy();
+      expect(
+        screen.getByText('failed.md: Try again in a moment.'),
+      ).toBeTruthy();
     });
     expect(knowledgeMocks.save).toHaveBeenCalledTimes(2);
     expect(knowledgeMocks.save).toHaveBeenLastCalledWith({
@@ -180,7 +198,7 @@ describe('project-settings/KnowledgeSection (#242 shell port)', () => {
       expect(screen.queryByText('Unsaved Changes')).toBeNull();
     });
 
-    it('"Open Knowledge infrastructure" navigates to /connections/knowledge when the page is not dirty', () => {
+    it('"Open Knowledge infrastructure" navigates to /customize/knowledge when the page is not dirty', () => {
       navigationStore.navigate('/guard-origin');
       navigateMock.mockClear();
       render(<GuardedHarness dirty={false} />);
@@ -189,8 +207,8 @@ describe('project-settings/KnowledgeSection (#242 shell port)', () => {
         screen.getByRole('button', { name: 'Open Knowledge infrastructure' }),
       );
 
-      expect(navigateMock).toHaveBeenCalledWith('/connections/knowledge');
-      expect(window.location.pathname).toBe('/connections/knowledge');
+      expect(navigateMock).toHaveBeenCalledWith('/customize/knowledge');
+      expect(window.location.pathname).toBe('/customize/knowledge');
       expect(screen.queryByText('Unsaved Changes')).toBeNull();
     });
 

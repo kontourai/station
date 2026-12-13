@@ -1,0 +1,7 @@
+{
+  "revision": "db0fbee79057cfa77322a296f52854564f389615",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the pages that cite it against fix round 6: Check again reads a Windows Path only when both the machine and user Path were read, waits its turn for at most the discovery budget and answers unobserved/timed_out when it runs out, never starts for a request whose caller left, and releases its turn when its own deadline passes. The discovery budget constant is now exported for the route; nothing else about the status scan changed.","inputs":["src-server/routes/connections/acp.ts"]}
+  ]
+}

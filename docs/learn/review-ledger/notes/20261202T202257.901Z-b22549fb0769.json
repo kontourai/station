@@ -1,0 +1,11 @@
+{
+  "revision": "7198291434e1aec633e3148aa32a7dd6df8b84a4",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"The Gallery capture steps for seven screens now reach their states through today's controls (Detailed accepted for three usage-sharing screens, the first-run Home Next steps row, the dock header's Chats button); the screen list, freezing, reduced motion and the usage-sharing scenes these pages describe are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The Gallery capture steps for seven screens now reach their states through today's controls (Detailed accepted for three usage-sharing screens, the first-run Home Next steps row, the dock header's Chats button); the screen list, freezing, reduced motion and the usage-sharing scenes these pages describe are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The Gallery capture steps for seven screens now reach their states through today's controls (Detailed accepted for three usage-sharing screens, the first-run Home Next steps row, the dock header's Chats button); the screen list, freezing, reduced motion and the usage-sharing scenes these pages describe are unchanged.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

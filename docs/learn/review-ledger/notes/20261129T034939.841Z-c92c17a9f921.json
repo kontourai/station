@@ -1,0 +1,13 @@
+{
+  "revision": "0e3db0374c1f0dd9b885e498c0ba85f33202f9ea",
+
+  "notes": [
+    {"path":"docs/design/project-task-room-history.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/attached-session-follow-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/attached-session-follow-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/attached-session-follow-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/attached-session-follow-service.ts"]}
+  ]
+}

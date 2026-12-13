@@ -1,0 +1,7 @@
+{
+  "revision": "bc90df40586b9a86b728601898a34af8da1c2b5a",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked the Gallery baseline section: the guide's claims about refreshing baselines from a hosted artifact, the manifest and image layout and the diff behaviour still hold after this refresh. screenshot:diff against the same artifact reports 320 unchanged, 0 changed, 0 new, 0 integrity failures. The guide names none of the changed screens.","inputs":["docs/guides/testing.md","tests/screenshots.baseline.json","tests/screenshots.baseline/overlay-dock-project-bound.png","tests/screenshots.baseline/overlay-dock-project-mismatch.png"]}
+  ]
+}

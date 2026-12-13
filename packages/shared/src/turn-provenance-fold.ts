@@ -1,3 +1,9 @@
+import { isHtmlReplyPublication } from '@kontourai/station-contracts/html-reply';
+import { parseProjectSessionContextComposed } from '@kontourai/station-contracts/project-session-context';
+import {
+  PROJECT_SESSION_CONTEXT_COMPOSED_METADATA_KEY,
+  STATION_INSTRUCTIONS_TURN_METADATA_KEY,
+} from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import {
   TURN_ENGINE_DISPLAY_NAME_METADATA_KEY,
@@ -18,6 +24,7 @@ import {
 import {
   CONTEXT_INJECTION_METADATA_KEY,
   parseTurnProvenanceContextInjection,
+  parseTurnProvenanceStationInstructions,
   type TurnProvenanceContextInjection,
 } from '@kontourai/station-contracts/turn-provenance-context';
 import { providerUsageScope } from './usage-semantics.js';
@@ -323,50 +330,69 @@ function usageSlot(
   };
 }
 
-/**
- * station#2649: what Station itself composed into this turn's model input,
- * read off the terminal event's `contextInjection` metadata — stamped by the
- * station-agent adapter from the `/chat` execution engine's own dispatch-time
- * record, never reconstructed here.
- *
- * Absence splits by who ran the turn, because the two absences mean
- * different things:
- * - `station-agent`: Station's engine DID run this turn through `/chat`,
- *   which stamps the record on every turn since station#2649 — an absent
- *   record means the turn predates the feature: `not-captured-by-station`.
- * - any other provider: an external engine (Claude Code, Codex, ACP) owns
- *   its context end-to-end; Station injects nothing and the engine reports
- *   nothing here — `not-reported-by-engine`. The card derives its honest
- *   "managed by <engine>" line from the engine slot, not from a fabricated
- *   observed-empty record: an observed slot requires an observation, and
- *   there is none.
- *
- * The provider check gates the OBSERVED branch too, not just the fallback
- * (review fix). Reading the key first and only consulting the provider on
- * absence would make "an external engine never yields a Station context
- * claim" a property of the six other files that publish external
- * `turn.completed` events — true today, and unenforced. Here it is a
- * property of this function.
- */
 function contextInjectionSlot(
   terminal: CanonicalRuntimeEvent,
+  started?: CanonicalRuntimeEvent,
 ): TurnProvenanceSlot<TurnProvenanceContextInjection> {
-  if (terminal.provider !== 'station-agent') {
-    return unavailable(NOT_REPORTED);
-  }
+  const startedMetadata =
+    started?.provider === terminal.provider
+      ? (started as { metadata?: Record<string, unknown> }).metadata
+      : undefined;
+  const project = parseProjectSessionContextComposed(
+    startedMetadata?.[PROJECT_SESSION_CONTEXT_COMPOSED_METADATA_KEY],
+  );
+  const stationInstructions = parseTurnProvenanceStationInstructions(
+    startedMetadata?.[STATION_INSTRUCTIONS_TURN_METADATA_KEY],
+  );
+  const dispatchBlocks: TurnProvenanceContextInjection = {
+    ...(stationInstructions ? { stationInstructions } : {}),
+    ...(project?.brief ? { projectBrief: project.brief } : {}),
+    ...(project?.memory ? { projectMemory: project.memory } : {}),
+  };
+  const capturedDispatch = Boolean(project || stationInstructions);
+  const dispatchSlot =
+    capturedDispatch && started
+      ? {
+          state: 'observed' as const,
+          value: dispatchBlocks,
+          observedFrom: [observation(started)],
+        }
+      : undefined;
+  if (terminal.provider !== 'station-agent')
+    return dispatchSlot ?? unavailable(NOT_REPORTED);
   const metadata = (terminal as { metadata?: Record<string, unknown> })
     .metadata;
   const parsed = parseTurnProvenanceContextInjection(
     metadata?.[CONTEXT_INJECTION_METADATA_KEY],
   );
   if (parsed) {
+    if (!dispatchSlot) {
+      return {
+        state: 'observed',
+        value: parsed,
+        observedFrom: [observation(terminal)],
+      };
+    }
+    // Station's own engine received the Project context as ambient context
+    // (the relay composes it once in `/chat`), so `/chat` counted it in its
+    // ambient block. Name it as the Project brief and memory instead, and
+    // keep only what the ambient block holds beyond them.
+    const projectTokens =
+      (project?.brief?.approxTokens ?? 0) +
+      (project?.memory?.approxTokens ?? 0);
+    const { ambient, ...rest } = parsed;
+    const remaining = (ambient?.approxTokens ?? 0) - projectTokens;
     return {
       state: 'observed',
-      value: parsed,
-      observedFrom: [observation(terminal)],
+      value: {
+        ...rest,
+        ...(remaining > 0 ? { ambient: { approxTokens: remaining } } : {}),
+        ...dispatchBlocks,
+      },
+      observedFrom: [...dispatchSlot.observedFrom, observation(terminal)],
     };
   }
-  return unavailable(NOT_CAPTURED);
+  return dispatchSlot ?? unavailable(NOT_CAPTURED);
 }
 
 function trustReportSlot(
@@ -429,8 +455,11 @@ export function assembleTurnProvenanceEnvelopes(
         accumulator.terminal = event;
         break;
       }
-      case 'tool.started':
       case 'tool.completed':
+        if (isHtmlReplyPublication(event)) break;
+        accumulatorFor(key).toolEvents.push(event);
+        break;
+      case 'tool.started':
         accumulatorFor(key).toolEvents.push(event);
         break;
       case 'token-usage.updated':
@@ -463,7 +492,7 @@ export function assembleTurnProvenanceEnvelopes(
       routingReceipt: unavailable(NOT_CAPTURED),
       sources: unavailable(NOT_CAPTURED),
       trustReport: trustReportSlot(terminal),
-      contextInjection: contextInjectionSlot(terminal),
+      contextInjection: contextInjectionSlot(terminal, accumulator.started),
     });
   }
   return envelopes;

@@ -161,6 +161,11 @@ import {
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import {
+  omitEnv,
+  overlayEnv,
+  readEnv,
+} from '@kontourai/station-shared/git-no-global-config';
 import { scrubBootInternalSecrets } from './child-process-environment.js';
 
 import {
@@ -192,6 +197,9 @@ const INHERITED_GIT_ENV = [
   'GIT_ALTERNATE_OBJECT_DIRECTORIES',
   'GIT_CONFIG_PARAMETERS',
   'GIT_CONFIG_COUNT',
+  // Legacy: `git config` reads it as `--file`, replacing every scope (the
+  // repository's own included), whatever GIT_CONFIG_GLOBAL says.
+  'GIT_CONFIG',
   'GIT_NAMESPACE',
   'GIT_CEILING_DIRECTORIES',
   'GIT_PAGER',
@@ -203,6 +211,7 @@ const INHERITED_GIT_ENV = [
   'GIT_SSH',
   'GIT_SSH_COMMAND',
 ] as const;
+/** Written for the upper-case spelling; `omitEnv` folds names on Windows. */
 const INHERITED_GIT_CONFIG_PAIR = /^GIT_CONFIG_(?:KEY|VALUE)_\d+$/;
 
 /** Batch mode: never prompt, fail instead. */
@@ -275,18 +284,17 @@ export interface GitHardeningOptions {
  * to discover a repository). `extra` is layered over the scrubbed inherited
  * environment; `GIT_DIR`/`GIT_WORK_TREE` are removed even from `extra`, so
  * git always discovers the repository from its `cwd` or an explicit
- * `--git-dir`.
+ * `--git-dir`, and so is the legacy `GIT_CONFIG`, which would make
+ * `git config` read one file instead of the repository's own scopes.
  */
 export function gitEnv(extra?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const inherited: NodeJS.ProcessEnv = { ...process.env };
-  for (const key of INHERITED_GIT_ENV) delete inherited[key];
-  for (const key of Object.keys(inherited)) {
-    if (INHERITED_GIT_CONFIG_PAIR.test(key)) delete inherited[key];
-  }
-  const env = scrubBootInternalSecrets({ ...inherited, ...extra });
-  delete env.GIT_DIR;
-  delete env.GIT_WORK_TREE;
-  return env;
+  // Names are compared the way the host compares them: on Windows
+  // `git_config_parameters` is `GIT_CONFIG_PARAMETERS`, so every spelling goes.
+  const inherited = omitEnv(process.env, INHERITED_GIT_ENV, [
+    INHERITED_GIT_CONFIG_PAIR,
+  ]);
+  const env = scrubBootInternalSecrets(overlayEnv(inherited, extra ?? {}));
+  return omitEnv(env, ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_CONFIG']);
 }
 
 /** {@link gitEnv} plus the hardening variables. Applied last, so no
@@ -295,8 +303,7 @@ export function hardenedGitEnv(
   extra?: NodeJS.ProcessEnv,
   options: GitHardeningOptions = {},
 ): NodeJS.ProcessEnv {
-  return {
-    ...gitEnv(extra),
+  return overlayEnv(gitEnv(extra), {
     GIT_TERMINAL_PROMPT: '0',
     GIT_ASKPASS: '',
     GIT_SSH_COMMAND: SSH_BATCH_COMMAND,
@@ -306,7 +313,7 @@ export function hardenedGitEnv(
     GIT_ALLOW_PROTOCOL: options.allowFileProtocol
       ? 'https:ssh:file'
       : 'https:ssh',
-  };
+  });
 }
 
 /** A `GIT_ALLOW_PROTOCOL` value that names no transport git has. */
@@ -448,11 +455,15 @@ function operatorReadArgs(args: readonly string[]): string[] {
 async function readOperatorSettings(
   args: readonly string[],
   cwd: string | URL | undefined,
+  env?: NodeJS.ProcessEnv,
 ): Promise<OperatorNetworkSettings> {
   try {
     const { stdout } = await runInProcessGroup('git', operatorReadArgs(args), {
       cwd,
-      env: hardenedGitEnv(),
+      // The caller's own environment, so a command run with no global
+      // configuration (`NO_GLOBAL_GIT_CONFIG_ENV`) does not read the account's
+      // files here either.
+      env: hardenedGitEnv(env),
       timeout: 5000,
     });
     return parseOperatorSettings(stdout);
@@ -466,11 +477,12 @@ async function readOperatorSettings(
 function readOperatorSettingsSync(
   args: readonly string[],
   cwd: string | URL | undefined,
+  env?: NodeJS.ProcessEnv,
 ): OperatorNetworkSettings {
   try {
     const stdout = execFileSync('git', operatorReadArgs(args), {
       cwd,
-      env: hardenedGitEnv(),
+      env: hardenedGitEnv(env),
       encoding: 'utf-8',
       timeout: 5000,
       windowsHide: true,
@@ -572,18 +584,17 @@ function appendConfigPairs(
   settings: readonly string[],
 ): NodeJS.ProcessEnv {
   if (settings.length === 0) return env;
-  const existing = Number.parseInt(env.GIT_CONFIG_COUNT ?? '0', 10);
+  const existing = Number.parseInt(readEnv(env, 'GIT_CONFIG_COUNT') ?? '0', 10);
   const start = Number.isInteger(existing) && existing > 0 ? existing : 0;
-  const next: NodeJS.ProcessEnv = {
-    ...env,
+  const added: NodeJS.ProcessEnv = {
     GIT_CONFIG_COUNT: String(start + settings.length),
   };
   settings.forEach((setting, offset) => {
     const equals = setting.indexOf('=');
-    next[`GIT_CONFIG_KEY_${start + offset}`] = setting.slice(0, equals);
-    next[`GIT_CONFIG_VALUE_${start + offset}`] = setting.slice(equals + 1);
+    added[`GIT_CONFIG_KEY_${start + offset}`] = setting.slice(0, equals);
+    added[`GIT_CONFIG_VALUE_${start + offset}`] = setting.slice(equals + 1);
   });
-  return next;
+  return overlayEnv(env, added);
 }
 
 /**
@@ -605,15 +616,11 @@ function needsOperatorSettings(args: readonly string[]): boolean {
   return verb !== undefined && NETWORK_SUBCOMMANDS.has(verb);
 }
 
-/** Merges, deleting the keys whose value is `undefined`. */
+/** Merges, deleting the keys whose value is `undefined`. A later layer
+ * replaces every spelling of a name an earlier one set (Windows folds case). */
 function mergeEnv(...layers: NodeJS.ProcessEnv[]): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = {};
-  for (const layer of layers) {
-    for (const [key, value] of Object.entries(layer)) {
-      if (value === undefined) delete env[key];
-      else env[key] = value;
-    }
-  }
+  let env: NodeJS.ProcessEnv = {};
+  for (const layer of layers) env = overlayEnv(env, layer);
   return env;
 }
 
@@ -654,7 +661,7 @@ export async function execGit(
   const [execOptions, hardening] = splitHardening(opts);
   execOptions.assertCurrent?.();
   const operator = needsOperatorSettings(args)
-    ? await readOperatorSettings(args, execOptions.cwd)
+    ? await readOperatorSettings(args, execOptions.cwd, execOptions.env)
     : null;
   execOptions.assertCurrent?.();
   return runInProcessGroup('git', hardenedArgs(args, hardening), {
@@ -714,7 +721,7 @@ export function execGitSync(
 ): string | Buffer {
   const [execOptions, hardening] = splitHardening(opts);
   const operator = needsOperatorSettings(args)
-    ? readOperatorSettingsSync(args, execOptions.cwd)
+    ? readOperatorSettingsSync(args, execOptions.cwd, execOptions.env)
     : null;
   return execFileSync('git', hardenedArgs(args, hardening), {
     ...execOptions,
@@ -733,7 +740,7 @@ export function execGitSync(
 export function spawnGit(args: string[], opts: Hardened<SpawnOptions> = {}) {
   const [spawnOptions, hardening] = splitHardening(opts);
   const operator = needsOperatorSettings(args)
-    ? readOperatorSettingsSync(args, spawnOptions.cwd)
+    ? readOperatorSettingsSync(args, spawnOptions.cwd, spawnOptions.env)
     : null;
   // Its own process group, so a caller that stops it can stop everything
   // under it (`killGitProcessTree`).

@@ -1,0 +1,71 @@
+/* The state chip: one pill for every state a screen says in a word or two.
+   A dot, a soft fill in the tone and the text in the tone's ink, all read from
+   the Station roles (--st-*), so a colour theme or mode recolours it with the
+   rest of the app and each ink-on-soft pair holds 4.5:1 (color-theme-contrast
+   rates every theme). The `status-pill` class names stay the markup contract
+   the screens built on this recipe already style and test against. */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--k-space-1) * 1.5);
+  height: var(--st-chip-h);
+  padding: 0 var(--k-space-2);
+  border-radius: var(--st-radius-pill);
+  background: var(--st-neutral-soft);
+  color: var(--st-neutral-ink);
+  font-size: var(--st-meta);
+  font-weight: var(--st-w-medium);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.status-pill__dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--st-neutral);
+}
+
+.status-pill--positive {
+  background: var(--st-success-soft);
+  color: var(--st-success-ink);
+}
+.status-pill--positive .status-pill__dot {
+  background: var(--st-success);
+}
+
+.status-pill--caution {
+  background: var(--st-warning-soft);
+  color: var(--st-warning-ink);
+}
+.status-pill--caution .status-pill__dot {
+  background: var(--st-warning);
+}
+
+.status-pill--negative {
+  background: var(--st-danger-soft);
+  color: var(--st-danger-ink);
+}
+.status-pill--negative .status-pill__dot {
+  background: var(--st-danger);
+}
+
+.status-pill--active {
+  background: var(--st-info-soft);
+  color: var(--st-info-ink);
+}
+.status-pill--active .status-pill__dot {
+  background: var(--st-info);
+}
+
+/* Work in progress: the dot opens into a ring. It does not spin, because the
+   chip says where the work is, and the chat status pill owns live motion. */
+.status-pill--running .status-pill__dot {
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  background: transparent;
+}

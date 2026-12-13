@@ -1,0 +1,7 @@
+{
+  "revision": "bb15f7edd05d81ff4a9685a8e0f390b5140ff4f9",
+
+  "notes": [
+    {"path":"tests/AGENTS.md","note":"Reviewed hermetic fixture, canonical profiling/mutation, normal user action and explicit evidence-gap rules against deterministic Home inputs and selected raw response timing artifacts. Unknown requests still fail, native performance timers remain untouched, and mobile-width Chromium remains distinct from physical/native qualification.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

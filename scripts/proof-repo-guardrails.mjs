@@ -5,6 +5,7 @@ import { evaluateRepoStandards, loadRepoStandards } from '@kontourai/veritas';
 import { collectCiWorkflowGovernanceFindings } from './ci-workflow-governance.mjs';
 import { gitLsFiles } from './lib/ratchet-utils.mjs';
 import {
+  collectCalledModuleImports,
   collectPaneHostCompositionFindings,
   createRequiredSourceReader,
 } from './repo-guardrail-source.mjs';
@@ -1404,35 +1405,37 @@ for (const requiredHelper of [
 const pushNotifications = readRequiredSource(
   '../src-ui/src/hooks/usePushNotifications.ts',
 );
-if (
-  // biome-ignore lint/suspicious/noTemplateCurlyInString: literal source-expectation string deliberately contains an interpolation
-  pushNotifications.includes('fetch(`${apiBase}/api/system/vapid-public-key`)')
-) {
-  errors.push('usePushNotifications must use the shared VAPID key helper.');
-}
-if (
-  // biome-ignore lint/suspicious/noTemplateCurlyInString: literal source-expectation string deliberately contains an interpolation
-  pushNotifications.includes('fetch(`${apiBase}/api/system/push-subscribe`')
-) {
-  errors.push(
-    'usePushNotifications must use the shared push subscribe helper.',
-  );
-}
-if (
-  // biome-ignore lint/suspicious/noTemplateCurlyInString: literal source-expectation string deliberately contains an interpolation
-  pushNotifications.includes('fetch(`${apiBase}/api/system/push-unsubscribe`')
-) {
-  errors.push(
-    'usePushNotifications must use the shared push unsubscribe helper.',
-  );
-}
-for (const requiredHelper of [
-  'fetchVapidPublicKey',
-  'subscribePushNotifications',
-  'unsubscribePushNotifications',
+const browserPushRegistration = readRequiredSource(
+  '../src-ui/src/hooks/web-push-browser-registration.ts',
+);
+for (const [label, source, owner, helpers] of [
+  [
+    'usePushNotifications',
+    pushNotifications,
+    './web-push-browser-registration',
+    [
+      'confirmBrowserPushRegistration',
+      'enableBrowserPushSubscription',
+      'removeBrowserPushSubscription',
+    ],
+  ],
+  [
+    'Web Push browser registration',
+    browserPushRegistration,
+    '@kontourai/station-sdk',
+    [
+      'fetchWebPushRegistration',
+      'subscribePushNotifications',
+      'unsubscribePushNotifications',
+    ],
+  ],
 ]) {
-  if (!pushNotifications.includes(requiredHelper)) {
-    errors.push(`usePushNotifications must use ${requiredHelper}.`);
+  if (hasRawFetchCall(source))
+    errors.push(`${label} must not issue raw fetch() calls.`);
+  const called = collectCalledModuleImports(source, owner);
+  for (const helper of helpers) {
+    if (!called.has(helper))
+      errors.push(`${label} must call ${helper} from ${owner}.`);
   }
 }
 
@@ -1492,6 +1495,18 @@ for (const requiredHook of [
   }
 }
 
+const enginesPage = readRequiredSource(
+  '../src-ui/src/views/engines/EnginesPage.tsx',
+);
+if (hasRawFetchCall(enginesPage)) {
+  errors.push('EnginesPage must not issue raw fetch() calls.');
+}
+if (!enginesPage.includes('useEngineConnectionsQuery')) {
+  errors.push(
+    'EnginesPage must use shared SDK hook useEngineConnectionsQuery.',
+  );
+}
+
 const providerSettingsView = readRequiredSource(
   '../src-ui/src/views/ProviderSettingsView.tsx',
 );
@@ -1516,22 +1531,19 @@ if (!knowledgeConnectionView.includes('useGlobalKnowledgeStatusQuery')) {
   );
 }
 
-const connectionsHubView = readRequiredSource(
-  '../src-ui/src/views/ConnectionsHub.tsx',
+const customizeGroups = readRequiredSource(
+  '../src-ui/src/views/customize/useCustomizeGroups.ts',
 );
-if (connectionsHubView.includes('fetch(')) {
-  errors.push('ConnectionsHub must not issue raw fetch() calls.');
+if (customizeGroups.includes('fetch(')) {
+  errors.push('The Customize list must not issue raw fetch() calls.');
 }
-// station#3879: `ConnectionsHub` is no longer a page. #3733 turned it into a
-// resolver that renders `null` and redirects to whichever section needs
-// attention, so it has no UI to delegate and no connection list to query. The
-// derivation it DOES own is asserted instead — it must ask the same signals
-// hook the rail's warn dots ask, which is the defect its own docblock
-// records (its private copy read `/api/connections` raw and ignored
-// Knowledge, so the rail and this resolver disagreed about where to go).
-if (!connectionsHubView.includes('useConnectionSectionSignals')) {
+// The `/connections` resolver this replaced once carried its own attention
+// derivation (it read `/api/connections` raw and ignored Knowledge), so it
+// and the section rail disagreed about what needed attention. The Customize
+// list's dots must ask the one shared derivation.
+if (!customizeGroups.includes('useConnectionSectionSignals')) {
   errors.push(
-    'ConnectionsHub must resolve its destination through the shared connection-section signals.',
+    'The Customize list must take its attention dots from the shared connection-section signals.',
   );
 }
 
@@ -1606,11 +1618,29 @@ if (!recentAgentsHook.includes('telemetry.track')) {
 const toolApprovalHook = readRequiredSource(
   '../src-ui/src/hooks/useToolApproval.ts',
 );
-if (toolApprovalHook.includes('fetch(')) {
+if (hasRawFetchCall(toolApprovalHook)) {
   errors.push('useToolApproval must not issue raw fetch() calls.');
 }
-if (!toolApprovalHook.includes('submitToolApproval')) {
-  errors.push('useToolApproval must use the shared tool approval helper.');
+if (
+  !toolApprovalHook.includes(
+    "from '../components/conversation/useApprovalAnswering'",
+  ) ||
+  !/\buseApprovalAnswering\s*\(/.test(toolApprovalHook)
+) {
+  errors.push('useToolApproval must delegate to the shared approval owner.');
+}
+const approvalAnswering = readRequiredSource(
+  '../src-ui/src/components/conversation/useApprovalAnswering.ts',
+);
+if (hasRawFetchCall(approvalAnswering)) {
+  errors.push('useApprovalAnswering must not issue raw fetch() calls.');
+}
+for (const requiredHelper of ['submitToolApproval', 'respondToRequest']) {
+  if (!new RegExp(`\\b${requiredHelper}\\s*\\(`).test(approvalAnswering)) {
+    errors.push(
+      `useApprovalAnswering must use shared SDK helper ${requiredHelper}.`,
+    );
+  }
 }
 
 const sessionPickerModal = readRequiredSource(
@@ -1644,7 +1674,7 @@ if (connectionBannerSource.includes('/api/system/status')) {
 const projectSettingsView = readRequiredSource(
   '../src-ui/src/views/ProjectSettingsView.tsx',
 );
-if (projectSettingsView.includes('fetch(')) {
+if (hasRawFetchCall(projectSettingsView)) {
   errors.push('ProjectSettingsView must not issue raw fetch() calls.');
 }
 if (
@@ -1699,13 +1729,12 @@ for (const requiredHook of [
 const pluginManagementView = readRequiredSource(
   '../src-ui/src/views/PluginManagementView.tsx',
 );
-if (pluginManagementView.includes('fetch(')) {
+if (hasRawFetchCall(pluginManagementView)) {
   errors.push('PluginManagementView must not issue raw fetch() calls.');
 }
-for (const requiredHook of [
-  'usePluginManagementViewModel',
-  "onNavigate({ type: 'registry', tab: 'plugins' })",
-]) {
+// Library no longer links to the catalogue itself: Apps' own Discover tab
+// sits beside it, so only the view-model hook is pinned here.
+for (const requiredHook of ['usePluginManagementViewModel']) {
   if (!pluginManagementView.includes(requiredHook)) {
     errors.push(
       `PluginManagementView must use shared SDK helper ${requiredHook}.`,

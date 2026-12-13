@@ -1,0 +1,19 @@
+{
+  "revision": "0f50a248239464e90fcce4c863ef2cb69b47c58d",
+
+  "notes": [
+    {"path":"docs/design/offline-outbound-queue.md","note":"Reviewed grant field rejection and the route-specific writes after merging main. The generic config route still refuses grant changes and preserves the one-time first-run and chat default controls.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed grant field rejection and the route-specific writes after merging main. The generic config route still refuses grant changes and preserves the one-time first-run and chat default controls.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed grant field rejection and the route-specific writes after merging main. The generic config route still refuses grant changes and preserves the one-time first-run and chat default controls.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed grant field rejection and the route-specific writes after merging main. The generic config route still refuses grant changes and preserves the one-time first-run and chat default controls.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed grant field rejection and the route-specific writes after merging main. The generic config route still refuses grant changes and preserves the one-time first-run and chat default controls.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed grant field rejection and the route-specific writes after merging main. The generic config route still refuses grant changes and preserves the one-time first-run and chat default controls.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed grant field rejection and the route-specific writes after merging main. The generic config route still refuses grant changes and preserves the one-time first-run and chat default controls.","inputs":["src-server/routes/system/config.ts"]}
+  ]
+}

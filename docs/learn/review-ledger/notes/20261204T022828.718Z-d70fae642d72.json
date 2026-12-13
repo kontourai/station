@@ -1,0 +1,7 @@
+{
+  "revision": "39d8782511f1983f1e4c0bcf57bfc5a3e63e62d8",
+
+  "notes": [
+    {"path":"docs/guides/native-releases.md","note":"desktop-server-runtime.mjs changed only the byte budget value (512 -> 640 MiB). This guide says over-budget runtime inputs are refused without naming the number, which still holds.","inputs":["docs/guides/native-releases.md","scripts/lib/desktop-server-runtime.mjs"]}
+  ]
+}

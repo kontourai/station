@@ -1,0 +1,7 @@
+{
+  "revision": "3eca3a6d698264221c6b21395fa0fb303ac012ff",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Config reference gained one sentence about the request-only telemetryConsent key; the review's claims concern abstraction boundaries and name no telemetry or config-route behavior, so they hold.","inputs":["docs/architecture/abstraction-review.md","docs/reference/config.md"]}
+  ]
+}

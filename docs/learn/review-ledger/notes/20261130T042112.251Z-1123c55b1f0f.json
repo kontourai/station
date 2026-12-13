@@ -1,0 +1,7 @@
+{
+  "revision": "b0abeac5410a3aa228db2258b2dc89d7eaf0d1a6",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"Rechecked for Customize landing claims: only a link to Customize Providers, unchanged.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/views/customize/CustomizeLanding.tsx"]}
+  ]
+}

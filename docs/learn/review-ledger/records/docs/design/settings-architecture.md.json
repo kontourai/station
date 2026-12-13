@@ -30,8 +30,6 @@
 
     "src-server/routes/system/config.ts",
 
-    "src-ui/src/components/project-sidebar/CustomizeDialog.tsx",
-
     "src-ui/src/lib/device-settings-store.ts",
 
     "src-ui/src/views/SettingsView.tsx",
@@ -100,8 +98,6 @@
 
     "src-ui/src/views/settings/SettingsScopeBadge.tsx",
 
-    "src-ui/src/components/project-sidebar/ProjectSidebarFooter.tsx",
-
     "src-ui/src/components/project-sidebar/ProjectSidebarFooter.css",
 
     "src-ui/src/components/project-sidebar/SidebarAccountControl.tsx",
@@ -110,7 +106,15 @@
 
     "src-ui/src/components/chat/MessageBubble.tsx",
 
-    "src-ui/src/index.css"
+    "src-ui/src/index.css",
+
+    "src-ui/src/views/ProjectSettingsView.tsx",
+
+    "src-ui/src/hooks/useSectionNavigation.ts",
+
+    "src-ui/src/contexts/__tests__/AccountPreferencesContext.test.tsx",
+
+    "src-ui/src/views/customize/CustomizeNav.tsx"
   ],
 
   "checks": [

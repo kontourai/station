@@ -52,7 +52,7 @@ describe('agent editor state views', () => {
     expect(markup).toContain('Back to agents');
   });
 
-  test('starting points let users choose a model connection, an AI app, or an existing agent', () => {
+  test('starting points let users choose a provider, an AI app, or an existing agent', () => {
     const onStartModel = vi.fn();
     const onStartCli = vi.fn();
     const onCopy = vi.fn();
@@ -65,12 +65,12 @@ describe('agent editor state views', () => {
       }),
     );
 
-    fireEvent.click(
-      screen.getByRole('button', { name: /Use a model connection/ }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: /Use a provider/ }));
     expect(onStartModel).toHaveBeenCalledTimes(1);
     expect(onStartCli).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: /Use an AI app/ }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /Use a connected engine/ }),
+    );
     expect(onStartCli).toHaveBeenCalledTimes(1);
     expect(onStartModel).toHaveBeenCalledTimes(1);
     fireEvent.click(

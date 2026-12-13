@@ -1,0 +1,7 @@
+{
+  "revision": "cae712920bb320c214bc39d2e71c42fe9b7ee298",
+
+  "notes": [
+    {"path":"docs/learn/media/connections-models.png","note":"A model connection's editor; the connections-crud change adds a fixme and alters no pixel this capture shows. Not recaptured.","inputs":["docs/learn/media/connections-models.png","tests/connections-crud.spec.ts"]}
+  ]
+}

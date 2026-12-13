@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { access, readFile, stat, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import { join } from 'node:path';
 import type { AppConfig } from '@kontourai/station-contracts/config';
@@ -28,6 +28,52 @@ import { createLogger } from '../../utils/logger.js';
 import { TelemetryLocalState } from '../telemetry-local-state.js';
 import { UsageTelemetryService } from '../usage-telemetry-service.js';
 
+const credentialReads = vi.hoisted(() => ({
+  paths: new Set<string>(),
+  accessed: [] as string[],
+  observe(input: unknown) {
+    const path =
+      input instanceof URL ? decodeURIComponent(input.pathname) : String(input);
+    if (this.paths.has(path)) this.accessed.push(path);
+  },
+}));
+
+vi.mock('node:fs', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('node:fs')>();
+  const defaultExport = {
+    ...fs,
+    readFileSync: (...args: Parameters<typeof fs.readFileSync>) => {
+      credentialReads.observe(args[0]);
+      return fs.readFileSync(...args);
+    },
+    openSync: (...args: Parameters<typeof fs.openSync>) => {
+      credentialReads.observe(args[0]);
+      return fs.openSync(...args);
+    },
+    createReadStream: (...args: Parameters<typeof fs.createReadStream>) => {
+      credentialReads.observe(args[0]);
+      return fs.createReadStream(...args);
+    },
+  };
+  return { ...fs, ...defaultExport, default: defaultExport };
+});
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('node:fs/promises')>();
+  const defaultExport = {
+    ...fs,
+    readFile: (...args: Parameters<typeof fs.readFile>) => {
+      credentialReads.observe(args[0]);
+      return fs.readFile(...args);
+    },
+    open: (...args: Parameters<typeof fs.open>) => {
+      credentialReads.observe(args[0]);
+      return fs.open(...args);
+    },
+  };
+  return { ...fs, ...defaultExport, default: defaultExport };
+});
+
 const build = vi.hoisted(() => ({
   endpoint: '',
 }));
@@ -55,6 +101,8 @@ afterEach(async () => {
         }),
     ),
   );
+  credentialReads.paths.clear();
+  credentialReads.accessed.length = 0;
   vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
@@ -95,7 +143,10 @@ async function receiver(hold?: Promise<void>) {
       ),
     );
   });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
   servers.push(server);
   const address = server.address();
   if (!address || typeof address === 'string')
@@ -193,10 +244,14 @@ test('persists one daily attempt across simultaneous flushes and a real service 
     await readFile(join(home, 'config', 'telemetry-daily.json'), 'utf8'),
   );
   expect(persisted.firstRun).toBe('2026-10-12');
-  expect(persisted.lastActiveDay).toBe('2026-10-13');
+  expect(persisted.lastActiveDay).toBe('2026-10-12');
   expect(
     (await stat(join(home, 'config', 'telemetry-daily.json'))).size,
   ).toBeLessThan(16 * 1024);
+  await reopened.live.track('engine_turn', {
+    engine: 'claude',
+    outcome: 'completed',
+  });
   vi.setSystemTime('2026-10-14T10:00:00Z');
   await flush(reopened.live);
   expect(daily(sink.payloads)).toHaveLength(2);
@@ -236,7 +291,7 @@ test('catches up only the latest observed unsent day, preserves weekly and month
 
 test.each([
   [undefined, undefined, 'unknown'],
-  ['beta', 'nightly', 'preview'],
+  ['beta', 'nightly', 'unknown'],
   ['stable', 'dev', 'stable'],
   [undefined, 'nightly', 'nightly'],
   ['private-build-label', undefined, 'unknown'],
@@ -251,6 +306,7 @@ test.each([
       { STATION_CHANNEL: fallback },
     );
     await live.stationStarted();
+    await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
     vi.setSystemTime('2026-10-13T10:00:00Z');
     await flush(live);
     expect(daily(sink.payloads)[0].channel).toBe(expected);
@@ -261,7 +317,7 @@ test.each([
   [undefined, undefined],
   ['unknown', undefined],
   ['private-build-label', undefined],
-  ['beta', 'preview'],
+  ['beta', undefined],
   ['source-checkout', 'source-checkout'],
 ] as const)(
   'Full channel %s serializes as %s without unknown',
@@ -311,6 +367,7 @@ test('daily sender maps a persisted malformed version to custom', async () => {
   const sink = await receiver();
   const { live, home } = await service(sink.endpoint);
   await live.stationStarted();
+  await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
   const path = join(home, 'config', 'telemetry-daily.json');
   const state = JSON.parse(await readFile(path, 'utf8'));
   state.ping.version = 'private build';
@@ -339,6 +396,7 @@ test('a dev running version sends one custom daily ping and saves its reservatio
   });
   services.push(live);
   await live.stationStarted();
+  await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
   vi.setSystemTime('2026-10-13T10:00:00Z');
   await Promise.all([live.flushDaily(), live.flushDaily()]);
   expect(daily(sink.payloads)).toHaveLength(1);
@@ -362,15 +420,11 @@ test('keeps author inert with an empty build constant even when runtime environm
     { STATION_AUTHOR_TELEMETRY_ENDPOINT: forbiddenAuthor.endpoint },
   );
   await live.stationStarted();
+  await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
   vi.setSystemTime('2026-10-13T10:00:00Z');
   await flush(live);
   expect(daily(operator.payloads)).toHaveLength(1);
   expect(forbiddenAuthor.payloads).toEqual([]);
-  expect(
-    (await live.outbox('kontour')).some(
-      (row) => row.tier === 'lite' && row.reason === 'unconfigured',
-    ),
-  ).toBe(true);
 });
 
 test('independent sinks honor their own tier and never share operator credentials', async () => {
@@ -386,6 +440,7 @@ test('independent sinks honor their own tier and never share operator credential
     },
   );
   await live.stationStarted();
+  await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
   vi.setSystemTime('2026-10-13T10:00:00Z');
   await flush(live);
   expect(daily(author.payloads)).toHaveLength(1);
@@ -399,6 +454,7 @@ test('independent sinks honor their own tier and never share operator credential
     ...config,
     telemetryTier: { kontour: 'off', operator: 'lite' },
   });
+  await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
   vi.setSystemTime('2026-10-14T10:00:00Z');
   await flush(live);
   expect(daily(author.payloads)).toHaveLength(1);
@@ -407,6 +463,7 @@ test('independent sinks honor their own tier and never share operator credential
     ...config,
     telemetryTier: { kontour: 'lite', operator: 'off' },
   });
+  await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
   vi.setSystemTime('2026-10-15T10:00:00Z');
   await flush(live);
   expect(daily(author.payloads)).toHaveLength(2);
@@ -425,6 +482,7 @@ test.each(['kontour', 'operator'] as const)(
     build.endpoint = author.endpoint;
     const { live, config } = await service(operator.endpoint);
     await live.stationStarted();
+    await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
     vi.setSystemTime('2026-10-13T10:00:00Z');
     const flushing = flush(live);
     try {
@@ -622,6 +680,7 @@ test('shutdown aborts a pending daily request and records its dropped outcome be
   const sink = await receiver(hold);
   const { live } = await service(sink.endpoint);
   await live.stationStarted();
+  await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
   vi.setSystemTime('2026-10-13T10:00:00Z');
   const flushing = live.flushDaily();
   try {
@@ -663,6 +722,7 @@ test('shared shutdown abort reaches Full while the daily ledger publication is c
   );
   await live.acknowledgeDisclosure((await live.disclosure()).inventoryRevision);
   await live.stationStarted();
+  await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
   vi.setSystemTime('2026-10-13T10:00:00Z');
   const releaseLedger = await acquireFileMutationLockAsync(
     join(home, 'config', 'telemetry-outbox.json.mutation'),
@@ -768,50 +828,62 @@ test('tier-lowering reasons share one persisted UTC-day budget with standalone f
   expect(author.payloads).toHaveLength(2);
 });
 
-test('notice is recorded once per inventory and desktop/web must record the shown revision before Lite', async () => {
-  vi.stubEnv('STATION_LOG_LEVEL', 'error');
-  vi.stubEnv('STATION_STDOUT_LOGS', '0');
-  const diagnostics = createLogger({
-    name: 'telemetry-notice-test',
-    level: 'error',
-  });
-  const stderr = vi.spyOn(process.stderr, 'write');
-  expect(diagnostics.getLevel()).toBe('error');
-  const noticeCalls = () =>
-    stderr.mock.calls.filter(([message]) =>
-      String(message).includes('Station usage sharing:'),
-    );
+test('a legacy shown notice does not send an active day, but a saved Lite choice does', async () => {
   const sink = await receiver();
-  const { live, home } = await service(
+  const { live, home, config } = await service(
     sink.endpoint,
-    {},
-    {},
-    undefined,
-    diagnostics,
-  );
-  await live.stationStarted();
-  await live.stationStarted();
-  expect(noticeCalls()).toHaveLength(1);
-  const next = await service(sink.endpoint, {}, {}, home, diagnostics);
-  await next.live.stationStarted();
-  expect(noticeCalls()).toHaveLength(1);
-  const ui = await service(
-    sink.endpoint,
-    {},
+    { telemetryTier: undefined },
     { STATION_STDOUT_HANDSHAKE: '1' },
   );
-  await ui.live.stationStarted();
+  await live.stationStarted();
+  await live.recordLiteNotice('operator', LITE_TELEMETRY_INVENTORY_REVISION);
+  await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
   vi.setSystemTime('2026-10-13T10:00:00Z');
-  await flush(ui.live);
+  await live.flushDaily();
   expect(sink.payloads).toEqual([]);
-  expect(
-    (await ui.live.outbox('operator')).some((row) => row.reason === 'notice'),
-  ).toBe(true);
-  await ui.live.recordLiteNotice('operator', LITE_TELEMETRY_INVENTORY_REVISION);
-  vi.setSystemTime('2026-10-14T10:00:00Z');
-  await flush(ui.live);
+
+  live.reconfigure({ ...config, telemetryTier: { operator: 'lite' } });
+  await live.refreshLiteConfirmations({
+    via: 'onboarding',
+    publishers: ['operator'],
+  });
+  await live.flushDaily();
   expect(daily(sink.payloads)).toHaveLength(1);
+  expect(daily(sink.payloads)[0].engines_used_today).toEqual(['claude']);
+  const state = JSON.parse(
+    await readFile(join(home, 'config', 'telemetry-daily.json'), 'utf8'),
+  );
+  expect(state.confirmations.operator).toEqual({
+    publisher: 'operator',
+    tier: 'lite',
+    inventoryRevision: LITE_TELEMETRY_INVENTORY_REVISION,
+    confirmedAt: '2026-10-13T10:00:00.000Z',
+    via: 'onboarding',
+  });
 });
+
+test.each([
+  [{}, 0],
+  [{ STATION_TELEMETRY_ENABLED: 'true' }, 0],
+  [{ STATION_TELEMETRY_TIER: 'off' }, 0],
+  [{ STATION_TELEMETRY_TIER: 'lite', DO_NOT_TRACK: '1' }, 0],
+  [{ STATION_TELEMETRY_TIER: 'lite' }, 1],
+] as const)(
+  'headless daily delivery with %j sends %i requests',
+  async (env, count) => {
+    const sink = await receiver();
+    const { live } = await service(
+      sink.endpoint,
+      { telemetryTier: undefined },
+      env,
+    );
+    await live.stationStarted();
+    await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
+    vi.setSystemTime('2026-10-13T10:00:00Z');
+    await live.flushDaily();
+    expect(sink.payloads).toHaveLength(count);
+  },
+);
 
 test('feedback route rejects free text and skip, targets one publisher, and filters outbox', async () => {
   const operator = await receiver();
@@ -930,6 +1002,7 @@ test('outbox evicts oldest entries at both the 30-day and actual serialized 5 Mi
   const sink = await receiver();
   const { live, home } = await service(sink.endpoint);
   await live.stationStarted();
+  await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
   vi.setSystemTime('2026-10-13T10:00:00Z');
   await flush(live);
   const outboxPath = join(home, 'config', 'telemetry-outbox.json');
@@ -983,16 +1056,19 @@ test('outbox evicts oldest entries at both the 30-day and actual serialized 5 Mi
   });
 });
 
-test('an internal agent cannot attest notice, send feedback, or acknowledge either publisher through the real API', async () => {
+test('an internal agent cannot confirm sharing, attest notice, send feedback, or acknowledge either publisher through the real API', async () => {
   const sink = await receiver();
   const author = await receiver();
   build.endpoint = author.endpoint;
-  const { live, home } = await service(
+  const { live, home, config } = await service(
     sink.endpoint,
-    {},
+    { telemetryTier: undefined },
     { STATION_STDOUT_HANDSHAKE: '1' },
   );
+  const loader = new ConfigLoader({ projectHomeDir: home, watchFiles: false });
+  await loader.updateAppConfig(config);
   await live.stationStarted();
+  await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
   const fullRevision = (await live.disclosure()).inventoryRevision;
   let agent = true;
   const app = new Hono();
@@ -1006,6 +1082,32 @@ test('an internal agent cannot attest notice, send feedback, or acknowledge eith
     await next();
   });
   app.route('/', createUsageTelemetryDisclosureRoutes(live));
+  app.route(
+    '/config',
+    createConfigRoutes(
+      loader,
+      createLogger({ name: 'telemetry-agent-choice', level: 'error' }),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      async (updated, confirmation) => {
+        live.reconfigure(updated);
+        if (confirmation) await live.refreshLiteConfirmations(confirmation);
+      },
+    ),
+  );
+  const confirm = () =>
+    app.request('/config/app?telemetryConfirmation=cli', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        telemetryTier: { operator: 'lite', kontour: 'off' },
+      }),
+    });
   const actions = [
     [
       '/feedback',
@@ -1041,25 +1143,39 @@ test('an internal agent cannot attest notice, send feedback, or acknowledge eith
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
     });
-  for (const [path, body] of actions)
-    expect((await submit(path, body)).status).toBe(403);
-  expect(sink.payloads).toEqual([]);
-  const state = JSON.parse(
-    await readFile(join(home, 'config', 'telemetry-daily.json'), 'utf8'),
-  );
-  expect(state.notices.operator).toBeUndefined();
-  expect((await live.outbox()).some((entry) => 'action' in entry.payload)).toBe(
-    false,
-  );
-  agent = false;
-  await live.recordTierLowering('operator');
-  for (const [path, body] of actions)
-    expect((await submit(path, body)).status).toBe(200);
-  vi.setSystemTime('2026-10-13T10:00:00Z');
-  await live.flushDaily();
-  expect(sink.payloads).toHaveLength(2);
-  expect(daily(sink.payloads)).toHaveLength(1);
-  expect(author.payloads).toEqual([]);
+  try {
+    expect((await confirm()).status).toBe(403);
+    for (const [path, body] of actions)
+      expect((await submit(path, body)).status).toBe(403);
+    vi.setSystemTime('2026-10-13T10:00:00Z');
+    await live.flushDaily();
+    expect(sink.payloads).toEqual([]);
+    expect(author.payloads).toEqual([]);
+    const status = await live.telemetryStatus();
+    expect(status.liteConfirmations).toEqual({});
+    expect(status.liteNotices).toEqual({});
+    expect(
+      (await live.outbox()).some((entry) => 'action' in entry.payload),
+    ).toBe(false);
+
+    agent = false;
+    const [feedback, ...disclosureActions] = actions;
+    for (const [path, body] of disclosureActions)
+      expect((await submit(path, body)).status).toBe(200);
+    await live.flushDaily();
+    expect(sink.payloads).toEqual([]);
+    expect(author.payloads).toEqual([]);
+
+    expect((await confirm()).status).toBe(200);
+    await live.recordTierLowering('operator');
+    expect((await submit(feedback[0], feedback[1])).status).toBe(200);
+    await live.flushDaily();
+    expect(sink.payloads).toHaveLength(2);
+    expect(daily(sink.payloads)).toHaveLength(1);
+    expect(author.payloads).toEqual([]);
+  } finally {
+    loader.dispose();
+  }
 });
 
 test.each([
@@ -1068,11 +1184,12 @@ test.each([
   ['Docker service', { STATION_UI_PORT: '3000', CI: '1' }],
   ['web server', {}],
 ] as const)(
-  '%s logs a first-start notice and sends without a UI caller',
+  '%s sends an active day after a saved Lite choice',
   async (_mode, env) => {
     const sink = await receiver();
     const { live, home } = await service(sink.endpoint, {}, env);
     await live.stationStarted();
+    await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
     vi.setSystemTime('2026-10-13T10:00:00Z');
     await live.flushDaily();
     expect(daily(sink.payloads)).toHaveLength(1);
@@ -1084,32 +1201,29 @@ test.each([
     const state = JSON.parse(
       await readFile(join(home, 'config', 'telemetry-daily.json'), 'utf8'),
     );
-    expect(state.notices.operator.inventoryRevision).toBe(
-      LITE_TELEMETRY_INVENTORY_REVISION,
-    );
+    expect(state.notices).toEqual({});
+    expect(state.confirmations.operator).toMatchObject({
+      tier: 'lite',
+      inventoryRevision: LITE_TELEMETRY_INVENTORY_REVISION,
+    });
   },
 );
 
-test('a desktop restart with an existing notice arms the daily timer', async () => {
+test('a desktop restart with a saved confirmation arms the daily timer', async () => {
   const sink = await receiver();
-  const { live, home } = await service(
+  const { live, home, config } = await service(
     sink.endpoint,
     {},
     { STATION_STDOUT_HANDSHAKE: '1' },
   );
   await live.stationStarted();
-  await live.recordLiteNotice('operator', LITE_TELEMETRY_INVENTORY_REVISION);
+  await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
   await live.shutdown();
   vi.setSystemTime('2026-10-13T10:00:00Z');
   let tick: (() => void) | undefined;
   const restarted = new UsageTelemetryService({
     homeDir: home,
-    appConfig: {
-      defaultModel: '',
-      invokeModel: '',
-      structureModel: '',
-      productTelemetryEndpoint: sink.endpoint,
-    },
+    appConfig: config,
     version: '1.2.3',
     env: { STATION_STDOUT_HANDSHAKE: '1' },
     logger: { warn: vi.fn() },
@@ -1151,6 +1265,7 @@ test('a late HTTP 2xx is recorded as sent after its publisher changes tier', asy
     delayed,
   );
   await live.stationStarted();
+  await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
   vi.setSystemTime('2026-10-13T10:00:00Z');
   const flushing = live.flushDaily();
   await pending;
@@ -1166,6 +1281,7 @@ test('a forward then backward clock correction does not leave future daily reser
   const sink = await receiver();
   const { live } = await service(sink.endpoint);
   await live.stationStarted();
+  await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
   vi.setSystemTime('2026-10-13T10:00:00Z');
   await live.flushDaily();
   vi.setSystemTime('2027-10-12T10:00:00Z');
@@ -1308,14 +1424,100 @@ test('tier-change reason sends once before applying Off; standalone feedback req
   }
 });
 
-test('omits empty daily token throughput so an idle ping retains old-receiver compatibility', async () => {
+test('sends no request for an idle day even after confirmation', async () => {
   const sink = await receiver();
   const { live } = await service(sink.endpoint);
   await live.stationStarted();
   vi.setSystemTime('2026-10-13T10:00:00Z');
   await live.flushDaily();
+  expect(sink.payloads).toEqual([]);
+});
+
+test('a daily cycle leaves vendor credential files unread and out of the payload', async () => {
+  const fakeHome = makeTempDir('telemetry-vendor-home-');
+  vi.stubEnv('HOME', fakeHome);
+  vi.stubEnv('USERPROFILE', fakeHome);
+  vi.stubEnv('CODEX_HOME', join(fakeHome, '.codex'));
+  vi.stubEnv('CLAUDE_CONFIG_DIR', join(fakeHome, '.claude'));
+  await mkdir(join(fakeHome, '.codex'), { recursive: true });
+  await mkdir(join(fakeHome, '.claude'), { recursive: true });
+  const sentinel = 'vendor-credential-sentinel-5702';
+  for (const file of [
+    '.codex/auth.json',
+    '.claude.json',
+    '.claude/.credentials.json',
+  ]) {
+    const path = join(fakeHome, file);
+    await writeFile(path, JSON.stringify({ secret: sentinel }));
+    credentialReads.paths.add(path);
+  }
+
+  // Verify the read observation seam with a deliberate control.
+  const control = join(fakeHome, '.claude.json');
+  expect(await readFile(control, 'utf8')).toContain(sentinel);
+  expect(credentialReads.accessed.splice(0)).toEqual([control]);
+
+  const sink = await receiver();
+  const { live } = await service(sink.endpoint);
+  await live.stationStarted();
+  await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
+  vi.setSystemTime('2026-10-13T10:00:00Z');
+  await live.flushDaily();
   expect(daily(sink.payloads)).toHaveLength(1);
-  expect(daily(sink.payloads)[0]).not.toHaveProperty('engine_tokens_today');
+  expect(credentialReads.accessed).toEqual([]);
+  expect(JSON.stringify(sink.payloads)).not.toContain(sentinel);
+});
+
+test('telemetry modules keep file reads in Station-home helpers and never import vendor auth or process launchers', async () => {
+  const files = {
+    'usage-telemetry-service': await readFile(
+      new URL('../usage-telemetry-service.ts', import.meta.url),
+      'utf8',
+    ),
+    'telemetry-publisher-service': await readFile(
+      new URL('../telemetry-publisher-service.ts', import.meta.url),
+      'utf8',
+    ),
+    'plugin-telemetry-service': await readFile(
+      new URL('../plugin-telemetry-service.ts', import.meta.url),
+      'utf8',
+    ),
+    'plugin-telemetry-transport': await readFile(
+      new URL('../plugin-telemetry-transport.ts', import.meta.url),
+      'utf8',
+    ),
+    'telemetry-response': await readFile(
+      new URL('../telemetry-response.ts', import.meta.url),
+      'utf8',
+    ),
+    'telemetry-local-state': await readFile(
+      new URL('../telemetry-local-state.ts', import.meta.url),
+      'utf8',
+    ),
+  };
+  for (const [name, source] of Object.entries(files)) {
+    const imports = [
+      ...source.matchAll(
+        /(?:from\s+|import\s*(?:\(\s*)?|(?:require|getBuiltinModule)\s*\(\s*)['"]([^'"]+)['"]/g,
+      ),
+    ].map((match) => match[1]);
+    expect(
+      imports.filter((specifier) =>
+        /(?:providers\/auth(?:\/|$)|(?:app|codex|claude)[-_.]home|child_process)/i.test(
+          specifier,
+        ),
+      ),
+      name,
+    ).toEqual([]);
+    expect(source, name).not.toMatch(
+      /\b(?:spawn(?:Sync)?|exec(?:File)?(?:Sync)?)\s*\(\s*['"](?:[^'"]*\/)?security(?:\s|['"])/,
+    );
+    if (name !== 'telemetry-local-state')
+      expect(
+        imports.filter((specifier) => /^(?:node:)?fs(?:\/|$)/.test(specifier)),
+        name,
+      ).toEqual([]);
+  }
 });
 
 test('daily throughput adds declared disjoint cache components once and leaves cumulative Codex input intact', async () => {
@@ -1385,6 +1587,7 @@ test('a failed usage read still sends the daily ping without a throughput field'
     },
   );
   await live.stationStarted();
+  await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
   vi.setSystemTime('2026-10-13T10:00:00Z');
   await expect(live.flushDaily()).resolves.toBeUndefined();
   expect(daily(sink.payloads)).toHaveLength(1);

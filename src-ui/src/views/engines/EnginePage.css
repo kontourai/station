@@ -1,0 +1,14 @@
+/* The engine's own page: one status line, the quiet reason, and the stack of
+   cards in its columns (the columns are the shared `.page-columns`). */
+.engine-page {
+  min-width: 0;
+}
+
+.engine-page__status,
+.engine-page__quiet {
+  margin: 0;
+  font-size: var(--k-text-sm);
+}
+.engine-page__quiet {
+  color: var(--k-text-muted);
+}

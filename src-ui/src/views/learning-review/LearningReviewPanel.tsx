@@ -17,7 +17,6 @@ import {
   useProposeProjectLearningMutation,
 } from '@kontourai/station-sdk/learning-review-query';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { Badge } from '@kontourai/ui/react';
 import {
   type SelectHTMLAttributes,
   useCallback,
@@ -35,6 +34,7 @@ import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { errorText } from '../../utils/errorText';
 import './LearningReviewPanel.css';
+import { StatusChip } from '../../components/StatusChip';
 
 type Available = Extract<LearningReviewDetail, { state: 'available' }>;
 const refKey = (ref: LearningReviewRevisionRef) =>
@@ -260,9 +260,7 @@ function ProjectLearningReview({
       <div className="learning-review__heading">
         <div>
           <h3 id={`${id}-title`}>Learning review</h3>
-          <p>
-            Review owner evidence and register approved context instructions.
-          </p>
+          <p>Turn Task decisions into reusable instructions.</p>
         </div>
         {proposalSource && (
           <Button
@@ -359,15 +357,13 @@ function ProjectLearningReview({
               <Empty label={gapLabel(read.data?.state ?? 'unavailable')} />
             ) : (
               <>
-                <Badge
-                  value={
-                    details.active
-                      ? 'Active learning'
-                      : details.supersededBy
-                        ? 'Superseded'
-                        : 'Not active'
-                  }
-                />
+                <StatusChip>
+                  {details.active
+                    ? 'Active learning'
+                    : details.supersededBy
+                      ? 'Superseded'
+                      : 'Not active'}
+                </StatusChip>
                 <p>
                   Activation registers context instructions; installation and
                   provider execution are separate.
@@ -455,13 +451,11 @@ function ProjectLearningReview({
                   {details.comparison?.state === 'available' && (
                     <div>
                       <h4>{details.comparison.title}</h4>
-                      <Badge
-                        value={
-                          details.comparison.active
-                            ? 'Active learning'
-                            : 'Not active'
-                        }
-                      />
+                      <StatusChip>
+                        {details.comparison.active
+                          ? 'Active learning'
+                          : 'Not active'}
+                      </StatusChip>
                       <pre>{details.comparison.body}</pre>
                     </div>
                   )}

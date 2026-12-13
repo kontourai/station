@@ -2,7 +2,10 @@
 
 These captures illustrate the named inspection and connection journeys at the
 revisions recorded in the media manifest. Some show earlier controls; each
-caption retains its evidence limits. Onboarding comparisons live in the
+caption retains its evidence limits. All were taken before the visual refresh
+of status words, buttons and corners, so a status such as Backlog or To do
+now appears as a sentence-case chip with a dot, not an uppercase tag, and
+buttons and corners look different from what is pictured. Onboarding comparisons live in the
 [October improvement round](../plans/onboarding-improvement-rounds.md).
 
 These captures put the architecture next to the application. They use isolated
@@ -55,8 +58,9 @@ owns the server composition.
 
 ## Connections
 
-Model connections let Station's engine use a model service. Engine connections
-reach an agent app that owns its own loop. The tabs separate those responsibilities.
+Providers are what agents run on: a subscription signed in through an engine,
+or a key or local model Station keeps. Engine connections reach an agent app
+that owns its own loop. Customize lists Providers and Engines separately.
 
 This screenshot uses **sample API responses**. Its Ready label shows how that
 state is presented; it is not a successful test against a live model service.
@@ -70,14 +74,18 @@ Its connection headings and test explanation predate the newer intent-first
 wording and the disclosure before Create. The current form explains credential
 prerequisites and its immediate, potentially billable check before creating a
 connection; this older capture does not show that guidance. The recorded
-capture revision and sample-data limits remain explicit.
+capture revision and sample-data limits remain explicit. Both captures here
+also predate the Customize page: they show the retired Connections section
+tabs, where Models is now **Customize → Providers** and Engines is
+**Customize → Engines**. They also predate the Providers pages: a saved provider now has its own page,
+and Add provider is a catalogue that checks a key before it saves anything.
 
 ![The Models page with an example local connection selected.](media/connections-models.png)
 
 This short, silent walkthrough opens the model's settings, switches to Engines,
 and expands an engine's details. The sample engine still needs setup. It does
 not run a connection test or log in to an account. These Connections captures
-also predate the inset tab frame and the in-pane Add engine journey; use the
+also predate the row status badges, the inset tab frame and the in-pane Add engine journey; use the
 Connections guide for current setup actions and layout.
 They also predate the optional Chat apps integration-status disclosure; they
 do not demonstrate its probes or write-back history.

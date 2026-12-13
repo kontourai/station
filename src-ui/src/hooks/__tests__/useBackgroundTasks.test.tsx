@@ -1,9 +1,14 @@
 /** @vitest-environment jsdom */
 
+import {
+  type ChildWorkItem,
+  childWorkKey,
+} from '@kontourai/station-contracts/child-work';
 import { act, cleanup, renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { backgroundTasksStore } from '../../contexts/background-tasks-store';
+import { childWorkGlobalStore } from '../../contexts/child-work-global-store';
 import {
   useChatBackgroundTasks,
   useChatBackgroundTasksLimited,
@@ -361,4 +366,109 @@ test('repeated real chat closures bound retained live and uncertain history with
   ]);
   reopened.unmount();
   activeChatsStore.removeChat('closed-0');
+});
+
+describe('the running count with the chat’s own session record', () => {
+  const API = 'http://station.test';
+  const child = (overrides: Partial<ChildWorkItem> = {}): ChildWorkItem => ({
+    producer: 'engine-subagent',
+    reporterThreadId: 'exec-a',
+    childId: 'sub-1',
+    status: 'running',
+    title: 'Survey the repo',
+    ...overrides,
+  });
+  const record = (running: ChildWorkItem[]) => ({
+    threadId: 'exec-a',
+    childWork: {
+      children: {
+        observability: 'reported' as const,
+        observedAt: '2026-10-20T00:00:00.000Z',
+        running,
+      },
+    },
+  });
+  /** What the stream delivers: the child, and its reporter bound to the chat. */
+  function observe(item: ChildWorkItem) {
+    childWorkGlobalStore.ingest(API, {
+      ...eventBase,
+      threadId: item.reporterThreadId,
+      method: 'child-work.updated',
+      delta: { kind: 'upsert', item },
+    });
+    backgroundTasksStore.bindProviderReporter(
+      API,
+      item.reporterThreadId,
+      'chat-a',
+    );
+  }
+
+  beforeEach(() => childWorkGlobalStore.reset());
+  afterEach(() => childWorkGlobalStore.reset());
+
+  test('a subagent only the record reports counts; without the record it does not', () => {
+    const reported = record([child()]);
+    // The live registry never saw it, and no reporter is bound to the chat.
+    expect(
+      renderHook(() => useChatBackgroundTasksRunningCount('chat-a', API)).result
+        .current,
+    ).toBe(0);
+    expect(
+      renderHook(() =>
+        useChatBackgroundTasksRunningCount('chat-a', API, reported),
+      ).result.current,
+    ).toBe(1);
+  });
+
+  test('a subagent both bound by the stream and reported counts once', () => {
+    observe(child());
+    const reported = record([child(), child({ childId: 'sub-2' })]);
+    expect(
+      renderHook(() => useChatBackgroundTasksRunningCount('chat-a', API)).result
+        .current,
+    ).toBe(1);
+    expect(
+      renderHook(() =>
+        useChatBackgroundTasksRunningCount('chat-a', API, reported),
+      ).result.current,
+    ).toBe(2);
+  });
+
+  test('a reported running subagent the window saw settle does not count', () => {
+    observe(child());
+    childWorkGlobalStore.ingest(API, {
+      ...eventBase,
+      threadId: 'exec-a',
+      method: 'child-work.updated',
+      delta: {
+        kind: 'settle',
+        producer: 'engine-subagent',
+        reporterThreadId: 'exec-a',
+        childId: 'sub-1',
+        status: 'completed',
+      },
+    });
+    expect(
+      childWorkGlobalStore.getPartition(API).registry.items[
+        childWorkKey(child())
+      ]?.status,
+    ).toBe('completed');
+    expect(
+      renderHook(() =>
+        useChatBackgroundTasksRunningCount('chat-a', API, record([child()])),
+      ).result.current,
+    ).toBe(0);
+  });
+
+  test('another session’s report never counts for this chat', () => {
+    const elsewhere = {
+      ...record([child({ reporterThreadId: 'exec-other' })]),
+      threadId: 'exec-a',
+    };
+    expect(
+      renderHook(() =>
+        useChatBackgroundTasksRunningCount('chat-a', API, elsewhere),
+      ).result.current,
+    ).toBe(0);
+  });
 });

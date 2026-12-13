@@ -1,0 +1,7 @@
+{
+  "revision": "e6dd28ec7441cde34f6b1d246da8ff8e3a2f2f89",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked against the additive read-from-end option (from=end / --from=end) and the incomplete-listing notice on list_conversations: added 'Reading from the newest message' (from: 'end', prevCursor walks older, conflict refusal) and the list_conversations notice; traced conversation-reference-read.ts route branches and the station-control tool schema; existing anchor and inbox claims unchanged.","inputs":["docs/guides/self-configuring-agent.md","src-server/routes/chat/conversation-reference-read.ts","src-server/runtime/routes/__tests__/runtime-routes-station-control-project-activity.test.ts"]}
+  ]
+}

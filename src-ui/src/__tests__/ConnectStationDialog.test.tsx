@@ -9,6 +9,8 @@ import {
   ConnectionStore,
   ConnectionsProvider,
   completeVerifiedPairing,
+  encodeDevicePairingPayload,
+  registerConnectionCandidateProvider,
   useConnections,
 } from '@kontourai/station-connect';
 import type {
@@ -53,6 +55,7 @@ const wire = vi.hoisted(() => ({
   actualJoinPanel: null as
     | typeof import('@kontourai/station-connect')['JoinDevicePairingPanel']
     | null,
+  qrScanner: vi.fn(),
 }));
 vi.mock('@kontourai/station-sdk', async (importOriginal) => {
   const actual =
@@ -86,6 +89,7 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => {
     await importOriginal<typeof import('@kontourai/station-connect')>();
   wire.actualUseConnections = actual.useConnections;
   wire.actualJoinPanel = actual.JoinDevicePairingPanel;
+  wire.qrScanner.mockImplementation(actual.QRScanner);
   wire.fakeJoinPanel.mockImplementation(
     ({
       onPaired,
@@ -147,6 +151,7 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => {
     useConnections: wire.useConnections,
     completePendingPairing: wire.completePending,
     JoinDevicePairingPanel: wire.joinPanel,
+    QRScanner: wire.qrScanner,
   };
 });
 
@@ -160,14 +165,20 @@ const pending: PeerEnrollment = {
   status: 'pending',
   expiresAt: Date.now() + 60_000,
 };
-function mount(peerOnly = true, store?: ConnectionStore) {
+function mount(
+  peerOnly = true,
+  store?: ConnectionStore,
+  intent: Record<string, unknown> = {},
+  seed?: (client: QueryClient) => void,
+) {
   if (store) wire.useConnections.mockImplementation(wire.actualUseConnections!);
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
+  seed?.(client);
   const props = {
     isOpen: true,
-    intent: { peerOnly },
+    intent: { peerOnly, ...intent },
     onClose: vi.fn(),
     onReopen: vi.fn(),
     onApprovalPending: vi.fn(),
@@ -238,6 +249,7 @@ describe('Connect Station grant composition', () => {
     }));
     wire.completePending.mockReset();
     wire.pairingFailure.mockReset();
+    wire.qrScanner.mockClear();
     wire.joinPanel.mockReset();
     wire.joinPanel.mockImplementation(wire.fakeJoinPanel);
     wire.compatibility.mockReset();
@@ -289,6 +301,88 @@ describe('Connect Station grant composition', () => {
     setClientCredentialResolver(undefined);
   });
 
+  test('serializes nearby Station identification before requesting access', async () => {
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: vi.fn(() => new Promise(() => {})) },
+    });
+    let finishIdentification!: () => void;
+    wire.compatibility.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishIdentification = () =>
+            resolve({ blocking: false, verdict: 'compatible' });
+        }),
+    );
+    const discover = vi.fn(async () => [
+      {
+        candidateVersion: 1 as const,
+        name: 'Nearby Studio',
+        url: 'https://studio.example',
+        source: 'tailnet' as const,
+        discoveredAt: Date.now(),
+      },
+      {
+        candidateVersion: 1 as const,
+        name: 'Other Studio',
+        url: 'https://other.example',
+        source: 'tailnet' as const,
+        discoveredAt: Date.now(),
+      },
+    ]);
+    const unregister = registerConnectionCandidateProvider({
+      id: 'test.nearby',
+      discover,
+    });
+    const view = mount();
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Nearby Stations' }));
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: 'Request access to Nearby Studio',
+        }),
+      );
+      await waitFor(() => expect(wire.compatibility).toHaveBeenCalledOnce());
+      await act(async () => {
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: 'Request access to Other Studio',
+          }),
+        );
+      });
+      expect(wire.compatibility).toHaveBeenCalledOnce();
+      fireEvent.click(screen.getByRole('button', { name: 'Scan QR' }));
+      await act(async () => {
+        wire.qrScanner.mock.calls.at(-1)![0].onScan(
+          encodeDevicePairingPayload({
+            protocolVersion: 1,
+            environmentId: 'other-station',
+            offerId: 'scan-offer',
+            challenge: 'scan-challenge',
+            endpoint: 'https://scanned.example',
+            scope: 'orchestration:read',
+            expiresAt: Date.now() + 60_000,
+          }),
+        );
+      });
+      expect(wire.compatibility).toHaveBeenCalledOnce();
+      await act(async () => finishIdentification());
+      await screen.findByText('remote-station');
+      expect(discover).toHaveBeenCalledOnce();
+      expect(wire.compatibility).toHaveBeenCalledWith(
+        'https://studio.example',
+        expect.any(AbortSignal),
+      );
+      expect(wire.start).not.toHaveBeenCalled();
+      expect(wire.commit).not.toHaveBeenCalled();
+      expect(wire.select).not.toHaveBeenCalled();
+    } finally {
+      view.unmount();
+      unregister();
+      Reflect.deleteProperty(navigator, 'mediaDevices');
+    }
+  });
+
   test('identifies once, requests peer access from the captured controller, and saves Device access independently without activating it', async () => {
     mount();
     await identify();
@@ -327,6 +421,104 @@ describe('Connect Station grant composition', () => {
     expect(wire.select).not.toHaveBeenCalled();
   });
 
+  test('opened with an address from the Station page, identifies it at once and stops at the consent step with both choices as ticked', async () => {
+    mount(false, undefined, {
+      mode: 'connect-station',
+      address: 'https://destination.test',
+      deviceSelected: false,
+      peerSelected: true,
+    });
+    await screen.findByText('remote-station');
+    // It was not asked for again.
+    expect(screen.queryByLabelText('Station address')).toBeNull();
+    expect(wire.compatibility).toHaveBeenCalledOnce();
+    expect(wire.compatibility).toHaveBeenCalledWith(
+      'https://destination.test',
+      expect.any(AbortSignal),
+    );
+    const device = screen.getByLabelText(
+      'Use https://destination.test from this device',
+    ) as HTMLInputElement;
+    const peer = screen.getByLabelText(
+      'Let Kontour send work to https://destination.test',
+    ) as HTMLInputElement;
+    expect(device.checked).toBe(false);
+    expect(peer.checked).toBe(true);
+    // Nothing was requested on the person's behalf: the dialog's own step, and
+    // its own gate, come next.
+    expect(wire.start).not.toHaveBeenCalled();
+    expect(wire.commit).not.toHaveBeenCalled();
+  });
+
+  test('handed the name typed with the address, labels the Station by it with the address kept under it, and saves its device access under that name', async () => {
+    mount(false, undefined, {
+      mode: 'connect-station',
+      address: 'https://destination.test',
+      name: 'Notes box',
+      deviceSelected: true,
+      peerSelected: true,
+    });
+    const card = (await screen.findByText('Notes box')).closest(
+      '.connect-station-destination',
+    ) as HTMLElement;
+    // The name leads, and the address stays visible under it.
+    expect(within(card).getByText('Notes box').tagName).toBe('STRONG');
+    expect(within(card).getByText('https://destination.test')).toBeTruthy();
+    expect(within(card).getByText('remote-station')).toBeTruthy();
+    // Both choices read with the name, not the address.
+    expect(
+      screen.getByLabelText('Use Notes box from this device'),
+    ).toBeTruthy();
+    expect(
+      screen.getByLabelText('Let Kontour send work to Notes box'),
+    ).toBeTruthy();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Request selected access' }),
+    );
+    await waitFor(() => expect(wire.start).toHaveBeenCalledOnce());
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Approve device transport' }),
+    );
+    await screen.findByText(/Device access saved/);
+    expect(wire.add).toHaveBeenCalledWith(
+      'Notes box',
+      'https://destination.test',
+    );
+  });
+
+  test('handed an address, names the Station that sends by the name it reports for itself, never the seeded "Default" label, and the page sentence names the same sender and receiver', async () => {
+    // The controlling Station is the seeded entry: its saved label is "Default".
+    const seeded = wire.useConnections();
+    wire.useConnections.mockImplementation(() => ({
+      ...seeded,
+      activeConnection: { ...seeded.activeConnection, name: 'Default' },
+    }));
+    mount(
+      false,
+      undefined,
+      {
+        mode: 'connect-station',
+        address: 'https://destination.test',
+        deviceSelected: false,
+        peerSelected: true,
+      },
+      (client) =>
+        client.setQueryData(['system-status', 'https://controller.test'], {
+          devicePresentation: { stationName: 'Studio Mac', hostName: 'mac-1' },
+        }),
+    );
+    await screen.findByText('remote-station');
+    // The sender is the Station the page says will send, the receiver the
+    // Station being opened: the order the page's own sentence uses.
+    const peer = screen.getByLabelText(
+      'Let Studio Mac send work to https://destination.test',
+    ) as HTMLInputElement;
+    expect(peer.checked).toBe(true);
+    expect(screen.queryByText(/Default/)).toBeNull();
+    expect(wire.start).not.toHaveBeenCalled();
+  });
+
   test('without randomUUID, a lost start response retains one request reference across reopening and never issues another start automatically', async () => {
     vi.stubGlobal('crypto', {
       getRandomValues: crypto.getRandomValues.bind(crypto),
@@ -340,9 +532,7 @@ describe('Connect Station grant composition', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Request selected access' }),
     );
-    await screen.findByText(
-      'Connection lost before reservation was acknowledged',
-    );
+    await screen.findByText('Try again in a moment.');
     const reservation = wire.start.mock.calls[0][1].id;
     expect(reservation).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
@@ -506,12 +696,14 @@ describe('Connect Station grant composition', () => {
     mount(false, store);
     await identify();
     expect(screen.queryByText(/Station access changed/)).toBeNull();
+    // No controlling Station: nothing to name, no peer choice to weigh, and
+    // so no second confirmation before the one Device request.
+    expect(document.body.textContent).not.toContain('No controlling Station');
+    expect(screen.queryByText(/Sending Station:/)).toBeNull();
+    expect(screen.queryByLabelText(/send work to/)).toBeNull();
     expect(
-      screen.getByLabelText(/Let .* send work to https:\/\/destination.test/),
-    ).toHaveProperty('disabled', true);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Request selected access' }),
-    );
+      screen.queryByRole('button', { name: 'Request selected access' }),
+    ).toBeNull();
     fireEvent.click(
       screen.getByRole('button', { name: 'Approve device transport' }),
     );
@@ -523,6 +715,56 @@ describe('Connect Station grant composition', () => {
     expect(store.getCredential(paired!.id)).toBe('device-grant');
     expect(wire.start).not.toHaveBeenCalled();
     expect(wire.get).not.toHaveBeenCalled();
+  });
+
+  test('a first Device request reports waiting, then saved, from the real request and connection state', async () => {
+    wire.unbound = true;
+    const values = new Map<string, string>();
+    const storage: StorageAdapter = {
+      get: (key) => values.get(key) ?? null,
+      set: (key, value) => {
+        values.set(key, value);
+      },
+      remove: (key) => {
+        values.delete(key);
+      },
+    };
+    const store = new ConnectionStore({ storage, credentialStorage: storage });
+    globalThis.localStorage.clear();
+    mount(false, store);
+    const address = screen.getByLabelText('Station address');
+    expect(address.getAttribute('inputmode')).toBe('url');
+    expect(address.getAttribute('autocapitalize')).toBe('none');
+    fireEvent.change(address, {
+      target: { value: 'https://destination.test' },
+    });
+    // Return in the field submits, like Continue.
+    fireEvent.submit(address.closest('form')!);
+    await screen.findByText('remote-station');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Submit device request' }),
+    );
+    expect(
+      await screen.findByText(
+        'Waiting for approval on https://destination.test…',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Device access requested/)).toBeNull();
+
+    // The shell's completion saves access to the target; the line follows.
+    const target = store
+      .getAll()
+      .find((connection) => connection.url === 'https://destination.test')!;
+    act(() => {
+      store.setCredential(target.id, 'device-grant');
+    });
+    expect(
+      await screen.findByText(
+        'Device access saved. This Station is available in Stations.',
+      ),
+    ).toBeTruthy();
+    globalThis.localStorage.clear();
   });
 
   test.each(['immediate', 'pending'] as const)(
@@ -613,7 +855,6 @@ describe('Connect Station grant composition', () => {
           <ConnectionsProvider store={store}>
             <PendingPairingReconciler
               pending={pendingExchange}
-              enabled
               onCompleted={completed}
               onTerminalFailure={vi.fn()}
               onConnectionWaiting={vi.fn()}
@@ -815,7 +1056,6 @@ describe('Connect Station grant composition', () => {
           <ConnectionsProvider store={store}>
             <PendingPairingReconciler
               pending={pendingExchange}
-              enabled
               onCompleted={vi.fn()}
               onTerminalFailure={failure}
               onConnectionWaiting={vi.fn()}
@@ -937,5 +1177,43 @@ describe('Connect Station grant composition', () => {
     expect(wire.credential).not.toHaveBeenCalled();
     expect(wire.select).not.toHaveBeenCalled();
     localStorage.clear();
+  });
+
+  test('without a camera API the dialog offers no Scan QR method and no camera error', () => {
+    expect(navigator.mediaDevices).toBeUndefined();
+    mount();
+
+    expect(screen.queryByRole('button', { name: 'Scan QR' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Pairing code' })).toBeTruthy();
+    expect(screen.queryByText(/Camera error/)).toBeNull();
+  });
+
+  test('a scan whose capture finds no camera falls to the pairing code method without an error', async () => {
+    const getUserMedia = vi.fn(async () => {
+      throw Object.assign(new Error('Requested device not found'), {
+        name: 'NotFoundError',
+      });
+    });
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia },
+    });
+    try {
+      mount();
+      fireEvent.click(screen.getByRole('button', { name: 'Scan QR' }));
+
+      const code = await screen.findByLabelText('Pairing code');
+      expect(code.tagName).toBe('TEXTAREA');
+      expect(getUserMedia).toHaveBeenCalledOnce();
+      expect(
+        screen
+          .getByRole('button', { name: 'Pairing code' })
+          .getAttribute('aria-pressed'),
+      ).toBe('true');
+      expect(screen.queryByRole('button', { name: 'Scan QR' })).toBeNull();
+      expect(screen.queryByText(/Camera error|not found/)).toBeNull();
+    } finally {
+      Reflect.deleteProperty(navigator, 'mediaDevices');
+    }
   });
 });

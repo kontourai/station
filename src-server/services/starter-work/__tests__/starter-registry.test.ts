@@ -7,14 +7,13 @@ import type { StarterOwnerAdapter } from '../starter-owner-adapter.js';
 import {
   type StarterLaunchReadiness,
   StarterRegistry,
-  StarterWorkPrerequisiteError,
   StarterWorkTargetError,
 } from '../starter-registry.js';
 import { StarterWorkModule } from '../starter-work-module.js';
 
 const makeTempDir = trackTempDirs();
 
-async function fixture(firstRun = 'completed') {
+async function fixture() {
   const root = makeTempDir('starter-registry-');
   const readTaskForOpen = vi.fn(async (id: string) =>
     id === 'task-1' ? ({ id, projectId: 'project-1' } as never) : null,
@@ -100,7 +99,6 @@ async function fixture(firstRun = 'completed') {
       { dispatch } as never,
       { check, checkScheduled },
       { read: readSession, continue: continueSession },
-      () => ({ firstRun: { status: firstRun } }) as never,
       { candidate: ownerCandidate, resolve: ownerResolve },
       { prepare: scheduledPrepare },
     ),
@@ -118,31 +116,11 @@ describe('StarterRegistry', () => {
       {
         id: 'start-task',
         targetKind: 'task',
-        prerequisite: 'first-run-completed',
         status: { state: 'unbound' },
       },
       {
         id: 'continue-session',
         targetKind: 'session',
-        prerequisite: 'first-run-completed',
-        status: { state: 'unbound' },
-      },
-      {
-        id: 'inspect-approval',
-        targetKind: 'approval',
-        prerequisite: 'first-run-completed',
-        status: { state: 'unbound' },
-      },
-      {
-        id: 'inspect-receipt',
-        targetKind: 'receipt',
-        prerequisite: 'first-run-completed',
-        status: { state: 'unbound' },
-      },
-      {
-        id: 'run-scheduled-check',
-        targetKind: 'receipt',
-        prerequisite: 'first-run-completed',
         status: { state: 'unbound' },
       },
     ]);
@@ -349,15 +327,15 @@ describe('StarterRegistry', () => {
     ).not.toHaveBeenCalled();
   });
 
-  it('does not admit starter binding before the durable first-run decision', async () => {
-    const { registry } = await fixture('pending');
+  it("binds without any first-run decision: only the Agent's readiness gates a launch", async () => {
+    const { registry } = await fixture();
     await expect(
       registry.bind({
         starterId: 'start-task',
         operationId: 'create:task-1',
         targetRef: { kind: 'task', id: 'task-1', projectId: 'project-1' },
       }),
-    ).rejects.toBeInstanceOf(StarterWorkPrerequisiteError);
+    ).resolves.toMatchObject({ outcome: 'bound' });
   });
 
   it('creates no Scheduler intent while the Station Agent is deferred', async () => {
@@ -654,6 +632,35 @@ describe('StarterRegistry', () => {
     expect(continueSession).toHaveBeenCalledWith(
       expect.objectContaining({ target: { kind: 'own-folder' } }),
     );
+  });
+
+  it('carries continuing anyway to the owner, and only when asked', async () => {
+    const { registry, continueSession } = await fixture();
+    await registry.launchContinueSession(
+      {
+        starterId: 'continue-session',
+        operationId: 'continue-op-override',
+        sourceSessionId: 'external-session',
+        continueWhileSourceActive: true,
+      },
+      null,
+      { ownerUserId: 'owner-1' },
+    );
+    expect(continueSession).toHaveBeenLastCalledWith(
+      expect.objectContaining({ continueWhileSourceActive: true }),
+    );
+    await registry.launchContinueSession(
+      {
+        starterId: 'continue-session',
+        operationId: 'continue-op-plain',
+        sourceSessionId: 'external-session',
+      },
+      null,
+      { ownerUserId: 'owner-1' },
+    );
+    expect(
+      (continueSession.mock.lastCall as unknown[] | undefined)?.[0],
+    ).not.toHaveProperty('continueWhileSourceActive');
   });
 
   it('does not continue a missing or Station-owned source Session', async () => {

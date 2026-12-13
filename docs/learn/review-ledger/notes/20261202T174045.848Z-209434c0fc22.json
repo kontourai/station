@@ -1,0 +1,9 @@
+{
+  "revision": "91258ef3b1adb4ea63db08be143fe5aeda11f426",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"Delta review: four browser width-resize cases use existing audited real-layout fixture, constant viewport height, original draft node, wrapping prerequisite, text/focus/selection, bottom pin and restored wide height. Desktop case respects existing160px cap and proves keyboard scrolling; phone requires full content fit. Existing canonical no-gap timing journey is unchanged. Testing and development profiling/trace guidance remains accurate; correctness fixtures do not establish input latency, cumulative targets, devices or native shells. Raw b2c3789492 run8PASS; wrapper reporter failure retained separately. Final stronger tests await independent verification.","inputs":["tests/transcript-load-stability.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Delta review: four browser width-resize cases use existing audited real-layout fixture, constant viewport height, original draft node, wrapping prerequisite, text/focus/selection, bottom pin and restored wide height. Desktop case respects existing160px cap and proves keyboard scrolling; phone requires full content fit. Existing canonical no-gap timing journey is unchanged. Testing and development profiling/trace guidance remains accurate; correctness fixtures do not establish input latency, cumulative targets, devices or native shells. Raw b2c3789492 run8PASS; wrapper reporter failure retained separately. Final stronger tests await independent verification.","inputs":["tests/transcript-load-stability.spec.ts"]}
+  ]
+}

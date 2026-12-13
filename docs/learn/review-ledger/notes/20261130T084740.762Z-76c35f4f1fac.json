@@ -1,0 +1,7 @@
+{
+  "revision": "23d8484dca36c87209e3eb59ae3ca156265d789f",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Documented the lock, the journal's tier and receipts, the 500 recovery-pending and 409 busy answers and what the journal holds for telemetryConsent; checked against config.ts and the route tests.","inputs":["docs/reference/api.md"]}
+  ]
+}

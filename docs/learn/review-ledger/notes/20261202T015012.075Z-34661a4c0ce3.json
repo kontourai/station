@@ -1,0 +1,7 @@
+{
+  "revision": "19b8955ea055b133544681816e7c5b34fcafcd70",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Re-read the Providers section against ProvidersPage.tsx. The only change since the last review is the outage notice: its title is unchanged and it now adds a description naming each engine whose account read failed by display name (A and B, A, B and C). The section says so; every other statement is unchanged.","inputs":["docs/guides/connections.md","src-ui/src/views/providers/ProvidersPage.tsx"]}
+  ]
+}

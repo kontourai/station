@@ -29,8 +29,9 @@ COPY patches ./patches
 # The node-pty prebuild channel (#1245): the lifecycle's consistency check and
 # staging read this whether or not the manifest pins artifacts.
 COPY packaging/node-pty-prebuilds packaging/node-pty-prebuilds
+COPY packages/shared/src/process-identity.mjs packages/shared/src/windows-system-utility.mjs packages/shared/src/
 COPY scripts/node-runtime-contract.mjs scripts/dependency-lifecycle.mjs scripts/
-COPY scripts/lib/dependency-install-retirement.mjs scripts/lib/dependency-lifecycle-policy.mjs scripts/lib/live-service-verification.mjs scripts/lib/module-entry.mjs scripts/lib/workspace-dependency-satisfaction.mjs scripts/lib/pnpm-lockfile.mjs scripts/lib/npm-cli.mjs scripts/lib/posix-path.mjs scripts/lib/
+COPY scripts/lib/dependency-install-retirement.mjs scripts/lib/dependency-lifecycle-policy.mjs scripts/lib/live-service-verification.mjs scripts/lib/module-entry.mjs scripts/lib/workspace-dependency-satisfaction.mjs scripts/lib/pnpm-lockfile.mjs scripts/lib/npm-cli.mjs scripts/lib/posix-path.mjs scripts/lib/owned-process.mjs scripts/lib/windows-owned-guard-build.mjs scripts/lib/bounded-capture.mjs scripts/lib/
 RUN npm run dependencies:ci
 
 FROM dependencies AS build
@@ -48,6 +49,8 @@ COPY scripts ./scripts
 # calls generateStationDocs() before bundling. Shipped wholesale, like scripts/,
 # so a new docs input is a docs edit and not a fifth container build failure.
 COPY docs ./docs
+# The docs bundle also takes its identity and search synonyms from corpus.json.
+COPY corpus.json ./
 # generateStationDocs({ check: true }) formats its output through Biome and
 # compares it byte-for-byte with src-server/tools/station-docs-content.ts, so the
 # build needs the repository's formatter config; biome.json's vcs.useIgnoreFile

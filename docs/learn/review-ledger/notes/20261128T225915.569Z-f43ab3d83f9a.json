@@ -1,0 +1,13 @@
+{
+  "revision": "ecdb92304b2a9cff82472292fd10602b0f844d9b",
+
+  "notes": [
+    {"path":"docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","note":"Checked for telemetry, usage-sharing, notice and consent claims after Lite moved from a shown-notice receipt to a confirmed choice, idle days stopped sending, and station telemetry confirm was added. Stale claims were corrected in this branch; nothing else this document says is affected by this source change.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"docs/guides/authoring-skill-experiences.md","note":"Checked for telemetry, usage-sharing, notice and consent claims after Lite moved from a shown-notice receipt to a confirmed choice, idle days stopped sending, and station telemetry confirm was added. Stale claims were corrected in this branch; nothing else this document says is affected by this source change.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked for telemetry, usage-sharing, notice and consent claims after Lite moved from a shown-notice receipt to a confirmed choice, idle days stopped sending, and station telemetry confirm was added. Stale claims were corrected in this branch; nothing else this document says is affected by this source change.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Checked for telemetry, usage-sharing, notice and consent claims after Lite moved from a shown-notice receipt to a confirmed choice, idle days stopped sending, and station telemetry confirm was added. Stale claims were corrected in this branch; nothing else this document says is affected by this source change.","inputs":["packages/cli/src/help.ts"]}
+  ]
+}

@@ -1,0 +1,117 @@
+import {
+  type ComponentType,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from 'react';
+import { showChatPageOrDock } from '../../app-shell/chat-placement';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useNavigationActions } from '../../contexts/NavigationContext';
+import { navigationStore } from '../../contexts/navigation-store';
+import { toastStore } from '../../contexts/ToastContext';
+import { dispatchNewChatIntent } from '../../lib/newChatIntent';
+import {
+  TASK_SHAPING_EVENT,
+  type TaskShapingRequest,
+} from '../../lib/task-shaping';
+
+export interface TaskShapingOperation {
+  request: TaskShapingRequest;
+  authority: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
+  signal: AbortSignal;
+  isCurrent: () => boolean;
+  beforeFocus: () => boolean;
+  finish: () => void;
+  dispose: () => void;
+}
+
+export function TaskShapingHost() {
+  const authority = useHostRequestAuthorityScope();
+  const navigation = useNavigationActions();
+  const pending = useRef<TaskShapingOperation | null>(null);
+  const [operation, setOperation] = useState<TaskShapingOperation | null>(null);
+  const [Controller, setController] = useState<ComponentType<{
+    operation: TaskShapingOperation | null;
+  }> | null>(null);
+
+  const start = useEffectEvent(async (request: TaskShapingRequest) => {
+    if (pending.current) return;
+    if (!request.source) {
+      showChatPageOrDock(() => navigation.setDockState(true, true));
+      if (
+        !dispatchNewChatIntent({
+          taskShaping: true,
+          selection: { context: request.projectSlug ?? '__global__' },
+        })
+      )
+        toastStore.show('Open Chat, then choose New Task again.');
+      return;
+    }
+    if (!authority?.isCurrent()) {
+      toastStore.show('Reconnect to this Station, then choose New Task again.');
+      return;
+    }
+    const location = navigationStore.captureLocation();
+    const lifetime = new AbortController();
+    let navigationCurrent = true;
+    const unsubscribe = navigationStore.subscribe(() => {
+      if (!navigationStore.isCurrentLocation(location)) {
+        navigationCurrent = false;
+        current.finish();
+      }
+    });
+    const current: TaskShapingOperation = {
+      request: { ...request, source: { ...request.source } },
+      authority,
+      signal: lifetime.signal,
+      isCurrent: () => pending.current === current && authority.isCurrent(),
+      beforeFocus: () => {
+        if (!current.isCurrent() || !navigationCurrent) return false;
+        unsubscribe();
+        return true;
+      },
+      finish: () => {
+        lifetime.abort();
+        if (pending.current !== current) return;
+        pending.current = null;
+        setOperation(null);
+      },
+      dispose: () => lifetime.abort(),
+    };
+    lifetime.signal.addEventListener('abort', unsubscribe, { once: true });
+    pending.current = current;
+    setOperation(current);
+    if (Controller) return;
+    try {
+      const module = await import('./TaskShapingComposer');
+      if (!current.isCurrent()) {
+        current.finish();
+        return;
+      }
+      setController(() => module.TaskShapingController);
+    } catch {
+      if (current.isCurrent())
+        toastStore.show('Could not open Task tools. Choose New Task again.');
+      current.finish();
+    }
+  });
+  useEffect(() => {
+    const current = pending.current;
+    if (current && (!authority?.isCurrent() || !current.isCurrent()))
+      current.finish();
+  }, [authority]);
+  useEffect(() => {
+    const open = (event: Event) => {
+      void start((event as CustomEvent<TaskShapingRequest>).detail);
+    };
+    window.addEventListener(TASK_SHAPING_EVENT, open);
+    return () => {
+      window.removeEventListener(TASK_SHAPING_EVENT, open);
+      const current = pending.current;
+      pending.current = null;
+      current?.dispose();
+    };
+  }, []);
+  return Controller ? <Controller operation={operation} /> : null;
+}

@@ -1,0 +1,9 @@
+{
+  "revision": "95e1689f38719f9ceb2646da3d4af06a6ade6f30",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Slice 1.10b added one test, a lookup that failed is never read as missing. No citing page describes that test's subject differently.","inputs":["src-server/providers/__tests__/claude-adapter.test.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Slice 1.10b added one test, a lookup that failed is never read as missing. No citing page describes that test's subject differently.","inputs":["src-server/providers/__tests__/claude-adapter.test.ts"]}
+  ]
+}

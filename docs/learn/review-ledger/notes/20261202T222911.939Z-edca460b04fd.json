@@ -1,0 +1,7 @@
+{
+  "revision": "482876c0a0be99f3a51d4f9c7ece5f4f527a0656",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed UsageSharingChoices.tsx and UsageTelemetryDisclosure.css: the three sharing choices use the shared ChoiceTile style (the whole tile is the touch target; the card keeps its brand accent). The choices, their order, the confirmation flow and the generated inventory are unchanged.","inputs":["docs/reference/usage-telemetry.md"]}
+  ]
+}

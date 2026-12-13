@@ -7,12 +7,14 @@
 
 import type {
   SchedulerEvent,
+  SchedulerJob,
   SchedulerProviderStats,
   SchedulerProviderStatus,
 } from '@kontourai/station-contracts/scheduler';
 import { type FetchSseConnection, fetchSSE } from '@kontourai/station-sdk';
-import { useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
+import { jobLabel } from '../components/scheduler/jobName';
 import { useApiBase } from '../contexts/ApiBaseContext';
 import { useNavigation } from '../contexts/NavigationContext';
 import { useToast } from '../contexts/ToastContext';
@@ -87,6 +89,23 @@ export function isSchedulerDeferralTerminal(
   return event.disposition !== 'waiting';
 }
 
+/**
+ * The name a person gave the automation, for a toast. An event names its job by
+ * slug, so the display name comes from the jobs already loaded. When the job is
+ * not loaded the notice says "An automation" and never shows the slug.
+ */
+function eventJobLabel(qc: QueryClient, slug: string): string {
+  for (const [, data] of qc.getQueriesData<SchedulerJob[]>({
+    queryKey: ['scheduler', 'jobs'],
+  })) {
+    const job = Array.isArray(data)
+      ? data.find((candidate) => candidate.name === slug)
+      : undefined;
+    if (job) return jobLabel(job);
+  }
+  return 'An automation';
+}
+
 /** Subscribe to scheduler SSE events with exponential backoff reconnection. */
 export function useSchedulerEvents(enabled = true) {
   const { apiBase } = useApiBase();
@@ -109,12 +128,26 @@ export function useSchedulerEvents(enabled = true) {
       }
     };
 
+    // Set by a stream failure: events until the next open are not replayed.
+    let reopenOwesRefresh = false;
+
+    // No `maxRetries`: a retry budget ended this stream for the page's life
+    // after about three minutes of outage, with nothing on screen saying so.
+    // The ladder's 30s ceiling already bounds the rate.
     authenticatedStream = fetchSSE(`${apiBase}/scheduler/events`, {
       authentication: 'required',
       retryDelayMs: 1000,
       maxRetryDelayMs: 30_000,
-      maxRetries: 10,
       retryResetAfterMessages: 1,
+      onOpen: () => {
+        if (!reopenOwesRefresh) return;
+        reopenOwesRefresh = false;
+        qc.invalidateQueries({ queryKey: ['scheduler'] });
+        qc.invalidateQueries({ queryKey: ['runs'] });
+      },
+      onError: () => {
+        reopenOwesRefresh = true;
+      },
       onMessage: (e) => {
         if (!e.data) return;
         try {
@@ -130,7 +163,7 @@ export function useSchedulerEvents(enabled = true) {
                 qc.invalidateQueries({ queryKey: ['scheduler'] });
               }, 5 * 60_000),
             );
-            showToast(`Job '${evt.job}' started`);
+            showToast(`${eventJobLabel(qc, evt.job)} started`);
             invalidateSchedulerEventQueries(qc, evt.event);
           } else if (evt.event === 'job.completed') {
             runningRef.current.delete(evt.job);
@@ -139,17 +172,22 @@ export function useSchedulerEvents(enabled = true) {
             const dur = evt.duration_secs
               ? ` (${evt.duration_secs.toFixed(1)}s)`
               : '';
-            showToast(`Job '${evt.job}' completed${dur}`, undefined, 8000, [
-              {
-                label: 'View Output',
-                onClick: () =>
-                  navigate('/automations', {
-                    job: evt.job,
-                    run: evt.id || null,
-                  }),
-                variant: 'primary',
-              },
-            ]);
+            showToast(
+              `${eventJobLabel(qc, evt.job)} completed${dur}`,
+              undefined,
+              8000,
+              [
+                {
+                  label: 'View output',
+                  onClick: () =>
+                    navigate('/automations', {
+                      job: evt.job,
+                      run: evt.id || null,
+                    }),
+                  variant: 'primary',
+                },
+              ],
+            );
             invalidateSchedulerEventQueries(qc, evt.event);
           } else if (evt.event === 'job.failed') {
             runningRef.current.delete(evt.job);
@@ -157,12 +195,12 @@ export function useSchedulerEvents(enabled = true) {
             clearRunTimeout(evt.job);
             if (!recentErrorRef.current.has(evt.job)) {
               showToast(
-                `Job '${evt.job}' failed: ${evt.error || 'unknown error'}`,
+                `${eventJobLabel(qc, evt.job)} failed${evt.error ? `: ${evt.error}` : ''}`,
                 undefined,
                 8000,
                 [
                   {
-                    label: 'View Output',
+                    label: 'View output',
                     onClick: () =>
                       navigate('/automations', {
                         job: evt.job,

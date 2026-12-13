@@ -14,19 +14,24 @@
      secondary metadata such as timestamps and counts (#4403). `--text-micro`
      sizes the decorative loading dots, not text. */
   --text-micro: 8px;
-  --text-2xs: 11px;
-  --text-xs: 12px;
-  --text-sm: 12px;
-  --text-base: 12px;
-  --text-md: 13px;
-  --text-lg: 14px;
-  --text-15: 15px;
-  --text-xl: 16px;
-  --text-2xl: 18px;
-  --text-3xl: 20px;
-  --text-4xl: 22px;
-  --text-5xl: 24px;
-  --text-6xl: 32px;
+  /* The scale below is the type roles (--st-*, set per density further down),
+     so a size changes in one place. Several steps collapse onto one role:
+     nothing in the app needs 16, 18 and 15px headings side by side. */
+  --text-2xs: var(--st-label);
+  --text-xs: var(--st-meta);
+  --text-sm: var(--st-meta);
+  --text-base: var(--st-body);
+  --text-md: var(--st-body);
+  --text-lg: var(--st-prose);
+  --text-15: var(--st-heading);
+  --text-xl: var(--st-heading);
+  --text-2xl: var(--st-heading);
+  --text-3xl: var(
+    --st-title
+  ); /* only the Knowledge stat value still reads this */
+  --text-4xl: var(--st-title);
+  --text-5xl: var(--st-title);
+  --text-6xl: var(--st-hero);
 
   /* Line heights */
   --leading-tight: 1.2;
@@ -65,11 +70,12 @@
   --bp-mobile: 768px;
 
   /* Border radius scale */
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 12px;
-  --radius-pill: 999px;
+  /* Three radii (--st-radius-*): controls, cards and pills. */
+  --radius-sm: var(--st-radius-control);
+  --radius-md: var(--st-radius-control);
+  --radius-lg: var(--st-radius-card);
+  --radius-xl: var(--st-radius-card);
+  --radius-pill: var(--st-radius-pill);
 
   /* Interactive layer ownership. Feature CSS consumes named roles instead of
      inventing a new high z-index. Passive notices remain below active dialogs;
@@ -121,9 +127,193 @@
   /* A small overshoot for a status that lands (the chat status pill, a
      lifecycle chip changing state): arrival reads as settling, not sliding. */
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  /* Directional aliases remain for existing entrance/exit contracts. */
-  --ease-out: cubic-bezier(0, 0, 0.2, 1);
-  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  /* Same curve as the kit `--k-ease`. */
+  --ease-out: var(--k-ease);
+}
+
+/* Density (#4692). The base text size follows the person's density choice,
+   applied as `data-density` on the root (lib/display-preferences.ts,
+   public/startup-theme.js). Comfortable is the default, including before the
+   attribute is set. `--st-body` reads the kit's `--k-text-sm`, so Compact is
+   the kit's 12.5px; the rest of the type and rhythm roles change with the same
+   attribute further down. Touch targets do not shrink: their 44px floors are
+   set separately (docs/guides/responsive-ui.md).
+
+   Both selectors outrank the kit's own `:root` declaration of `--k-text-sm`,
+   which index.css imports after this file. `density-tokens.browser.test.tsx`
+   measures them applied. */
+:root:not([data-density="compact"]) {
+  --k-text-sm: 13px;
+}
+
+:root[data-density="compact"] {
+  --k-text-sm: 12.5px;
+}
+
+/* Station roles (--st-*): the visual system's one layer between the kit and
+   the components. Components read these names
+   only; these names read the kit's --k-* tokens only. There is no hex palette
+   here (the few mixes toward black, white or CanvasText and the shadow
+   alphas are not a brand colour), so a colour theme, the kit's light and
+   dark modes and the device accent all recolour every role.
+
+   Two blocks, split on purpose. A var()-derived token resolves where it is
+   declared, so everything built from --k-* colours is redeclared on every
+   [data-theme] scope (a nested light or dark island would otherwise inherit
+   the root's resolution). Sizes, rhythm and shape are plain values: they are
+   declared on :root only, so a nested theme scope cannot reset the person's
+   density to Comfortable. */
+
+/* Type, rhythm, shape and icons. Comfortable is the default; Compact and the
+   phone set their own values below. */
+:root {
+  /* Type: five sizes and three weights, plus the list label. */
+  --st-hero: 28px; /* Home's one question. */
+  --st-title: 22px; /* A page title. */
+  --st-heading: 15px; /* A card, dialog or settings-group heading. */
+  --st-body: var(--k-text-sm); /* Everything else, buttons and inputs too. */
+  --st-meta: 12px; /* Second lines, times, counts, chips. */
+  --st-label: 11px; /* The uppercase label above a live list. */
+  /* Chat answers and the composer's text box read at a size above the body. */
+  --st-prose: 14px;
+  /* The smallest size a phone text field may use without the browser
+     zooming the page on focus. */
+  --st-field-floor: 16px;
+  --st-mono: 12px;
+  --st-w-regular: 400;
+  --st-w-medium: 500;
+  --st-w-strong: 600;
+  --st-leading-tight: 1.25;
+  --st-leading: 1.5;
+  --st-label-tracking: 0.06em;
+
+  /* Rhythm: the kit's 4px grid plus the page-level steps. */
+  --st-space-page: 32px; /* the page gutter */
+  --st-space-section: 28px; /* between sections of a page */
+  --st-space-label: 8px; /* a section label to its list */
+  --st-row-y: 10px;
+  --st-row-x: 12px;
+  --st-card-pad: 16px;
+  --st-control-h: 32px; /* buttons, inputs, selects, segmented controls */
+  --st-control-h-sm: 26px; /* an action inside a row */
+  --st-chip-h: 22px;
+  /* The touch floor. Density never changes it. */
+  --st-touch: 44px;
+
+  /* Shape: three radii. */
+  --st-radius-control: 6px; /* buttons, inputs, tags, menu rows */
+  --st-radius-card: 10px; /* cards, groups, composer, menus, dialogs, toasts */
+  --st-radius-pill: 999px; /* chips, counts, avatars */
+
+  /* Icons */
+  --st-icon: 16px;
+  --st-icon-sm: 14px;
+  --st-icon-lg: 20px;
+  --st-icon-stroke: 1.6;
+}
+
+/* Colour roles: surfaces, text, accent, the five state tones and elevation. */
+:root,
+[data-theme] {
+  --st-canvas: var(--k-bg);
+  --st-surface: var(--k-panel);
+  --st-sunken: color-mix(in oklab, var(--k-text) 5%, var(--k-bg));
+  --st-hover: color-mix(in oklab, var(--k-text) 5%, transparent);
+  --st-selected: color-mix(in oklab, var(--st-accent) 11%, transparent);
+  --st-line: var(--k-line);
+  --st-line-strong: var(--k-line-strong);
+  --st-text: var(--k-text);
+  --st-text-muted: var(--k-text-muted);
+  --st-text-faint: var(--k-text-faint);
+
+  /* The accent has four jobs: the one primary button, keyboard focus, the
+     selected indicator and links. It reads the kit's action role, so a colour
+     theme recolours it. A device accent choice is written onto the root by
+     lib/accent-contrast.ts, which sets these three together with their text
+     and hover partners. */
+  --st-accent: var(--k-action, var(--k-brand));
+  --st-on-accent: var(--k-action-contrast, var(--k-brand-contrast));
+  --st-accent-hover: color-mix(in srgb, var(--st-accent) 85%, var(--k-text));
+  --st-link: var(--k-brand);
+  --st-focus-ring: 0 0 0 3px
+    color-mix(in oklab, var(--k-focus) 28%, transparent);
+
+  /* The five state tones, one formula. Dot is the kit tone, ink is the text
+     colour, soft is the fill and line is the edge when a tone needs one. The
+     ink is the tone pulled toward the mode's own text colour (CanvasText:
+     black in a light scheme, white in a dark one), so ink on soft holds 4.5:1
+     on the page and the panel in every mode and colour theme
+     (color-theme-contrast.test.ts measures each pair). Pulling toward the
+     theme's --k-text instead fails in a low-contrast theme such as Tokyo
+     Night day, whose own text on its page is only 5.1:1. */
+  --st-success: var(--k-positive);
+  --st-success-ink: color-mix(in srgb, var(--k-positive) 45%, CanvasText);
+  --st-success-soft: color-mix(in oklab, var(--k-positive) 13%, transparent);
+  --st-success-line: color-mix(in srgb, var(--k-positive) 35%, transparent);
+  --st-warning: var(--k-caution);
+  --st-warning-ink: color-mix(in srgb, var(--k-caution) 45%, CanvasText);
+  --st-warning-soft: color-mix(in oklab, var(--k-caution) 14%, transparent);
+  --st-warning-line: color-mix(in srgb, var(--k-caution) 35%, transparent);
+  --st-danger: var(--k-negative);
+  --st-danger-ink: color-mix(in srgb, var(--k-negative) 55%, CanvasText);
+  --st-danger-soft: color-mix(in oklab, var(--k-negative) 12%, transparent);
+  --st-danger-line: color-mix(in srgb, var(--k-negative) 40%, transparent);
+  /* A solid danger fill that carries white text (a confirmation's confirm). */
+  --st-danger-fill: color-mix(in srgb, var(--k-negative) 70%, black);
+  --st-danger-fill-hover: color-mix(in srgb, var(--k-negative) 56%, black);
+  --st-on-danger-fill: white;
+  --st-info: var(--k-active);
+  --st-info-ink: color-mix(in srgb, var(--k-active) 50%, CanvasText);
+  --st-info-soft: color-mix(in oklab, var(--k-active) 13%, transparent);
+  --st-info-line: color-mix(in srgb, var(--k-active) 35%, transparent);
+  /* The kit's neutral is not themed, so the dot leans on the themed muted
+     text to stay visible on every panel. */
+  --st-neutral: color-mix(in srgb, var(--k-neutral) 50%, var(--k-text-muted));
+  --st-neutral-ink: color-mix(in srgb, var(--k-text-muted) 70%, CanvasText);
+  --st-neutral-soft: color-mix(in oklab, var(--k-neutral) 13%, transparent);
+  --st-neutral-line: var(--k-line-strong);
+
+  /* Elevation: flat in the page, one lift, one overlay. */
+  --st-elev-1: 0 1px 2px rgba(0, 0, 0, 0.08);
+  --st-elev-2: var(--k-elevation-overlay);
+}
+
+[data-theme="dark"] {
+  --st-selected: color-mix(in oklab, var(--st-accent) 14%, transparent);
+  --st-elev-1: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+/* Density sets the rhythm as well as the type (#4692). Touch targets keep
+   --st-touch. Both selectors outrank the kit's :root declaration. */
+:root[data-density="compact"] {
+  --st-title: 20px;
+  --st-heading: 14px;
+  /* --st-meta stays 12px: the floor for times, counts and second lines
+     (#4403). Compact fits more through the rhythm below, not smaller meta. */
+  --st-space-page: 24px;
+  --st-space-section: 20px;
+  --st-row-y: 6px;
+  --st-card-pad: 12px;
+  --st-control-h: 28px;
+  --st-control-h-sm: 24px;
+  --st-chip-h: 20px;
+}
+
+/* The phone: a narrower gutter and taller controls, in either density. The
+   condition is the one in the breakpoint note above. */
+@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  :root,
+  :root[data-density="compact"] {
+    --st-hero: 22px;
+    --st-title: 20px;
+    --st-space-page: 16px;
+    --st-space-section: 28px;
+    --st-row-y: 10px;
+    --st-card-pad: 16px;
+    --st-control-h: 36px;
+    --st-control-h-sm: 32px;
+    --st-chip-h: 22px;
+  }
 }
 
 /* Global reduced-motion: honor the OS "reduce motion" setting everywhere in one
@@ -142,7 +332,27 @@
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* The person's own Reduced motion choice (#4692): the same contract as the
+   device setting above, applied as `data-motion="reduce"` on the root
+   (lib/display-preferences.ts). `prefersReducedMotion()` reads the attribute
+   too, so script-driven motion follows it. */
+:root[data-motion="reduce"] {
+  --loading-label-display: block;
+  --motion-fast: 0.01ms;
+  --motion-base: 0.01ms;
+  --motion-slow: 0.01ms;
+}
+
+:root[data-motion="reduce"] *,
+:root[data-motion="reduce"] *::before,
+:root[data-motion="reduce"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0ms !important;
+  scroll-behavior: auto !important;
 }

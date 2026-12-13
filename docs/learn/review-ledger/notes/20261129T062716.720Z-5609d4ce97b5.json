@@ -1,0 +1,7 @@
+{
+  "revision": "f5cf70c32e2ce79935c798a107dc74b74d5cf934",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked after registering providerAllowanceReceipts in the settings registry and design doc and adding the provider-honesty guard to the repo-scan lane; no other claim in this document is affected.","inputs":["scripts/test-impact-manifest.mjs"]}
+  ]
+}

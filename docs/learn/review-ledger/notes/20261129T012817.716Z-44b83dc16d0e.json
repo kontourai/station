@@ -1,0 +1,23 @@
+{
+  "revision": "e38415783cee8c7d139cfd4091fc066027050061",
+
+  "notes": [
+    {"path":"CONTEXT.md","note":"Checked against the one glossary row that changed (an automation's state, now also naming the page notice and the shared reason). CONTEXT.md names the scheduler only as a non-public plugin interface and does not restate automation states or pause wording.","inputs":["CONTEXT.md","docs/glossary.md"]},
+
+    {"path":"CONTEXT-MAP.md","note":"Checked against the one glossary row that changed. The map lists scheduled jobs only as a source of agent work and does not restate automation states or pause wording.","inputs":["CONTEXT-MAP.md","docs/glossary.md"]},
+
+    {"path":"docs/glossary.md","note":"Edited the automation-state row to add the page notice and the shared reason; also reviewed the contracts reference edit it cites, which only extends pausedItself with an optional reason. The wording matches AutomationPage.tsx and the design record; other rows were not re-read.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Edited the scheduler ledger paragraph (the fatigue row stores the shared failure reason; pausedItself carries it; a resume clears it from the read), checked against applyFatigue, sharedFailureReason and pausedItselfUnsafe. The only claim about AppViewContent is the workspace pane host frame, which the new lazy AutomationPage mount does not touch.","inputs":["docs/architecture/module-map.md","src-ui/src/app-shell/AppViewContent.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Edited the GET /scheduler/jobs paragraph: pausedItself is now {failures, at, reason?}, with what reason is and when it is absent, and run metadata can say skipped: late. Checked against pausedItselfUnsafe in scheduler-ledger.ts and the run projection. The rest of the page was not re-read for this change.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/reference/shared.md","note":"Edited the SchedulerJob interface copy to include pausedItself.reason as optional, matching packages/contracts/src/scheduler.ts. Nothing else on the page depends on it.","inputs":["docs/reference/shared.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Cites the API reference only for terminal routes. The edit to that reference is the GET /scheduler/jobs paragraph, which the terminal design does not describe.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Cites the API and contracts references for integration routing. Their edits add an optional pausedItself.reason and a skipped marker on run metadata; the guide's routing, authentication and deployment claims do not depend on either.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Cites the contracts reference. Its edit names pausedItself's fields; the AGENTS rules (domain modules, pure helpers, explicit compatibility) are unchanged, and the added field is optional and additive, as the compatibility rule asks.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]}
+  ]
+}

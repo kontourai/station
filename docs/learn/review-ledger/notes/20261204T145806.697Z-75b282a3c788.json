@@ -1,0 +1,7 @@
+{
+  "revision": "625a53cc2ba9c9671c599930b0cc7c26ecf12224",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Re-reviewed the Playwright image guard paragraph after path-read-pin-boundary.test.ts gained a classification entry for ci-workflow-contract.test.ts (it lists .github/workflows to find pinned images; the .github/workflows/** edge selects it). The guide's claims about the guard and the real-tree walker boundary are unchanged and still accurate.","inputs":["docs/guides/testing.md","scripts/__tests__/path-read-pin-boundary.test.ts"]}
+  ]
+}

@@ -24,7 +24,14 @@
  * minted (`isRemoteStationTarget`). Later remote work (#2875,
  * provider-neutral workspace preparation) resolves through the same call.
  */
+
+import {
+  type PeerStationReadiness,
+  stationReadinessReason,
+} from '@kontourai/station-contracts/environment-security';
+import { errorMessage } from '../../utils/error-message.js';
 import type { PeerCredentialStore } from '../peers/peer-credential-store.js';
+import type { PeerReadinessService } from '../peers/peer-readiness-service.js';
 import type {
   SshEnvironmentService,
   SshEnvironmentView,
@@ -180,6 +187,175 @@ export async function fetchRemoteStation(
   });
 }
 
+/** A live response owns its upstream until completion, cancellation or authority loss. */
+export async function streamRemoteStation(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+  current: () => boolean,
+): Promise<Response> {
+  const abort = new AbortController();
+  const assertCurrent = () => {
+    if (!current() || init.signal?.aborted || abort.signal.aborted)
+      throw new Error('Station response authority ended');
+  };
+  let timedOut = false;
+  const deadline = setTimeout(() => {
+    timedOut = true;
+    abort.abort();
+  }, timeoutMs);
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  let closed = false;
+  let output: ReadableStreamDefaultController<Uint8Array> | undefined;
+  let idle: ReturnType<typeof setInterval> | undefined;
+  const cleanup = () => {
+    clearTimeout(deadline);
+    if (idle !== undefined) clearInterval(idle);
+    init.signal?.removeEventListener('abort', disconnected);
+  };
+  const stop = (reason: unknown) => {
+    if (closed) return;
+    closed = true;
+    cleanup();
+    abort.abort(reason);
+    void reader
+      ?.cancel(reason)
+      .catch(() => {})
+      .finally(() => reader?.releaseLock());
+    output?.error(reason);
+  };
+  const disconnected = () => stop(new Error('Station client disconnected'));
+  init.signal?.addEventListener('abort', disconnected, { once: true });
+  try {
+    assertCurrent();
+    const response = await fetch(url, {
+      ...init,
+      signal: abort.signal,
+      redirect: 'error',
+      credentials: 'omit',
+    });
+    clearTimeout(deadline);
+    assertCurrent();
+    const headers = new Headers(response.headers);
+    headers.set(RELAYED_RESPONSE_HEADER, '1');
+    if (!response.body) {
+      closed = true;
+      cleanup();
+      return new Response(null, { status: response.status, headers });
+    }
+    reader = response.body.getReader();
+    const body = new ReadableStream<Uint8Array>(
+      {
+        start(controller) {
+          output = controller;
+          // Revocation must also cut a peer that has gone idle indefinitely.
+          idle = setInterval(() => {
+            try {
+              assertCurrent();
+            } catch (error) {
+              stop(error);
+            }
+          }, 250);
+          idle.unref();
+        },
+        async pull(controller) {
+          if (closed) return;
+          try {
+            assertCurrent();
+            const next = await reader!.read();
+            if (closed) return;
+            assertCurrent();
+            if (next.done) {
+              closed = true;
+              cleanup();
+              reader!.releaseLock();
+              controller.close();
+            } else {
+              controller.enqueue(next.value);
+            }
+          } catch (error) {
+            stop(error);
+          }
+        },
+        cancel(reason) {
+          output = undefined;
+          stop(reason);
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    return new Response(body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
+  } catch (error) {
+    stop(error);
+    if (timedOut)
+      throw new RemoteStationTimeoutError(
+        timeoutMs,
+        !['GET', 'HEAD'].includes(init.method ?? 'GET'),
+      );
+    throw error;
+  }
+}
+
+/** Bounded binary/JSON replies use the live guard without decoding attachment bytes. */
+export async function fetchRemoteStationBytes(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+  current: () => boolean,
+  maxBytes: number,
+): Promise<Response> {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  const response = await streamRemoteStation(
+    url,
+    {
+      ...init,
+      signal: init.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
+    },
+    timeoutMs,
+    current,
+  );
+  const reader = response.body?.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    if (reader)
+      for (;;) {
+        const next = await reader.read();
+        if (next.done) break;
+        total += next.value.byteLength;
+        if (total > maxBytes)
+          throw new Error('Station response exceeded its byte limit');
+        chunks.push(next.value);
+      }
+    if (!current()) throw new Error('Station response authority ended');
+  } catch (error) {
+    await reader?.cancel(error).catch(() => {});
+    throw error;
+  } finally {
+    reader?.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  const headers = new Headers(response.headers);
+  headers.set('Content-Length', String(total));
+  return new Response(
+    [204, 205, 304].includes(response.status) ? null : bytes,
+    {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    },
+  );
+}
+
 const minted = new WeakSet<object>();
 
 /** True only for a target this seam produced. */
@@ -193,6 +369,35 @@ function mint(target: RemoteStationTarget): RemoteStationTarget {
   const frozen = Object.freeze({ ...target });
   minted.add(frozen);
   return frozen;
+}
+
+/**
+ * A paired Station whose fresh handshake says it cannot take work now. An
+ * `unconfirmed` answer that is not an identity mismatch is not refused here:
+ * something answered, and the real call reports what it is.
+ */
+function peerReadinessRefusesDispatch(
+  readiness: Pick<PeerStationReadiness, 'status' | 'reason'>,
+): boolean {
+  return (
+    readiness.status === 'recovering' ||
+    readiness.status === 'unreachable' ||
+    readiness.reason === 'identity-mismatch'
+  );
+}
+
+/** Refusal raised before any remote call to a peer that is not ready. */
+export class PeerStationNotReadyError extends Error {
+  readonly readiness: PeerStationReadiness;
+  constructor(name: string, readiness: PeerStationReadiness) {
+    super(
+      `Paired Station '${name}' is not ready: ${
+        stationReadinessReason(readiness) ?? readiness.status
+      }`,
+    );
+    this.name = 'PeerStationNotReadyError';
+    this.readiness = readiness;
+  }
 }
 
 /** No SSH profile names the Environment at all (the only peer fallback). */
@@ -226,6 +431,14 @@ function requireLoopbackTunnel(value: string | undefined): string {
 export interface RemoteStationForwarderDependencies {
   readonly ssh: Pick<SshEnvironmentService, 'list' | 'connect'>;
   readonly peers: Pick<PeerCredentialStore, 'get'>;
+  /**
+   * When composed, a peer is probed (its public handshake, no credential)
+   * before a target is minted, and a peer that is `recovering`,
+   * `unreachable`, or answers as a different Station is refused at once
+   * with that reason instead of timing out on the first remote call. A
+   * cached `online` answer is reused; a refusal is always a fresh probe.
+   */
+  readonly readiness?: Pick<PeerReadinessService, 'probe'>;
   /** Where a failed credential read is reported (it never fails the hop). */
   readonly warn?: (message: string) => void;
   /** Where `STATION_REMOTE_REQUEST_TIMEOUT_MS` is read (default: the process). */
@@ -307,9 +520,9 @@ export function createRemoteStationForwarder(
     } catch (error) {
       deps.warn?.(
         `[remote-station-forwarder] peer credential lookup failed for environmentId=${environmentId}; ` +
-          `the SSH-tunneled target carries no credential: ${
-            error instanceof Error ? error.message : String(error)
-          }`,
+          `the SSH-tunneled target carries no credential: ${errorMessage(
+            error,
+          )}`,
       );
     }
     const localUrl =
@@ -348,6 +561,17 @@ export function createRemoteStationForwarder(
           throw new Error('The selected peer environment is unavailable');
         }
         if (!peer) throw error;
+        if (deps.readiness) {
+          const readiness = await deps.readiness.probe(
+            { environmentId, apiBase: peer.apiBase },
+            { revalidateFailures: true },
+          );
+          if (peerReadinessRefusesDispatch(readiness))
+            throw new PeerStationNotReadyError(
+              peer.label || peer.apiBase,
+              readiness,
+            );
+        }
         return mint({
           kind: 'peer',
           apiBase: peer.apiBase,

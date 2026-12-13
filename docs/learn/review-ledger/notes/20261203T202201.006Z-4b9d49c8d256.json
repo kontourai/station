@@ -1,0 +1,7 @@
+{
+  "revision": "d79a7b69c0747599b7873ae8054342f63c944c59",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Versus main, this branch differs in HeaderActions only by the account menu having left the header for the sidebar footer, and the deferred-menus test documents that; the page's claims about the dock header, its Inventory button and the phone sheet are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/components/header/HeaderActions.tsx","src-ui/src/__tests__/HeaderActionsDeferredMenus.test.tsx"]}
+  ]
+}

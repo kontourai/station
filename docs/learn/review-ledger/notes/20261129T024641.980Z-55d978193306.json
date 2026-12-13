@@ -1,0 +1,7 @@
+{
+  "revision": "23af4ddc41fc6c13a025e200cafa2aa2bdcfc576",
+
+  "notes": [
+    {"path":"docs/design/verified-action-replay.md","note":"Links the device workspace guide only as context; the added SDK-location sentence does not affect replay claims.","inputs":["docs/design/verified-action-replay.md","docs/guides/mobile-device-workspace.md"]}
+  ]
+}

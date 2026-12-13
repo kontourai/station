@@ -1,0 +1,91 @@
+{
+  "revision": "a4c7de4356600c405cd3e0203f501cd9d1a75ec5",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"The SDK dropped useFreshSystemStatus and the fresh option and gained useApplyEngineObservation and the ACPEngineDetection type. Searched this page for the removed hook, the fresh status read and individual status hook claims: none are made.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"The SDK dropped useFreshSystemStatus and the fresh option and gained useApplyEngineObservation and the ACPEngineDetection type. Searched this page for the removed hook, the fresh status read and individual status hook claims: none are made.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/pane-host-contract.md","note":"The SDK dropped useFreshSystemStatus and the fresh option and gained useApplyEngineObservation and the ACPEngineDetection type. Searched this page for the removed hook, the fresh status read and individual status hook claims: none are made.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The SDK dropped useFreshSystemStatus and the fresh option and gained useApplyEngineObservation and the ACPEngineDetection type. Searched this page for the removed hook, the fresh status read and individual status hook claims: none are made.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"The SDK dropped useFreshSystemStatus and the fresh option and gained useApplyEngineObservation and the ACPEngineDetection type. Searched this page for the removed hook, the fresh status read and individual status hook claims: none are made.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"The SDK dropped useFreshSystemStatus and the fresh option and gained useApplyEngineObservation and the ACPEngineDetection type. Searched this page for the removed hook, the fresh status read and individual status hook claims: none are made.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The SDK dropped useFreshSystemStatus and the fresh option and gained useApplyEngineObservation and the ACPEngineDetection type. Searched this page for the removed hook, the fresh status read and individual status hook claims: none are made.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The SDK dropped useFreshSystemStatus and the fresh option and gained useApplyEngineObservation and the ACPEngineDetection type. Searched this page for the removed hook, the fresh status read and individual status hook claims: none are made.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"The SDK dropped useFreshSystemStatus and the fresh option and gained useApplyEngineObservation and the ACPEngineDetection type. Searched this page for the removed hook, the fresh status read and individual status hook claims: none are made.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"The SDK dropped useFreshSystemStatus and the fresh option and gained useApplyEngineObservation and the ACPEngineDetection type. Searched this page for the removed hook, the fresh status read and individual status hook claims: none are made.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The SDK dropped useFreshSystemStatus and the fresh option and gained useApplyEngineObservation and the ACPEngineDetection type. Searched this page for the removed hook, the fresh status read and individual status hook claims: none are made.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"The SDK dropped useFreshSystemStatus and the fresh option and gained useApplyEngineObservation and the ACPEngineDetection type. Searched this page for the removed hook, the fresh status read and individual status hook claims: none are made.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"The SDK dropped useFreshSystemStatus and the fresh option and gained useApplyEngineObservation and the ACPEngineDetection type. Searched this page for the removed hook, the fresh status read and individual status hook claims: none are made.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The SDK dropped useFreshSystemStatus and the fresh option and gained useApplyEngineObservation and the ACPEngineDetection type. Searched this page for the removed hook, the fresh status read and individual status hook claims: none are made.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The SDK dropped useFreshSystemStatus and the fresh option and gained useApplyEngineObservation and the ACPEngineDetection type. Searched this page for the removed hook, the fresh status read and individual status hook claims: none are made.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The SDK dropped useFreshSystemStatus and the fresh option and gained useApplyEngineObservation and the ACPEngineDetection type. Searched this page for the removed hook, the fresh status read and individual status hook claims: none are made.","inputs":["packages/sdk/src/query-domains/systemRuntime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The status route lost its fresh read; the discovery cache is now an exported shared object with an observeAfter look used by the registry recheck, and the developer-service probes take the budget's signal. Searched this page for the status cache, fresh reads and discovery: no claim is contradicted; the plain read behaves as before.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The status route lost its fresh read; the discovery cache is now an exported shared object with an observeAfter look used by the registry recheck, and the developer-service probes take the budget's signal. Searched this page for the status cache, fresh reads and discovery: no claim is contradicted; the plain read behaves as before.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The status route lost its fresh read; the discovery cache is now an exported shared object with an observeAfter look used by the registry recheck, and the developer-service probes take the budget's signal. Searched this page for the status cache, fresh reads and discovery: no claim is contradicted; the plain read behaves as before.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The status route lost its fresh read; the discovery cache is now an exported shared object with an observeAfter look used by the registry recheck, and the developer-service probes take the budget's signal. Searched this page for the status cache, fresh reads and discovery: no claim is contradicted; the plain read behaves as before.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The status route lost its fresh read; the discovery cache is now an exported shared object with an observeAfter look used by the registry recheck, and the developer-service probes take the budget's signal. Searched this page for the status cache, fresh reads and discovery: no claim is contradicted; the plain read behaves as before.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The status route lost its fresh read; the discovery cache is now an exported shared object with an observeAfter look used by the registry recheck, and the developer-service probes take the budget's signal. Searched this page for the status cache, fresh reads and discovery: no claim is contradicted; the plain read behaves as before.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The status route lost its fresh read; the discovery cache is now an exported shared object with an observeAfter look used by the registry recheck, and the developer-service probes take the budget's signal. Searched this page for the status cache, fresh reads and discovery: no claim is contradicted; the plain read behaves as before.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The status route lost its fresh read; the discovery cache is now an exported shared object with an observeAfter look used by the registry recheck, and the developer-service probes take the budget's signal. Searched this page for the status cache, fresh reads and discovery: no claim is contradicted; the plain read behaves as before.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Added a runtime-wide shared engine discovery (runtimeStatusDiscovery) built from the same system route deps. Searched this page for system status deps and discovery: no claim is contradicted.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Added a runtime-wide shared engine discovery (runtimeStatusDiscovery) built from the same system route deps. Searched this page for system status deps and discovery: no claim is contradicted.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Added a runtime-wide shared engine discovery (runtimeStatusDiscovery) built from the same system route deps. Searched this page for system status deps and discovery: no claim is contradicted.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Added a runtime-wide shared engine discovery (runtimeStatusDiscovery) built from the same system route deps. Searched this page for system status deps and discovery: no claim is contradicted.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Added a runtime-wide shared engine discovery (runtimeStatusDiscovery) built from the same system route deps. Searched this page for system status deps and discovery: no claim is contradicted.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Added a runtime-wide shared engine discovery (runtimeStatusDiscovery) built from the same system route deps. Searched this page for system status deps and discovery: no claim is contradicted.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Added a runtime-wide shared engine discovery (runtimeStatusDiscovery) built from the same system route deps. Searched this page for system status deps and discovery: no claim is contradicted.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"getAllPrerequisites now hands its signal to each provider's getPrerequisites. Searched this page for the prerequisite path: no claim is contradicted.","inputs":["src-server/providers/registries/registry.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"POST /registry/recheck asks the shared engine discovery to look once and returns detection. Searched this page for the recheck route: no claim is contradicted beyond what the guide and reference pages edited this round now say.","inputs":["src-server/routes/connections/acp.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Home's Check again and the install dialog now say when the look could not be made; the look is kept across leaving Home. Checked the Home first-run passages against it: the words and layout the page cites are unchanged.","inputs":["src-ui/src/views/home/HomeSurface.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Home's Check again and the install dialog now say when the look could not be made; the look is kept across leaving Home. Checked the Home first-run passages against it: the words and layout the page cites are unchanged.","inputs":["src-ui/src/views/home/HomeSurface.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"recheck now returns what the look saw instead of reading status again, and the nothing-installed links can show a could-not-check line. Checked the Home first-run passages: the links and cards the page cites are unchanged.","inputs":["src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"recheck now returns what the look saw instead of reading status again, and the nothing-installed links can show a could-not-check line. Checked the Home first-run passages: the links and cards the page cites are unchanged.","inputs":["src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"recheck now returns what the look saw instead of reading status again, and the nothing-installed links can show a could-not-check line. Checked the Home first-run passages: the links and cards the page cites are unchanged.","inputs":["src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/design/terminal.md","note":"api.md replaced its status fresh paragraph; this page cites the file for routes it does not change.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"api.md replaced its status fresh paragraph; this page cites the file for routes it does not change.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"sdk.md replaced its fresh status text; this file only points to the SDK reference.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"sdk.md replaced its fresh status text; this file only points to the SDK reference.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/design/acp-chat-architecture.md","note":"acp.md gained the recheck detection paragraph; this page cites the file for other behavior it does not change.","inputs":["docs/guides/acp.md"]}
+  ]
+}

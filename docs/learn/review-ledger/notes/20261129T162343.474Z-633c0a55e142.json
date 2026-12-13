@@ -1,0 +1,7 @@
+{
+  "revision": "26c3537e77a2e4ebbe9a358e309cea243bb8f9c1",
+
+  "notes": [
+    {"path":"docs/reference/config.md","note":"Wording-only change to the Java location setting description; no documented behaviour changed.","inputs":["docs/reference/config.md","packages/contracts/src/settings-registry.ts"]}
+  ]
+}

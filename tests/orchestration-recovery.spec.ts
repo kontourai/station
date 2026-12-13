@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import {
-  dismissSetupLauncher,
   emitMockOrchestrationEvent,
   installMockOrchestrationSse,
   openChatRegion,
@@ -68,7 +67,6 @@ test.describe('Orchestration Recovery', () => {
     });
 
     await page.goto('/projects/dev/layouts/code?chat=conv-restore');
-    await dismissSetupLauncher(page);
     await openChatRegion(page);
     await emitMockOrchestrationEvent(page, 'orchestration:snapshot', {
       sessions: [
@@ -165,7 +163,6 @@ test.describe('Orchestration Recovery', () => {
     });
 
     await page.goto('/projects/dev/layouts/code?chat=conv-closed');
-    await dismissSetupLauncher(page);
     await openChatRegion(page);
     await emitMockOrchestrationEvent(page, 'orchestration:snapshot', {
       sessions: [],

@@ -2,7 +2,12 @@ import type {
   ACPConnectionRegistryEntry,
   ACPPublicRegistrySourceStatus,
 } from '@kontourai/station-contracts/acp';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { ExternalEngineReadinessProjection } from '@kontourai/station-contracts/system-status';
+import {
+  type QueryClient,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { _getApiBase } from '../api';
 import {
   type MutationOptions,
@@ -22,6 +27,16 @@ export interface FileSystemBrowseEntry {
    * listing's `path`.
    */
   path?: string;
+  /**
+   * Whether this folder is a Git repository, by structure (a real `.git`
+   * directory with a `HEAD`, or a worktree's `gitdir:` file naming an existing
+   * git directory). Only the
+   * operator in person, for New Project's own form, is told. Absent for every
+   * other caller, for older servers, and for a folder past the first few
+   * hundred of a very wide listing: absent means unknown, never "not a
+   * repository".
+   */
+  isGitRepository?: boolean;
 }
 
 export interface FileSystemBrowseResult {
@@ -47,9 +62,14 @@ export interface FileSystemBrowseResult {
 
 export interface ACPConnectionInfo {
   id: string;
+  registryId?: string;
+  installerId?: string;
+  installerDetected?: boolean;
   name: string;
   icon?: string;
   command?: string;
+  /** The host supports applying approval modes to this engine's ACP asks. */
+  stationApprovalRequests?: true;
   args?: string[];
   cwd?: string;
   enabled: boolean;
@@ -95,14 +115,28 @@ export interface ACPConnectionInfo {
    * as MCP servers. Absent/empty ⇒ passthrough is off (the default).
    */
   provideToolServers?: string[];
+  /** Consecutive checks that reached their deadline with the engine still running. */
+  deadlineMissStreak?: number;
+  /** Elapsed time for the last check, before process cleanup. */
+  lastProbeDurationMs?: number;
   /**
-   * Why the connection is unavailable, from the probe's most recent failure
+   * Why the check failed, from the probe's most recent failure
    * (`acp-manager-view.ts`). Absent whenever the connection is available or
    * no probe has failed. `GET /api/acp/connections` has always carried it;
    * this type finally admits it so a setup surface can say what happened
    * instead of "this provider needs more setup" (CI-R8).
    */
-  lastError?: { message: string; phase: string };
+  lastError?: {
+    message: string;
+    phase: string;
+    /**
+     * A failure Station can name (`managed-runtime-not-installed`,
+     * `engine-update-required`). A surface says it in its own words rather
+     * than showing the probe's text; for `engine-update-required` the
+     * message is Station's own, from the engine's built-in entry.
+     */
+    code?: string;
+  };
 }
 
 export interface AcpSlashCommandDescriptor {
@@ -174,7 +208,21 @@ export interface ACPConnectionProbeStatus {
   id: string;
   name: string;
   status: string;
-  lastError?: { message: string; phase: string };
+  /** Consecutive checks that reached their deadline with the engine still running. */
+  deadlineMissStreak?: number;
+  /** Elapsed time for the last check, before process cleanup. */
+  lastProbeDurationMs?: number;
+  lastError?: {
+    message: string;
+    phase: string;
+    /**
+     * A failure Station can name (`managed-runtime-not-installed`,
+     * `engine-update-required`). A surface says it in its own words rather
+     * than showing the probe's text; for `engine-update-required` the
+     * message is Station's own, from the engine's built-in entry.
+     */
+    code?: string;
+  };
 }
 
 export async function fetchACPConnectionProbeStatuses(): Promise<
@@ -452,16 +500,47 @@ export async function refreshACPPublicRegistrySource(): Promise<ACPPublicRegistr
   return { status: 'refreshed', source: result.data };
 }
 
+/**
+ * What the host's one look for engines saw during a re-check. `observed` lists
+ * only the engines whose lookup completed in that look, with the time it was
+ * made; one it could not verify is absent. `unobserved` says the look could not
+ * be made (it ran out of time, failed, or was already running before the
+ * re-check began). Neither reports an engine from an earlier look.
+ */
+export type ACPEngineDetection =
+  | {
+      status: 'observed';
+      observedAt: string;
+      engines: ExternalEngineReadinessProjection[];
+    }
+  | {
+      status: 'unobserved';
+      reason: 'timed_out' | 'failed' | 'earlier_scan';
+      /**
+       * Why a `failed` look will not mend by asking again right away: the
+       * host's saved settings could not be read and two earlier reads are
+       * still stuck (one settling makes room again). A
+       * reader that does not know it treats the reply as an ordinary `failed`.
+       */
+      cause?: 'settings_unreadable';
+    };
+
 export type ACPConnectionRegistryRecheck =
-  | { status: 'rechecked'; entries: ACPConnectionRegistryEntry[] }
+  | {
+      status: 'rechecked';
+      entries: ACPConnectionRegistryEntry[];
+      /** Absent from a host that does not report what its look saw. */
+      detection?: ACPEngineDetection;
+    }
   /** This credential lacks the operate scope the host's re-check requires. */
   | { status: 'not-permitted' };
 
 /**
  * Asks the host to re-read its login-shell PATH and detect engines again, so
- * one installed since it started can be found. The host rate-limits the
- * re-read and requires the operate scope; a refusal for scope is returned as
- * `not-permitted`, any other failure throws.
+ * one installed since it started can be found, and reports what that one look
+ * saw (`detection`). The host rate-limits the re-read and requires the operate
+ * scope; a refusal for scope is returned as `not-permitted`, any other failure
+ * throws.
  */
 export async function recheckACPConnectionRegistry(): Promise<ACPConnectionRegistryRecheck> {
   const apiBase = await _getApiBase();
@@ -471,6 +550,7 @@ export async function recheckACPConnectionRegistry(): Promise<ACPConnectionRegis
   const result = (await response.json().catch(unlessDeadline(() => ({})))) as {
     success?: boolean;
     data?: ACPConnectionRegistryEntry[];
+    detection?: ACPEngineDetection;
     error?: string | { code?: string };
   };
   const code =
@@ -490,7 +570,11 @@ export async function recheckACPConnectionRegistry(): Promise<ACPConnectionRegis
           ),
     );
   }
-  return { status: 'rechecked', entries: result.data ?? [] };
+  return {
+    status: 'rechecked',
+    entries: result.data ?? [],
+    ...(result.detection ? { detection: result.detection } : {}),
+  };
 }
 
 /**
@@ -569,6 +653,23 @@ export class EngineStillStartingError extends Error {
   }
 }
 
+/**
+ * The engine was saved but its first probe failed. Carries the probe's own
+ * reason, so a surface can say which kind of failure it was; the message is
+ * the diagnostic the connection recorded, never shown as is.
+ */
+class EngineDidNotConnectError extends Error {
+  constructor(
+    readonly engineName: string,
+    readonly lastError: { message: string; phase: string; code?: string },
+  ) {
+    super(
+      `${engineName} did not connect. ${lastError.phase}: ${lastError.message}`,
+    );
+    this.name = 'EngineDidNotConnectError';
+  }
+}
+
 export async function connectAndMaterializeACPRegistryEngine(
   id: string,
 ): Promise<ACPRegistryInstallAgentReceipt> {
@@ -598,9 +699,7 @@ export async function connectAndMaterializeACPRegistryEngine(
     // registered no Agent, and its `data` carries the probe's reason.
     const failure = result.data?.lastError;
     if (failure) {
-      throw new Error(
-        `${result.data?.name ?? id} did not connect. ${failure.phase}: ${failure.message}`,
-      );
+      throw new EngineDidNotConnectError(result.data?.name ?? id, failure);
     }
     throw new Error(
       'Engine connection was saved, but no Agent receipt was returned.',
@@ -674,6 +773,18 @@ export function useUnregisteredACPConnectionsQuery(
   );
 }
 
+function invalidateACPInventory(queryClient: QueryClient) {
+  for (const key of [
+    'acp-connections',
+    'engine-setup',
+    'connections',
+    'agents',
+    'acp-unregistered-connections',
+    'acp-connection-registry',
+  ])
+    void queryClient.invalidateQueries({ queryKey: [key] });
+}
+
 export function useCheckACPConnectionMutation(
   options?: MutationOptions<ACPConnectionInfo | undefined, string>,
 ) {
@@ -681,11 +792,7 @@ export function useCheckACPConnectionMutation(
   return useMutation<ACPConnectionInfo | undefined, Error, string>({
     mutationFn: async (id) => checkACPConnection(id),
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['acp-connections'] });
-      queryClient.invalidateQueries({
-        queryKey: ['acp-unregistered-connections'],
-      });
-      queryClient.invalidateQueries({ queryKey: ['acp-connection-registry'] });
+      invalidateACPInventory(queryClient);
     },
     onSuccess: (data, variables) => options?.onSuccess?.(data, variables),
     onError: (error, variables) =>
@@ -751,13 +858,7 @@ export function useCreateACPConnectionMutation(
   >({
     mutationFn: async (data) => createACPConnection(data),
     onSuccess: (data, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['acp-connections'] });
-      queryClient.invalidateQueries({
-        queryKey: ['acp-unregistered-connections'],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ['acp-connection-registry'],
-      });
+      invalidateACPInventory(queryClient);
       options?.onSuccess?.(data, variables);
     },
     onError: (error, variables) => {
@@ -788,13 +889,7 @@ export function useInstallACPConnectionRegistryEntryMutation(
         ? installACPConnectionRegistryEntry(request)
         : installACPConnectionRegistryEntry(request.id, request.confirmCommand),
     onSuccess: (data, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['acp-connections'] });
-      queryClient.invalidateQueries({
-        queryKey: ['acp-unregistered-connections'],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ['acp-connection-registry'],
-      });
+      invalidateACPInventory(queryClient);
       options?.onSuccess?.(data, variables);
     },
     onError: (error, variables) => {
@@ -818,6 +913,9 @@ export function useUpdateACPConnectionMutation(
     mutationFn: async ({ id, updates }) => updateACPConnection(id, updates),
     onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['acp-connections'] });
+      queryClient.invalidateQueries({ queryKey: ['engine-setup'] });
+      queryClient.invalidateQueries({ queryKey: ['connections'] });
+      queryClient.invalidateQueries({ queryKey: ['agents'] });
       queryClient.invalidateQueries({
         queryKey: ['acp-unregistered-connections'],
       });
@@ -836,13 +934,7 @@ export function useDeleteACPConnectionMutation(
   return useMutation({
     mutationFn: async (id: string) => deleteACPConnection(id),
     onSuccess: (data, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['acp-connections'] });
-      queryClient.invalidateQueries({
-        queryKey: ['acp-unregistered-connections'],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ['acp-connection-registry'],
-      });
+      invalidateACPInventory(queryClient);
       options?.onSuccess?.(data, variables);
     },
     onError: (error, variables) => {
@@ -864,6 +956,8 @@ export function useReconnectACPConnectionMutation(
     },
     onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['acp-connections'] });
+      queryClient.invalidateQueries({ queryKey: ['engine-setup'] });
+      queryClient.invalidateQueries({ queryKey: ['agents'] });
       queryClient.invalidateQueries({
         queryKey: ['acp-unregistered-connections'],
       });

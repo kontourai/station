@@ -1,0 +1,19 @@
+{
+  "revision": "331327f08f979d0d2e9bf1ab1262c5ffb0f4de14",
+
+  "notes": [
+    {"path":"docs/design/offline-outbound-queue.md","note":"A refused or un-undone usage-sharing choice now answers with a fixed sentence and its stable code instead of the underlying error text, which is logged. Status codes, the codes and every other behavior of the route are unchanged; the page's claims were read against that.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"A refused or un-undone usage-sharing choice now answers with a fixed sentence and its stable code instead of the underlying error text, which is logged. Status codes, the codes and every other behavior of the route are unchanged; the page's claims were read against that.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"A refused or un-undone usage-sharing choice now answers with a fixed sentence and its stable code instead of the underlying error text, which is logged. Status codes, the codes and every other behavior of the route are unchanged; the page's claims were read against that.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/api.md","note":"A refused or un-undone usage-sharing choice now answers with a fixed sentence and its stable code instead of the underlying error text, which is logged. Status codes, the codes and every other behavior of the route are unchanged; the page's claims were read against that.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/config.md","note":"A refused or un-undone usage-sharing choice now answers with a fixed sentence and its stable code instead of the underlying error text, which is logged. Status codes, the codes and every other behavior of the route are unchanged; the page's claims were read against that.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"A refused or un-undone usage-sharing choice now answers with a fixed sentence and its stable code instead of the underlying error text, which is logged. Status codes, the codes and every other behavior of the route are unchanged; the page's claims were read against that.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"A refused or un-undone usage-sharing choice now answers with a fixed sentence and its stable code instead of the underlying error text, which is logged. Status codes, the codes and every other behavior of the route are unchanged; the page's claims were read against that.","inputs":["src-server/routes/system/config.ts"]}
+  ]
+}

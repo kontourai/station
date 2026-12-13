@@ -17,6 +17,7 @@ import {
 } from '@kontourai/station-contracts/native-push';
 import type { ProviderSession } from '@kontourai/station-contracts/provider';
 import {
+  SESSION_STATUS_WORDS,
   type SessionAttentionSubject,
   sessionAttentionDisposition,
 } from '@kontourai/station-contracts/session-attention';
@@ -30,6 +31,14 @@ export type AgentActivityPhase =
   | 'stale'
   | 'completed'
   | 'failed';
+
+/**
+ * The row label for a `completed` session whose latest reply stopped at the
+ * output limit. The phase stays `completed` on the wire: a plugin that does
+ * not know the label draws it in its neutral colour, and the sender's totals
+ * keep its counts right.
+ */
+const CUT_OFF_STATUS = SESSION_STATUS_WORDS.cutOff;
 
 /** The plugin's `ActivityPhase.status` row labels (matched exactly on the phone). */
 const PHASE_STATUS: Record<AgentActivityPhase, string> = {
@@ -53,7 +62,7 @@ const ALERT_LIST_MAX = 5;
 /** Finished sessions stay on the card this long. */
 const FINISHED_WINDOW_MS = 15 * 60 * 1000;
 /** A finish alerts only this soon after it happened. */
-const FINISH_ALERT_WINDOW_MS = 2 * 60 * 1000;
+export const FINISH_ALERT_WINDOW_MS = 2 * 60 * 1000;
 const RUNNING_EXPIRY_MS = 2 * 60 * 60 * 1000;
 /**
  * The card travels sealed: base64url(nonce || ciphertext || tag) inside
@@ -82,6 +91,25 @@ export interface AgentActivitySessionFacts extends SessionAttentionSubject {
   isLoaded: boolean;
   /** `true` only for a session nothing was ever sent to. */
   draft?: boolean;
+  /**
+   * The turn ended but its completion episode has not been released
+   * (`finished-alert-episodes.ts`): running work holds it, or its
+   * confirmation window is open. An attached session reads Running, so
+   * neither Done nor its "Agent finished" alert shows; a detached one reads
+   * Done without an alert until the release.
+   */
+  finishHeld?: true;
+  /**
+   * Its finish is announced elsewhere: a Station-delegated child whose result
+   * returns to its parent. Done shows, without an "Agent finished" alert.
+   */
+  finishQuiet?: true;
+  /**
+   * The session's latest turn stopped at the engine's output limit
+   * (`lastTurnCutOff`). Read only for a `completed` phase: the phase stays
+   * `completed`, and the row and alert say the reply was cut off.
+   */
+  cutOff?: true;
 }
 
 /**
@@ -98,7 +126,9 @@ export interface AgentActivitySessionFacts extends SessionAttentionSubject {
  *   input request. `blocked` waits on the user too but has no plugin phase of
  *   its own; it reads `stale` ("Waiting"). It is not counted as attention:
  *   the phone's attention count means an approval or input request.
- * - `canceled` sessions leave the card; other finished sessions read Done.
+ * - `canceled` sessions leave the card; other finished sessions read Done,
+ *   except one whose completion episode is not released yet (`finishHeld`),
+ *   which reads Running while it is attached.
  * - An absent lifecycle state is not put on the card. The shared
  *   `foldedSessionLifecycleState` default leans live on purpose for in-app
  *   affordances; on a lock-screen card that would read "Working" forever.
@@ -116,8 +146,14 @@ export function agentActivityPhaseFor(
   if (facts.draft === true || facts.lifecycleState === undefined) return null;
   const disposition = sessionAttentionDisposition(facts);
   if (disposition.state === 'failed') return 'failed';
-  if (disposition.state === 'finished')
-    return facts.lifecycleState === 'canceled' ? null : 'completed';
+  if (disposition.state === 'finished') {
+    if (facts.lifecycleState === 'canceled') return null;
+    // A held finish reads Running only while something can still be
+    // running; a detached session reads Done (unalerted) until its release.
+    return facts.finishHeld === true && facts.isLoaded
+      ? 'running'
+      : 'completed';
+  }
   if (!facts.isLoaded) return null;
   if (disposition.state === 'awaiting') {
     if (disposition.via === 'needs_input') return 'waiting_for_input';
@@ -143,6 +179,13 @@ export interface AgentActivitySnapshot {
    * session is a different entry even when no observation saw it leave.
    */
   entryKey: string;
+  /**
+   * Done, but raises no "Agent finished": the finish is held (a detached
+   * session awaiting its release) or announced elsewhere (`finishQuiet`).
+   */
+  quietFinish?: true;
+  /** Done, but the latest reply stopped at the output limit (`AgentActivitySessionFacts.cutOff`). */
+  cutOff?: true;
 }
 
 /** One alertable entry: an approval/input request, or a recent finish. */
@@ -155,6 +198,8 @@ export interface AgentActivityAlertEntry {
   title: string;
   project: string;
   enteredAt: number;
+  /** A `completed` entry whose latest reply stopped at the output limit. */
+  cutOff?: true;
 }
 
 /** A session a tap opens: sent only when both parts pass the contract grammar. */
@@ -244,6 +289,23 @@ export function agentActivityEntryId(input: {
     .digest('hex');
 }
 
+const CUT_OFF_ALERT_TITLE = 'Reply cut off';
+
+/** A `completed` entry whose latest reply stopped at the output limit. */
+function isCutOff(entry: {
+  phase: AgentActivityPhase;
+  cutOff?: true;
+}): boolean {
+  return entry.phase === 'completed' && entry.cutOff === true;
+}
+
+function statusLabel(entry: {
+  phase: AgentActivityPhase;
+  cutOff?: true;
+}): string {
+  return isCutOff(entry) ? CUT_OFF_STATUS : PHASE_STATUS[entry.phase];
+}
+
 const ALERT_TITLE: Partial<Record<AgentActivityPhase, string>> = {
   waiting_for_approval: 'Approval needed',
   waiting_for_input: 'Input needed',
@@ -274,7 +336,7 @@ export function buildAgentActivityCard(input: {
     .slice(0, MAX_ROWS)
     .map((session) =>
       [
-        clean(PHASE_STATUS[session.phase], STATUS_MAX),
+        clean(statusLabel(session), STATUS_MAX),
         clean(session.title, TITLE_MAX) || 'Untitled session',
         clean(session.project, PROJECT_MAX),
       ].join('\t'),
@@ -297,7 +359,9 @@ export function buildAgentActivityCard(input: {
     .filter(
       (s) =>
         needsUser(s.phase) ||
-        (finished(s.phase) && now - s.enteredAt <= FINISH_ALERT_WINDOW_MS),
+        (finished(s.phase) &&
+          !(s.phase === 'completed' && s.quietFinish === true) &&
+          now - s.enteredAt <= FINISH_ALERT_WINDOW_MS),
     )
     .sort(
       (a, b) =>
@@ -312,6 +376,7 @@ export function buildAgentActivityCard(input: {
         title: clean(s.title, TITLE_MAX) || 'Untitled session',
         project: clean(s.project, PROJECT_MAX),
         enteredAt: s.enteredAt,
+        ...(isCutOff(s) ? { cutOff: true as const } : {}),
       };
     });
   return {
@@ -342,7 +407,9 @@ export function agentActivityAlertFields(
     return {
       alert_id: first.id,
       alert_title: clean(
-        ALERT_TITLE[first.phase] ?? 'Agent activity',
+        isCutOff(first)
+          ? CUT_OFF_ALERT_TITLE
+          : (ALERT_TITLE[first.phase] ?? 'Agent activity'),
         ALERT_TITLE_MAX,
       ),
       alert_body: clean(
@@ -356,12 +423,12 @@ export function agentActivityAlertFields(
   const title =
     attention === entries.length
       ? `${entries.length} agents need you`
-      : attention === 0
+      : attention === 0 && !entries.some(isCutOff)
         ? `${entries.length} agents finished`
         : `${entries.length} agent updates`;
   const lines = entries
     .slice(0, ALERT_LIST_MAX)
-    .map((e) => `${PHASE_STATUS[e.phase]}: ${e.title}`);
+    .map((e) => `${statusLabel(e)}: ${e.title}`);
   if (entries.length > ALERT_LIST_MAX)
     lines.push(`and ${entries.length - ALERT_LIST_MAX} more`);
   let body = lines.join('\n');

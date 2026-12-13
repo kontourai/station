@@ -121,6 +121,7 @@ function renderTranscript(withFollowingAnswer: boolean): string {
 const fixtureCss = (() => {
   const css = [
     resolve(HERE, '../index.css'),
+    resolve(HERE, '../components/control-surfaces.css'),
     resolve(HERE, '../components/chat/chat.css'),
     resolve(HERE, '../components/chat/TaskPicker.css'),
   ]

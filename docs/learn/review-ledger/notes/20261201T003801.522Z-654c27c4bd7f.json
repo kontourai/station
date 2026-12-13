@@ -1,0 +1,7 @@
+{
+  "revision": "c7708f7b1b66587965d29d9367cec40abe4c197e",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Added an optional phone=\"inline\" form (a labelled button in the page's flow). The default floating plus on a phone and the desktop header button are unchanged for every other caller.","inputs":["src-ui/src/components/PageCreateAction.tsx"]}
+  ]
+}

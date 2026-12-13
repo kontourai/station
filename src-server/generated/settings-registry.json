@@ -9,6 +9,29 @@
       "route": "/settings?view=account-preferences&highlight=account-preference-sync"
     },
     {
+      "id": "chat-default-send-mode",
+      "label": "Default send mode",
+      "help": "Choose how messages are sent during a running turn.",
+      "scope": "account",
+      "section": "account-preferences",
+      "route": "/settings?view=account-preferences&highlight=chat-default-send-mode"
+    },
+    {
+      "id": "about-you",
+      "label": "About you",
+      "help": "Optional. Added to the context of chats on Station’s own engine.",
+      "scope": "station",
+      "section": "account-preferences",
+      "route": "/settings?view=account-preferences&highlight=about-you"
+    },
+    {
+      "id": "personal-all-engines-approval",
+      "label": "New chats (all engines)",
+      "scope": "account",
+      "section": "account-preferences",
+      "route": "/settings?view=account-preferences&highlight=personal-all-engines-approval"
+    },
+    {
       "id": "personal-codex-approval",
       "label": "New Codex chats",
       "scope": "account",
@@ -30,11 +53,41 @@
       "route": "/settings?view=account-preferences&highlight=personal-muse-approval"
     },
     {
+      "id": "personal-opencode-approval",
+      "label": "New OpenCode chats",
+      "scope": "account",
+      "section": "account-preferences",
+      "route": "/settings?view=account-preferences&highlight=personal-opencode-approval"
+    },
+    {
+      "id": "personal-acp-approval",
+      "label": "New custom engine chats",
+      "scope": "account",
+      "section": "account-preferences",
+      "route": "/settings?view=account-preferences&highlight=personal-acp-approval"
+    },
+    {
+      "id": "personal-antigravity-approval",
+      "label": "New Antigravity chats",
+      "scope": "account",
+      "section": "account-preferences",
+      "route": "/settings?view=account-preferences&highlight=personal-antigravity-approval"
+    },
+    {
       "id": "desktop-app-updates",
       "label": "Desktop app updates",
       "scope": "station",
       "section": "system",
       "route": "/settings?view=system&highlight=desktop-app-updates"
+    },
+    {
+      "id": "station-name",
+      "label": "Station name",
+      "help": "Every device sees this name for this Station, in the header, the Station page and the list of Stations.",
+      "scope": "station",
+      "section": "system",
+      "route": "/settings?view=system&highlight=station-name",
+      "configKey": "stationName"
     },
     {
       "id": "show-release-notes",
@@ -55,7 +108,7 @@
     {
       "id": "server-update-download-policy",
       "label": "Automatic server download",
-      "help": "A Station service downloads an available update by itself on this schedule; it restarts only when someone applies it.",
+      "help": "Choose when the server downloads an update.",
       "scope": "station",
       "section": "system",
       "route": "/settings?view=system&highlight=server-update-download-policy",
@@ -76,6 +129,14 @@
       "section": "system",
       "route": "/settings?view=system&highlight=log-level",
       "configKey": "logLevel"
+    },
+    {
+      "id": "local-accounts",
+      "label": "Accounts and sign-in",
+      "help": "Manage who can sign in to this Station when local accounts are enabled.",
+      "scope": "station",
+      "section": "system",
+      "route": "/settings?view=system&highlight=local-accounts"
     },
     {
       "id": "backup-restore",
@@ -151,13 +212,31 @@
       "configKey": "experimentalStationRoutesEnabled"
     },
     {
+      "id": "experimental-station-updates",
+      "label": "Station updates preview",
+      "help": "See saved Stations and browse app and server releases separately in Updates.",
+      "scope": "device",
+      "section": "developer-tools",
+      "route": "/settings?view=developer-tools&highlight=experimental-station-updates",
+      "configKey": "experimentalStationUpdatesEnabled"
+    },
+    {
       "id": "experimental-sheet-gestures",
-      "label": "Sheet gestures preview",
-      "help": "Opt in to phone sheet handles and swipe-to-reveal Snooze and Dismiss in the inbox.",
+      "label": "Swipe actions preview",
+      "help": "Swipe rows in Chats and notifications to reveal Snooze and Mark done.",
       "scope": "device",
       "section": "developer-tools",
       "route": "/settings?view=developer-tools&highlight=experimental-sheet-gestures",
       "configKey": "experimentalSheetGesturesEnabled"
+    },
+    {
+      "id": "experimental-inbox-row-actions",
+      "label": "Inbox row actions preview",
+      "help": "Try pinning rows, copying IDs and opening details from the Inbox.",
+      "scope": "device",
+      "section": "developer-tools",
+      "route": "/settings?view=developer-tools&highlight=experimental-inbox-row-actions",
+      "configKey": "experimentalInboxRowActionsEnabled"
     },
     {
       "id": "shared-answers",
@@ -165,6 +244,13 @@
       "scope": "station",
       "section": "answer-shares",
       "route": "/settings?view=answer-shares&highlight=shared-answers"
+    },
+    {
+      "id": "github-automations",
+      "label": "GitHub automations",
+      "scope": "station",
+      "section": "github-automations",
+      "route": "/settings?view=github-automations&highlight=github-automations"
     },
     {
       "id": "plugin-visibility",
@@ -193,13 +279,6 @@
       "scope": "station",
       "section": "device-hosts",
       "route": "/settings?view=device-hosts&highlight=device-hosts"
-    },
-    {
-      "id": "people",
-      "label": "People",
-      "scope": "station",
-      "section": "people",
-      "route": "/settings?view=people&highlight=people"
     },
     {
       "id": "host-runtime",
@@ -299,9 +378,27 @@
       "configKey": "mobileDeviceHubUrl"
     },
     {
+      "id": "android-sdk-location",
+      "label": "Android SDK location",
+      "help": "Station lists and starts Android emulators with the SDK in this folder, and a change applies without restarting Station.",
+      "scope": "station",
+      "section": "host-runtime",
+      "route": "/settings?view=host-runtime&highlight=android-sdk-location",
+      "configKey": "androidSdkPath"
+    },
+    {
+      "id": "java-location",
+      "label": "Java location",
+      "help": "Android’s SDK tools run on the Java in this folder, and a change applies without restarting Station.",
+      "scope": "station",
+      "section": "host-runtime",
+      "route": "/settings?view=host-runtime&highlight=java-location",
+      "configKey": "javaHomePath"
+    },
+    {
       "id": "registry-url",
       "label": "Registry URL",
-      "help": "After a restart, the Registry page loads its catalog of agents, skills, and plugins from here.",
+      "help": "After a restart, Apps › Discover and the agent and skill catalogues load from here.",
       "scope": "station",
       "section": "sources",
       "route": "/settings?view=sources&highlight=registry-url",
@@ -333,6 +430,14 @@
       "section": "telemetry",
       "route": "/settings?view=telemetry&highlight=usage-telemetry",
       "configKey": "telemetryTier"
+    },
+    {
+      "id": "usage-disclosure",
+      "label": "What usage sharing includes",
+      "help": "Review the fields this Station reports for each usage sharing choice.",
+      "scope": "informational",
+      "section": "telemetry",
+      "route": "/settings?view=telemetry&highlight=usage-disclosure"
     },
     {
       "id": "telemetry-destination",
@@ -426,7 +531,7 @@
     {
       "id": "default-model",
       "label": "Default model",
-      "help": "The Station-level fallback uses this model when neither the agent, the project, nor the model connection names one.",
+      "help": "The Station-level fallback uses this model when neither the agent, the project, nor the provider names one.",
       "scope": "defaults",
       "section": "agent-runs",
       "route": "/settings?view=agent-runs&highlight=default-model",
@@ -444,7 +549,7 @@
     {
       "id": "default-agent-instructions",
       "label": "Default Agent Instructions",
-      "help": "Every agent starts its context with these instructions, ahead of its own.",
+      "help": "Station prepends these to prompts it builds, uses them in place of its built-in prompt, and omits them for external engines.",
       "scope": "defaults",
       "section": "agent-runs",
       "route": "/settings?view=agent-runs&highlight=default-agent-instructions",
@@ -453,7 +558,7 @@
     {
       "id": "template-variables",
       "label": "Template Variables",
-      "help": "Agent instructions can reference these values as {{key}} instead of repeating them.",
+      "help": "Station expands {{key}} in prompts it builds, while external engines receive the authored placeholders.",
       "scope": "defaults",
       "section": "agent-runs",
       "route": "/settings?view=agent-runs&highlight=template-variables",
@@ -471,7 +576,7 @@
     {
       "id": "default-max-turns",
       "label": "Default max turns",
-      "help": "Set the fallback step limit for runs on Station’s own engine; Claude Code, Codex and other engines do not apply this setting.",
+      "help": "Set the fallback step limit for supported runs on Station’s own engine, while external engines use their own limits.",
       "scope": "station",
       "section": "agent-runs",
       "route": "/settings?view=agent-runs&highlight=default-max-turns",
@@ -595,6 +700,15 @@
       "configKey": "defaultChatFontSize"
     },
     {
+      "id": "model-picker-preferences",
+      "label": "Model picker preferences",
+      "help": "The model picker in your interface orders, hides, and highlights models as you arranged them.",
+      "scope": "account",
+      "section": "chat",
+      "route": "/settings?view=chat&highlight=model-picker-preferences",
+      "configKey": "modelPickerPreferences"
+    },
+    {
       "id": "chat-title-model",
       "label": "Chat title model",
       "help": "Choose the model that names a chat after its first reply.",
@@ -712,6 +826,15 @@
       "configKey": "accentColor"
     },
     {
+      "id": "skill-shortcuts",
+      "label": "Skill shortcuts",
+      "help": "Skills on this device run from the keys assigned to them here.",
+      "scope": "device",
+      "section": "keyboard-shortcuts",
+      "route": "/settings?view=keyboard-shortcuts&highlight=skill-shortcuts",
+      "configKey": "skillShortcuts"
+    },
+    {
       "id": "keyboard-shortcuts",
       "label": "Keyboard shortcuts",
       "help": "Commands on this device respond to the keys you assigned instead of their default bindings.",
@@ -773,11 +896,11 @@
       "configKey": "featureSettings"
     },
     {
-      "id": "mobile-pairing",
-      "label": "Device pairing",
+      "id": "station-page",
+      "label": "Station",
       "scope": "informational",
       "section": "pairing",
-      "route": "/settings?view=pairing&highlight=mobile-pairing"
+      "route": "/settings?view=pairing&highlight=station-page"
     },
     {
       "id": "lan-discovery",
@@ -800,16 +923,27 @@
     {
       "id": "station-routes",
       "label": "Routes",
-      "scope": "device",
+      "help": "Leave empty for automatic discovery or enter an exact HTTPS DNS origin.",
+      "scope": "station",
       "section": "station-routes",
-      "route": "/settings?view=station-routes&highlight=station-routes"
+      "route": "/settings?view=station-routes&highlight=station-routes",
+      "configKey": "trustedConsentOrigin"
     },
     {
       "id": "personal-knowledge-store",
       "label": "My knowledge store",
-      "scope": "station",
+      "scope": "personal",
       "section": "knowledge",
       "route": "/settings?view=knowledge&highlight=personal-knowledge-store"
+    },
+    {
+      "id": "knowledge-conversation-history",
+      "label": "Past conversations in Knowledge",
+      "help": "After a restart, adds past conversations on this Station to Knowledge, searchable after a reindex; turning it off later does not remove them.",
+      "scope": "station",
+      "section": "knowledge",
+      "route": "/settings?view=knowledge&highlight=knowledge-conversation-history",
+      "configKey": "knowledgeStores"
     },
     {
       "id": "app-version",

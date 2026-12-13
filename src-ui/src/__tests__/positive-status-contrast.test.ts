@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { contrastRatio } from '../lib/accent-contrast';
+import { STATE_TONES, stateToneColours } from './state-tone-formulas';
 
 const STATION_CSS = readFileSync(
   resolve(process.cwd(), 'src-ui/src/index.css'),
@@ -13,11 +14,11 @@ const KIT_TOKENS = readFileSync(
 );
 
 type Theme = 'dark' | 'light';
-type Channel = 'default' | 'beta' | 'nightly';
+type Channel = 'default' | 'nightly';
 type Tone = 'positive' | 'caution' | 'negative' | 'active';
 
 const THEMES: Theme[] = ['dark', 'light'];
-const CHANNELS: Channel[] = ['default', 'beta', 'nightly'];
+const CHANNELS: Channel[] = ['default', 'nightly'];
 
 function hexValues(source: string, token: string): string[] {
   const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -117,22 +118,18 @@ describe('StatusBadge tone contrast (station#923)', () => {
     const expected: Record<Tone, Record<Channel, [number, number]>> = {
       positive: {
         default: [10.43, 4.81],
-        beta: [10.43, 4.81],
         nightly: [10.43, 4.81],
       },
       caution: {
         default: [10.7, 5.93],
-        beta: [10.7, 5.93],
         nightly: [10.7, 5.93],
       },
       negative: {
         default: [7.4, 5.07],
-        beta: [7.4, 5.07],
         nightly: [7.4, 5.07],
       },
       active: {
         default: [8.06, 4.71],
-        beta: [8.06, 4.71],
         nightly: [8.06, 4.71],
       },
     };
@@ -156,21 +153,67 @@ describe('StatusBadge tone contrast (station#923)', () => {
     }
   });
 
-  test('all four quiet treatments clear AA in every channel and theme', () => {
-    // Every pair below clears AA in both modes, so a reader that returned the
-    // dark block for light would pass unnoticed (it did, for the kit-backed
-    // active tone, after @kontourai/ui 1.17). The modes must really differ.
-    for (const [source, token] of Object.values(TONES).map(
-      ({ background }) => background,
-    )) {
-      expect(themedHex(source, token, 'light'), token).not.toBe(
-        themedHex(source, token, 'dark'),
-      );
+  test('the five state tones clear AA in every channel and theme', () => {
+    // The role layer's tones (--st-*, tokens.css) read the kit's tone tokens,
+    // so they are rated from the kit's own values, in the formulas the CSS
+    // declares. Every pair clears AA in both modes, so a reader that returned
+    // the dark block for light would pass unnoticed (it did, for the kit-backed
+    // active tone, after @kontourai/ui 1.17): the modes must really differ.
+    const palette = (theme: Theme) =>
+      Object.fromEntries([
+        // The system text colour follows the scheme the mode sets.
+        ['CanvasText', theme === 'light' ? '#000000' : '#ffffff'],
+        ...[
+          '--k-bg',
+          '--k-panel',
+          '--k-panel-raised',
+          '--k-text',
+          '--k-text-muted',
+          '--k-positive',
+          '--k-caution',
+          '--k-negative',
+          '--k-active',
+          '--k-neutral',
+        ].map((token) => [token, themedHex(KIT_TOKENS, token, theme)]),
+      ]);
+    for (const tone of STATE_TONES) {
+      const dark = stateToneColours(tone, palette('dark'));
+      const light = stateToneColours(tone, palette('light'));
+      expect(light.ink, tone).not.toBe(dark.ink);
+      expect(light.tone, tone).not.toBe(dark.tone);
+      for (const theme of THEMES) {
+        const colours = theme === 'dark' ? dark : light;
+        const surfaces = palette(theme);
+        // The a11y render ratchet only exercises the DEFAULT channel. A
+        // channel recolours the accent, never a state tone, so both channels
+        // rate the same pair; they stay explicit so a tone that starts to
+        // read the accent fails for the channel that breaks it.
+        for (const channel of CHANNELS) {
+          for (const surface of [
+            '--k-bg',
+            '--k-panel',
+            '--k-panel-raised',
+          ] as const) {
+            const background = surfaces[surface]!;
+            expect(
+              contrastRatio(colours.softOn(background), colours.ink),
+              `${tone} ink on soft on ${surface}/${channel}/${theme}`,
+            ).toBeGreaterThanOrEqual(4.5);
+            expect(
+              contrastRatio(background, colours.ink),
+              `${tone} ink on ${surface}/${channel}/${theme}`,
+            ).toBeGreaterThanOrEqual(4.5);
+            expect(
+              contrastRatio(background, colours.tone),
+              `${tone} dot on ${surface}/${channel}/${theme}`,
+            ).toBeGreaterThanOrEqual(3);
+          }
+        }
+      }
     }
+  });
 
-    // The a11y render ratchet only exercises the DEFAULT channel. Its dark
-    // --k-brand-contrast is near-black, so filled tones passed there while the
-    // beta/nightly white override failed for owners. Keep channels explicit.
+  test('the legacy tone classes still paint from the status aliases', () => {
     for (const [tone, config] of Object.entries(TONES) as [
       Tone,
       (typeof TONES)[Tone],
@@ -181,18 +224,6 @@ describe('StatusBadge tone contrast (station#923)', () => {
       expect(rule).toContain(`background: var(${config.background[1]})`);
       expect(rule).toContain(`color: var(${config.foreground[1]})`);
       expect(rule).toContain(`border-color: var(${config.border})`);
-
-      for (const channel of CHANNELS) {
-        for (const theme of THEMES) {
-          const ratio = contrastRatio(
-            themedHex(config.background[0], config.background[1], theme),
-            themedHex(config.foreground[0], config.foreground[1], theme),
-          );
-          expect(ratio, `${tone}/${channel}/${theme}`).toBeGreaterThanOrEqual(
-            4.5,
-          );
-        }
-      }
     }
   });
 });

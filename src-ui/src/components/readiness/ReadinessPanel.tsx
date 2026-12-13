@@ -6,15 +6,17 @@ import {
   useReadinessQuery,
   useRefreshReadinessMutation,
 } from '@kontourai/station-sdk';
-import { Badge, StatusBadge, toneClass } from '@kontourai/ui/react';
+import { toneClass } from '@kontourai/ui/react';
 import type React from 'react';
 import { useState } from 'react';
+import { describeStationFailure } from '../../utils/stationFailure';
 import {
   readinessStatusTone,
   surfaceClaimTone,
 } from '../kontour/station-tones';
 import { Empty, SkeletonBlock } from '../state';
 import './ReadinessPanel.css';
+import { StatusChip } from '../StatusChip';
 
 // ─── ReadinessPanel ───────────────────────────────────────────────────────────
 // Veritas merge readiness for the project workspace (roadmap). Renders the
@@ -83,11 +85,12 @@ function RequirementDetail({
             <span className="readiness-panel__claim-type">
               {claim.claimType}
             </span>
-            <Badge
-              value={claim.status}
+            <StatusChip
               tone={surfaceClaimTone(claim.status)}
               className="readiness-panel__claim-status"
-            />
+            >
+              {claim.status}
+            </StatusChip>
           </div>
           <p className="readiness-panel__claim-subject">{claim.subjectId}</p>
           <ul className="readiness-panel__evidence-list">
@@ -138,11 +141,12 @@ function RequirementRow({
   return (
     <li className="readiness-panel__requirement">
       <div className="readiness-panel__requirement-row">
-        <Badge
-          value={STATUS_LABELS[requirement.status]}
+        <StatusChip
           tone={readinessStatusTone(requirement.status)}
           className="readiness-panel__status"
-        />
+        >
+          {STATUS_LABELS[requirement.status]}
+        </StatusChip>
         <span className="readiness-panel__requirement-label">
           {requirement.label}
         </span>
@@ -198,11 +202,12 @@ function ReadinessBody({
   return (
     <>
       <div className="readiness-panel__overall">
-        <StatusBadge
-          status={data.overall === 'ready' ? 'Ready to merge' : 'Not ready'}
+        <StatusChip
           tone={data.overall === 'ready' ? 'positive' : 'negative'}
           className="readiness-panel__verdict"
-        />
+        >
+          {data.overall === 'ready' ? 'Ready to merge' : 'Not ready'}
+        </StatusChip>
         {data.cli?.message && (
           <p className="readiness-panel__message">{data.cli.message}</p>
         )}
@@ -249,8 +254,9 @@ export function ReadinessPanel({
   const { data, isLoading, isPlaceholderData, error } =
     useReadinessQuery(projectSlug);
   const refresh = useRefreshReadinessMutation(projectSlug);
-  const refreshError =
-    refresh.error instanceof Error ? refresh.error.message : null;
+  const refreshError = refresh.error
+    ? describeStationFailure(refresh.error).body
+    : null;
   // `isPlaceholderData` is true only for the held render of the OUTGOING
   // project's data while the new project's readiness is in flight — it is
   // false for a same-project background refetch. This is the signal that
@@ -289,8 +295,7 @@ export function ReadinessPanel({
       )}
       {!isLoading && error && (
         <p className="readiness-panel__error" role="alert">
-          Readiness unavailable:{' '}
-          {error instanceof Error ? error.message : String(error)}
+          Readiness unavailable: {describeStationFailure(error).body}
         </p>
       )}
       {!isLoading && !error && refreshError && (

@@ -36,6 +36,9 @@ test('the approval picker under a managed ceiling disables the modes above it at
       content:
         resolveCssImports(resolve(import.meta.dirname, '../index.css')) +
         resolveCssImports(
+          resolve(import.meta.dirname, '../components/control-surfaces.css'),
+        ) +
+        resolveCssImports(
           resolve(import.meta.dirname, '../components/chat/chat.css'),
         ),
     });

@@ -1,0 +1,7 @@
+{
+  "revision": "18462eec50c7e28cb5123683245a4385d9b009de",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Checked for claims about help prompt targets or Agent selection: the page has none; the selector change adds an optional preferred Agent and leaves every other call unchanged, so no claim here is affected.","inputs":["docs/reference/station-docs.md","src-ui/src/components/agent-selection-policy.ts"]}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "revision": "52edc8def5547784e783124e3724d5a2bca2bdde",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the module map and station-connection.md against the added real-dock tests for drafts accepted before their composer reports and for two mounted panes: they exercise each pane's own draft and change no Station connection or module claim.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the module map and station-connection.md against the added real-dock tests for drafts accepted before their composer reports and for two mounted panes: they exercise each pane's own draft and change no Station connection or module claim.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]}
+  ]
+}

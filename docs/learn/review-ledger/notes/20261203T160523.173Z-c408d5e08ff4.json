@@ -1,0 +1,17 @@
+{
+  "revision": "e5166350cf5607f58fa5b76c38fce89387e2372c",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Phase 1 finish: the Gallery hit-target audit paragraphs this PR added are reverted to main's, so the audit's description is unchanged from main; the only remaining change is the Onboarding e2e bullet naming the first-run Home. Checked the page's claims about the audit, the Gallery findings and the onboarding lane against the code; still accurate.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Phase 1 finish: the Gallery hit-target audit paragraphs this PR added are reverted to main's, so the audit's description is unchanged from main; the only remaining change is the Onboarding e2e bullet naming the first-run Home. Checked the page's claims about the audit, the Gallery findings and the onboarding lane against the code; still accurate.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Phase 1 finish: the Gallery hit-target audit paragraphs this PR added are reverted to main's, so the audit's description is unchanged from main; the only remaining change is the Onboarding e2e bullet naming the first-run Home. Checked the page's claims about the audit, the Gallery findings and the onboarding lane against the code; still accurate.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Phase 1 finish: the Gallery hit-target audit paragraphs this PR added are reverted to main's, so the audit's description is unchanged from main; the only remaining change is the Onboarding e2e bullet naming the first-run Home. Checked the page's claims about the audit, the Gallery findings and the onboarding lane against the code; still accurate.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Phase 1 finish: the Gallery hit-target audit paragraphs this PR added are reverted to main's, so the audit's description is unchanged from main; the only remaining change is the Onboarding e2e bullet naming the first-run Home. Checked the page's claims about the audit, the Gallery findings and the onboarding lane against the code; still accurate.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Phase 1 finish: the Gallery hit-target audit paragraphs this PR added are reverted to main's, so the audit's description is unchanged from main; the only remaining change is the Onboarding e2e bullet naming the first-run Home. Checked the page's claims about the audit, the Gallery findings and the onboarding lane against the code; still accurate.","inputs":["docs/guides/testing.md"]}
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "revision": "3ba2063c76ac5a9b34f3d923fa6c816b56bf4837",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the citing pages: the change moves the credential-entry filter into the shared redaction module and widens it to short keys; the pages only name ConnectionService as the owner of admission and results, which is unchanged.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the citing pages: the change moves the credential-entry filter into the shared redaction module and widens it to short keys; the pages only name ConnectionService as the owner of admission and results, which is unchanged.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the citing pages: the change moves the credential-entry filter into the shared redaction module and widens it to short keys; the pages only name ConnectionService as the owner of admission and results, which is unchanged.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the citing pages: the change moves the credential-entry filter into the shared redaction module and widens it to short keys; the pages only name ConnectionService as the owner of admission and results, which is unchanged.","inputs":["src-server/services/connections/connection-service.ts"]}
+  ]
+}

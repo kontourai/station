@@ -34,13 +34,27 @@ export interface ReferenceableConversations {
 
 let dragged: DraggedConversationReference | null = null;
 let referenceable: ReferenceableConversations | null = null;
+const publications = new Map<symbol, ReferenceableConversations>();
 const listeners = new Set<() => void>();
 
-export function publishReferenceableConversations(
+function setReferenceableConversations(
   next: ReferenceableConversations | null,
 ): void {
+  if (referenceable === next) return;
   referenceable = next;
   for (const listener of listeners) listener();
+}
+
+export function publishReferenceableConversations(
+  next: ReferenceableConversations,
+): () => void {
+  const publication = Symbol();
+  publications.set(publication, next);
+  setReferenceableConversations(next);
+  return () => {
+    publications.delete(publication);
+    setReferenceableConversations([...publications.values()].at(-1) ?? null);
+  };
 }
 
 const subscribe = (listener: () => void) => {

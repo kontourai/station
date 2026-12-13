@@ -14,6 +14,7 @@ import { AgentEditorApprovalDefault } from './agent-editor/AgentEditorApprovalDe
 import { AgentEditorBasicTab } from './agent-editor/AgentEditorBasicTab';
 import { AgentEditorCommandsTab } from './agent-editor/AgentEditorCommandsTab';
 import { AgentEditorCredentialProfile } from './agent-editor/AgentEditorCredentialProfile';
+import { AgentEditorDelegationApprovals } from './agent-editor/AgentEditorDelegationApprovals';
 import { AgentEditorEngineSelection } from './agent-editor/AgentEditorEngineSelection';
 import {
   AgentEditorModelOptionsSection,
@@ -167,6 +168,7 @@ export function AgentEditorForm(props: AgentEditorFormProps) {
               isPlugin={props.isPlugin}
               isLocked={props.isLocked}
               modelChoices={runtimeCatalogVisibleModels(boundConnection)}
+              maxStepsError={props.validationErrors.maxSteps}
             />
           ) : modelSelectable ? (
             <AgentEditorModelOptionsSection
@@ -272,6 +274,11 @@ export function AgentEditorForm(props: AgentEditorFormProps) {
         </section>
       )}
 
+      <AgentEditorDelegationApprovals
+        form={form}
+        setForm={props.setForm}
+        locked={props.locked}
+      />
       <AgentDelegationDenialCatalog delegation={form.delegation} />
     </>
   );

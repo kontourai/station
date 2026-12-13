@@ -1,0 +1,7 @@
+{
+  "revision": "1224954590d743042982cfec4cb2fa61f513219f",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Rewrote the card sentence so it no longer promises that no counts are sent: it says none are sent only while no notice has been shown, and that a terminal start shows its notice; checked against the lede states in UsageSharingPrompt.","inputs":["docs/user/getting-started.md"]}
+  ]
+}

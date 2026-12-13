@@ -10,6 +10,7 @@ type Coordinate = Readonly<{
   threadId: string;
   projectSlug: string;
   cwd: string;
+  sourceProjectDirectory?: string;
 }>;
 const bindings = new WeakMap<object, Coordinate>();
 const verifier = new WorktreeProvisioningService();
@@ -26,6 +27,7 @@ export async function captureExecutionWorkspaceBinding(
     threadId: string;
     projectSlug: string;
     cwd: string;
+    sourceProjectDirectory?: string;
     worktree: WorktreeSessionMetadata;
   } & (
     | { ownerThreadId: string; ownerTaskId?: never }
@@ -54,6 +56,7 @@ export async function captureExecutionWorkspaceBinding(
         threadId: input.threadId,
         projectSlug: input.projectSlug,
         cwd: input.cwd,
+        sourceProjectDirectory: input.sourceProjectDirectory,
       }),
     );
     return binding;

@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { installRecipeForPlatform } from '@kontourai/station-contracts/acp';
 import type {
   EngineConnectionId,
   EngineId,
@@ -7,7 +8,10 @@ import {
   ENGINE_CAPABILITY_MATRICES,
   UNKNOWN_EXTERNAL_ENGINE_MATRIX,
 } from '@kontourai/station-contracts/engine-capability-matrix';
-import type { ExternalEngineReadinessProjection } from '@kontourai/station-contracts/system-status';
+import type {
+  CliPresenceEvidence,
+  ExternalEngineReadinessProjection,
+} from '@kontourai/station-contracts/system-status';
 import { DEFAULT_SERVER_PORT } from '@kontourai/station-shared/ports';
 import {
   describeTerminalPtyLoadFailure,
@@ -19,21 +23,24 @@ import { resolveDeploymentCapabilities } from '../../capabilities/deployment-cap
 import {
   connectionIdForAdapter,
   engineIdForAdapter,
+  isAcpConnectionBacked,
 } from '../../providers/adapter-identity.js';
 import type { ProviderAdapterShape } from '../../providers/adapter-shape.js';
 import { checkBedrockCredentials } from '../../providers/llm/bedrock.js';
+import { nativeEngineInstall } from '../../providers/llm/native-engine-installs.js';
 import {
   getAllPrerequisites,
   getProviderAdapters,
 } from '../../providers/registries/registry.js';
 import { resolveRuntimeAdapterReadiness } from '../../runtime/frameworks/runtime-adapter-readiness.js';
 import type { ManagedChatBinding } from '../../runtime/plugins/runtime-provider-resolution.js';
+import { engineAllowedByManagedPolicy } from '../../security/managed-engine-limits.js';
 import {
   onboardingRecommendations,
   systemOps,
 } from '../../telemetry/metrics.js';
 import { raceWithSignal } from '../../utils/bounded-async.js';
-import { detectCliOnPath } from '../../utils/cli-detection.js';
+import { observeCliOnPath } from '../../utils/cli-detection.js';
 import type { UnconnectedACPRegistryEntry } from '../connections/acp.js';
 import {
   readBuildProvenance,
@@ -51,7 +58,7 @@ import type {
 export { readBuildProvenance } from './build-provenance.js';
 
 export const STATUS_PREREQUISITES_CACHE_TTL_MS = 60_000;
-const STATUS_PREREQUISITES_REFRESH_BUDGET_MS = 2_000;
+export const STATUS_PREREQUISITES_REFRESH_BUDGET_MS = 2_000;
 const E2E_BUILD_PROVENANCE: SystemBuildProvenance = {
   fullSha: '0123456789abcdef0123456789abcdef01234567',
   shortSha: '0123456',
@@ -119,10 +126,8 @@ export interface ExternalEngineReadiness {
 
 interface StatusDiscoverySnapshot {
   credentialsFound: boolean;
-  kiroCliInstalled: boolean;
+  cliPresence: Record<StatusCli, CliPresenceEvidence>;
   ollamaReachable: boolean;
-  codexInstalled: boolean;
-  claudeInstalled: boolean;
   externalEngineReadiness: ExternalEngineReadiness;
   prerequisites: Awaited<ReturnType<typeof getAllPrerequisites>>;
   developerServices: DeveloperServiceStatus[];
@@ -136,12 +141,23 @@ interface DeveloperServiceStatus {
   command?: string;
 }
 
+const STATUS_CLIS = ['kiro-cli', 'codex', 'claude'] as const;
+type StatusCli = (typeof STATUS_CLIS)[number];
+const UNKNOWN_CLI_PRESENCE: CliPresenceEvidence = {
+  state: 'unknown',
+  freshness: 'unknown',
+  observedAt: null,
+  source: null,
+};
+
 const PENDING_DISCOVERY_SNAPSHOT: StatusDiscoverySnapshot = {
   credentialsFound: false,
-  kiroCliInstalled: false,
+  cliPresence: {
+    'kiro-cli': UNKNOWN_CLI_PRESENCE,
+    codex: UNKNOWN_CLI_PRESENCE,
+    claude: UNKNOWN_CLI_PRESENCE,
+  },
   ollamaReachable: false,
-  codexInstalled: false,
-  claudeInstalled: false,
   externalEngineReadiness: { ready: false, source: null, engines: [] },
   prerequisites: [],
   developerServices: [],
@@ -180,19 +196,27 @@ function execStatus(
   command: string,
   args: string[],
   authenticationCheck = false,
+  signal?: AbortSignal,
 ): Promise<CommandProbeState> {
   return new Promise((resolve) => {
-    execFile(command, args, { windowsHide: true, timeout: 1_500 }, (error) => {
-      resolve(classifyCommandProbe(error, authenticationCheck));
-    });
+    execFile(
+      command,
+      args,
+      { windowsHide: true, timeout: 1_500, ...(signal ? { signal } : {}) },
+      (error) => {
+        resolve(classifyCommandProbe(error, authenticationCheck));
+      },
+    );
   });
 }
 
-async function discoverDeveloperServices(): Promise<DeveloperServiceStatus[]> {
+async function discoverDeveloperServices(
+  signal?: AbortSignal,
+): Promise<DeveloperServiceStatus[]> {
   const [git, github, gitlab] = await Promise.all([
-    execStatus('git', ['--version']),
-    execStatus('gh', ['auth', 'status'], true),
-    execStatus('glab', ['auth', 'status'], true),
+    execStatus('git', ['--version'], false, signal),
+    execStatus('gh', ['auth', 'status'], true, signal),
+    execStatus('glab', ['auth', 'status'], true, signal),
   ]);
   const authenticatedService = (
     id: 'github' | 'gitlab',
@@ -288,9 +312,17 @@ async function discoverDeveloperServices(): Promise<DeveloperServiceStatus[]> {
  *   call succeeds-> the connection's own `enabled`, defaulting to true only
  *                   for an id the live list does not mention at all.
  */
-async function resolveRuntimeConnectionState(deps: SystemStatusDeps): Promise<{
+async function resolveRuntimeConnectionState(
+  deps: SystemStatusDeps,
+  signal: AbortSignal,
+): Promise<{
   isEnabled: (engineId: EngineId) => boolean;
   connectionIdFor: (engineId: EngineId) => EngineConnectionId | undefined;
+  /**
+   * Whether one saved connection (by its public id) is registered and turned
+   * on. Absent when the live list is unavailable and no answer is known.
+   */
+  connectionMayStart?: (connectionId: string) => boolean;
 }> {
   if (typeof deps.listEngineConnectionStates !== 'function') {
     return {
@@ -299,7 +331,7 @@ async function resolveRuntimeConnectionState(deps: SystemStatusDeps): Promise<{
     };
   }
   try {
-    const connections = await deps.listEngineConnectionStates();
+    const connections = await deps.listEngineConnectionStates(signal);
     const disabled = new Set(
       connections.filter((c) => !c.enabled).map((c) => c.engineId),
     );
@@ -312,9 +344,22 @@ async function resolveRuntimeConnectionState(deps: SystemStatusDeps): Promise<{
     return {
       isEnabled: (engineId) => !disabled.has(engineId),
       connectionIdFor: (engineId) => connectionIds.get(engineId),
+      // A saved connection is listed only when it is registered, so one that
+      // is missing here (a config saved after a failed first add) is not
+      // started; a listed one carries its effective switch.
+      connectionMayStart: (connectionId) =>
+        connections.some(
+          (connection) =>
+            String(connection.engineConnectionId) === connectionId &&
+            connection.enabled,
+        ),
     };
   } catch {
-    return { isEnabled: () => false, connectionIdFor: () => undefined };
+    return {
+      isEnabled: () => false,
+      connectionIdFor: () => undefined,
+      connectionMayStart: () => false,
+    };
   }
 }
 
@@ -346,6 +391,9 @@ export async function resolveExternalEngineReadiness(
   const candidates = adapters.filter(
     (adapter) =>
       adapter.provider !== 'acp' &&
+      // An adapter that runs saved ACP connections (OpenCode) has no engine
+      // of its own to be ready; its connections are ACP's.
+      !isAcpConnectionBacked(adapter) &&
       engineIdForAdapter(adapter) !== 'station' &&
       adapter.metadata.capabilities.includes('agent-runtime') &&
       engineCanDeliverChat(adapter.provider),
@@ -381,9 +429,17 @@ export async function resolveExternalEngineReadiness(
         // Must match `engineIdForAdapter`, which is the key used for the
         // engine's enabled setting.
         try {
+          // An engine that is not added and turned on is only looked for on
+          // the path and in its sign-in files: listing it never starts it.
+          const mayStart =
+            isRuntimeEnabled(engineId) &&
+            publicEngineConnectionId !== undefined;
           const prerequisites =
             (await raceWithSignal(
-              adapter.getPrerequisites({ signal }),
+              adapter.getPrerequisites({
+                signal,
+                ...(mayStart ? {} : { detectOnly: true }),
+              }),
               signal,
             )) ?? [];
           const adapterReadiness = resolveRuntimeAdapterReadiness({
@@ -392,10 +448,16 @@ export async function resolveExternalEngineReadiness(
             enabled: true,
             prerequisites,
           });
+          // Installed is a fact about the program being there; its health is
+          // the status. A program that was found and then failed its version
+          // check is detected (and not ready), so the page can say so instead
+          // of offering an install over it.
           const detected = adapterReadiness.prerequisites.some(
             (prerequisite) =>
               prerequisite.id.endsWith('-cli') &&
-              prerequisite.status === 'installed',
+              (prerequisite.status === 'installed' ||
+                (prerequisite.status === 'error' &&
+                  prerequisite.found === true)),
           );
           // A connection the user disabled is not a chat-readiness candidate:
           // the agent-manufacture path withholds it. We still probe first so
@@ -440,6 +502,24 @@ export async function resolveExternalEngineReadiness(
               prerequisite.id.endsWith('-auth') &&
               prerequisite.status === 'missing',
           );
+          // An install is offered only on a positive miss: a completed lookup
+          // found no program (a failed or refused one is `error`, never
+          // `missing`), the engine is not disabled (returned above) and the
+          // managed policy lets it run.
+          const install =
+            !detected &&
+            !cannotVerify &&
+            adapterReadiness.prerequisites.some(
+              (prerequisite) =>
+                prerequisite.id.endsWith('-cli') &&
+                prerequisite.status === 'missing',
+            ) &&
+            engineAllowedByManagedPolicy(engineId)
+              ? installRecipeForPlatform(
+                  nativeEngineInstall(engineId)?.install,
+                  process.platform,
+                )
+              : undefined;
           return {
             engineId,
             name,
@@ -447,6 +527,7 @@ export async function resolveExternalEngineReadiness(
             detected,
             ready: false,
             source: null,
+            ...(install ? { install } : {}),
             reason: cannotVerify
               ? 'cannot_verify'
               : completedCliError
@@ -690,8 +771,8 @@ function buildSystemRecommendation(input: {
     return {
       code: 'configured-chat-ready',
       type: 'providers',
-      actionLabel: 'Review model connections',
-      title: 'A chat-capable model connection is already configured',
+      actionLabel: 'Review providers',
+      title: 'A chat-capable provider is already configured',
       detail: `Station can already route chat through ${enabledLlmProvider.type}. Review connections if you want to change the default.`,
     };
   }
@@ -723,28 +804,28 @@ function buildSystemRecommendation(input: {
       return {
         code: 'configured-no-chat',
         type: 'providers',
-        actionLabel: 'Choose a default model connection',
-        title: 'Choose which model connection Station uses',
+        actionLabel: 'Choose a default provider',
+        title: 'Choose which provider Station uses',
         detail:
-          'More than one model connection is enabled and none is set as the default, so Station cannot tell which one to use for chat.',
+          'More than one provider is enabled and none is set as the default, so Station cannot tell which one to use for chat.',
       };
     }
     if (input.binding?.kind === 'invalid') {
       return {
         code: 'configured-no-chat',
         type: 'providers',
-        actionLabel: 'Choose a default model connection',
-        title: 'The default model connection is unavailable',
+        actionLabel: 'Choose a default provider',
+        title: 'The default provider is unavailable',
         detail:
-          'The model connection Station is set to use is not enabled or no longer exists. Choose an available one as the default.',
+          'The provider Station is set to use is not enabled or no longer exists. Choose an available one as the default.',
       };
     }
     return {
       code: 'configured-no-chat',
       type: 'providers',
-      actionLabel: 'Review model connections',
-      title: 'No model connection is ready for chat',
-      detail: 'Enable or repair a model connection in Connections.',
+      actionLabel: 'Review providers',
+      title: 'No provider is ready for chat',
+      detail: 'Enable or repair a provider in Customize → Providers.',
     };
   }
   if (detectedProvider) {
@@ -764,30 +845,70 @@ function buildSystemRecommendation(input: {
   return {
     code: 'unconfigured',
     type: 'connections',
-    actionLabel: 'Open Connections',
+    actionLabel: 'Open Customize',
     title: 'Choose what powers Station',
-    detail: 'Add a model connection or engine for chat, agents, or both.',
+    detail: 'Add a provider or engine for chat, agents, or both.',
   };
 }
 
-// Coarse CLI-presence probe kept only for the diagnostic `clis` field below
-// and the `prerequisites` install-guide list — NOT the readiness signal. Real
-// chat-readiness for an external engine comes from
-// `resolveExternalEngineReadiness` (CLI resolvable AND authenticated), never
-// from this alone. Shared with native-engine adoption (archive#1575) so both agree
-// on what "installed" means; since #2663 that is `findCliBinaryAsync`'s answer
-// (process, login-shell and well-known install PATHs), the same rule the
-// engine spawns and the readiness probe use. Cancellation and the reason there
-// is no ceiling live with the calls, in `cliPresence` below.
-const whichCmd = detectCliOnPath;
+/**
+ * What one engine discovery saw, for a caller that asked Station to look again
+ * (the registry re-check). `observed` carries only the engines whose probe
+ * completed during that discovery; one that could not be verified is left out
+ * rather than reported from an earlier look. `unobserved` says why no engine can
+ * be reported: the discovery ran out of its budget, failed, or began before the
+ * caller asked and so cannot say what the caller's change did.
+ */
+export type EngineObservation =
+  | {
+      status: 'observed';
+      observedAt: string;
+      engines: ExternalEngineReadinessProjection[];
+    }
+  | {
+      status: 'unobserved';
+      reason: 'timed_out' | 'failed' | 'earlier_scan';
+    };
 
-function createStatusDiscoveryCache(deps: SystemStatusDeps) {
+/**
+ * The host's one engine discovery. Reads answer from its last result; a caller
+ * that changed what discovery would find asks it to look again. At most one
+ * scan runs at a time and every caller that arrives during it joins it.
+ */
+export interface StatusDiscovery {
+  read(): {
+    snapshot: StatusDiscoverySnapshot;
+    state: 'pending' | 'ready' | 'stale';
+  };
+  /** How many scans have begun; a later `observeAfter` needs one past this. */
+  scansBegun(): number;
+  /**
+   * Joins the scan in flight or starts one, and reports it only when it began
+   * after `scansBegun()` returned `began`: a scan that was already running then
+   * may have looked before the caller's change.
+   */
+  observeAfter(began: number): Promise<EngineObservation>;
+}
+
+export function createStatusDiscoveryCache(
+  deps: SystemStatusDeps,
+): StatusDiscovery {
   let snapshot: StatusDiscoverySnapshot | undefined;
   let freshUntil = 0;
-  let refreshPromise: Promise<void> | undefined;
+  let retryAt = 0;
+  let scansBegun = 0;
+  /** What a scan that has ended saw; `engines` is absent when it failed. */
+  interface ScanOutcome {
+    seq: number;
+    aborted: boolean;
+    engines?: ExternalEngineReadinessProjection[];
+    observedAt?: string;
+  }
+  let running: { seq: number; outcome: Promise<ScanOutcome> } | undefined;
 
-  const refresh = (): Promise<void> => {
-    if (refreshPromise) return refreshPromise;
+  const begin = (): NonNullable<typeof running> => {
+    if (running) return running;
+    const seq = ++scansBegun;
     const controller = new AbortController();
     const timeout = setTimeout(
       () =>
@@ -803,61 +924,64 @@ function createStatusDiscoveryCache(deps: SystemStatusDeps) {
         return false;
       }
     };
-    /**
-     * The CLI-presence probes, on this refresh's own controller
-     * (station#1815).
-     *
-     * `booleanProbe` already abandons a late answer, so before this the
-     * `which` child outlived the answer nobody would read; the signal is what
-     * ends it. That is the whole of what this line changes.
-     *
-     * No `timeoutMs`: a ceiling of its own would add a SECOND way for these
-     * fields to report "not installed" without a locator having said so, on
-     * a surface that drives the first-run launcher.
-     *
-     * It does not add a first one. `booleanProbe` already commits `false`
-     * when the refresh budget expires, and the snapshot below caches that for
-     * `STATUS_PREREQUISITES_CACHE_TTL_MS` — the same class of flap
-     * `reconcileExternalEngineReadiness` exists to absorb for the field
-     * beside these, and which these three have no equivalent for. That is
-     * pre-existing and is tracked in station#1832; it is recorded here so
-     * this comment is not read as a claim that these fields only ever report
-     * an observed absence.
-     */
-    const cliPresence = (command: string) =>
-      whichCmd(command, { signal: controller.signal });
+    const observePresence = async (
+      command: StatusCli,
+    ): Promise<CliPresenceEvidence> => {
+      const present = await raceWithSignal(
+        observeCliOnPath(command, { signal: controller.signal }),
+        controller.signal,
+      ).catch(() => undefined);
+      if (present !== undefined && !controller.signal.aborted) {
+        return {
+          state: present ? 'present' : 'absent',
+          freshness: 'observed',
+          observedAt: new Date().toISOString(),
+          source: 'path',
+        };
+      }
+      const prior = snapshot?.cliPresence[command];
+      return prior && prior.state !== 'unknown'
+        ? { ...prior, freshness: 'retained' }
+        : UNKNOWN_CLI_PRESENCE;
+    };
 
-    refreshPromise = (async () => {
+    const outcome = (async (): Promise<ScanOutcome> => {
       const runtimeConnectionState = await raceWithSignal(
-        resolveRuntimeConnectionState(deps),
+        resolveRuntimeConnectionState(deps, controller.signal),
         controller.signal,
       ).catch(() => ({
         isEnabled: () => false,
         connectionIdFor: () => undefined,
+        connectionMayStart: () => false,
       }));
+      const adapters = getProviderAdapters();
+      const engineAdapters = new Set<unknown>(adapters);
       const unconnectedACPRegistryEntries = await raceWithSignal(
         deps.listUnconnectedACPRegistryEntries?.() ?? Promise.resolve([]),
         controller.signal,
       ).catch(() => []);
       const [
         credentialsFound,
-        kiroCliInstalled,
+        [kiro, codex, claude],
         ollamaReachable,
-        codexInstalled,
-        claudeInstalled,
         externalEngineReadiness,
         prerequisites,
         developerServices,
       ] = await Promise.all([
+        // The Ollama probe ends with this scan's budget: a request still open
+        // would otherwise run beside the next scan's.
         booleanProbe(checkBedrockCredentials()),
-        booleanProbe(cliPresence('kiro-cli')),
+        Promise.all([
+          observePresence('kiro-cli'),
+          observePresence('codex'),
+          observePresence('claude'),
+        ]),
         booleanProbe(
-          deps.checkOllamaAvailability?.() ?? Promise.resolve(false),
+          deps.checkOllamaAvailability?.(controller.signal) ??
+            Promise.resolve(false),
         ),
-        booleanProbe(cliPresence('codex')),
-        booleanProbe(cliPresence('claude')),
         resolveExternalEngineReadiness(
-          undefined,
+          adapters,
           controller.signal,
           runtimeConnectionState.isEnabled,
           (adapter) =>
@@ -868,15 +992,35 @@ function createStatusDiscoveryCache(deps: SystemStatusDeps) {
               : connectionIdForAdapter(adapter),
           unconnectedACPRegistryEntries,
         ),
-        getAllPrerequisites({ signal: controller.signal }),
-        discoverDeveloperServices(),
+        getAllPrerequisites({
+          signal: controller.signal,
+          // The same rule as the engine readiness above: an engine adapter
+          // that is not added and turned on is detected, never started.
+          ...(runtimeConnectionState.connectionMayStart
+            ? { connectionMayStart: runtimeConnectionState.connectionMayStart }
+            : {}),
+          detectOnly: (provider) => {
+            if (!engineAdapters.has(provider)) return false;
+            const adapter = provider as ProviderAdapterShape;
+            // Saved ACP connections are each added by definition; the adapter
+            // reads each one's own switch.
+            if (adapter.provider === 'acp') return false;
+            const id = engineIdForAdapter(adapter);
+            const connectionId =
+              typeof deps.listEngineConnectionStates === 'function'
+                ? runtimeConnectionState.connectionIdFor(id)
+                : connectionIdForAdapter(adapter);
+            return !(
+              connectionId !== undefined && runtimeConnectionState.isEnabled(id)
+            );
+          },
+        }),
+        discoverDeveloperServices(controller.signal),
       ]);
       snapshot = {
         credentialsFound,
-        kiroCliInstalled,
+        cliPresence: { 'kiro-cli': kiro, codex, claude },
         ollamaReachable,
-        codexInstalled,
-        claudeInstalled,
         // See `reconcileExternalEngineReadiness`: an aborted/errored probe
         // (`cannot_verify`) must not overwrite an engine this cache has
         // already genuinely observed — that flap is what re-armed the
@@ -888,17 +1032,57 @@ function createStatusDiscoveryCache(deps: SystemStatusDeps) {
         prerequisites,
         developerServices,
       };
-      freshUntil = Date.now() + STATUS_PREREQUISITES_CACHE_TTL_MS;
+      if (
+        Object.values(snapshot.cliPresence).every(
+          (row) => row.freshness === 'observed',
+        )
+      ) {
+        freshUntil = Date.now() + STATUS_PREREQUISITES_CACHE_TTL_MS;
+      } else {
+        retryAt = Date.now() + STATUS_PREREQUISITES_REFRESH_BUDGET_MS;
+      }
+      return {
+        seq,
+        aborted: controller.signal.aborted,
+        // A row that could not be verified in this scan is no observation of
+        // the engine; the cache above may keep an earlier one, this does not.
+        engines: externalEngineReadiness.engines.filter(
+          (engine) => engine.reason !== 'cannot_verify',
+        ),
+        observedAt: new Date().toISOString(),
+      };
     })()
-      .catch(() => undefined)
+      .catch((): ScanOutcome => ({ seq, aborted: controller.signal.aborted }))
       .finally(() => {
         clearTimeout(timeout);
-        refreshPromise = undefined;
+        running = undefined;
       });
-    return refreshPromise;
+    running = { seq, outcome };
+    return running;
   };
 
   return {
+    scansBegun: () => scansBegun,
+    async observeAfter(began) {
+      const scan = begin();
+      const outcome = await scan.outcome;
+      if (!outcome.engines || !outcome.observedAt) {
+        return {
+          status: 'unobserved',
+          reason: outcome.aborted ? 'timed_out' : 'failed',
+        };
+      }
+      if (outcome.aborted) return { status: 'unobserved', reason: 'timed_out' };
+      // A scan already running when the caller asked began before its change.
+      if (scan.seq <= began) {
+        return { status: 'unobserved', reason: 'earlier_scan' };
+      }
+      return {
+        status: 'observed',
+        observedAt: outcome.observedAt,
+        engines: outcome.engines,
+      };
+    },
     read(): {
       snapshot: StatusDiscoverySnapshot;
       state: 'pending' | 'ready' | 'stale';
@@ -908,7 +1092,7 @@ function createStatusDiscoveryCache(deps: SystemStatusDeps) {
         : Date.now() >= freshUntil
           ? 'stale'
           : 'ready';
-      if (state !== 'ready') void refresh();
+      if (state !== 'ready' && Date.now() >= retryAt) void begin();
       return {
         snapshot: snapshot ?? PENDING_DISCOVERY_SNAPSHOT,
         state,
@@ -943,7 +1127,9 @@ function recordOnboardingRecommendation(input: {
 
 export function createSystemStatusRoutes(deps: SystemStatusDeps) {
   const app = new Hono();
-  const discoveryCache = createStatusDiscoveryCache(deps);
+  // One discovery per host: the registry re-check observes through the same
+  // one, so the two never scan at once.
+  const discoveryCache = deps.discovery ?? createStatusDiscoveryCache(deps);
   app.get('/boot-history', async (c) =>
     c.json(
       (await deps.getBootHistory?.()) ?? {
@@ -1014,7 +1200,10 @@ export function createSystemStatusRoutes(deps: SystemStatusDeps) {
       // identity probe can present host-hands affordances without a second
       // status request (station#3843 §1 doctrine: derived once per request,
       // from the locality the auth boundary bound).
-      devicePresentation: resolveDevicePresentation(c.req.raw),
+      devicePresentation: resolveDevicePresentation(
+        c.req.raw,
+        deps.getAppConfig().stationName,
+      ),
     });
   });
 
@@ -1023,7 +1212,10 @@ export function createSystemStatusRoutes(deps: SystemStatusDeps) {
     // bound for THIS request, and spread into every branch below so the
     // deterministic E2E payload cannot answer a different device class from
     // the real one.
-    const devicePresentation = resolveDevicePresentation(c.req.raw);
+    const devicePresentation = resolveDevicePresentation(
+      c.req.raw,
+      deps.getAppConfig().stationName,
+    );
     const homeRecovery = deps.getHomeRecovery?.();
     const e2eReady = process.env.STATION_E2E_SYSTEM_STATUS_READY === '1';
     const e2eFirstRun = process.env.STATION_E2E_FIRST_RUN === '1';
@@ -1035,8 +1227,8 @@ export function createSystemStatusRoutes(deps: SystemStatusDeps) {
         recommendation: {
           code: 'configured-chat-ready',
           type: 'providers',
-          actionLabel: 'Review model connections',
-          title: 'A chat-capable model connection is already configured',
+          actionLabel: 'Review providers',
+          title: 'A chat-capable provider is already configured',
           detail:
             'E2E runs use a deterministic chat-ready status so browser coverage is independent of local CLI discovery.',
         },
@@ -1091,8 +1283,8 @@ export function createSystemStatusRoutes(deps: SystemStatusDeps) {
         recommendation: {
           code: 'configured-chat-ready',
           type: 'providers',
-          actionLabel: 'Review model connections',
-          title: 'A chat-capable model connection is already configured',
+          actionLabel: 'Review providers',
+          title: 'A chat-capable provider is already configured',
           detail:
             'E2E runs use a deterministic chat-ready status so browser coverage is independent of local CLI discovery.',
         },
@@ -1115,10 +1307,8 @@ export function createSystemStatusRoutes(deps: SystemStatusDeps) {
       : discoveryCache.read();
     const {
       credentialsFound,
-      kiroCliInstalled,
+      cliPresence,
       ollamaReachable,
-      codexInstalled,
-      claudeInstalled,
       externalEngineReadiness,
       prerequisites,
       developerServices,
@@ -1233,11 +1423,13 @@ export function createSystemStatusRoutes(deps: SystemStatusDeps) {
           bedrock: credentialsFound,
         },
       },
-      clis: {
-        'kiro-cli': kiroCliInstalled,
-        codex: codexInstalled,
-        claude: claudeInstalled,
-      },
+      clis: Object.fromEntries(
+        STATUS_CLIS.map((command) => [
+          command,
+          cliPresence[command].state === 'present',
+        ]),
+      ),
+      cliPresence,
       developerServices,
       externalEngines: externalEngineReadiness.engines,
       capabilities,

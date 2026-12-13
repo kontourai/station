@@ -1,0 +1,7 @@
+{
+  "revision": "39d8782511f1983f1e4c0bcf57bfc5a3e63e62d8",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Runtime byte budget raised from 512 MiB to 640 MiB for the Claude Agent SDK 0.3.331 binary growth (#5802); the doc's ceiling sentence was updated to match DESKTOP_SERVER_RUNTIME_BUDGET.maxBytes. The file budget and the staging rules are unchanged.","inputs":["docs/guides/desktop-build.md","scripts/lib/desktop-server-runtime.mjs"]}
+  ]
+}

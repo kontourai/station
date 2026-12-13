@@ -1,0 +1,7 @@
+{
+  "revision": "18462eec50c7e28cb5123683245a4385d9b009de",
+
+  "notes": [
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked for Customize landing claims: none; the sign-off fixes do not touch what this example describes.","inputs":["examples/self-configuring-agent/README.md","src-ui/src/views/customize/CustomizeLanding.tsx"]}
+  ]
+}

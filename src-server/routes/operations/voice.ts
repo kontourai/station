@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import type { RawData, WebSocket, WebSocketServer } from 'ws';
+import { parseDeviceSessionCookie } from '../../runtime/bootstrap/runtime-http.js';
 import { startWebSocketListener } from '../../runtime/bootstrap/websocket-listener.js';
 import {
   type ExternalSurfaceCapabilityRule,
@@ -11,7 +12,10 @@ import {
   RuntimeAuthFailureLimiter,
   type RuntimePeerClass,
 } from '../../security/runtime-request-security.js';
-import { createCredentialFreeOriginVerifier } from '../../security/station-browser-origins.js';
+import {
+  createCredentialFreeOriginVerifier,
+  type StationOriginPolicy,
+} from '../../security/station-browser-origins.js';
 import {
   authenticatedWebSocketAck,
   decodeWebSocketAuthFrame,
@@ -85,6 +89,23 @@ const AUTH_CAPACITY_CLOSE = [4429, 'authentication_capacity_exceeded'] as const;
 export interface VoiceWebSocketAuthOptions {
   classifyPeer?: (address: string | undefined) => RuntimePeerClass;
   verifyCredential: (credential: string) => boolean | Promise<boolean>;
+  /**
+   * #2377 slice D: the person an authenticated credential resolves to, by
+   * the same rules as an HTTP request (`credentialPrincipal`). That person
+   * is the caller of the voice session's Station tools. A credential that
+   * verifies but resolves to no one (an account-bound device or token) keeps
+   * speech with no Station tools; only one that fails verification is
+   * refused.
+   */
+  resolvePrincipal?: (credential: string) => string | undefined;
+  /**
+   * #2377 slice D: whether a candidate from the device session cookie is a
+   * device credential this Station issued (the HTTP boundary's
+   * `parseDeviceSessionCookie` recognizer). Set: a loopback upgrade carrying
+   * the local UI's HttpOnly cookie authenticates with it, after the upgrade's
+   * Origin check.
+   */
+  recognizesDeviceCredential?: (credential: string) => boolean;
   authTimeoutMs?: number;
   maxAuthFrameBytes?: number;
   maxAuthFailures?: number;
@@ -92,11 +113,11 @@ export interface VoiceWebSocketAuthOptions {
   maxUnauthenticatedConnections?: number;
   maxUnauthenticatedConnectionsPerPeer?: number;
   /**
-   * Station's UI origin set (`resolveStationBrowserOrigins`). A browser
-   * upgrade on the credential-free loopback path must carry one of them;
-   * omitting it refuses every browser upgrade on that path.
+   * Station's browser-origin policy (`stationOriginPolicy`). A browser
+   * upgrade on the credential-free loopback path must carry an origin it
+   * admits; omitting it refuses every browser upgrade on that path.
    */
-  allowedBrowserOrigins?: readonly string[];
+  browserOrigins?: Pick<StationOriginPolicy, 'admits'>;
   now?: () => number;
   audit?: (record: {
     event: 'station.auth.failure' | 'station.auth.rate_limited';
@@ -162,13 +183,25 @@ class UnauthenticatedVoiceConnections {
   }
 }
 
+/**
+ * #2377 slice D: a loopback client that holds a credential asks to present
+ * it with this query flag (never the credential itself in the URL). Without
+ * it, a loopback connection stays credential-free: speech only, no Station
+ * tools.
+ */
+const VOICE_AUTHENTICATE_QUERY = 'authenticate';
+
 function acceptVoiceSession(
   ws: WebSocket,
   url: URL,
   voiceService: VoiceSessionService,
+  principalId?: string,
 ): void {
   const agentSlug = url.searchParams.get('agent') ?? undefined;
-  voiceService.createSession(ws, { agentSlug });
+  voiceService.createSession(ws, {
+    ...(agentSlug ? { agentSlug } : {}),
+    ...(principalId ? { principalId } : {}),
+  });
 }
 
 function authenticateRemoteVoiceSession(
@@ -249,13 +282,20 @@ function authenticateRemoteVoiceSession(
       return;
     }
 
+    // #2377 slice D: the person this credential is, as an HTTP request with
+    // it would resolve. A verified credential that names no one keeps
+    // speech, with no Station tools.
+    const principalId =
+      decoded.ok && auth.resolvePrincipal
+        ? auth.resolvePrincipal(decoded.credential)
+        : undefined;
     settled = true;
     clearAuthTimeout();
     ws.off('message', onAuthMessage);
     releaseAdmission();
     limiter.clear(limiterKey);
     ws.send(authenticatedWebSocketAck());
-    acceptVoiceSession(ws, url, voiceService);
+    acceptVoiceSession(ws, url, voiceService, principalId);
   };
   ws.on('message', onAuthMessage);
 }
@@ -278,7 +318,7 @@ export function attachVoiceWebSocket(
         auth?.maxPayloadBytes ?? DEFAULT_MAX_PAYLOAD_BYTES,
       ),
       verifyClient: createCredentialFreeOriginVerifier({
-        allowedOrigins: auth?.allowedBrowserOrigins ?? [],
+        origins: auth?.browserOrigins,
         credentialRequired: auth !== undefined,
         classifyPeer: auth?.classifyPeer,
         onRejected: (peerClass) => {
@@ -305,6 +345,61 @@ export function attachVoiceWebSocket(
   const failureLimiter = auth?.limiter ?? new RuntimeAuthFailureLimiter();
   boundVoiceWsPorts.add(port);
   wss.once('close', () => boundVoiceWsPorts.delete(port));
+
+  /**
+   * #2377 slice D: a loopback upgrade only (never a remote one): only there
+   * has `verifyClient` already held a browser-shaped upgrade to an allowed
+   * Station Origin, which is what stops another site's page from riding the
+   * browser's ambient cookie into a voice session. A cookie that fails
+   * verification is not used (the session is credential-free).
+   */
+  const acceptLoopbackCookieSession = async (
+    ws: WebSocket,
+    url: URL,
+    cookie: string | undefined,
+    loopbackAuth: VoiceWebSocketAuthOptions,
+    limiterKey: string,
+    peerClass: RuntimePeerClass,
+  ): Promise<void> => {
+    const credential = loopbackAuth.recognizesDeviceCredential
+      ? parseDeviceSessionCookie(
+          cookie,
+          loopbackAuth.recognizesDeviceCredential,
+        )
+      : undefined;
+    // A peer over its failure budget is refused before any verification,
+    // exactly as an auth frame is: a cookie is a credential guess too.
+    if (
+      credential &&
+      failureLimiter.retryAfterSeconds(limiterKey) !== undefined
+    ) {
+      auditVoiceFailure(loopbackAuth, peerClass, 'too_many_failures', true);
+      ws.close(...WEBSOCKET_AUTH_CLOSE.rateLimited);
+      return;
+    }
+    let verified = false;
+    try {
+      verified =
+        !!credential && (await loopbackAuth.verifyCredential(credential));
+    } catch {
+      verified = false;
+    }
+    // A cookie that fails verification counts and is audited exactly as a
+    // failed auth frame is, then the session falls back to speech only.
+    if (credential && !verified) {
+      auditVoiceFailure(loopbackAuth, peerClass, 'invalid_credential');
+      failureLimiter.recordFailure(limiterKey);
+    }
+    // A verified cookie clears the peer's failures, as a verified auth frame
+    // does.
+    if (credential && verified) failureLimiter.clear(limiterKey);
+    const principalId =
+      credential && verified
+        ? loopbackAuth.resolvePrincipal?.(credential)
+        : undefined;
+    if (ws.readyState !== ws.OPEN) return;
+    acceptVoiceSession(ws, url, voiceService, principalId);
+  };
 
   wss.on('connection', (ws, req) => {
     const url = new URL(req.url ?? '/', `http://localhost:${port}`);
@@ -334,8 +429,26 @@ export function attachVoiceWebSocket(
       return;
     }
 
-    if (!auth || peerClass === 'loopback') {
-      acceptVoiceSession(ws, url, voiceService);
+    // A loopback client that asks to authenticate goes through the same
+    // handshake as a remote client, so its person can be its tools' caller.
+    // Otherwise a loopback upgrade carrying the local UI's device session
+    // cookie (HttpOnly, so the page cannot present it itself) authenticates
+    // with it; one with neither keeps speech with no Station tools.
+    if (
+      !auth ||
+      (peerClass === 'loopback' &&
+        url.searchParams.get(VOICE_AUTHENTICATE_QUERY) !== '1')
+    ) {
+      if (auth && peerClass === 'loopback')
+        void acceptLoopbackCookieSession(
+          ws,
+          url,
+          req.headers.cookie,
+          auth,
+          limiterKey,
+          peerClass,
+        );
+      else acceptVoiceSession(ws, url, voiceService);
       return;
     }
     const releaseAdmission = unauthenticatedConnections.reserve(limiterKey);

@@ -1,10 +1,60 @@
-import { type ReactNode, type RefObject, useId } from 'react';
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import {
   ResponsiveDialogCloseButton,
   ResponsiveDialogSurface,
   type ResponsiveDialogSurfaceProps,
   ResponsiveSurfaceActions,
 } from './ResponsiveDialogSurface';
+
+/**
+ * Whether the element's content overflows it. The dialog body is a keyboard
+ * stop only while there is something to scroll: a short confirmation has
+ * nothing to scroll, so the Tab order is its own controls.
+ */
+function useOverflows(ref: RefObject<HTMLElement | null>): boolean {
+  const [overflows, setOverflows] = useState(false);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const measure = () =>
+      setOverflows(element.scrollHeight > element.clientHeight + 1);
+    measure();
+    // A box that is capped (the viewport limit) keeps its size while its
+    // content grows, so resizes alone miss that. A child that updates below
+    // this component also never re-renders it. The subtree's own changes
+    // are the signal for both.
+    const mutations =
+      typeof MutationObserver === 'undefined'
+        ? null
+        : new MutationObserver(measure);
+    mutations?.observe(element, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+    });
+    const resizes =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(measure);
+    if (resizes) {
+      resizes.observe(element);
+      for (const child of Array.from(element.children)) resizes.observe(child);
+    }
+    return () => {
+      mutations?.disconnect();
+      resizes?.disconnect();
+    };
+  });
+  return overflows;
+}
 
 interface DialogProps {
   open?: boolean;
@@ -106,6 +156,8 @@ export function Dialog({
   hideClose = false,
 }: DialogProps) {
   const titleId = useId();
+  const bodyRef = useRef<HTMLElement>(null);
+  const bodyScrolls = useOverflows(bodyRef);
 
   return (
     <ResponsiveDialogSurface
@@ -135,10 +187,10 @@ export function Dialog({
         )}
       </div>
       <section
+        ref={bodyRef}
         className="station-dialog__body"
         aria-labelledby={titleId}
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: Text-only scrollable content needs keyboard focus; the tool-result mobile accessibility journey covers this.
-        tabIndex={0}
+        tabIndex={bodyScrolls ? 0 : undefined}
       >
         {children}
       </section>

@@ -1,15 +1,20 @@
 import {
+  ConnectionManagerDiscoverPanel,
   completeVerifiedPairing,
   decodeDevicePairingPayload,
+  hasCameraApi,
   JoinDevicePairingPanel,
   normalizeHostInput,
   type PendingPairingExchange,
   QRScanner,
   savePendingExchange,
+  useConnectionCandidates,
   useConnections,
+  usePendingPairingApproval,
 } from '@kontourai/station-connect';
 import { PUBLIC_STATION_HANDSHAKE_PATH } from '@kontourai/station-contracts';
 import type { PeerEnrollment } from '@kontourai/station-contracts/environment-security';
+import { pairingStateCopy } from '@kontourai/station-contracts/pairing-copy';
 import {
   useCancelPeerEnrollmentMutation,
   useCompletePeerEnrollmentMutation,
@@ -19,20 +24,30 @@ import {
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useMutation } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useActiveStationName } from '../../hooks/useActiveStationName';
 import { checkHostCompatibility } from '../../lib/compatibilityLoader';
 import type { OpenConnectionsModalDetail } from '../../lib/connectionModalEvents';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
+import { formatDateTime } from '../../utils/relativeTime';
+import { StationUiError } from '../../utils/StationUiError';
+import { describeStationFailure } from '../../utils/stationFailure';
 import './ConnectStationDialog.css';
 
 interface Destination {
   apiBase: string;
   environmentId: string;
   label: string;
+}
+
+interface IdentifyStationInput {
+  address: string;
+  payload?: string;
+  manualCode?: string;
 }
 
 export interface ConnectStationDialogProps {
@@ -42,6 +57,17 @@ export interface ConnectStationDialogProps {
   onReopen: () => void;
   onApprovalPending: (pending: PendingPairingExchange) => void;
 }
+
+/** A Station address is a URL: URL keyboard, no autocapitalize or autocorrect. */
+// `inputMode`, not `type="url"`: a bare host such as `station.local` is a
+// valid entry that URL constraint validation would refuse.
+const STATION_ADDRESS_INPUT_PROPS = {
+  inputMode: 'url',
+  autoCapitalize: 'none',
+  autoCorrect: 'off',
+  autoComplete: 'url',
+  spellCheck: false,
+} as const;
 
 export function ConnectStationDialog({
   isOpen,
@@ -55,18 +81,41 @@ export function ConnectStationDialog({
   const currentScope = useHostRequestAuthorityScope();
   // Setup belongs to the Station that opened it, including late status reads.
   const scope = useRef(currentScope).current;
+  // The name the Station reports for itself, as the Station page that hands
+  // over calls it; the saved label ("Default" for the seeded entry) is only
+  // what it reads until the Station has answered.
+  const reportedName = useActiveStationName();
   const controller = useRef({
     apiBase: connections.apiBase,
     id: connections.activeConnection?.id,
     environmentId: connections.activeConnection?.environmentId,
+    // Without a controlling Station there is no name to show; never render a
+    // placeholder as if it were one.
     name: scope
-      ? connections.activeConnection?.name || connections.apiBase
-      : 'No controlling Station',
+      ? reportedName ||
+        connections.activeConnection?.name ||
+        connections.apiBase
+      : undefined,
   }).current;
   const [address, setAddress] = useState('');
   const [code, setCode] = useState('');
-  const [method, setMethod] = useState<'address' | 'code' | 'scan'>('address');
+  const [method, setMethod] = useState<'address' | 'code' | 'scan' | 'nearby'>(
+    'address',
+  );
+  const discovery = useConnectionCandidates();
+  const identificationInFlight = useRef(false);
+  const { refresh: refreshCandidates, cancel: cancelCandidates } = discovery;
+  // Offer scanning only where this browser can have a camera; a capture that
+  // finds none also withdraws it.
+  const [cameraUnavailable, setCameraUnavailable] = useState(
+    () => !hasCameraApi(),
+  );
   const [destination, setDestination] = useState<Destination | null>(null);
+  useEffect(() => {
+    if (!isOpen || method !== 'nearby' || destination) return;
+    refreshCandidates();
+    return cancelCandidates;
+  }, [isOpen, method, destination, refreshCandidates, cancelCandidates]);
   const [pairingPayload, setPairingPayload] = useState<string>();
   const [peerInvitation, setPeerInvitation] = useState(false);
   const [manualPairingCode, setManualPairingCode] = useState<string>();
@@ -95,11 +144,7 @@ export function ConnectStationDialog({
     `station-peer-enrollment:${controller.apiBase}:${scope?.authorityKey ?? 'unscoped'}:${target.apiBase}:${target.environmentId}`;
 
   const identify = useMutation({
-    mutationFn: async (input: {
-      address: string;
-      payload?: string;
-      manualCode?: string;
-    }) => {
+    mutationFn: async (input: IdentifyStationInput) => {
       const url = new URL(normalizeHostInput(input.address));
       if (
         !['http:', 'https:'].includes(url.protocol) ||
@@ -109,7 +154,7 @@ export function ConnectStationDialog({
         url.hash ||
         (url.pathname !== '/' && url.pathname !== '')
       ) {
-        throw new Error(
+        throw new StationUiError(
           'Enter the Station address without a path, password, query, or fragment.',
         );
       }
@@ -122,11 +167,11 @@ export function ConnectStationDialog({
           controller.signal,
         );
         if (compatibility.blocking) {
-          throw new Error(
+          throw new StationUiError(
             !profile.isTauri &&
               apiBase !== window.location.origin &&
               compatibility.verdict === 'unknown'
-              ? 'This browser could not verify the Station. Browser origin restrictions, HTTPS-to-HTTP blocking, or connectivity may prevent reading its response.'
+              ? 'This browser could not verify the Station. Check its address, connection and browser HTTPS settings.'
               : compatibility.reason,
           );
         }
@@ -139,12 +184,14 @@ export function ConnectStationDialog({
           { signal: controller.signal, credentials: 'omit', redirect: 'error' },
         );
         if (!response.ok)
-          throw new Error(
+          throw new StationUiError(
             'The Station could not be identified. Check its address and retry.',
           );
         const reader = response.body?.getReader();
         if (!reader)
-          throw new Error('The Station returned no identity response.');
+          throw new StationUiError(
+            'The Station returned no identity response.',
+          );
         let text = '';
         let bytes = 0;
         const decoder = new TextDecoder();
@@ -154,7 +201,7 @@ export function ConnectStationDialog({
           bytes += chunk.value.byteLength;
           if (bytes > 32 * 1024) {
             await reader.cancel();
-            throw new Error(
+            throw new StationUiError(
               'The Station returned an oversized identity response.',
             );
           }
@@ -169,7 +216,9 @@ export function ConnectStationDialog({
           typeof handshake.environmentId !== 'string' ||
           !handshake.environmentId
         ) {
-          throw new Error('This address did not return a Station identity.');
+          throw new StationUiError(
+            'This address did not return a Station identity.',
+          );
         }
         const offer = input.payload
           ? decodeDevicePairingPayload(input.payload)
@@ -178,7 +227,7 @@ export function ConnectStationDialog({
           input.payload &&
           (!offer || offer.environmentId !== handshake.environmentId)
         )
-          throw new Error(
+          throw new StationUiError(
             'The pairing code and this Station report different identities. Request a fresh code.',
           );
         return {
@@ -197,7 +246,12 @@ export function ConnectStationDialog({
           connections.apiBase !== controller.apiBase)
       )
         return;
-      setDestination(result);
+      // The name typed on the Station page labels the Station here and is saved with it.
+      const handedName =
+        intent.address !== undefined && input.address === intent.address
+          ? intent.name?.trim()
+          : undefined;
+      setDestination(handedName ? { ...result, label: handedName } : result);
       if (
         controller.id &&
         (controller.environmentId === result.environmentId ||
@@ -215,6 +269,18 @@ export function ConnectStationDialog({
       if (invitation?.kind === 'delegation') {
         setDeviceSelected(false);
         setPeerSelected(true);
+      }
+      // The choices as they were ticked where the address was typed. The
+      // gates above (a current Station, an invitation's own kind) still win.
+      if (intent.address !== undefined && input.address === intent.address) {
+        const isController =
+          controller.id &&
+          (controller.environmentId === result.environmentId ||
+            new URL(controller.apiBase).origin === result.apiBase);
+        if (intent.deviceSelected !== undefined && !isController)
+          setDeviceSelected(intent.deviceSelected);
+        if (intent.peerSelected !== undefined)
+          setPeerSelected(intent.peerSelected);
       }
       setError(undefined);
       try {
@@ -244,6 +310,18 @@ export function ConnectStationDialog({
       }
     },
   });
+  // Handed an address (the Station page's form), the dialog identifies it at
+  // once and opens at its consent step, instead of asking for it again.
+  const handedAddress = useRef(false);
+  const identifyStation = (input: IdentifyStationInput) => {
+    if (identificationInFlight.current) return;
+    identificationInFlight.current = true;
+    identify.mutate(input, {
+      onSettled: () => {
+        identificationInFlight.current = false;
+      },
+    });
+  };
   const peerStatus = usePeerEnrollmentQuery(
     controller.apiBase,
     reservation,
@@ -315,18 +393,43 @@ export function ConnectStationDialog({
     });
   };
 
+  useEffect(() => {
+    const handed = intent.address?.trim();
+    if (!isOpen || !handed || handedAddress.current) return;
+    handedAddress.current = true;
+    setAddress(handed);
+    identifyStation({ address: intent.address as string });
+  });
+
+  const canContinue =
+    !identify.isPending &&
+    !stale &&
+    Boolean(method === 'code' ? code.trim() : address.trim());
+  // Device access is the only choice without a controlling Station (no peer
+  // option to weigh), so the destination goes straight to its one request
+  // instead of asking for the same confirmation twice.
+  const deviceOnly =
+    !peerAvailable &&
+    !peerInvitation &&
+    !selectedControllerTarget &&
+    deviceSelected;
+  const deviceRequestOpen =
+    deviceStarted || (deviceOnly && !devicePending && !reservation);
+  const deviceSavedCopy = scope
+    ? 'Device access saved. Switch to it from Stations.'
+    : 'Device access saved. This Station is available in Stations.';
   const acceptCode = (payload: string) => {
     const offer = decodeDevicePairingPayload(payload);
     if (!offer) {
       if (address.trim() && /^[A-Za-z0-9]{6,16}$/.test(payload)) {
-        identify.mutate({ address, manualCode: payload.toUpperCase() });
+        identifyStation({ address, manualCode: payload.toUpperCase() });
       } else
         setError(
           'Enter an unexpired invitation, or the Station address and its short pairing code.',
         );
       return;
     }
-    identify.mutate({ address: offer.endpoint, payload });
+    identifyStation({ address: offer.endpoint, payload });
   };
   const close = () => onClose();
   const status = observed?.status;
@@ -344,11 +447,14 @@ export function ConnectStationDialog({
   );
   const failure =
     error ||
-    identify.error?.message ||
+    (identify.error
+      ? describeStationFailure(identify.error).body
+      : undefined) ||
     (!peerAuthorityRefused &&
-      (start.error?.message ||
-        complete.error?.message ||
-        cancel.error?.message));
+      ([start.error, complete.error, cancel.error].some(Boolean)
+        ? describeStationFailure(start.error ?? complete.error ?? cancel.error)
+            .body
+        : undefined));
 
   let failedBrowserOrigin: string | undefined;
   if (identify.isError && !profile.isTauri && identify.variables) {
@@ -403,30 +509,53 @@ export function ConnectStationDialog({
       }
     >
       <div className="connect-station-setup">
-        <p>
-          Sending Station: <strong>{controller.name}</strong>
-        </p>
+        {controller.name ? (
+          <p>
+            Sending Station: <strong>{controller.name}</strong>
+          </p>
+        ) : null}
         {stale ? (
           <p role="alert">Station access changed. Reopen this setup.</p>
         ) : null}
         {!destination ? (
-          <>
+          <form
+            noValidate
+            className="connect-station-identify"
+            onSubmit={(event) => {
+              // Return in the address field submits, like Continue.
+              event.preventDefault();
+              if (method === 'scan' || method === 'nearby' || !canContinue)
+                return;
+              if (method === 'code') acceptCode(code.trim());
+              else identifyStation({ address });
+            }}
+          >
             <fieldset
               className="connect-station-methods"
               aria-label="Identify a Station"
             >
+              {discovery.providerCount > 0 && (
+                <Button
+                  onClick={() => setMethod('nearby')}
+                  aria-pressed={method === 'nearby'}
+                >
+                  Nearby Stations
+                </Button>
+              )}
               <Button
                 onClick={() => setMethod('address')}
                 aria-pressed={method === 'address'}
               >
                 Station address
               </Button>
-              <Button
-                onClick={() => setMethod('scan')}
-                aria-pressed={method === 'scan'}
-              >
-                Scan QR
-              </Button>
+              {!cameraUnavailable && (
+                <Button
+                  onClick={() => setMethod('scan')}
+                  aria-pressed={method === 'scan'}
+                >
+                  Scan QR
+                </Button>
+              )}
               <Button
                 onClick={() => setMethod('code')}
                 aria-pressed={method === 'code'}
@@ -434,11 +563,33 @@ export function ConnectStationDialog({
                 Pairing code
               </Button>
             </fieldset>
-            {method === 'scan' ? (
+            {method === 'nearby' ? (
+              <ConnectionManagerDiscoverPanel
+                discovering={discovery.discovering}
+                candidates={discovery.candidates}
+                providers={discovery.providers}
+                providerCount={discovery.providerCount}
+                existingUrls={
+                  new Set(
+                    connections.connections.map((connection) => connection.url),
+                  )
+                }
+                onRefresh={refreshCandidates}
+                onSelect={(candidate) => {
+                  cancelCandidates();
+                  setAddress(candidate.url);
+                  identifyStation({ address: candidate.url });
+                }}
+              />
+            ) : method === 'scan' ? (
               <QRScanner
                 onScan={acceptCode}
                 onCancel={() => setMethod('address')}
                 onManualEntry={() => setMethod('code')}
+                onUnavailable={() => {
+                  setCameraUnavailable(true);
+                  setMethod('code');
+                }}
               />
             ) : method === 'code' ? (
               <>
@@ -449,6 +600,7 @@ export function ConnectStationDialog({
                     value={address}
                     onChange={(event) => setAddress(event.target.value)}
                     placeholder="https://station.example"
+                    {...STATION_ADDRESS_INPUT_PROPS}
                   />
                 </label>
                 <label className="editor-field">
@@ -468,38 +620,39 @@ export function ConnectStationDialog({
                   value={address}
                   onChange={(event) => setAddress(event.target.value)}
                   placeholder="https://station.example"
-                  autoCapitalize="none"
-                  autoCorrect="off"
+                  enterKeyHint="go"
+                  onFocus={(event) => {
+                    // Keep Continue reachable once the on-screen keyboard
+                    // shrinks the visual viewport.
+                    const field = event.currentTarget;
+                    window.setTimeout(() => {
+                      field.form
+                        ?.querySelector('button[type="submit"]')
+                        ?.scrollIntoView({ block: 'nearest' });
+                    }, 300);
+                  }}
+                  {...STATION_ADDRESS_INPUT_PROPS}
                 />
               </label>
             )}
-            {method !== 'scan' ? (
-              <Button
-                variant="primary"
-                disabled={
-                  identify.isPending ||
-                  stale ||
-                  !(method === 'code' ? code.trim() : address.trim())
-                }
-                onClick={() =>
-                  method === 'code'
-                    ? acceptCode(code.trim())
-                    : identify.mutate({ address })
-                }
-              >
+            {method !== 'scan' && method !== 'nearby' ? (
+              <Button type="submit" variant="primary" disabled={!canContinue}>
                 {identify.isPending ? 'Checking Station…' : 'Continue'}
               </Button>
             ) : null}
-          </>
+          </form>
         ) : (
           <>
             <div className="connect-station-destination">
               <strong>{destination.label}</strong>
+              {destination.label !== destination.apiBase ? (
+                <span>{destination.apiBase}</span>
+              ) : null}
               <code>{destination.environmentId}</code>
               <span>Reported identity; verified on approval.</span>
             </div>
             {!reservation &&
-            !deviceStarted &&
+            !deviceRequestOpen &&
             !devicePending &&
             !deviceSaved ? (
               <>
@@ -514,15 +667,19 @@ export function ConnectStationDialog({
                   />{' '}
                   Use {destination.label} from this device
                 </label>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={peerSelected}
-                    disabled={!peerAvailable}
-                    onChange={(event) => setPeerSelected(event.target.checked)}
-                  />{' '}
-                  Let {controller.name} send work to {destination.label}
-                </label>
+                {controller.name ? (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={peerSelected}
+                      disabled={!peerAvailable}
+                      onChange={(event) =>
+                        setPeerSelected(event.target.checked)
+                      }
+                    />{' '}
+                    Let {controller.name} send work to {destination.label}
+                  </label>
+                ) : null}
                 {selectedControllerTarget ? (
                   <p>
                     This is your current Station; its Device access is kept. To
@@ -538,8 +695,14 @@ export function ConnectStationDialog({
                     invitation.
                   </p>
                 ) : null}
-                <p>Peer setup requires operator access on {controller.name}.</p>
-                <p>Peer access doesn't include consent to run Projects.</p>
+                {controller.name ? (
+                  <>
+                    <p>
+                      Peer setup requires operator access on {controller.name}.
+                    </p>
+                    <p>Peer access doesn't include consent to run Projects.</p>
+                  </>
+                ) : null}
                 <Button
                   variant="primary"
                   disabled={
@@ -592,10 +755,7 @@ export function ConnectStationDialog({
                   </p>
                 ) : null}
                 {observed && !peerAuthorityRefused ? (
-                  <p>
-                    Approval expires:{' '}
-                    {new Date(observed.expiresAt).toLocaleString()}
-                  </p>
+                  <p>Approval expires: {formatDateTime(observed.expiresAt)}</p>
                 ) : null}
                 {peerNeedsRetry && !peerAuthorityRefused ? (
                   <p>
@@ -687,7 +847,7 @@ export function ConnectStationDialog({
                 />
               </section>
             ) : null}
-            {deviceStarted && !deviceSaved && !stale ? (
+            {deviceRequestOpen && !deviceSaved && !stale ? (
               <section aria-label="Device access">
                 <h3>This device → {destination.label}</h3>
                 {!profile.isTauri &&
@@ -720,7 +880,13 @@ export function ConnectStationDialog({
                   hostAppName={
                     profile.isTauri ? profile.productName : undefined
                   }
-                  onCancel={() => setDeviceStarted(false)}
+                  onCancel={() => {
+                    setDeviceStarted(false);
+                    if (deviceOnly) {
+                      setDestination(null);
+                      identify.reset();
+                    }
+                  }}
                   onApprovalPending={(pending) => {
                     const existing = connections.connections.find(
                       (connection) => connection.url === destination.apiBase,
@@ -750,27 +916,27 @@ export function ConnectStationDialog({
                       (scope.isCurrent() === false ||
                         connections.apiBase !== controller.apiBase)
                     )
-                      throw new Error(
+                      throw new StationUiError(
                         'Station access changed. Nothing was saved.',
                       );
                     if (
                       result.environmentId !== destination.environmentId ||
                       new URL(result.endpoint).origin !== destination.apiBase
                     )
-                      throw new Error(
+                      throw new StationUiError(
                         'Approved Station identity changed. Nothing was saved.',
                       );
                     const compatibility = await checkHostCompatibility(
                       destination.apiBase,
                     );
                     if (compatibility.blocking)
-                      throw new Error(compatibility.reason);
+                      throw new StationUiError(compatibility.reason);
                     if (
                       scope &&
                       (scope.isCurrent() === false ||
                         connections.apiBase !== controller.apiBase)
                     )
-                      throw new Error(
+                      throw new StationUiError(
                         'Station access changed. Nothing was saved.',
                       );
                     const existing = connections.connections.find(
@@ -803,7 +969,7 @@ export function ConnectStationDialog({
                       (scope.isCurrent() === false ||
                         connections.apiBase !== controller.apiBase)
                     )
-                      throw new Error(
+                      throw new StationUiError(
                         'Device access was saved, but Station access changed. Return to the original Station to review it.',
                       );
                     setDeviceSaved(true);
@@ -812,17 +978,13 @@ export function ConnectStationDialog({
               </section>
             ) : null}
             {devicePending ? (
-              <p role="status">
-                Device access requested. Track it in connection status.
-              </p>
+              <DeviceRequestStatus
+                endpoint={destination.apiBase}
+                label={destination.label}
+                savedCopy={deviceSavedCopy}
+              />
             ) : null}
-            {deviceSaved ? (
-              <p role="status">
-                {scope
-                  ? 'Device access saved. Switch to it from Stations.'
-                  : 'Device access saved. This Station is available in Stations.'}
-              </p>
-            ) : null}
+            {deviceSaved ? <p role="status">{deviceSavedCopy}</p> : null}
           </>
         )}
         {failure ? <p role="alert">{failure}</p> : null}
@@ -849,5 +1011,44 @@ export function ConnectStationDialog({
         ) : null}
       </div>
     </Dialog>
+  );
+}
+
+/**
+ * What became of the Device request this dialog handed to the shell. Read
+ * from the same pending-request fact the header and Stations use, plus the
+ * saved connection the shell's completion writes, so this line cannot keep
+ * saying "requested" after the Station approved it.
+ */
+function DeviceRequestStatus({
+  endpoint,
+  label,
+  savedCopy,
+}: {
+  endpoint: string;
+  label: string;
+  savedCopy: string;
+}) {
+  const { connections } = useConnections();
+  const approval = usePendingPairingApproval(endpoint);
+  const saved = connections.some(
+    (connection) =>
+      connection.url === endpoint &&
+      (connection.credentialState === 'saved' ||
+        connection.credentialState === 'device-session'),
+  );
+  return (
+    <p role="status">
+      {saved
+        ? savedCopy
+        : approval
+          ? pairingStateCopy(
+              approval.requestKind === 'code'
+                ? 'waiting-for-code-approval'
+                : 'waiting-for-approval',
+              label,
+            ).message
+          : `This request to ${label} has ended. Stations shows what happened.`}
+    </p>
   );
 }

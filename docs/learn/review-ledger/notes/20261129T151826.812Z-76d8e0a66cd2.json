@@ -1,0 +1,43 @@
+{
+  "revision": "de3c10ff1da728fe58d12ead2eee6e99c3700349",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed integration of parallel-writer admission with delegation grants. A worktree required by Project policy uses the grant's verified private Git namespace when the child is confined, even if the grant leaves worktree selection to Project policy. The dispatch receipt reports worktree isolation after ownership verification.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"Reviewed integration of parallel-writer admission with delegation grants. A worktree required by Project policy uses the grant's verified private Git namespace when the child is confined, even if the grant leaves worktree selection to Project policy. The dispatch receipt reports worktree isolation after ownership verification.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/station-peer-pairing.md","note":"Reviewed integration of parallel-writer admission with delegation grants. A worktree required by Project policy uses the grant's verified private Git namespace when the child is confined, even if the grant leaves worktree selection to Project policy. The dispatch receipt reports worktree isolation after ownership verification.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed integration of parallel-writer admission with delegation grants. A worktree required by Project policy uses the grant's verified private Git namespace when the child is confined, even if the grant leaves worktree selection to Project policy. The dispatch receipt reports worktree isolation after ownership verification.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed integration of parallel-writer admission with delegation grants. A worktree required by Project policy uses the grant's verified private Git namespace when the child is confined, even if the grant leaves worktree selection to Project policy. The dispatch receipt reports worktree isolation after ownership verification.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed integration of parallel-writer admission with delegation grants. A worktree required by Project policy uses the grant's verified private Git namespace when the child is confined, even if the grant leaves worktree selection to Project policy. The dispatch receipt reports worktree isolation after ownership verification.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed integration of parallel-writer admission with delegation grants. A worktree required by Project policy uses the grant's verified private Git namespace when the child is confined, even if the grant leaves worktree selection to Project policy. The dispatch receipt reports worktree isolation after ownership verification.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed integration of parallel-writer admission with delegation grants. A worktree required by Project policy uses the grant's verified private Git namespace when the child is confined, even if the grant leaves worktree selection to Project policy. The dispatch receipt reports worktree isolation after ownership verification.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed integration of parallel-writer admission with delegation grants. A worktree required by Project policy uses the grant's verified private Git namespace when the child is confined, even if the grant leaves worktree selection to Project policy. The dispatch receipt reports worktree isolation after ownership verification.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Reviewed integration of parallel-writer admission with delegation grants. A worktree required by Project policy uses the grant's verified private Git namespace when the child is confined, even if the grant leaves worktree selection to Project policy. The dispatch receipt reports worktree isolation after ownership verification.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Reviewed integration of parallel-writer admission with delegation grants. A worktree required by Project policy uses the grant's verified private Git namespace when the child is confined, even if the grant leaves worktree selection to Project policy. The dispatch receipt reports worktree isolation after ownership verification.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Reviewed integration of parallel-writer admission with delegation grants. A worktree required by Project policy uses the grant's verified private Git namespace when the child is confined, even if the grant leaves worktree selection to Project policy. The dispatch receipt reports worktree isolation after ownership verification.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed integration of parallel-writer admission with delegation grants. A worktree required by Project policy uses the grant's verified private Git namespace when the child is confined, even if the grant leaves worktree selection to Project policy. The dispatch receipt reports worktree isolation after ownership verification.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed integration of parallel-writer admission with delegation grants. A worktree required by Project policy uses the grant's verified private Git namespace when the child is confined, even if the grant leaves worktree selection to Project policy. The dispatch receipt reports worktree isolation after ownership verification.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Reviewed integration of parallel-writer admission with delegation grants. A worktree required by Project policy uses the grant's verified private Git namespace when the child is confined, even if the grant leaves worktree selection to Project policy. The dispatch receipt reports worktree isolation after ownership verification.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed integration of parallel-writer admission with delegation grants. A worktree required by Project policy uses the grant's verified private Git namespace when the child is confined, even if the grant leaves worktree selection to Project policy. The dispatch receipt reports worktree isolation after ownership verification.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed integration of parallel-writer admission with delegation grants. A worktree required by Project policy uses the grant's verified private Git namespace when the child is confined, even if the grant leaves worktree selection to Project policy. The dispatch receipt reports worktree isolation after ownership verification.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed integration of parallel-writer admission with delegation grants. A worktree required by Project policy uses the grant's verified private Git namespace when the child is confined, even if the grant leaves worktree selection to Project policy. The dispatch receipt reports worktree isolation after ownership verification.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed integration of parallel-writer admission with delegation grants. A worktree required by Project policy uses the grant's verified private Git namespace when the child is confined, even if the grant leaves worktree selection to Project policy. The dispatch receipt reports worktree isolation after ownership verification.","inputs":["src-server/tools/station-control-delegation.ts"]}
+  ]
+}

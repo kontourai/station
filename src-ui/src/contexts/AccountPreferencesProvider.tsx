@@ -34,6 +34,13 @@ import { useAuthorityPersistence } from './AuthorityPersistenceContext';
 import { activeChatsStore } from './active-chats-store';
 import { toastStore } from './ToastContext';
 
+/**
+ * The Stations that refused a pin operation as a preference they do not know,
+ * for this session. A Station's answer does not change under a running page,
+ * so it is remembered rather than asked again with every press.
+ */
+const stationsRefusingPins = new Set<string>();
+
 /** Mounted inside the verified authority boundary; no account values persist to device storage. */
 export function AccountPreferencesProvider({
   children,
@@ -73,6 +80,7 @@ export function AccountPreferencesProvider({
     pending: Map<number, PendingWrite>;
     id: number;
     revision?: string;
+    onResult?: (saved: boolean) => void;
   };
   const query = useQuery({
     queryKey,
@@ -99,7 +107,8 @@ export function AccountPreferencesProvider({
         write.patch,
         {
           requestScope: write.scope,
-          ...(write.revision
+          ...(write.revision &&
+          Object.hasOwn(write.patch, 'modelPickerPreferences')
             ? { headers: { 'If-Match': write.revision } }
             : {}),
         },
@@ -111,6 +120,7 @@ export function AccountPreferencesProvider({
     },
     onSuccess: async (data, write) => {
       write.pending.delete(write.id);
+      write.onResult?.(true);
       if (Object.hasOwn(write.patch, 'modelPickerPreferences'))
         for (const queued of write.pending.values())
           if (queued.revision === write.revision)
@@ -123,8 +133,26 @@ export function AccountPreferencesProvider({
     },
     onError: (error, write) => {
       write.pending.delete(write.id);
+      write.onResult?.(false);
       if (write.scope.isCurrent()) {
         publishPending();
+        // A refused pin leaves the list as it was before the press. Read what
+        // the Station holds now: another device may have changed it, which is
+        // often why a pin was refused. Other preferences are left as they were.
+        const pinWrite = Object.hasOwn(write.patch, 'customizePinOp');
+        if (pinWrite)
+          void write.client.invalidateQueries({ queryKey: write.queryKey });
+        // A schema refusal of a pin operation means this Station cannot store
+        // pins. The card now says so, so no toast repeats it.
+        if (
+          pinWrite &&
+          error instanceof StationHttpError &&
+          error.status === 400 &&
+          error.code === 'invalid_account_preferences'
+        ) {
+          stationsRefusingPins.add(write.apiBase);
+          return;
+        }
         toastStore.show(
           error instanceof StationHttpError && error.status === 409
             ? 'Preferences changed on another device. Reload them in Settings before trying again.'
@@ -141,8 +169,15 @@ export function AccountPreferencesProvider({
   const mutate = mutation.mutate;
   const available = eligible && query.isSuccess && query.isFetchedAfterMount;
   const save = useCallback(
-    (patch: AccountPreferencesPatch, onlyMissing = false) => {
-      if (!eligible || !scope?.isCurrent()) return;
+    (
+      patch: AccountPreferencesPatch,
+      onlyMissing = false,
+      onResult?: (saved: boolean) => void,
+    ) => {
+      if (!eligible || !scope?.isCurrent()) {
+        onResult?.(false);
+        return;
+      }
       const id = ++nextWrite.current;
       const write: PendingWrite = {
         patch,
@@ -153,6 +188,7 @@ export function AccountPreferencesProvider({
         client: queryClient,
         pending,
         id,
+        onResult,
         revision:
           [...pending.values()].find((item) =>
             Object.hasOwn(item.patch, 'modelPickerPreferences'),
@@ -292,6 +328,7 @@ export function AccountPreferencesProvider({
           mutation.error instanceof StationHttpError &&
           mutation.error.status === 409,
         data: available ? projected : undefined,
+        pinsRefused: stationsRefusingPins.has(apiBase),
         save,
         requestScope: scope,
         retry: () => {

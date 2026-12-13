@@ -1,14 +1,11 @@
 import type { AttentionRequestReference } from '@kontourai/station-contracts/attention';
-import {
-  useAttentionRequestInspection,
-  useQueryClient,
-} from '@kontourai/station-sdk';
-import { respondToRequest } from '@kontourai/station-sdk/client';
+import { useApiQuery, useQueryClient } from '@kontourai/station-sdk';
 import { useMutation, useMutationState } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { Button } from '../Button';
+import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
@@ -16,6 +13,9 @@ import {
 } from '../ResponsiveDialogSurface';
 import { describeReadFailure, ErrorState, SkeletonList } from '../state';
 import './RequestInspectionDialog.css';
+import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
+
+import { GuardianApprovalReason } from './GuardianApprovalReason';
 
 type CapturedAuthority = NonNullable<
   ReturnType<typeof useHostRequestAuthorityScope>
@@ -31,16 +31,44 @@ type CapturedAuthority = NonNullable<
 export function useExactRequestDecision(
   reference: AttentionRequestReference,
   authority: CapturedAuthority,
+  answer: ReturnType<typeof useApprovalAnswering>,
 ) {
   const current = authority.isCurrent();
-  const query = useAttentionRequestInspection(reference, authority, current);
+  const inspection = useApiQuery(
+    [...answer.inspectionKey(reference, authority)],
+    (signal) => answer.inspect(reference, authority, signal),
+    {
+      enabled: current,
+      staleTime: 0,
+      refetchOnMount: 'always',
+      retry: false,
+      cancelWhenInactive: true,
+      gcTime: 30_000,
+    },
+  );
+  const query = {
+    ...inspection,
+    data:
+      inspection.isFetchedAfterMount &&
+      inspection.status === 'success' &&
+      !inspection.isFetching
+        ? inspection.data
+        : undefined,
+    isLoading:
+      !inspection.isFetchedAfterMount ||
+      inspection.isLoading ||
+      inspection.isFetching,
+  };
   const queryClient = useQueryClient();
   const inFlight = useRef(false);
   const [checking, setChecking] = useState(false);
+  const [inspectionBase, inspectionAuthority] = answer
+    .inspectionKey(reference, authority)
+    .slice(1, 3);
   const mutationKey = [
     'attention-request-response',
-    authority.apiBase,
-    authority.authorityKey,
+    inspectionBase,
+    inspectionAuthority,
     reference.threadId,
     reference.requestId,
     reference.requestEventId,
@@ -68,8 +96,8 @@ export function useExactRequestDecision(
         for (const mutation of cache.findAll({
           mutationKey: [
             'attention-request-response',
-            authority.apiBase,
-            authority.authorityKey,
+            inspectionBase,
+            inspectionAuthority,
           ],
         }))
           cache.remove(mutation);
@@ -77,8 +105,8 @@ export function useExactRequestDecision(
         for (const mutation of cache.findAll({
           mutationKey: [
             'attention-request-response',
-            authority.apiBase,
-            authority.authorityKey,
+            inspectionBase,
+            inspectionAuthority,
             reference.threadId,
             reference.requestId,
             reference.requestEventId,
@@ -94,7 +122,7 @@ export function useExactRequestDecision(
         }
       }
     };
-  }, [queryClient, authority, reference]);
+  }, [queryClient, authority, reference, inspectionBase, inspectionAuthority]);
   useEffect(() => {
     if (query.data?.state !== 'resolved' && query.data?.state !== 'changed')
       return;
@@ -102,8 +130,8 @@ export function useExactRequestDecision(
     for (const mutation of cache.findAll({
       mutationKey: [
         'attention-request-response',
-        authority.apiBase,
-        authority.authorityKey,
+        inspectionBase,
+        inspectionAuthority,
         reference.threadId,
         reference.requestId,
         reference.requestEventId,
@@ -112,7 +140,7 @@ export function useExactRequestDecision(
     })) {
       if (mutation.state.status === 'error') cache.remove(mutation);
     }
-  }, [query.data, queryClient, authority, reference]);
+  }, [query.data, queryClient, reference, inspectionBase, inspectionAuthority]);
   const attempted = attempts.some((status) => status !== 'idle');
   const response = useMutation({
     mutationKey,
@@ -122,16 +150,7 @@ export function useExactRequestDecision(
         throw new Error(
           'Station authorization changed. Close and inspect the request again.',
         );
-      return respondToRequest(
-        authority.apiBase,
-        {
-          threadId: reference.threadId,
-          requestId: reference.requestId,
-          expectedRequestEventId: reference.requestEventId,
-          decision,
-        },
-        { requestScope: authority },
-      );
+      return answer.exact(reference, decision, authority);
     },
     onError: () => {
       for (const mutation of queryClient
@@ -171,6 +190,7 @@ export function useExactRequestDecision(
       query.isFetching ||
       checking ||
       !current ||
+      !answer.answerAllowed ||
       query.data?.state !== 'open' ||
       !query.data.canRespond ||
       query.data.requiresAnswers
@@ -188,12 +208,12 @@ export function useExactRequestDecision(
     typeof receipt.commandId === 'string'
       ? receipt.commandId
       : undefined;
-  const recheck = () => {
-    if (checking || !authority.isCurrent()) return;
+  const recheck = (): Promise<'settled' | 'pending'> => {
+    if (checking || !authority.isCurrent()) return Promise.resolve('pending');
     setChecking(true);
-    void query
+    return query
       .refetch()
-      .then((fresh) => {
+      .then((fresh): 'settled' | 'pending' => {
         if (authority.isCurrent() && fresh.isSuccess && fresh.data) {
           response.reset();
           if (
@@ -205,7 +225,9 @@ export function useExactRequestDecision(
               .findAll({ mutationKey, exact: true }))
               queryClient.getMutationCache().remove(mutation);
           }
+          return 'settled';
         }
+        return 'pending';
       })
       .finally(() => setChecking(false));
   };
@@ -219,6 +241,7 @@ export function useExactRequestDecision(
     !query.isFetching &&
     !checking &&
     current &&
+    answer.answerAllowed &&
     query.data?.state === 'open' &&
     query.data.canRespond &&
     !query.data.requiresAnswers;
@@ -248,6 +271,8 @@ export function RequestInspectionDialog({
   openHref?: string;
   onClose: () => void;
 }) {
+  useDecisionSurface('request-inspection-dialog');
+  const answer = useApprovalAnswering(authority.apiBase);
   const {
     attempted,
     capacityReached,
@@ -259,7 +284,7 @@ export function RequestInspectionDialog({
     recheck,
     response,
     result,
-  } = useExactRequestDecision(reference, authority);
+  } = useExactRequestDecision(reference, authority, answer);
   return (
     <ResponsiveDialogSurface
       layer="dialog"
@@ -307,6 +332,7 @@ export function RequestInspectionDialog({
         ) : response.isError ? null : result?.state === 'open' ? (
           <>
             <h3>{result.title}</h3>
+            <GuardianApprovalReason reason={result.guardianReason} />
             {result.body ? (
               <p className="request-inspection-detail">{result.body}</p>
             ) : null}
@@ -326,23 +352,17 @@ export function RequestInspectionDialog({
               </dl>
             </details>
             {result.requiresAnswers ? (
-              <p>Open the session to answer the agent’s questions.</p>
+              <p>Answer the agent’s questions in the chat.</p>
             ) : !result.canRespond ? (
-              <p role="status">
-                This session cannot currently answer the request. Open the
-                session for its current status.
-              </p>
+              <p role="status">This chat can’t answer the request right now.</p>
             ) : capacityReached ? (
               <p role="status">
-                This Station has too many unconfirmed decisions. Open the
-                session to confirm their outcomes before sending another
-                decision here.
+                Too many decisions are still unconfirmed. Check them in their
+                chats first.
               </p>
             ) : attempted ? (
               <p role="status">
-                A decision was already attempted for this request. Open the
-                session to confirm its outcome; this inspector will not send it
-                again.
+                A decision was already tried. Check its outcome in the chat.
               </p>
             ) : (
               <ResponsiveSurfaceActions className="request-inspection-actions">
@@ -382,7 +402,7 @@ export function RequestInspectionDialog({
       <ResponsiveSurfaceActions className="request-inspection-actions">
         {openHref ? (
           <a className="request-inspection-session" href={openHref}>
-            Open session
+            Open chat
           </a>
         ) : null}
         <Button variant="secondary" onClick={onClose}>

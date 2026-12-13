@@ -1,0 +1,9 @@
+{
+  "revision": "3ba2063c76ac5a9b34f3d923fa6c816b56bf4837",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Checked the citing pages: the edit changes only the provider check route's destination wording and catalogue filter; these pages do not describe either.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the citing pages: the edit changes only the provider check route's destination wording and catalogue filter; these pages do not describe either.","inputs":["docs/reference/api.md"]}
+  ]
+}

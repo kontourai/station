@@ -18,7 +18,7 @@ const ZERO_PROVIDER_STATUS = JSON.stringify({
   recommendation: {
     code: 'unconfigured',
     type: 'connections',
-    actionLabel: 'Open Connections',
+    actionLabel: 'Open Customize',
     title: 'No usable AI path is configured yet',
     detail:
       'Start Ollama locally or add a provider/runtime connection to make Station ready for first-run chat.',
@@ -97,10 +97,6 @@ test.describe('First-run zero-provider chat rescue (#191 R1)', () => {
     // is reachable without the heavy transcript chunk.
     await page.goto('/projects/dev/layouts/code?dock=open&chat=conv-1');
 
-    // A returning user who dismissed setup stays in the chat recovery surface
-    // when the model inventory is empty.
-    await expect(page.getByTestId('setup-launcher')).toHaveCount(0);
-
     // The rescued state: a guided empty-state CTA, never a raw `Error:`/HTTP
     // bubble as the terminal state.
     const emptyState = page.getByTestId('chat-empty-state-unconfigured');
@@ -108,7 +104,7 @@ test.describe('First-run zero-provider chat rescue (#191 R1)', () => {
     await expect(page.getByText(/^Error:/)).toHaveCount(0);
     await expect(page.getByText(/HTTP 5\d\d/)).toHaveCount(0);
 
-    await emptyState.getByRole('button', { name: 'Open Connections' }).click();
-    await expect(page).toHaveURL(/\/connections\/models/);
+    await emptyState.getByRole('button', { name: 'Open Providers' }).click();
+    await expect(page).toHaveURL(/\/customize\/providers/);
   });
 });

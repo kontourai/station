@@ -1,0 +1,7 @@
+{
+  "revision": "c43f789e160bc83e7b1c8019f5f6da383e61da9a",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked after formatting the stall attribution call sites; no documented behavior changed.","inputs":["src-server/routes/sse-response.ts"]}
+  ]
+}

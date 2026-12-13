@@ -5,6 +5,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 import { ChatDockContentArea } from '../components/chat-dock/ChatDockContentArea';
 import type { ChatSession } from '../types';
+// The migration suite owns recovery interactions; this route test uses its real cached module.
+import '../components/conversation/LegacyConversationRecovery';
 
 let historyPending: Promise<void> | null = null;
 let historyError: Error | null = null;
@@ -22,7 +24,7 @@ vi.mock('../components/chat-dock/ChatDockBody', () => ({
 }));
 
 describe('ChatDockContentArea', () => {
-  test('an invalid saved remote destination cannot expose the local composer', () => {
+  test('an invalid saved remote destination cannot expose the local composer', async () => {
     const onNewChat = vi.fn();
     renderContentArea(vi.fn(), onNewChat, false, {
       id: 'invalid-remote',
@@ -37,19 +39,25 @@ describe('ChatDockContentArea', () => {
       attachments: [],
       queuedMessages: [],
       status: 'idle',
-      hasUnread: false,
       inputHistory: [],
       createdAt: 1,
       updatedAt: 1,
     });
     expect(
-      screen.getByText(
+      await screen.findByText(
         'This remote chat’s saved destination could not be read',
       ),
     ).toBeTruthy();
     expect(screen.queryByText('Chat body')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'New chat' }));
     expect(onNewChat).toHaveBeenCalledOnce();
+  });
+
+  test('says there are no Agents when none exist', () => {
+    renderContentArea(vi.fn(), vi.fn(), false, null, true);
+    expect(screen.getByText('No Agents yet')).toBeTruthy();
+    expect(screen.getByText('Create an Agent to start a chat.')).toBeTruthy();
+    expect(screen.queryByText('No chat open')).toBeNull();
   });
 
   test('starts a chat through the empty dock action', () => {
@@ -134,7 +142,11 @@ describe('ChatDockContentArea', () => {
     historyError = new Error('history chunk unavailable');
     renderContentArea(onCloseHistory);
 
-    expect(await screen.findByRole('alert')).toBeTruthy();
+    const failure = await screen.findByRole('alert');
+    expect(failure.getAttribute('data-lazy-surface')).toBe(
+      'conversation-history',
+    );
+    expect(failure.textContent).toContain('Unable to load History.');
     expect(screen.getByText('No chat open')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Close history' }));
     expect(onCloseHistory).toHaveBeenCalledOnce();
@@ -151,10 +163,12 @@ function renderContentArea(
   onNewChat = vi.fn(),
   isHistoryOpen = true,
   activeSession: ChatSession | null = null,
+  noAgentReady = false,
 ) {
   return render(
     <ChatDockContentArea
       activeSession={activeSession}
+      noAgentReady={noAgentReady}
       activeOrchestrationSession={null}
       activeOrchestrationSessionRead="present"
       onRetryOrchestrationSessions={() => {}}

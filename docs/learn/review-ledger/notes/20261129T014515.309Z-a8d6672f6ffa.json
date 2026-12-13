@@ -1,0 +1,7 @@
+{
+  "revision": "ee05d102d4eb2fe7c54049129fcd484647e618ea",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Rewrote step 4 for the three sources, the folder detection line, name suggestions, Create project running the clone first and Try again on failure. Other steps unchanged and not re-verified here.","inputs":["docs/user/getting-started.md","docs/guides/starter-work.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/components/modals/NewProjectRepositorySource.tsx","src-ui/src/components/modals/RepositoryProviderPicker.tsx","src-ui/src/hooks/useNewProjectModalState.ts","src-ui/src/hooks/useNewProjectSubmit.ts"]}
+  ]
+}

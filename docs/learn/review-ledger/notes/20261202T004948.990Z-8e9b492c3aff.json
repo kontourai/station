@@ -1,0 +1,7 @@
+{
+  "revision": "95e1689f38719f9ceb2646da3d4af06a6ade6f30",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"Slice 1.10b added the Windows well-known folders and the npm prefix bin to detection and a Windows re-read of the saved Path. Searched the citing page for claims about what Check again searches; development.md makes none, and connections.md (edited) states them.","inputs":["src-server/providers/auth/cli-auth.ts"]}
+  ]
+}

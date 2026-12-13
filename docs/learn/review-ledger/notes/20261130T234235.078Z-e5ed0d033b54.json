@@ -1,0 +1,11 @@
+{
+  "revision": "def381de825a47241c7584e173080a4562969f49",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Checked: the only change is the failed-Add sentence. A cause Station has is said; otherwise the line points at Customize > Engines instead of 'Try again in a moment.'. The page's claims about what Home lists and the steps on each row are unchanged.","inputs":["src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked: the only change is the failed-Add sentence. A cause Station has is said; otherwise the line points at Customize > Engines instead of 'Try again in a moment.'. The page's claims about what Home lists and the steps on each row are unchanged.","inputs":["src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked: the only change is the failed-Add sentence. A cause Station has is said; otherwise the line points at Customize > Engines instead of 'Try again in a moment.'. The page's claims about what Home lists and the steps on each row are unchanged.","inputs":["src-ui/src/components/home/FoundEngines.tsx"]}
+  ]
+}

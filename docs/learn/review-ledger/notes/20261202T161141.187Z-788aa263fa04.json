@@ -1,0 +1,7 @@
+{
+  "revision": "47c02b045b4d92278f03e766f59fa7a43ce4a996",
+
+  "notes": [
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"Weekly dependency bump (#5622 via #5802): 40 runtime/UI version moves plus Koffi 3.3.8 (lifecycle entry re-reviewed), Hono node-server override aligned to 2.1.11, Flow Agents 11.2.1 and playwright-core 1.65.1 pins. Added a dated 11.2.1 version note: same dependencies (Flow 6.0.0) and Dream-kit-only code change, checked by diffing the two npm tarballs; the subpath imports are unchanged.","inputs":["docs/strategy/kontour-integration-surface.md","package.json#/dependencies/@kontourai~1flow-agents"]}
+  ]
+}

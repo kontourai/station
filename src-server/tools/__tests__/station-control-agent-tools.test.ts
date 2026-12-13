@@ -30,6 +30,12 @@ describe('station-control agent tools', () => {
     });
   });
 
+  test('an Agent can turn off guidance without supplying integration settings', () => {
+    expect(buildAgentPayload({ stationInstructions: false })).toEqual({
+      tools: { stationInstructions: false },
+    });
+  });
+
   test('create and update tool schemas declare the system-prompt budget themselves', async () => {
     const { registerAgentTools } = await import(
       '../station-control-agent-tools.js'

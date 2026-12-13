@@ -1,0 +1,7 @@
+{
+  "revision": "4c1b45fbae628cf23ca9d8b24b141b57360dde2b",
+
+  "notes": [
+    {"path":"docs/learn/media/connections-tour.webm","note":"Not played or recaptured here. AgentConnectionView's change only passes engineOn to the sign-in panel and installer for a turned-off engine; the tour is a captured walkthrough of Connections and is a prior capture retained as evidence, with the risk that an off-engine step shows the old enabled Sign in button.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/views/AgentConnectionView.tsx"]}
+  ]
+}

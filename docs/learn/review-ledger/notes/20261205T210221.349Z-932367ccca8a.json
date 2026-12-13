@@ -1,0 +1,7 @@
+{
+  "revision": "50e6de86657a1c8faa50c5c01b3af4aec70cf5fc",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Verified the per-Agent page helper sends the optional runtime source with its cursor and keeps the default options and response shape. Global inventory and array helper behavior remain unchanged.","inputs":["packages/sdk/src/client/conversations.ts"]}
+  ]
+}

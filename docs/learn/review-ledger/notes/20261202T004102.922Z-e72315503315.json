@@ -1,0 +1,29 @@
+{
+  "revision": "95e1689f38719f9ceb2646da3d4af06a6ade6f30",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Slice 1.10b changed one thing: when the program lookup itself failed (resolution-failed) a missing claude-cli prerequisite is reported as an error and not as missing, so an install is not offered on a failed lookup. Searched every citing page for claims about Claude Code prerequisites, missing prerequisites or install offers; none state the old behaviour.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Slice 1.10b changed one thing: when the program lookup itself failed (resolution-failed) a missing claude-cli prerequisite is reported as an error and not as missing, so an install is not offered on a failed lookup. Searched every citing page for claims about Claude Code prerequisites, missing prerequisites or install offers; none state the old behaviour.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Slice 1.10b changed one thing: when the program lookup itself failed (resolution-failed) a missing claude-cli prerequisite is reported as an error and not as missing, so an install is not offered on a failed lookup. Searched every citing page for claims about Claude Code prerequisites, missing prerequisites or install offers; none state the old behaviour.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"Slice 1.10b changed one thing: when the program lookup itself failed (resolution-failed) a missing claude-cli prerequisite is reported as an error and not as missing, so an install is not offered on a failed lookup. Searched every citing page for claims about Claude Code prerequisites, missing prerequisites or install offers; none state the old behaviour.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Slice 1.10b changed one thing: when the program lookup itself failed (resolution-failed) a missing claude-cli prerequisite is reported as an error and not as missing, so an install is not offered on a failed lookup. Searched every citing page for claims about Claude Code prerequisites, missing prerequisites or install offers; none state the old behaviour.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Slice 1.10b changed one thing: when the program lookup itself failed (resolution-failed) a missing claude-cli prerequisite is reported as an error and not as missing, so an install is not offered on a failed lookup. Searched every citing page for claims about Claude Code prerequisites, missing prerequisites or install offers; none state the old behaviour.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Slice 1.10b changed one thing: when the program lookup itself failed (resolution-failed) a missing claude-cli prerequisite is reported as an error and not as missing, so an install is not offered on a failed lookup. Searched every citing page for claims about Claude Code prerequisites, missing prerequisites or install offers; none state the old behaviour.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Slice 1.10b changed one thing: when the program lookup itself failed (resolution-failed) a missing claude-cli prerequisite is reported as an error and not as missing, so an install is not offered on a failed lookup. Searched every citing page for claims about Claude Code prerequisites, missing prerequisites or install offers; none state the old behaviour.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Slice 1.10b changed one thing: when the program lookup itself failed (resolution-failed) a missing claude-cli prerequisite is reported as an error and not as missing, so an install is not offered on a failed lookup. Searched every citing page for claims about Claude Code prerequisites, missing prerequisites or install offers; none state the old behaviour.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Slice 1.10b changed one thing: when the program lookup itself failed (resolution-failed) a missing claude-cli prerequisite is reported as an error and not as missing, so an install is not offered on a failed lookup. Searched every citing page for claims about Claude Code prerequisites, missing prerequisites or install offers; none state the old behaviour.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Slice 1.10b changed one thing: when the program lookup itself failed (resolution-failed) a missing claude-cli prerequisite is reported as an error and not as missing, so an install is not offered on a failed lookup. Searched every citing page for claims about Claude Code prerequisites, missing prerequisites or install offers; none state the old behaviour.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Slice 1.10b changed one thing: when the program lookup itself failed (resolution-failed) a missing claude-cli prerequisite is reported as an error and not as missing, so an install is not offered on a failed lookup. Searched every citing page for claims about Claude Code prerequisites, missing prerequisites or install offers; none state the old behaviour.","inputs":["src-server/providers/adapters/claude-adapter.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "17fd2c4af3881b8d005a3af0697a322348794919",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Edited in fix round 1: the landing paragraph now covers the draft-only Ask (nothing is sent until Send), run-in-place fixes (Retry check, Check connection, Reconnect), the bare-machine banner, the model on the default line and the failed-read Retry beside known problems. Checked against CustomizeLanding.tsx, AskStationButton.tsx, connection-problems.ts and connection-section-signals.ts.","inputs":["docs/guides/connections.md","src-ui/src/views/connections-hub/connection-section-signals.ts"]}
+  ]
+}

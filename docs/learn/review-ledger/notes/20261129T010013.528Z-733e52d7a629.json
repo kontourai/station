@@ -1,0 +1,7 @@
+{
+  "revision": "3c53a17dab3a86360d8783b4ee3d99d9943d7261",
+
+  "notes": [
+    {"path":"docs/design/agent-engine-unification.md","note":"Reviewed this branch's edits against the implementation: Station instructions are no longer a Feature Preview; Agents with Station tools receive them unless tools.stationInstructions is false, and the first turn shows the receipt.","inputs":["docs/design/agent-engine-unification.md"]}
+  ]
+}

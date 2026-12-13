@@ -1,0 +1,9 @@
+{
+  "revision": "1e6589aebc4a26c6cd79f1fe67ba50d40429fdfa",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed shared table-driven Home journey delta at 1e6589aeb and independent browser proof: distinct mixed-age receipts, workload age/order guard, visible aged date, original draft/focus/geometry and four-source refresh/failure/recovery checks retained. A 7-to-91-day formatter mutation fails the visible aged-label assertion at both widths and restored bytes pass. Coverage matrix and testing-guide limits remain accurate; no whole-app speed claim.","inputs":["tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed shared table-driven Home journey delta at 1e6589aeb and independent browser proof: distinct mixed-age receipts, workload age/order guard, visible aged date, original draft/focus/geometry and four-source refresh/failure/recovery checks retained. A 7-to-91-day formatter mutation fails the visible aged-label assertion at both widths and restored bytes pass. Coverage matrix and testing-guide limits remain accurate; no whole-app speed claim.","inputs":["tests/task-first-home.spec.ts"]}
+  ]
+}

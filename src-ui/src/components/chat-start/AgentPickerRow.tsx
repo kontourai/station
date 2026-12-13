@@ -40,6 +40,8 @@ function engineQualifiedBy(
   return { ...engine, name: match[2] };
 }
 
+const NEW_CHAT_DEFAULT_TAG = 'Default for new chats';
+
 /**
  * One Agent in a start picker: the New Chat list (fork) and the start
  * composer's Agent menu render this same row, so readiness, the model
@@ -55,9 +57,11 @@ function AgentPickerRow({
   modelUnavailable,
   onOpenModel,
   interactionDisabled,
+  selectionOnly = false,
   fixLabel,
   fixDisabled,
   onFix,
+  isNewChatDefault = false,
 }: {
   agent: AgentData;
   isSelected: boolean;
@@ -69,10 +73,14 @@ function AgentPickerRow({
   /** Handed the trigger, so the picker returns focus to it on close. */
   onOpenModel: (trigger: HTMLElement) => void;
   interactionDisabled?: boolean;
+  /** Choosing a draft profile does not launch it; its engine may be elsewhere. */
+  selectionOnly?: boolean;
   /** Set when this host knows Enable cannot be the repair — see the cell. */
   fixLabel?: 'Enable' | 'Connect' | 'Set up';
   fixDisabled?: boolean;
   onFix: (route: AgentFixRoute) => void;
+  /** The Station's recorded default for new chats names this Agent. */
+  isNewChatDefault?: boolean;
 }) {
   const unavailability = resolveNewChatAgentUnavailability(agent);
   // archive#3843: the picker and the Agents list mount the SAME cell, so they
@@ -114,11 +122,19 @@ function AgentPickerRow({
         ref={selectedRef}
         data-agent-slug={agent.slug}
         className={`new-chat-modal__agent ${isSelected ? 'new-chat-modal__agent--selected' : ''}`}
-        onMouseEnter={onHover}
+        onMouseMove={(event) => {
+          // Opening the picker can place a row under a stationary cursor.
+          if (!isSelected && (event.movementX || event.movementY)) onHover();
+        }}
         onClick={onSelect}
-        disabled={interactionDisabled || !runnable}
+        disabled={interactionDisabled || (!selectionOnly && !runnable)}
         aria-describedby={
-          unavailability ? `agent-${agent.slug}-unavailable` : undefined
+          [
+            isNewChatDefault ? `agent-${agent.slug}-new-chat-default` : '',
+            unavailability ? `agent-${agent.slug}-unavailable` : '',
+          ]
+            .filter(Boolean)
+            .join(' ') || undefined
         }
       >
         <div className="new-chat-modal__agent-header">
@@ -156,6 +172,22 @@ function AgentPickerRow({
             <AgentReadinessCell agent={agent} part="status" compact />
           )}
         </div>
+        {/* The Station's default for new chats, on its own line so the
+            name keeps its width in a narrow menu. Hidden from the button's
+            name and read once as its description instead. */}
+        {isNewChatDefault && (
+          <div
+            className="new-chat-modal__agent-purpose new-chat-modal__agent-default-line"
+            aria-hidden="true"
+          >
+            <span
+              id={`agent-${agent.slug}-new-chat-default`}
+              className="engine-chip__pill new-chat-modal__agent-default"
+            >
+              {NEW_CHAT_DEFAULT_TAG}
+            </span>
+          </div>
+        )}
         {!agent.engineDefault && agent.description && (
           <div
             className="new-chat-modal__agent-purpose"
@@ -242,6 +274,10 @@ interface AgentPickerGroup {
   agents: AgentData[];
 }
 
+/** Shared by every Agent picker that can come up empty. */
+export const NO_AGENT_SETUP_HINT =
+  'Connect an engine (Claude Code, Codex, OpenCode…) or add a provider.';
+
 /**
  * The grouped rows of a start picker. Both hosts own their own search,
  * loading and error states around it; this is only the list both share.
@@ -257,8 +293,10 @@ export function AgentPickerGroups({
   modelUnavailableFor,
   onOpenModel,
   interactionDisabled,
+  selectionOnly,
   fixDisabledFor,
   onFix,
+  newChatDefaultSlug,
 }: {
   groups: AgentPickerGroup[];
   flatList: AgentData[];
@@ -270,8 +308,11 @@ export function AgentPickerGroups({
   modelUnavailableFor: (agent: AgentData) => boolean;
   onOpenModel: (agent: AgentData, trigger: HTMLElement) => void;
   interactionDisabled?: boolean;
+  selectionOnly?: boolean;
   fixDisabledFor: (agent: AgentData) => boolean | undefined;
   onFix: (agent: AgentData, route: AgentFixRoute) => void;
+  /** The Agent the Station's default for new chats names, if one is recorded. */
+  newChatDefaultSlug?: string;
 }) {
   return (
     <>
@@ -300,8 +341,10 @@ export function AgentPickerGroups({
                 modelUnavailable={modelUnavailableFor(agent)}
                 onOpenModel={(trigger) => onOpenModel(agent, trigger)}
                 interactionDisabled={interactionDisabled}
+                selectionOnly={selectionOnly}
                 fixDisabled={fixDisabledFor(agent)}
                 onFix={(route) => onFix(agent, route)}
+                isNewChatDefault={agent.slug === newChatDefaultSlug}
               />
             );
           })}

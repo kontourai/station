@@ -55,6 +55,7 @@ const makeTempDir = trackTempDirs();
 const THREAD = 'automation-target-chat';
 const OWNER = 'human:local:operator';
 const JOB = 'repo-digest';
+const JOB_LABEL = 'Weekly repo digest';
 const PROMPT = 'Summarize what changed in the repository.';
 
 async function waitFor<T>(
@@ -100,6 +101,15 @@ function createAcpEngine(): ConformanceEngine {
     adapter,
     inputs: () => child?.promptContents ?? [],
     complete: () => child?.resolvePrompt('end_turn'),
+    // The engine's reply, as the chat records it.
+    say: (text: string) =>
+      child?.client.sessionUpdate({
+        sessionId: child.sessionId!,
+        update: {
+          sessionUpdate: 'agent_message_chunk',
+          content: { type: 'text', text },
+        },
+      } as never),
     cleanup: async () => {
       child?.resolvePrompt('cancelled');
       await adapter.stopAll();
@@ -310,6 +320,7 @@ describe.each([
     const addAutomation = async (scheduler: BuiltinScheduler) => {
       await scheduler.addJob({
         name: JOB,
+        displayName: JOB_LABEL,
         schedule: { kind: 'every', everyMs: 60 * 60_000 },
         prompt: PROMPT,
         target: { kind: 'conversation', conversationId: THREAD },
@@ -333,11 +344,16 @@ describe.each([
       await waitFor(prompts, (seen) => seen.length === 1, 'the first run');
       expect(prompts()[0]).toContain(
         automationRunMessage({
-          jobName: JOB,
+          jobLabel: JOB_LABEL,
           prompt: PROMPT,
           lastSuccessAt: undefined,
         }),
       );
+      // The chat reads the name a person gave the automation: never its slug,
+      // and never a run state the chat outlives ("is running").
+      expect(prompts()[0]).toContain(JOB_LABEL);
+      expect(prompts()[0]).not.toContain(JOB);
+      expect(prompts()[0]).not.toMatch(/is running/);
       // The Station-engine adapter is never the path for a targeted job.
       expect(stationTurns.invoke).not.toHaveBeenCalled();
       // Still running: the run waits on the turn, not on the hand-off.
@@ -378,6 +394,51 @@ describe.each([
       engine.complete();
       await expect(secondRun).resolves.toMatchObject({ outcome: 'completed' });
     });
+
+    test.runIf(engineName === 'acp')(
+      'deleting the automation leaves its chat, the run it sent there and the reply untouched',
+      async () => {
+        await startChat();
+        const scheduler = startScheduler();
+        await addAutomation(scheduler);
+        const run = scheduler.runJob(JOB);
+        await waitFor(prompts, (seen) => seen.length === 1, 'the run');
+        await (
+          engine as unknown as { say: (text: string) => Promise<void> }
+        ).say('The digest: two merged, one failing check.');
+        engine.complete();
+        await expect(run).resolves.toMatchObject({ outcome: 'completed' });
+        // The chat's own record of the reply, before and after the delete.
+        const replyText = () =>
+          store
+            .listEvents(THREAD)
+            .map((row) => row.payload as { method?: string; delta?: string })
+            .filter((event) => event.method === 'content.text-delta')
+            .map((event) => event.delta)
+            .join('');
+        expect(replyText()).toContain('two merged, one failing check');
+        const before = store.listEvents(THREAD).map((row) => row.sequence);
+        expect(methods()).toEqual(
+          expect.arrayContaining(['turn.started', 'turn.completed']),
+        );
+
+        await scheduler.removeJob(JOB);
+
+        expect(await scheduler.listJobs()).toHaveLength(0);
+        // Every event of the chat is still there, including the run's turn.
+        expect(store.listEvents(THREAD).map((row) => row.sequence)).toEqual(
+          before,
+        );
+        expect(methods()).toEqual(
+          expect.arrayContaining(['turn.started', 'turn.completed']),
+        );
+        expect(store.conversationForSession(THREAD)).toBeDefined();
+        // The message text is still readable from the chat.
+        expect(replyText()).toContain(
+          'The digest: two merged, one failing check.',
+        );
+      },
+    );
 
     // The reported bug: a job an agent proposed from a non-Station-engine chat,
     // once approved, failed at run time with "Agent not found". The proposal
@@ -424,8 +485,8 @@ describe.each([
       });
       const routes = createSchedulerRoutes(
         {
-          addJob: (opts: Parameters<BuiltinScheduler['addJob']>[0]) =>
-            scheduler.addJob(opts),
+          createJob: (opts: Parameters<BuiltinScheduler['createJob']>[0]) =>
+            scheduler.createJob(opts),
           listJobs: () => scheduler.listJobs(),
         } as never,
         { error: vi.fn(), info: vi.fn(), debug: vi.fn() } as never,
@@ -488,7 +549,7 @@ describe.each([
         clientTurnId: automationRunClientTurnId(runId),
         payload: {
           message: automationRunMessage({
-            jobName: JOB,
+            jobLabel: JOB_LABEL,
             prompt: PROMPT,
             lastSuccessAt: undefined,
           }),
@@ -566,6 +627,7 @@ test('REVIEW: a completed turn after 50 deferred retry errors still settles', as
     const outcome = await runner.run({
       jobId: 'review-job',
       jobName: 'review-job',
+      jobLabel: 'Review job',
       runId: 'review-run',
       prompt: 'x',
       target: { kind: 'conversation', conversationId: 'review-chat' },

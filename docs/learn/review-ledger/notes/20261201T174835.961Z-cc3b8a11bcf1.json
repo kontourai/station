@@ -1,0 +1,7 @@
+{
+  "revision": "9f4b5e96bc02987bb6d4e8b4b6c168ea29893f75",
+
+  "notes": [
+    {"path":"docs/design/shell-skeletons.md","note":"Read section 1.2 (page-layout.css root classes and DetailHeader). This round adds PageRow link, facts and chevron rules to page-layout.css and moves the landing's group heading into a shared PageGroup; the .page, .page--narrow and .page--full roots and the header contract it describes are unchanged.","inputs":["docs/design/shell-skeletons.md","src-ui/src/views/customize/CustomizeLanding.tsx"]}
+  ]
+}

@@ -1,0 +1,581 @@
+/**
+ * @vitest-environment jsdom
+ *
+ * The Engines page: its groups, the rows in them, and the actions on a row
+ * (Add a found engine, Retry check). The grouping rule has its own test
+ * (`engine-rows.test.ts`); this one proves the page draws it.
+ */
+
+import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+
+const navigate = vi.fn();
+const state = vi.hoisted(() => ({
+  engines: [] as unknown[],
+  enginesLoading: false,
+  enginesError: false,
+  providers: [] as unknown[],
+  detected: [] as unknown[],
+  unregistered: [] as unknown[],
+  acp: [] as unknown[],
+  accounts: {} as Record<string, unknown>,
+  usage: {} as Record<string, unknown>,
+  defaultId: undefined as string | undefined,
+  addFails: false,
+  managed: {} as Record<string, unknown>,
+}));
+const refetchEngines = vi.fn();
+const reconnect = vi.fn();
+const recheck = vi.fn();
+const addEngine = vi.fn();
+
+vi.mock('../../../contexts/NavigationContext', () => ({
+  useNavigation: () => ({ navigate }),
+}));
+vi.mock('../../../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'https://station.example.test',
+    authorityKey: 'k',
+    isCurrent: () => true,
+  }),
+}));
+vi.mock('../../../hooks/useDevicePresentation', () => ({
+  useDevicePresentation: () => ({
+    deviceClass: 'host',
+    hostName: 'Studio Mac',
+  }),
+}));
+vi.mock('../../../hooks/useNewChatDefaultEngineId', () => ({
+  useNewChatDefaultEngineId: () => state.defaultId,
+}));
+vi.mock('../../../hooks/useSystemStatus', () => ({
+  useSystemStatus: () => ({
+    data: { externalEngines: state.detected },
+    refetch: vi.fn(),
+  }),
+}));
+vi.mock('../../../hooks/useManagedEngines', () => ({
+  useManagedEngineStateFor: () => (connection: { id: string }) =>
+    state.managed[connection.id] ?? null,
+}));
+vi.mock('../../../hooks/useACPConnections', () => ({
+  useACPConnections: () => ({ data: state.acp }),
+  useACPConnectionRegistry: () => ({ data: [] }),
+  useUnregisteredACPConnections: () => ({ data: state.unregistered }),
+}));
+vi.mock('../../customize/NewChatDefaultLine', () => ({
+  NewChatDefaultLine: () => <p>New chats start on the default.</p>,
+}));
+vi.mock('@kontourai/station-sdk', () => ({
+  useEngineConnectionsQuery: () => ({
+    data: state.engines,
+    isLoading: state.enginesLoading,
+    isError: state.enginesError,
+    refetch: refetchEngines,
+  }),
+  useModelConnectionsQuery: () => ({ data: state.providers }),
+  useReconnectACPConnectionMutation: () => ({
+    mutate: reconnect,
+    isPending: false,
+    isError: false,
+  }),
+  useTestAgentConnectionMutation: () => ({
+    mutate: recheck,
+    isPending: false,
+    isError: false,
+  }),
+  useConnectAndMaterializeEngineMutation: () => ({
+    mutate: (id: string, options?: { onError?: (error: Error) => void }) => {
+      addEngine(id);
+      if (state.addFails) options?.onError?.(new Error('boom'));
+    },
+  }),
+}));
+vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
+  useEngineAccountsQuery: (id: string) => ({
+    data: state.accounts[id],
+    isLoading: false,
+    isSuccess: id in state.accounts,
+  }),
+  useEngineAccountUsageQuery: (id: string) => ({
+    data: state.usage[id],
+    isLoading: false,
+  }),
+}));
+
+import { EnginesPage } from '../EnginesPage';
+
+function engine(
+  id: string,
+  name: string,
+  overrides: Partial<AgentConnectionView> = {},
+  signedIn = false,
+): AgentConnectionView {
+  return {
+    id,
+    kind: 'agent',
+    type: id,
+    name,
+    enabled: true,
+    status: 'ready',
+    capabilities: ['agent-runtime'],
+    config: { engineId: id },
+    prerequisites: [
+      {
+        id: `${id}-cli`,
+        name: `${id}-cli`,
+        description: id,
+        status: 'installed',
+        category: 'required',
+      },
+      ...(signedIn
+        ? [
+            {
+              id: `${id}-auth`,
+              name: `${id}-auth`,
+              description: id,
+              status: 'installed' as const,
+              category: 'required' as const,
+            },
+          ]
+        : []),
+    ],
+    setup: { state: 'ready', detected: true, configured: true },
+    ...overrides,
+  } as AgentConnectionView;
+}
+
+const CLAUDE = engine('claude', 'Claude Code', {}, true);
+const OPENCODE = engine('opencode', 'OpenCode', { type: 'acp' });
+const FOUND = {
+  engineId: 'kiro',
+  name: 'Kiro CLI',
+  registryEntryId: 'kiro-cli',
+  detected: true,
+  ready: false,
+  source: 'path',
+  reason: 'not_connected',
+};
+
+function group(name: string) {
+  return screen.getByRole('region', { name: new RegExp(`^${name}`) });
+}
+
+describe('EnginesPage', () => {
+  beforeEach(() => {
+    navigate.mockReset();
+    refetchEngines.mockReset();
+    reconnect.mockReset();
+    recheck.mockReset();
+    addEngine.mockReset();
+    Object.assign(state, {
+      engines: [CLAUDE, OPENCODE],
+      enginesLoading: false,
+      enginesError: false,
+      providers: [],
+      detected: [FOUND],
+      unregistered: [],
+      acp: [],
+      accounts: {
+        claude: {
+          activeProfileRef: 'personal',
+          accounts: [
+            {
+              ref: 'personal',
+              label: 'Personal Max',
+              authState: 'authenticated',
+              login: 'unavailable',
+            },
+          ],
+        },
+      },
+      usage: {
+        claude: {
+          status: 'ok',
+          windows: [{ id: 'weekly', label: 'Weekly limit', usedPercent: 38 }],
+        },
+      },
+      defaultId: 'claude',
+      addFails: false,
+      managed: {},
+    });
+  });
+
+  test('lists engines in their groups, so only a checked sign-in reads as able to run', () => {
+    render(<EnginesPage />);
+    const running = group('What can run now');
+    expect(within(running).getByText('Claude Code')).toBeTruthy();
+    expect(within(running).queryByText('OpenCode')).toBeNull();
+    const unchecked = group('Installed, sign-in not checked');
+    expect(within(unchecked).getByText('OpenCode')).toBeTruthy();
+    expect(within(unchecked).getByText('Not checked')).toBeTruthy();
+    const found = group('Found on this computer');
+    expect(within(found).getByText('Kiro CLI')).toBeTruthy();
+    // Nothing is called Ready because its program was found, and no group is a Mac.
+    expect(screen.queryByText(/on this Mac/)).toBeNull();
+  });
+
+  test('a running engine names its provider and account, what is left, and the default', () => {
+    render(<EnginesPage />);
+    const running = group('What can run now');
+    expect(within(running).getByText('Default for new chats')).toBeTruthy();
+    expect(
+      within(running).getByText('Claude subscription · Personal Max'),
+    ).toBeTruthy();
+    expect(within(running).getByText('62% left')).toBeTruthy();
+    expect(within(running).getByText('Signed in')).toBeTruthy();
+    expect(screen.getByText('New chats start on the default.')).toBeTruthy();
+    // The row is a link to the engine's page.
+    expect(
+      within(running).getByRole('link', { name: 'Claude Code' }),
+    ).toHaveProperty(
+      'href',
+      expect.stringContaining('/customize/engines/claude'),
+    );
+  });
+
+  test('an engine with no readable allowance shows no meter', () => {
+    state.usage = {};
+    render(<EnginesPage />);
+    expect(screen.queryByRole('meter')).toBeNull();
+    expect(screen.queryByText(/% left/)).toBeNull();
+  });
+
+  test('Add on a found engine adds that engine, once', () => {
+    render(<EnginesPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add Kiro CLI' }));
+    expect(addEngine).toHaveBeenCalledWith('kiro-cli');
+  });
+
+  test('a found engine that cannot be added says so in plain words', () => {
+    state.addFails = true;
+    render(<EnginesPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add Kiro CLI' }));
+    expect(screen.getByText(/Kiro CLI couldn't be added\./)).toBeTruthy();
+  });
+
+  test('an engine that needs attention gives its reason, Retry check and See why', () => {
+    state.engines = [
+      CLAUDE,
+      engine('codex', 'Codex', {
+        status: 'error',
+        prerequisites: [
+          {
+            id: 'codex-auth',
+            name: 'codex-auth',
+            description: 'Codex login',
+            status: 'missing',
+            category: 'required',
+          },
+        ],
+      }),
+    ];
+    render(<EnginesPage />);
+    const attention = group('Needs attention');
+    expect(within(attention).getByText('Codex')).toBeTruthy();
+    fireEvent.click(
+      within(attention).getByRole('button', { name: 'Retry check, Codex' }),
+    );
+    expect(recheck).toHaveBeenCalledWith('codex');
+    expect(
+      within(attention)
+        .getByRole('link', { name: 'See why, Codex' })
+        .getAttribute('href'),
+    ).toBe('/customize/engines/codex');
+  });
+
+  test('Retry check on a saved engine that never connected reconnects it', () => {
+    state.unregistered = [{ id: 'lab', name: 'Lab Engine', status: 'error' }];
+    render(<EnginesPage />);
+    fireEvent.click(
+      within(group('Needs attention')).getByRole('button', {
+        name: 'Retry check, Lab Engine',
+      }),
+    );
+    expect(reconnect).toHaveBeenCalledWith('lab');
+  });
+
+  test('a turned-off engine is in Off, not in what can run', () => {
+    state.engines = [{ ...CLAUDE, enabled: false, status: 'disabled' }];
+    render(<EnginesPage />);
+    expect(within(group('Off')).getByText('Claude Code')).toBeTruthy();
+    expect(
+      within(group('Off')).getByText('Off', { selector: '.status-pill' }),
+    ).toBeTruthy();
+    // Nothing can run, so the empty state sits under its own heading, and the
+    // new-chat default line (which names an engine that can run) is not shown.
+    const running = group('What can run now');
+    expect(within(running).getByText('Every engine is off')).toBeTruthy();
+    expect(
+      within(running).getByText(
+        "Turn an engine on, or add a provider so Station's own engine can run.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText('New chats start on the default.')).toBeNull();
+  });
+
+  test('when policy alone keeps every engine off, the empty state does not offer to turn one on', () => {
+    // The machine's policy refuses the engine: its switch reads off, and no
+    // switch brings it back.
+    state.engines = [{ ...CLAUDE, enabled: false, status: 'disabled' }];
+    state.managed = { claude: { disallowed: true } };
+    render(<EnginesPage />);
+    const running = group('What can run now');
+    expect(within(running).queryByText('Every engine is off')).toBeNull();
+    expect(within(running).queryByText(/Turn an engine on/)).toBeNull();
+    expect(within(running).getByText('Nothing can run yet')).toBeTruthy();
+  });
+
+  test('an engine turned off still offers turning one on while another is refused by policy', () => {
+    state.engines = [
+      { ...CLAUDE, enabled: false, status: 'disabled' },
+      { ...engine('codex', 'Codex'), enabled: false, status: 'disabled' },
+    ];
+    state.managed = { claude: { disallowed: true } };
+    render(<EnginesPage />);
+    expect(
+      within(group('What can run now')).getByText('Every engine is off'),
+    ).toBeTruthy();
+  });
+
+  test('nothing can run for a reason other than every engine being off: the sign-in suggestion, under the same heading', () => {
+    state.engines = [OPENCODE];
+    render(<EnginesPage />);
+    const running = group('What can run now');
+    expect(within(running).getByText('Nothing can run yet')).toBeTruthy();
+    expect(
+      within(running).getByText(
+        "Sign in to an engine, or add a provider so Station's own engine can run.",
+      ),
+    ).toBeTruthy();
+  });
+
+  test('the Off group says only what is true of every row in it', () => {
+    state.engines = [{ ...CLAUDE, enabled: false, status: 'disabled' }];
+    const off = render(<EnginesPage />);
+    expect(
+      within(group('Off')).getByText(
+        "Station won't start these until you turn them on",
+      ),
+    ).toBeTruthy();
+    off.unmount();
+
+    state.managed = { claude: { disallowed: true } };
+    render(<EnginesPage />);
+    const refused = group('Off');
+    expect(
+      within(refused).getByText(
+        "Station won't start these. Some aren't allowed on this computer.",
+      ),
+    ).toBeTruthy();
+    expect(within(refused).getByText('Not allowed')).toBeTruthy();
+    // The row says why, in place of its model and feature counts.
+    expect(
+      within(refused).getByText(
+        'Your organization does not allow this engine.',
+      ),
+    ).toBeTruthy();
+    expect(within(refused).queryByText(/of 6 features/)).toBeNull();
+  });
+
+  test("Needs attention shows the reason the engine's check recorded", () => {
+    state.engines = [
+      engine('cursor', 'Cursor', {
+        type: 'acp',
+        status: 'ready',
+        readinessEvidence: {
+          evidenceVersion: 1,
+          level: 'catalog-ready',
+          observedAt: '2026-12-02T09:00:00.000Z',
+          freshness: 'fresh',
+          summary: 'The latest bounded chat smoke failed.',
+          smoke: {
+            status: 'failed',
+            freshness: 'fresh',
+            turnLimit: 1,
+            reason: 'The engine exited when Station started it.',
+          },
+        },
+      } as Partial<AgentConnectionView>),
+    ];
+    render(<EnginesPage />);
+    const attention = group('Needs attention');
+    expect(
+      within(attention).getByText(
+        /The engine exited when Station started it\./,
+      ),
+    ).toBeTruthy();
+    expect(
+      within(attention).queryByText(/Check your connection settings/),
+    ).toBeNull();
+  });
+
+  describe("Station's own engine", () => {
+    const STATION = engine('station', 'Station', { type: 'station-agent' });
+    const provider = (
+      id: string,
+      name: string,
+      checked: 'passed' | 'failed' | 'not-checked',
+    ) => ({
+      id,
+      name,
+      kind: 'model',
+      type: 'openai-compat',
+      enabled: true,
+      status: 'ready',
+      capabilities: ['llm'],
+      prerequisites: [],
+      config: {},
+      readinessEvidence: {
+        evidenceVersion: 1,
+        level: 'prerequisite-ready',
+        observedAt: '2026-12-02T09:00:00.000Z',
+        freshness: 'fresh',
+        summary: 'x',
+        smoke: { status: 'not-tested', freshness: 'unknown', turnLimit: 1 },
+        check:
+          checked === 'not-checked'
+            ? { status: checked }
+            : { status: checked, checkedAt: '2026-12-02T09:00:00.000Z' },
+      },
+    });
+
+    test('with a provider added that has not passed a check, Station waits on that check and the empty state asks for no other', () => {
+      state.engines = [
+        STATION,
+        { ...CLAUDE, enabled: false, status: 'disabled' },
+      ];
+      state.providers = [provider('zai', 'Z.AI', 'not-checked')];
+      render(<EnginesPage />);
+      const attention = group('Needs attention');
+      expect(
+        within(attention).getByText("Z.AI hasn't passed a check yet."),
+      ).toBeTruthy();
+      expect(
+        within(attention)
+          .getByRole('link', { name: 'Open Providers, Station' })
+          .getAttribute('href'),
+      ).toBe('/customize/providers');
+      const running = group('What can run now');
+      expect(within(running).getByText('Every engine is off')).toBeTruthy();
+      expect(
+        within(running).getByText(
+          "Turn an engine on. Station's own engine runs once a provider passes its check.",
+        ),
+      ).toBeTruthy();
+      expect(document.body.textContent).not.toMatch(/add a provider/i);
+    });
+
+    test('with failing providers it names them and opens Providers, with no Retry check', () => {
+      state.engines = [STATION];
+      state.providers = [
+        provider('zai', 'Z.AI', 'failed'),
+        provider('groq', 'Groq', 'failed'),
+      ];
+      render(<EnginesPage />);
+      const attention = group('Needs attention');
+      expect(
+        within(attention).getByText('Z.AI and Groq failed their last checks.'),
+      ).toBeTruthy();
+      expect(
+        within(attention)
+          .getByRole('link', { name: 'Open Providers, Station' })
+          .getAttribute('href'),
+      ).toBe('/customize/providers');
+      expect(
+        within(attention).queryByRole('button', { name: /Retry check/ }),
+      ).toBeNull();
+      expect(
+        within(attention).getByRole('link', { name: 'See why, Station' }),
+      ).toBeTruthy();
+    });
+
+    test('with no provider it offers to add one', () => {
+      state.engines = [STATION];
+      render(<EnginesPage />);
+      expect(
+        within(group('Needs attention'))
+          .getByRole('link', { name: 'Add provider, Station' })
+          .getAttribute('href'),
+      ).toBe('/customize/providers/new');
+    });
+  });
+
+  test('an ACP engine row draws its saved icon, not initials', () => {
+    state.engines = [
+      engine('kiro-kas', 'Kiro (KAS)', {
+        type: 'acp',
+        config: { engineId: 'acp', icon: 'brand:kiro' },
+      }),
+    ];
+    const { container } = render(<EnginesPage />);
+    expect(screen.getByText('Kiro (KAS)')).toBeTruthy();
+    expect(container.querySelector('.brand-icon--kiro')).toBeTruthy();
+    expect(screen.queryByText('KK')).toBeNull();
+  });
+
+  test('an engine that just registered is one row while the unregistered read still lists it', () => {
+    // The registered inventory has updated; the separate unregistered read
+    // has not, so it still names the same engine as never connected.
+    state.unregistered = [
+      { id: 'opencode', name: 'OpenCode', status: 'error', enabled: true },
+    ];
+    state.detected = [
+      {
+        ...FOUND,
+        engineId: 'opencode',
+        registryEntryId: 'opencode',
+        name: 'OpenCode',
+      },
+    ];
+    const { container } = render(<EnginesPage />);
+    expect(
+      container.querySelectorAll('a[href="/customize/engines/opencode"]'),
+    ).toHaveLength(1);
+    expect(screen.getAllByText('OpenCode')).toHaveLength(1);
+    expect(
+      within(group('Installed, sign-in not checked')).getByText('OpenCode'),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('region', { name: /^Needs attention/ }),
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Add OpenCode/ })).toBeNull();
+  });
+
+  test('a saved engine that never connected and is turned off is listed in Off', () => {
+    state.engines = [CLAUDE];
+    state.unregistered = [
+      { id: 'kiro-cli', name: 'Kiro', status: 'error', enabled: false },
+    ];
+    render(<EnginesPage />);
+    expect(within(group('Off')).getByText('Kiro')).toBeTruthy();
+    expect(
+      screen.queryByRole('region', { name: /^Needs attention/ }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /Retry check, Kiro/ }),
+    ).toBeNull();
+  });
+
+  test('states: loading, a failed read with retry, and no engines', () => {
+    state.enginesLoading = true;
+    const loading = render(<EnginesPage />);
+    expect(screen.getByLabelText('Loading engines')).toBeTruthy();
+    loading.unmount();
+
+    state.enginesLoading = false;
+    state.enginesError = true;
+    const failed = render(<EnginesPage />);
+    expect(screen.getByText("Couldn't read your engines")).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(refetchEngines).toHaveBeenCalledTimes(1);
+    failed.unmount();
+
+    state.enginesError = false;
+    state.engines = [];
+    state.detected = [];
+    render(<EnginesPage />);
+    expect(screen.getByText('Add an engine to get started')).toBeTruthy();
+  });
+});

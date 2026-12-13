@@ -177,4 +177,26 @@ describe('run projection', () => {
       metadata: { schedulerState: 'indeterminate' },
     });
   });
+
+  test('says a late occurrence was skipped, and a run that happened was not', () => {
+    const base = {
+      job: 'nightly',
+      startedAt: '2026-04-25T12:00:00.000Z',
+      completedAt: '2026-04-25T12:00:00.000Z',
+      success: false,
+      state: 'failed' as const,
+    };
+    expect(
+      projectSchedulerLogToRun('built-in', {
+        ...base,
+        id: 'run-late-1',
+        skipped: 'late',
+        error: 'Missed: Station was not running when this was due.',
+      }).metadata,
+    ).toMatchObject({ skipped: 'late' });
+    expect(
+      projectSchedulerLogToRun('built-in', { ...base, id: 'run-real-1' })
+        .metadata,
+    ).not.toHaveProperty('skipped');
+  });
 });

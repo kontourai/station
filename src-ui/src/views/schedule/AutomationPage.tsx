@@ -1,0 +1,189 @@
+import { useCallback, useMemo } from 'react';
+import { Button } from '../../components/Button';
+import { PageCallout } from '../../components/PageCallout';
+import { PageSection } from '../../components/PageSection';
+import { usePageHeader } from '../../components/page-frame';
+import { PageEyebrowTrail } from '../../components/page-frame/PageEyebrowTrail';
+import { relTime } from '../../components/scheduler/JobDetail';
+import { jobLabel } from '../../components/scheduler/jobName';
+import { useLinkArrival } from '../../components/scheduler/useDeepLinkRunFocus';
+import { ErrorState, SkeletonBlock } from '../../components/state';
+import { useAgents } from '../../contexts/AgentsContext';
+import { useNavigation } from '../../contexts/NavigationContext';
+import { useSchedulerEvents, useSchedulerJobs } from '../../hooks/useScheduler';
+import { AutomationActionBar, AutomationDialogs } from './AutomationActions';
+import { AutomationWhen, PausedNotice, WhoRunsIt } from './AutomationFacts';
+import {
+  AutomationRunsSection,
+  useAutomationRunRows,
+} from './AutomationRunsSection';
+import { AutomationStatusPill } from './AutomationStatusPill';
+import { engineCondition, useEngineSignedOut } from './automationEngine';
+import {
+  automationAgentSlug,
+  automationStatus,
+  hasFinished,
+} from './automationRow';
+import {
+  useAutomationActions,
+  useRunDestinations,
+} from './useAutomationActions';
+import './automations-list.css';
+import './automation-page.css';
+
+/** One automation's own page: composition of the parts above. */
+export function AutomationPage({ name }: { name: string }) {
+  const { navigate } = useNavigation();
+  const {
+    data: jobs,
+    isLoading,
+    isError,
+    refetch: refetchJobs,
+    isFetching,
+  } = useSchedulerJobs();
+  const job = jobs?.find((candidate) => candidate.name === name);
+  const backToList = useCallback(() => navigate('/automations'), [navigate]);
+  // Taken as the page arrives, before the automation or its runs have been
+  // read, so a person using the page meanwhile is known to the run's focus.
+  const linkArrival = useLinkArrival(
+    new URLSearchParams(window.location.search).get('run'),
+  );
+
+  if (isLoading) return <SkeletonBlock count={4} label="Loading automation" />;
+  if (isError)
+    return (
+      <ErrorState
+        title="Station couldn't read this automation"
+        action={
+          <Button disabled={isFetching} onClick={() => void refetchJobs()}>
+            Retry
+          </Button>
+        }
+      />
+    );
+  if (!job)
+    return (
+      <ErrorState
+        title="That automation isn't here"
+        description="It may have been deleted."
+        action={<Button onClick={backToList}>Back to Automations</Button>}
+      />
+    );
+  return (
+    <AutomationDetail job={job} onBack={backToList} linkArrival={linkArrival} />
+  );
+}
+
+function AutomationDetail({
+  job,
+  onBack,
+  linkArrival,
+}: {
+  job: NonNullable<ReturnType<typeof useSchedulerJobs>['data']>[number];
+  onBack: () => void;
+  linkArrival: number;
+}) {
+  const agents = useAgents();
+  const { isRunning } = useSchedulerEvents(true);
+  const label = jobLabel(job);
+  const now = Date.now();
+  const running = isRunning(job.name);
+  const status = automationStatus(job, running, now);
+  const finished = hasFinished(job, now);
+  const agent = useMemo(() => {
+    const slug = automationAgentSlug(job);
+    return slug ? agents.find((entry) => entry.slug === slug) : undefined;
+  }, [agents, job]);
+  const actions = useAutomationActions(job, running);
+  const destinations = useRunDestinations(actions.setNotice);
+  const { query, rows } = useAutomationRunRows(job);
+
+  // Sign-in is read only when it could explain a stop: Station paused the
+  // automation, or its agent cannot run.
+  const signedOut = useEngineSignedOut(
+    agent,
+    Boolean(job.pausedItself) || agent?.available === false,
+  );
+  const condition = engineCondition(agent, signedOut);
+
+  const eyebrow = useMemo(
+    () => (
+      <PageEyebrowTrail
+        segments={[{ label: 'Automations', onClick: onBack }]}
+      />
+    ),
+    [onBack],
+  );
+  const title = useMemo(
+    () => (
+      <>
+        {label}
+        <AutomationStatusPill status={status} />
+      </>
+    ),
+    [label, status],
+  );
+  const createdAt = Date.parse(
+    typeof job.createdAt === 'string' ? job.createdAt : '',
+  );
+  usePageHeader({
+    eyebrow,
+    title,
+    subtitle: Number.isFinite(createdAt)
+      ? `Created ${relTime(new Date(createdAt).toISOString())}`
+      : undefined,
+  });
+
+  const runTarget = new URLSearchParams(window.location.search).get('run');
+  return (
+    <div className="automation-page">
+      <AutomationActionBar
+        job={job}
+        finished={finished}
+        running={running}
+        actions={actions}
+      />
+      {actions.notice && (
+        <PageCallout
+          calloutId="automation-action-error"
+          className="automation-page__callout"
+          tone="error"
+          role="alert"
+          ariaLabel="Action failed"
+        >
+          {actions.notice}
+        </PageCallout>
+      )}
+      {job.pausedItself && (
+        <PausedNotice paused={job.pausedItself} condition={condition} />
+      )}
+      <div className="automation-page__grid">
+        <div className="automation-page__main">
+          <AutomationWhen
+            job={job}
+            paused={!job.enabled && !finished}
+            finished={finished}
+          />
+          <PageSection title="What it does" className="automation-page__card">
+            <p className="automation-page__prompt">{job.prompt}</p>
+          </PageSection>
+          <AutomationRunsSection
+            job={job}
+            rows={rows}
+            query={query}
+            runTarget={runTarget}
+            linkArrival={linkArrival}
+            destinations={destinations}
+          />
+        </div>
+        <WhoRunsIt
+          job={job}
+          agent={agent}
+          condition={condition}
+          onOpenChat={(id) => void destinations.openChat(id)}
+        />
+      </div>
+      <AutomationDialogs job={job} finished={finished} actions={actions} />
+    </div>
+  );
+}

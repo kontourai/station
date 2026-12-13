@@ -1,0 +1,11 @@
+{
+  "revision": "3c2e9ed8f1f38752f63673b6e81a37a7d37a2439",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Reviewed the pre-save check section: the fixed failure sentences are now described without HTTP status codes, each with one next step, and the generic sentence is quoted as 'Check the address and the key, then try again.' Route behaviour, fields and statuses are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed against the api.md change: this page cites api.md for terminal routes and does not mention the provider check sentences, so nothing here changes.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed against the api.md change: this guide cites api.md for integration routes and does not quote the provider check sentences or the check route, so nothing here changes.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]}
+  ]
+}

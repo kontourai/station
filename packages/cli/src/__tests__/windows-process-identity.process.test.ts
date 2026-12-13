@@ -141,16 +141,29 @@ describe.runIf(WINDOWS)(
     }
 
     /** An archive layout: marker, runtime\node.exe and the staged helper. */
-    function stagedArchive() {
+    function stagedArchive(layout: 'archive' | 'desktop' = 'archive') {
       const root = realpathSync.native(makeTempDir('station-birth-helper-'));
-      const runtime = join(root, 'runtime');
-      mkdirSync(runtime);
-      writeFileSync(
-        join(root, '.station-prebuilt-archive'),
-        'station-prebuilt-archive-v1\n',
-      );
+      const runtime =
+        layout === 'desktop'
+          ? join(root, 'dist-server', 'third-party', 'windows')
+          : join(root, 'runtime');
+      mkdirSync(runtime, { recursive: true });
+      if (layout === 'archive') {
+        writeFileSync(
+          join(root, '.station-prebuilt-archive'),
+          'station-prebuilt-archive-v1\n',
+        );
+      }
       const { helper } = stageWindowsBirthHelper(runtime);
-      return { root, helper, execPath: join(runtime, 'node.exe') };
+      return {
+        root,
+        runtime,
+        helper,
+        execPath:
+          layout === 'desktop'
+            ? join(root, 'station-node.exe')
+            : join(runtime, 'node.exe'),
+      };
     }
 
     function recordingExec() {
@@ -184,10 +197,10 @@ describe.runIf(WINDOWS)(
       STAGE_TIMEOUT_MS,
     );
 
-    test(
-      'the birth probe of an archive runtime runs the verified helper, not PowerShell',
-      async () => {
-        const { helper, execPath } = stagedArchive();
+    test.each(['archive', 'desktop'] as const)(
+      'the birth probe of a %s runtime runs the verified helper, not PowerShell',
+      async (layout) => {
+        const { helper, execPath } = stagedArchive(layout);
         const pid = await startChild();
         const expected = lookupProcessBirthFingerprint(pid, {
           timeoutMs: 20_000,
@@ -214,12 +227,12 @@ describe.runIf(WINDOWS)(
       STAGE_TIMEOUT_MS,
     );
 
-    test(
-      'a helper whose digest does not match is never run',
-      async () => {
-        const { root, helper, execPath } = stagedArchive();
+    test.each(['archive', 'desktop'] as const)(
+      'a %s helper whose digest does not match is never run',
+      async (layout) => {
+        const { runtime, helper, execPath } = stagedArchive(layout);
         writeFileSync(
-          join(root, 'runtime', WINDOWS_BIRTH_HELPER_DIGEST_FILENAME),
+          join(runtime, WINDOWS_BIRTH_HELPER_DIGEST_FILENAME),
           `${'0'.repeat(64)}\n`,
         );
         const pid = await startChild();

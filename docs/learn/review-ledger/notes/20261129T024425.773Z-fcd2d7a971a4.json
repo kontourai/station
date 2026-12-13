@@ -1,0 +1,7 @@
+{
+  "revision": "23af4ddc41fc6c13a025e200cafa2aa2bdcfc576",
+
+  "notes": [
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Prerequisites now state where Station finds the Android SDK (env vars, then Android Studio default), matching findAndroidSdkRoot shared by the readiness probe and the hub environment.","inputs":["docs/guides/mobile-device-workspace.md","src-server/services/devices/toolchain/device-hub-supervisor.ts"]}
+  ]
+}

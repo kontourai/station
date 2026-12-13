@@ -1,0 +1,21 @@
+{
+  "revision": "83f4ff5cb0849aaa08212d003fed9c2a82412429",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/flow-policy-sidecar.ts"]},
+
+    {"path":"CONTEXT.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/flow-policy-sidecar.ts"]},
+
+    {"path":"README.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/flow-policy-sidecar.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/flow-policy-sidecar.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/flow-policy-sidecar.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/flow-policy-sidecar.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/flow-policy-sidecar.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/flow-policy-sidecar.ts"]}
+  ]
+}

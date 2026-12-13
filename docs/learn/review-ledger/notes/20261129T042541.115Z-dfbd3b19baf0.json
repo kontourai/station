@@ -1,0 +1,9 @@
+{
+  "revision": "3df3edfbccda13e1a3dfce78c01330f8fcc21db0",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the pages citing the new-chat intent after fix round 3: it gains an optional fillOnlyIfEmpty flag that Customize's Ask sets. Existing intents and their meanings are unchanged.","inputs":["src-ui/src/lib/newChatIntent.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the pages citing the new-chat intent after fix round 3: it gains an optional fillOnlyIfEmpty flag that Customize's Ask sets. Existing intents and their meanings are unchanged.","inputs":["src-ui/src/lib/newChatIntent.ts"]}
+  ]
+}

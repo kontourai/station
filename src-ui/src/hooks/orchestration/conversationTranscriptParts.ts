@@ -1,5 +1,8 @@
 import type { OrchestrationSequencedEvent } from '@kontourai/station-contracts/orchestration';
-import type { MessagePart } from '@kontourai/station-shared/conversation-message';
+import type {
+  ConversationMessage,
+  MessagePart,
+} from '@kontourai/station-shared/conversation-message';
 import type { ChatMessage } from '../../types';
 import { extractUIBlocks } from '../../utils/uiBlocks';
 import { upsertToolResultBlocks } from './messageParts';
@@ -33,10 +36,14 @@ export function conversationPartToContentParts(
     output: part.output,
     ...(part.htmlReply ? { htmlReply: part.htmlReply } : {}),
     ...(part.claudeArtifact ? { claudeArtifact: part.claudeArtifact } : {}),
+    ...(part.appearanceProposal
+      ? { appearanceProposal: part.appearanceProposal }
+      : {}),
     ...(part.stationControlRefusal
       ? { stationControlRefusal: part.stationControlRefusal }
       : {}),
     ...(part.outputTruncated ? { outputTruncated: true } : {}),
+    ...(part.modelReroute ? { modelReroute: part.modelReroute } : {}),
     error: part.error,
     cancelled: part.cancelled,
     state: part.state,
@@ -59,6 +66,8 @@ export function conversationPartToContentParts(
       : {}),
     approvalSessionGrant: part.approvalSessionGrant,
     approvalServerGrant: part.approvalServerGrant,
+    approvalRuleGrant: part.approvalRuleGrant,
+    ...(part.approvalAllGrant ? { approvalAllGrant: true as const } : {}),
     approvalStatus: part.approvalStatus,
     ...(part.inputRequestRecord
       ? { inputRequestRecord: { ...part.inputRequestRecord } }
@@ -133,4 +142,42 @@ export function stitchWindowWithLiveEvents(input: {
     events.every((item, index) => item === previous[index])
     ? previous
     : events;
+}
+
+/** Preserve message provenance and content consistently in dock and record readers. */
+export function conversationMessageToChatMessage(
+  message: ConversationMessage,
+): ChatMessage {
+  const metadata = message.metadata;
+  return {
+    id: message.id,
+    role: message.role,
+    content: message.parts
+      .filter((part) => part.type === 'text')
+      .map((part) => part.text ?? '')
+      .join(''),
+    contentParts: message.parts.flatMap(conversationPartToContentParts),
+    timestamp: metadata?.timestamp,
+    model: metadata?.model ?? undefined,
+    modelOptions: metadata?.modelOptions,
+    turnId: metadata?.turnId,
+    sessionId: metadata?.sessionId,
+    sourceEventId: metadata?.sourceEventId,
+    steerInterruptedRun: metadata?.steerInterruptedRun,
+    steer: metadata?.steer,
+    stationCheckBack: metadata?.stationCheckBack,
+    stationMemoryContinuation: metadata?.stationMemoryContinuation,
+    stationRestartContinuation: metadata?.stationRestartContinuation,
+    stationOrigin: metadata?.stationOrigin,
+    rewound: metadata?.rewound,
+    interruptedTurnBoundaryId: metadata?.interruptedTurnBoundaryId,
+    sender: metadata?.sender,
+    answerEligible: metadata?.answerEligible,
+    provenance: metadata?.provenance,
+    hostImages: metadata?.hostImages,
+    turnEnded: metadata?.turnEnded,
+    turnEndedReason: metadata?.turnEndedReason,
+    turnStoppedBy: metadata?.turnStoppedBy,
+    turnCutOff: metadata?.turnCutOff,
+  };
 }

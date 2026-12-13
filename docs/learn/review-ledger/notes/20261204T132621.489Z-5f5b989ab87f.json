@@ -1,0 +1,13 @@
+{
+  "revision": "9cc82acc2ad3584260f98f0847515f38a59874f6",
+
+  "notes": [
+    {"path":"docs/guides/workspace-packages.md","note":"Searched this page for claims about project creation, duplicate project names and the taken-name refusal against the changed project routes source. Its duplicate-create claim (\"a duplicate create returns a conflict instead of overwriting\") stays true: the 409 and its conflict data are unchanged; only the sentence now names the project instead of the free slug. The page quotes no sentence, so the text stands.","inputs":["docs/guides/workspace-packages.md","src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/strategy/station-delivery-retirement.md","note":"Searched this page for claims about project creation and the taken-name refusal against the changed project routes source. Its one HTTP 409 claim is about a retired flow definition, not a taken project name, so the text stands.","inputs":["docs/strategy/station-delivery-retirement.md","src-server/routes/projects/projects.ts"]},
+
+    {"path":"examples/enterprise-layout/README.md","note":"Searched this page for claims about project creation, duplicate project names and the taken-name refusal against the changed project routes source. The page makes none, so the text stands.","inputs":["examples/enterprise-layout/README.md","src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/reference/deploy-ledger.md","note":"This page is the generated projection of docs/reference/deploy-ledger.json (nightly and stable ship records). This lane adds or changes no release entry and no claim on the page depends on the project, CLI or UI changes here. It was listed as stale only because the recorder rebound its inputs; the text stands.","inputs":["docs/reference/deploy-ledger.md","docs/reference/deploy-ledger.json"]}
+  ]
+}

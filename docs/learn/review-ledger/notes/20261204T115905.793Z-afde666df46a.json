@@ -1,0 +1,29 @@
+{
+  "revision": "543ed585f3e322ad0afe61af0c042ee3bbe109ee",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Reviewed the api.md change (the connections section on deletes and the by-id read). The terminal transport section this design cites is unchanged, so no claim in this design changes.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Edited this page: a marked delete refusal now reads the provider by its id (200 quotes the refusal, 404 completes the delete, anything else says it could not confirm and offers Refresh), Refresh repeats that read, and the missing-provider message is shown only after a 404 by id. Checked each sentence against ProviderSettingsView.tsx, ProviderDetail.tsx and provider-check-words.ts.","inputs":["docs/guides/connections.md","src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed against the sdk.md change (useConnectionQuery's error class and message). The guide makes no claim about that hook or its errors, so nothing here changes.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed against the connections.md change (provider delete wording and the by-id settle). This guide covers machine relationships and makes no claim about deleting a provider, so nothing changes.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed against the ProviderSettingsView.tsx change, which alters only the delete result and missing-provider states of a saved provider's page. The walkthrough's claims about the Providers pages and the Models screenshot are unchanged.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed against the workspaceConnections.ts change: useConnectionQuery keeps its previous error message and now throws StationHttpError with the status. The pattern page makes no claim about that hook, so nothing changes.","inputs":["docs/patterns/frontend.md","packages/sdk/src/query-domains/workspaceConnections.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed against the ProviderSettingsView.tsx change. The page's claims about provider deletion in a disposable Station concern the smoke procedure and its nonce IDs, not the page's result wording, so nothing changes.","inputs":["docs/reference/agent-smoke-confidence.md","src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed against the workspaceConnections.ts change. The delete section already says a marked refusal says nothing about whether the id exists, that an unknown outcome is read by id (404 gone, 200 still there), and that a partial inventory is not proof; the SDK change keeps those facts.","inputs":["docs/reference/api.md","packages/sdk/src/query-domains/workspaceConnections.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Edited the useConnectionQuery paragraph: a parsed refusal envelope rejects with StationHttpError keeping the status and the hook's previous message, fetch failures and invalid JSON can still surface the underlying error, and refetch resolves with the result's error. Checked against workspaceConnections.ts and the model-connection-read-by-id test.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/workspaceConnections.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Reviewed against the sdk.md change. The SDK agent instructions make no claim about useConnectionQuery's errors, so nothing changes.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"The capture shows a provider's page in its ready state. This round changes only the delete result and missing-provider states of that page, so what the capture shows is unchanged.","inputs":["docs/learn/media/connections-models.png","src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"The tour does not delete a provider or open a missing one. This round changes only those states of a provider's page, so what the recording shows is unchanged.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/views/ProviderSettingsView.tsx"]}
+  ]
+}

@@ -25,6 +25,11 @@ export interface TelemetryStatus {
   liteNotices?: Partial<
     Record<TelemetryPublisherId, TelemetryLiteNoticeReceipt>
   >;
+  /**
+   * The host takes a choice and its receipts in one request. Absent on an
+   * older host, which would save the choice and drop the receipts.
+   */
+  bundledConsent?: boolean;
 }
 
 export function telemetryPublisherLabel(publisher: string): string {

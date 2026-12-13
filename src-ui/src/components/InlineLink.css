@@ -1,0 +1,18 @@
+/* The look of a link to another page: the action colour, underlined. Its focus
+   ring is the app's global keyboard-focus floor. A placement that needs its own
+   geometry (a touch area, a size) adds a class; one that wants no link look (a
+   row's title) says so in its own rule. */
+.inline-link {
+  color: var(--k-action);
+  text-decoration: underline;
+}
+
+/* The same look on a button that does what a link would, in the page. */
+button.inline-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}

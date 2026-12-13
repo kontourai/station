@@ -1,7 +1,6 @@
 import {
   memo,
   type KeyboardEvent as ReactKeyboardEvent,
-  type ReactNode,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
   useCallback,
@@ -19,8 +18,7 @@ import {
 } from './transcriptTurnLandmarks';
 import './TranscriptTurnRail.css';
 
-// The gutter needs a column this wide beside it, and a transcript this tall,
-// to be a map rather than clutter; below either, the turn actions remain.
+// Narrow columns keep the step controls without the turn map.
 const RAIL_MIN_COLUMN_WIDTH_PX = 560;
 const RAIL_MIN_TRANSCRIPT_HEIGHT_PX = 200;
 
@@ -29,21 +27,20 @@ const MARKER_TEXT: Record<TranscriptTurnMarker, string> = {
   subagent: 'Started a sub-agent',
 };
 
-/** Where the reader is, in turns. Changes only when the turn changes. */
+/** The reader’s turn and which prompts the viewport reaches. */
 export interface TranscriptTurnViewport {
   /** The turn owning the row at the transcript's vertical centre. */
   readonly activeTurn: number;
   /** Whether that turn's own prompt row is on screen. */
   readonly activeStartVisible: boolean;
+  /** Whether the latest user message is below the visible transcript. */
+  readonly latestPromptBelowViewport: boolean;
 }
-
-const ROW_SELECTOR =
-  ':scope > .chat-message-anchor[data-chat-message-key], [data-transcript-row]';
 
 /**
  * Follows the transcript's scroll position in turns. The in-view marks on the
  * rail and its viewport band are written to the DOM from the scroll handler,
- * once per frame at most; React state changes only when the centre turn does.
+ * once per frame at most. React state tracks the centre turn and prompt visibility.
  * Only mounted rows can be on screen, so reading their geometry is exact;
  * mapping them to turns goes through the full row model.
  */
@@ -65,6 +62,7 @@ export function useTranscriptTurnViewport({
   const [viewport, setViewport] = useState<TranscriptTurnViewport>({
     activeTurn: Math.max(0, landmarks.length - 1),
     activeStartVisible: true,
+    latestPromptBelowViewport: false,
   });
   const modelRef = useRef({ landmarks, rowIndexById, rowCount });
   modelRef.current = { landmarks, rowIndexById, rowCount };
@@ -82,7 +80,9 @@ export function useTranscriptTurnViewport({
     let first = Number.POSITIVE_INFINITY;
     let last = -1;
     let centre = -1;
-    for (const node of element.querySelectorAll<HTMLElement>(ROW_SELECTOR)) {
+    for (const node of element.querySelectorAll<HTMLElement>(
+      ':scope > .chat-message-anchor[data-chat-message-key], :scope > .chat-messages > .chat-message-anchor[data-chat-message-key], :scope > .conversation-reader > .chat-messages > .chat-message-anchor[data-chat-message-key], [data-transcript-row]',
+    )) {
       const key = node.dataset.transcriptRow ?? node.dataset.chatMessageKey;
       if (!key) continue;
       // The live streaming row is the newest turn's reply.
@@ -100,18 +100,29 @@ export function useTranscriptTurnViewport({
     if (centre < 0) centre = first;
     const activeTurn = turnIndexForRow(landmarks, centre);
     const activeStartVisible = landmarks[activeTurn]!.rowIndex >= first;
+    const latestPromptBelowViewport = last < landmarks.at(-1)!.rowIndex;
     const rail = railRef.current;
-    const drawn = `${first}:${last}:${rowCount}`;
+    const drawn = `${first}:${last}:${rowCount}:${rail?.dataset.indexed}:${rail?.dataset.turnCount}`;
     if (
       rail &&
       (drawnRef.current?.rail !== rail || drawnRef.current.key !== drawn)
     ) {
       drawnRef.current = { rail, key: drawn };
-      const firstTurn = turnIndexForRow(landmarks, first);
-      const lastTurn = turnIndexForRow(landmarks, last);
-      for (const tick of rail.querySelectorAll<HTMLElement>(
-        '[data-turn-index]',
-      )) {
+      let firstTurn = turnIndexForRow(landmarks, first);
+      let lastTurn = turnIndexForRow(landmarks, last);
+      const ticks = [
+        ...rail.querySelectorAll<HTMLElement>('[data-turn-index]'),
+      ];
+      const indexed = rail.dataset.indexed !== undefined;
+      if (indexed) {
+        firstTurn = ticks.findIndex(
+          (tick) => tick.dataset.turnId === landmarks[firstTurn]?.turnId,
+        );
+        lastTurn = ticks.findIndex(
+          (tick) => tick.dataset.turnId === landmarks[lastTurn]?.turnId,
+        );
+      }
+      for (const tick of ticks) {
         const turn = Number(tick.dataset.turnIndex);
         tick.toggleAttribute(
           'data-in-view',
@@ -122,15 +133,16 @@ export function useTranscriptTurnViewport({
         '.transcript-turn-rail__band',
       );
       if (band) {
-        band.style.top = `${(first / rowCount) * 100}%`;
-        band.style.height = `${((last + 1 - first) / rowCount) * 100}%`;
+        band.style.top = `${(indexed ? firstTurn / ticks.length : first / rowCount) * 100}%`;
+        band.style.height = `${(indexed ? (lastTurn + 1 - firstTurn) / ticks.length : (last + 1 - first) / rowCount) * 100}%`;
       }
     }
     setViewport((current) =>
       current.activeTurn === activeTurn &&
-      current.activeStartVisible === activeStartVisible
+      current.activeStartVisible === activeStartVisible &&
+      current.latestPromptBelowViewport === latestPromptBelowViewport
         ? current
-        : { activeTurn, activeStartVisible },
+        : { activeTurn, activeStartVisible, latestPromptBelowViewport },
     );
   };
   useEffect(() => {
@@ -168,7 +180,7 @@ export function useTranscriptTurnViewport({
 
 /** The previous/next turn a step from the reader's position lands on. */
 export function turnStepTarget(
-  viewport: TranscriptTurnViewport,
+  viewport: Pick<TranscriptTurnViewport, 'activeTurn' | 'activeStartVisible'>,
   direction: -1 | 1,
   turnCount: number,
 ): number | undefined {
@@ -192,12 +204,19 @@ interface TranscriptTurnRailProps {
   readonly onJump: (turnIndex: number) => void;
   /** Older history exists beyond the loaded rows (see `turnPosition`). */
   readonly olderHistory: boolean;
+  readonly onBrowse?: () => void;
+  readonly indexed?: boolean;
+  readonly previousTurn: number | undefined;
+  readonly nextTurn: number | undefined;
+  readonly onStep: (turnIndex: number) => void;
+  readonly touchControls: boolean;
   /**
-   * Whether the gutter has room to show (the column and height minimums
-   * below), reported when it changes. The transcript offers a compact step
-   * at the latest message while it has none.
+   * Touch only: whether the steps are drawn. They float over the text, so
+   * they show only while the reader has scrolled away from the latest
+   * message.
    */
-  readonly onAvailableChange?: (available: boolean) => void;
+  readonly touchStepsShown?: boolean;
+  readonly touchNextStepShown?: boolean;
 }
 
 /**
@@ -241,9 +260,15 @@ export const TranscriptTurnRail = memo(function TranscriptTurnRail({
   activeTurn,
   onJump,
   olderHistory,
-  onAvailableChange,
+  indexed,
+  previousTurn,
+  nextTurn,
+  onStep,
+  touchControls,
+  touchStepsShown = true,
+  touchNextStepShown = true,
 }: TranscriptTurnRailProps) {
-  const hostRef = useRef<HTMLDivElement>(null);
+  const hostRef = useRef<HTMLFieldSetElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const previewId = useId();
   const [hovered, setHovered] = useState<number>();
@@ -251,8 +276,6 @@ export const TranscriptTurnRail = memo(function TranscriptTurnRail({
   // Mirrors the host's `data-unavailable`: a hidden rail shows no preview,
   // which would otherwise stay mounted and take the next Escape.
   const [unavailable, setUnavailable] = useState(false);
-  const availableChangeRef = useRef(onAvailableChange);
-  availableChangeRef.current = onAvailableChange;
   const scrubRef = useRef<{ pointerId: number; last?: number } | null>(null);
 
   // The gutter sits over the transcript's right edge, inside its scrollbar,
@@ -275,10 +298,13 @@ export const TranscriptTurnRail = memo(function TranscriptTurnRail({
         element.clientWidth < RAIL_MIN_COLUMN_WIDTH_PX ||
         element.clientHeight < RAIL_MIN_TRANSCRIPT_HEIGHT_PX;
       host.toggleAttribute('data-unavailable', hidden);
+      host.toggleAttribute(
+        'data-too-short',
+        element.clientHeight < RAIL_MIN_TRANSCRIPT_HEIGHT_PX,
+      );
       setUnavailable(hidden);
       // The pointer that was resting on the rail is no longer over anything.
       if (hidden) setHovered(undefined);
-      availableChangeRef.current?.(!hidden);
     };
     place();
     if (typeof ResizeObserver === 'undefined') return;
@@ -379,6 +405,8 @@ export const TranscriptTurnRail = memo(function TranscriptTurnRail({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [preview, railRef]);
+  const canStepNext =
+    nextTurn !== undefined && (!touchControls || touchNextStepShown);
   const tabStop = focused ?? Math.min(activeTurn, landmarks.length - 1);
 
   // Keep the preview beside its tick but inside the rail's height.
@@ -393,10 +421,28 @@ export const TranscriptTurnRail = memo(function TranscriptTurnRail({
   }, [previewed, railRef, rowCount]);
 
   return (
-    <div className="transcript-turn-rail-host" ref={hostRef}>
+    <fieldset
+      className="transcript-turn-rail-host"
+      ref={hostRef}
+      data-touch-controls={touchControls || undefined}
+      data-touch-steps-hidden={(touchControls && !touchStepsShown) || undefined}
+      aria-label="Turn navigation"
+    >
+      <button
+        type="button"
+        className="transcript-turn-rail__step transcript-turn-rail__step--previous"
+        aria-label="Previous turn"
+        title="Previous turn"
+        aria-disabled={previousTurn === undefined || undefined}
+        onClick={() => previousTurn !== undefined && onStep(previousTurn)}
+      >
+        <ArrowUpGlyph />
+      </button>
       <nav
         className="transcript-turn-rail"
         aria-label="Conversation turns"
+        data-indexed={indexed || undefined}
+        data-turn-count={landmarks.length}
         ref={railRef}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -428,7 +474,7 @@ export const TranscriptTurnRail = memo(function TranscriptTurnRail({
         <ol className="transcript-turn-rail__ticks">
           {landmarks.map((landmark, index) => (
             <li
-              key={landmark.rowId}
+              key={landmark.turnId ?? landmark.rowId}
               className="transcript-turn-rail__item"
               style={{ top: `${(landmark.rowIndex / rowCount) * 100}%` }}
             >
@@ -436,6 +482,7 @@ export const TranscriptTurnRail = memo(function TranscriptTurnRail({
                 type="button"
                 className="transcript-turn-rail__tick"
                 data-turn-index={index}
+                data-turn-id={landmark.turnId}
                 data-marker={landmark.marker}
                 tabIndex={index === tabStop ? 0 : -1}
                 aria-current={index === activeTurn ? 'location' : undefined}
@@ -485,68 +532,16 @@ export const TranscriptTurnRail = memo(function TranscriptTurnRail({
           </div>
         )}
       </nav>
-    </div>
-  );
-});
-
-interface TranscriptTurnActionsProps {
-  readonly previousTurn: number | undefined;
-  readonly nextTurn: number | undefined;
-  readonly onJump: (turnIndex: number) => void;
-  /** Positioned over the transcript rather than placed in a host's row. */
-  readonly floating: boolean;
-  /**
-   * At the latest message, with no rail to navigate by: Previous turn alone
-   * (there is no next turn, and no Scroll to bottom to sit beside).
-   */
-  readonly latest?: boolean;
-  /** The transcript's existing return-to-latest control. */
-  readonly children?: ReactNode;
-}
-
-/**
- * Previous/next user turn, attached to the transcript's return-to-latest
- * control. The steps stay focusable at either end (`aria-disabled`, not
- * `disabled`), so a reader stepping with the keyboard keeps their place.
- */
-export function TranscriptTurnActions({
-  previousTurn,
-  nextTurn,
-  onJump,
-  floating,
-  latest = false,
-  children,
-}: TranscriptTurnActionsProps) {
-  return (
-    <fieldset
-      className="transcript-turn-actions"
-      aria-label="Turn navigation"
-      data-floating={floating || undefined}
-      data-latest={latest || undefined}
-    >
       <button
         type="button"
-        className="transcript-turn-actions__step"
-        aria-label="Previous turn"
-        title="Previous turn"
-        aria-disabled={previousTurn === undefined || undefined}
-        onClick={() => previousTurn !== undefined && onJump(previousTurn)}
+        className="transcript-turn-rail__step transcript-turn-rail__step--next"
+        aria-label="Next turn"
+        title="Next turn"
+        aria-disabled={!canStepNext || undefined}
+        onClick={() => canStepNext && onStep(nextTurn)}
       >
-        <ArrowUpGlyph />
+        <ArrowDownGlyph />
       </button>
-      {!latest && (
-        <button
-          type="button"
-          className="transcript-turn-actions__step"
-          aria-label="Next turn"
-          title="Next turn"
-          aria-disabled={nextTurn === undefined || undefined}
-          onClick={() => nextTurn !== undefined && onJump(nextTurn)}
-        >
-          <ArrowDownGlyph />
-        </button>
-      )}
-      {children}
     </fieldset>
   );
-}
+});

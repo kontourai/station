@@ -1,0 +1,15 @@
+{
+  "revision": "a4c7de4356600c405cd3e0203f501cd9d1a75ec5",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"The SDK dropped useFreshSystemStatus and the fresh option and gained useApplyEngineObservation and the ACPEngineDetection type. Searched this page for the removed hook, the fresh status read and individual status hook claims: none are made, or the claim is the removed one and was updated in the pages edited this round.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"The SDK dropped useFreshSystemStatus and the fresh option and gained useApplyEngineObservation and the ACPEngineDetection type. Searched this page for the removed hook, the fresh status read and individual status hook claims: none are made, or the claim is the removed one and was updated in the pages edited this round.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"The SDK dropped useFreshSystemStatus and the fresh option and gained useApplyEngineObservation and the ACPEngineDetection type. Searched this page for the removed hook, the fresh status read and individual status hook claims: none are made, or the claim is the removed one and was updated in the pages edited this round.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The SDK dropped useFreshSystemStatus and the fresh option and gained useApplyEngineObservation and the ACPEngineDetection type. Searched this page for the removed hook, the fresh status read and individual status hook claims: none are made, or the claim is the removed one and was updated in the pages edited this round.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The SDK dropped useFreshSystemStatus and the fresh option and gained useApplyEngineObservation and the ACPEngineDetection type. Searched this page for the removed hook, the fresh status read and individual status hook claims: none are made, or the claim is the removed one and was updated in the pages edited this round.","inputs":["packages/sdk/src/queries.ts"]}
+  ]
+}

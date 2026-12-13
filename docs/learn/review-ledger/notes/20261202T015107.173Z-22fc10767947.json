@@ -1,0 +1,7 @@
+{
+  "revision": "95e1689f38719f9ceb2646da3d4af06a6ade6f30",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Slice 1.10b added the installer paragraph. The citing page (automations.md) says automations cannot reach operator-only actions, which the new paragraph agrees with.","inputs":["docs/security/remote-access-threat-model.md"]}
+  ]
+}

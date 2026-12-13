@@ -3,10 +3,7 @@ import {
   useCreateTaskReferenceMutation,
   useTaskTurnReferencesQuery,
 } from '@kontourai/station-sdk';
-import {
-  continueDelegatedTask,
-  interruptDelegatedTask,
-} from '@kontourai/station-sdk/client';
+import { continueDelegatedTask } from '@kontourai/station-sdk/client';
 import {
   useProjectTaskRoomDiscoveryQuery,
   useProjectTaskRoomHistoryQuery,
@@ -15,25 +12,44 @@ import {
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { formatDuration } from '../utils/relativeTime';
+
+/** Rows revealed per step when reading back through loaded history. */
+const HISTORY_WINDOW = 50;
+
 import { ActionRow } from '../components/ActionRow';
 import { Button } from '../components/Button';
 import { LazyMarkdown } from '../components/chat/LazyMarkdown';
+import { ConversationStopControl } from '../components/conversation/ConversationStopControl';
+import {
+  projectTaskHistory,
+  SharedTaskHistoryList,
+} from '../components/conversation/SharedTaskHistoryList';
+import { createTaskConversationActions } from '../components/conversation/task-conversation-actions';
+import { taskHistoryReadDenied } from '../components/conversation/task-history-policy';
 import { IconButton } from '../components/IconButton';
 import { CloseGlyph } from '../components/icons/Glyph';
+import { RoomAvatar } from '../components/room/RoomAvatar';
+import { RoomComposer } from '../components/room/RoomComposer';
+import {
+  RoomConversation,
+  type RoomConversationRow,
+} from '../components/room/RoomConversation';
+import { RoomThreadSummary } from '../components/room/RoomThreadSummary';
+import { useMarkRoomRead } from '../components/room/useMarkRoomRead';
+import { roomDraftKey, useRoomDraft } from '../components/room/useRoomDraft';
 import { SplitPaneCompanion } from '../components/SplitPaneLayout';
-import { Empty, SkeletonBlock, SkeletonList } from '../components/state';
+import { SkeletonBlock } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { openChatsStore } from '../contexts/open-chats-store';
 import { useElapsedClock } from '../hooks/useElapsedClock';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { useTaskRoomAttachments } from '../hooks/useTaskRoomAttachments';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
+import { describeStationFailure } from '../utils/stationFailure';
 import { useProjectTaskRoomContext } from './ProjectTaskRoomContext';
-import { RoomAvatar } from './ProjectTaskRoomPresence';
-import { TaskRoomAttachmentComposer } from './TaskRoomAttachmentComposer';
 import { TaskRoomAttachmentImages } from './TaskRoomAttachmentImages';
 import { TaskRoomComposer } from './TaskRoomComposer';
-import { TaskRoomMessageInput } from './TaskRoomMessageInput';
 
 function RoomAnswer({
   text,
@@ -91,17 +107,6 @@ function RoomAnswer({
   );
 }
 
-function Time({ at, compact = false }: { at?: string; compact?: boolean }) {
-  return at && Number.isFinite(Date.parse(at)) ? (
-    <time dateTime={at} title={new Date(at).toLocaleString()}>
-      {new Date(at).toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-        ...(compact ? { hour12: false } : {}),
-      })}
-    </time>
-  ) : null;
-}
 function systemText(record: ProjectTaskRoomBrowserRecord) {
   const body = record.body;
   if (body.kind === 'human-message') return body.text;
@@ -120,10 +125,15 @@ export function ProjectTaskRoomConversation({
   taskId,
   projectSlug,
   taskCreatedAt,
+  threadAddress,
 }: {
   taskId: string;
   projectSlug?: string;
   taskCreatedAt?: string;
+  threadAddress?: {
+    id: string | undefined;
+    open(id: string | undefined): void;
+  };
 }) {
   const scope = useHostRequestAuthorityScope();
   const collaborationEnabled =
@@ -132,14 +142,17 @@ export function ProjectTaskRoomConversation({
   const shared = useProjectTaskRoomContext(taskId);
   const history = useProjectTaskRoomHistoryQuery(taskId);
   const room = shared?.discovery ?? discover;
-  const pages = history.data?.pages ?? [];
-  const records = pages
-    .flatMap((page) => (page.kind === 'available' ? page.records : []))
-    .sort((a, b) => a.sequence - b.sequence);
   const capabilities =
     room.data?.kind === 'opened' || room.data?.kind === 'existing'
       ? room.data.capabilities
       : undefined;
+  const readable =
+    scope?.isCurrent() === true &&
+    capabilities?.historyRead === true &&
+    !taskHistoryReadDenied(history.error);
+  const pages = history.data?.pages ?? [];
+  const historyProjection = projectTaskHistory(pages);
+  const records = readable ? historyProjection.records : [];
   const writable =
     capabilities?.messageWrite === true && shared?.stream !== 'terminal';
   const requests = useTaskRoomAgentRequestsQuery(
@@ -148,8 +161,27 @@ export function ProjectTaskRoomConversation({
     scope,
     capabilities?.historyRead,
   );
-  const [thread, setThread] = useState<string>();
-  const [reply, setReply] = useState('');
+  const [localThread, setLocalThread] = useState<string>();
+  const addressedThread = threadAddress?.id;
+  const thread = threadAddress
+    ? addressedThread &&
+      records.some((record) => record.execution?.sessionId === addressedThread)
+      ? addressedThread
+      : undefined
+    : localThread;
+  // A thread's unsent reply survives leaving the Task and a reload; keyed by
+  // the reload partition (not the per-reload authority epoch), Task and
+  // Session so it never reaches another agent (#4810 review 1).
+  const [reply, setReply] = useRoomDraft(
+    roomDraftKey(
+      scope?.draftRecoveryKey ?? scope?.authorityKey,
+      scope?.apiBase,
+      taskId,
+      thread,
+      'task-thread',
+    ),
+  );
+
   const replyAttachments = useTaskRoomAttachments(
     taskId,
     taskCreatedAt ?? '',
@@ -180,6 +212,12 @@ export function ProjectTaskRoomConversation({
   const keep = useCreateTaskReferenceMutation();
   const { DiscardModal, guard } = useUnsavedGuard(
     !!reply || replyAttachments.files.length > 0,
+    () => {
+      if (followupPending.current) return false;
+      setReply('');
+      replyAttachments.clear();
+      return true;
+    },
   );
   const running =
     shared?.live?.participants.filter(
@@ -187,60 +225,50 @@ export function ProjectTaskRoomConversation({
         participant.publication === 'published' &&
         participant.actor.kind === 'agent',
     ) ?? [];
-  const messages = useRef<HTMLDivElement>(null);
-  const anchored = useRef(true);
-  const [jumpToLatest, setJumpToLatest] = useState(false);
-  const previousHeight = useRef<number | undefined>(undefined);
-  const [historyWindow, setHistoryWindow] = useState(50);
-  const lastSequence = records.at(-1)?.sequence;
-  const runningCount = running.length;
-  const now = useElapsedClock(runningCount > 0);
-  const goLatest = () => {
-    const list = messages.current;
-    if (list) list.scrollTop = list.scrollHeight;
-    anchored.current = true;
-    setJumpToLatest(false);
-  };
-  useLayoutEffect(() => {
-    void lastSequence;
-    void runningCount;
-    void records.length;
-    void historyWindow;
-    const list = messages.current;
-    if (!list) return;
-    if (previousHeight.current !== undefined) {
-      list.scrollTop += list.scrollHeight - previousHeight.current;
-      previousHeight.current = undefined;
-    } else if (anchored.current) list.scrollTop = list.scrollHeight;
-    else setJumpToLatest(true);
-  }, [lastSequence, runningCount, records.length, historyWindow]);
+  // The Agent whose live work continues this execution's thread (#4800):
+  // the room's own live participant record, never a guess.
+  const workingOn = (sessionId: string) =>
+    running.find(
+      (participant) =>
+        participant.work.sessionId === sessionId &&
+        participant.work.workState !== 'blocked',
+    )?.actor.label;
+  const [historyWindow, setHistoryWindow] = useState(HISTORY_WINDOW);
+  const now = useElapsedClock(running.length > 0);
   // The history contract pages forward through a fixed checkpoint. Read to that
   // checkpoint before presenting its newest messages; reveal older rows locally.
   useEffect(() => {
-    if (history.hasNextPage && !history.isFetching && !history.isError)
+    if (
+      readable &&
+      history.hasNextPage &&
+      !history.isFetching &&
+      !history.isError
+    )
       void history.fetchNextPage({ cancelRefetch: false });
   }, [
     history.hasNextPage,
     history.isFetching,
     history.isError,
     history.fetchNextPage,
+    readable,
   ]);
-  const loadEarlier = () => {
-    previousHeight.current = messages.current?.scrollHeight;
-    setHistoryWindow((count) => count + 50);
-  };
-  useLayoutEffect(() => {
-    void thread;
-    const list = messages.current;
-    if (!list || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => {
-      if (anchored.current) list.scrollTop = list.scrollHeight;
-    });
-    observer.observe(list);
-    const content = list.querySelector('ol');
-    if (content) observer.observe(content);
-    return () => observer.disconnect();
-  }, [thread]);
+  // Read through the checkpoint once every page up to it is shown (#3075,
+  // #4794): the Task's row in the sidebar loses its unread state.
+  const shownThrough =
+    readable && history.data && !history.hasNextPage
+      ? Math.max(
+          0,
+          ...history.data.pages.map((page) =>
+            'checkpoint' in page && page.checkpoint
+              ? page.checkpoint.throughSeq
+              : 0,
+          ),
+        )
+      : undefined;
+  useMarkRoomRead(
+    readable ? { kind: 'task-room', taskId } : undefined,
+    shownThrough,
+  );
   const followup = useMutation({
     mutationFn: async () => {
       if (!scope?.isCurrent() || !thread || !taskCreatedAt)
@@ -249,14 +277,9 @@ export function ProjectTaskRoomConversation({
       try {
         attachments = await replyAttachments.prepare();
       } catch (error) {
-        throw Object.assign(
-          new Error(
-            error instanceof Error
-              ? error.message
-              : 'Files could not be uploaded.',
-          ),
-          { code: 'task_room_reply_refused' },
-        );
+        throw Object.assign(new Error(describeStationFailure(error).body), {
+          code: 'task_room_reply_refused',
+        });
       }
       if (!scope.isCurrent()) throw new Error('Task connection changed.');
       replyOperation.current ??= randomCorrelationId();
@@ -306,23 +329,28 @@ export function ProjectTaskRoomConversation({
         code === 'receiver_execution_authority_changed';
       setUncertain(!notSent);
       setNotice(
-        `Not delivered · ${error.message}${notSent ? '' : ' Check the full run before resending.'}`,
+        `Not delivered · ${describeStationFailure(error).body}${notSent ? '' : ' Check the full run before resending.'}`,
       );
     },
   });
   const followupPending = useRef(followup.isPending);
   followupPending.current = followup.isPending;
+  const stopCapability =
+    writable && scope?.isCurrent()
+      ? { state: 'allowed' as const }
+      : { state: 'denied' as const, reason: 'permission-required' as const };
+  const taskActions = createTaskConversationActions({
+    apiBase: scope?.apiBase ?? '',
+    requestScope: scope,
+    capabilities: {
+      stop: stopCapability,
+      approvalAnswer: { state: 'denied', reason: 'permission-required' },
+    },
+  });
   const stop = useMutation({
     mutationFn: async (sessionId: string) => {
-      if (!scope?.isCurrent()) throw new Error('Task connection changed.');
-      return interruptDelegatedTask(
-        scope.apiBase,
-        sessionId,
-        {},
-        { requestScope: scope },
-      );
+      return taskActions.stop(sessionId);
     },
-    onError: (error) => setNotice(error.message),
   });
   const retryFailed = useMutation({
     mutationFn: async (sessionId: string) => {
@@ -355,7 +383,7 @@ export function ProjectTaskRoomConversation({
       void history.refetch();
       void requests.refetch();
     },
-    onError: (error) => setNotice(error.message),
+    onError: (error) => setNotice(describeStationFailure(error).body),
   });
   const roots = new Map<string, number>();
   for (const record of records)
@@ -382,222 +410,301 @@ export function ProjectTaskRoomConversation({
           record.threadSessionId === thread,
       )
     : [];
-  const message = (
+  const viewerId = shared?.live?.viewerActorId;
+  const isKept = (execution: { sessionId: string; turnId: string }) =>
+    kept.has(`${execution.sessionId}:${execution.turnId}`) ||
+    !!references.data?.some(
+      (reference) =>
+        reference.state === 'available' &&
+        reference.sessionId === execution.sessionId &&
+        reference.turnId === execution.turnId,
+    );
+  const toRow = (
     record: ProjectTaskRoomBrowserRecord,
-    previous?: ProjectTaskRoomBrowserRecord,
     inThread = false,
-  ) => {
-    const authorLabel =
-      record.actor.standing === 'member' && !collaborationEnabled
-        ? 'Teammate'
-        : record.actor.label;
+  ): RoomConversationRow => {
+    const id = String(record.sequence);
     if (
       record.body.kind === 'live-work-finished' &&
       record.body.outcome === 'failed'
     ) {
       const sessionId = record.body.sessionId;
-      return (
-        <li className="task-room-system task-room-failed" key={record.sequence}>
-          <span>{record.actor.label} couldn’t finish</span>
-          <Time at={record.occurredAt} />
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={
-              !writable ||
-              retryFailed.isPending ||
-              !requests.data?.records.some(
-                (item) => item.sessionId === sessionId,
-              )
-            }
-            onClick={() => retryFailed.mutate(sessionId)}
-          >
-            Retry
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => void openRun(sessionId)}
-          >
-            Open run
-          </Button>
-        </li>
-      );
+      return {
+        id,
+        kind: 'system',
+        tone: 'failed',
+        at: record.occurredAt,
+        text: `${record.actor.label} couldn’t finish`,
+        actions: (
+          <>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={
+                !writable ||
+                retryFailed.isPending ||
+                !requests.data?.records.some(
+                  (item) => item.sessionId === sessionId,
+                )
+              }
+              onClick={() => retryFailed.mutate(sessionId)}
+            >
+              Retry
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => void openRun(sessionId)}
+            >
+              Open run
+            </Button>
+          </>
+        ),
+      };
     }
     if (record.system || record.body.kind !== 'human-message')
-      return (
-        <li className="task-room-system" key={record.sequence}>
-          {record.system && <span>{record.actor.label} · </span>}
-          <span>{systemText(record)}</span> <Time at={record.occurredAt} />
-        </li>
-      );
-    const grouped =
-      previous?.body.kind === 'human-message' &&
-      !previous.system &&
-      (previous.actor.id ?? previous.actor.label) ===
-        (record.actor.id ?? record.actor.label) &&
-      previous.actor.kind === record.actor.kind;
+      return {
+        id,
+        kind: 'system',
+        at: record.occurredAt,
+        body: (
+          <>
+            {record.system && <span>{record.actor.label} · </span>}
+            <span>{systemText(record)}</span>
+          </>
+        ),
+      };
+    const authorLabel =
+      record.actor.standing === 'member' && !collaborationEnabled
+        ? 'Teammate'
+        : record.actor.label;
     const execution = record.execution;
-    const mention = /^\*\*@(.+?)\*\*\s+/.exec(record.body.text);
     const replies = execution
       ? records.filter(
           (item) =>
             item.sequence !== record.sequence &&
             (item.execution?.sessionId === execution.sessionId ||
               item.threadSessionId === execution.sessionId),
-        ).length
-      : 0;
-    return (
-      <li
-        className={`task-room-message${grouped ? ' task-room-message--grouped' : ''}`}
-        key={record.sequence}
-      >
-        {!grouped && (
-          <RoomAvatar
-            name={authorLabel}
-            agent={record.actor.kind === 'agent'}
-          />
-        )}
-        <article>
-          <header>
-            {!grouped && (
-              <>
-                <strong>{authorLabel}</strong>
-                {record.actor.kind === 'agent' && (
-                  <span className="task-room-agent-badge">Agent</span>
-                )}
-              </>
-            )}
-            <Time at={record.occurredAt} compact={grouped} />
-          </header>
-          <TaskRoomAttachmentImages
-            attachments={record.body.attachments}
-            taskId={taskId}
-            taskCreatedAt={taskCreatedAt ?? ''}
-          />
-          <div className="task-room-message-content">
-            {execution ? (
+        )
+      : [];
+    const repliers = [
+      ...new Map(
+        replies.map((item) => [
+          item.actor.id ?? `${item.actor.kind}:${item.actor.label}`,
+          item.actor,
+        ]),
+      ).values(),
+    ].slice(0, 3);
+    const lastReply = replies.at(-1)?.occurredAt;
+    return {
+      id,
+      kind: 'message',
+      author: {
+        // Records without an actor id fall back to kind and label.
+        id: record.actor.id ?? `${record.actor.kind}:${record.actor.label}`,
+        label: authorLabel,
+        agent: record.actor.kind === 'agent',
+      },
+      at: record.occurredAt,
+      own: !!viewerId && record.actor.id === viewerId,
+      attachments: (
+        <TaskRoomAttachmentImages
+          attachments={record.body.attachments}
+          taskId={taskId}
+          taskCreatedAt={taskCreatedAt ?? ''}
+        />
+      ),
+      ...(execution
+        ? {
+            body: (
               <RoomAnswer
                 text={record.body.text}
                 expanded={expanded.has(record.sequence)}
-                onToggle={() => {
-                  anchored.current = false;
+                onToggle={() =>
                   setExpanded((current) => {
                     const next = new Set(current);
                     if (next.has(record.sequence)) next.delete(record.sequence);
                     else next.add(record.sequence);
                     return next;
-                  });
-                }}
+                  })
+                }
               />
-            ) : (
-              <div className="task-room-message-text">
-                {mention ? (
-                  <>
-                    <span className="task-room-mention">@{mention[1]}</span>
-                    <LazyMarkdown>
-                      {record.body.text.slice(mention[0].length)}
-                    </LazyMarkdown>
-                  </>
-                ) : (
-                  <LazyMarkdown>{record.body.text}</LazyMarkdown>
-                )}
-              </div>
-            )}
-          </div>
-          {execution && (
-            <ActionRow
-              className="task-room-message-actions"
-              primary={
-                !inThread && (
+            ),
+            footer:
+              !inThread &&
+              (replies.length || workingOn(execution.sessionId)) ? (
+                <RoomThreadSummary
+                  repliers={repliers.map((actor) => ({
+                    key: actor.id ?? `${actor.kind}:${actor.label}`,
+                    label: actor.label,
+                    agent: actor.kind === 'agent',
+                  }))}
+                  count={replies.length}
+                  lastAt={lastReply}
+                  disabled={followup.isPending}
+                  onOpen={() => changeThread(execution.sessionId)}
+                  working={workingOn(execution.sessionId)}
+                />
+              ) : undefined,
+            actions: (
+              <ActionRow
+                className="task-room-message-actions"
+                primary={
+                  !inThread && !replies.length ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={followup.isPending}
+                      onClick={() => changeThread(execution.sessionId)}
+                    >
+                      Reply in thread
+                    </Button>
+                  ) : undefined
+                }
+                secondary={
                   <Button
                     variant="ghost"
                     size="sm"
-                    disabled={followup.isPending}
-                    onClick={() => changeThread(execution.sessionId)}
+                    disabled={keep.isPending || isKept(execution)}
+                    onClick={async () => {
+                      try {
+                        await keep.mutateAsync({
+                          taskId,
+                          kind: 'turn',
+                          sessionId: execution.sessionId,
+                          turnId: execution.turnId,
+                          sourceSurface: 'task-room',
+                        });
+                        setKept((current) =>
+                          new Set(current).add(
+                            `${execution.sessionId}:${execution.turnId}`,
+                          ),
+                        );
+                        setNotice('Answer kept in Results.');
+                      } catch (error) {
+                        setNotice(describeStationFailure(error).body);
+                      }
+                    }}
                   >
-                    {replies
-                      ? `${replies} ${replies === 1 ? 'reply' : 'replies'}`
-                      : 'Reply in thread'}
+                    {isKept(execution) ? 'Kept' : 'Keep'}
                   </Button>
-                )
-              }
-              secondary={
+                }
+                overflowLabel="More answer actions"
+                overflow={[
+                  {
+                    key: 'open-run',
+                    label: 'Open full run',
+                    onSelect: () => void openRun(execution.sessionId),
+                  },
+                ]}
+              />
+            ),
+          }
+        : { text: record.body.text }),
+    };
+  };
+  const runningRows = running.length ? (
+    <div className="task-room-live">
+      {running.map((participant) => (
+        <div
+          className="task-room-running"
+          role="status"
+          key={participant.actor.actorId}
+        >
+          <RoomAvatar name={participant.actor.label} agent />
+          <div className="task-room-running__main">
+            {participant.work.workState === 'blocked' &&
+            participant.work.workName === "Answer couldn't be posted" ? (
+              <span className="task-room-running__line">
+                <strong>{participant.actor.label}</strong>
+                <span>Answer couldn't be posted</span>
+              </span>
+            ) : (
+              <span className="task-room-running__text">
+                <span className="task-room-running__line">
+                  <strong>{participant.actor.label}</strong>
+                  <span>is {participant.work.workState}</span>
+                  <span className="task-room-live-dots" aria-hidden="true">
+                    <span />
+                    <span />
+                    <span />
+                  </span>
+                </span>
+                <span className="task-room-running__meta">
+                  {[
+                    participant.work.workName &&
+                    participant.work.workName !== 'Project task work'
+                      ? participant.work.workName
+                      : '',
+                    participant.work.startedAt
+                      ? formatDuration(now - participant.work.startedAt)
+                      : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </span>
+            )}
+            <span className="task-room-running__actions">
+              {participant.work.workState === 'blocked' &&
+              participant.work.workName === "Answer couldn't be posted" ? (
                 <Button
                   variant="ghost"
                   size="sm"
-                  disabled={
-                    keep.isPending ||
-                    kept.has(`${execution.sessionId}:${execution.turnId}`) ||
-                    references.data?.some(
-                      (reference) =>
-                        reference.state === 'available' &&
-                        reference.sessionId === execution.sessionId &&
-                        reference.turnId === execution.turnId,
-                    )
-                  }
-                  onClick={async () => {
-                    try {
-                      await keep.mutateAsync({
-                        taskId,
-                        kind: 'turn',
-                        sessionId: execution.sessionId,
-                        turnId: execution.turnId,
-                        sourceSurface: 'task-room',
-                      });
-                      setKept((current) =>
-                        new Set(current).add(
-                          `${execution.sessionId}:${execution.turnId}`,
-                        ),
-                      );
-                      setNotice('Answer kept in Results.');
-                    } catch (error) {
-                      setNotice(
-                        error instanceof Error
-                          ? error.message
-                          : 'Could not keep this answer.',
-                      );
-                    }
-                  }}
+                  onClick={() => void openRun(participant.work.sessionId)}
                 >
-                  {kept.has(`${execution.sessionId}:${execution.turnId}`) ||
-                  references.data?.some(
-                    (reference) =>
-                      reference.state === 'available' &&
-                      reference.sessionId === execution.sessionId &&
-                      reference.turnId === execution.turnId,
-                  )
-                    ? 'Kept'
-                    : 'Keep'}
+                  Open full run
                 </Button>
-              }
-              overflowLabel="More answer actions"
-              overflow={[
-                {
-                  key: 'open-run',
-                  label: 'Open full run',
-                  onSelect: () => void openRun(execution.sessionId),
-                },
-              ]}
-            />
-          )}
-        </article>
-      </li>
-    );
-  };
+              ) : (
+                <>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => void openRun(participant.work.sessionId)}
+                  >
+                    Watch
+                  </Button>
+                  <ConversationStopControl
+                    intent={{ kind: 'task', name: participant.actor.label }}
+                    capability={stopCapability}
+                    stopPending={stop.isPending}
+                    onCancel={() =>
+                      stop.mutateAsync(participant.work.sessionId)
+                    }
+                  />
+                </>
+              )}
+            </span>
+          </div>
+        </div>
+      ))}
+    </div>
+  ) : undefined;
+  const previousThread = useRef(thread);
+  useLayoutEffect(() => {
+    if (previousThread.current === thread) return;
+    previousThread.current = thread;
+    replyAttachments.clear();
+    replyOperation.current = undefined;
+    setAttachBrief(true);
+    setUncertain(false);
+    setNotice('');
+  }, [replyAttachments, thread]);
+
   const changeThread = (next?: string) => {
     if (next === thread || followupPending.current) return;
     guard(() => {
       if (followupPending.current) return;
-      setThread(next);
-      setReply('');
-      replyAttachments.clear();
-      replyOperation.current = undefined;
-      setAttachBrief(true);
-      setUncertain(false);
-      setNotice('');
+      if (threadAddress) threadAddress.open(next);
+      else setLocalThread(next);
     });
   };
+  const canReply =
+    writable &&
+    (!!reply.trim() || replyAttachments.files.length > 0) &&
+    !replyAttachments.busy &&
+    !followup.isPending &&
+    !uncertain;
   return (
     <section
       className={`project-task-room-conversation${thread ? ' task-room-conversation--thread-open' : ''}`}
@@ -607,6 +714,8 @@ export function ProjectTaskRoomConversation({
         sheet={{
           label: `${threadRecords[0]?.actor.label ?? 'Agent'} · Thread`,
           onDismiss: () => changeThread(),
+          page: true,
+          historyMode: threadAddress ? 'route' : 'entry',
         }}
         companion={
           thread ? (
@@ -621,57 +730,34 @@ export function ProjectTaskRoomConversation({
                   <CloseGlyph />
                 </IconButton>
               </header>
-              <ol className="task-room-thread-messages">
-                {threadRecords.map((record, index) =>
-                  message(record, threadRecords[index - 1], true),
-                )}
-              </ol>
-              <form
-                className="task-room-composer task-room-thread-composer"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  if (
-                    writable &&
-                    (reply.trim() || replyAttachments.files.length) &&
-                    !replyAttachments.busy &&
-                    !followup.isPending &&
-                    !uncertain
-                  )
-                    followup.mutate();
+              <RoomConversation
+                label="Thread messages"
+                regionLabel="Messages in this thread"
+                className="task-room-thread-messages"
+                rows={threadRecords.map((record) => toRow(record, true))}
+              />
+              <RoomComposer
+                id="task-thread-reply"
+                className="task-room-thread-composer"
+                label="Reply to this agent"
+                placeholder="Reply in thread…"
+                value={reply}
+                onValueChange={(value) => {
+                  setReply(value);
+                  setNotice('');
+                  replyOperation.current = undefined;
                 }}
-              >
-                <label className="sr-only" htmlFor="task-thread-reply">
-                  Reply to this agent
-                </label>
-                <TaskRoomAttachmentComposer
-                  attachments={replyAttachments}
-                  locked={!writable || followup.isPending || uncertain}
-                  owner={`${thread}|${scope?.authorityKey}`}
-                >
-                  <TaskRoomMessageInput
-                    onSend={() => {
-                      if (
-                        writable &&
-                        (reply.trim() || replyAttachments.files.length) &&
-                        !replyAttachments.busy &&
-                        !followup.isPending &&
-                        !uncertain
-                      )
-                        followup.mutate();
-                    }}
-                    id="task-thread-reply"
-                    value={reply}
-                    rows={1}
-                    placeholder="Reply…"
-                    onChange={(event) => {
-                      setReply(event.target.value);
-                      setNotice('');
-                      replyOperation.current = undefined;
-                    }}
-                    readOnly={!writable || followup.isPending || uncertain}
-                  />
-                </TaskRoomAttachmentComposer>
-                <div className="task-room-composer-actions">
+                onSend={() => followup.mutate()}
+                canSend={canReply}
+                pending={followup.isPending}
+                sendLabel="Send reply"
+                readOnly={!writable || followup.isPending || uncertain}
+                attachments={{
+                  port: replyAttachments,
+                  locked: !writable || followup.isPending || uncertain,
+                  owner: `${thread}|${scope?.authorityKey}`,
+                }}
+                tools={
                   <label className="task-room-brief-choice">
                     <input
                       type="checkbox"
@@ -681,162 +767,74 @@ export function ProjectTaskRoomConversation({
                     />
                     Brief attached
                   </label>
-                  <Button
-                    className="task-room-send"
-                    aria-label={followup.isPending ? 'Sending…' : 'Send reply'}
-                    pending={followup.isPending}
-                    pendingLabel="Sending…"
-                    type="submit"
-                    disabled={
-                      !writable ||
-                      (!reply.trim() && !replyAttachments.files.length) ||
-                      replyAttachments.busy ||
-                      followup.isPending ||
-                      uncertain
-                    }
-                  >
-                    Send
-                  </Button>
-                </div>
-              </form>
-              {attachBrief &&
-                requests.data?.context?.text.includes(
-                  'Brief shortened to fit',
-                ) && (
-                  <p className="task-room-inline-status" role="status">
-                    The brief exceeds 16,000 characters. A shortened version
-                    with a notice will be attached.
-                  </p>
-                )}
-              {notice && (
-                <p className="task-room-inline-status" role="status">
-                  {notice}{' '}
-                  {uncertain && (
-                    <Button size="sm" onClick={() => void openRun(thread)}>
-                      Open full run
-                    </Button>
-                  )}
-                </p>
-              )}
+                }
+                below={
+                  <>
+                    {attachBrief &&
+                      requests.data?.context?.text.includes(
+                        'Brief shortened to fit',
+                      ) && (
+                        <p className="room-composer__status" role="status">
+                          The brief exceeds 16,000 characters. A shortened
+                          version with a notice will be attached.
+                        </p>
+                      )}
+                    {notice && (
+                      <p className="room-composer__status" role="status">
+                        {notice}{' '}
+                        {uncertain && (
+                          <Button
+                            size="sm"
+                            onClick={() => void openRun(thread)}
+                          >
+                            Open full run
+                          </Button>
+                        )}
+                      </p>
+                    )}
+                  </>
+                }
+              />
             </section>
           ) : null
         }
       >
-        <div
-          className="task-room-messages"
-          ref={messages}
-          onScroll={() => {
-            const list = messages.current;
-            if (!list) return;
-            anchored.current =
-              list.scrollHeight - list.scrollTop - list.clientHeight < 80;
-            setJumpToLatest(!anchored.current);
-            if (
-              list.scrollTop === 0 &&
-              !anchored.current &&
-              allVisible.length > historyWindow
-            )
-              loadEarlier();
-          }}
-        >
-          {allVisible.length > historyWindow && (
-            <Button variant="ghost" onClick={loadEarlier}>
-              Load earlier messages
-            </Button>
+        <SharedTaskHistoryList
+          records={visible}
+          readable={readable}
+          pending={history.isLoading}
+          failed={history.isError}
+          outcome={historyProjection.outcome}
+          hasEarlier={allVisible.length > historyWindow || history.hasNextPage}
+          loadingEarlier={history.isFetchingNextPage}
+          onLoadEarlier={() =>
+            allVisible.length > historyWindow
+              ? setHistoryWindow((count) => count + HISTORY_WINDOW)
+              : void history.fetchNextPage()
+          }
+          onRetry={() =>
+            void (history.isFetchNextPageError
+              ? history.fetchNextPage()
+              : history.refetch())
+          }
+          label="Task room history"
+          emptyLabel="Start the conversation"
+          renderList={(list) => (
+            <RoomConversation
+              label={list.label}
+              regionLabel="Messages in this Task room"
+              className="task-room-messages"
+              rows={list.records.map((record) => toRow(record))}
+              loading={list.pending}
+              status={list.status}
+              empty={list.empty}
+              hasOlder={list.hasEarlier}
+              loadingOlder={list.loadingEarlier}
+              onLoadOlder={list.onLoadEarlier}
+              trailing={runningRows}
+            />
           )}
-          {history.isLoading && (
-            <SkeletonList count={2} label="Loading messages" />
-          )}
-          {history.isError && (
-            <p role="alert">
-              Room history is unavailable.{' '}
-              <Button onClick={() => void history.refetch()}>Retry</Button>
-            </p>
-          )}
-          {capabilities && !capabilities.historyRead && (
-            <p role="status">History is not shared with this connection.</p>
-          )}
-          {!visible.length &&
-            !history.isLoading &&
-            !history.hasNextPage &&
-            !history.isError &&
-            capabilities?.historyRead && (
-              <Empty
-                variant="compact"
-                label="Start the conversation"
-                description="Share a thought, shape the brief, or ask an agent to work on this Task."
-              />
-            )}
-          <ol aria-live="polite" aria-label="Task room history">
-            {visible.map((record, index) =>
-              message(record, visible[index - 1]),
-            )}
-          </ol>
-          {running.map((participant) => (
-            <div
-              className="task-room-running"
-              role="status"
-              key={participant.actor.actorId}
-            >
-              <span className="task-room-live-dot" />
-              <strong>{participant.actor.label}</strong>
-              {participant.work.workState === 'blocked' &&
-              participant.work.workName === "Answer couldn't be posted" ? (
-                <>
-                  <span>Answer couldn't be posted ·</span>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => void openRun(participant.work.sessionId)}
-                  >
-                    Open full run
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <span>is {participant.work.workState}</span>
-                  {participant.work.startedAt && (
-                    <span>
-                      ·{' '}
-                      {Math.max(
-                        0,
-                        Math.floor((now - participant.work.startedAt) / 60000),
-                      )}
-                      m
-                    </span>
-                  )}
-                  {participant.work.workName &&
-                    participant.work.workName !== 'Project task work' && (
-                      <span>· {participant.work.workName}</span>
-                    )}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => void openRun(participant.work.sessionId)}
-                  >
-                    Watch
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={!writable || stop.isPending}
-                    onClick={() => stop.mutate(participant.work.sessionId)}
-                  >
-                    Stop
-                  </Button>
-                </>
-              )}
-            </div>
-          ))}
-          {pages.some((page) => page.kind === 'gap') && (
-            <p role="alert">Earlier room history is unavailable.</p>
-          )}
-        </div>
-        {jumpToLatest && (
-          <Button variant="ghost" className="task-room-jump" onClick={goLatest}>
-            Jump to latest
-          </Button>
-        )}
+        />
         {records
           .filter(
             (record) =>
@@ -890,18 +888,28 @@ export function ProjectTaskRoomConversation({
   );
 }
 
-export function TaskRoomHistoryDetails({ taskId }: { taskId: string }) {
+export function TaskRoomHistoryDetails({
+  taskId,
+  requestScope,
+}: {
+  taskId: string;
+  requestScope: ReturnType<typeof useHostRequestAuthorityScope>;
+}) {
   const history = useProjectTaskRoomHistoryQuery(taskId);
+  const readable =
+    requestScope?.isCurrent() === true && !taskHistoryReadDenied(history.error);
   return (
     <details
       className="task-workspace__record-details"
       aria-busy={history.isFetching}
       onToggle={(event) => {
-        if (event.currentTarget.open) void history.refetch();
+        if (readable && event.currentTarget.open) void history.refetch();
       }}
     >
       <summary>Raw room history</summary>
-      {history.isError ? (
+      {!readable ? (
+        <p role="status">History is not shared with this connection.</p>
+      ) : history.isError ? (
         <p role="alert">Room history unavailable.</p>
       ) : (
         <pre>{JSON.stringify(history.data?.pages ?? [], null, 2)}</pre>

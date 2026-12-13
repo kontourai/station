@@ -1,0 +1,17 @@
+{
+  "revision": "1e6589aebc4a26c6cd79f1fe67ba50d40429fdfa",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the sole testing-guide prose addition against 1e6589aeb fixture, registry, shared journey and baseline/injected/restored browser results. The new optional mixed-age workload and non-comparability limits do not alter existing verification, server/UI instruction, fixture, heavy-slot, pre-push or promotion contracts cited by operations context, code-quality and scoped AGENTS. This is delta review, not renewed qualification of unrelated journeys.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed the sole testing-guide prose addition against 1e6589aeb fixture, registry, shared journey and baseline/injected/restored browser results. The new optional mixed-age workload and non-comparability limits do not alter existing verification, server/UI instruction, fixture, heavy-slot, pre-push or promotion contracts cited by operations context, code-quality and scoped AGENTS. This is delta review, not renewed qualification of unrelated journeys.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed the sole testing-guide prose addition against 1e6589aeb fixture, registry, shared journey and baseline/injected/restored browser results. The new optional mixed-age workload and non-comparability limits do not alter existing verification, server/UI instruction, fixture, heavy-slot, pre-push or promotion contracts cited by operations context, code-quality and scoped AGENTS. This is delta review, not renewed qualification of unrelated journeys.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed the sole testing-guide prose addition against 1e6589aeb fixture, registry, shared journey and baseline/injected/restored browser results. The new optional mixed-age workload and non-comparability limits do not alter existing verification, server/UI instruction, fixture, heavy-slot, pre-push or promotion contracts cited by operations context, code-quality and scoped AGENTS. This is delta review, not renewed qualification of unrelated journeys.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the sole testing-guide prose addition against 1e6589aeb fixture, registry, shared journey and baseline/injected/restored browser results. The new optional mixed-age workload and non-comparability limits do not alter existing verification, server/UI instruction, fixture, heavy-slot, pre-push or promotion contracts cited by operations context, code-quality and scoped AGENTS. This is delta review, not renewed qualification of unrelated journeys.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed the sole testing-guide prose addition against 1e6589aeb fixture, registry, shared journey and baseline/injected/restored browser results. The new optional mixed-age workload and non-comparability limits do not alter existing verification, server/UI instruction, fixture, heavy-slot, pre-push or promotion contracts cited by operations context, code-quality and scoped AGENTS. This is delta review, not renewed qualification of unrelated journeys.","inputs":["docs/guides/testing.md"]}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "revision": "3dba90ddd78ae709f3b92c38172b267651d0bc9c",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the module map and the getting-started guide against the change to the chat dock's draft reporting: it only publishes whether the open New chat draft holds text, so the Customize Ask button can keep a draft with text. New chat, drafts and the dock behave as those pages describe.","inputs":["src-ui/src/components/chat-dock/useChatDockOverlays.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the module map and the getting-started guide against the change to the chat dock's draft reporting: it only publishes whether the open New chat draft holds text, so the Customize Ask button can keep a draft with text. New chat, drafts and the dock behave as those pages describe.","inputs":["src-ui/src/components/chat-dock/useChatDockOverlays.ts"]}
+  ]
+}

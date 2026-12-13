@@ -1,0 +1,7 @@
+{
+  "revision": "011c69d411563a715904a121abc54049d06b0e4c",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Delta review at 011c69d41 for tests/task-first-home.spec.ts and tests/helpers/task-first-home.ts: traced shipped account-menu project-help selection through header launch, real request payload and rendered transcript. Preserved sidebar/maximize/restore and URL checks; exact typed known Project reads retain unknown-request rejection. Fresh production Chromium baseline fails obsolete selector/audit; repaired and restored journey pass; dropping production launch project scope fails new payload assertion. Five sibling Home controls pass including 1280/390 history, typing, refresh/failure/recovery. Matrix remains a representative routing map with mocked Home and explicit non-device/non-full-coverage limits; no prose change or full-surface qualification is warranted.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/helpers/task-first-home.ts","tests/task-first-home.spec.ts"]}
+  ]
+}

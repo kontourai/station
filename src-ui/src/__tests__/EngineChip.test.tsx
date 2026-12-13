@@ -65,7 +65,7 @@ describe('agentEngineDescriptor', () => {
       ).toEqual({ name: 'Codex' });
     });
 
-    test('Station engine identity wins over the bound model connection name', () => {
+    test('Station engine identity wins over the bound provider name', () => {
       expect(
         agentEngineDescriptor({
           slug: 'my-bedrock-agent',

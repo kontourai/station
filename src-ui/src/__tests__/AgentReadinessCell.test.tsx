@@ -27,7 +27,7 @@ const CLI_MISSING: ReadinessAgent = {
 
 const MODEL_MISSING: ReadinessAgent = {
   available: false,
-  unavailableReason: 'No model connection is configured.',
+  unavailableReason: 'No provider is configured.',
   unavailableFix: { kind: 'model-connection' },
 };
 
@@ -140,7 +140,7 @@ describe('AgentReadinessCell — the compact header form (station#4521)', () => 
       'a caution row shortens ONLY its label, keeping its caution tone',
       MODEL_MISSING,
       'Not set up',
-      'Needs: No model connection is configured.',
+      'Needs: No provider is configured.',
       'caution',
     ],
     [

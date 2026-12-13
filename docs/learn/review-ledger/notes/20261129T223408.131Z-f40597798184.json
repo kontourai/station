@@ -1,0 +1,21 @@
+{
+  "revision": "2406f3b022c4d2fe3bdff0dd07e9cdceb00f8e0e",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Edited the Dialog paragraph: the shared Dialog body is a keyboard stop only while its content overflows (Dialog.tsx useOverflows), where it was always a stop. Checked against Dialog.tsx and its chrome test; other sections were not re-read.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/Dialog.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the open-file passage that cites JobDetail.tsx: scheduled output is still opened from the run table with its RunOutputRef through /api/runs/output. The component now imports its own stylesheet, uses the shared Button for Output and focuses the newest attempt of a linked occurrence; none of that changes the route or the output contract. The rest of the page was not re-read.","inputs":["docs/reference/api.md","src-ui/src/components/scheduler/JobDetail.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the theming, backend-patterns and frontend-patterns pages and src-ui/AGENTS.md against the one change to the shared Dialog: its body is focusable only while it overflows. None describes the body's tab stop, its tabindex or its scroll behaviour; their claims are about chrome, tokens and which component to use.","inputs":["src-ui/src/components/Dialog.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the theming, backend-patterns and frontend-patterns pages and src-ui/AGENTS.md against the one change to the shared Dialog: its body is focusable only while it overflows. None describes the body's tab stop, its tabindex or its scroll behaviour; their claims are about chrome, tokens and which component to use.","inputs":["src-ui/src/components/Dialog.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the theming, backend-patterns and frontend-patterns pages and src-ui/AGENTS.md against the one change to the shared Dialog: its body is focusable only while it overflows. None describes the body's tab stop, its tabindex or its scroll behaviour; their claims are about chrome, tokens and which component to use.","inputs":["src-ui/src/components/Dialog.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the theming, backend-patterns and frontend-patterns pages and src-ui/AGENTS.md against the one change to the shared Dialog: its body is focusable only while it overflows. None describes the body's tab stop, its tabindex or its scroll behaviour; their claims are about chrome, tokens and which component to use.","inputs":["src-ui/src/components/Dialog.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the theming, backend-patterns and frontend-patterns pages and src-ui/AGENTS.md against the one change to the shared Dialog: its body is focusable only while it overflows. None describes the body's tab stop, its tabindex or its scroll behaviour; their claims are about chrome, tokens and which component to use.","inputs":["src-ui/src/components/Dialog.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the getting-started guide's Automations passages against the change to the view stylesheet: the run table's rules moved to the table component's own stylesheet and the dead action-button rules were removed. The guide describes the page's words and steps, not its stylesheet.","inputs":["src-ui/src/views/ScheduleView.css"]}
+  ]
+}

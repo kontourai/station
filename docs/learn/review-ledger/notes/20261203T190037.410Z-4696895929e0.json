@@ -1,0 +1,33 @@
+{
+  "revision": "9cc9e515a883fa878f9d5a8433d16f016622e384",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the page against this round's change to the registry recheck route and the PATH capture in cli-auth. It names neither the recheck handler nor the PATH read, and its recheck mentions concern other subsystems. No claim changes.","inputs":["docs/architecture/module-map.md","src-server/routes/connections/acp.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked against the api.md edit about the registry recheck. The page's only recheck mention is terminal authorization; nothing about engine detection or the PATH read. No claim changes.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked against this round's removal of the Bedrock credential-lookup sharing from the status scan. The page's recheck mention concerns authored tools, and it makes no claim about the status scan's probes. No claim changes.","inputs":["docs/guides/agent-configuration.md","src-server/providers/llm/bedrock.ts","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Re-read the Check again paragraph against the route and cli-auth. Added that a look could not be made when the path could not be read again, which matches the recheck handler returning unobserved with reason failed. The Bedrock section describes the bounded credential-chain check only and is unchanged by reverting the sharing.","inputs":["docs/guides/connections.md","src-server/providers/llm/bedrock.ts","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked against the cli-auth change. The page does not describe the login-shell PATH capture, the fresh re-check read or its return value. No claim changes.","inputs":["docs/guides/development.md","src-server/providers/auth/cli-auth.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked against the api.md and sdk.md edits. It does not describe the recheck detection reasons; it points to those references. No claim changes.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked against the connections.md edit. The page's recheck mention is publication currentness, unrelated to engine detection. No claim changes.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked against the status-route change, which now leaves the Bedrock credential check as it was and keeps the Ollama signal. The page's recheck mentions concern source access and turns, not the status scan. No claim changes.","inputs":["docs/guides/self-configuring-agent.md","src-server/providers/llm/bedrock.ts","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Rewrote the recheck paragraph to match the code: the budget ends the Ollama request only, overlapping checks wait for one another and each read the PATH itself, and a PATH that cannot be read again yields unobserved with reason failed. Verified against acp.ts and cli-auth.ts and the acp-recheck-path-freshness tests.","inputs":["docs/reference/api.md","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked against the status-route change. The page's recheck mentions are about the writer and challenge expiry; it does not describe the engine observation. No claim changes.","inputs":["docs/reference/contracts.md","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Added that the failed reason includes a PATH that could not be read again, matching the route. The detection shape, the reasons and the order guard are unchanged.","inputs":["docs/reference/sdk.md","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked against the status-route change. Its recheck mentions are deadlines and notification authorization, unrelated to engine detection. No claim changes.","inputs":["docs/reference/shared.md","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked against the status-route change. The example does not mention the recheck, the PATH read or the Bedrock check. No claim changes.","inputs":["examples/self-configuring-agent/README.md","src-server/providers/llm/bedrock.ts","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked against the sdk.md edit. The page does not state the unobserved reasons. No claim changes.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

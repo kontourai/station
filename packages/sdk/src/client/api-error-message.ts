@@ -68,12 +68,22 @@ export class StationHttpError extends Error {
   readonly previewId?: string;
   readonly settingsPath?: string;
 
+  /**
+   * `false` only when a write route said, in its own answer, that it refused
+   * the request before it stored anything (`persisted: false`). Absent
+   * everywhere else, and absence proves nothing: a status alone never says the
+   * write did not happen, so a caller that must tell the person "nothing was
+   * saved" requires this marker and otherwise reconciles against the record.
+   */
+  readonly persisted?: false;
+
   constructor(
     status: number,
     message?: string,
     options?: {
       retryAfterMs?: number;
       code?: string;
+      persisted?: false;
       details?: unknown;
       previewId?: string;
       settingsPath?: string;
@@ -109,6 +119,9 @@ export class StationHttpError extends Error {
     }
     if (options?.code !== undefined) {
       this.code = options.code;
+    }
+    if (options?.persisted === false) {
+      this.persisted = false;
     }
     if (options?.details !== undefined) {
       this.details = options.details;
@@ -158,6 +171,8 @@ export interface EnvelopeFailure {
   settingsPath?: string;
   /** `Retry-After` (delta-seconds only), in milliseconds. */
   retryAfterMs?: number;
+  /** The write route's own `persisted: false`: it stored nothing. */
+  persisted?: false;
 }
 
 function record(value: unknown): Record<string, unknown> | undefined {
@@ -306,6 +321,7 @@ export function readEnvelopeFailure(
   ) {
     failure.failurePhase = raw.failurePhase;
   }
+  if (raw?.persisted === false) failure.persisted = false;
   if (raw?.code === 'feature_preview_disabled') {
     if (typeof raw.previewId === 'string') failure.previewId = raw.previewId;
     if (typeof raw.settingsPath === 'string')

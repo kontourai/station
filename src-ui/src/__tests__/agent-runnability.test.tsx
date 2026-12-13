@@ -95,7 +95,7 @@ const STATION_ENGINE_NO_MODEL: AgentData = {
   name: 'Station (no model)',
   engineId: 'station',
   available: false,
-  unavailableReason: 'No chat-capable model connection is configured.',
+  unavailableReason: 'No chat-capable provider is configured.',
   unavailableFix: { kind: 'model-connection' },
 } as unknown as AgentData;
 
@@ -164,7 +164,7 @@ describe('agentRunnability', () => {
     // then its own sentence is the reason.
     expect(agentRunnability(STATION_ENGINE_NO_MODEL)).toEqual({
       runnable: false,
-      reason: 'No chat-capable model connection is configured.',
+      reason: 'No chat-capable provider is configured.',
     });
   });
 

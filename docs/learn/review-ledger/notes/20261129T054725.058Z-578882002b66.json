@@ -1,0 +1,15 @@
+{
+  "revision": "55eeeefb0a5b74d448c73098b96a5afc51823952",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Edited the Automations row: the schedule and schedule-runs specs now exercise the automation page (the name link followed by Enter, run history and Output on the page, exact-run deep links by run id or log id, the Delete dialog's title). Checked against tests/schedule.spec.ts and tests/schedule-runs.spec.ts; other rows were not re-read.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/schedule-runs.spec.ts","tests/schedule.spec.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the open-file passage that cites JobDetail.tsx: scheduled output is still opened from the run table with its RunOutputRef through /api/runs/output, and the change to that component only widens which id focuses a run row. The rest of the page was not re-read for this change.","inputs":["docs/reference/api.md","src-ui/src/components/scheduler/JobDetail.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"The only change is the overlay-confirm-dialog screen's wait: it now looks for the Delete dialog by its new title instead of the old one. Screen names, paths and baselines are untouched, so the testing, motion and usage-telemetry pages that cite the file make no claim it affects.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The only change is the overlay-confirm-dialog screen's wait: it now looks for the Delete dialog by its new title instead of the old one. Screen names, paths and baselines are untouched, so the testing, motion and usage-telemetry pages that cite the file make no claim it affects.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The only change is the overlay-confirm-dialog screen's wait: it now looks for the Delete dialog by its new title instead of the old one. Screen names, paths and baselines are untouched, so the testing, motion and usage-telemetry pages that cite the file make no claim it affects.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

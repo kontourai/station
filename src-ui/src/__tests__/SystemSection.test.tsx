@@ -1,7 +1,9 @@
 /** @vitest-environment jsdom */
 
 import { fireEvent, render, screen } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import type { ConnectedServerUpdates } from '../views/settings/ConnectedServerUpdates';
 import { SystemSection } from '../views/settings/SystemSection';
 
 vi.mock('@kontourai/station-sdk', () => ({
@@ -12,10 +14,26 @@ vi.mock('../views/settings/BuildProvenance', () => ({
   InstalledAppBuildProvenance: () => null,
 }));
 vi.mock('../views/settings/ConnectedServerUpdates', () => ({
-  // The real card renders its "Server · {name}" title as the heading this id
-  // names.
-  ConnectedServerUpdates: ({ headingId }: { headingId?: string }) => (
-    <h3 id={headingId}>Server · station</h3>
+  // Model a server with staged updates so SystemSection's policy field mounts.
+  ConnectedServerUpdates: ({
+    headingId,
+    downloadPolicy,
+  }: ComponentProps<typeof ConnectedServerUpdates>) => (
+    <>
+      <h3 id={headingId}>Server · station</h3>
+      {downloadPolicy}
+    </>
+  ),
+}));
+// The Station name row reads the name the active Station reports, which needs
+// the app's ConnectionsProvider (Settings always renders under it) and the
+// Station's cached status. The control's own behavior has its own test.
+vi.mock('../hooks/useActiveStationName', () => ({
+  useThisStationName: () => 'Studio Mac',
+}));
+vi.mock('../views/settings/StationNameControl', () => ({
+  StationNameControl: ({ currentName }: { currentName: string }) => (
+    <div data-testid="station-name-control">{currentName}</div>
   ),
 }));
 const platform = { isDesktop: false, isTauri: false };
@@ -61,7 +79,7 @@ describe('SystemSection', () => {
       ).not.toBeNull();
       // The desktop card is its own catalog row, rendered above the server.
       const desktopCard = screen
-        .getByText('Desktop app updates')
+        .getByRole('button', { name: 'Check for desktop app updates' })
         .closest('[data-catalog-id]');
       const serverCard = screen.getByRole('region', {
         name: 'Server · station',
@@ -100,6 +118,24 @@ describe('SystemSection', () => {
       ),
     ).not.toBeNull();
     expect(screen.getByText('station home backup')).not.toBeNull();
+  });
+
+  it('starts the Station name from the name every device shows', () => {
+    render(
+      <SystemSection
+        apiBase="http://station.test"
+        config={{} as never}
+        onChange={vi.fn()}
+        onExport={vi.fn()}
+        onImport={vi.fn(async () => undefined)}
+        onResetToDefaults={vi.fn()}
+      />,
+    );
+    const control = screen.getByTestId('station-name-control');
+    expect(control.textContent).toBe('Studio Mac');
+    expect(
+      control.closest('[data-catalog-id]')?.getAttribute('data-catalog-id'),
+    ).toBe('station-name');
   });
 
   it('reports a changed Log Level through the Settings save model', () => {

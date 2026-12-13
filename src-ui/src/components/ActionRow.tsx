@@ -20,7 +20,9 @@ export type { OverflowAction } from './ActionOverflowMenu';
  * and IS the row's one labelled action; the scan counts it as one.
  *
  * Order on screen is secondary, primary, overflow — the primary action sits
- * where a row's last button has always been, and the menu trails it.
+ * where a row's last button has always been, and the menu trails it. A page's
+ * own steps (Add provider, Add engine) read primary first, then the way back:
+ * `primaryFirst` swaps the two, left-aligned.
  */
 export function ActionRow({
   primary,
@@ -29,6 +31,7 @@ export function ActionRow({
   overflowLabel,
   label,
   className,
+  primaryFirst = false,
 }: {
   /** The action this row exists for. One element. */
   primary?: ReactNode;
@@ -52,6 +55,8 @@ export function ActionRow({
   /** Names the row as a group for assistive technology, when it needs one. */
   label?: string;
   className?: string;
+  /** Primary, then secondary: the order of a page's own steps. */
+  primaryFirst?: boolean;
 }) {
   if (!primary && !secondary && overflow.length === 0) return null;
   return (
@@ -59,8 +64,8 @@ export function ActionRow({
       className={className ? `action-row ${className}` : 'action-row'}
       {...(label ? { role: 'group', 'aria-label': label } : {})}
     >
-      {secondary}
-      {primary}
+      {primaryFirst ? primary : secondary}
+      {primaryFirst ? secondary : primary}
       <ActionOverflowMenu
         actions={overflow}
         label={overflowLabel}

@@ -14,10 +14,11 @@ import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { ProjectMetadata } from '../contexts/ProjectsContext';
 
-const { setProject, setLayout, navigate } = vi.hoisted(() => ({
+const { setProject, setLayout, navigate, route } = vi.hoisted(() => ({
   setProject: vi.fn(),
   setLayout: vi.fn(),
   navigate: vi.fn(),
+  route: { pathname: '/' },
 }));
 const layoutsQueryMock = vi.fn();
 const boardAvailabilityQueryMock = vi.fn();
@@ -37,7 +38,7 @@ vi.mock('../contexts/NavigationContext', () => {
     setProject,
     setLayout,
     // The row selects `pathname` to style the Session Board entry.
-    pathname: '/',
+    pathname: route.pathname,
   });
   return {
     useNavigation: (
@@ -61,9 +62,70 @@ const project: ProjectMetadata = {
 describe('ProjectSidebarRow', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    route.pathname = '/';
     boardAvailabilityQueryMock.mockReset();
     boardAvailabilityQueryMock.mockReturnValue({
       data: { hasBuilderRun: true },
+    });
+  });
+
+  describe('the current page', () => {
+    const workspaceButton = () =>
+      screen.getByRole('button', { name: 'Demo Project' });
+    const renderRow = (props: {
+      isActive: boolean;
+      activeLayout: string | null;
+    }) => {
+      layoutsQueryMock.mockReturnValue({ data: [] });
+      render(
+        <ProjectSidebarRow project={project} collapsed={false} {...props} />,
+      );
+    };
+
+    test('the row of the project whose own page is open is the current page', () => {
+      route.pathname = '/projects/demo';
+      renderRow({ isActive: true, activeLayout: null });
+
+      expect(workspaceButton().getAttribute('aria-current')).toBe('page');
+    });
+
+    test('another project is not', () => {
+      renderRow({ isActive: false, activeLayout: null });
+
+      expect(workspaceButton().getAttribute('aria-current')).toBeNull();
+    });
+
+    test('inside one of its views the view is current, not the row', () => {
+      route.pathname = '/projects/demo/layouts/code';
+      renderRow({ isActive: true, activeLayout: 'code' });
+
+      expect(workspaceButton().getAttribute('aria-current')).toBeNull();
+    });
+
+    test('a project whose slug is session-board keeps the row on its own page', () => {
+      layoutsQueryMock.mockReturnValue({ data: [] });
+      route.pathname = '/projects/session-board';
+      render(
+        <ProjectSidebarRow
+          project={{ ...project, slug: 'session-board', name: 'Board Club' }}
+          collapsed={false}
+          isActive
+          activeLayout={null}
+        />,
+      );
+
+      expect(
+        screen
+          .getByRole('button', { name: 'Board Club' })
+          .getAttribute('aria-current'),
+      ).toBe('page');
+    });
+
+    test('on its Session Board the Board is current, not the row', () => {
+      route.pathname = '/projects/demo/session-board';
+      renderRow({ isActive: true, activeLayout: null });
+
+      expect(workspaceButton().getAttribute('aria-current')).toBeNull();
     });
   });
 
@@ -212,7 +274,7 @@ describe('ProjectSidebarRow', () => {
     expect(container.querySelector('.sidebar__project-live-label')).toBeNull();
   });
 
-  test('keeps the hardcoded Board shortcut for a project without the layout', () => {
+  test('keeps the hardcoded Board shortcut for a project without the layout', async () => {
     layoutsQueryMock.mockReturnValue({
       data: [{ slug: 'coding', name: 'Coding', type: 'coding' }],
     });
@@ -226,6 +288,8 @@ describe('ProjectSidebarRow', () => {
       />,
     );
 
+    await screen.findByRole('button', { name: 'Coding' });
+
     // Only the hardcoded shortcut renders "Board" — the real per-project
     // layout list only has Coding here.
     expect(screen.getAllByRole('button', { name: 'Board' })).toHaveLength(1);
@@ -238,7 +302,7 @@ describe('ProjectSidebarRow', () => {
    * answer the route guard acts on, so a reader is never shown a Board they
    * would immediately be redirected out of.
    */
-  test('offers no Board shortcut when the server reports no Builder run', () => {
+  test('offers no Board shortcut when the server reports no Builder run', async () => {
     boardAvailabilityQueryMock.mockReturnValue({
       data: { hasBuilderRun: false },
     });
@@ -254,6 +318,8 @@ describe('ProjectSidebarRow', () => {
         collapsed={false}
       />,
     );
+
+    await screen.findByRole('button', { name: 'Coding' });
 
     // The chip row itself renders — this is the absence of one chip inside
     // it, not the absence of the whole sidebar.
@@ -282,7 +348,7 @@ describe('ProjectSidebarRow', () => {
     });
   });
 
-  test('hides the hardcoded shortcut once the project has a session-board layout instance', () => {
+  test('hides the hardcoded shortcut once the project has a session-board layout instance', async () => {
     layoutsQueryMock.mockReturnValue({
       data: [
         { slug: 'coding', name: 'Coding', type: 'coding' },
@@ -302,6 +368,8 @@ describe('ProjectSidebarRow', () => {
         collapsed={false}
       />,
     );
+
+    await screen.findByRole('button', { name: 'Session Board' });
 
     // Exactly one "Session Board" button remains: the real layout-list
     // entry. If the dedupe regressed, the hardcoded shortcut would add a
@@ -356,7 +424,7 @@ describe('collapsed project view navigation', () => {
     );
   });
   afterEach(() => vi.unstubAllGlobals());
-  test('opens views on demand, selects the layout and returns focus on Escape', () => {
+  test('opens views on demand, selects the layout and returns focus on Escape', async () => {
     layoutsQueryMock.mockReturnValue({
       data: [{ slug: 'coding', name: 'Coding' }],
       isPending: false,
@@ -374,7 +442,7 @@ describe('collapsed project view navigation', () => {
         />
       </StrictMode>,
     );
-    const trigger = screen.getByRole('button', { name: 'Demo Project views' });
+    const trigger = screen.getByRole('button', { name: /^Demo Project views/ });
     trigger.focus();
     fireEvent.click(trigger);
     expect(
@@ -404,7 +472,7 @@ describe('collapsed project view navigation', () => {
     ).toBeNull();
     expect(document.activeElement).toBe(trigger);
     fireEvent.click(trigger);
-    fireEvent.click(screen.getByRole('button', { name: 'Coding' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Coding' }));
     expect(setLayout).toHaveBeenCalledWith('demo', 'coding');
     expect(onNavigate).toHaveBeenCalledOnce();
     expect(
@@ -428,7 +496,9 @@ describe('collapsed project view navigation', () => {
         collapsed
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Demo Project views' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /^Demo Project views/ }),
+    );
     const popup = screen.getByRole('dialog', { name: 'Demo Project views' });
     expect(within(popup).getByRole('alert').textContent).toContain(
       'Unable to load views',

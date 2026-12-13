@@ -1,0 +1,7 @@
+{
+  "revision": "6b5f36ed74fc72915997c24b7de4796e166b5e93",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Test-only temp-folder tracking and an unexported internal helper; no documented behaviour changed.","inputs":["docs/architecture/module-map.md","src-server/services/devices/toolchain/device-hub-supervisor.ts"]}
+  ]
+}

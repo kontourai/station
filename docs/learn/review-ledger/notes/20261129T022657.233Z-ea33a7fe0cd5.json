@@ -1,0 +1,7 @@
+{
+  "revision": "c0cd9895aa20409e21f76ff1261457618485d312",
+
+  "notes": [
+    {"path":"docs/reference/settings-deep-links.md","note":"settings-registry.json changed only the experimental-sheet-gestures label (Swipe actions preview) and its help text; the page cites the setting id and its developer-tools visibility, both unchanged. No claim changed.","inputs":["docs/reference/settings-deep-links.md","src-server/generated/settings-registry.json"]}
+  ]
+}

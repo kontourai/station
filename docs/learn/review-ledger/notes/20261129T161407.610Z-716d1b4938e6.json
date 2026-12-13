@@ -1,0 +1,9 @@
+{
+  "revision": "4c6abc5667c10ba1e9b7669479e5e425c214f165",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked after giving established-user e2e suites an explicit telemetry tier; no documented behavior changed.","inputs":["scripts/run-e2e-suite.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Checked after giving established-user e2e suites an explicit telemetry tier; no documented behavior changed.","inputs":["scripts/run-e2e-suite.mjs"]}
+  ]
+}

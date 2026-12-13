@@ -1,0 +1,7 @@
+{
+  "revision": "a4c7de4356600c405cd3e0203f501cd9d1a75ec5",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Replaced the fresh status request and useFreshSystemStatus text with the recheck's detection result and useApplyEngineObservation. Checked against acpWorkspace.ts, systemRuntime.ts and the root and queries exports.","inputs":["docs/reference/sdk.md","packages/sdk/src/index.ts","packages/sdk/src/query-domains/systemRuntime.ts","packages/sdk/src/query-domains/systemRuntimeRequests.ts","src-server/routes/system/system-status-routes.ts","src-server/runtime/routes/runtime-route-support.ts"]}
+  ]
+}

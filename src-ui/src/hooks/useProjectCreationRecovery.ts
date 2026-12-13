@@ -16,6 +16,8 @@ import {
   removeProjectCreationRecovery,
   writeProjectCreationRecovery,
 } from '../lib/project-onboarding-recovery';
+import { StationUiError } from '../utils/StationUiError';
+import { describeStationFailure } from '../utils/stationFailure';
 
 const pendingSchema = z
   .object({
@@ -25,6 +27,7 @@ const pendingSchema = z
         name: z.string().min(1),
         slug: z.string().min(1),
         icon: z.string().optional(),
+        iconDisabled: z.boolean().optional(),
         description: z.string().optional(),
         workingDirectory: z.string().optional(),
         repositoryAcquisitionId: z.string().uuid().optional(),
@@ -40,6 +43,7 @@ const pendingSchema = z
       })
       .strict(),
     starterLayoutId: z.string().nullable(),
+    continuationId: z.string().uuid().optional(),
     startIntent: z
       .enum(['workspace', 'knowledge', 'connections', 'blank'])
       .optional(),
@@ -159,7 +163,7 @@ export function useProjectCreationRecovery(isOpen: boolean, sending: boolean) {
     operation,
     statusMessage:
       operation.error instanceof Error
-        ? operation.error.message
+        ? describeStationFailure(operation.error).body
         : operation.data?.phase === 'uncertain'
           ? 'Station cannot confirm whether this creation completed. Check its result before starting another.'
           : operation.data?.phase === 'unavailable'
@@ -175,9 +179,10 @@ export function useProjectCreationRecovery(isOpen: boolean, sending: boolean) {
       draft: ProjectCreationDraft,
       starterLayoutId: string | null,
       startIntent: ProjectStartIntent = 'workspace',
+      continuationId?: string,
     ): Promise<PendingCreation | null> {
       if (current.corrupt)
-        throw new Error(
+        throw new StationUiError(
           'The saved creation request could not be read. Clear it explicitly before creating another Project.',
         );
       if (current.pending) return current.pending;
@@ -186,9 +191,11 @@ export function useProjectCreationRecovery(isOpen: boolean, sending: boolean) {
         ? capability.data
         : (await capability.refetch()).data;
       if (availability === undefined)
-        throw new Error('Project recovery could not be checked. Try again.');
+        throw new StationUiError(
+          'Project recovery could not be checked. Try again.',
+        );
       if (!scope.isCurrent())
-        throw new Error(
+        throw new StationUiError(
           'Station access changed. Try again on the selected Station.',
         );
       if (!availability) return null;
@@ -197,6 +204,7 @@ export function useProjectCreationRecovery(isOpen: boolean, sending: boolean) {
         draft,
         starterLayoutId,
         startIntent,
+        continuationId,
       });
       if (
         new TextEncoder().encode(
@@ -207,13 +215,13 @@ export function useProjectCreationRecovery(isOpen: boolean, sending: boolean) {
           }),
         ).length > 32768
       )
-        throw new Error(
+        throw new StationUiError(
           'Project setup is too large to retain. Shorten its description and try again.',
         );
       if (!scope) throw new Error('Station recovery identity is unavailable.');
       const existing = retained(recoveryScope);
       if (existing.corrupt)
-        throw new Error(
+        throw new StationUiError(
           'The saved creation request could not be read. Clear it explicitly before creating another Project.',
         );
       if (existing.pending) {
@@ -221,9 +229,10 @@ export function useProjectCreationRecovery(isOpen: boolean, sending: boolean) {
           JSON.stringify(existing.pending.draft) !==
             JSON.stringify(pending.draft) ||
           existing.pending.starterLayoutId !== starterLayoutId ||
+          existing.pending.continuationId !== continuationId ||
           (existing.pending.startIntent ?? 'workspace') !== startIntent
         )
-          throw new Error(
+          throw new StationUiError(
             'Another Project setup is saved for this Station account. Reopen New Project to inspect it first.',
           );
         setState({ key, ...existing });
@@ -235,7 +244,7 @@ export function useProjectCreationRecovery(isOpen: boolean, sending: boolean) {
     },
     clear(expectedRequestId = current.pending?.requestId) {
       if (scope && !scope.isCurrent())
-        throw new Error(
+        throw new StationUiError(
           'Station access changed. Return to the creating account.',
         );
       const existing = retained(recoveryScope);
@@ -246,7 +255,7 @@ export function useProjectCreationRecovery(isOpen: boolean, sending: boolean) {
         : existing.pending?.requestId === expectedRequestId;
       if (!matches && (existing.raw !== null || existing.corrupt)) {
         setState({ key, ...existing });
-        throw new Error(
+        throw new StationUiError(
           'Saved setup changed in another tab. Inspect the newer request before setting it aside.',
         );
       }

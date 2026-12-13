@@ -1,0 +1,7 @@
+{
+  "revision": "bb15f7edd05d81ff4a9685a8e0f390b5140ff4f9",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Reviewed deterministic Home fixture epoch, Date-only browser proxy, four selected initial/refreshed response corpora and raw click/request/document metadata against tests/task-first-home.spec.ts and tests/helpers/task-first-home.ts. Source83481 runtime passed5tests13profiles; independent raw-artifact review confirmed cross-width payload equality and native-clock/request bounds. The later one-assert delta enforces observed browser epoch outside the measured phase; final runtime proof remains separate. completedAt is postattachment, not latency; cohort cannot qualify expiry, physical devices, native shells, field INP or comparative gain.","inputs":["docs/guides/testing.md","tests/helpers/task-first-home.ts","tests/task-first-home.spec.ts"]}
+  ]
+}

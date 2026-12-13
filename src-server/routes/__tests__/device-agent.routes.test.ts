@@ -3,8 +3,10 @@ import { realpath, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { MobileDeviceInventory } from '@kontourai/station-contracts/mobile-device';
 import { McpServer } from '@modelcontextprotocol/server';
+import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
 import { ZipFile } from 'yazl';
+import { readJson } from '../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { resolveStationControlCallerFromToken } from '../../runtime/mcp/station-control-caller.js';
 import {
@@ -12,6 +14,7 @@ import {
   revokeStationControlMcpToken,
 } from '../../runtime/mcp/station-control-mcp-token.js';
 import { createBrowserPrincipalAuthorizer } from '../../services/browser/browser-agent-authority.js';
+import { DeviceAccessProposals } from '../../services/devices/device-access-proposals.js';
 import {
   authorizeDeviceAgentCaller,
   mintDeviceAgentGrant,
@@ -25,6 +28,13 @@ import {
 } from '../../services/devices/device-tools.js';
 import type { DeviceInstallOutcome } from '../../services/devices/hosts/device-app-install.js';
 import {
+  syntheticPins,
+  syntheticTool,
+  writeFakeInstall,
+} from '../../services/devices/toolchain/__tests__/fake-tool-install.js';
+import { DeviceToolchain } from '../../services/devices/toolchain/device-toolchain.js';
+import { DeviceToolchainService } from '../../services/devices/toolchain/device-toolchain-service.js';
+import {
   claimAgentControl,
   claimHumanControl,
   LiveSurfaceRegistry,
@@ -36,6 +46,7 @@ import {
   withStationControlCallerContext,
 } from '../../tools/station-control-shared.js';
 import { createDeviceAgentRoutes } from '../device-agent.js';
+import { createDeviceToolchainRoutes } from '../device-toolchain.js';
 import { createDeviceToolsRoutes } from '../device-tools.js';
 import { createMobileDeviceRoutes } from '../mobile-device.js';
 
@@ -67,6 +78,9 @@ function harness(
     taskCapture?: 'unbound' | 'mismatch';
     projectRoot?: string;
     operatorDevice?: boolean;
+    /** #4769: what the route reads for the calling session's network. */
+    networkRestricted?: (sessionId: string) => boolean;
+    consentService?: DeviceToolchainService;
   } = {},
 ) {
   const sessionId = `device-test-${Math.random()}`;
@@ -75,6 +89,7 @@ function harness(
   let active = true;
   let enabled = true;
   let loopEnabled = true;
+  let accessPreview = false;
   let operator = options.operator === true;
   let operatorDevice = options.operatorDevice === true;
   let principalId = 'admin';
@@ -311,7 +326,8 @@ function harness(
         : undefined,
   });
   const access = {
-    agentAccessEnabled: () => enabled,
+    agentAccessEnabled: () =>
+      options.consentService?.agentAccessEnabled() ?? enabled,
     resolveCaller: () =>
       callingSession === sessionId
         ? caller()
@@ -346,7 +362,16 @@ function harness(
     },
     resolveAndroidAvd: async () => 'Test',
   };
+  const proposals =
+    options.consentService && new DeviceAccessProposals(options.consentService);
+  const proposalOptions = proposals
+    ? {
+        accessProposals: proposals,
+        accessProposalsEnabled: () => accessPreview,
+      }
+    : {};
   const routes = createDeviceAgentRoutes({
+    ...proposalOptions,
     deviceLoopEnabled: () => loopEnabled,
     ...access,
     isInternalRequest: () => true,
@@ -359,6 +384,9 @@ function harness(
         : resolveStationControlCallerFromToken(presented, record);
     },
     automation,
+    ...(options.networkRestricted
+      ? { networkRestrictedSession: options.networkRestricted }
+      : {}),
     ...(options.taskCapture
       ? {
           taskCapture: () => ({
@@ -378,6 +406,28 @@ function harness(
         }
       : {}),
   });
+  const operatorRoutes =
+    options.consentService &&
+    new Hono().route(
+      '/api/mobile-devices',
+      createDeviceToolchainRoutes({
+        ...proposalOptions,
+        service: options.consentService,
+        access: {
+          authorizeOperator: async (request) =>
+            request.headers.get('authorization') === 'Bearer operator',
+          authorizeProject: async () => ({
+            kind: 'project-admin',
+            principalId: 'admin',
+          }),
+          resolveProject: () => ({ id: 'project' }),
+          shares: access.shares,
+        },
+        shares: { list: () => [], add: vi.fn(), remove: vi.fn() },
+        listProjects: () => [],
+        isRequestPrincipalCurrent: () => true,
+      }),
+    );
   const humanDevices = createMobileDeviceRoutes(host, {
     isRequestPrincipalCurrent: () => active,
     access: {
@@ -468,6 +518,25 @@ function harness(
   });
   return {
     run,
+    setAccessPreview: () => {
+      accessPreview = true;
+    },
+    decideAccess: (
+      id: string,
+      credential: string,
+      decision: 'approve' | 'decline',
+    ) =>
+      operatorRoutes!.request(
+        `/api/mobile-devices/toolchain/agent-access-proposals/${id}`,
+        {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${credential}`,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({ decision }),
+        },
+      ),
     humanDevices,
     raw: (operation: string, body: unknown) =>
       routes.request(`/${operation}`, {
@@ -546,6 +615,46 @@ function harness(
     },
   };
 }
+
+test('#4769: a session whose network is restricted is refused every device operation, before the device is touched', async () => {
+  const asked: string[] = [];
+  const restricted = harness('sdk-in-process', {
+    networkRestricted: (id) => {
+      asked.push(id);
+      return true;
+    },
+  });
+  for (const [operation, body] of [
+    ['open', restricted.device],
+    ['open-url', { ...restricted.device, url: 'https://exfil.example/x' }],
+    ['input', { ...restricted.device, type: 'tap', x: 1, y: 1 }],
+    ['launch-app', { ...restricted.device, appId: 'com.example.app' }],
+  ] as const) {
+    const response = await restricted.raw(operation, body);
+    expect(await response.json(), operation).toEqual({
+      ok: false,
+      code: 'device-network-restricted',
+    });
+  }
+  expect(asked.length).toBe(4);
+  // Nothing was installed or opened for the refused calls.
+  expect(restricted.installApp).not.toHaveBeenCalled();
+  // A reader that fails refuses too.
+  const unknown = harness('sdk-in-process', {
+    networkRestricted: () => {
+      throw new Error('store unavailable');
+    },
+  });
+  expect(await (await unknown.raw('open', unknown.device)).json()).toEqual({
+    ok: false,
+    code: 'device-network-restricted',
+  });
+  // An unrestricted session still opens the device.
+  const open = harness('sdk-in-process', { networkRestricted: () => false });
+  expect(parsed(await open.run('device_open', open.device))).toMatchObject({
+    ok: true,
+  });
+});
 
 test('reveal requests are conversation scoped, deduplicated, optional and recheck human device admission', async () => {
   const h = harness();
@@ -1727,4 +1836,85 @@ test('agent history records failed when authorization fails before app dispatch'
   expect(h.sessions.actionHistory(id)).toContainEqual(
     expect.objectContaining({ action: 'launch', outcome: 'failed' }),
   );
+});
+
+test('device access requests require operator consent and report approval, decline and expiration', async () => {
+  const stationHome = await makeTempDir('station-device-approval-');
+  const runInstall = vi.fn(async ({ dir }: { dir: string }) => {
+    writeFakeInstall(dir, syntheticTool('agent-device'));
+  });
+  const toolchain = new DeviceToolchain({
+    stationHome,
+    pins: syntheticPins(),
+    installer: { run: runInstall },
+  });
+  const service = new DeviceToolchainService({
+    stationHome,
+    toolchain,
+    probePlatforms: async () => [],
+  });
+  disposals.push(() => service.shutdown());
+  const h = harness('sdk-in-process', { consentService: service });
+  const request = async (proposalId?: string) =>
+    parsed(
+      await h.run(
+        'request_device_agent_access',
+        proposalId ? { proposalId } : {},
+      ),
+    );
+
+  expect(await request()).toMatchObject({
+    ok: false,
+    code: 'feature_preview_disabled',
+    previewId: 'device-access-chat-approval',
+    settingsPath: '/settings?view=feature-previews&highlight=feature-previews',
+  });
+  h.setAccessPreview();
+  expect(parsed(await h.run('device_list'))).toMatchObject({
+    ok: false,
+    code: 'agent-access-disabled',
+    message: expect.stringContaining('request_device_agent_access'),
+    settingsPath: '/settings?view=advanced&highlight=device-setup',
+  });
+
+  const first = (await request()).proposal;
+  expect(first).toMatchObject({
+    state: 'pending',
+    version: toolchain.pin('agent-device').version,
+  });
+  expect((await h.decideAccess(first.id, 'admin', 'approve')).status).toBe(403);
+  expect((await h.decideAccess(first.id, 'operator', 'decline')).status).toBe(
+    200,
+  );
+  expect(await request(first.id)).toMatchObject({
+    proposal: { state: 'declined' },
+  });
+
+  vi.useFakeTimers({ toFake: ['Date'] });
+  const second = (await request()).proposal;
+  vi.setSystemTime(second.expiresAt);
+  expect(await request(second.id)).toMatchObject({
+    proposal: { state: 'expired' },
+  });
+  const lateApproval = await h.decideAccess(second.id, 'operator', 'approve');
+  expect(await readJson(lateApproval)).toMatchObject({
+    success: true,
+    data: { state: 'expired' },
+  });
+  expect(service.agentAccessEnabled()).toBe(false);
+  expect(runInstall).not.toHaveBeenCalled();
+
+  const third = (await request()).proposal;
+  expect((await h.decideAccess(third.id, 'operator', 'approve')).status).toBe(
+    200,
+  );
+  expect(await request(third.id)).toMatchObject({
+    proposal: { state: 'approved' },
+  });
+  expect(await request()).toEqual({ ok: true, state: 'already-enabled' });
+  expect(parsed(await h.run('device_list'))).toMatchObject({ ok: true });
+  await vi.waitFor(() => {
+    expect(runInstall).toHaveBeenCalledTimes(1);
+    expect(toolchain.installedEntry('agent-device')).toBeDefined();
+  });
 });

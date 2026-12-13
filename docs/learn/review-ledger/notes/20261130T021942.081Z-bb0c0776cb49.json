@@ -1,0 +1,7 @@
+{
+  "revision": "d603868b7b5062d9715f7f92021181a5dba459a2",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"The page cites AccountPreferencesContext.test.tsx as evidence for the account preferences behaviour. The edit only gives that test file a stub for About you's separate Station-config read and resets About you's owner between tests, plus one new test that the two reads fail independently. No assertion about the account preferences behaviour changed, so the page's claims hold.","inputs":["docs/design/settings-architecture.md","src-ui/src/contexts/__tests__/AccountPreferencesContext.test.tsx"]}
+  ]
+}

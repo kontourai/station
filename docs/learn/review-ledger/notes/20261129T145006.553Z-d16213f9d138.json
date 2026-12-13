@@ -1,0 +1,7 @@
+{
+  "revision": "d0105477ae66622f2cc9529cd50585ab9105c910",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked for engine check, probe and connection status claims after #5740: an engine still running at its first missed deadline shows Slow to answer, two consecutive misses make it unavailable, explicit failures stay immediate, warm background checks get up to 30 seconds, and Retry waits only its own budget. Nothing else this document says is affected.","inputs":["src-ui/src/components/acp-connections/ACPConnectionSetupPanel.tsx"]}
+  ]
+}

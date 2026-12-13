@@ -1,0 +1,9 @@
+{
+  "revision": "b1644d8c277027b304373ceb9c64e7d75e3285d0",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Rechecked against ProfilePage.tsx: this branch changed only its rebuild-failure error formatter and then reverted it (afb836cea6, fc3f0e8435), so its net diff against origin/main is empty. The guide's claim that Personal views (Insights) is embedded in Profile is unaffected and still true.","inputs":["docs/guides/monitoring.md","src-ui/src/pages/ProfilePage.tsx"]},
+
+    {"path":"examples/shared-providers/README.md","note":"Rechecked against ProfilePage.tsx: this branch changed only its rebuild-failure error formatter and then reverted it, so its net diff against origin/main is empty. The README's claim that the Profile page reads the shared placement and shows the placeholder admin is unaffected and still true.","inputs":["examples/shared-providers/README.md","src-ui/src/pages/ProfilePage.tsx"]}
+  ]
+}

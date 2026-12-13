@@ -138,7 +138,7 @@ describe('provider catalog presentation', () => {
         'muse-cli': {
           id: 'muse-cli',
           name: 'Muse Code CLI',
-          description: 'Required to launch the Muse Code runtime.',
+          description: 'Required to launch the Muse Code engine.',
         },
         'muse-auth': {
           id: 'muse-auth',
@@ -311,4 +311,51 @@ test('a failed engine connection check does not render as Ready beside a live ca
   });
   expect(result.readiness).toBe('Check failed');
   expect(result.actionLabel).toBe('Check connection');
+});
+
+describe('what a failed engine check says', () => {
+  const failed = (smoke: Record<string, unknown>) =>
+    resolveProviderPresentation({
+      id: 'cursor',
+      kind: 'agent',
+      type: 'acp',
+      name: 'Cursor',
+      enabled: true,
+      status: 'ready',
+      setup: { state: 'ready', detected: true, configured: true },
+      prerequisites: [],
+      href: '',
+      readinessEvidence: {
+        evidenceVersion: 1,
+        level: 'catalog-ready',
+        observedAt: '2026-10-03T00:00:00Z',
+        freshness: 'fresh',
+        summary: 'The latest bounded chat smoke failed.',
+        smoke: {
+          status: 'failed',
+          freshness: 'fresh',
+          turnLimit: 1,
+          ...smoke,
+        },
+      },
+    } as never);
+
+  test('is the reason the check recorded', () => {
+    expect(
+      failed({ reason: 'The engine exited when Station started it.' }).detail,
+    ).toBe('The engine exited when Station started it.');
+  });
+
+  test('is never raw transport text: the failure code says it in Station words', () => {
+    const result = failed({
+      reason: 'spawn ENOENT at connect (net.js:12:5)',
+      reasonCode: 'start-failed',
+    });
+    expect(result.detail).toBe("The engine didn't start.");
+    expect(result.detail).not.toContain('ENOENT');
+  });
+
+  test("says the check didn't finish when it recorded neither a reason nor a code", () => {
+    expect(failed({}).detail).toBe("The last connection check didn't finish.");
+  });
 });

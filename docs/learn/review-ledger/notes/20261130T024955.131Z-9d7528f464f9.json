@@ -1,0 +1,11 @@
+{
+  "revision": "3ad2b0b97a47ffbd548517d8f2fe03cf12f933c2",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"Changed source: the contracts reference gained a clause on the default account terminalSignIn field of the engine-accounts projection. Searched the glossary for engine-accounts, account-login, default account and attempt; it defines no term that clause changes.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Changed source: the contracts reference row for engine-accounts (one optional field added). Searched this scope guide for engine-accounts, account-login and default account; its rules (pure helpers, explicit compatibility changes) are unchanged, and the addition is an optional field on an existing shape.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Changed source: the SDK reference paragraph on engine account queries (attemptId on login start and cancel, default account, terminalSignIn). Searched this scope guide for engine-accounts, account-login and attemptId; it makes no claim about them.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

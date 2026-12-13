@@ -2,6 +2,8 @@ import { describe, expect, test } from 'vitest';
 import {
   getWorkingDirectoryLeaf,
   inferProjectNameFromPath,
+  inferProjectNameFromRepositoryUrl,
+  looksLikeGitUrl,
   looksLikeWorkspacePath,
   normalizeWorkingDirectory,
 } from '../project-form-utils';
@@ -45,5 +47,89 @@ describe('project-form-utils path handling', () => {
       'C:\\projects\\work',
     );
     expect(getWorkingDirectoryLeaf('C:\\projects\\work\\')).toBe('work');
+  });
+});
+
+describe('clone source handling', () => {
+  test.each([
+    'https://github.com/acme/notes-api.git',
+    'https://github.com/acme/notes-api',
+    'https://gitlab.example.com/group/sub/notes-api.git',
+    'ssh://git@git.example.com/acme/notes-api.git',
+    'ssh://git.example.com:2222/acme/notes-api.git',
+    'git@github.com:acme/notes-api.git',
+    'github.com:acme/notes-api.git',
+    '/srv/mirrors/notes-api.git',
+    'C:\\mirrors\\notes-api.git',
+    'C:/mirrors/notes-api.git',
+    '  https://github.com/acme/notes-api.git  ',
+  ])('%j reads as a Git URL', (source) => {
+    expect(looksLikeGitUrl(source)).toBe(true);
+  });
+
+  test.each([
+    '',
+    '   ',
+    'just words',
+    'github.com/acme/notes-api',
+    'github.com owner repo',
+    'https://github.com',
+    'https://github.com/',
+    'https://user:secret@github.com/acme/notes-api.git',
+    'https://token@github.com/acme/notes-api.git',
+    'https://github.com/acme/notes-api.git?ref=main',
+    'https://github.com/acme/notes-api.git#readme',
+    'ftp://example.com/acme/notes-api.git',
+    'http://',
+    'https://exa mple.com/acme/notes-api.git',
+    'https://github.com/acme/notes\u0000api.git',
+    './notes-api.git',
+    '~/notes-api.git',
+  ])('%j does not read as a Git URL', (source) => {
+    expect(looksLikeGitUrl(source)).toBe(false);
+  });
+
+  test.each([
+    ['https://github.com/acme/notes-api.git', 'Notes API'],
+    ['git@github.com:acme/notes-api.git', 'Notes API'],
+    ['C:\\mirrors\\notes-api.git', 'Notes API'],
+    ['https://github.com/acme/notes-api/', 'Notes API'],
+    ['https://github.com/acme/marketing-site.GIT', 'Marketing Site'],
+    ['', ''],
+  ])(
+    'the project name taken from %j is %j (the last segment, without .git)',
+    (source, name) => {
+      expect(inferProjectNameFromRepositoryUrl(source)).toBe(name);
+    },
+  );
+
+  test('the suggested project name is spelled like a folder name', () => {
+    expect(
+      inferProjectNameFromRepositoryUrl(
+        'https://github.com/acme/notes-api.git',
+      ),
+    ).toBe('Notes API');
+    expect(inferProjectNameFromRepositoryUrl('')).toBe('');
+  });
+});
+
+describe('names taken from a folder or a repository', () => {
+  test.each([
+    ['/code/notes-api', 'Notes API'],
+    ['/code/billing_api', 'Billing API'],
+    ['/code/NotesAPI', 'NotesAPI'],
+    ['/code/marketing-site', 'Marketing Site'],
+    ['/code/web-ui-kit', 'Web UI Kit'],
+    ['/code/aws-sdk-cli', 'AWS SDK CLI'],
+    ['/code/my-iPhone-app', 'My iPhone App'],
+    ['/code/rapid-fire', 'Rapid Fire'],
+  ])('%s is named %s', (path, name) => {
+    expect(inferProjectNameFromPath(path)).toBe(name);
+  });
+
+  test('a repository is named the same way as a folder', () => {
+    expect(
+      inferProjectNameFromRepositoryUrl('git@github.com:acme/billing_api.git'),
+    ).toBe('Billing API');
   });
 });

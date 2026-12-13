@@ -48,6 +48,12 @@ const expectedDependencies = new Map(
     'packages/sdk/src/query-domains/chatRuntime.ts': 'sdk-export',
     'packages/sdk/src/query-domains/projectData.ts': 'sdk-route-adapter',
     'src-server/routes/projects/coding.ts': 'privileged-route',
+    // The Browse route tells only the operator in person which folders are Git
+    // repositories, with the same authority the slugless `/api/coding/repos`
+    // read needs (its comment names that route). `privileged-route`, like
+    // `coding.ts`: it gates a host-wide fact on that authority and renders
+    // and runs nothing.
+    'src-server/routes/projects/fs.ts': 'privileged-route',
     // #2062: the admission `POST /api/projects/:slug/layouts` applies before
     // writing, extracted so promote (`/api/me/layouts/:slug/promote`) derives
     // the same answer instead of carrying a second copy that drifts. The scan
@@ -67,6 +73,10 @@ const expectedDependencies = new Map(
     // the existing terminal renderer as a leaf. The client names only the
     // sign-in method; the server chose the program and its arguments.
     'src-ui/src/components/engine-sign-in/EngineSignInPanel.tsx':
+      'terminal-process',
+    'src-ui/src/components/TerminalCommandAction.tsx': 'terminal-process',
+    // Installer setup attaches to a server-created terminal; it cannot open a shell.
+    'src-ui/src/components/engine-install/EngineInstallTerminal.tsx':
       'terminal-process',
     'src-server/routes/projects/projects.ts': 'project-route',
     'src-server/runtime/routes/runtime-routes.ts': 'route-registration',
@@ -105,27 +115,29 @@ const expectedDependencies = new Map(
     // it. `presentation`, not `operation-receipt`: it is the user-facing
     // sentence per unavailable reason, not a receipt the composition emits.
     'src-ui/src/app-shell/codingEvidenceUnavailableCopy.ts': 'presentation',
+    // Names "Z.AI Coding Plan", a model service's subscription tier. It is a
+    // catalogue label the Add provider page shows beside other services, and
+    // opens, renders and runs nothing of Station's Coding layout.
+    'src-ui/src/views/providers/provider-catalogue.ts': 'presentation',
     'src-ui/src/components/chat-dock/ChatDock.tsx': 'chat-handoff',
+    // The composer "+" offers Open in Coding (the chat's coding layout, which
+    // shows this chat) as a row; ChatDock supplies the layout and the open.
+    'src-ui/src/components/chat-dock/ComposerActionsMenu.tsx': 'chat-handoff',
     // The composer’s bounded file mention picker reads the project-scoped
     // Coding file-search projection through the SDK. It renders no Coding
     // pane and grants no workspace authority; classify the dependency at the
     // chat handoff seam so the inventory remains explicit.
     'src-ui/src/components/chat/FileMentionAutocomplete.tsx': 'chat-handoff',
-    // `ChatDockProjectContext.tsx` was declared here for its
-    // `codingLayoutSlug` prop: the project row's directory segment doubled as
-    // a link into the session's Coding layout. #1536 F retired that segment
-    // (it was leaving the conversation title beside it about one character
-    // wide) and the route moved to `ChatDock.tsx`'s own "Open code layout"
-    // menu row, which is already declared above. The row itself now names a
-    // project and a branch and knows nothing about Coding, so it is no longer
-    // a Coding dependency to declare.
-    'src-ui/src/components/chat-dock/dockSnap.ts': 'presentation',
     'src-ui/src/components/chat-dock/useChatDockViewModel.ts': 'navigation',
     'src-ui/src/components/coding-layout/CodingInspectorPanel.css':
       'presentation',
     'src-ui/src/components/coding-layout/CodingInspectorPanel.tsx':
       'privileged-renderer',
     'src-ui/src/components/coding-layout/CodingLayout.css': 'presentation',
+    // The terminal's own flex chain, imported by `TerminalPanel` so every
+    // place that mounts one (the Coding pane, an engine's install or sign-in
+    // terminal) sizes its grid. Presentation only.
+    'src-ui/src/components/coding-layout/TerminalPanel.css': 'presentation',
     // The Coding layout's navigation stack (#928 coding stack): the Chat page
     // and the chromeless pane host's drill-ins under one breadcrumb and icon
     // rail. Part of the built-in host, like `ProjectLayoutRenderer.tsx`: it
@@ -203,7 +215,6 @@ const expectedDependencies = new Map(
     'src-ui/src/components/coding-layout/types.ts': 'private-contract',
     'src-ui/src/components/coding-layout/utils.ts': 'presentation',
     'src-ui/src/components/modals/NewChatModal.tsx': 'chat-handoff',
-    'src-ui/src/hooks/useNewProjectStarter.ts': 'distribution',
     // Selects a decorative icon by Layout type; it mounts no Coding pane.
     'src-ui/src/components/project-sidebar/ProjectLayoutChips.tsx':
       'presentation',
@@ -263,6 +274,10 @@ const expectedDependencies = new Map(
     // program and the working directory; neither file names one.
     'src-ui/src/workspace-panes/TerminalSessionPane.tsx': 'terminal-process',
     'src-ui/src/workspace-panes/relatedTerminalSessions.ts': 'terminal-process',
+    // A one-shot request, from an explicit Open terminal, that the Project's
+    // Terminal pane open (or adopt) a shell; it starts nothing itself.
+    'src-ui/src/components/coding-layout/terminalShellRequest.ts':
+      'terminal-process',
   }),
 );
 const semantic =

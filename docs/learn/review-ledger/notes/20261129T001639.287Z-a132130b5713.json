@@ -1,0 +1,17 @@
+{
+  "revision": "9fdd5ccddc104b0977ccc19b47139276056ae90c",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked each page citing the scheduler contract against the one added optional field, SchedulerJob.pausedItself.reason (the shared failure of the paused runs, absent when they differed, on an older pause and after a resume). The automation-rule design and the station-docs manual describe scheduler jobs and rules without the pausedItself shape, so remain accurate; the reference pages that state the shape are edited and noted separately.","inputs":["packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Checked each page citing the scheduler contract against the one added optional field, SchedulerJob.pausedItself.reason (the shared failure of the paused runs, absent when they differed, on an older pause and after a resume). The automation-rule design and the station-docs manual describe scheduler jobs and rules without the pausedItself shape, so remain accurate; the reference pages that state the shape are edited and noted separately.","inputs":["packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked each page citing the scheduler contract against the one added optional field, SchedulerJob.pausedItself.reason (the shared failure of the paused runs, absent when they differed, on an older pause and after a resume). The automation-rule design and the station-docs manual describe scheduler jobs and rules without the pausedItself shape, so remain accurate; the reference pages that state the shape are edited and noted separately.","inputs":["packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked each page citing the scheduler contract against the one added optional field, SchedulerJob.pausedItself.reason (the shared failure of the paused runs, absent when they differed, on an older pause and after a resume). The automation-rule design and the station-docs manual describe scheduler jobs and rules without the pausedItself shape, so remain accurate; the reference pages that state the shape are edited and noted separately.","inputs":["packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked each page citing the scheduler contract against the one added optional field, SchedulerJob.pausedItself.reason (the shared failure of the paused runs, absent when they differed, on an older pause and after a resume). The automation-rule design and the station-docs manual describe scheduler jobs and rules without the pausedItself shape, so remain accurate; the reference pages that state the shape are edited and noted separately.","inputs":["packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked each page citing the scheduler contract against the one added optional field, SchedulerJob.pausedItself.reason (the shared failure of the paused runs, absent when they differed, on an older pause and after a resume). The automation-rule design and the station-docs manual describe scheduler jobs and rules without the pausedItself shape, so remain accurate; the reference pages that state the shape are edited and noted separately.","inputs":["packages/contracts/src/scheduler.ts"]}
+  ]
+}

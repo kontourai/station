@@ -1,3 +1,7 @@
+import {
+  AUTHORITY_OBSERVATION_SCHEMA_VERSION,
+  type AuthorityObservation,
+} from '@kontourai/station-contracts/authority-observation';
 import { expect, type Page, test } from '@playwright/test';
 import { E2E_STATION_COMPATIBILITY } from './helpers/current-station-contract';
 
@@ -256,6 +260,85 @@ async function seedCredentialRecoveryRoutes(
       );
       return;
     }
+    // The engine page's account card and Activity read three more things before
+    // anything under Advanced is reachable. The catch-all's `[]` failed each of
+    // them: the SDK parses the authority read closed, so the page said it could
+    // not check access and never mounted the account controls, and a rollup
+    // with no `rows` threw inside the Activity card. The caller here is the
+    // Station operator, whose bearer is verified (`kind: 'operator'` carries no
+    // other field), so account and activity management are both open.
+    if (path === '/api/auth/authority' && method === 'GET') {
+      await route.fulfill(
+        json({
+          schemaVersion: AUTHORITY_OBSERVATION_SCHEMA_VERSION,
+          environmentId: ENVIRONMENT_ID,
+          principal: { kind: 'human', id: 'human:local:operator' },
+          grant: { kind: 'operator' },
+        } satisfies AuthorityObservation),
+      );
+      return;
+    }
+    // The account inventory (`engineAccountsSchema`, strict): the one default
+    // account, signed in, with the sign-in method the engine reports.
+    if (path === '/api/connections/agent/claude/accounts' && method === 'GET') {
+      await route.fulfill(
+        json({
+          success: true,
+          data: {
+            engine: 'claude',
+            activeProfileRef: null,
+            allowed: { signIn: true },
+            accounts: [
+              {
+                ref: null,
+                label: 'Default account',
+                authState: 'authenticated',
+                login: 'browser-code',
+                signInAllowed: true,
+              },
+            ],
+          },
+        }),
+      );
+      return;
+    }
+    // Its allowance (`engineAccountUsageSchema`): one reported window, no
+    // history yet.
+    if (
+      path === '/api/connections/agent/claude/account-usage' &&
+      method === 'GET'
+    ) {
+      await route.fulfill(
+        json({
+          success: true,
+          data: {
+            status: 'ok',
+            fetchedAt: '2026-12-05T10:00:00.000Z',
+            planLabel: 'Team',
+            windows: [{ id: 'weekly', label: 'Weekly', usedPercent: 27 }],
+            exhausted: false,
+          },
+        }),
+      );
+      return;
+    }
+    // The engine's activity rollup: a complete window in which nothing ran, so
+    // Activity says so. `rows` and `coverage` are what the card reads.
+    if (path === '/api/analytics/usage-rollup' && method === 'GET') {
+      const window = { from: '2026-11-29', to: '2026-12-05' };
+      await route.fulfill(
+        json({
+          success: true,
+          data: {
+            window,
+            coverage: [{ stationId: 'fixture', state: 'complete', window }],
+            receipts: [],
+            rows: [],
+          },
+        }),
+      );
+      return;
+    }
     if (path === '/api/agents' || path === '/api/projects') {
       await route.fulfill(json({ success: true, data: [] }));
       return;
@@ -274,22 +357,22 @@ for (const viewport of [
   }) => {
     await page.setViewportSize(viewport);
     const fixture = await seedCredentialRecoveryRoutes(page);
-    await page.goto('/connections/engines/claude');
+    await page.goto('/customize/engines/claude');
 
     // archive#1359 moved implementation-level engine controls behind the detail
     // view's Advanced disclosure. Credential profiles remain available there;
     // open the intentional disclosure rather than treating the new default
     // presentation as a missing recovery surface.
-    const advanced = page.locator('details.provider-detail__advanced');
-    await expect(advanced).toBeVisible();
-    // Its own summary, not a nested one: each credential entry's enrolment
-    // block renders a `Show sign-in command` <details> inside this one
-    // (`views/CredentialProfileEnrolment.tsx:68-69`).
-    await advanced.locator('> summary').click();
+    // The shared disclosure toggle, closed until it is pressed.
+    const advanced = page.getByRole('button', {
+      name: 'Advanced',
+      exact: true,
+    });
+    await expect(advanced).toHaveAttribute('aria-expanded', 'false');
+    await advanced.click();
+    await expect(advanced).toHaveAttribute('aria-expanded', 'true');
 
-    await expect(
-      page.getByRole('heading', { name: 'Credential entries' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Accounts' })).toBeVisible();
     await expect(
       page.getByRole('checkbox', {
         name: /Run sessions in a Station-managed app home/,
@@ -300,7 +383,7 @@ for (const viewport of [
     ).toBeVisible();
     await expect(
       page.getByRole('checkbox', {
-        name: /Automatically try an enrolled credential entry/,
+        name: /Switch to a backup account when this one hits/,
       }),
     ).not.toBeChecked();
     // Finish the pre-existing staged attempt before exercising a new manual
@@ -308,22 +391,23 @@ for (const viewport of [
     // while a candidate is pending.
     delete fixture.recovery.application.pendingProfileRef;
     await page.reload();
-    await expect(advanced).toBeVisible();
-    // Its own summary, not a nested one: each credential entry's enrolment
-    // block renders a `Show sign-in command` <details> inside this one
-    // (`views/CredentialProfileEnrolment.tsx:68-69`).
-    await advanced.locator('> summary').click();
-    await expect(
-      page.getByRole('heading', { name: 'Credential entries' }),
-    ).toBeVisible();
+    // Closed again after a reload: it opens when it is pressed.
+    await expect(advanced).toHaveAttribute('aria-expanded', 'false');
+    await advanced.click();
+    await expect(page.getByRole('heading', { name: 'Accounts' })).toBeVisible();
 
     await page
-      .getByRole('textbox', { name: 'Credential entry reference' })
+      .getByRole('textbox', { name: 'Account reference' })
       .fill('new-profile');
     await page
-      .getByRole('textbox', { name: 'Credential entry label' })
+      .getByRole('textbox', { name: 'Account label' })
       .fill('New profile');
-    await page.getByRole('button', { name: 'Add credential entry' }).click();
+    // The account card above also offers Add account; this is the recovery
+    // section's own form, so name the section.
+    await page
+      .locator('.credential-recovery')
+      .getByRole('button', { name: 'Add account' })
+      .click();
     await expect(page.getByText('New profile', { exact: true })).toBeVisible();
 
     const backup = page.locator('.credential-recovery__profile', {
@@ -340,47 +424,48 @@ for (const viewport of [
       hasText: 'Renamed backup',
     });
     const enrollmentCheckbox = renamedBackup.getByRole('checkbox', {
-      name: 'Allow automatic recovery selection',
+      name: 'Use as backup',
     });
     // This is a mutation-controlled input: the checked state is committed
-    // only after the server projection returns.
-    await renamedBackup
-      .getByText('Allow automatic recovery selection', { exact: true })
-      .click();
+    // only after the server projection returns. The press is an ordinary one
+    // on the checkbox itself, not on its label's text.
+    await enrollmentCheckbox.click();
     await expect(enrollmentCheckbox).toBeChecked();
 
     await page
       .getByRole('button', { name: 'Import into Renamed backup' })
       .click();
     const importResult = page.getByRole('status', {
-      name: 'Credential entry provisioning import result',
+      name: 'Import result',
     });
     await expect(importResult).toContainText(
-      'Provisioning import completed: 2 items copied; 1 item skipped.',
+      'Import finished: 2 items copied, 1 item skipped.',
     );
     await expect(importResult).toContainText(
-      'This credential entry is marked as imported.',
+      'This account is marked as imported.',
     );
     await expect(page.getByText(CANARY_SECRET)).toHaveCount(0);
     await expect(page.getByText('settings.json')).toHaveCount(0);
 
-    await renamedBackup.getByRole('button', { name: 'Apply manually' }).click();
+    await renamedBackup
+      .getByRole('button', { name: 'Switch to this account' })
+      .click();
     await expect(
-      page.getByText(/potentially billable engine turn/),
+      page.getByText(
+        /One engine turn checks this account first and may be billed/,
+      ),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Apply and verify' }).click();
-    await expect(
-      page.getByText('Credential application: adopted.'),
-    ).toBeVisible();
+    await page.getByRole('button', { name: 'Check and switch' }).click();
+    await expect(page.getByText('Switched accounts.')).toBeVisible();
 
     // A later failure must name rollback, never report success.
-    await renamedBackup.getByRole('button', { name: 'Apply manually' }).click();
-    await page.getByRole('button', { name: 'Apply and verify' }).click();
+    await renamedBackup
+      .getByRole('button', { name: 'Switch to this account' })
+      .click();
+    await page.getByRole('button', { name: 'Check and switch' }).click();
     await expect(
       page.locator('.credential-recovery__outcome[role="alert"]'),
-    ).toContainText(
-      'Credential application was rolled back; the active credential was not changed.',
-    );
+    ).toContainText('Account not changed. The switch was undone.');
   });
 }
 
@@ -388,13 +473,9 @@ test('unsupported credential profile capability fails closed', async ({
   page,
 }) => {
   await seedCredentialRecoveryRoutes(page, { capability: 'unsupported' });
-  await page.goto('/connections/engines/claude');
+  await page.goto('/customize/engines/claude');
 
-  const advanced = page.locator('details.provider-detail__advanced');
-  await expect(advanced).toBeVisible();
-  // Its own summary, not a nested one: each credential entry's enrolment
-  // block renders a `Show sign-in command` <details> inside this one.
-  await advanced.locator('> summary').click();
+  await page.getByRole('button', { name: 'Advanced', exact: true }).click();
   const recovery = page.locator('.credential-recovery');
 
   await expect(
@@ -402,10 +483,10 @@ test('unsupported credential profile capability fails closed', async ({
   ).toBeVisible();
   await expect(
     page.getByRole('checkbox', {
-      name: /Automatically try an enrolled credential entry/,
+      name: /Switch to a backup account when this one hits/,
     }),
   ).toBeDisabled();
   await expect(
-    page.getByRole('button', { name: 'Apply manually' }),
+    page.getByRole('button', { name: 'Switch to this account' }),
   ).toBeDisabled();
 });

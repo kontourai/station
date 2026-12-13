@@ -8,10 +8,10 @@ import {
   useRemoveSpatialBoardPinMutation,
   useReplaceSpatialBoardPinMutation,
 } from '@kontourai/station-sdk/spatial-board';
-import { Badge } from '@kontourai/ui/react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import { useRef, useState } from 'react';
 import { Button } from '../components/Button';
+import { StatusChip } from '../components/StatusChip';
 import { BoardMutationError } from './SpatialBoardControls';
 import { spatialBoardCardBounds } from './spatial-board-geometry';
 import {
@@ -41,10 +41,9 @@ function PinResolution({
         <span aria-hidden="true">◇</span>
         <span>{referenceKindLabel(reference)}</span>
         <span title={PIN_STATE_COPY[state].detail}>
-          <Badge
-            value={PIN_STATE_COPY[state].label}
-            tone={PIN_STATE_TONE[state]}
-          />
+          <StatusChip tone={PIN_STATE_TONE[state]}>
+            {PIN_STATE_COPY[state].label}
+          </StatusChip>
         </span>
       </div>
       {allowNavigation && resolution?.href ? (
@@ -190,6 +189,12 @@ export function SpatialPin({
     <article
       className={`spatial-board__pin ${active ? 'spatial-board__pin--selected' : ''}`}
       aria-label={`${referenceKindLabel(pin.reference)} pin ${referenceLabel(pin.reference)}`}
+      onFocus={() => setSelected(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          setSelected(false);
+        }
+      }}
       style={{
         left: displayed.x,
         top: displayed.y,
@@ -207,8 +212,6 @@ export function SpatialPin({
             : {})}
           disabled={replace.isPending || remove.isPending}
           aria-label={`Move ${referenceLabel(pin.reference)}. Arrow keys move; Shift plus Arrow keys resize.`}
-          onFocus={() => setSelected(true)}
-          onBlur={() => setSelected(false)}
           onKeyDown={onKeyDown}
           onPointerDown={(event) => begin(event, 'move')}
           onPointerMove={movePointer}
@@ -231,8 +234,6 @@ export function SpatialPin({
             : {})}
           disabled={replace.isPending || remove.isPending}
           aria-label={`Resize ${referenceLabel(pin.reference)}`}
-          onFocus={() => setSelected(true)}
-          onBlur={() => setSelected(false)}
           onPointerDown={(event) => begin(event, 'resize')}
           onPointerMove={movePointer}
           onPointerUp={(event) => finish(event, true)}
@@ -252,12 +253,7 @@ export function SpatialPin({
           Remove
         </Button>
       </footer>
-      {replace.error || remove.error ? (
-        <p className="spatial-board__mutation-error" role="alert">
-          The Board change could not be confirmed. Refresh the Board before
-          deciding whether to try again.
-        </p>
-      ) : null}
+      <BoardMutationError error={replace.error || remove.error} />
     </article>
   );
 }

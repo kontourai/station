@@ -1,0 +1,7 @@
+{
+  "revision": "4c1b45fbae628cf23ca9d8b24b141b57360dde2b",
+
+  "notes": [
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the walkthrough steps against AgentConnectionView as changed; it only passes engineOn to the sign-in panel and installer, so no step or screen it describes changed.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/AgentConnectionView.tsx"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "bcc5808021aa4d46be497c49f1a28d7a11d72d76",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Reviewed changed Home profiling paragraph against tests/task-first-home.spec.ts and tests/helpers/journey-profile.ts: callback now awaits four parsed initial responses before existing visible form/history assertions and helper two-frame checkpoint. authoritativeReads:4 labels the workload, not downstream quiescence. Historical initial-load timings are explicitly incompatible; no production speedup or physical/native qualification. Exact bcc580802 affected-spec browser capture completed13phases/five cases; source old-boundary held-Tasks reproduction retained separately. Unrelated guidance and historical records remain unchanged.","inputs":["docs/guides/testing.md"]}
+  ]
+}

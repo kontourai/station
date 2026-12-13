@@ -20,7 +20,7 @@ export function resolveEngineProxy(
   const connection = connections.find((candidate) => candidate.id === id);
   if (!connection?.enabled || connection.type !== 'openai-compat') {
     throw new EngineProxyConfigurationError(
-      'Choose an available proxy connection under Models.',
+      'Choose an available proxy connection under Providers.',
     );
   }
   const value = connection.config.baseUrl;
@@ -46,7 +46,7 @@ export function resolveEngineProxy(
   const apiKey = connection.config.apiKey;
   if (typeof apiKey !== 'string' || !apiKey.trim()) {
     throw new EngineProxyConfigurationError(
-      'Add a key to the selected proxy connection under Models.',
+      'Add a key to the selected proxy connection under Providers.',
     );
   }
   const baseUrl = url.href.replace(/\/$/, '');

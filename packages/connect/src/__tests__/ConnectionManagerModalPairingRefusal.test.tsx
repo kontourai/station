@@ -78,19 +78,19 @@ describe('ConnectionManagerModal under a managed pairing refusal', () => {
     // Paired devices stay reachable from it.
     fireEvent.click(screen.getByRole('button', { name: 'Paired devices' }));
     const approve = await screen.findByRole('button', {
-      name: 'Approve another device',
+      name: 'Connect a device',
     });
     expect((approve as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('disables "Connect another device" on the list and says why', async () => {
+  it('disables "Connect a device" on the list and says why', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => Response.json({ requests: [] })),
     );
     await renderModal('list', REFUSAL);
     const connect = await screen.findByRole('button', {
-      name: 'Connect another device',
+      name: 'Connect a device',
     });
     expect((connect as HTMLButtonElement).disabled).toBe(true);
     expect(connect.getAttribute('aria-describedby')).toBe(
@@ -106,7 +106,7 @@ describe('ConnectionManagerModal under a managed pairing refusal', () => {
     );
     await renderModal('list');
     const connect = await screen.findByRole('button', {
-      name: 'Connect another device',
+      name: 'Connect a device',
     });
     expect((connect as HTMLButtonElement).disabled).toBe(false);
   });

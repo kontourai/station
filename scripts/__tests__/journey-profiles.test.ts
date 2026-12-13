@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import {
+  main,
   summarizeJourneyProfiles,
   validateJourneyProfile,
 } from '../run-journey-profiles.mjs';
@@ -8,6 +9,8 @@ const profile = {
   id: 'home-history',
   sourceRevision: 'sha',
   outcome: 'passed',
+  traceMode: 'retain-on-failure',
+  playwrightVersion: '1.58.2',
   cpuSamples: 10,
   elapsedMs: 20,
   counters: { commits: 2, storageReads: 1, storageWrites: 0 },
@@ -19,6 +22,21 @@ const profile = {
   },
   sampledAllocationBytes: 100,
 };
+test('refuses empty or unregistered spec selections before running a capture', async () => {
+  for (const args of [
+    ['--spec='],
+    ['--spec=tests/missing.spec.ts'],
+    ['--group='],
+    ['--group=missing'],
+    ['--group=home-history', '--spec=tests/mobile-chat-composer.spec.ts'],
+    ['--trace=off'],
+    ['--ui-only', '--trace='],
+    ['--ui-only', '--trace=missing'],
+    ['--ui-only', '--trace=on', '--trace=off'],
+    ['--ui-only', '--trace=off', '--trace=off'],
+  ])
+    await expect(main(args)).rejects.toThrow('Usage:');
+});
 test('rejects missing work, invalid counters and mismatched identity', () => {
   expect(validateJourneyProfile(profile, 'home-history', 'sha')).toEqual([]);
   for (const changed of [
@@ -27,6 +45,11 @@ test('rejects missing work, invalid counters and mismatched identity', () => {
     { counters: { commits: 0 } },
     { sourceRevision: 'other' },
     { sampledAllocationBytes: NaN },
+    { traceMode: undefined },
+    { traceMode: 'off' },
+    { traceMode: 'missing' },
+    { playwrightVersion: undefined },
+    { playwrightVersion: '' },
   ])
     expect(
       validateJourneyProfile({ ...profile, ...changed }, 'home-history', 'sha')
@@ -41,6 +64,18 @@ test('reports per-journey medians without converting timing into a verdict', () 
       { ...profile, elapsedMs: 30 },
     ])['home-history'],
   ).toMatchObject({ samples: 3, elapsedMedianMs: 30, commitsMedian: 2 });
+  expect(() =>
+    summarizeJourneyProfiles([profile, { ...profile, traceMode: 'off' }]),
+  ).toThrow('mixed tracing modes');
+  expect(
+    validateJourneyProfile(
+      { ...profile, traceMode: 'off' },
+      'home-history',
+      'sha',
+      undefined,
+      { traceMode: 'off' },
+    ),
+  ).toEqual([]);
 });
 
 test('a clean profile run rejects a dirty per-journey receipt', () => {
@@ -52,4 +87,260 @@ test('a clean profile run rejects a dirty per-journey receipt', () => {
       false,
     ),
   ).toContain('workspace changed during profiling');
+});
+
+test('UI-only captures require production assets and actual browser provenance', () => {
+  const captured = {
+    ...profile,
+    buildMode: 'production',
+    buildProvenanceSha256: 'build-digest',
+    viewport: { width: 390, height: 844 },
+    device: { userAgent: 'Chromium', devicePixelRatio: 1 },
+    hostObservation: {
+      scope: 'runner-host',
+      sampleIntervalMs: 1000,
+      logicalCpus: 4,
+      totalMemoryBytes: 1024,
+      samples: [
+        {
+          offsetMs: 0,
+          cpuBusyPercent: null,
+          freeMemoryBytes: 512,
+          loadAverage: null,
+        },
+        {
+          offsetMs: 200,
+          cpuBusyPercent: 75,
+          freeMemoryBytes: 500,
+          loadAverage: null,
+        },
+      ],
+    },
+    inputTiming: {
+      supported: true,
+      scope: 'final-document',
+      durationThresholdMs: 16,
+      observedEventCount: 0,
+      observedInteractionCount: 0,
+      worstObservedInteractionMs: null,
+      events: [],
+    },
+    responsiveness: {
+      scope: 'final-document',
+      phaseStartMs: 0,
+      phaseEndMs: 200,
+      longTaskCount: 2,
+      longestTaskMs: 90,
+      blockingOver50Ms: 60,
+      longTasks: [
+        { startTime: 10, duration: 70 },
+        { startTime: 100, duration: 90 },
+      ],
+    },
+  };
+  expect(
+    validateJourneyProfile(captured, 'home-history', 'sha', undefined, {
+      uiOnly: true,
+      buildProvenanceSha256: 'build-digest',
+    }),
+  ).toEqual([]);
+  const validateResponsiveness = (responsiveness: object) =>
+    validateJourneyProfile(
+      { ...captured, responsiveness },
+      'home-history',
+      'sha',
+      undefined,
+      { uiOnly: true, buildProvenanceSha256: 'build-digest' },
+    );
+  const boundary = {
+    ...captured.responsiveness,
+    longTaskCount: 1,
+    longestTaskMs: 49,
+    blockingOver50Ms: 0,
+    longTasks: [{ startTime: 146.20000000298023, duration: 49 }],
+  };
+  for (const { duration, blocking } of [
+    { duration: 49, blocking: 0 },
+    { duration: 50, blocking: 0 },
+    { duration: 51, blocking: 1 },
+  ])
+    expect(
+      validateResponsiveness({
+        ...boundary,
+        longestTaskMs: duration,
+        blockingOver50Ms: blocking,
+        longTasks: [{ startTime: 10, duration }],
+      }),
+    ).toEqual([]);
+  expect(
+    validateResponsiveness({
+      ...boundary,
+      phaseStartMs: 146.20000000298023,
+      phaseEndMs: 195.20000000298023,
+    }),
+  ).toEqual([]);
+  expect(
+    validateResponsiveness({
+      ...boundary,
+      longTaskCount: 0,
+      longestTaskMs: 0,
+      longTasks: [],
+    }),
+  ).toEqual([]);
+  expect(
+    summarizeJourneyProfiles([
+      { ...captured, responsiveness: boundary },
+      captured,
+      { ...captured, responsiveness: boundary },
+    ])['home-history'],
+  ).toMatchObject({
+    longTaskCountMedian: 1,
+    longestTaskMedianMs: 49,
+    blockingOver50MedianMs: 0,
+  });
+  for (const duration of [48, 48.999, 49.5, 50.5, -1, NaN, Infinity, -Infinity])
+    expect(
+      validateResponsiveness({
+        ...boundary,
+        longestTaskMs: Math.max(0, duration),
+        blockingOver50Ms: Math.max(0, duration - 50),
+        longTasks: [{ startTime: 10, duration }],
+      }),
+    ).toContain('missing/invalid responsiveness observation');
+  for (const changed of [
+    { longTaskCount: 0 },
+    { longestTaskMs: 50 },
+    { blockingOver50Ms: 1 },
+    { phaseStartMs: 147 },
+    { phaseEndMs: 195 },
+    { longTasks: [null] },
+    { longTasks: [{ startTime: 10 }] },
+    { longTasks: [{ startTime: 10, duration: '49' }] },
+  ])
+    expect(validateResponsiveness({ ...boundary, ...changed })).toContain(
+      'missing/invalid responsiveness observation',
+    );
+  for (const changed of [
+    { buildMode: 'development' },
+    { buildProvenanceSha256: undefined },
+    { buildProvenanceSha256: 'another-build' },
+    { viewport: null },
+    { device: null },
+    { hostObservation: null },
+    { hostObservation: { ...captured.hostObservation, logicalCpus: 0 } },
+    { hostObservation: { ...captured.hostObservation, samples: [] } },
+    { hostObservation: { ...captured.hostObservation, samples: [null, null] } },
+    {
+      hostObservation: {
+        ...captured.hostObservation,
+        samples: captured.hostObservation.samples.map((entry) => ({
+          ...entry,
+          offsetMs: 0,
+        })),
+      },
+    },
+    {
+      hostObservation: {
+        ...captured.hostObservation,
+        totalMemoryBytes: Infinity,
+      },
+    },
+    {
+      hostObservation: {
+        ...captured.hostObservation,
+        samples: captured.hostObservation.samples.map((entry) => ({
+          ...entry,
+          cpuBusyPercent: 101,
+        })),
+      },
+    },
+    { inputTiming: null },
+    {
+      inputTiming: {
+        ...captured.inputTiming,
+        worstObservedInteractionMs: 0,
+      },
+    },
+    { responsiveness: null },
+    { responsiveness: { ...captured.responsiveness, phaseStartMs: 11 } },
+    { responsiveness: { ...captured.responsiveness, phaseEndMs: 180 } },
+    {
+      responsiveness: {
+        ...captured.responsiveness,
+        longTasks: [],
+        longTaskCount: 1,
+        longestTaskMs: 0,
+        blockingOver50Ms: 0,
+      },
+    },
+  ])
+    expect(
+      validateJourneyProfile(
+        { ...captured, ...changed },
+        'home-history',
+        'sha',
+        undefined,
+        { uiOnly: true, buildProvenanceSha256: 'build-digest' },
+      ).length,
+    ).toBeGreaterThan(0);
+  expect(
+    validateJourneyProfile(captured, 'home-history', 'sha', undefined, {
+      uiOnly: true,
+    }),
+  ).toContain('missing/mismatched production build provenance');
+  const event = {
+    name: 'keydown',
+    startTime: 10,
+    duration: 16,
+    processingStart: 11,
+    processingEnd: 27,
+    interactionId: 7,
+  };
+  const observed = {
+    ...captured.inputTiming,
+    observedEventCount: 1,
+    observedInteractionCount: 1,
+    worstObservedInteractionMs: 16,
+    events: [event],
+  };
+  const validateInput = (inputTiming: object) =>
+    validateJourneyProfile(
+      { ...captured, inputTiming },
+      'home-history',
+      'sha',
+      undefined,
+      { uiOnly: true, buildProvenanceSha256: 'build-digest' },
+    );
+  expect(validateInput(observed)).toEqual([]);
+  expect(validateInput({ ...captured.inputTiming, supported: false })).toEqual(
+    [],
+  );
+  expect(
+    validateInput({
+      ...observed,
+      observedEventCount: 2,
+      worstObservedInteractionMs: 24,
+      events: [event, { ...event, name: 'keyup', duration: 24 }],
+    }),
+  ).toEqual([]);
+  for (const inputTiming of [
+    { ...observed, supported: false },
+    { ...observed, observedEventCount: 0 },
+    { ...observed, observedInteractionCount: 2 },
+    { ...observed, worstObservedInteractionMs: 32 },
+    { ...observed, events: [{ ...event, interactionId: 0 }] },
+    {
+      ...observed,
+      worstObservedInteractionMs: 8,
+      events: [{ ...event, duration: 8 }],
+    },
+    { ...observed, events: [{ ...event, startTime: -1 }] },
+    { ...observed, events: [{ ...event, processingStart: 9 }] },
+    { ...observed, events: [{ ...event, processingEnd: 201 }] },
+    { ...observed, events: [{ ...event, processingEnd: 9 }] },
+    { ...observed, events: [{ ...event, processingEnd: NaN }] },
+  ])
+    expect(validateInput(inputTiming)).toContain(
+      'missing/invalid input timing observation',
+    );
 });

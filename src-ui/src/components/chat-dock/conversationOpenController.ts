@@ -4,6 +4,12 @@ import type {
 } from '@kontourai/station-contracts/orchestration';
 import { readProviderDurabilityProfile } from '@kontourai/station-contracts/provider';
 import { EXECUTION_MODE } from '@kontourai/station-contracts/tool';
+import { StationRequestAuthorityError } from '@kontourai/station-sdk/client';
+// Static: this module is itself a lazy chunk, so the open client loads with
+// it instead of as a third chunk after it.
+import { resolveConversationOpen } from '@kontourai/station-sdk/conversation-open';
+import type { StationConnection } from '../../connections/station-connection';
+import { chatBelongsToStation } from '../../connections/station-state';
 import type { ChatUIState } from '../../contexts/active-chats-state';
 import type { workObservation } from '../../contexts/work-observation';
 import { newerConversationActivity } from '../../utils/conversation-activity';
@@ -21,6 +27,7 @@ export type ConversationOpenCommit =
 
 interface ConversationOpenDockEffects {
   apiBase: string;
+  connection?: StationConnection;
   observation?: ReturnType<typeof workObservation>;
   open: Parameters<typeof commitConversationOpen>[0]['open'];
   projectName: Parameters<typeof commitConversationOpen>[0]['projectName'];
@@ -44,13 +51,19 @@ export async function resolveConversationOpenAuthoritatively(
   apiBase: string,
   observation?: ReturnType<typeof workObservation>,
   isCurrent?: () => boolean,
+  connection?: StationConnection,
 ): Promise<ConversationOpenResolution> {
-  const read = observation?.read(conversationId, 'open', isCurrent);
-  const { resolveConversationOpen } = await import(
-    '@kontourai/station-sdk/conversation-open'
-  );
+  const current = () =>
+    isCurrent?.() !== false && (!connection || connection.isCurrent());
+  const read = observation?.read(conversationId, 'open', current);
   try {
-    const resolution = await resolveConversationOpen(conversationId, apiBase);
+    if (!current()) throw new StationRequestAuthorityError();
+    const resolution = await resolveConversationOpen(
+      conversationId,
+      connection?.targetApiBase ?? apiBase,
+      connection ? { requestScope: connection.requestScope } : undefined,
+    );
+    if (!current()) throw new StationRequestAuthorityError();
     if (resolution.status === 'unavailable') read?.failed();
     else if (resolution.status === 'resolved')
       read?.observed(
@@ -106,6 +119,20 @@ export function conversationOpenPatch(
   },
 ): Partial<ChatUIState> {
   const resolved = resolution.status === 'resolved' ? resolution : undefined;
+  const freshContext =
+    resolution.status === 'fresh-context-ready' ? resolution : undefined;
+  if (freshContext && previous?.currentSessionId) {
+    const current = previous.currentSessionId;
+    if (
+      current !== freshContext.predecessorSessionId &&
+      (current !== freshContext.reservedSessionId ||
+        previous.agentConnectionObservedFor === current ||
+        previous.conversationActivity?.openTurn?.threadId === current ||
+        (previous.conversationOpenState?.status === 'resolved' &&
+          previous.conversationOpenState.currentSessionId === current))
+    )
+      return {};
+  }
   const execution = resolved?.execution;
   const changedChild = conversationExecutionChanged(resolution, previous);
   const native = execution?.provider === 'station-agent';
@@ -200,10 +227,7 @@ export function conversationOpenPatch(
         providerOptions: {},
         ...(changedChild
           ? {
-              // The predecessor's session status is not this child's. A
-              // reused tab whose previous child ended 'idle' would otherwise
-              // read as a LIVE session (`chatSessionIsLive`) for a child
-              // nothing has reported on yet (#2169).
+              // Clear the predecessor's process status when binding a new child.
               orchestrationStatus: undefined,
               sessionAutoApprove: [],
               pendingApprovals: [],
@@ -215,6 +239,7 @@ export function conversationOpenPatch(
               // recorded posture is the CONVERSATION's and stays, as does a
               // queued pick (#2436).
               lastAppliedApprovalMode: undefined,
+              reportedApprovalReviewer: undefined,
               approvalEscalationRejected: undefined,
               approvalTakeoverFailed: undefined,
               currentModeId: null,
@@ -223,6 +248,9 @@ export function conversationOpenPatch(
               activityHint: undefined,
               backgroundTasks: [],
               liveUsage: undefined,
+              engineMcpServers: undefined,
+              engineMcpReconnect: undefined,
+              engineMcpComplete: undefined,
               toolCalls: [],
               ephemeralMessages: [],
               // A boundary read may arrive after the new child's live turn.
@@ -253,7 +281,7 @@ export function conversationOpenPatch(
         ...(!changedChild && previous?.requestedModel && !keepRequested
           ? {
               error:
-                'The saved model choice is unavailable for this Session. The current engine model is selected.',
+                "The saved model isn't available for this chat. Using the engine's current model.",
             }
           : {}),
       }
@@ -276,7 +304,7 @@ export function conversationOpenPatch(
           approvalPosture: undefined,
           approvalPostureSequence: undefined,
           error:
-            'The current Session execution binding is unavailable. Retry opening this conversation before sending.',
+            "This chat's agent isn't available. Reopen the chat before sending.",
         }
       : {};
   // #2309: the resolution's own activity read is fresher than the row's copy;
@@ -288,6 +316,22 @@ export function conversationOpenPatch(
   );
   return {
     ...(activity ? { conversationActivity: activity } : {}),
+    ...(freshContext
+      ? {
+          agentSlug: resolution.conversation.agentSlug,
+          executionAgentId: undefined,
+          expectedDefinitionFingerprint: undefined,
+          agentConnectionId: undefined,
+          agentConnectionObservedFor: undefined,
+          orchestrationProvider: undefined,
+          orchestrationModel: undefined,
+          orchestrationStatus: undefined,
+          orchestrationTurnOpen: false,
+          openTurnId: undefined,
+          lastAppliedApprovalMode: undefined,
+          reportedApprovalReviewer: undefined,
+        }
+      : {}),
     conversationOpenPending: pendingChoice,
     conversationOpenFailed: unknownReplacement,
     conversationOpenState: resolution,
@@ -297,14 +341,8 @@ export function conversationOpenPatch(
       execution?.environment?.kind === 'current' ? true : undefined,
     currentSessionId: undefined,
     orchestrationSessionStarted: false,
-    // `resolved` means the conversation is BOUND and continuable, not that
-    // anything is running: a stopped session resolves too, and its next send
-    // takes the server's `startRequired` path. This flag is this codebase's
-    // "has an orchestration session been established for this chat" (the
-    // transcript rehydration guard, the unavailable-agent banner), so it is
-    // deliberately left as-is; a reader that needs LIVENESS must use
-    // `chatSessionIsLive` (utils/execution.ts), which treats a reopened
-    // conversation's absent `orchestrationStatus` as "not live" (#2169).
+    // A resolved open identifies a recorded Session. A fresh-context
+    // reservation holds an identity for the next start, without a Session yet.
     ...(resolution.status === 'resolved'
       ? {
           currentSessionId: resolution.currentSessionId,
@@ -322,17 +360,20 @@ export async function openConversationForDock(
   const generation = effects.observation?.streamEpochGeneration();
   const isCurrent = () =>
     effects.observation?.streamEpochGeneration() === generation &&
-    effects.isCurrent?.() !== false;
+    effects.isCurrent?.() !== false &&
+    (!effects.connection || effects.connection.isCurrent());
   try {
     const resolution = await resolveConversationOpenAuthoritatively(
       typeof conversation === 'string' ? conversation : conversation.id,
       effects.apiBase,
       effects.observation,
       isCurrent,
+      effects.connection,
     );
     if (!isCurrent()) return false;
     const outcome = await commitConversationOpen({
       resolution,
+      connection: effects.connection,
       open: effects.open,
       projectName: effects.projectName,
       findTab: effects.findTab,
@@ -373,15 +414,26 @@ export async function retryActiveConversationForDock(
   onUnavailable: () => void,
   readChat?: (tabId: string) => Partial<ChatUIState> | undefined,
   observation?: ReturnType<typeof workObservation>,
+  connection?: StationConnection,
 ): Promise<void> {
+  if (
+    readChat &&
+    !chatBelongsToStation(readChat(sessionId) ?? {}, connection)
+  ) {
+    onUnavailable();
+    return;
+  }
   const generation = observation?.streamEpochGeneration();
-  const isCurrent = () => observation?.streamEpochGeneration() === generation;
+  const isCurrent = () =>
+    observation?.streamEpochGeneration() === generation &&
+    (!connection || connection.isCurrent());
   try {
     const resolution = await resolveConversationOpenAuthoritatively(
       conversationId,
       apiBase,
       observation,
       isCurrent,
+      connection,
     );
     if (!isCurrent()) return;
     updateChat(
@@ -396,6 +448,7 @@ export async function retryActiveConversationForDock(
 
 export async function commitConversationOpen({
   resolution,
+  connection,
   open,
   projectName,
   findTab,
@@ -404,6 +457,7 @@ export async function commitConversationOpen({
   agentName,
 }: {
   resolution: ConversationOpenResolution;
+  connection?: StationConnection;
   open: (
     conversationId: string,
     agentSlug: string,
@@ -414,12 +468,16 @@ export async function commitConversationOpen({
     acceptedModel?: string,
     execution?: {
       hydrateMessages: true;
+      connection?: StationConnection;
       beforeFocus?: () => boolean;
       isCurrent?: () => boolean;
     },
   ) => boolean | Promise<boolean>;
   projectName: (projectSlug: string | undefined) => string | undefined;
-  findTab: (conversationId: string) => string | undefined;
+  findTab: (
+    conversationId: string,
+    connection?: StationConnection,
+  ) => string | undefined;
   isCurrent?: () => boolean;
   readChat?: (tabId: string) => Partial<ChatUIState> | undefined;
   agentName?: (agentId: string) => string | undefined;
@@ -455,6 +513,7 @@ export async function commitConversationOpen({
     conversation.acceptedModel,
     {
       hydrateMessages: true,
+      ...(connection ? { connection } : {}),
       ...(isCurrent ? { beforeFocus: isCurrent, isCurrent } : {}),
     },
   );
@@ -471,8 +530,13 @@ export async function commitConversationOpen({
     };
   }
 
-  const tabId = findTab(conversation.id);
-  if (!tabId) {
+  const tabId = findTab(conversation.id, connection);
+  if (
+    !tabId ||
+    (connection &&
+      readChat?.(tabId) &&
+      !chatBelongsToStation(readChat(tabId)!, connection))
+  ) {
     return {
       kind: 'recovery',
       recovery: {
@@ -487,11 +551,14 @@ export async function commitConversationOpen({
   return {
     kind: 'opened',
     tabId,
-    patch: conversationOpenPatch(resolution, readChat?.(tabId), {
-      agentName:
-        resolution.status === 'resolved' && resolution.execution
-          ? agentName?.(resolution.execution.agentId)
-          : undefined,
-    }),
+    patch: {
+      ...(connection ? { stationBinding: connection.binding } : {}),
+      ...conversationOpenPatch(resolution, readChat?.(tabId), {
+        agentName:
+          resolution.status === 'resolved' && resolution.execution
+            ? agentName?.(resolution.execution.agentId)
+            : undefined,
+      }),
+    },
   };
 }

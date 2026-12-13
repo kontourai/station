@@ -102,6 +102,13 @@ export interface AiSdkModelOptions {
    * Unsupported for bedrock (request signing owns the body).
    */
   requestBodyDefaults?: Record<string, unknown>;
+  /**
+   * The `fetch` the model's requests go through, in place of the global one
+   * (a provider check holds them to its destination policy). Request-body
+   * defaults, when set, wrap it. Unsupported for bedrock, whose SDK signs and
+   * sends its own requests.
+   */
+  fetch?: typeof fetch;
 }
 
 /**
@@ -120,7 +127,10 @@ export function buildAiSdkLanguageModel(
 function buildRawAiSdkLanguageModel(opts: AiSdkModelOptions): LanguageModelV3 {
   const apiKey = cleanString(opts.apiKey);
   const baseUrl = cleanString(opts.baseUrl);
-  const fetchOverride = requestBodyDefaultsFetch(opts.requestBodyDefaults);
+  const fetchOverride = requestBodyDefaultsFetch(
+    opts.requestBodyDefaults,
+    opts.fetch,
+  );
 
   switch (opts.type) {
     case 'openai-compat':
@@ -218,9 +228,11 @@ function isCompletionEndpoint(url: string): boolean {
  */
 function requestBodyDefaultsFetch(
   defaults: Record<string, unknown> | undefined,
+  inner: typeof fetch | undefined,
 ): typeof fetch | undefined {
   const entries = Object.entries(defaults ?? {});
-  if (entries.length === 0) return undefined;
+  if (entries.length === 0) return inner;
+  const send: typeof fetch = inner ?? ((input, init) => fetch(input, init));
   return async (input, init) => {
     const url =
       typeof input === 'string'
@@ -235,20 +247,20 @@ function requestBodyDefaultsFetch(
       typeof body !== 'string' ||
       !isCompletionEndpoint(url)
     ) {
-      return fetch(input, init);
+      return send(input, init);
     }
     let parsed: unknown;
     try {
       parsed = JSON.parse(body);
     } catch {
-      return fetch(input, init);
+      return send(input, init);
     }
     if (
       parsed === null ||
       typeof parsed !== 'object' ||
       Array.isArray(parsed)
     ) {
-      return fetch(input, init);
+      return send(input, init);
     }
     const merged = parsed as Record<string, unknown>;
     let changed = false;
@@ -263,8 +275,8 @@ function requestBodyDefaultsFetch(
         changed = true;
       }
     }
-    if (!changed) return fetch(input, init);
-    return fetch(input, { ...init, body: JSON.stringify(merged) });
+    if (!changed) return send(input, init);
+    return send(input, { ...init, body: JSON.stringify(merged) });
   };
 }
 

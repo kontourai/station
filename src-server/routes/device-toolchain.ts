@@ -31,6 +31,7 @@ import { isMobileDeviceHostId } from '@kontourai/station-contracts/mobile-device
 import { Hono } from 'hono';
 import { readBoundedRequestBody } from '../security/bounded-request-body.js';
 import { isValidBrowserProjectId } from '../services/browser/browser-session-registry.js';
+import type { DeviceAccessProposals } from '../services/devices/device-access-proposals.js';
 import {
   type DeviceAccessDeps,
   type DeviceCaller,
@@ -49,10 +50,12 @@ import {
 } from '../services/devices/toolchain/device-hub-connection.js';
 import { DeviceToolConsentRequiredError } from '../services/devices/toolchain/device-toolchain.js';
 import {
+  DeviceFfmpegUnavailableError,
   type DeviceToolchainService,
   DeviceToolNotConsentedError,
 } from '../services/devices/toolchain/device-toolchain-service.js';
 import { isValidMobileDeviceId } from '../services/mobile-device/mobile-device-host.js';
+import { isNonPersonCaller } from './plugins/plugin-person-approval.js';
 
 const MAX_BODY_BYTES = 16 * 1024;
 const HUB_PATH = /^\/hosts\/([^/]+)\/hub(\/.*)$/;
@@ -78,7 +81,10 @@ export interface DeviceToolchainRoutesDeps {
     | 'update'
     | 'startHub'
     | 'ensureHub'
+    | 'installFfmpeg'
   >;
+  accessProposals?: DeviceAccessProposals;
+  accessProposalsEnabled?: () => boolean;
   /** D12: operator, Project admin authorizers and the share list. */
   access: DeviceAccessDeps;
   shares: Pick<DeviceShareStore, 'list' | 'add' | 'remove'>;
@@ -126,8 +132,10 @@ function redactStatus(
   if (caller.kind === 'operator') return { ...status, canManage: true };
   const tool = (state: DeviceToolState): DeviceToolState =>
     state.state === 'failed' ? { ...state, detail: '' } : state;
+  // ffmpeg install state is the operator's to act on, like platform probes.
+  const { ffmpeg: _ffmpeg, ...shared } = status;
   return {
-    ...status,
+    ...shared,
     canManage: false,
     hub: tool(status.hub),
     agentDevice: tool(status.agentDevice),
@@ -170,6 +178,13 @@ export function createDeviceToolchainRoutes(deps: DeviceToolchainRoutesDeps) {
   const denied = { success: false, code: 'access-denied' } as const;
   const invalid = { success: false, code: 'invalid-request' } as const;
   const consentRequired = { success: false, code: 'consent-required' } as const;
+  // Installing a device tool is the operator's decision. Station's own agent
+  // callers resolve as the operator, so they are refused by caller class
+  // (the same predicate the plugin lifecycle routes use).
+  const personRequired = {
+    success: false,
+    code: 'person-approval-required',
+  } as const;
 
   const isOperator = (request: Request) =>
     deps.access.authorizeOperator(request);
@@ -328,6 +343,8 @@ export function createDeviceToolchainRoutes(deps: DeviceToolchainRoutesDeps) {
     if (!(await isOperator(c.req.raw))) return c.json(denied, 403);
     const body = await readJsonObject(c.req.raw, ['enabled', 'consent']);
     if (!body || typeof body.enabled !== 'boolean') return c.json(invalid, 400);
+    if (body.enabled && isNonPersonCaller(c.req.raw))
+      return c.json(personRequired, 403);
     if (!deps.isRequestPrincipalCurrent(c.req.raw)) return c.json(denied, 403);
     if (!body.enabled) {
       await deps.service.disableHub();
@@ -345,8 +362,40 @@ export function createDeviceToolchainRoutes(deps: DeviceToolchainRoutesDeps) {
     return c.json({ success: true, data: await deps.service.status() }, 202);
   });
 
+  const mayDecideAgentAccess = async (request: Request) =>
+    !isNonPersonCaller(request) &&
+    (await isOperator(request)) &&
+    deps.isRequestPrincipalCurrent(request);
+
+  app.get('/toolchain/agent-access-proposals/:id', async (c) => {
+    if (!deps.accessProposals || !deps.accessProposalsEnabled?.())
+      return c.json({ success: false, code: 'unavailable' }, 404);
+    if (!(await mayDecideAgentAccess(c.req.raw))) return c.json(denied, 403);
+    const proposal = deps.accessProposals.read(c.req.param('id'));
+    return proposal
+      ? c.json({ success: true, data: proposal })
+      : c.json({ success: false, code: 'proposal-unavailable' }, 404);
+  });
+
+  app.post('/toolchain/agent-access-proposals/:id', async (c) => {
+    if (!deps.accessProposals || !deps.accessProposalsEnabled?.())
+      return c.json({ success: false, code: 'unavailable' }, 404);
+    if (!(await mayDecideAgentAccess(c.req.raw))) return c.json(denied, 403);
+    const body = await readJsonObject(c.req.raw, ['decision']);
+    if (body?.decision !== 'approve' && body?.decision !== 'decline')
+      return c.json(invalid, 400);
+    if (!deps.isRequestPrincipalCurrent(c.req.raw)) return c.json(denied, 403);
+    const proposal = deps.accessProposals.decide(
+      c.req.param('id'),
+      body.decision,
+    );
+    return proposal
+      ? c.json({ success: true, data: proposal })
+      : c.json({ success: false, code: 'proposal-unavailable' }, 404);
+  });
+
   app.post('/toolchain/agent-access', async (c) => {
-    if (!(await isOperator(c.req.raw))) return c.json(denied, 403);
+    if (!(await mayDecideAgentAccess(c.req.raw))) return c.json(denied, 403);
     const body = await readJsonObject(c.req.raw, ['enabled', 'consent']);
     if (!body || typeof body.enabled !== 'boolean') return c.json(invalid, 400);
     if (body.enabled && body.consent !== true)
@@ -368,11 +417,34 @@ export function createDeviceToolchainRoutes(deps: DeviceToolchainRoutesDeps) {
     );
   });
 
+  // Download Station's pinned ffmpeg (Android screenshots and video) into the
+  // Station home. The operator's literal consent, from a person: the same
+  // gate as installing the device helper. Nothing installs system-wide.
+  app.post('/toolchain/ffmpeg', async (c) => {
+    if (!(await isOperator(c.req.raw))) return c.json(denied, 403);
+    const body = await readJsonObject(c.req.raw, ['consent']);
+    if (!body) return c.json(invalid, 400);
+    if (body.consent !== true) return c.json(consentRequired, 400);
+    if (isNonPersonCaller(c.req.raw)) return c.json(personRequired, 403);
+    if (!deps.isRequestPrincipalCurrent(c.req.raw)) return c.json(denied, 403);
+    try {
+      await deps.service.installFfmpeg({ consent: true });
+    } catch (error) {
+      if (error instanceof DeviceFfmpegUnavailableError)
+        return c.json({ success: false, code: 'ffmpeg-unavailable' }, 409);
+      if (error instanceof DeviceToolConsentRequiredError)
+        return c.json(consentRequired, 400);
+      throw error;
+    }
+    return c.json({ success: true, data: await deps.service.status() }, 202);
+  });
+
   app.post('/toolchain/update', async (c) => {
     if (!(await isOperator(c.req.raw))) return c.json(denied, 403);
     const body = await readJsonObject(c.req.raw, ['tool']);
     const tool = TOOLS.find((candidate) => candidate === body?.tool);
     if (!tool) return c.json(invalid, 400);
+    if (isNonPersonCaller(c.req.raw)) return c.json(personRequired, 403);
     if (!deps.isRequestPrincipalCurrent(c.req.raw)) return c.json(denied, 403);
     try {
       deps.service.update(tool);

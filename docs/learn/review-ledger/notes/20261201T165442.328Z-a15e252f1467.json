@@ -1,0 +1,21 @@
+{
+  "revision": "bf16728350797ec0c15dfe63d7b296f55c41f517",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/flow-policy-sidecar.ts"]},
+
+    {"path":"CONTEXT.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/flow-policy-sidecar.ts"]},
+
+    {"path":"README.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/flow-policy-sidecar.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/flow-policy-sidecar.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/flow-policy-sidecar.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/flow-policy-sidecar.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/flow-policy-sidecar.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Flow binding reads use a narrow authorized event read (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/flow-policy-sidecar.ts"]}
+  ]
+}

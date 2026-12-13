@@ -4,6 +4,7 @@ import {
   childWorkDeltaFromLegacyClaudeTaskNotification,
   childWorkForReporter,
   childWorkSettleFromItem,
+  clearChildWorkNotReported,
   createEmptyChildWorkRegistry,
   forgetChildWorkReporter,
 } from '@kontourai/station-contracts/child-work';
@@ -16,7 +17,37 @@ export function settledChildWorkFromHistory(
 ): {
   settlements: Array<Extract<ChildWorkDelta, { kind: 'settle' }>>;
   lastReportAt?: string;
+  /** The session's own statement that it reports no child work, if it made one. */
+  notReported?: string;
 } {
+  const { historical, lastReportAt } = replayChildWork(threadId, events);
+  const settlements: Array<Extract<ChildWorkDelta, { kind: 'settle' }>> = [];
+  for (const item of childWorkForReporter(historical, threadId)) {
+    const settle = childWorkSettleFromItem(item);
+    if (settle) settlements.push(settle);
+  }
+  const notReported = historical.notReported[threadId];
+  return {
+    settlements,
+    ...(lastReportAt ? { lastReportAt } : {}),
+    ...(notReported !== undefined ? { notReported } : {}),
+  };
+}
+
+export function hasRunningChildWorkFromHistory(
+  threadId: string,
+  events: readonly CanonicalRuntimeEvent[],
+): boolean {
+  const { historical } = replayChildWork(threadId, events);
+  return childWorkForReporter(historical, threadId).some(
+    (item) => item.status === 'running',
+  );
+}
+
+function replayChildWork(
+  threadId: string,
+  events: readonly CanonicalRuntimeEvent[],
+) {
   let historical = createEmptyChildWorkRegistry();
   let lastReportAt: string | undefined;
   let exited = false;
@@ -29,6 +60,7 @@ export function settledChildWorkFromHistory(
     }
     if (event.method === 'session.started') {
       exited = false;
+      historical = clearChildWorkNotReported(historical, threadId);
       continue;
     }
     if (exited) continue;
@@ -47,10 +79,5 @@ export function settledChildWorkFromHistory(
     historical = applyChildWorkDelta(historical, delta);
     lastReportAt = event.createdAt;
   }
-  const settlements: Array<Extract<ChildWorkDelta, { kind: 'settle' }>> = [];
-  for (const item of childWorkForReporter(historical, threadId)) {
-    const settle = childWorkSettleFromItem(item);
-    if (settle) settlements.push(settle);
-  }
-  return { settlements, ...(lastReportAt ? { lastReportAt } : {}) };
+  return { historical, lastReportAt };
 }

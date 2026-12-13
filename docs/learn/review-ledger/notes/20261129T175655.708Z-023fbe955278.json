@@ -1,0 +1,7 @@
+{
+  "revision": "56095f1774c3f8895b24c269c37270b13f77563b",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"HomeSurface now renders a card slot under the composer; the doc's composer and callout claims concern the composer and dock, which are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/views/home/HomeSurface.tsx","src-ui/src/views/home/__tests__/HomeSurface.test.tsx"]}
+  ]
+}

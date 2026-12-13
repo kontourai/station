@@ -334,7 +334,6 @@ async function fixture(options: { realStarts?: boolean } = {}) {
       }),
       continue: continueSession,
     } as never,
-    () => ({ firstRun: { status: 'completed' } }) as never,
     {
       candidate: async () => ({ state: 'missing' as const }),
       resolve: async () => ({ state: 'missing' as const }),

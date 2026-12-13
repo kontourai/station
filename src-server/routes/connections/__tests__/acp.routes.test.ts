@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Hono } from 'hono';
@@ -8,6 +8,7 @@ import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { loadOrCreateAgentRegistry } from '../../../domain/agent-registry.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
+import { bindStationControlRequestAuthority } from '../../../security/station-control-request-authority.js';
 
 let providerEntries: Array<{
   builtin?: boolean;
@@ -24,7 +25,10 @@ vi.stubEnv('STATION_DISABLE_LOGIN_PATH_RESOLVE', '1');
 vi.mock('../../../telemetry/metrics.js', () => ({
   acpOps: { add: vi.fn() },
 }));
-const recaptureLoginShellPath = vi.hoisted(() => vi.fn(async () => {}));
+// The fresh read answers whether it gave a current PATH; the default does.
+const recaptureLoginShellPath = vi.hoisted(() =>
+  vi.fn(async (..._args: unknown[]): Promise<boolean | undefined> => true),
+);
 vi.mock('../../../providers/auth/cli-auth.js', async (importOriginal) => ({
   ...(await importOriginal<
     typeof import('../../../providers/auth/cli-auth.js')
@@ -189,6 +193,218 @@ describe('ACP Routes', () => {
     const body = await json(await app.request('/status'));
     expect(body.success).toBe(true);
     expect(body.data.connected).toBe(false);
+  });
+
+  test('guided setup refuses an unsupported host before reading configuration, and a personal one needs no preview', async () => {
+    const ctx = createMockRuntimeContext();
+    const refused = await asOperator(
+      createACPRoutes(ctx as any, { personalHost: false }),
+    ).request('/setup');
+    expect(refused.status).toBe(404);
+    expect(await json(refused)).toMatchObject({
+      success: false,
+      code: 'engine_setup_unavailable',
+    });
+    expect(ctx.configLoader.loadACPConfig).not.toHaveBeenCalled();
+    // A personal host answers the owner with no preview to turn on.
+    const personal = await asOperator(
+      createACPRoutes(ctx as any, { personalHost: true }),
+    ).request('/setup');
+    expect(personal.status).toBe(200);
+    expect(await json(personal)).not.toHaveProperty('previewId');
+    expect(ctx.acpBridge.addConnection).not.toHaveBeenCalled();
+  });
+
+  test('guided setup admits the owner through an external engine but refuses another principal before reading saved setup', async () => {
+    for (const owner of ['human:local:operator', 'human:other:member']) {
+      const ctx = createMockRuntimeContext();
+      const app = new Hono();
+      app.use('*', async (c, next) => {
+        bindStationControlRequestAuthority(c.req.raw, {
+          kind: 'caller',
+          boundOperator: false,
+          caller: {
+            sessionId: 'setup-session',
+            assurance: 'delegated-custody',
+            principal: {
+              id: owner,
+              source: 'session-owner',
+              elevationEligible: true,
+            },
+          },
+        });
+        await next();
+      });
+      app.route(
+        '/',
+        createACPRoutes(ctx as any, {
+          personalHost: true,
+        }),
+      );
+      const response = await app.request('/setup');
+      expect(response.status).toBe(
+        owner === 'human:local:operator' ? 200 : 403,
+      );
+      expect(ctx.configLoader.loadACPConfig).toHaveBeenCalledTimes(
+        owner === 'human:local:operator' ? 1 : 0,
+      );
+    }
+  });
+
+  test('guided setup reuses a saved alias and asks for a choice between different launch variants', async () => {
+    const ctx = createMockRuntimeContext();
+    providerEntries = [
+      {
+        builtin: true,
+        source: 'acpConnectionRegistry:core',
+        provider: {
+          listAvailable: () => [
+            {
+              id: 'antigravity',
+              name: 'Antigravity',
+              command: 'agy',
+              args: ['acp', '--process-per-session'],
+              detected: true,
+            },
+            {
+              id: 'kiro',
+              name: 'Kiro CLI',
+              command: 'kiro-cli',
+              args: ['acp', '--agent-engine', 'v2'],
+              detected: true,
+            },
+            {
+              id: 'kiro-kas',
+              name: 'Kiro KAS',
+              command: 'kiro-cli',
+              args: ['acp', '--agent-engine', 'v3', '--auth-method', 'cli'],
+              detected: true,
+            },
+          ],
+        },
+      },
+    ];
+    ctx.configLoader.loadACPConfig.mockResolvedValue({
+      connections: [
+        {
+          id: 'agy',
+          name: 'My Antigravity',
+          command: '/bin/agy',
+          args: ['acp'],
+          enabled: true,
+        },
+        {
+          id: 'kiro-cli',
+          name: 'My Kiro',
+          command: 'kiro-cli',
+          args: ['acp'],
+          enabled: true,
+        },
+      ],
+    });
+    const response = await asOperator(
+      createACPRoutes(ctx as any, {
+        personalHost: true,
+      }),
+    ).request('/setup');
+    const result = await json(response);
+    expect(result.data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'antigravity',
+          connectionId: 'agy',
+          setupPath: '/connections/engines/agy',
+          nextAction: 'review-setup',
+        }),
+        expect.objectContaining({
+          id: 'kiro-kas',
+          connectionId: null,
+          setupPath: '/connections/engines',
+          nextAction: 'choose-existing',
+        }),
+      ]),
+    );
+  });
+
+  test('guided setup returns existing pane destinations and distinct handshake/tool evidence without executable or credential data', async () => {
+    const ctx = createMockRuntimeContext();
+    providerEntries = [
+      {
+        builtin: true,
+        source: 'acpConnectionRegistry:core',
+        provider: {
+          listAvailable: () => [
+            {
+              id: 'antigravity',
+              name: 'Google Antigravity',
+              command: 'agy',
+              args: ['acp', '--process-per-session'],
+              detected: true,
+            },
+            {
+              id: 'grok-build',
+              name: 'Grok Build',
+              command: 'grok',
+              args: ['agent', 'stdio'],
+              detected: true,
+            },
+          ],
+        },
+      },
+    ];
+    ctx.configLoader.loadACPConfig.mockResolvedValue({
+      connections: [
+        {
+          id: 'antigravity',
+          name: 'Google Antigravity',
+          command: '/private/agy',
+          args: ['acp', '--process-per-session'],
+          enabled: true,
+          env: { TOKEN: 'private-value' },
+        },
+      ],
+    });
+    ctx.acpBridge.getStatus.mockReturnValue({
+      connected: true,
+      connections: [
+        {
+          id: 'antigravity',
+          status: 'available',
+          handshakeObservedAt: '2026-11-17T15:00:00Z',
+          capabilities: { mcpCapabilities: { http: true } },
+        },
+      ],
+    });
+    const response = await asOperator(
+      createACPRoutes(ctx as any, {
+        personalHost: true,
+      }),
+    ).request('/setup');
+    expect(response.status).toBe(200);
+    const body = await json(response);
+    expect(body.data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'antigravity',
+          configured: true,
+          setupPath: '/connections/engines/antigravity',
+          httpTools: 'advertised',
+          handshakeObservedAt: '2026-11-17T15:00:00Z',
+        }),
+        expect.objectContaining({
+          id: 'grok-build',
+          configured: false,
+          setupPath: '/connections/engines/new/grok-build',
+          httpTools: 'unknown',
+          handshakeObservedAt: null,
+        }),
+      ]),
+    );
+    expect(JSON.stringify(body)).not.toMatch(
+      /private-value|\/private\/agy|--process-per-session/,
+    );
+    expect(ctx.acpBridge.addConnection).not.toHaveBeenCalled();
+    expect(ctx.configLoader.saveACPConfig).not.toHaveBeenCalled();
   });
 
   test('rejects an invalid engine identity before any durable write', async () => {
@@ -416,6 +632,60 @@ describe('ACP Routes', () => {
     expect(body.data[0].hostInstall).toEqual({ command: 'official goose' });
   });
 
+  test('a saved Grok launch satisfies the built-in catalog entry without changing its id', async () => {
+    providerEntries = [
+      {
+        source: 'acpConnectionRegistry:core',
+        builtin: true,
+        provider: {
+          listAvailable: () => [
+            {
+              id: 'grok-build',
+              name: 'Grok Build',
+              command: 'grok',
+              args: ['agent', 'stdio'],
+              icon: 'brand:grok-build',
+            },
+          ],
+        },
+      },
+    ];
+    const ctx = createMockRuntimeContext();
+    ctx.configLoader.loadACPConfig.mockResolvedValue({
+      connections: [
+        {
+          id: 'grok',
+          name: 'My Grok',
+          command: '/local/bin/grok',
+          args: ['agent', 'stdio'],
+          icon: '🔌',
+        },
+      ],
+    });
+    const app = asOperator(createACPRoutes(ctx as any));
+    const catalog = await json(await app.request('/registry'));
+    expect(catalog.data).toEqual([
+      expect.objectContaining({
+        id: 'grok-build',
+        installed: true,
+        installedSource: 'user',
+      }),
+    ]);
+    const connected = await json(await app.request('/connections'));
+    expect(connected.data).toEqual([
+      expect.objectContaining({
+        id: 'grok',
+        registryId: 'grok-build',
+        icon: 'brand:grok-build',
+      }),
+    ]);
+    const install = await app.request('/registry/grok-build/install', {
+      method: 'POST',
+    });
+    expect(install.status).toBe(409);
+    expect(ctx.configLoader.saveACPConfig).not.toHaveBeenCalled();
+  });
+
   test('GET /registry reports an entry as not detected on a platform it does not launch on', async () => {
     const other = process.platform === 'darwin' ? 'linux' : 'darwin';
     providerEntries = [
@@ -473,6 +743,7 @@ describe('ACP Routes', () => {
     recaptureLoginShellPath.mockImplementation(async () => {
       await new Promise((resolve) => setTimeout(resolve, 5));
       order.push('recapture');
+      return true;
     });
     const app = asOperator(createACPRoutes(createMockRuntimeContext() as any));
     await app.request('/registry');
@@ -482,6 +753,88 @@ describe('ACP Routes', () => {
     expect(response.status).toBe(200);
     expect(order).toEqual(['detect', 'detect', 'recapture', 'detect']);
     expect((await json(response)).data).toMatchObject([{ id: 'kiro' }]);
+  });
+
+  test('POST /registry/recheck asks the engine discovery to look once, after the PATH is read again, and reports what that look saw or that it saw nothing', async () => {
+    const order: string[] = [];
+    recaptureLoginShellPath.mockReset();
+    recaptureLoginShellPath.mockImplementation(async () => {
+      order.push('recapture');
+      return true;
+    });
+    const saw = {
+      status: 'observed' as const,
+      observedAt: '2026-12-03T10:00:00.000Z',
+      engines: [{ engineId: 'codex', detected: true }],
+    };
+    const engineDiscovery = {
+      scansBegun: vi.fn(() => {
+        order.push('mark');
+        return 7;
+      }),
+      observeAfter: vi.fn(async (_began: number) => {
+        order.push('observe');
+        return saw as never;
+      }),
+    };
+    const app = asOperator(
+      createACPRoutes(createMockRuntimeContext() as any, { engineDiscovery }),
+    );
+    const response = await app.request('/registry/recheck', { method: 'POST' });
+    expect(response.status).toBe(200);
+    // A scan already running when the PATH was read began before the change, so
+    // the mark is taken after the PATH is read, and the look is asked after it.
+    expect(order).toEqual(['recapture', 'mark', 'observe']);
+    // The PATH is read again every time, never reused from the last ten seconds.
+    expect(recaptureLoginShellPath).toHaveBeenCalledWith(undefined, {
+      fresh: true,
+      signal: expect.any(AbortSignal),
+    });
+    expect(engineDiscovery.observeAfter).toHaveBeenCalledTimes(1);
+    expect(engineDiscovery.observeAfter).toHaveBeenCalledWith(7);
+    expect((await json(response)).detection).toEqual(saw);
+
+    engineDiscovery.observeAfter.mockResolvedValueOnce({
+      status: 'unobserved',
+      reason: 'timed_out',
+    } as never);
+    const unobserved = await json(
+      await app.request('/registry/recheck', { method: 'POST' }),
+    );
+    expect(unobserved.detection).toEqual({
+      status: 'unobserved',
+      reason: 'timed_out',
+    });
+  });
+
+  test('POST /registry/recheck that cannot read the PATH again answers the list and an unobserved detection, and never asks the discovery for a miss', async () => {
+    recaptureLoginShellPath.mockReset();
+    recaptureLoginShellPath.mockResolvedValue(false);
+    const engineDiscovery = {
+      scansBegun: vi.fn(() => 3),
+      observeAfter: vi.fn(async () => {
+        throw new Error('a miss must not be read without a current PATH');
+      }),
+    };
+    const app = asOperator(
+      createACPRoutes(createMockRuntimeContext() as any, { engineDiscovery }),
+    );
+    const response = await app.request('/registry/recheck', { method: 'POST' });
+    expect(response.status).toBe(200);
+    const body = await json(response);
+    expect(body.success).toBe(true);
+    expect(Array.isArray(body.data)).toBe(true);
+    expect(body.detection).toEqual({ status: 'unobserved', reason: 'failed' });
+    expect(engineDiscovery.observeAfter).not.toHaveBeenCalled();
+  });
+
+  test('POST /registry/recheck without an engine discovery answers the list and no detection, so a caller never reads a miss from it', async () => {
+    const app = asOperator(createACPRoutes(createMockRuntimeContext() as any));
+    const body = await json(
+      await app.request('/registry/recheck', { method: 'POST' }),
+    );
+    expect(body.success).toBe(true);
+    expect('detection' in body).toBe(false);
   });
 
   test('POST /registry/:id/install refuses an entry that does not launch on this platform, saving nothing', async () => {
@@ -710,6 +1063,72 @@ describe('ACP Routes', () => {
         installedSource: 'user',
       }),
     ]);
+  });
+
+  describe('built-in Antigravity connection', () => {
+    const preset = {
+      id: 'antigravity',
+      name: 'Antigravity',
+      command: 'agy',
+      args: ['acp', '--process-per-session'],
+      icon: 'brand:antigravity',
+    };
+    const saved = { ...preset, icon: 'AG', enabled: true };
+
+    beforeEach(() => {
+      providerEntries = [
+        {
+          source: 'acpConnectionRegistry:core',
+          builtin: true,
+          provider: { listAvailable: () => [preset] },
+        },
+      ];
+    });
+
+    test('keeps built-in presentation when a saved alias needs repair', async () => {
+      const { ctx, configLoader } = await createFilesystemRuntimeContext();
+      await configLoader.saveACPConfig({
+        connections: [{ ...saved, id: 'agy' }],
+      });
+      const app = asOperator(createACPRoutes(ctx));
+
+      expect(
+        (await json(await app.request('/connections/unregistered'))).data,
+      ).toMatchObject([
+        { id: 'agy', registryId: preset.id, icon: preset.icon },
+      ]);
+    });
+
+    test('refuses installation when an alias is supplied by a plugin', async () => {
+      providerEntries.push({
+        source: 'acpConnections:plugin',
+        provider: { getConnections: () => [{ ...saved, id: 'agy' }] },
+      });
+      const ctx = createMockRuntimeContext();
+      const app = asOperator(createACPRoutes(ctx as any));
+
+      const response = await app.request('/registry/antigravity/install', {
+        method: 'POST',
+      });
+      expect(response.status).toBe(409);
+      expect(ctx.configLoader.saveACPConfig).not.toHaveBeenCalled();
+    });
+
+    test('retries installation of a canonical preset with its former stock icon', async () => {
+      const ctx = createMockRuntimeContext();
+      ctx.configLoader.loadACPConfig.mockResolvedValue({
+        connections: [saved],
+      });
+      const app = asOperator(createACPRoutes(ctx as any));
+
+      const response = await app.request('/registry/antigravity/install', {
+        method: 'POST',
+      });
+      expect(response.status).toBe(200);
+      expect(ctx.configLoader.saveACPConfig).toHaveBeenCalledWith({
+        connections: [saved],
+      });
+    });
   });
 
   test('POST /registry/:id/install saves an ACP registry entry as a user connection', async () => {
@@ -1679,7 +2098,130 @@ describe('ACP Routes', () => {
     });
   });
 
-  test('POST /connections/:id/reconnect returns 404 for a connection the bridge does not hold', async () => {
+  test('reconnect onboards a saved connection without deleting its setup or replacing its Agent', async () => {
+    const { ctx, configLoader, home } = await createFilesystemRuntimeContext();
+    const saved = {
+      id: 'agy',
+      name: 'Antigravity',
+      command: 'agy',
+      args: ['acp', '--process-per-session'],
+      enabled: true,
+    };
+    await configLoader.saveACPConfig({ connections: [saved] });
+    const agentDir = join(home, 'agents', 'agy');
+    mkdirSync(agentDir, { recursive: true });
+    const authored = {
+      name: 'My Antigravity',
+      prompt: 'Keep this instruction',
+      execution: { agentConnectionId: 'agy' },
+    };
+    writeFileSync(join(agentDir, 'agent.json'), JSON.stringify(authored));
+    ctx.acpBridge = probeOutcomeBridge({ ok: true });
+    const response = await asOperator(createACPRoutes(ctx)).request(
+      '/connections/agy/reconnect',
+      { method: 'POST' },
+    );
+    expect(response.status).toBe(200);
+    expect(ctx.acpBridge.getStatus().connections[0]).toMatchObject({
+      id: 'agy',
+      status: 'available',
+    });
+    expect(
+      ctx.acpBridge.getStatus().connections[0].handshakeObservedAt,
+    ).toBeTruthy();
+    expect(await configLoader.loadACPConfig()).toEqual({
+      connections: [saved],
+    });
+    expect(await configLoader.loadAgent('agy')).toMatchObject(authored);
+    expect(ctx.acpBridge.removeConnection).not.toHaveBeenCalled();
+  });
+
+  test('reconnect registers a saved engine after a failed live first-contact probe', async () => {
+    const { ctx, configLoader } = await createFilesystemRuntimeContext();
+    const saved = {
+      id: 'agy',
+      name: 'Antigravity',
+      command: 'agy',
+      args: ['acp'],
+      enabled: true,
+    };
+    await configLoader.saveACPConfig({ connections: [saved] });
+    const outcome = { ok: false };
+    ctx.acpBridge = probeOutcomeBridge(outcome);
+    await ctx.acpBridge.addConnection(saved);
+    expect(ctx.acpBridge.getStatus().connections[0].status).toBe('unavailable');
+    outcome.ok = true;
+    const response = await asOperator(createACPRoutes(ctx)).request(
+      '/connections/agy/reconnect',
+      { method: 'POST' },
+    );
+    expect(response.status).toBe(200);
+    expect(
+      (await loadOrCreateAgentRegistry(configLoader)).engineConnections.some(
+        (entry) => entry.id === 'agy',
+      ),
+    ).toBe(true);
+    expect(await configLoader.loadAgent('agy')).toMatchObject({
+      execution: { agentConnectionId: 'agy' },
+    });
+  });
+
+  test('reconnect refuses a disabled saved connection without spawning it', async () => {
+    const ctx = createMockRuntimeContext();
+    ctx.configLoader.loadACPConfig.mockResolvedValue({
+      connections: [
+        { id: 'agy', name: 'Antigravity', command: 'agy', enabled: false },
+      ],
+    });
+    const response = await asOperator(createACPRoutes(ctx as any)).request(
+      '/connections/agy/reconnect',
+      { method: 'POST' },
+    );
+    expect(response.status).toBe(409);
+    expect(await json(response)).toMatchObject({
+      success: false,
+      code: 'engine-disabled',
+    });
+    expect(ctx.acpBridge.addConnection).not.toHaveBeenCalled();
+    expect(ctx.acpBridge.reconnect).not.toHaveBeenCalled();
+  });
+
+  test('reconnect does not register setup replaced while its handshake was running', async () => {
+    const { ctx, configLoader } = await createFilesystemRuntimeContext();
+    const saved = {
+      id: 'agy',
+      name: 'Antigravity',
+      command: 'agy',
+      args: ['acp'],
+      enabled: true,
+    };
+    await configLoader.saveACPConfig({ connections: [saved] });
+    ctx.acpBridge.addConnection.mockImplementationOnce(async () => {
+      await configLoader.saveACPConfig({
+        connections: [{ ...saved, args: ['different'] }],
+      });
+      return true;
+    });
+    const response = await asOperator(createACPRoutes(ctx)).request(
+      '/connections/agy/reconnect',
+      { method: 'POST' },
+    );
+    expect(response.status).toBe(409);
+    expect(await json(response)).toMatchObject({
+      success: false,
+      code: 'engine-setup-changed',
+    });
+    expect(
+      (await loadOrCreateAgentRegistry(configLoader)).engineConnections.some(
+        (entry) => entry.id === 'agy',
+      ),
+    ).toBe(false);
+    expect((await configLoader.loadACPConfig()).connections[0].args).toEqual([
+      'different',
+    ]);
+  });
+
+  test('POST /connections/:id/reconnect returns 404 for a genuinely absent connection', async () => {
     const ctx = createMockRuntimeContext();
     const app = asOperator(createACPRoutes(ctx as any));
 

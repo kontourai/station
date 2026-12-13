@@ -39,6 +39,7 @@ const inputs = vi.hoisted(() => ({
 vi.mock('@kontourai/station-sdk', () => ({
   // A host that has not advertised chat automations: the form's file run.
   useScheduledConversationTargetCapability: () => ({ data: false }),
+  useSchedulerJobDisplayNameCapability: () => ({ data: true }),
   useAgentsQuery: () => ({
     data: inputs.agents,
     isSuccess: true,
@@ -67,6 +68,7 @@ vi.mock('../hooks/useScheduler', () => ({
   useAddJob: () => ({ isPending: false, mutate: inputs.add }),
   useEditJob: () => ({ isPending: false, mutate: inputs.edit }),
   usePreviewSchedule: () => ({ data: [], isLoading: false }),
+  useSchedulerJobs: () => ({ data: [] }),
 }));
 
 const ready = {
@@ -168,7 +170,7 @@ test('editing broken A stays in repair while ready B exists, then restores A and
     screen.getByRole('button', { name: 'Repair this agent’s setup' }),
   );
   await waitFor(() =>
-    expect(navigationStore.getSnapshot().pathname).toBe('/connections/models'),
+    expect(navigationStore.getSnapshot().pathname).toBe('/customize/providers'),
   );
   await act(async () => {});
   expect(screen.queryByRole('dialog')).toBeNull();
@@ -177,7 +179,7 @@ test('editing broken A stays in repair while ready B exists, then restores A and
   inputs.reconciling = true;
   view.rerender(<SchedulerJobDialogHost />);
   await act(async () => {});
-  expect(navigationStore.getSnapshot().pathname).toBe('/connections/models');
+  expect(navigationStore.getSnapshot().pathname).toBe('/customize/providers');
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(inputs.refetch).not.toHaveBeenCalled();
   inputs.reconciling = false;
@@ -207,7 +209,7 @@ test('a reconciling final read refreshes unchanged snapshots until a current cat
     screen.getByRole('button', { name: 'Repair this agent’s setup' }),
   );
   await waitFor(() =>
-    expect(navigationStore.getSnapshot().pathname).toBe('/connections/models'),
+    expect(navigationStore.getSnapshot().pathname).toBe('/customize/providers'),
   );
   vi.useFakeTimers();
   inputs.refetch.mockImplementationOnce(async () => {

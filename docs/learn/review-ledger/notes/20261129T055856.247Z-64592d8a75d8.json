@@ -1,0 +1,7 @@
+{
+  "revision": "3794ba6e40057605d1732c74d4865d473dc00ca8",
+
+  "notes": [
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Prerequisite step now names Settings → Advanced → Android SDK location ahead of ANDROID_HOME/ANDROID_SDK_ROOT/default, says it applies without restart and that an open device keeps its SDK; matches findAndroidSdkRoot precedence and the supervisor's idle-only restart.","inputs":["docs/guides/mobile-device-workspace.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/devices/toolchain/device-hub-supervisor.ts","src-server/services/devices/toolchain/device-toolchain-service.ts"]}
+  ]
+}

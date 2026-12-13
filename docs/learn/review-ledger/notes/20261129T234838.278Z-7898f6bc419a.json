@@ -1,0 +1,11 @@
+{
+  "revision": "73e859cd47f000c88f4d621e264bdcaa57688e40",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Home entry, required-slot fallback and integration journey claims against the fixture-only 73e859cd4 delta. Supplying and restoring an inert jsdom ResizeObserver lets the existing mounted Home assertions execute; it neither delivers observer callbacks nor proves browser layout. No assertions or production behavior changed. Matched local caller reproduction went from 36 failures across the two suites to 132 passing tests after the fixture correction; existing browser evidence remains the sizing owner. The cited explanations remain accurate; no prose change needed.","inputs":["src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed the Home entry, required-slot fallback and integration journey claims against the fixture-only 73e859cd4 delta. Supplying and restoring an inert jsdom ResizeObserver lets the existing mounted Home assertions execute; it neither delivers observer callbacks nor proves browser layout. No assertions or production behavior changed. Matched local caller reproduction went from 36 failures across the two suites to 132 passing tests after the fixture correction; existing browser evidence remains the sizing owner. The cited explanations remain accurate; no prose change needed.","inputs":["src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the Home entry, required-slot fallback and integration journey claims against the fixture-only 73e859cd4 delta. Supplying and restoring an inert jsdom ResizeObserver lets the existing mounted Home assertions execute; it neither delivers observer callbacks nor proves browser layout. No assertions or production behavior changed. Matched local caller reproduction went from 36 failures across the two suites to 132 passing tests after the fixture correction; existing browser evidence remains the sizing owner. The cited explanations remain accurate; no prose change needed.","inputs":["src-ui/src/__tests__/HomeView.test.tsx"]}
+  ]
+}

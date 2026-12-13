@@ -48,7 +48,7 @@ import. The server build bundles it into a self-contained
 Preserve the managed `dependencies:*` entry points. They bootstrap the exact
 pnpm pin, force an inert install, inspect all installed lifecycle packages,
 validate their locked identity and complete hook set, run approved hooks, and
-verify native artifacts. Native pnpm patches replace post-install patching.
+verify native artifacts. Native pnpm patches replace post-install patching. Upstream Linux PTY binaries do not automatically enter Station's attested prebuild channel: with no approved current-target artifact, the managed staging phase removes that package-owned target directory before its hook so the existing source-build verification path remains authoritative. Symlink/junction redirection refuses deletion; other platform directories remain intact.
 Disable pnpm's automatic installation before script execution and dependency
 scripts by default, so `pnpm run` cannot execute dependency hooks before this
 boundary. Existing verification preflight continues to reject stale installs.
@@ -88,7 +88,9 @@ importers; SDK and Shared each select their own importer. The policy retains
 its severity and residual requirements.
 An exact reviewed local remediation can satisfy a version-reported high finding
 only with current patch, graph, and installed-byte verification; it does not
-reclassify the advisory. See the [RSA backport](../guides/dependency-security.md#rsa-signature-verification-backport-2026-10).
+reclassify the advisory. No such remediation is currently recorded; the
+[RSA backport](../guides/dependency-security.md#rsa-signature-verification-2026-10-backport-2026-11-release)
+that used it was replaced by an official release.
 Release inventories follow the locked production graph, including workspace
 links, aliases, peer contexts, and platform-optional packages; npm PURLs still
 identify the registry ecosystem. A tarball integrity hash is not a hash of

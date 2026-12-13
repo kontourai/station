@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { isAbsolute, join, relative } from 'node:path';
 import {
@@ -323,6 +324,24 @@ export class BoardStore {
       }
       throw new BoardUnavailableError('Board store is unavailable.');
     }
+    return this.decode(reference, bytes);
+  }
+
+  hasPinnedSessionWidgets(threadId: string): boolean {
+    const reference = { kind: 'session', id: threadId } as const;
+    if (!isBoardReference(reference)) return false;
+    try {
+      return (
+        this.decode(reference, readFileSync(this.pathFor(reference))).widgets
+          .length > 0
+      );
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+      throw error;
+    }
+  }
+
+  private decode(reference: BoardReference, bytes: Buffer): Board {
     if (bytes.byteLength > MAX_STORE_BYTES) {
       throw new BoardUnavailableError('Board store is oversized.');
     }

@@ -38,6 +38,7 @@ import {
   defaultSelectableManagedRuntimeConnection,
   isAgentConnectionSelectable,
 } from '../../utils/execution';
+import { StationUiError } from '../../utils/StationUiError';
 import type { EngineKind } from './AgentEditorEngineSelection';
 import { resolveAgentEditorReadState } from './agentEditorReadState';
 import {
@@ -85,7 +86,7 @@ export function resolveAuthoritativeLoadedAgent(
  */
 function navigateFix(agent: AgentData, route: AgentFixRoute) {
   if (route === 'models') {
-    navigationStore.navigate('/connections?section=models');
+    navigationStore.navigate('/customize/providers');
     return;
   }
   if (route === 'engines') {
@@ -93,12 +94,12 @@ function navigateFix(agent: AgentData, route: AgentFixRoute) {
       agent.unavailableFix?.target || agent.execution?.agentConnectionId;
     navigationStore.navigate(
       connectionId
-        ? `/connections/engines/${encodeURIComponent(connectionId)}`
-        : '/connections?section=engines',
+        ? `/customize/engines/${encodeURIComponent(connectionId)}`
+        : '/customize/engines',
     );
     return;
   }
-  navigationStore.navigate('/connections');
+  navigationStore.navigate('/customize');
 }
 
 export function useAgentsViewModel({
@@ -295,7 +296,7 @@ export function useAgentsViewModel({
   );
   const authoritativeLoadError =
     !isCreating && successfulMismatch
-      ? new Error('Agent detail did not match the selected Agent.')
+      ? new StationUiError('Agent detail did not match the selected Agent.')
       : loadError;
   const detailAuthorityPending =
     !isCreating &&
@@ -702,7 +703,10 @@ export function useAgentsViewModel({
       setIsSaving(true);
       setActionError(null);
       const savedSnapshot = structuredClone(form);
-      const payload = buildAgentPayload(form, { isCreating });
+      const payload = buildAgentPayload(form, {
+        isCreating,
+        previousMaxSteps: isCreating ? undefined : savedForm.maxSteps,
+      });
       if (isCreating) {
         // Select the slug the SERVER assigned, not the one typed into the
         // form: the create response carries the persisted identity, and the
@@ -777,7 +781,7 @@ export function useAgentsViewModel({
   // What remains: a PLUGIN-owned agent (unlockable, and it says so) and an
   // ACP-connection-owned one (genuinely read-only — its configuration lives
   // in the connection, and the pane renders the ownership sentence plus a
-  // "Configure in Connections" action rather than a dead primary).
+  // "Configure in Customize" action rather than a dead primary).
   const locked = !!(isPlugin && isLocked) || !!isAcp;
   // A failed initial read has no trustworthy entity to edit. A later refresh
   // failure may retain a previously loaded entity, so keep that form visible
@@ -841,9 +845,7 @@ export function useAgentsViewModel({
       const slug = (data as { slug?: string })?.slug;
       if (slug) urlSelect(slug);
     } catch (err: any) {
-      setEnableError(
-        err instanceof Error ? userFacingErrorMessage(err) : String(err),
-      );
+      setEnableError(userFacingErrorMessage(err));
     }
   }
 
@@ -908,7 +910,7 @@ export function useAgentsViewModel({
     const connectionId = selectedAgent?.execution?.agentConnectionId;
     if (!connectionId) return;
     navigationStore.navigate(
-      `/connections/engines/${encodeURIComponent(connectionId)}`,
+      `/customize/engines/${encodeURIComponent(connectionId)}`,
     );
   }
 

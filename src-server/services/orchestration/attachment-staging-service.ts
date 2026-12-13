@@ -17,6 +17,7 @@ import {
   validateChatAttachment,
   validatePersistedChatAttachmentDescriptor,
 } from '@kontourai/station-contracts/chat-attachment';
+import { beginSyncWork, endSyncWork } from '../../utils/sync-work-timing.js';
 
 const STAGE_TTL_MS = 10 * 60 * 1000;
 const STAGE_ID_PREFIX = 'stage_';
@@ -38,6 +39,12 @@ export interface AttachmentStageOwner {
   tenantId?: string;
 }
 
+export interface AttachmentTurnBinding {
+  threadId: string;
+  clientTurnId: string;
+  attemptId?: string;
+}
+
 interface StageRecord extends AttachmentStageDescriptor {
   owner: AttachmentStageOwner;
   /** SHA-256 of the sole bearer capability; plaintext never rests in memory. */
@@ -46,7 +53,7 @@ interface StageRecord extends AttachmentStageDescriptor {
   state: 'pending' | 'complete' | 'accepted' | 'cancelled';
   bytes?: Buffer;
   digest?: `sha256-${string}`;
-  binding?: { threadId: string; clientTurnId: string };
+  binding?: { threadId: string; clientTurnId: string; attempts?: Set<string> };
   bindingExpiresAt?: number;
   retainedUntil?: number;
 }
@@ -95,7 +102,14 @@ export class AttachmentStagingService {
     // pending bytes never survive a process restart; retained records do not
     // rely on a later prepare/reconcile call to release capacity.
     this.cleanup();
-    this.#sweepTimer = setInterval(() => this.cleanup(), sweepIntervalMs);
+    this.#sweepTimer = setInterval(() => {
+      const startedAt = beginSyncWork();
+      try {
+        this.cleanup();
+      } finally {
+        endSyncWork('timer.attachment-stage-cleanup', startedAt);
+      }
+    }, sweepIntervalMs);
     this.#sweepTimer.unref?.();
   }
 
@@ -243,9 +257,8 @@ export class AttachmentStagingService {
   }
 
   /**
-   * Called only after the provider accepted the exact bound turn. The raw
-   * bytes are no longer active staging capacity; the bounded tombstone keeps
-   * the binding visible for idempotency/reconnect without retaining content.
+   * The bound turn or its durable inbox entry took ownership. Discard the
+   * bytes once and retain the binding so a concurrent join can settle it.
    */
   acceptBinding(
     owner: AttachmentStageOwner,
@@ -256,7 +269,7 @@ export class AttachmentStagingService {
     const records = references.map((reference) => {
       const record = this.require(owner, reference.stageId);
       if (
-        record.state !== 'complete' ||
+        (record.state !== 'complete' && record.state !== 'accepted') ||
         !record.binding ||
         record.binding.threadId !== binding.threadId ||
         record.binding.clientTurnId !== binding.clientTurnId ||
@@ -271,24 +284,23 @@ export class AttachmentStagingService {
     });
     const retainedUntil = this.now() + ACCEPTED_TOMBSTONE_TTL_MS;
     for (const record of records) {
+      if (record.state === 'accepted') continue;
       record.bytes = undefined;
       record.grantDigest = '';
       record.state = 'accepted';
       record.retainedUntil = retainedUntil;
+      if (record.binding) record.binding.attempts = undefined;
     }
   }
 
   /**
-   * Undo a binding for a send the engine provably never received (a
-   * pre-effect refusal of its attachments). The stages stay complete and
-   * owned by the caller, so a later send — to another engine or session —
-   * can use them instead of being refused as "bound to another turn"; the
-   * owner still frees capacity by removing them.
+   * Release a refused attempt that provably sent nothing. An overlapping
+   * attempt can still hold the binding until it settles.
    */
   releaseBinding(
     owner: AttachmentStageOwner,
     references: readonly StagedAttachmentReference[],
-    binding: { threadId: string; clientTurnId: string },
+    { threadId, clientTurnId, attemptId }: AttachmentTurnBinding,
   ): void {
     for (const reference of references) {
       const record = this.#stages.get(reference.stageId);
@@ -296,11 +308,15 @@ export class AttachmentStagingService {
         !record ||
         !sameOwner(record.owner, owner) ||
         record.state !== 'complete' ||
-        record.binding?.threadId !== binding.threadId ||
-        record.binding?.clientTurnId !== binding.clientTurnId
+        record.binding?.threadId !== threadId ||
+        record.binding?.clientTurnId !== clientTurnId
       ) {
         continue;
       }
+      if (record.binding.attempts) {
+        if (!attemptId || !record.binding.attempts.delete(attemptId)) continue;
+        if (record.binding.attempts.size) continue;
+      } else if (attemptId) continue;
       record.binding = undefined;
       record.bindingExpiresAt = undefined;
     }
@@ -323,7 +339,7 @@ export class AttachmentStagingService {
   bindAndHydrate(
     owner: AttachmentStageOwner,
     references: readonly StagedAttachmentReference[],
-    binding: { threadId: string; clientTurnId: string },
+    { threadId, clientTurnId, attemptId }: AttachmentTurnBinding,
     options?: { inspectOnly?: true },
   ): ChatAttachmentInput[] {
     this.cleanup();
@@ -352,8 +368,8 @@ export class AttachmentStagingService {
       }
       if (
         record.binding &&
-        (record.binding.threadId !== binding.threadId ||
-          record.binding.clientTurnId !== binding.clientTurnId)
+        (record.binding.threadId !== threadId ||
+          record.binding.clientTurnId !== clientTurnId)
       ) {
         throw new AttachmentStageError(
           'stage_forbidden',
@@ -366,7 +382,12 @@ export class AttachmentStagingService {
     // sibling cannot leave a legal partial batch attached to a turn.
     if (!options?.inspectOnly)
       for (const record of records) {
-        record.binding = { ...binding };
+        record.binding ??= {
+          threadId,
+          clientTurnId,
+          ...(attemptId ? { attempts: new Set<string>() } : {}),
+        };
+        if (attemptId) record.binding.attempts?.add(attemptId);
         record.bindingExpiresAt = this.now() + this.ttlMs;
       }
     // Exactly `ChatAttachmentInput`. The stage's `clientAttachmentId` is a

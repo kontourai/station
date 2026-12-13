@@ -1,38 +1,29 @@
-import { memo, useEffect, useMemo, useRef } from 'react';
+import { Input } from '@kontourai/ui/react';
+import { memo, useEffect, useRef } from 'react';
 import {
   useDeviceSettings,
   useDeviceSettingsActions,
 } from '../../contexts/DeviceSettingsContext';
-import { navigationStore } from '../../contexts/navigation-store';
-import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import { useRowFocusPreservation } from '../../hooks/useRowFocusPreservation';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
-import {
-  type ConversationOpenResult,
-  openWorkItem,
-  workItemOpenFailureMessage,
-} from '../../views/home/work-item-open-policy';
-import { ActionOverflowMenu } from '../ActionOverflowMenu';
 import { Button } from '../Button';
-import { MessageGlyph, RefreshGlyph } from '../icons/Glyph';
+import { MessageGlyph } from '../icons/Glyph';
+import { ReadStatusNote } from '../inbox-row/ReadStatusNote';
 import { NewChatAction } from '../NewChatAction';
-import { Empty, ErrorState } from '../state';
+import { type ListRefresh, ListRefreshStatus } from '../refresh/ListRefresh';
+import { Empty, ErrorState, FilteredEmpty, SkeletonList } from '../state';
 import { useSheetGesturesPreview } from '../useResponsiveSheetGesture';
 import {
   type CollapsibleInboxSectionId,
   InboxGroupList,
   type InboxGroupListProps,
-  moveFocusBeforeRemovingInboxRow,
 } from './ChatDockInboxRows';
-import { InboxScopeFilter, useInboxScope } from './InboxScopeFilter';
-import { useInboxDismissActions } from './inbox-dismissals';
+import { InboxPullRequestFilter, InboxScopeFilter } from './InboxScopeFilter';
 import {
-  clearSnooze,
-  snoozeKeyFor,
-  writeSnooze,
-} from './mobile-activity-groups';
-import { useInboxGroups } from './useInboxGroups';
+  type InboxPanelControllerOptions,
+  useInboxPanelController,
+} from './useInboxPanelController';
 
 export interface ChatDockInboxPanelProps {
   items: HomeWorkItem[];
@@ -41,14 +32,9 @@ export interface ChatDockInboxPanelProps {
   onFocusChat: (id: string) => void;
   /** station#1297: rehydrates a session with no live tab into the chat
    *  overlay — mirrors `useChatDockActions`' `openConversation`. */
-  onOpenConversation: (
-    conversationId: string,
-    agentSlug: string,
-    projectSlug?: string,
-    projectName?: string,
-    model?: string,
-    conversationUpdatedAt?: string,
-  ) => Promise<ConversationOpenResult> | ConversationOpenResult;
+  authority?: InboxPanelControllerOptions['authority'];
+  taskQuestionsEnabled?: boolean;
+  onOpenConversation: InboxPanelControllerOptions['onOpenConversation'];
   onOpenSession: (threadId: string) => void;
   /** See WorkItemOpenHandlers.agentsLoaded (station#3687). */
   agentsLoaded?: boolean;
@@ -62,15 +48,11 @@ export interface ChatDockInboxPanelProps {
   onAcknowledgeConversation?: (item: HomeWorkItem) => void;
   onOpenHistory: () => void;
   onNewChat?: () => void;
-  /**
-   * The inbox's own freshness: whether its last read failed (the rows are the
-   * last known list, not the current one), whether a read is running, and the
-   * explicit resync. Omitted renders no refresh control.
-   */
   sync?: {
     failed: boolean;
-    refreshing: boolean;
-    onRefresh: () => void;
+    pending: boolean;
+    updating: boolean;
+    refresh?: ListRefresh;
   };
   /**
    * station#3309: mounted only to play its exit. The panel is still on screen,
@@ -116,6 +98,8 @@ function ChatDockInboxPanelImpl({
   onOpenConversation,
   onOpenSession,
   agentsLoaded,
+  authority,
+  taskQuestionsEnabled,
   onOpenFailed,
   onCloseChat,
   onAcknowledgeConversation,
@@ -132,7 +116,7 @@ function ChatDockInboxPanelImpl({
 }: ChatDockInboxPanelProps) {
   // One coarse tick for the whole list's relative times, rather than a new
   // `now` on every render of the dock around it.
-  const now = useCoarseNow(suppliedNow);
+
   // A pointer that cannot hover gets the always-visible 44px chrome, the
   // same one the mobile sheet uses, rather than hover-revealed controls.
   const coarsePointer = useCoarsePointer();
@@ -149,15 +133,24 @@ function ChatDockInboxPanelImpl({
   }, [exiting]);
   const { inboxSections: sections } = useDeviceSettings();
   const { setDeviceSetting } = useDeviceSettingsActions();
-  const openChatIds = useMemo(
-    () => new Set(openChatSessionIds),
-    [openChatSessionIds],
-  );
-  // The live groups (held lifecycles, live snoozes): the same hook the
-  // inbox toggle's Needs-you count reads, so the two cannot disagree.
-  const scope = useInboxScope(items, now, workFacts);
-  const groups = useInboxGroups(scope.items, now, workFacts);
-  const dismissals = useInboxDismissActions(items, workFacts);
+  const controller = useInboxPanelController({
+    items,
+    open: !exiting,
+    authority,
+    taskQuestionsEnabled,
+    panelRef,
+    openChatSessionIds,
+    workFacts,
+    now: suppliedNow,
+    onFocusChat,
+    onOpenConversation,
+    onOpenSession,
+    agentsLoaded,
+    onOpenFailed,
+    onCloseChat,
+    onAcknowledgeConversation,
+  });
+  const { now, scope, groups, query, setQuery } = controller;
 
   const toggleSection = (id: CollapsibleInboxSectionId) => {
     setDeviceSetting('inboxSections', {
@@ -166,158 +159,123 @@ function ChatDockInboxPanelImpl({
     });
   };
 
-  const hasAnyItems = groups.some((group) => group.items.length > 0);
+  const hasAnyItems = controller.hasVisibleItems;
 
   return (
     <aside
       ref={panelRef}
+      data-coarse-pointer={coarsePointer || undefined}
       className={`chat-dock-inbox${exiting ? ' chat-dock-inbox--exiting' : ''}`}
-      aria-label="Inbox chats"
+      aria-label="Chats"
       tabIndex={-1}
     >
-      <div className="chat-dock-inbox__toolbar">
-        <Button
-          variant="ghost"
-          aria-label="Find conversations"
-          title="Find conversations"
-          onClick={onOpenHistory}
-        >
-          <MessageGlyph />
-        </Button>
-        <span className="chat-dock-inbox__toolbar-title">Inbox</span>
-        {onNewChat && <NewChatAction iconOnly onClick={onNewChat} />}
-        <ActionOverflowMenu
-          label="Inbox actions"
-          actions={[
-            {
-              key: 'browse',
-              label: 'Browse all conversations',
-              glyph: <MessageGlyph />,
-              onSelect: onOpenHistory,
-            },
-            ...(sync
-              ? [
-                  {
-                    key: 'refresh',
-                    label: sync.refreshing ? 'Refreshing…' : 'Refresh inbox',
-                    glyph: <RefreshGlyph />,
-                    disabled: sync.refreshing,
-                    onSelect: sync.onRefresh,
-                  },
-                ]
-              : []),
-          ]}
+      <div className="filter-toolbar chat-dock-inbox__toolbar">
+        <Input
+          type="search"
+          aria-label="Search chats"
+          placeholder="Search chats"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
         />
+        <InboxScopeFilter scope={scope} inline />
+        {onNewChat && <NewChatAction iconOnly onClick={onNewChat} />}
+        {scope.showPullRequestFilter && (
+          <InboxPullRequestFilter
+            className="chat-dock-inbox__pr-filter"
+            value={scope.pullRequestFilter}
+            onChange={scope.setPullRequestFilter}
+          />
+        )}
       </div>
-      <InboxScopeFilter scope={scope} />
       <div className="chat-dock-inbox__scroll">
-        {sync?.failed && (
+        {sync && (sync.failed || sync.refresh?.recovering) && (
           <ErrorState
             variant="compact"
-            title="Couldn’t refresh the inbox."
-            description="Showing the last known list."
+            title="Couldn’t refresh the chats."
+            description={
+              hasAnyItems ? 'Showing the last known list.' : undefined
+            }
             action={
-              <Button variant="secondary" onClick={sync.onRefresh}>
-                Retry
-              </Button>
+              sync.refresh && (
+                <Button
+                  variant="secondary"
+                  disabled={sync.refresh.phase === 'refreshing'}
+                  onClick={() => sync.refresh?.run(true)}
+                >
+                  {sync.refresh.recovering ? 'Retrying…' : 'Retry'}
+                </Button>
+              )
             }
           />
         )}
-        {!hasAnyItems && (
-          <Empty
-            variant="compact"
-            label={
-              scope.value === 'all'
-                ? 'Nothing here yet.'
-                : 'No work in this filter.'
-            }
+        <ReadStatusNote items={items} />
+        {!hasAnyItems && sync?.pending && !sync.failed ? (
+          <SkeletonList count={3} label="Loading chats and tasks" />
+        ) : !hasAnyItems && sync?.failed ? null : !hasAnyItems &&
+          query.trim() ? (
+          <FilteredEmpty
+            query={query}
+            noun="work"
+            onClear={() => setQuery('')}
           />
+        ) : (
+          !hasAnyItems && (
+            <Empty
+              variant="compact"
+              label={
+                scope.value === 'all'
+                  ? 'Nothing here yet.'
+                  : 'No work in this filter.'
+              }
+            />
+          )
         )}
         {hasAnyItems && (
           <InboxGroupList
+            key={controller.stateKey}
             swipeActions={swipeActions}
             groups={groups}
             idPrefix="chat-dock-inbox"
             activeChatSessionId={activeChatSessionId}
-            openChatIds={openChatIds}
             now={now}
             agents={agents}
             gitLocationByThreadId={gitLocationByThreadId}
             projectAccentBySlug={projectAccentBySlug}
+            projectNames={scope.projectNames}
             projectIconBySlug={projectIconBySlug}
             workFacts={workFacts}
             chrome={coarsePointer ? 'touch' : 'hover'}
-            collapsible={{ sections, onToggle: toggleSection }}
-            onActivate={(item) => {
-              // station#3687 seam 4: acknowledge only after the click did
-              // something. Acknowledging first moved a row the user could
-              // not open out of "Just finished" — a failed open quietly
-              // buried its own evidence.
-              if (item.kind === 'task') {
-                navigationStore.navigate(
-                  `/tasks/${encodeURIComponent(item.id)}`,
-                  {
-                    dock: null,
-                    chat: null,
-                    maximize: null,
-                    surface: null,
-                    taskView: 'overview',
-                  },
-                );
-                return;
-              }
-              void openWorkItem(item, {
-                onFocusChat,
-                onOpenConversation,
-                onOpenSession,
-                agentsLoaded,
-              })
-                .then((outcome) => {
-                  if (outcome === 'cancelled') return;
-                  if (outcome === 'opened' || outcome === 'fallback') {
-                    onAcknowledgeConversation?.(item);
-                    return;
-                  }
-                  onOpenFailed?.(workItemOpenFailureMessage(item, outcome));
-                })
-                // Seam 5: a throw inside a handler was an unhandled
-                // rejection with no user-visible signal.
-                .catch(() => {
-                  onOpenFailed?.(
-                    'Could not open this item. Try again, or open it from Activity.',
-                  );
-                });
+            actionsInDetails={coarsePointer}
+            collapsible={{
+              sections,
+              onToggle: toggleSection,
+              order: sections.order,
+              onReorder: (order) =>
+                setDeviceSetting('inboxSections', { ...sections, order }),
             }}
-            onSnoozeWake={(item, wakeAt, action) => {
-              moveFocusBeforeRemovingInboxRow(panelRef.current, action);
-              const key = snoozeKeyFor(item);
-              // The write notifies every reader of the snooze map.
-              if (wakeAt === null) clearSnooze(key, now);
-              else writeSnooze(key, wakeAt, now);
-            }}
-            onDismiss={(item, action) => {
-              moveFocusBeforeRemovingInboxRow(panelRef.current, action);
-              dismissals.dismiss(item);
-            }}
-            onRestore={(item, action) => {
-              moveFocusBeforeRemovingInboxRow(panelRef.current, action);
-              dismissals.restore(item);
-            }}
-            onCloseChat={(sessionId, action) => {
-              moveFocusBeforeRemovingInboxRow(panelRef.current, action);
-              onCloseChat(sessionId);
-            }}
-            onDraftDiscarded={(item, action) => {
-              // #2312: the server deleted the Draft; its open tab, if any,
-              // now names nothing.
-              moveFocusBeforeRemovingInboxRow(panelRef.current, action);
-              if (item.chatSessionId && openChatIds.has(item.chatSessionId))
-                onCloseChat(item.chatSessionId);
-            }}
+            {...controller.rowActions}
           />
         )}
+        {/* Every conversation, past the loaded and scoped list: a way out at
+            the end of the list rather than a menu of one at the top. A
+            failed read keeps its own Retry above. */}
+        <Button
+          variant="ghost"
+          className="chat-dock-inbox__browse"
+          onClick={onOpenHistory}
+        >
+          <MessageGlyph />
+          Browse all conversations
+        </Button>
       </div>
-      {dismissals.notice}
+      {sync && (
+        <ListRefreshStatus
+          activity="Refreshing chats…"
+          phase={sync.refresh?.phase}
+          updating={sync.updating && (hasAnyItems || !sync.pending)}
+        />
+      )}
+      {controller.notice}
     </aside>
   );
 }

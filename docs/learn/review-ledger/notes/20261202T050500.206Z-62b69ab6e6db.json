@@ -1,0 +1,7 @@
+{
+  "revision": "68911167b1e51eb89fd6b178c2952c9dfc73747c",
+
+  "notes": [
+    {"path":"docs/guides/feature-previews.md","note":"Fix round 2: tests for the transitional entry. No citing page describes the test.","inputs":["src-server/routes/system/__tests__/feature-previews.routes.test.ts"]}
+  ]
+}

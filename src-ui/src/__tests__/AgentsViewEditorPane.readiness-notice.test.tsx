@@ -29,6 +29,7 @@
 
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { DetailFooterSlot } from '../components/DetailFooterSlot';
 import type { AgentData } from '../contexts/AgentsContext';
 import { AgentsViewEditorPane } from '../views/agent-editor/AgentsViewEditorPane';
 import { createEmptyAgentForm } from '../views/agent-editor/agentsViewUtils';
@@ -237,13 +238,13 @@ describe('AgentsViewEditorPane — readiness notice (station#4521 items 1/2)', (
       .getByText(/^Not set up:/)
       .closest('.editor__lock-banner') as HTMLElement;
     const button = within(banner).getByRole('button', {
-      name: 'Add model connection',
+      name: 'Add provider',
     });
     fireEvent.click(button);
     expect(onFixAgent).toHaveBeenCalledWith(agent, 'models');
   });
 
-  test('a connection-scoped agent keeps routing to Configure in Connections, unaffected', () => {
+  test('a connection-scoped agent keeps routing to Configure in Customize, unaffected', () => {
     const onConfigureConnection = vi.fn();
     const onFixAgent = vi.fn();
     const agent: AgentData = {
@@ -276,14 +277,12 @@ describe('AgentsViewEditorPane — readiness notice (station#4521 items 1/2)', (
       />,
     );
     const button = screen.getByRole('button', {
-      name: 'Configure in Connections',
+      name: 'Configure in Customize',
     });
     fireEvent.click(button);
     expect(onConfigureConnection).toHaveBeenCalled();
     expect(onFixAgent).not.toHaveBeenCalled();
-    expect(
-      screen.queryByRole('button', { name: 'Add model connection' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add provider' })).toBeNull();
   });
 });
 
@@ -340,40 +339,49 @@ describe('AgentsViewEditorPane — one save affordance on mobile (station#4521 i
     }
   });
 
-  test('desktop keeps the header row’s Save Changes button, and only one', () => {
+  test('desktop keeps the header row’s Save changes button, and only one', () => {
     isMobile = false;
     render(<AgentsViewEditorPane {...(baseProps() as any)} />);
     // Tightened from `toBeGreaterThanOrEqual(1)`: that had zero power
     // against a desktop duplicate (a regression this exact class already
     // shipped once on mobile) — it would have passed unchanged at 2.
     expect(
-      screen.getAllByRole('button', { name: /Save Changes/ }),
+      screen.getAllByRole('button', { name: /Save changes/ }),
     ).toHaveLength(1);
   });
 
   test('mobile renders exactly one save affordance, not a header row plus a footer row', () => {
     isMobile = true;
-    render(<AgentsViewEditorPane {...(baseProps() as any)} />);
+    // The shell mounts the slot the mobile bar portals into (DetailFooterSlot).
+    render(
+      <>
+        <AgentsViewEditorPane {...(baseProps() as any)} />
+        <DetailFooterSlot />
+      </>,
+    );
     const saveButtons = screen.getAllByRole('button', {
-      name: /^Save Changes$|^Saving…$|^Save$/,
+      name: /^Save changes$|^Saving…$|^Save$/,
     });
     expect(saveButtons).toHaveLength(1);
   });
 
-  test('mobile’s one save affordance carries the same Create Agent wording the header used to', () => {
+  test('mobile’s one save affordance carries the same Create agent wording the header used to', () => {
     isMobile = true;
     render(
-      <AgentsViewEditorPane
-        {...(baseProps({
-          isCreating: true,
-          startingPointChosen: true,
-        }) as any)}
-      />,
+      <>
+        <AgentsViewEditorPane
+          {...(baseProps({
+            isCreating: true,
+            startingPointChosen: true,
+          }) as any)}
+        />
+        <DetailFooterSlot />
+      </>,
     );
     const saveButtons = screen.getAllByRole('button', {
-      name: /Create Agent|Save Changes/,
+      name: /Create agent|Save changes/,
     });
     expect(saveButtons).toHaveLength(1);
-    expect(saveButtons[0].textContent).toContain('Create Agent');
+    expect(saveButtons[0].textContent).toContain('Create agent');
   });
 });

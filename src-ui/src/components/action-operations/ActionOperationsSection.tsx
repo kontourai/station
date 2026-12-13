@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useShowSurface } from '../../contexts/useShowSurface';
 import { relativeTimeAgo } from '../../utils/relativeTime';
+import { describeStationFailure } from '../../utils/stationFailure';
 import { SkeletonList } from '../state';
 import './ActionOperationsSection.css';
 
@@ -55,7 +56,7 @@ function progressLabel(operation: ActionOperation): string | undefined {
       write: 'Saving Walkthrough',
       'creating-continuation': 'Creating continuation',
       'cancellation-requested': 'Cancellation requested',
-      'reconciliation-required': 'Status needs reconciliation',
+      'reconciliation-required': 'Status unconfirmed',
     }[operation.progress.code];
   }
   if (operation.progress.kind === 'determinate') {
@@ -67,7 +68,7 @@ function reentryLabel(operation: ActionOperation): string {
   if (operation.reentry.kind === 'conversation') return 'Open conversation';
   if (operation.reentry.kind === 'session') return 'Open session';
   if (operation.reentry.kind === 'walkthrough') return 'Open Project';
-  return 'View routing receipt';
+  return 'View routing details';
 }
 
 function useBrowserOnline(): boolean {
@@ -215,7 +216,7 @@ export function ActionOperationsSection() {
       return;
     }
     if (operation.reentry.kind === 'session') {
-      showSurface('activity', { session: operation.reentry.sessionId });
+      showSurface('chat', { session: operation.reentry.sessionId });
       return;
     }
     if (operation.reentry.kind === 'walkthrough') {
@@ -255,7 +256,7 @@ export function ActionOperationsSection() {
         )}
         {cancel.error && (
           <p className="action-operations__state" role="alert">
-            {cancel.error.message}
+            {describeStationFailure(cancel.error).body}
           </p>
         )}
         <Group
