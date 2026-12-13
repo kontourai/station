@@ -153,8 +153,8 @@ importers:
         specifier: 0.8.1
         version: 0.8.1
       '@kontourai/corpus-store':
-        specifier: 0.1.0-next.5
-        version: 0.1.0-next.5
+        specifier: 0.1.0-next.7
+        version: 0.1.0-next.7
       '@kontourai/dispatch':
         specifier: 0.8.1
         version: 0.8.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.65.1))(@kontourai/datum@0.8.1(playwright@1.65.1))
@@ -2279,8 +2279,8 @@ packages:
     engines: {node: '>=22'}
     hasBin: true
 
-  '@kontourai/corpus-store@0.1.0-next.5':
-    resolution: {integrity: sha512-d9S5M0CG8+xeg8zi6GGvu77ImeB8ygfQmaU0aFZDQdZXFxfa0wLgvLiezmXClnGNU0KOBocYYVO6B1jtTbxlnA==}
+  '@kontourai/corpus-store@0.1.0-next.7':
+    resolution: {integrity: sha512-oShsIBP0p5Y8m4MSdbtIy1WSUk7zvOv+enE6LBD4ax9mX/A4TVyKs5jE8fBN/8ncqU6dkysFindngg89/oeCqg==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -10302,7 +10302,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@kontourai/corpus-store@0.1.0-next.5':
+  '@kontourai/corpus-store@0.1.0-next.7':
     dependencies:
       js-yaml: 5.4.2
 
