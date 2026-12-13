@@ -240,13 +240,30 @@ export class UnattendedGrantStore {
       });
     }
     try {
-      await this.grants.mutate(key, (current) => {
-        // Recheck caller authority inside the mutation lock right before
-        // persisting so a revoked credential cannot commit a pending grant.
-        options?.assertCurrent?.();
-        current[key] = receipt;
-        return current;
-      });
+      // Intent releases its audit lock before we acquire the grant lock.
+      // Only completion reporting nests locks, always grant then audit.
+      await this.grants.mutate(
+        key,
+        (current) => {
+          // Recheck caller authority inside the mutation lock right before
+          // persisting so a revoked credential cannot commit a pending grant.
+          options?.assertCurrent?.();
+          current[key] = receipt;
+          return current;
+        },
+        {
+          afterCommit: async () => {
+            await this.auditLog?.recordBestEffort({
+              category: 'unattended-grant',
+              action: 'grant-committed',
+              severity: 'warn',
+              actor: grantedBy,
+              subject: `${principal}:${toolName}`,
+              detail: `Standing unattended grant committed for tool ${toolName}.`,
+            });
+          },
+        },
+      );
     } catch (error) {
       await this.auditLog?.recordBestEffort({
         category: 'unattended-grant',
@@ -258,14 +275,6 @@ export class UnattendedGrantStore {
       });
       throw error;
     }
-    await this.auditLog?.recordBestEffort({
-      category: 'unattended-grant',
-      action: 'grant-committed',
-      severity: 'warn',
-      actor: grantedBy,
-      subject: `${principal}:${toolName}`,
-      detail: `Standing unattended grant committed for tool ${toolName}.`,
-    });
     recordGrantOperationMetric('grant');
     return receipt;
   }
@@ -278,26 +287,32 @@ export class UnattendedGrantStore {
     validateMutationInputs(principal, toolName);
     const key = grantKey(principal, toolName);
     let revokedActiveGrant = false;
-    await this.grants.mutate(key, (current) => {
-      const existing = current[key];
-      if (existing) {
-        if (existing.revokedAt === undefined) {
-          revokedActiveGrant = true;
+    await this.grants.mutate(
+      key,
+      (current) => {
+        const existing = current[key];
+        if (existing) {
+          if (existing.revokedAt === undefined) {
+            revokedActiveGrant = true;
+          }
+          current[key] = { ...existing, revokedAt: this.now().toISOString() };
         }
-        current[key] = { ...existing, revokedAt: this.now().toISOString() };
-      }
-      return current;
-    });
-    if (revokedActiveGrant) {
-      await this.auditLog?.recordBestEffort({
-        category: 'unattended-grant',
-        action: 'revoke',
-        severity: 'info',
-        actor: revokedBy,
-        subject: `${principal}:${toolName}`,
-        detail: `Standing unattended grant revoked for tool ${toolName}.`,
-      });
-    }
+        return current;
+      },
+      {
+        afterCommit: async () => {
+          if (!revokedActiveGrant) return;
+          await this.auditLog?.recordBestEffort({
+            category: 'unattended-grant',
+            action: 'revoke',
+            severity: 'info',
+            actor: revokedBy,
+            subject: `${principal}:${toolName}`,
+            detail: `Standing unattended grant revoked for tool ${toolName}.`,
+          });
+        },
+      },
+    );
     recordGrantOperationMetric('revoke');
   }
 

@@ -2233,9 +2233,17 @@ station approvals respond runtime-thread req-1 accept
 
 ### `security`
 
-Operator-only reads of Station's live security posture and tamper-evident
-HMAC-SHA256-chained security audit log (`GET /api/security/posture`,
+Enable **Security posture and audit** in **Settings → Advanced → Feature
+previews** on the target Station. Only the operator can use these commands
+and their HTTP endpoints (`GET /api/security/posture`,
 `GET /api/security/audit/verify`, and `GET /api/security/audit/events`).
+Each read verifies the full local HMAC-SHA256 audit chain. Older hosts
+without these routes report that the commands are unsupported. Update the
+host or choose a compatible Station.
+
+The preview controls reads only. Station still records unattended grant
+changes when it is off. If Station cannot persist the audit intent, it
+refuses the grant with HTTP 503. An audit failure never blocks revocation.
 
 ```
 station security posture [--json] [--api-base=<url>]
@@ -2246,6 +2254,7 @@ station security audit [--limit=<n>] [--json] [--api-base=<url>]
 - `posture` reports the live managed approval ceiling, approval guardian
   state, active/revoked unattended grant counts, confinement preflight when
   reported by the host, and the current security audit chain verdict.
+  Missing counts appear as `unknown`.
 - `verify` validates the entire security audit hash chain from genesis against
   its signed head checkpoint (`<STATION_HOME>/security/trust/audit-head.json`)
   and exits non-zero if tampering, truncation, log deletion, missing keys, or

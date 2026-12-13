@@ -8,6 +8,7 @@ import { isConcreteApprovalMode } from '@kontourai/station-contracts/provider';
 import {
   clampSecurityAuditLimit,
   isSecurityAuditEvent,
+  isSecurityAuditHmac,
   type SecurityAuditEvent,
   type SecurityAuditVerificationResult,
   type SecurityAuditVerifyProblem,
@@ -60,7 +61,7 @@ function parseVerificationResult(
     typeof record.headSeq !== 'number' ||
     !Number.isInteger(record.headSeq) ||
     record.headSeq < 0 ||
-    typeof record.headHmac !== 'string' ||
+    !isSecurityAuditHmac(record.headHmac) ||
     (record.problem !== undefined && problem === undefined) ||
     (record.failedLine !== undefined &&
       (typeof record.failedLine !== 'number' ||
@@ -155,7 +156,7 @@ function formatPostureHuman(posture: SecurityPostureSummary): string {
     `  Managed approval ceiling: ${posture.managedApprovalCeiling ?? 'none'}`,
     `  Approval guardian: ${posture.approvalGuardian.enabled ? `enabled (${posture.approvalGuardian.mode})` : 'disabled'}`,
     posture.unattendedGrants.available
-      ? `  Unattended grants: ${posture.unattendedGrants.activeCount ?? 0} active, ${posture.unattendedGrants.revokedCount ?? 0} revoked`
+      ? `  Unattended grants: ${posture.unattendedGrants.activeCount ?? 'unknown'} active, ${posture.unattendedGrants.revokedCount ?? 'unknown'} revoked`
       : `  Unattended grants: unavailable (${sanitizeTerminalText(posture.unattendedGrants.error ?? 'unknown error')})`,
     `  Security audit chain: ${posture.auditLog.valid === true ? `valid (${posture.auditLog.eventCount} events, head seq ${posture.auditLog.headSeq})` : `INVALID (${sanitizeTerminalText(posture.auditLog.problem ?? 'unknown')}${posture.auditLog.failedLine ? ` at line ${posture.auditLog.failedLine}` : ''})`}`,
   ];
@@ -201,6 +202,25 @@ function formatAuditEventsHuman(events: readonly SecurityAuditEvent[]): string {
     .join('\n');
 }
 
+async function readSecurity(apiBase: string, path: string): Promise<unknown> {
+  try {
+    return await requestJson(apiBase, path);
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      'status' in error &&
+      error.status === 404 &&
+      !('code' in error && error.code === 'feature_preview_disabled')
+    ) {
+      throw new Error(
+        'This Station does not support security posture and audit reads. Update the Station host or select a compatible Station.',
+        { cause: error },
+      );
+    }
+    throw error;
+  }
+}
+
 export async function runSecurityCommand(
   apiBase: string,
   parsed: ParsedCoreArgs,
@@ -209,7 +229,7 @@ export async function runSecurityCommand(
   const jsonMode = parsed.flags.json === true;
 
   if (action === 'posture') {
-    const raw = await requestJson(apiBase, '/api/security/posture');
+    const raw = await readSecurity(apiBase, '/api/security/posture');
     const posture = parsePostureResponse(raw, '/api/security/posture');
     if (jsonMode) {
       printJsonMode(posture, true);
@@ -220,7 +240,7 @@ export async function runSecurityCommand(
   }
 
   if (action === 'verify') {
-    const raw = await requestJson(apiBase, '/api/security/audit/verify');
+    const raw = await readSecurity(apiBase, '/api/security/audit/verify');
     const verification = parseVerificationResult(
       raw,
       '/api/security/audit/verify',
@@ -241,7 +261,7 @@ export async function runSecurityCommand(
   if (action === 'audit') {
     const limitFlag = optionalValueFlag(parsed, 'limit');
     const limit = clampSecurityAuditLimit(limitFlag);
-    const raw = await requestJson(
+    const raw = await readSecurity(
       apiBase,
       `/api/security/audit/events?limit=${limit}`,
     );

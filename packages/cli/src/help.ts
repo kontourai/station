@@ -941,6 +941,7 @@ const VERBS: Record<string, VerbSpec> = {
       'station security posture [--json]',
       'station security verify [--json]',
       'station security audit [--limit=<n>] [--json]',
+      'Enable Security posture and audit in Settings → Advanced → Feature previews.',
       'Operator-only reads of confinement preflight, approval guardian state,',
       'unattended grants, and the HMAC-chained security audit log.',
     ],

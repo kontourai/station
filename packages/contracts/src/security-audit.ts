@@ -127,6 +127,10 @@ export function canonicalSecurityAuditPayload(
 
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 
+export function isSecurityAuditHmac(value: unknown): value is string {
+  return typeof value === 'string' && SHA256_HEX_RE.test(value);
+}
+
 const ALLOWED_AUDIT_EVENT_KEYS: ReadonlySet<string> = new Set([
   'seq',
   'timestamp',
@@ -183,16 +187,9 @@ export function isSecurityAuditEvent(
   if (record.detail !== undefined && typeof record.detail !== 'string') {
     return false;
   }
-  if (
-    typeof record.prevHmac !== 'string' ||
-    !SHA256_HEX_RE.test(record.prevHmac)
-  ) {
-    return false;
-  }
-  if (typeof record.hmac !== 'string' || !SHA256_HEX_RE.test(record.hmac)) {
-    return false;
-  }
-  return true;
+  return (
+    isSecurityAuditHmac(record.prevHmac) && isSecurityAuditHmac(record.hmac)
+  );
 }
 
 export function clampSecurityAuditLimit(raw: unknown): number {

@@ -44,6 +44,7 @@ import {
   canonicalSecurityAuditPayload,
   clampSecurityAuditLimit,
   isSecurityAuditEvent,
+  isSecurityAuditHmac,
   SECURITY_AUDIT_GENESIS_HMAC,
   type SecurityAuditCategory,
   type SecurityAuditEvent,
@@ -62,7 +63,6 @@ const KEY_BYTES = 32;
 const MAX_ACTOR_LENGTH = 160;
 const MAX_SUBJECT_LENGTH = 256;
 const MAX_DETAIL_LENGTH = 512;
-const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 
 const NOFOLLOW_FLAG =
   typeof fsConstants.O_NOFOLLOW === 'number' ? fsConstants.O_NOFOLLOW : 0;
@@ -322,10 +322,8 @@ function readHeadCheckpoint(
     typeof record.seq !== 'number' ||
     !Number.isInteger(record.seq) ||
     record.seq < 0 ||
-    typeof record.headHmac !== 'string' ||
-    !SHA256_HEX_RE.test(record.headHmac) ||
-    typeof record.sig !== 'string' ||
-    !SHA256_HEX_RE.test(record.sig)
+    !isSecurityAuditHmac(record.headHmac) ||
+    !isSecurityAuditHmac(record.sig)
   ) {
     throw new SecurityAuditWriteError(
       'Security audit head checkpoint fields are invalid.',
@@ -514,14 +512,22 @@ export class SecurityAuditLog {
     input: SecurityAuditRecordInput,
   ): Promise<SecurityAuditEvent> {
     const run = async (): Promise<SecurityAuditEvent> => {
-      ensurePrivateDirHierarchy(this.homeDir, ['security', 'audit']);
-      const release = await acquireFileMutationLockAsync(
-        `${this.logPath}.mutation`,
-      );
       try {
-        return this.appendEntryLocked(input);
-      } finally {
-        await release();
+        ensurePrivateDirHierarchy(this.homeDir, ['security', 'audit']);
+        const release = await acquireFileMutationLockAsync(
+          `${this.logPath}.mutation`,
+        );
+        try {
+          return this.appendEntryLocked(input);
+        } finally {
+          await release();
+        }
+      } catch (cause) {
+        if (cause instanceof SecurityAuditWriteError) throw cause;
+        throw new SecurityAuditWriteError(
+          'Cannot persist security audit entry.',
+          { cause },
+        );
       }
     };
     const next = this.writeQueue.then(run, run);

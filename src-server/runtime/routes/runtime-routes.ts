@@ -13070,6 +13070,12 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/security',
     createSecurityPostureRoutes({
+      preview: context.featurePreviews.bind({
+        id: 'security-posture',
+        label: 'Security posture and audit',
+        description:
+          'Allow operators to inspect security posture and verified audit events. Each read verifies the full local audit log.',
+      }),
       auditLog: securityAuditLog,
       unattendedGrantStore,
       ...(context.readConfinementPreflight

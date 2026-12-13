@@ -58,6 +58,75 @@ const posture = {
 };
 
 describe('station security CLI', () => {
+  test.each(['posture', 'verify', 'audit'])(
+    '%s distinguishes unsupported hosts, a disabled preview, and operator denial',
+    async (action) => {
+      let status = 404;
+      let body = 'Not Found';
+      activeServer = await startMockServer((_req, res) => {
+        res.writeHead(status);
+        res.end(body);
+      });
+      const baseUrl = activeServer.baseUrl;
+      const run = () => runSecurityCommand(baseUrl, parseCoreArgs([action]));
+      await expect(run()).rejects.toThrow(/does not support.*update/i);
+      body = JSON.stringify({
+        success: false,
+        code: 'feature_preview_disabled',
+        previewId: 'security-posture',
+        error:
+          'Enable Security posture and audit in Settings → Advanced → Feature previews.',
+      });
+      await expect(run()).rejects.toThrow(
+        'Enable Security posture and audit in Settings → Advanced → Feature previews.',
+      );
+      status = 403;
+      body = JSON.stringify({ success: false, error: 'Operator required' });
+      await expect(run()).rejects.toThrow('Operator required');
+    },
+  );
+
+  test('missing grant counts are reported as unknown, while observed zero is preserved', async () => {
+    activeServer = await startMockServer((_req, res) => {
+      res.end(
+        JSON.stringify({
+          success: true,
+          data: {
+            ...posture,
+            unattendedGrants: { available: true, revokedCount: 0 },
+          },
+        }),
+      );
+    });
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    await runSecurityCommand(activeServer.baseUrl, parseCoreArgs(['posture']));
+    expect(log).toHaveBeenCalledWith(
+      expect.stringContaining('unknown active, 0 revoked'),
+    );
+  });
+
+  test.each(['', 'a'.repeat(63), 'G'.repeat(64), 'A'.repeat(64)])(
+    'verify refuses an invalid head HMAC %j before reporting success',
+    async (headHmac) => {
+      activeServer = await startMockServer((_req, res) => {
+        res.end(
+          JSON.stringify({
+            success: true,
+            data: { ...posture.auditLog, headHmac },
+          }),
+        );
+      });
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+      await expect(
+        runSecurityCommand(
+          activeServer.baseUrl,
+          parseCoreArgs(['verify', '--json']),
+        ),
+      ).rejects.toThrow('Invalid security verification response');
+      expect(log).not.toHaveBeenCalled();
+    },
+  );
+
   test.each([
     { confinement: { engines: 'unknown' } },
     { auditLog: { success: true, data: posture.auditLog } },
