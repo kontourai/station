@@ -1,37 +1,22 @@
-import { createContext, useContext, useMemo } from 'react';
+import { useMemo } from 'react';
 import { toolPartSettleableBy } from '../../hooks/orchestration/messageParts';
 import { useStreamingContent } from '../../hooks/useStreamingContent';
 import type { ChatMessage } from '../../types';
 import { LazyBoundary } from '../LazyBoundary';
 import { useBrowserActivityScope } from './BrowserActivityContext';
 import { browserCallSessionId } from './browser-activity-calls';
+import {
+  BrowserTurnContext,
+  type BrowserTurnIndex,
+  browserCallIdentity,
+  browserTurnKey,
+  useBrowserTurnActivities,
+} from './browser-turn-context';
 import type { ToolCallLike } from './tool-call-runs';
 import {
   type TranscriptChildren,
   TranscriptChildrenContext,
 } from './transcript-child-work';
-
-type Activity = {
-  calls: ToolCallLike[];
-  firstId: string;
-  session: string;
-  owner: string;
-  owners: Map<string, string>;
-  active: boolean;
-  ambiguous: boolean;
-};
-type Index = Map<string, Activity>;
-const Context = createContext<Index | null>(null);
-export const useBrowserTurnActivities = () => useContext(Context);
-export const browserCallIdentity = (part: ToolCallLike) =>
-  part.toolCallId
-    ? JSON.stringify([
-        part.toolCallId,
-        typeof part.sourceEventId === 'string' ? part.sourceEventId : null,
-      ])
-    : undefined;
-export const browserTurnKey = (thread: string, turn: string, session: string) =>
-  JSON.stringify([thread, turn, session]);
 
 /** Project only calls with explicit turn, session and call identities. */
 type Props = {
@@ -194,7 +179,7 @@ function EnabledBrowserTurnActivity({
         );
     }
     if (includeStream) add(threadId, liveTurnId, stream.contentParts, 'stream');
-    const index: Index = new Map();
+    const index: BrowserTurnIndex = new Map();
     for (const [key, group] of groups) {
       const entries = [...group.calls.entries()];
       index.set(key, {
@@ -216,7 +201,11 @@ function EnabledBrowserTurnActivity({
     includeStream,
     stream.contentParts,
   ]);
-  return <Context.Provider value={activities}>{children}</Context.Provider>;
+  return (
+    <BrowserTurnContext.Provider value={activities}>
+      {children}
+    </BrowserTurnContext.Provider>
+  );
 }
 
 const loadBrowserActivityContent = () =>
