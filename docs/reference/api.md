@@ -1222,7 +1222,11 @@ state:
   of it is returned. On the `root:conversations` knowledge root,
   `GET /api/knowledge/roots/:rootId/records` leaves it out and
   `GET /api/knowledge/roots/:rootId/records/:id` answers 404 for it.
-  `GET /monitoring/events` (history and live) leaves out its rows. In
+  `GET /monitoring/events` (history and live) leaves out its rows. For a
+  job whose runs land in the chat, `GET /scheduler/jobs/:target/logs`
+  answers the read refusal, and `GET /api/runs`, `GET /api/runs/:runId` and
+  `POST /api/runs/output` leave its runs out; the job's state and schedule
+  stay listed. In
   another Session's `GET /api/orchestration/station-control/task-brief`,
   the held chat's line keeps its state and loses its last request and
   outcome.

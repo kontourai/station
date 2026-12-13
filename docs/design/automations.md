@@ -232,7 +232,9 @@ What is held, whatever the preview state and whatever the client:
   search (`search_knowledge`) included, leave the held chat's rows out, and
   `list_knowledge_records` and `get_knowledge_record` answer as if it were
   absent. Monitoring history and its live stream leave out the held chat's
-  rows, which carry its tool input and output and its reasoning. In another
+  rows, which carry its tool input and output and its reasoning. A job whose
+  runs land in the held chat keeps its state and schedule in another chat's
+  Agent's job list, without its logs, runs or run output. In another
   Session's Task brief, the held chat keeps its line and state and loses its
   last request and outcome; until the hold is composed, the brief a
   dispatched Session receives withholds every other Session's last turn.
