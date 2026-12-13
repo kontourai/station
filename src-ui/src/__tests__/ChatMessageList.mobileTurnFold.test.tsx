@@ -537,7 +537,9 @@ describe('transcript: one work row per settled turn', () => {
       expect(within(signature).getByText(expectedCost)).toBeTruthy();
       if (expectedCost.endsWith(' est.'))
         expect(
-          within(signature).getByTitle(/Estimated at API prices/),
+          within(signature).getByTitle(
+            'Estimated at API prices. Flat-rate subscriptions bill separately.',
+          ),
         ).toBeTruthy();
       try {
         act(() => setShowEstimatedCosts(false));
