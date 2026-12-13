@@ -295,7 +295,6 @@ export function ChatWorkspaceLists({
                   <Button
                     variant="ghost"
                     className="chat-sidebar-toolbar__search"
-                    aria-label="Search chats"
                     aria-haspopup="dialog"
                     aria-expanded={paletteOpen}
                     aria-controls={paletteOpen ? paletteId : undefined}

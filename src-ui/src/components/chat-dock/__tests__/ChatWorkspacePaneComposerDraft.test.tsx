@@ -1109,7 +1109,7 @@ test('closing a linked phone reader after a fragment does not replay the opening
     await flushHistory();
     expect(window.location.href).toBe(`${linkedUrl}#anything`);
     const mac = /mac/i.test(navigator.platform);
-    fireEvent.keyDown(document.body, { key: 'x', metaKey: mac, ctrlKey: !mac });
+    fireEvent.keyDown(document.body, { key: 'w', metaKey: mac, ctrlKey: !mac });
     await waitFor(() =>
       expect(
         new URLSearchParams(window.location.search).get('surface'),

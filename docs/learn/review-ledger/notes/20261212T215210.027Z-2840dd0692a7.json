@@ -1,0 +1,13 @@
+{
+  "revision": "e621dd1282e9b7ed9c4482e4978146a33fc66efc",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Reviewed the desktop conversation resync Gallery journey against ChatDockInboxPanel and the recovery checks. The fixture holds a chat while the inventory refresh fails, so the exact refresh error belongs in the Chats panel. Retry still issues a single request and clears the error after success. The screen selection, timing, audit rules, product code and documented Gallery workflow are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the desktop conversation resync Gallery journey against ChatDockInboxPanel and the recovery checks. The fixture holds a chat while the inventory refresh fails, so the exact refresh error belongs in the Chats panel. Retry still issues a single request and clears the error after success. The screen selection, timing, audit rules, product code and documented Gallery workflow are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Reviewed the desktop conversation resync Gallery journey against ChatDockInboxPanel and the recovery checks. The fixture holds a chat while the inventory refresh fails, so the exact refresh error belongs in the Chats panel. Retry still issues a single request and clears the error after success. The screen selection, timing, audit rules, product code and documented Gallery workflow are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the desktop conversation resync Gallery journey against ChatDockInboxPanel and the recovery checks. The fixture holds a chat while the inventory refresh fails, so the exact refresh error belongs in the Chats panel. Retry still issues a single request and clears the error after success. The screen selection, timing, audit rules, product code and documented Gallery workflow are unchanged.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

@@ -1243,6 +1243,10 @@ interface OrchestrationServiceOptions {
   monitoringEmitter?: MonitoringEmitter;
   eventBus: EventBus;
   eventStore?: EventStore;
+  deleteSessionPatchComments?: (scope: {
+    tenantId: string | null;
+    threadId: string;
+  }) => Promise<void>;
   /**
    * The workload limits an engine launched now receives, or undefined where
    * no workload scope is enforced (`enforcedWorkloadLimits`). Read at each
@@ -3553,11 +3557,25 @@ export class OrchestrationService {
           ),
         );
         const canRead = (scope: SessionReadScope) => audience.has(scope);
-        return () =>
+        const tenantId =
+          this.sessionAuthz.tenantContextFor(threadId)?.tenantId ??
+          options.eventStore?.readSessionByThread(threadId)
+            ?.tenantExecutionContext?.tenantId ??
+          null;
+        return () => {
+          void options
+            .deleteSessionPatchComments?.({ tenantId, threadId })
+            .catch((error: unknown) => {
+              options.logger.warn?.(
+                'Could not remove deleted Session patch comments',
+                { threadId, error: errorMessage(error) },
+              );
+            });
           options.eventBus.emit(SERVER_EVENTS.ORCHESTRATION_SESSIONS_CHANGED, {
             threadId,
             canRead,
           });
+        };
       },
       inboxChanged: (conversationId) =>
         options.eventBus.emit(SERVER_EVENTS.ORCHESTRATION_INBOX_CHANGED, {
@@ -6328,8 +6346,11 @@ export class OrchestrationService {
     // ONE timestamp for the whole read: this list is a single observation of
     // this process's state, not one observation per row.
     const observedAt = new Date().toISOString();
+    // This build already read the durable visibility marker. Start metadata
+    // cannot supply it: sessionVisibility is reserved and stripped on read.
     const canList = (threadId: string): boolean =>
-      !this.isEphemeralSession(threadId) &&
+      !this.hasLiveEphemeralMarker(threadId) &&
+      !persistedByThread.get(threadId)?.ephemeral &&
       this.sessionAuthz.canReadSession(threadId, authority);
     const selected =
       options.selectThreadIds?.(
@@ -8941,6 +8962,12 @@ export class OrchestrationService {
   canUserReadSession(threadId: string, authority: SessionReadScope): boolean {
     this.initialize();
     return this.sessionAuthz.canReadSession(threadId, authority);
+  }
+
+  // Patch comments outlive a request, so a cached owner cannot establish
+  // existence after another process deletes the Session.
+  hasPersistedSession(threadId: string): boolean {
+    return this.options.eventStore?.readSessionByThread(threadId) !== undefined;
   }
 
   private readonly nativeForkStoredReadVerifier:
@@ -19111,6 +19138,13 @@ export class OrchestrationService {
       this.observeCascadeStops(session.threadId);
   }
 
+  private hasLiveEphemeralMarker(threadId: string): boolean {
+    return (
+      this.ephemeralSessionThreads.has(threadId) ||
+      this.sessionReadModel.get(threadId)?.ephemeral === true
+    );
+  }
+
   /**
    * A webhook turn's receipt and canonical events remain durable, but the
    * session is deliberately excluded from ordinary user-facing inventories.
@@ -19122,8 +19156,7 @@ export class OrchestrationService {
    * its notifications must not be marked as the card's to announce.
    */
   isEphemeralSession(threadId: string): boolean {
-    if (this.ephemeralSessionThreads.has(threadId)) return true;
-    if (this.sessionReadModel.get(threadId)?.ephemeral === true) return true;
+    if (this.hasLiveEphemeralMarker(threadId)) return true;
     if (this.options.eventStore?.readSessionByThread(threadId)?.ephemeral)
       return true;
     return (

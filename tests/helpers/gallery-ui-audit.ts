@@ -58,11 +58,11 @@ const DOCK_OCCLUSION_AUDIT = `(() => {
       for (let ancestor = control.parentElement; ancestor && ancestor !== document.body; ancestor = ancestor.parentElement) {
         const style = getComputedStyle(ancestor), pane = ancestor.getBoundingClientRect();
         const listBoundary = Math.min(pane.bottom, d.top);
-        const independentlyScrollingPane = pane.width < d.width - 1 && pane.bottom <= d.top + 1;
+        const endsAboveDock = pane.bottom <= d.top + 1;
         const settingsList = control.closest('.settings__section') !== null;
         if (!pinned && (style.overflowY === 'auto' || style.overflowY === 'scroll') &&
             ancestor.scrollHeight > ancestor.clientHeight &&
-            (independentlyScrollingPane || settingsList) &&
+            (endsAboveDock || settingsList) &&
             r.height <= listBoundary - pane.top &&
             r.top < pane.bottom && r.bottom > listBoundary &&
             ancestor.scrollHeight - ancestor.clientHeight - ancestor.scrollTop >= r.bottom - listBoundary) {
@@ -102,7 +102,7 @@ const DOCK_OCCLUSION_AUDIT = `(() => {
  * elements (closed drawers) are not on screen and are skipped. Only the
  * outermost escaping element of a subtree is reported.
  */
-const HORIZONTAL_OVERFLOW_AUDIT = `(() => {
+const LAYOUT_AUDIT = `(() => {
   const viewport = document.documentElement.clientWidth;
   const documentOverflow = Math.max(0, document.documentElement.scrollWidth - viewport);
   ${STABLE_ANCHOR_SOURCE}
@@ -116,14 +116,22 @@ const HORIZONTAL_OVERFLOW_AUDIT = `(() => {
     }
     return name;
   };
+  const smallFieldText = [];
   const escaping = [];
   for (const el of document.body.querySelectorAll('*')) {
     const r = el.getBoundingClientRect();
     if (r.width <= 0 || r.height <= 0) continue;
-    if (r.left >= -1 && r.right <= viewport + 1) continue;
     if (r.right <= 0 || r.left >= viewport) continue;
+    const field = viewport <= ${TOUCH_LAYOUT_MAX_WIDTH} &&
+      el.matches('input, textarea, select') && !el.matches(':disabled, [readonly], [multiple]') &&
+      ['text', 'search', 'email', 'password', 'url', 'tel', 'number', 'time', 'textarea', 'select-one'].includes(el.type);
+    const escapes = r.left < -1 || r.right > viewport + 1;
+    if (!escapes && !field) continue;
     const style = getComputedStyle(el);
     if (style.visibility === 'hidden' || style.opacity === '0') continue;
+    if (field && parseFloat(style.fontSize) < 16 && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+      smallFieldText.push({ anchor: stableAnchor(el), pixels: parseFloat(style.fontSize) });
+    if (!escapes) continue;
     let contained = false;
     for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
       const overflowX = getComputedStyle(a).overflowX;
@@ -141,10 +149,11 @@ const HORIZONTAL_OVERFLOW_AUDIT = `(() => {
   const elements = escaping
     .filter(({ el }) => { for (let p = el.parentElement; p; p = p.parentElement) if (set.has(p)) return false; return true; })
     .map(({ el, left, right }) => ({ name: describe(el), left: Math.round(left), right: Math.round(right) }));
-  return { viewport, documentOverflow, elements };
+  return { viewport, documentOverflow, elements, smallFieldText };
 })()`;
 
-interface HorizontalOverflowAudit {
+interface LayoutAudit {
+  smallFieldText: Array<{ anchor: string; pixels: number }>;
   viewport: number;
   documentOverflow: number;
   elements: Array<{ name: string; left: number; right: number }>;
@@ -160,6 +169,7 @@ export interface GalleryUiAudit {
   measured: {
     controls: number;
     smallTargets: number;
+    smallFieldText: LayoutAudit['smallFieldText'];
     viewport: number;
     /** Wall time the three audits took on this screen. */
     auditMs: number;
@@ -215,9 +225,7 @@ export async function auditGalleryScreen(
         : {}),
     });
 
-  const overflow = (await page.evaluate(
-    HORIZONTAL_OVERFLOW_AUDIT,
-  )) as HorizontalOverflowAudit;
+  const overflow = (await page.evaluate(LAYOUT_AUDIT)) as LayoutAudit;
   if (overflow.documentOverflow > 1)
     findings.push({
       identity: 'overflow:document',
@@ -295,6 +303,7 @@ export async function auditGalleryScreen(
     measured: {
       controls: hits.count,
       smallTargets: hits.smallTargets.length,
+      smallFieldText: overflow.smallFieldText,
       viewport: width,
       auditMs: Date.now() - startedAt,
     },

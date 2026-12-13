@@ -1,0 +1,9 @@
+{
+  "revision": "b8c68fd269ed93c12c5fafd60950f36015d1504e",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the Settings permission-rule description against the Agent rules list and tool-name matcher. Only the explanation of saved rules and per-call review changed. Preview descriptions and the linked preview catalog still match the shipped entries.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the Settings permission-rule description against the Agent rules list and tool-name matcher. Only the explanation of saved rules and per-call review changed. Preview descriptions and the linked preview catalog still match the shipped entries.","inputs":["docs/user/settings.md"]}
+  ]
+}

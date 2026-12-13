@@ -1,0 +1,9 @@
+{
+  "revision": "b8c68fd269ed93c12c5fafd60950f36015d1504e",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Agent service and smoke responsibilities. The new preflight refuses malformed tool settings before plugin sidecar writes. Agent resolution and smoke admission still use their existing paths.","inputs":["src-server/services/agents/agent-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the Agent service and smoke responsibilities. The new preflight refuses malformed tool settings before plugin sidecar writes. Agent resolution and smoke admission still use their existing paths.","inputs":["src-server/services/agents/agent-service.ts"]}
+  ]
+}
