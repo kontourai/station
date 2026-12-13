@@ -8,6 +8,7 @@ on:
     paths-ignore:
       - docs/reference/deploy-ledger.json
       - docs/reference/deploy-ledger.md
+      - docs/user/whats-new.md
   workflow_dispatch:
 
 # A push-triggered VERSION run and a dispatched PUBLISH run are different

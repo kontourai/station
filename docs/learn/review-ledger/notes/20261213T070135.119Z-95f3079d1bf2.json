@@ -1,0 +1,7 @@
+{
+  "revision": "b5c2ccd2f6776f69476e48715e6fa2eaa6a79fbe",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Checked the Buzz test cleanup change against trackTempDirs and the plugin composition fixture. Registering the store closer after the directory tracker closes SQLite first. Delivery and consent assertions are unchanged.","inputs":["docs/guides/integrating-station.md","src-server/services/chat-apps/__tests__/buzz-outbound.test.ts"]}
+  ]
+}
