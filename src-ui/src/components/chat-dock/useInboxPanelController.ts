@@ -32,12 +32,8 @@ import { workStatus } from '../../views/home/work-status';
 import { moveFocusBeforeRemovingInboxRow } from './ChatDockInboxRows';
 import { useInboxScope } from './InboxScopeFilter';
 import { useInboxDismissActions } from './inbox-dismissals';
-import {
-  clearSnooze,
-  snoozeKeyFor,
-  writeSnooze,
-} from './mobile-activity-groups';
 import { useFilteredInboxGroups } from './useFilteredInboxGroups';
+import { useChangeWorkSnooze } from './useWorkSnoozes';
 
 export {
   INBOX_STATUSES,
@@ -75,6 +71,7 @@ export interface InboxPanelControllerOptions extends WorkItemOpenHandlers {
 export function useInboxPanelController(options: InboxPanelControllerOptions) {
   const { items, open, authority, panelRef, workFacts, onCloseChat } = options;
   const { namespace } = useAuthorityPersistence();
+  const changeSnooze = useChangeWorkSnooze();
   const now = useCoarseNow(options.now, { enabled: open });
   useLayoutEffect(() => {
     for (const item of items) {
@@ -373,9 +370,7 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
         action: HTMLButtonElement,
       ) => {
         beforeRemoval(action);
-        const key = snoozeKeyFor(item);
-        if (wakeAt === null) clearSnooze(key, now, namespace);
-        else writeSnooze(key, wakeAt, now, namespace);
+        changeSnooze(item, wakeAt, workFacts?.get(item.id));
       },
       onDismiss: (item: HomeWorkItem, action: HTMLButtonElement) => {
         beforeRemoval(action);

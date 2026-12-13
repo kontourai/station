@@ -353,6 +353,10 @@ export interface ConversationWorkState {
   settled: Record<string, string>;
   hidden?: Record<string, string>;
   autoSettled?: Record<string, string>;
+  /** Supply this observation with changes so an unseen request wins over an offline snooze. */
+  snoozeSnapshot?: number;
+  /** Epoch ms, or null after a wake. Omitted by hosts without chat snooze sync. */
+  snoozes?: Record<string, { until: number | null; revision: number }>;
 }
 export async function getConversationWorkState(
   apiBase: string,
@@ -372,14 +376,20 @@ export async function getConversationWorkState(
 export async function setConversationWorkState(
   apiBase: string,
   conversationId: string,
-  settled: boolean,
+  change:
+    | boolean
+    | {
+        snoozeUntil: number | null;
+        expectedRevision: number;
+        snapshot: number;
+      },
   opts?: ClientRequestOptions,
 ): Promise<void> {
   const response = await mutateJson(
     `${apiBase}/api/conversations/${encodeURIComponent(conversationId)}/work-state`,
     'PUT',
     opts,
-    { settled },
+    typeof change === 'boolean' ? { settled: change } : change,
   );
   const result = await readConversationEnvelope<unknown>(response);
   if (!response.ok || !result.success)
