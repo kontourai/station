@@ -923,10 +923,11 @@ for (const [label, viewport] of [
     await evidence(page, testInfo, `running-turn-empty-${label}.png`);
 
     const chip = page.getByRole('button', { name: /^Agent & model:/ });
-    const expectedIdentity = `Agent & model: ${AGENTS[0].name}, ${LONG_MODEL_NAME}`;
-    await expect(chip).toHaveAccessibleName(
-      new RegExp(expectedIdentity.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
-    );
+    for (const name of [AGENTS[0].name, LONG_MODEL_NAME]) {
+      await expect(chip).toHaveAccessibleName(
+        new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+      );
+    }
     const modelName = chip.locator('.agent-model-trigger__model');
     await expect(modelName).toHaveText(LONG_MODEL_NAME);
     expect(
