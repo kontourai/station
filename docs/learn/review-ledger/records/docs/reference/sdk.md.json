@@ -930,7 +930,9 @@
 
     "packages/sdk/src/__tests__/resourcePosture.test.ts",
 
-    "packages/sdk/src/query-domains/workItems.ts"
+    "packages/sdk/src/query-domains/workItems.ts",
+
+    "src-ui/src/components/chat/TaskProposalCard.tsx"
   ],
 
   "checks": [

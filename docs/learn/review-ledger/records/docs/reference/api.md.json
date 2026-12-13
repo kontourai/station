@@ -702,7 +702,9 @@
 
     "src-server/routes/orchestration/__tests__/task-from-work-item.routes.test.ts",
 
-    "src-server/routes/orchestration/__tests__/task-proposal-acceptance.test.ts"
+    "src-server/routes/orchestration/__tests__/task-proposal-acceptance.test.ts",
+
+    "src-server/services/orchestration/event-store.ts"
   ],
 
   "checks": [
