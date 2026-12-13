@@ -1,0 +1,21 @@
+{
+  "revision": "ad08a06a96c94db7978e0a86fd9d77cf17a7aaeb",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Traced the approval chip into useApprovalModeControl. It still reports the selected, applied and pending modes from the same capability and policy inputs. The managed provider and full-access confirmation still wrap the same sheet. ApprovalModeChip and ComposerRunControl approval-sheet suites passed.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/components/badges/ApprovalModeChip.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the reply model-picker footer, new-chat model route derivation and dialog handoff. Footer actions now follow model fields in DOM order. Catalog lookup and the dialog's staging, draft preparation, dispatch and retry moved to shared hooks with the same callers. The focused picker, selection and handoff suites passed. This review covers the existing composer path.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/SessionModelPicker.test.tsx","src-ui/src/components/chat-dock/ConversationHandoffDialog.tsx","src-ui/src/components/session/SessionModelPicker.tsx","src-ui/src/hooks/useNewChatSelectionModel.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the SessionModelPicker change against Agent model selection. The move puts the optional reply footer after the model and reset controls. The binding, selectable models and configuration controls still use their existing paths.","inputs":["docs/guides/agent-configuration.md","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed Station model connection selection and the optional reply picker footer. The change moves the existing footer below the picker controls. Provider eligibility, lookup and Ollama configuration paths retain their existing behavior.","inputs":["docs/guides/connections.md","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the reply footer move against the Agent, Station and model override routing described here. Model identities and selection callbacks stay the same. The change affects navigation order inside the existing reply picker.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Followed the extracted handoff dispatch and status hooks from ConversationHandoffDialog. The retained key, execution override payload and draft handling still reach the same API calls. The dialog tests passed and failed under a mutation that replaced the retained dispatch key with a fresh key.","inputs":["docs/reference/session-api.md","src-ui/src/components/chat-dock/ConversationHandoffDialog.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed Start model-option and catalog selection claims against useNewChatSelectionModel and useAgentModelCatalog. The existing caller now delegates provider and execution binding lookup to the shared hook with the same inputs. Focused selection tests passed. Live engine setup was outside this check.","inputs":["docs/user/getting-started.md","src-ui/src/hooks/useNewChatSelectionModel.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed the Station-engine example's provider and default-model prerequisites. The changed SessionModelPicker places its optional reply footer after the controls. The example still uses its existing Agent definition and model connection setup.","inputs":["examples/self-configuring-agent/README.md","src-ui/src/components/session/SessionModelPicker.tsx"]}
+  ]
+}
