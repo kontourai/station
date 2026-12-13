@@ -176,12 +176,11 @@ const STATION_CONTROL_TOOLS: Record<string, Row> = {
   // System, logs, monitoring, setup.
   system_status: exempt(NO_CHAT),
   list_models: exempt(NO_CHAT),
-  // Pending a decision: the log can carry conversation text (redaction
-  // removes secrets, not text). An Agent reads it only as a bound,
-  // operator-eligible caller after the person approves that read in chat,
-  // warned that it may contain private conversation content.
+  // The log can carry conversation text (redaction removes secrets, not
+  // text); the person's approval of each read, with that warning, is the
+  // control, as for a proposal the person confirms.
   read_logs: exempt(
-    'pending decision: may carry conversation text; read only after the person approves it in chat',
+    'server log; an Agent reads it only after the person approves that read in chat, and the approval says it may contain conversation content',
   ),
   read_monitoring_events: asks(
     'src-server/routes/operations/monitoring.ts',

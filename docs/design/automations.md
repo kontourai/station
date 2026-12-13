@@ -270,6 +270,8 @@ What is not held:
 - State in lists and the session read model: a claim's note in Project
   activity rows, and a Session's child-work title and progress, last
   runtime error and blocked reason.
+- The server log: an Agent reads it only after the person approves that
+  read in chat, and the approval says it may contain conversation content.
 - The session inventory: attachment names, tool names, output items and
   child Session ids.
 - What the chat's own Agent writes to its own Task (summary, records,
