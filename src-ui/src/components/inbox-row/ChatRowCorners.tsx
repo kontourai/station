@@ -1,3 +1,4 @@
+import { linkedPullRequestDescription } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type { DeviceSettings } from '@kontourai/station-contracts/device-settings';
 import type { ReactNode } from 'react';
 import type { IdentityMarks as WorkIdentity } from '../../utils/identity-marks';
@@ -8,7 +9,6 @@ import { type WorkStatus, workStatusText } from '../../views/home/work-status';
 import { InboxLinkedPullRequest } from '../chat-dock/InboxLinkedPullRequest';
 import { BranchGlyph, MonitorGlyph, PeopleGlyph } from '../icons/Glyph';
 import { LinkedPullRequestMark } from '../pull-requests/LinkedPullRequestMark';
-import { linkedPullRequestDescription } from '../pull-requests/linked-pull-request-search';
 import { ChatRowBrowserTabs, ChatRowIssues } from './ChatRowInventoryMarks';
 import { IdentityMarks } from './IdentityMarks';
 import {

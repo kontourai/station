@@ -81,6 +81,10 @@ export interface WorkActivity {
 export interface WorkFacts {
   taskOpenQuestionCount?: number;
   pullRequests?: ConversationListItem['pullRequests'];
+  /** A search row leads with the PR that matched the current query. */
+  matchedPullRequest?: NonNullable<
+    ConversationListItem['pullRequests']
+  >[number];
   observedWorkspace?: ConversationListItem['observedWorkspace'];
   chatBinding?: ChatStationBindingV1;
   /** Host-only detail reads and controls must not borrow a bound receiver ID. */

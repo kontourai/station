@@ -90,7 +90,12 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
   }, [items, workFacts, now, namespace]);
   const [query, setQuery] = useState('');
   const scope = useInboxScope(items, now, workFacts);
-  const inboxGroups = useInboxGroups(scope.items, now, workFacts, query);
+  const { groups: inboxGroups, rowFacts } = useInboxGroups(
+    scope.items,
+    now,
+    workFacts,
+    query,
+  );
   const unfilteredGroups = useMemo(() => {
     if (scope.pullRequestFilter !== 'priority') return inboxGroups;
     const states = ['failing', 'awaiting-review', 'ready', 'merged'] as const;
@@ -351,6 +356,7 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
     activate,
     cancelActivation: invalidate,
     unfilteredGroups,
+    rowFacts,
     notice: dismissals.notice,
     dismissSelected: dismissals.dismissSelected,
     restore: dismissals.restore,

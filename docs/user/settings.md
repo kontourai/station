@@ -679,13 +679,17 @@ shelf at the top of Chats (saved per authority on this browser).
 
 **Linked pull requests preview** shows a chat's linked pull request in Chats
 as a state icon and its number (open, draft, merged or closed, with a dot for
-failing, passing or pending checks, and `+N` when the chat links more than
-one). Hover the icon for the title, repository and state. In the Chats search
-box and in Search (**Chats** results), you can find a chat by a linked pull
-request's number (`5593` or `#5593`), `owner/repo#5593`, its GitHub or GitLab
-URL, or words from its title. Search covers the chats Station has already
-loaded into Chats and the Search chat list. A pull request whose status Station
-could not read is found by number but not by title.
+checks on open pull requests and `+N` for additional links). A merged or
+closed request keeps its final state even if its last checks failed. Hover the
+icon for the title, repository and state.
+
+With **Pull request agent feedback** enabled on the Station, search Chats by
+number (`5593`, `#5593` or `!5593`), `owner/repo#5593`, GitHub or GitLab URL,
+or words from the title in any order. The matching link appears first. The
+Chats filter searches loaded rows. **Search** and **Search Project** also
+look through up to 500 recent local chats on a personal Station and return up
+to eight matching chats from that history. Select a result to open its chat.
+If Station has no current title, use the number or URL.
 
 **Swipe actions preview** lets you swipe a conversation left in the inbox to reveal
 **Snooze** (clock) and **Mark done** (check), with larger touch targets and labels.

@@ -454,7 +454,7 @@ function MobileInboxPanelImpl({
             activeChatSessionId={activeChatSessionId}
             now={now}
             agents={agents}
-            workFacts={workFacts}
+            workFacts={controller.rowFacts}
             gitLocationByThreadId={gitLocationByThreadId}
             projectAccentBySlug={projectAccentBySlug}
             projectNames={scope.projectNames}

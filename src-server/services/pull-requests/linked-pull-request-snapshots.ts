@@ -84,6 +84,15 @@ export class LinkedPullRequestSnapshots {
       }
       this.entries.set(key, { identity, requestedAt: now });
     }
+    return this.peek(identity);
+  }
+
+  /** Searching history must not enqueue forge reads or evict visible chats. */
+  peek(
+    identity: PullRequestLinkIdentity,
+  ): LinkedPullRequestSnapshot | undefined {
+    const entry = this.entries.get(pullRequestFeedbackKey(identity));
+    const now = Date.now();
     const observedTime = (snapshot?: LinkedPullRequestSnapshot) =>
       Date.parse(snapshot?.observedAt ?? '');
     const isFresh = (snapshot?: LinkedPullRequestSnapshot) => {

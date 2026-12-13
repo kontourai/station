@@ -230,7 +230,7 @@ export function ChatWorkspaceLists({
   );
   const matchingGroups = paletteOpen
     ? groupWorkspaceChats(
-        query.trim() ? search : controller.unfilteredGroups,
+        query.trim() ? search.groups : controller.unfilteredGroups,
         controller.scope.projectNames,
         options.workFacts,
         sideChatInventory,
@@ -406,7 +406,7 @@ export function ChatWorkspaceLists({
               setOpenError(undefined);
             },
             now: controller.now,
-            workFacts: options.workFacts,
+            workFacts: search.rowFacts,
             activeChatSessionId,
             onOpen: activate,
             onClose: () => close(true),

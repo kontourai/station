@@ -26,6 +26,7 @@ import type {
   PullRequestResult,
 } from '@kontourai/station-contracts/pull-request-provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import { UNIFIED_SEARCH_V1 } from '@kontourai/station-contracts/unified-search';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -49,6 +50,7 @@ import {
   pullRequestFeedbackStorePath,
 } from '../../../services/pull-requests/pull-request-feedback-store.js';
 import type { PullRequestRepositoryContextResolver } from '../../../services/pull-requests/pull-request-repository-context-resolver.js';
+import { createRuntimeSearch } from '../../../services/search/runtime-search.js';
 import { DevicePairingService } from '../../../services/ssh/device-pairing-service.js';
 import {
   getInternalApiToken,
@@ -215,6 +217,7 @@ describe('an external engine declares a pull request: the Task shows it, a merge
   async function setup(
     options: {
       git?: boolean;
+      search?: boolean;
       /** The Agent whose conversation the session is; a person can settle it. */
       agent?: string;
       /** Who the session is recorded to; the operator unless given. */
@@ -415,7 +418,20 @@ describe('an external engine declares a pull request: the Task shows it, a merge
       level: 'error',
     });
     const featurePreviews = new FeaturePreviewRegistry(homeDir, logger);
+    if (options.search) orchestration.initialize();
+    const runtimeSearch = options.search
+      ? createRuntimeSearch({
+          stationId: 'station-test',
+          tasks: taskGraph,
+          transcripts: orchestration,
+        })
+      : undefined;
+    if (runtimeSearch)
+      closers.unshift(async () => {
+        await runtimeSearch.close();
+      });
     const context = deepStub({
+      runtimeSearch,
       featurePreviews,
       projectSharedTasks: undefined,
       deploymentAuthentication: undefined,
@@ -638,6 +654,44 @@ describe('an external engine declares a pull request: the Task shows it, a merge
     repository: { owner: 'kontourai', name: 'station' },
     ref: '7',
   };
+
+  test('Search finds an explicitly linked chat before status is observed, only with feedback enabled', async () => {
+    const e = await setup({ search: true, agent: 'codex' });
+    const links = new ConversationPullRequestLinkStore(e.homeDir);
+    await links.link(THREAD, PR, 'operator', () => true);
+    const search = () =>
+      e.asOperator('POST', '/api/search', {
+        version: UNIFIED_SEARCH_V1,
+        query: '#7',
+        filters: { kinds: ['session'] },
+      });
+    const disabled = await search();
+    expect(disabled.status).toBe(200);
+    expect(disabled.json.data).toMatchObject({
+      state: 'restricted',
+      results: [],
+    });
+    await e.featurePreviews.setEnabled('pull-request-agent-feedback', true);
+    const response = await search();
+    expect(response.status).toBe(200);
+    expect(response.json.data).toMatchObject({
+      state: 'complete',
+      results: [
+        {
+          providerId: 'station.linked-pull-requests',
+          kind: 'session',
+          id: THREAD,
+          snippet: '#7 · kontourai/station · Status unavailable',
+          openIntent: {
+            kind: 'station-resource',
+            resourceKind: 'session',
+            resourceId: THREAD,
+          },
+        },
+      ],
+    });
+    expect(feedbackReads).toEqual([]);
+  });
 
   test('declared through the engine’s MCP connection, listed after the turn, kept onto the Task', async () => {
     const e = await setup();

@@ -1,3 +1,4 @@
+import { matchLinkedPullRequests } from '@kontourai/station-contracts/conversation-pull-request-links';
 import { useMemo, useSyncExternalStore } from 'react';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useLinkedPullRequestsPreview } from '../../hooks/useLinkedPullRequestsPreview';
@@ -11,10 +12,9 @@ import {
   workAttentionCount,
 } from '../../views/home/home-lane-model';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
-import type { WorkFactsById } from '../../views/home/work-facts';
+import type { WorkFacts, WorkFactsById } from '../../views/home/work-facts';
 import { workStatus } from '../../views/home/work-status';
 import { useInboxPins } from '../inbox-row/useInboxRowIdentityActions';
-import { matchLinkedPullRequests } from '../pull-requests/linked-pull-request-search';
 import { useInboxScope } from './InboxScopeFilter';
 import { useInboxDismissals } from './inbox-dismissals';
 import {
@@ -36,34 +36,47 @@ export function useInboxGroups(
   now: number,
   workFacts?: WorkFactsById,
   query = '',
-): MobileActivityGroup[] {
+) {
   const { namespace } = useAuthorityPersistence();
   const { pins } = useInboxPins();
   const term = query.trim().toLocaleLowerCase();
   // Linked pull requests preview: `5593`, `#5593`, `owner/repo#5593`, a pull
   // request URL or title words also find the chat that links it.
   const pullRequestSearch = useLinkedPullRequestsPreview();
-  const matchingItems = useMemo(
-    () =>
-      term
-        ? items.filter(
-            (item) =>
-              [
-                item.title,
-                item.projectLabel,
-                item.agentLabel,
-                item.environmentLabel,
-                workFacts?.get(item.id)?.station?.label,
-              ].some((value) => value?.toLocaleLowerCase().includes(term)) ||
-              (pullRequestSearch &&
-                matchLinkedPullRequests(
-                  term,
-                  workFacts?.get(item.id)?.pullRequests,
-                ).length > 0),
-          )
-        : items,
-    [items, term, workFacts, pullRequestSearch],
-  );
+  const { matchingItems, rowFacts } = useMemo(() => {
+    if (!term) return { matchingItems: items, rowFacts: workFacts };
+    // Put the matching link first for display only. Keep every other link
+    // available in the chooser, in its original order.
+    let reordered: Map<string, WorkFacts> | undefined;
+    const matchingItems = items.filter((item) => {
+      const facts = workFacts?.get(item.id);
+      const links = facts?.pullRequests;
+      const match =
+        pullRequestSearch && links && matchLinkedPullRequests(term, links)[0];
+      if (match && links) {
+        reordered ??= new Map(workFacts);
+        reordered.set(item.id, {
+          ...facts,
+          matchedPullRequest: match,
+          pullRequests:
+            match === links[0]
+              ? links
+              : [match, ...links.filter((link) => link !== match)],
+        });
+      }
+      return (
+        match ||
+        [
+          item.title,
+          item.projectLabel,
+          item.agentLabel,
+          item.environmentLabel,
+          facts?.station?.label,
+        ].some((value) => value?.toLocaleLowerCase().includes(term))
+      );
+    });
+    return { matchingItems, rowFacts: reordered ?? workFacts };
+  }, [items, term, workFacts, pullRequestSearch]);
   const includeDismissed = Boolean(term);
   const { visible, dismissed } = useInboxDismissals(matchingItems, workFacts);
   const state = useConversationWorkState();
@@ -84,7 +97,7 @@ export function useInboxGroups(
   );
   const windowed = Boolean(resolution) && !term;
   const settledAt = state.settled;
-  return useMemo(
+  const groups = useMemo<MobileActivityGroup[]>(
     () => [
       ...groupMobileActivity(
         visible,
@@ -118,6 +131,7 @@ export function useInboxGroups(
       settledAt,
     ],
   );
+  return { groups, rowFacts };
 }
 
 /** How far back the Settled and Third-party shelves reach before "Show older". */
@@ -163,7 +177,7 @@ export function useInboxNeedsYouCount(
 ): number {
   // The same facts the inbox reads: without them this count's dismissal read
   // would see an engine-opened turn as waking a row, and restore it.
-  const groups = useInboxGroups(items, now, workFacts);
+  const { groups } = useInboxGroups(items, now, workFacts);
   return groups.reduce(
     (count, group) =>
       group.id === 'needsYou' || group.id === 'pinned'
@@ -187,7 +201,7 @@ export function useInboxWorkingCount(
   workFacts?: WorkFactsById,
 ): number {
   const scope = useInboxScope(items, now, workFacts);
-  const groups = useInboxGroups(scope.items, now, workFacts);
+  const { groups } = useInboxGroups(scope.items, now, workFacts);
   const working = new Set<string>();
   for (const group of groups) {
     for (const root of group.items) {

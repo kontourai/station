@@ -6,6 +6,7 @@ import {
   type ProjectIdentityLookup,
   projectSlugFor,
 } from '../services/projects/project-local-id.js';
+import type { LinkedPullRequestSearchSource } from '../services/search/linked-pull-request-search.js';
 import type { RuntimeSearch } from '../services/search/runtime-search.js';
 import { unifiedSearchReads } from '../telemetry/metrics.js';
 import { getBody, validate } from './schemas/schemas.js';
@@ -73,6 +74,7 @@ export function createSearchRoutes(
      * no Project is refused rather than answered as "no results".
      */
     projects?: ProjectIdentityLookup;
+    linkedPullRequests?: () => LinkedPullRequestSearchSource | undefined;
   },
 ) {
   const app = new Hono();
@@ -133,7 +135,10 @@ export function createSearchRoutes(
           filters: { ...request.filters, projectId: projectSlug },
         };
       }
-      const result = await search.search(request, context(c.req.raw));
+      const result = await search.search(request, {
+        ...context(c.req.raw),
+        linkedPullRequests: options.linkedPullRequests,
+      });
       unifiedSearchReads.add(1, { operation: 'search', outcome: result.state });
       if (!options.isRequestPrincipalCurrent(c.req.raw))
         return c.json({ success: false, error: 'Search unavailable' }, 503);
