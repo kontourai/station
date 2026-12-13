@@ -87,7 +87,6 @@ import {
   settingsForAnswerDelivery,
 } from '../utils/answerDelivery';
 import { AboutSection } from './settings/AboutSection';
-import { AccountSharingSection } from './settings/AccountSharingSection';
 import { AgentDefaultsSection } from './settings/AgentDefaultsSection';
 import { AnswerSharesSection } from './settings/AnswerSharesSection';
 import { AutomationsSection } from './settings/AutomationsSection';
@@ -1283,9 +1282,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   }
                 />
               )}
-              {/* #4305: whether this Station shares Projects with local
-            accounts at all; the account list below manages them. */}
-              <AccountSharingSection />
               <LocalAccountsSection />
             </>
           )}

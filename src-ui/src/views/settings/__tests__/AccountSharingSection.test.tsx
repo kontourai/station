@@ -96,9 +96,7 @@ test('prefers a reachable HTTPS address and labels loopback as local only', asyn
     ).checked,
   ).toBe(true);
   expect(
-    screen.getByText(
-      "This address works only on this computer; people on other devices can't reach it.",
-    ),
+    screen.getByText('Only people on this computer can use this address.'),
   ).toBeTruthy();
 });
 
@@ -123,9 +121,7 @@ test('retains a remembered loopback address with its reachability warning', asyn
       .checked,
   ).toBe(true);
   expect(
-    screen.getByText(
-      "This address works only on this computer; people on other devices can't reach it.",
-    ),
+    screen.getByText('Only people on this computer can use this address.'),
   ).toBeTruthy();
 });
 
@@ -180,7 +176,7 @@ test('opens a separate review before any restart is reported', async () => {
               id: '12345678-1234-4123-8123-123456789abc',
               reviewUrl:
                 'http://localhost:3144/consent/12345678-1234-4123-8123-123456789abc',
-              expiresAt: 2000000000000,
+              expiresAt: Date.now() + 60000,
             },
           })
         : reply(off),
@@ -194,12 +190,15 @@ test('opens a separate review before any restart is reported', async () => {
   );
   fireEvent.click(screen.getByRole('button', { name: 'Review change' }));
   const link = await screen.findByRole('link', {
-    name: 'Open the separate confirmation page',
+    name: 'Open review',
   });
   expect(link.getAttribute('href')).toBe(
     'http://localhost:3144/consent/12345678-1234-4123-8123-123456789abc',
   );
-  expect(screen.queryByText(/Station is restarting to apply this/)).toBeNull();
+  expect(screen.getByText('Awaiting review')).toBeTruthy();
+  expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true');
+  expect(screen.getByRole('switch').hasAttribute('disabled')).toBe(true);
+  expect(screen.queryByRole('button', { name: 'Review change' })).toBeNull();
 });
 
 test('the operator picks an offered address, confirms, and Station restarts into it', async () => {

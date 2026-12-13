@@ -26,7 +26,6 @@ on this device. On small screens the list is read-only. See the
 
 Use Settings search or the command palette to jump to **Accounts and sign-in**,
 **What usage sharing includes**, **Skill shortcuts**, or **Model picker preferences**.
-Accounts and sign-in describes any access restriction on the connected Station.
 The usage disclosure lists what the Station reports for each sharing choice.
 
 Use **Settings → Chat → Show estimated costs** to control estimated amounts
@@ -121,6 +120,29 @@ then reads "Settled 2h ago when its pull requests merged" with **Reopen**.
 
 The preview is not offered on a hosted Station, and linked issues are not
 considered.
+
+## Let people sign in to your Station
+
+Working alone? Leave accounts off. To invite people without a mail service,
+search Settings for **password** and open **Accounts and sign-in**.
+
+1. Select **Show setup** to enable the **Project sharing setting** preview.
+   This reveals the controls. Your Station stays private.
+2. Turn on **Project sharing with local accounts** and choose an HTTPS address
+   your guests can reach. A localhost address works only on this computer.
+3. Select **Review change**, then **Open review**. Confirm the restart on
+   the separate page. If the deployment controls sign-in, open **Configuration**
+   to see which settings the operator manages on the server.
+4. Open **Project settings → People and access** and invite someone. They
+   choose a username and password, sign in and accept the invitation. Approve
+   their browser separately. A Project invitation covers that Project's
+   published work, including future publications.
+
+**Sign-in methods** shows what the Station offers. To add passkeys, turn on
+**Member passkeys** in **Advanced → Feature previews**. To offer a work or
+social account, the operator can [configure an OpenID Connect provider](https://github.com/kontourai/station/blob/main/docs/guides/deployment-authentication.md#optional-oidc-choices-with-local-accounts).
+If a provider shows **Unavailable**, someone who already has a local password
+can still use it. Matching email addresses do not join accounts.
 
 ## Project settings
 

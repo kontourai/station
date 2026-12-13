@@ -1229,21 +1229,50 @@
     outline-offset: 3px;
   }
 }
+.local-accounts .page-row__aside:has(.page-row__control > .button) {
+  margin-inline-start: auto;
+}
+.local-accounts__methods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+  list-style: none;
+  padding: 0;
+  margin: var(--k-space-2) 0 0;
+}
+.local-accounts__methods li {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+  padding: var(--k-space-1) var(--k-space-2);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  font-size: var(--k-text-sm);
+}
 .local-accounts__row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  padding-block: 1rem;
-  border-bottom: 1px solid var(--border-primary);
+  gap: var(--k-space-3);
 }
-.local-accounts__actions {
+.local-accounts__row,
+.local-accounts__methods,
+.account-sharing__locked {
+  overflow-wrap: anywhere;
+}
+.local-accounts__row p {
+  margin: 0;
+  color: var(--k-text-muted);
+}
+.local-accounts__actions,
+.account-sharing__actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  justify-content: flex-end;
+  margin-inline-start: auto;
 }
-.local-accounts input {
+.local-accounts input[readonly] {
   width: 100%;
   min-height: 44px;
   color: var(--text-primary);
@@ -1493,18 +1522,6 @@
 }
 
 /* #4305: Project sharing with local accounts. */
-.account-sharing__toggle {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--k-space-3);
-  padding-block: var(--k-space-2);
-}
-/* Layout comes from ResponsiveSurfaceActions; only spacing here. */
-.account-sharing__actions {
-  padding-block: var(--k-space-2);
-}
 .account-sharing__origins {
   display: grid;
   gap: var(--k-space-1);
@@ -1527,6 +1544,13 @@
   border: 1px solid var(--k-line);
   border-radius: var(--k-radius-md);
   cursor: pointer;
+}
+.account-sharing__origin:has(input:checked) {
+  border-color: var(--k-action);
+}
+.account-sharing__origin:focus-within {
+  outline: 2px solid var(--k-focus);
+  outline-offset: var(--k-space-1);
 }
 .account-sharing__origin input {
   margin-top: 0.2rem;
