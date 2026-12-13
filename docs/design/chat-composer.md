@@ -1051,7 +1051,7 @@ keyboard loses them too; Station has no keyboard-presence signal, and that
 limit is accepted.
 
 The pill uses compact state labels such as Sending, Starting, Thinking, and
-Reconnecting. The **Chat workspace** preview shows **Running** with the active
+Reconnecting. The **Chat workspace** preview shows **Working** with the active
 tool name and the elapsed turn time when available.
 **Sending** covers the chat's own send until Station's delivery lookup says it
 has the message; from then until the agent has its turn (no turn open on the
@@ -1112,8 +1112,8 @@ row labelled **Continued after restart** (`stationRestartContinuation`), and
 like any newer row it retires the Continue action. A row without answer text has no Basis chip. The pill's state changes animate its width with
 the shared motion token, while the clock reserves a stable text column. A running
 tool call's label carries a highlight moving through its text; settled calls
-and approval requests stay still. The streaming row's "Running <tool>" line
-use the same running rule as the tool rows, so a call waiting on approval
+and approval requests stay still. The streaming row's "Working · <tool>" line
+uses the same running rule as the tool rows, so a call waiting on approval
 never reads as running in one place and not another. A queued steer's
 "Waiting for tools to finish" reads the server's record of the open turn's
 running calls, the same fact the status pill reads, so the two agree after a
