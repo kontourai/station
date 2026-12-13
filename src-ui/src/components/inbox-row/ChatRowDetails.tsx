@@ -3,7 +3,7 @@ import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview'
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { ActionOverflowMenu } from '../ActionOverflowMenu';
-import { ArrowDownGlyph } from '../icons/Glyph';
+import { SettingsGlyph } from '../icons/Glyph';
 
 const fields = [
   ['subagents', 'Subagents'],
@@ -21,27 +21,31 @@ export function useChatRowDetails() {
   return enabled ? chatRowDetails : undefined;
 }
 
-export function ChatRowDetailsMenu({
-  details,
-}: {
-  details: DeviceSettings['chatRowDetails'];
-}) {
-  return (
-    <ActionOverflowMenu
-      label="Row details"
-      triggerClassName="chat-row-details-trigger"
-      triggerText="Row details"
-      triggerGlyph={<ArrowDownGlyph />}
-      actions={fields.map(([key, label]) => ({
+export function useChatRowDetailActions() {
+  const details = useChatRowDetails();
+  return details
+    ? fields.map(([key, label], index) => ({
         key,
         label,
         checked: details[key],
+        heading: index === 0 ? 'Row details' : undefined,
+        separatorBefore: index === 0,
         onSelect: () =>
           deviceSettingsStore.update('chatRowDetails', (current) => ({
             ...current,
             [key]: !current[key],
           })),
-      }))}
+      }))
+    : [];
+}
+
+export function ChatRowDetailsMenu() {
+  const actions = useChatRowDetailActions();
+  return actions.length > 0 ? (
+    <ActionOverflowMenu
+      label="Row details"
+      triggerGlyph={<SettingsGlyph />}
+      actions={actions}
     />
-  );
+  ) : null;
 }
