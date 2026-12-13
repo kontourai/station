@@ -60,6 +60,12 @@ jobs:
           fi
           node scripts/nightly-qualification-decide.mjs --source-sha "$GITHUB_SHA" --reservation-refs "$reservations" --ledger-ref origin/main
 
+  station-weight:
+    needs: [test-gate]
+    if: ${{ needs.test-gate.outputs.source_sha == github.sha }}
+    permissions: { contents: read }
+    uses: ./.github/workflows/station-weight.yml
+
   fleet-staging:
     name: 3 · Stage portable fleet evidence
     needs: [test-gate]
