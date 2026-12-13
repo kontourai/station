@@ -409,7 +409,10 @@ interface ChatInputAreaProps {
     value: string | number | boolean | null | undefined,
   ) => void;
   onApprovalModeChange: (mode: ApprovalMode) => void;
-  onAcpSessionModeChange?: (modeId: string) => void | Promise<void>;
+  acpModeDisabledReason?: string;
+  onAcpSessionModeChange?: (
+    modeId: string,
+  ) => void | string | Promise<void | string>;
   onCommandSelect: (command: SlashCommand) => Promise<void>;
   onCommandClose: () => void;
   onHistoryUp: () => void;
@@ -786,6 +789,7 @@ function ChatInputAreaContent({
   onModelOpen,
   onModelRuntimeOptionChange,
   onApprovalModeChange,
+  acpModeDisabledReason,
   onAcpSessionModeChange,
   onCommandSelect,
   onCommandClose,
@@ -824,6 +828,9 @@ function ChatInputAreaContent({
     sessionId?: string;
     mode: string;
   }>();
+  const [engineModeError, setEngineModeError] = useState<string>();
+  const modelSession = useRef(sessionId);
+  modelSession.current = sessionId;
   const pendingMode =
     requestedEngineMode?.sessionId === sessionId
       ? requestedEngineMode?.mode
@@ -833,6 +840,7 @@ function ChatInputAreaContent({
   >('search');
   const closeModel = () => {
     setPendingModel(undefined);
+    setEngineModeError(undefined);
     setInitialModelFocus('search');
     modelReturnDraft.current = null;
     onModelClose?.();
@@ -840,6 +848,7 @@ function ChatInputAreaContent({
   // biome-ignore lint/correctness/useExhaustiveDependencies: The picker state belongs to the active session.
   useEffect(() => {
     setPendingModel(undefined);
+    setEngineModeError(undefined);
     setInitialModelFocus('search');
     modelReturnDraft.current = null;
   }, [sessionId]);
@@ -1661,9 +1670,14 @@ function ChatInputAreaContent({
                 <AcpSessionModeFields
                   key={sessionId}
                   modes={modeChoices}
-                  currentModeId={
-                    pendingMode ?? acpRequestedModeId ?? acpCurrentModeId
+                  currentModeId={acpRequestedModeId ?? acpCurrentModeId}
+                  disabledReason={
+                    acpModeDisabledReason ??
+                    (turnInFlight
+                      ? 'Wait for the current turn to finish.'
+                      : undefined)
                   }
+                  feedback={engineModeError}
                   pendingName={
                     pendingMode && pendingMode !== acpCurrentModeId
                       ? modeChoices.find((mode) => mode.id === pendingMode)
@@ -1674,8 +1688,11 @@ function ChatInputAreaContent({
                     if (pendingMode) return;
                     const request = { sessionId, mode };
                     setRequestedEngineMode(request);
+                    setEngineModeError(undefined);
                     try {
-                      await onAcpSessionModeChange(mode);
+                      const feedback = await onAcpSessionModeChange(mode);
+                      if (feedback && modelSession.current === sessionId)
+                        setEngineModeError(feedback);
                     } finally {
                       setRequestedEngineMode((current) =>
                         current === request ? undefined : current,

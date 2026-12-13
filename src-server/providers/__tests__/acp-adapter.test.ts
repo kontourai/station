@@ -7270,6 +7270,63 @@ describe('station#1182: runtime-reported model', () => {
     await adapter.stopAll();
   });
 
+  test('serializes live mode changes with turns and refuses unknown modes', async () => {
+    const { adapter, processes } = createAdapter({
+      newSessionModes: {
+        currentModeId: 'ask',
+        availableModes: [
+          { id: 'ask', name: 'Ask' },
+          { id: 'plan', name: 'Plan' },
+        ],
+      },
+    });
+    const threadId = 'thread-live-mode-contention';
+    await adapter.startSession({
+      provider: 'acp',
+      threadId,
+      cwd: '/tmp/project',
+      metadata: { connectionId: 'kiro' },
+    });
+    const access = { current: () => true, mayGrantFullAccess: () => false };
+    await expect(
+      adapter.setLiveEngineMode(threadId, 'unknown', access),
+    ).resolves.toEqual({ state: 'refused', reason: 'unsupported-mode' });
+    const process = processes[0];
+    const originalSetMode = process.setMode.bind(process);
+    let finishMode!: () => void;
+    vi.spyOn(process, 'setMode').mockImplementationOnce(async (modeId) => {
+      await new Promise<void>((resolve) => {
+        finishMode = resolve;
+      });
+      await originalSetMode(modeId);
+    });
+    const change = adapter.setLiveEngineMode(threadId, 'plan', access);
+    try {
+      expect(finishMode).toBeTypeOf('function');
+      await expect(
+        adapter.setLiveEngineMode(threadId, 'plan', access),
+      ).resolves.toEqual({ state: 'refused', reason: 'busy' });
+      await expect(
+        adapter.sendTurn({ threadId, input: 'wait' }),
+      ).rejects.toBeInstanceOf(SendTurnRefusedError);
+      finishMode();
+      await expect(change).resolves.toEqual({
+        state: 'applied',
+        modeId: 'plan',
+      });
+      await adapter.sendTurn({ threadId, input: 'start' });
+      await expect(
+        adapter.setLiveEngineMode(threadId, 'ask', access),
+      ).resolves.toEqual({ state: 'refused', reason: 'busy' });
+      expect(process.setModeCalls).toEqual(['plan']);
+      process.resolvePrompt('end_turn');
+    } finally {
+      finishMode?.();
+      await change;
+      await adapter.stopAll();
+    }
+  });
+
   test('applies a later advertised session mode on the next turn (station#1945)', async () => {
     const { adapter, processes } = createAdapter({
       newSessionModes: {

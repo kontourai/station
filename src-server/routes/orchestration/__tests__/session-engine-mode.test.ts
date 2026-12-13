@@ -4,7 +4,7 @@ import { expect, test, vi } from 'vitest';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { createSessionEngineModeRoutes } from '../session-engine-mode.js';
 
-function fixture({ owner = true, person = true } = {}) {
+function fixture({ owner = true, person = true, current = () => true } = {}) {
   const apply = vi.fn(async (_id: string, modeId: string) => ({
     state: 'applied' as const,
     modeId,
@@ -34,7 +34,7 @@ function fixture({ owner = true, person = true } = {}) {
           undefined,
           undefined,
         ),
-      current: () => true,
+      current,
     }),
   );
   return {
@@ -66,7 +66,11 @@ test.each([{ owner: false }, { person: false }])(
   'refuses without reaching the live adapter: %j',
   async (options) => {
     const f = fixture(options);
-    expect((await f.post({ modeId: 'plan' })).status).toBe(404);
+    const response = await f.post({ modeId: 'plan' });
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({
+      code: 'session-unavailable',
+    });
     expect(f.apply).not.toHaveBeenCalled();
   },
 );
@@ -77,4 +81,18 @@ test('malformed picks never reach the live adapter', async () => {
     400,
   );
   expect(f.apply).not.toHaveBeenCalled();
+});
+
+test('does not return the applied mode if request authority expires during the mutation', async () => {
+  let authorized = true;
+  const f = fixture({ current: () => authorized });
+  f.apply.mockImplementationOnce(async (_id, modeId) => {
+    authorized = false;
+    return { state: 'applied', modeId };
+  });
+  const response = await f.post({ modeId: 'plan' });
+  expect(await response.json()).toEqual({
+    success: true,
+    data: { state: 'indeterminate' },
+  });
 });

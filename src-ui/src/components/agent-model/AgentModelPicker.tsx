@@ -13,6 +13,7 @@ import {
   activateShortcutScope,
   useOptionalKeyboardShortcuts,
 } from '../../contexts/KeyboardShortcutsContext';
+import { navigationStore } from '../../contexts/navigation-store';
 import {
   type AgentModelEntry,
   agentModelSections,
@@ -185,15 +186,21 @@ export function AgentModelPicker({
   );
   const browsingCollections = rail === COLLECTIONS && !query.trim();
   const sections = viewed ? agentModelSections(viewed) : [];
-  const selectable = (
-    browsingCollections
-      ? [...favoriteRows, ...recentRows]
-      : viewed
-        ? sections.flatMap((section) =>
-            visible.filter((model) => section.models.includes(model)),
-          )
-        : visible
-  ).filter((model) => model.available !== false);
+  const groupAcrossAgents = (models: SelectableModel[]) =>
+    groupModelsByCanonicalIdentity(models, curatedModelIdentityByCanonicalId);
+  const favoriteGroups = browsingCollections
+    ? groupAcrossAgents(favoriteRows)
+    : [];
+  const recentGroups = browsingCollections ? groupAcrossAgents(recentRows) : [];
+  const searchGroups =
+    !browsingCollections && !viewed ? groupAcrossAgents(visible) : [];
+  const rowsInSection = (section: (typeof sections)[number]) =>
+    visible.filter((model) => section.models.includes(model));
+  const selectable = viewed
+    ? sections.flatMap(rowsInSection)
+    : [...favoriteGroups, ...recentGroups, ...searchGroups].flatMap((group) =>
+        group.kind === 'route' ? [group.model] : group.routes,
+      );
   const choose = (model: SelectableModel, keepOpen: boolean) => {
     const owner = owners.get(model);
     if (owner !== undefined)
@@ -233,8 +240,7 @@ export function AgentModelPicker({
     const key = modelChoiceKey(model);
     const owner = owners.get(model);
     const selected = model === selectedModel;
-    const badge =
-      model.catalogRoute?.providerId ?? model.providerName ?? model.providerId;
+    const badge = model.catalogRoute?.providerId ?? model.providerId;
     return (
       <div
         className="agent-model-picker__row"
@@ -300,11 +306,8 @@ export function AgentModelPicker({
     );
   }
 
-  function renderAcrossAgents(models: SelectableModel[]) {
-    return groupModelsByCanonicalIdentity(
-      models,
-      curatedModelIdentityByCanonicalId,
-    ).map((section) =>
+  function renderAcrossAgents(groups: ReturnType<typeof groupAcrossAgents>) {
+    return groups.map((section) =>
       section.kind === 'route' ? (
         renderRow(section.model)
       ) : (
@@ -316,6 +319,10 @@ export function AgentModelPicker({
     );
   }
 
+  const goToSetup = (path: string) => {
+    onClose();
+    navigationStore.navigate(path);
+  };
   const pickRail = (next: RailSelection) => {
     setRail(next);
     setRailFocus(next);
@@ -425,8 +432,15 @@ export function AgentModelPicker({
           })}
           <details>
             <summary aria-label="Add an agent">+</summary>
-            <a href="/customize/engines">Set up an engine</a>
-            <a href="/agents/new">New agent</a>
+            <Button
+              variant="ghost"
+              onClick={() => goToSetup('/customize/engines')}
+            >
+              Set up an engine
+            </Button>
+            <Button variant="ghost" onClick={() => goToSetup('/agents/new')}>
+              New agent
+            </Button>
           </details>
         </nav>
         <section
@@ -469,17 +483,21 @@ export function AgentModelPicker({
               {viewed.unavailableFix &&
                 viewed.unavailableFix.kind !== 'none' &&
                 viewed.unavailableFix.kind !== 'policy' && (
-                  <a
-                    href={
-                      viewed.unavailableFix.kind === 'model-connection'
-                        ? '/customize/providers'
-                        : viewed.unavailableFix.kind === 'agent-configuration'
-                          ? '/customize/agents'
-                          : '/customize/engines'
+                  <Button
+                    variant="ghost"
+                    onClick={() =>
+                      goToSetup(
+                        viewed.unavailableFix?.kind === 'model-connection'
+                          ? '/customize/providers'
+                          : viewed.unavailableFix?.kind ===
+                              'agent-configuration'
+                            ? '/customize/agents'
+                            : '/customize/engines',
+                      )
                     }
                   >
                     Review setup
-                  </a>
+                  </Button>
                 )}
             </div>
           )}
@@ -490,13 +508,13 @@ export function AgentModelPicker({
           ) : browsingCollections ? (
             <>
               {favoriteRows.length ? (
-                renderAcrossAgents(favoriteRows)
+                renderAcrossAgents(favoriteGroups)
               ) : (
                 <Empty variant="compact" label="Favorite models appear here" />
               )}
               <strong>Recent models</strong>
               {recentRows.length ? (
-                renderAcrossAgents(recentRows)
+                renderAcrossAgents(recentGroups)
               ) : (
                 <Empty
                   variant="compact"
@@ -513,15 +531,18 @@ export function AgentModelPicker({
               description={query.trim() ? undefined : viewed?.unavailableReason}
               action={
                 query.trim() ? undefined : (
-                  <a href="/customize/engines">Engines</a>
+                  <Button
+                    variant="ghost"
+                    onClick={() => goToSetup('/customize/engines')}
+                  >
+                    Engines
+                  </Button>
                 )
               }
             />
           ) : viewed ? (
             sections.map((section) => {
-              const rows = visible.filter((model) =>
-                section.models.includes(model),
-              );
+              const rows = rowsInSection(section);
               return rows.length ? (
                 <section
                   key={section.key}
@@ -533,7 +554,7 @@ export function AgentModelPicker({
               ) : null;
             })
           ) : (
-            renderAcrossAgents(visible)
+            renderAcrossAgents(searchGroups)
           )}
           {hiddenCount > 0 && (
             <Button

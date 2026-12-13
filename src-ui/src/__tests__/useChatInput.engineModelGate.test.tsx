@@ -19,10 +19,15 @@ import {
   type AgentConnectionView,
   EXECUTION_MODE,
 } from '@kontourai/station-contracts/tool';
+import type { EngineModeMutationResult } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+
+const { setSessionEngineMode } = vi.hoisted(() => ({
+  setSessionEngineMode: vi.fn(),
+}));
 
 let mockAgent: unknown = null;
 vi.mock('../contexts/AgentsContext', () => ({
@@ -36,6 +41,11 @@ vi.mock('../contexts/ApiBaseContext', () => ({
 
 vi.mock('../contexts/ToastContext', () => ({
   useToast: () => ({ showToast: vi.fn() }),
+}));
+
+vi.mock('@kontourai/station-sdk/client', async (original) => ({
+  ...(await original<typeof import('@kontourai/station-sdk/client')>()),
+  setSessionEngineMode,
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
@@ -177,23 +187,95 @@ describe('useChatInput engine capability model gate', () => {
     vi.clearAllMocks();
   });
 
-  test('stages the ACP mode without changing the confirmed session mode', () => {
+  function renderModeChange(started = true) {
     mockAgent = opencodeAgent;
     activeChatsStore.initChat(SESSION_ID, {
       agentSlug: 'opencode',
       agentName: 'OpenCode',
       title: 'Mode',
     });
-    activeChatsStore.updateChat(SESSION_ID, { currentModeId: 'build' });
-    const { result } = renderChatInput({
-      runtimeConnection: opencodeConnection,
-    });
-
-    act(() => result.current.handleAcpSessionModeChange('plan'));
-    expect(activeChatsStore.getSnapshot()[SESSION_ID]).toMatchObject({
+    activeChatsStore.updateChat(SESSION_ID, {
+      orchestrationSessionStarted: started,
+      currentSessionId: 'thread-before-change',
       currentModeId: 'build',
-      requestedProviderOptions: { mode: 'plan' },
+      providerOptions: { mode: 'build', effort: 'high' },
     });
+    return renderChatInput({ runtimeConnection: opencodeConnection }).result;
+  }
+
+  test('applies the confirmed live mode to the exact session', async () => {
+    const result = renderModeChange();
+    setSessionEngineMode.mockResolvedValueOnce({
+      state: 'applied',
+      modeId: 'plan',
+    });
+    await act(() => result.current.handleAcpSessionModeChange('plan'));
+    expect(setSessionEngineMode).toHaveBeenCalledExactlyOnceWith(
+      'http://station.test',
+      'thread-before-change',
+      'plan',
+      { requestScope: undefined },
+    );
+    expect(activeChatsStore.getSnapshot()[SESSION_ID]).toMatchObject({
+      currentModeId: 'plan',
+      providerOptions: { mode: 'plan', effort: 'high' },
+    });
+  });
+
+  test.each<{ outcome: EngineModeMutationResult; message: RegExp }>([
+    { outcome: { state: 'refused', reason: 'busy' }, message: /current turn/ },
+    { outcome: { state: 'unsupported' }, message: /Update Station/ },
+    { outcome: { state: 'indeterminate' }, message: /confirmed/ },
+    {
+      outcome: { state: 'refused', reason: 'session-unavailable' },
+      message: /session/,
+    },
+  ])(
+    'keeps the confirmed mode when the live request returns $outcome.state',
+    async ({ outcome, message }) => {
+      const result = renderModeChange();
+      setSessionEngineMode.mockResolvedValueOnce(outcome);
+      await act(async () => {
+        expect(await result.current.handleAcpSessionModeChange('plan')).toMatch(
+          message,
+        );
+      });
+      expect(activeChatsStore.getSnapshot()[SESSION_ID]?.currentModeId).toBe(
+        'build',
+      );
+      expect(setSessionEngineMode).toHaveBeenCalledOnce();
+    },
+  );
+
+  test('ignores the live acknowledgement after the current session is replaced', async () => {
+    const result = renderModeChange();
+    let resolveMode!: (value: EngineModeMutationResult) => void;
+    setSessionEngineMode.mockReturnValueOnce(
+      new Promise<EngineModeMutationResult>((resolve) => {
+        resolveMode = resolve;
+      }),
+    );
+    await act(async () => {
+      const pending = result.current.handleAcpSessionModeChange('plan');
+      activeChatsStore.updateChat(SESSION_ID, {
+        currentSessionId: 'replacement',
+      });
+      resolveMode({ state: 'applied', modeId: 'plan' });
+      await pending;
+    });
+    expect(activeChatsStore.getSnapshot()[SESSION_ID]?.currentModeId).toBe(
+      'build',
+    );
+  });
+
+  test('explains why the mode cannot change before the session starts', async () => {
+    const result = renderModeChange(false);
+    await act(async () => {
+      expect(await result.current.handleAcpSessionModeChange('plan')).toMatch(
+        /start the session/,
+      );
+    });
+    expect(setSessionEngineMode).not.toHaveBeenCalled();
   });
 
   test('changes and clears a speed tier without retaining the legacy Fast override', () => {

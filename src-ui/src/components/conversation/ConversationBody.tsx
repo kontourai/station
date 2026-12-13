@@ -3508,29 +3508,33 @@ function LiveConversationBody({
             modelAgentSlug={
               stagedSelection?.agent.slug ?? activeSession.agentSlug
             }
-            modelAgents={() => [
-              {
+            modelAgents={() => {
+              const slug =
+                stagedSelection?.agent.slug ?? activeSession.agentSlug;
+              const entries = modelAgentChoices?.agents() ?? [];
+              const catalogEntry = entries.find((entry) => entry.slug === slug);
+              const current = {
                 ...agent,
-                slug: stagedSelection?.agent.slug ?? activeSession.agentSlug,
+                ...catalogEntry,
+                slug,
                 name:
                   stagedSelection?.agent.name ??
+                  catalogEntry?.name ??
                   agent?.name ??
                   activeSession.agentName ??
-                  activeSession.agentSlug,
+                  slug,
                 models:
                   stagedAgentChange?.models ??
                   scopedPickerModels ??
                   pickerModels ??
                   availableModels,
-              },
-              ...(modelAgentChoices
-                ?.agents()
-                .filter(
-                  (entry) =>
-                    entry.slug !==
-                    (stagedSelection?.agent.slug ?? activeSession.agentSlug),
-                ) ?? []),
-            ]}
+              };
+              return catalogEntry
+                ? entries.map((entry) =>
+                    entry === catalogEntry ? current : entry,
+                  )
+                : [...entries, current];
+            }}
             defaultModelAgentSlug={modelAgentChoices?.defaultAgentSlug}
             renderModelConfirmation={modelAgentChoices?.renderConfirmation}
             currentExecutionAgentId={
@@ -3596,6 +3600,13 @@ function LiveConversationBody({
             approvalModeOverride={sessionApprovalOverride(activeSession)}
             acpSessionModes={advertisedAcpSession.modes}
             acpApproval={acpApproval}
+            acpModeDisabledReason={
+              connectionRecord?.readOnly || activeSession.replay
+                ? 'This session is read-only.'
+                : !activeSession.orchestrationSessionStarted
+                  ? 'Send a message to start the session.'
+                  : undefined
+            }
             acpCurrentModeId={activeSession.currentModeId ?? undefined}
             acpRequestedModeId={
               typeof activeSession.requestedProviderOptions?.mode === 'string'

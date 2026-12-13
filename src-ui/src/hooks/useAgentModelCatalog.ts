@@ -219,7 +219,7 @@ export function agentModelSections(entry: AgentModelEntry) {
       : JSON.stringify(['provider', provider]);
     const label = model.executionAgentId
       ? (model.engineName ?? entry.name)
-      : (model.catalogRoute?.providerId ?? model.providerName ?? provider);
+      : provider;
     const section = sections.get(key);
     if (section) section.models.push(model);
     else sections.set(key, { key, label, models: [model] });
@@ -233,7 +233,8 @@ export function orderAgentModelEntries(
 ) {
   return [...entries].sort(
     (a, b) =>
-      Number(b.engineDefault === true) - Number(a.engineDefault === true) ||
-      Number(b.slug === defaultAgentSlug) - Number(a.slug === defaultAgentSlug),
+      Number(b.slug === defaultAgentSlug) -
+        Number(a.slug === defaultAgentSlug) ||
+      Number(b.engineDefault === true) - Number(a.engineDefault === true),
   );
 }

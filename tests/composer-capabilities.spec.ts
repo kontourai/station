@@ -922,70 +922,26 @@ for (const [label, viewport] of [
     await expect(stop).toBeVisible();
     await evidence(page, testInfo, `running-turn-empty-${label}.png`);
 
-    // The Agent chip's name ends before its caret, in an ellipsis.
-    const agentChip = await runSetupControl(page, (panel) =>
-      panel.locator('.chat-input__agent-btn'),
+    const chip = page.getByRole('button', { name: /^Agent & model:/ });
+    await expect(chip).toHaveAccessibleName(
+      expect.stringContaining(AGENTS[0].name),
     );
-    await expect(agentChip.locator('.chat-input__agent-name')).toHaveText(
-      AGENTS[0].name,
+    await expect(chip).toHaveAccessibleName(
+      expect.stringContaining(LONG_MODEL_NAME),
     );
-    await expect(
-      await runSetupControl(page, (panel) =>
-        panel.locator('.chat-input__model-name'),
-      ),
-    ).toHaveText(LONG_MODEL_NAME);
-    const modelName = await runSetupControl(page, (panel) =>
-      panel.locator('.chat-input__model-name'),
-    );
+    const modelName = chip.locator('.agent-model-trigger__model');
+    await expect(modelName).toHaveText(LONG_MODEL_NAME);
     expect(
       await modelName.evaluate(
         (element) => getComputedStyle(element).textOverflow,
       ),
     ).toBe('ellipsis');
-    if (label === 'phone') {
-      await closeRunSetup(page);
-      const trigger = page
-        .locator('.chat-controls-row')
-        .getByTestId('run-setup-trigger');
-      await expect(trigger).toHaveAccessibleName(
-        new RegExp(LONG_MODEL_NAME.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
-      );
-      await expect(
-        trigger.locator('.composer-run-control__agent-mark'),
-      ).toBeVisible();
-      const labelBox = await trigger
-        .locator('.chat-input__chip-stack')
-        .boundingBox();
-      expect(
-        labelBox?.width,
-        'the narrow trigger collapses the visible label',
-      ).toBe(0);
-      await runSetupControl(page, (panel) =>
-        panel.locator('.chat-input__model-name'),
-      );
-    }
-    for (const control of [
-      agentChip,
-      await runSetupControl(page, (panel) =>
-        panel.locator('.chat-input__model-btn'),
-      ),
-      stop,
-    ]) {
+    for (const control of [chip, stop]) {
       const box = await control.boundingBox();
-      expect(box).toBeTruthy();
+      expect(box).not.toBeNull();
       expect(box!.x).toBeGreaterThanOrEqual(0);
       expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
     }
-    const [nameBox, caretBox, nameClipped] = await Promise.all([
-      agentChip.locator('.composer-run-panel__identity-name').boundingBox(),
-      agentChip.locator('.choice-caret').boundingBox(),
-      agentChip
-        .locator('.composer-run-panel__identity-name')
-        .evaluate((element) => element.scrollWidth > element.clientWidth),
-    ]);
-    expect(nameBox!.x + nameBox!.width).toBeLessThanOrEqual(caretBox!.x);
-    if (label === 'phone')
-      expect(nameClipped, 'clipped, not wrapped').toBe(true);
 
     const stopBefore = (await stop.boundingBox())!;
     if (label === 'phone') {

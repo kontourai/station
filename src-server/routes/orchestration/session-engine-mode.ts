@@ -20,7 +20,14 @@ export function createSessionEngineModeRoutes(deps: {
 }) {
   const app = new Hono();
   const unavailable = (c: Context) =>
-    c.json({ success: false, error: 'Engine mode unavailable' }, 404);
+    c.json(
+      {
+        success: false,
+        error: 'Engine mode unavailable',
+        code: 'session-unavailable',
+      },
+      404,
+    );
 
   app.post('/sessions/:threadId/engine-mode', async (c) => {
     c.header('Cache-Control', 'private, no-store');
@@ -70,7 +77,10 @@ export function createSessionEngineModeRoutes(deps: {
         mayGrantFullAccess: () => !refuseUngrantedFullAccess(c, ['never']),
       },
     );
-    return current() ? c.json({ success: true, data }) : unavailable(c);
+    return c.json({
+      success: true,
+      data: current() ? data : { state: 'indeterminate' },
+    });
   });
   return app;
 }

@@ -46,3 +46,19 @@ test('older Stations and uncertain acknowledgements retain distinct outcomes', a
     setSessionEngineMode('http://station.test', 'session', 'plan'),
   ).resolves.toEqual({ state: 'indeterminate' });
 });
+
+test('a Station session refusal does not suggest upgrading the host', async () => {
+  transport.mutateJson.mockResolvedValueOnce(
+    Response.json(
+      {
+        success: false,
+        error: 'Engine mode unavailable',
+        code: 'session-unavailable',
+      },
+      { status: 404 },
+    ),
+  );
+  await expect(
+    setSessionEngineMode('http://station.test', 'session', 'plan'),
+  ).resolves.toEqual({ state: 'refused', reason: 'session-unavailable' });
+});

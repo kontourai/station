@@ -3254,6 +3254,8 @@ export class AcpAdapter implements ProviderAdapterShape {
       record.startSettled ||
       record.sendsPreparing ||
       record.rewinding ||
+      record.relaunching ||
+      record.reattaching ||
       record.changingEngineMode
     )
       return { state: 'refused', reason: 'busy' };
@@ -3279,6 +3281,13 @@ export class AcpAdapter implements ProviderAdapterShape {
       );
       if (record.stopping || this.sessions.get(threadId) !== record)
         return { state: 'indeterminate' };
+      record.recoveryStart = {
+        ...record.recoveryStart,
+        modelOptions: {
+          ...record.recoveryStart.modelOptions,
+          mode: applied.currentModeId,
+        },
+      };
       record.currentModeId = applied.currentModeId;
       record.acpModeCatalog = {
         ...catalog,

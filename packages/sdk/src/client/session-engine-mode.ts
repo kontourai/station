@@ -22,8 +22,14 @@ export async function setSessionEngineMode(
     options,
     { modeId },
   );
-  if (response.status === 404) return { state: 'unsupported' };
   const body = await readJsonBody(response);
+  if (response.status === 404)
+    return body &&
+      typeof body === 'object' &&
+      'code' in body &&
+      body.code === 'session-unavailable'
+      ? { state: 'refused', reason: body.code }
+      : { state: 'unsupported' };
   if (!response.ok)
     throw envelopeError(response, body, 'Engine mode could not be changed');
   if (

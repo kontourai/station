@@ -8109,3 +8109,5 @@ choice. See [Engine accounts and usage](api.md#engine-accounts-and-usage).
 mode to an idle session. Pass the exact session ID and capture the owning
 Station’s request scope. The result distinguishes an applied mode, a refusal,
 an indeterminate response, and an unavailable route on an older Station.
+When Station recognizes the route but the session is unavailable, the SDK
+returns a refusal with reason `session-unavailable`.

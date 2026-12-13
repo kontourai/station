@@ -1233,12 +1233,13 @@ export function useChatInput({
     async (modeId: string) => {
       if (!sessionId) return;
       const current = activeChatsStore.getSnapshot()[sessionId];
-      const threadId = current?.orchestrationSessionStarted
-        ? (current.currentSessionId ?? sessionId)
-        : undefined;
-      if (!threadId || !current || current.currentModeId === modeId) return;
+      if (!current || connection?.isCurrent() === false) return;
+      if (!current.orchestrationSessionStarted) {
+        return 'Send a message to start the session before changing engine mode.';
+      }
+      if (current.currentModeId === modeId) return;
+      const threadId = current.currentSessionId ?? sessionId;
       const scope = connection?.requestScope;
-      if (connection?.isCurrent() === false) return;
       try {
         const result = await setSessionEngineMode(apiBase, threadId, modeId, {
           requestScope: scope,
@@ -1270,22 +1271,24 @@ export function useChatInput({
           });
           return;
         }
-        showToast(
-          result.state === 'unsupported'
-            ? 'This Station can’t change engine mode here. Update Station and try again.'
-            : result.state === 'refused' && result.reason === 'busy'
-              ? 'Wait for the current turn to finish before changing engine mode.'
-              : result.state === 'refused'
-                ? 'This session can’t use the selected engine mode.'
-                : 'The engine hasn’t confirmed the mode change.',
-          'warning',
-        );
+        if (result.state === 'unsupported')
+          return 'Update Station to change engine mode here.';
+        if (result.state === 'refused')
+          return result.reason === 'busy'
+            ? 'Wait for the current turn to finish before changing engine mode.'
+            : 'This session can’t use the selected engine mode.';
+        return 'The engine hasn’t confirmed the mode change.';
       } catch {
-        if (connection?.isCurrent() !== false)
-          showToast('The engine hasn’t confirmed the mode change.', 'warning');
+        const latest = activeChatsStore.getSnapshot()[sessionId];
+        if (
+          latest &&
+          (latest.currentSessionId ?? sessionId) === threadId &&
+          connection?.isCurrent() !== false
+        )
+          return 'The engine hasn’t confirmed the mode change.';
       }
     },
-    [sessionId, connection, apiBase, updateChat, showToast],
+    [sessionId, connection, apiBase, updateChat],
   );
 
   const handleModelReset = useCallback(() => {

@@ -62,11 +62,13 @@ export function AcpSessionModeFields({
   currentModeId,
   pendingName,
   appliesOnSend,
+  disabledReason,
+  feedback,
   onSelect,
 }: Pick<
   AcpSessionModeSheetProps,
   'modes' | 'currentModeId' | 'pendingName' | 'onSelect'
-> & { appliesOnSend?: boolean }) {
+> & { appliesOnSend?: boolean; disabledReason?: string; feedback?: string }) {
   useDecisionSurface('acp-session-mode');
   const name = useId();
   const { acpModeAboveCeiling } = useManagedApprovalCeiling();
@@ -77,15 +79,17 @@ export function AcpSessionModeFields({
           <ManagedApprovalCeilingNote className="composer-mode-sheet__confirm-body" />
         )}
         <p className="composer-mode-sheet__confirm-body">
-          {appliesOnSend
-            ? pendingName
-              ? `Station will request ${pendingName} on your next send.`
-              : 'Station requests a new mode when you send your next message.'
-            : pendingName
-              ? `Requested: ${pendingName}`
-              : 'Changes apply to this session immediately.'}
+          {disabledReason ??
+            (appliesOnSend
+              ? pendingName
+                ? `Station will request ${pendingName} on your next send.`
+                : 'Station requests a new mode when you send your next message.'
+              : pendingName
+                ? `Requested: ${pendingName}`
+                : 'Changes apply to this session immediately.')}
         </p>
       </div>
+      {feedback && <p role="status">{feedback}</p>}
       <div role="radiogroup" aria-label="Session mode">
         {modes.map((mode) => {
           const isSelected = mode.id === currentModeId;
@@ -105,10 +109,13 @@ export function AcpSessionModeFields({
                 value={mode.id}
                 checked={isSelected}
                 aria-checked={isSelected}
-                disabled={managed || Boolean(pendingName && !appliesOnSend)}
+                disabled={
+                  managed ||
+                  Boolean(disabledReason || (pendingName && !appliesOnSend))
+                }
                 className="composer-mode-sheet__option-input"
                 onChange={() => {
-                  if (managed) return;
+                  if (managed || disabledReason) return;
                   if (mode.id !== currentModeId) onSelect(mode.id);
                 }}
               />

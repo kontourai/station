@@ -11,7 +11,7 @@ const cascade = [
   .map((file) => resolveCssImports(resolve(file)))
   .join('\n');
 
-const fixture = `
+const fixture = (width = 900) => `
   import React, {useRef, useState} from 'react';
   import {createRoot} from 'react-dom/client';
   import {AgentModelPicker} from './src-ui/src/components/agent-model/AgentModelPicker';
@@ -26,7 +26,7 @@ const fixture = `
     const anchor = useRef(null);
     const [selected, setSelected] = useState(models[148]);
     const [open, setOpen] = useState(false);
-    const width = Number(new URL(location.href).searchParams.get('width')) || 900;
+    const width = ${width};
     return <div data-popover-boundary="" style={{width,position:'fixed',bottom:20,left:20}}>
       <button ref={anchor} onClick={() => setOpen(true)}>Open picker</button>
       {open && <AgentModelPicker
@@ -42,7 +42,7 @@ const fixture = `
 `;
 
 test('desktop opening scrolls to the selected model and arrow navigation reaches row 150', async () => {
-  const { browser, page, errors } = await scrollBrowserFixture(fixture, [], {
+  const { browser, page, errors } = await scrollBrowserFixture(fixture(), [], {
     viewport: { width: 1440, height: 900 },
   });
   try {
@@ -83,11 +83,15 @@ test('desktop opening scrolls to the selected model and arrow navigation reaches
 test.each([360, 390, 412])(
   'phone %ipx opens the options page and returns to models',
   async (width) => {
-    const { browser, page, errors } = await scrollBrowserFixture(fixture, [], {
-      viewport: { width, height: 844 },
-      isMobile: true,
-      hasTouch: true,
-    });
+    const { browser, page, errors } = await scrollBrowserFixture(
+      fixture(),
+      [],
+      {
+        viewport: { width, height: 844 },
+        isMobile: true,
+        hasTouch: true,
+      },
+    );
     try {
       await page.addStyleTag({ content: cascade });
       await page.getByRole('button', { name: 'Open picker' }).tap();
@@ -102,6 +106,37 @@ test.each([360, 390, 412])(
       expect(
         await picker.getByRole('button', { name: 'Approvals' }).isVisible(),
       ).toBe(true);
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+);
+
+test.each([559, 280])(
+  'a %ipx dock keeps the desktop picker inside its boundary with compact options',
+  async (width) => {
+    const { browser, page, errors } = await scrollBrowserFixture(
+      fixture(width),
+      [],
+      {
+        viewport: { width: 1440, height: 900 },
+      },
+    );
+    try {
+      await page.addStyleTag({ content: cascade });
+      await page.getByRole('button', { name: 'Open picker' }).click();
+      const picker = page.getByRole('dialog', { name: 'Agent & model' });
+      const options = picker.getByRole('button', { name: 'Options ›' });
+      await options.waitFor();
+      const bounds = await picker.boundingBox();
+      expect(bounds).not.toBeNull();
+      expect(bounds!.x).toBeGreaterThanOrEqual(20);
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(20 + width);
+      await options.click();
+      await picker.getByRole('group', { name: 'Effort' }).waitFor();
+      await picker.getByRole('button', { name: '‹ Models' }).click();
+      await picker.getByRole('searchbox').waitFor();
       expect(errors).toEqual([]);
     } finally {
       await browser.close();
