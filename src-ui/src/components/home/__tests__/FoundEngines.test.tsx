@@ -390,7 +390,7 @@ describe('Home — what Station found', () => {
     const row = screen.getByRole('listitem');
     expect(row.textContent).toContain('Codex');
     expect(row.textContent).toContain(
-      'Installed. Not signed in yet, so it can’t run chats.',
+      'This engine needs a sign-in to start chats.',
     );
     expect(row.textContent).not.toContain('To sign in, run');
     expect(screen.queryByTestId('account-sign-in-sheet')).toBeNull();

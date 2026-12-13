@@ -36,6 +36,10 @@ activity, Profile insights, and Project Usage share that setting. Estimated
 amounts are marked **est.** Reported amounts keep their original currency or unit.
 **Restore device defaults** turns estimated costs back on if you switched them off.
 
+With the Chat workspace preview on, choose **Row details** to customize
+the four-corner chat rows. You can respond to eligible approvals in the
+Inbox with the preview on or off.
+
 Settled replies show the model, cost and duration when the engine supplies them.
 With the Chat workspace preview enabled, choose **Customize** from a reply’s
 **More answer actions** menu or from **Settings → Chat → Reply signature**.
@@ -64,6 +68,9 @@ picker for a chat on this Station. The duration starts when Station creates
 the grant before the first turn. The Permissions picker in a running chat can
 turn Autopilot on or stop it. Manage grants across chats under
 **Guard rails and safety**.
+
+A saved **Rules by agent** entry matches a tool by name. For a single shell
+command, review the command and its arguments in the approval request.
 
 **Text size**, **Interface font** and **Code font** are on the **Appearance**
 page, next to Density. They are saved on this device only, so a font you have
@@ -384,6 +391,7 @@ removed, or kept for a stated reason
 | `repository-auth-details` | Repository sign-in details | Shows the current Station’s GitHub CLI account, health and reported scopes in Project Sources. | Runs a bounded `gh auth status --json hosts --no-refresh`; no token refresh, credential transfer or repository-permission proof. |
 | `cli-session-groups` | Session groups | Creates and supervises groups of local Tasks for explicitly bound external Engines. | Personal Stations. Running a group can spend provider credits. Turning the preview off stops new group operations. Tasks that already started keep their individual Session controls. |
 | `staged-agent-changes` | Stage chat Agent changes | Lets a supported composer stage the Agent and model for its next message after reviewing what context carries over. | Sending starts a fresh Session on the selected engine and may use provider credits. Already accepted turns continue if the preview is turned off. |
+| `start-workspace-choice` | Chat workspace choice | Choose a new worktree or the current checkout for a Project chat on this Station. | The current checkout shares files with other work. A new worktree requires a Git commit and uses disk space. |
 | `several-model-start` | Start on several models | Start one request on up to four model and effort choices in a worktree Project. | Station checks each worktree receipt before sending the next start. Each chat bills separately. |
 | `send-and-start-another` | Send and start another | Send from the chat dock and keep a fresh draft open with the same setup. | While the new draft is open, its text stays until Station accepts the first send. If you leave, the notice points to the chat. |
 | `project-library` | Project Library | Adds a **Library** to a Project's **Files & connections** tab: files people add and files its Tasks keep, readable by every chat in the Project through `list_project_library` and `read_project_library_file`. | Uploads are stored on this Station, up to 25 MB each; hidden files and installed-package folders are skipped. Personal Stations only. Turning it off hides the Library and refuses its routes and tools; uploaded files are kept. |

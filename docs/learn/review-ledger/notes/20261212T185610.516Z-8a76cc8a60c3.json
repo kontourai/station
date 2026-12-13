@@ -1,0 +1,9 @@
+{
+  "revision": "2dff61e3a52e2792b4e67ec1a9904f6b73601e62",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Scoped review of Claude notice provenance and empty provider-turn displacement. Checked the affected source delta against the cited architecture, configuration, history, authority and transcript claims. The behavior and limits are documented in the Session API, monitoring guide and background-services map.","inputs":["packages/shared/src/runtime-event-projection.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Scoped review of Claude notice provenance and empty provider-turn displacement. Checked the affected source delta against the cited architecture, configuration, history, authority and transcript claims. The behavior and limits are documented in the Session API, monitoring guide and background-services map.","inputs":["packages/shared/src/runtime-event-projection.ts"]}
+  ]
+}

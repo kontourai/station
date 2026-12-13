@@ -523,8 +523,39 @@ export function classifyGalleryGitRange(options) {
   return classifyScopedGitRange(classifyGalleryChangedPaths, options);
 }
 
+// Only the duplicate PR run may be deferred. Unknown files, an empty
+// range, and any mixture with a runtime input retain the full check.
+function earlyFeedback(paths, windows) {
+  return {
+    relevant:
+      !paths.length ||
+      paths.some((path) => {
+        if (isDesktopRustInput(path)) return true;
+        if (path.startsWith('docs/') || path.startsWith('.changeset/'))
+          return false;
+        if (windows)
+          return !/^src-ui\/src\/(?:components|views|__tests__)\/.+\.(?:tsx?|css)$/.test(
+            path,
+          );
+        return !SRC_UI_TEST_ONLY_SOURCE.test(path);
+      }),
+    classification: 'classified',
+    changedFiles: paths.length,
+  };
+}
+
 /** `--scope` values that answer a single relevant=true|false question. */
 const RELEVANCE_SCOPES = Object.freeze({
+  'windows-pr': {
+    label: 'Windows PR',
+    classify: (options) =>
+      classifyScopedGitRange((paths) => earlyFeedback(paths, true), options),
+  },
+  'browser-pr': {
+    label: 'browser PR',
+    classify: (options) =>
+      classifyScopedGitRange((paths) => earlyFeedback(paths, false), options),
+  },
   ios: { label: 'iOS', classify: classifyIosGitRange },
   'ios-post-merge': {
     label: 'iOS post-merge',

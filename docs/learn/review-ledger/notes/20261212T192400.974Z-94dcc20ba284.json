@@ -1,0 +1,9 @@
+{
+  "revision": "268e5ec584c31115cf651c35a51fea10fe2a2856",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Verified the legacy transcript notice keeps its title, placement and summary. Its check for completion and warning triangle for interruption now match the settled child card. Unconfirmed outcomes keep the question mark.","inputs":["src-ui/src/components/chat/BackgroundTaskNoticeCard.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The interrupted child test rejects the current Working glyph and still checks the settled warning icon and visible label. The transcript disclosure and composer responsibilities remain unchanged.","inputs":["src-ui/src/__tests__/SubagentTranscriptCard.interrupted.test.tsx"]}
+  ]
+}
