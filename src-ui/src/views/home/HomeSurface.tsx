@@ -183,7 +183,9 @@ export function HomeSurface({
   // it leaves that item out rather than show it twice. Counts in the chart
   // still read every item.
   const continued =
-    !model.actionsLoading && model.primaryWorkItem
+    !model.actionsLoading &&
+    model.primaryWorkItem &&
+    !lanes.snoozedUntil.has(model.primaryWorkItem.id)
       ? model.primaryWorkItem.id
       : undefined;
   const listedLanes = continued ? withoutItem(lanes, continued) : lanes;

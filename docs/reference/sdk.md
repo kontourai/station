@@ -51,7 +51,8 @@ host shares one reader across subscribed panes and stops its reads and polling
 when the last subscriber unmounts. Pass a Project slug to narrow the selected
 Station's inventory. The host uses the
 same `workStatus` and lane partition as Home, including device-local snoozes
-and the caller's settlement records when **Open and Settled inbox** is on.
+and, with **Open and Settled inbox** on, the caller's synced chat snoozes and
+settlement records.
 The inventory includes local sessions, durable Tasks, and sessions reached
 through the selected Station's remote execution environments.
 `WORK_LANE_LABELS` provides the ordered Needs you, Running, Idle, Snoozed and
@@ -8028,6 +8029,11 @@ a refusal with an update/preview remedy. Requests accept `ClientRequestOptions`
 for authority and cancellation. `ConversationWorkState.hidden` lists hidden
 third-party Sessions by thread id and is absent from a host that cannot hide
 them; `setConversationInboxHidden` hides or unhides one for the caller.
+When `ConversationWorkState.snoozes` is present, the third argument of
+`setConversationWorkState` can also be `{snoozeUntil, expectedRevision, snapshot}`.
+Pass a future time in epoch milliseconds within 30 days, or `null` to wake.
+Send the last `snoozeSnapshot` as `snapshot` and the chat's revision as
+`expectedRevision`, defaulting to zero for a missing entry. On 409, refresh and use the newer state.
 `ConversationWorkState.autoSettled` is, per chat, when the host settled it
 because its pull requests merged (the `settle-when-done` preview); that
 settlement stands while the value equals the chat's `settled` time. It is

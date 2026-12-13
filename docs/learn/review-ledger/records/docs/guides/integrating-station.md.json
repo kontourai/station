@@ -44,7 +44,9 @@
 
     "src-server/routes/projects/project-s3-source-routes.ts",
 
-    "packages/cli/src/commands/conversation-mcp.ts"
+    "packages/cli/src/commands/conversation-mcp.ts",
+
+    "src-server/services/chat-apps/__tests__/buzz-outbound.test.ts"
   ],
 
   "checks": [
