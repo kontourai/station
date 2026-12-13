@@ -151,6 +151,84 @@ describe('Regenerate and Edit and resend (#4406)', () => {
     await import('../components/chat/AttachAnswerToTaskButton');
   }, 120_000);
 
+  test('opening and switching long histories prepares resend only for mounted rows', async () => {
+    const onResend = vi.fn();
+    let forkReads = 0;
+    const history = (id: string) =>
+      Array.from({ length: 1_000 }, (_, i) => {
+        const turnId = `${id}-turn-${i}`;
+        return [
+          userPrompt(`${id} question ${i}`, { turnId }),
+          {
+            ...answer(turnId, `${id} answer ${i}`),
+            get answerEligible() {
+              forkReads++;
+              return true;
+            },
+          },
+        ];
+      }).flat();
+    const list = (id: string) => (
+      <PreviewProvider>
+        <ChatMessageList
+          activeSession={{
+            ...session(history(id)),
+            id,
+            conversationId: id,
+            currentSessionId: id,
+          }}
+          fontSize={14}
+          showReasoning={false}
+          showToolDetails={false}
+          onResendFromMessage={onResend}
+        />
+      </PreviewProvider>
+    );
+    const height = vi
+      .spyOn(Element.prototype, 'clientHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.classList.contains('chat-messages') ? 600 : 100;
+      });
+    const rowHeight = vi
+      .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+      .mockReturnValue(100);
+    try {
+      const view = render(list('first'));
+      for (const id of ['first', 'second']) {
+        if (id === 'second') view.rerender(list(id));
+        const spacer = view.getByTestId('virtualized-transcript-spacer');
+        expect(spacer.dataset.transcriptRowCount).toBe('2000');
+        const mounted = spacer.querySelectorAll('[data-transcript-row]');
+        expect(mounted.length).toBeGreaterThan(1);
+        expect(mounted.length).toBeLessThan(40);
+        expect(spacer.textContent).toContain(`${id} question`);
+        expect(forkReads).toBeGreaterThan(0);
+        // Include the virtualizer’s initial range and the settled range.
+        expect(forkReads).toBeLessThan(mounted.length * 12);
+        forkReads = 0;
+      }
+      const triggers = await screen.findAllByRole(
+        'button',
+        { name: 'More answer actions' },
+        LAZY,
+      );
+      fireEvent.click(triggers[triggers.length - 1]);
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Regenerate' }));
+      expect(onResend).toHaveBeenCalledWith(
+        expect.objectContaining({
+          mode: 'regenerate',
+          text: expect.stringMatching(/^second question /),
+          fork: expect.objectContaining({
+            turnId: expect.stringMatching(/^second-turn-/),
+          }),
+        }),
+      );
+    } finally {
+      rowHeight.mockRestore();
+      height.mockRestore();
+    }
+  });
+
   test('Regenerate on an answer re-sends the message that produced it, forking before that message', async () => {
     const onResend = vi.fn();
     renderList(TRANSCRIPT, onResend);

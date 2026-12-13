@@ -62,7 +62,16 @@ function reporterOf(delta: ChildWorkDelta): string {
 export function foldTranscriptChildren(
   events: readonly { event: CanonicalRuntimeEvent }[] | undefined,
 ): TranscriptChildren {
-  if (!events?.length) return EMPTY;
+  // Only these events can produce a child delta. Most transcript windows
+  // need no per-turn offsets or tool anchors at all.
+  if (
+    !events?.some(
+      ({ event }) =>
+        event.method === 'child-work.updated' ||
+        event.method === 'extension.notification',
+    )
+  )
+    return EMPTY;
   const registries = new Map<
     string,
     ReturnType<typeof createEmptyChildWorkRegistry>
@@ -369,6 +378,10 @@ export function projectTranscriptChildRows(
   children: TranscriptChildren,
   events: readonly { event: CanonicalRuntimeEvent }[] | undefined,
 ): readonly ChildTranscriptRow[] {
+  const pending = [...children.entries()].filter(
+    ([, child]) => !child.toolAnchor && child.spawn?.standalone,
+  );
+  if (!pending.length) return rows;
   const positions = new Map<string, number>();
   events?.forEach(({ event }, index) => {
     if (event.method === 'turn.started') {
@@ -376,10 +389,6 @@ export function projectTranscriptChildRows(
       positions.set(`${event.eventId}:assistant`, index + 0.5);
     }
   });
-  const pending = [...children.entries()].filter(
-    ([, child]) => !child.toolAnchor && child.spawn?.standalone,
-  );
-  if (!pending.length) return rows;
   const result: ChildTranscriptRow[] = [];
   const append = (key: string, child: TranscriptChild) => {
     result.push({ id: `subagent:${key}`, kind: 'subagent', child });

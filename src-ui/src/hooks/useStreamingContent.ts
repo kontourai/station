@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { activeChatsStore } from '../contexts/ActiveChatsContext';
-import type { ChatContentPart } from '../contexts/active-chats-state';
+import type {
+  ChatContentPart,
+  StreamingMessage,
+} from '../contexts/active-chats-state';
 import {
   isDocumentVisible,
   subscribeDocumentVisibility,
@@ -25,9 +28,7 @@ function sameContentParts(
   );
 }
 
-function readStreamingContent(sessionId: string) {
-  const streamingMessage =
-    activeChatsStore.getSnapshot()[sessionId]?.streamingMessage;
+function readStreamingContent(streamingMessage: StreamingMessage | undefined) {
   const content = streamingMessage?.content || '';
   const contentParts = streamingMessage?.contentParts || [];
   let textInPartsLength = 0;
@@ -56,7 +57,9 @@ function readStreamingContent(sessionId: string) {
  */
 export function useStreamingContent(sessionId: string) {
   const [state, setState] = useState<StreamingState>(() => ({
-    ...readStreamingContent(sessionId),
+    ...readStreamingContent(
+      activeChatsStore.getSnapshot()[sessionId]?.streamingMessage,
+    ),
     contentRevision: 0,
   }));
 
@@ -90,7 +93,9 @@ export function useStreamingContent(sessionId: string) {
       // by session). What was flushed belongs to the previous chat: `sync`
       // below would keep that text for as long as this chat has any.
       syncedSessionIdRef.current = sessionId;
-      const current = readStreamingContent(sessionId);
+      const current = readStreamingContent(
+        activeChatsStore.getSnapshot()[sessionId]?.streamingMessage,
+      );
       latestStreamingTextRef.current = current.streamingText;
       lastFlushedRef.current = current.streamingText;
       setState((prev) => ({
@@ -98,12 +103,20 @@ export function useStreamingContent(sessionId: string) {
         contentRevision: prev.contentRevision + 1,
       }));
     }
+    // Every chat and draft shares this subscription. Stream writers replace
+    // the message, so only a new one (including a clear) needs a parts scan.
+    // The first sync must also catch writes between render and subscription.
+    let observed: StreamingMessage | undefined | null = null;
     const sync = () => {
+      const message =
+        activeChatsStore.getSnapshot()[sessionId]?.streamingMessage;
+      if (message === observed) return;
+      observed = message;
       const {
         hasContent,
         contentParts,
         streamingText: currentStreamingText,
-      } = readStreamingContent(sessionId);
+      } = readStreamingContent(message);
       latestStreamingTextRef.current = currentStreamingText;
 
       // Schedule throttled flush for streaming text
