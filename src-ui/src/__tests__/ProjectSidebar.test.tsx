@@ -1081,7 +1081,7 @@ describe('ProjectSidebar live-work badge', () => {
     ).toBe('1');
     expect(
       screen.getByRole('button', {
-        name: /station.*needs you: 1 · working: 1/i,
+        name: /station.*working: 1.*needs you: 1/i,
       }),
     ).toBeTruthy();
   });

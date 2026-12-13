@@ -158,7 +158,8 @@ export function AttentionCard({
   const cardRef = useRef<HTMLElement>(null);
   const openOnly =
     item.kind === 'approval'
-      ? item.source.notificationSource === 'approval-inbox' &&
+      ? !item.requestReference &&
+        item.source.notificationSource === 'approval-inbox' &&
         !item.allowedDecisions?.length
       : (item.kind === 'needs_input' || item.kind === 'review_pending') &&
         item.peerRequestReference?.requestType === 'approval' &&
@@ -379,6 +380,13 @@ function AttentionAction({
         </StationToolLibraryProvider>
       );
     case 'approval':
+      if (
+        !item.requestReference &&
+        item.source.notificationSource === 'approval-inbox' &&
+        !item.allowedDecisions?.length
+      ) {
+        return <InboxOpenChat href={item.openHref} onOpen={onOpen} />;
+      }
       return dismissInMenu ? (
         <InboxApprovalDecision
           item={item}
