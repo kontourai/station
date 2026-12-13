@@ -36,6 +36,10 @@ activity, Profile insights, and Project Usage share that setting. Estimated
 amounts are marked **est.** Reported amounts keep their original currency or unit.
 **Restore device defaults** turns estimated costs back on if you switched them off.
 
+With the Chat workspace preview on, choose **Row details** to customize
+the four-corner chat rows. You can respond to eligible approvals in the
+Inbox with the preview on or off.
+
 Settled replies show the model, cost and duration when the engine supplies them.
 With the Chat workspace preview enabled, choose **Customize** from a reply’s
 **More answer actions** menu or from **Settings → Chat → Reply signature**.
