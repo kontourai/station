@@ -1,0 +1,7 @@
+{
+  "revision": "62aafaaec924dcd341df92f9aa8d37f74d9cc42e",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reviewed estimated reply cost tooltip wording and the existing estimate preference and per-device signature fields. Reported costs still omit the estimate tooltip.","inputs":["src-ui/src/components/chat/ReplySignature.tsx"]}
+  ]
+}

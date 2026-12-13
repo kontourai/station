@@ -1129,14 +1129,14 @@ running call shows it too. Such a row shows what is running ("npm run build")
 without the "Running" its highlight already says; the full label is its
 tooltip and what a screen reader hears. The batch fills the answer's column for its whole
 life, so its running calls changing never resize the card, and the elapsed time
-holds its column from the start, so its appearing never widens it. A call is shown running only inside
-the turn the server reports open, or, once settled, while this Station's live tool record still
-holds it open (`tool.started` seen, no `tool.completed`, not closed by the turn's end): the record the
-Agents pane lists as running. Batches, inline call rows and browser activity summaries all read it.
-A reconnect snapshot keeps such a call running while the conversation still reports running child
-work; with none, it settles `unresolved` everywhere at once. A settled call with neither reads
-"no result". A chat reopened while a call runs reads "no result" until the call's next event, since
-the live record is not seeded from history. Reduced motion disables the highlight and
+holds its column from the start, so its appearing never widens it. When a reader opens a transcript mid-turn, Station's activity record identifies
+which calls in that turn are running, even before the reader gets another tool
+event. A call without terminal or per-call running evidence in that open turn
+shows **Outcome unknown**. Batches and inline rows can also read the Station's
+live tool record for background calls that stay open after the turn settles.
+A settled call with no terminal result or running record shows **No result
+recorded**.
+Reduced motion disables the highlight and
 makes pill size changes immediate.
 
 On desktop and mobile, a settled answer folds its tool activity into a summary. Every call from
@@ -1184,10 +1184,12 @@ In the summary, a failure is counted as **retried** rather than
 **failed** when a later call in the same summary ran the same tool with
 identical, recorded arguments and succeeded. A steer inside a turn does not
 start a new exchange. With the Chat workspace preview enabled, a settled
-reply shows the model, tokens, cost and duration available for that turn
-beside Copy and More. Desktop also shows the time the turn settled. Cost
-comes from the engine report, including the turn's share of a cumulative
-report, or from the recorded price snapshot, marked **est.**. Exchanges are
+reply shows model, cost and duration by default beside Copy and More. The
+device's reply signature settings can show or hide fields, including tokens
+and settle time. Cost comes from the engine report, including the turn's share
+of a cumulative report, or from the recorded price snapshot, marked **est.**.
+The cost tooltip explains that API estimates and flat-rate subscription bills
+are separate. Exchanges are
 divided by a thin rule.
 
 On every screen size, a failed command, read or search row keeps the
