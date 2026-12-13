@@ -1,11 +1,18 @@
 import { DatabaseSync } from 'node:sqlite';
-import type { ProjectMembershipScope } from '@kontourai/station-contracts/project-membership';
+import { humanPrincipal } from '@kontourai/station-contracts/principal';
+import {
+  PROJECT_MEMBER_ROLES,
+  PROJECT_MEMBERSHIP_VERSION,
+  type ProjectAccessAdministrationView,
+  type ProjectMembershipScope,
+} from '@kontourai/station-contracts/project-membership';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import {
   getProjectSharedTaskPublication,
   listProjectSharedTasks,
   readProjectSharedTaskDocument,
   readProjectSharedTaskHistory,
+  shareProjectTask,
 } from '@kontourai/station-sdk/project-shared-tasks';
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
@@ -443,7 +450,7 @@ describe('project shared Task routes', () => {
 
 // #3193: the member read path that MemberProjectPage depends on, through the
 // real service, store and routes. Only the room producer is a stand-in.
-function memberFixture() {
+function memberFixture(access?: ProjectAccessAdministrationView) {
   const db = new DatabaseSync(':memory:');
   const record = (id: string, createdAt = '2026-09-20T00:00:00.000Z') =>
     ({
@@ -470,7 +477,10 @@ function memberFixture() {
     projectCandidates: () => [{ id: 'project-1', slug: 'example' }],
   });
   const owner = {
-    current: vi.fn(async () => ({ principalId: 'human:owner' })),
+    current: vi.fn(async () => ({
+      principalId: access?.actingPrincipal.id ?? 'human:owner',
+    })),
+    ...(access ? { administration: async () => access } : {}),
     operator: vi.fn(async () => {}),
     requireProjectRead: vi.fn(async () => {}),
   };
@@ -684,4 +694,87 @@ describe('member publication read over the real service', () => {
     expect(await unshared.text()).not.toContain(admission.shareId);
     h.db.close();
   });
+});
+
+test('the SDK and host reject stale audience, actor, invitation and title reviews before a share is stored', async () => {
+  const principal = humanPrincipal('deployment', 'owner', 'Ada');
+  const member = humanPrincipal('deployment', 'reader', 'Lin');
+  const access: ProjectAccessAdministrationView = {
+    version: PROJECT_MEMBERSHIP_VERSION,
+    actingPrincipal: principal,
+    scope,
+    members: [
+      {
+        principal,
+        role: 'owner',
+        actions: PROJECT_MEMBER_ROLES.owner,
+        status: 'active',
+        revision: 1,
+        grantedBy: principal,
+        updatedAt: admission.sharedAt,
+      },
+      {
+        principal: member,
+        role: 'viewer',
+        actions: PROJECT_MEMBER_ROLES.viewer,
+        status: 'active',
+        revision: 2,
+        grantedBy: principal,
+        updatedAt: admission.sharedAt,
+      },
+    ],
+    invitations: [],
+  };
+  const h = memberFixture(access);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: string | URL | Request, init?: RequestInit) =>
+      h.ownerApp.request(
+        input instanceof Request ? input : String(input),
+        init,
+      ),
+    ),
+  );
+  const review = {
+    actorId: principal.id,
+    title: 'Task task-1',
+    viewers: [
+      { id: principal.id, revision: 1 },
+      { id: member.id, revision: 2 },
+    ],
+    pendingInvitationIds: [] as string[],
+  };
+  const publish = (snapshot: typeof review) =>
+    shareProjectTask(
+      'http://localhost',
+      'example',
+      {
+        project: scope,
+        task: { id: 'task-1', createdAt: admission.taskCreatedAt },
+        review: snapshot,
+      },
+      { authentication: 'omit' },
+    );
+  try {
+    for (const stale of [
+      { actorId: member.id },
+      { viewers: review.viewers.slice(0, 1) },
+      { viewers: [review.viewers[0]!, { id: member.id, revision: 1 }] },
+      { pendingInvitationIds: ['revoked'] },
+      { title: 'Old title' },
+    ]) {
+      await expect(publish({ ...review, ...stale })).rejects.toMatchObject({
+        status: 404,
+      });
+      expect(h.store.admission('task-1')).toBeFalsy();
+    }
+    await expect(publish(review)).resolves.toMatchObject({
+      kind: 'shared',
+      publication: { task: { id: 'task-1' } },
+    });
+    expect(h.store.admission('task-1')?.sharedBy).toBe(principal.id);
+  } finally {
+    vi.unstubAllGlobals();
+    h.db.close();
+  }
 });

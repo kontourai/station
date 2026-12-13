@@ -2,7 +2,13 @@
 
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -10,6 +16,15 @@ const { getPublication, share, unshare } = vi.hoisted(() => ({
   getPublication: vi.fn(),
   share: vi.fn(),
   unshare: vi.fn(),
+}));
+const preview = vi.hoisted(() => ({ enabled: false, access: vi.fn() }));
+vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () =>
+    new Set(preview.enabled ? ['task-collaboration'] : []),
+}));
+vi.mock('@kontourai/station-sdk/project-access', async (original) => ({
+  ...(await original<typeof import('@kontourai/station-sdk/project-access')>()),
+  getProjectAccess: preview.access,
 }));
 const authorityState = vi.hoisted(() => ({ current: undefined as unknown }));
 const authority = {
@@ -34,8 +49,9 @@ const project = {
   localProjectSlug: 'example',
   portableProjectId: 'portable-1',
 };
-const task = { id: 'task-1', createdAt: '2026-09-20T00:00:00.000Z' };
-const unshared = { kind: 'unshared' as const, project, task };
+const identity = { id: 'task-1', createdAt: '2026-09-20T00:00:00.000Z' };
+const task = { ...identity, title: 'Review the launch checklist' };
+const unshared = { kind: 'unshared' as const, project, task: identity };
 
 function wrapper() {
   const client = new QueryClient({
@@ -48,6 +64,8 @@ function wrapper() {
 
 describe('ProjectTaskSharingControl', () => {
   beforeEach(() => {
+    preview.enabled = false;
+    preview.access.mockReset();
     getPublication.mockReset();
     share.mockReset();
     unshare.mockReset();
@@ -85,9 +103,175 @@ describe('ProjectTaskSharingControl', () => {
     expect(share).toHaveBeenCalledWith(
       authority.apiBase,
       'example',
-      { project, task },
+      { project, task: identity },
       expect.objectContaining({ requestScope: authority }),
     );
+  });
+
+  const owner = { id: 'owner', display: 'Ada' };
+  const audience = {
+    actingPrincipal: owner,
+    scope: project,
+    members: [
+      {
+        principal: owner,
+        status: 'active',
+        role: 'owner',
+        actions: ['view', 'manage-members'],
+        revision: 1,
+      },
+      {
+        principal: { id: 'commenter', display: 'Lin' },
+        status: 'active',
+        role: 'commenter',
+        actions: ['view', 'discuss'],
+        revision: 3,
+      },
+      {
+        principal: { id: 'old', display: 'Former member' },
+        status: 'revoked',
+        role: 'viewer',
+        actions: ['view'],
+        revision: 2,
+      },
+    ],
+    invitations: [
+      {
+        id: 'pending',
+        status: 'pending',
+        recipientEmail: 'private@example.com',
+      },
+      { id: 'cancelled', status: 'revoked' },
+    ],
+  };
+
+  test.each([true, false])(
+    'reviews active viewers before publishing without disclosing invitations (compact=%s)',
+    async (compact) => {
+      preview.enabled = true;
+      preview.access.mockResolvedValue(audience);
+      getPublication.mockResolvedValue(unshared);
+      render(
+        <ProjectTaskSharingControl
+          slug="example"
+          projectId="project-1"
+          task={task}
+          compact={compact}
+        />,
+        { wrapper: wrapper() },
+      );
+      if (compact) fireEvent.click(await screen.findByText('Share · Private'));
+      const review = await screen.findByRole('button', {
+        name: 'Review audience',
+      });
+      expect(preview.access).not.toHaveBeenCalled();
+      fireEvent.click(review);
+      const dialog = within(
+        await screen.findByRole('dialog', { name: 'Review audience' }),
+      );
+      expect(await dialog.findByText('Lin')).toBeTruthy();
+      expect(dialog.getByText('Commenter')).toBeTruthy();
+      expect(dialog.getByText(task.title)).toBeTruthy();
+      expect(
+        dialog.getByText(/Pending Project invitations \(1\)/),
+      ).toBeTruthy();
+      expect(dialog.queryByText('Former member')).toBeNull();
+      expect(dialog.queryByText(/private@example/)).toBeNull();
+      expect(share).not.toHaveBeenCalled();
+      expect(preview.access).toHaveBeenCalledWith(
+        authority.apiBase,
+        'example',
+        expect.objectContaining({ requestScope: authority }),
+      );
+      fireEvent.click(dialog.getByRole('button', { name: 'Share Task' }));
+      await waitFor(() => expect(share).toHaveBeenCalledOnce());
+      expect(share).toHaveBeenCalledWith(
+        authority.apiBase,
+        'example',
+        {
+          project,
+          task: identity,
+          review: {
+            title: task.title,
+            actorId: 'owner',
+            viewers: [
+              { id: 'commenter', revision: 3 },
+              { id: 'owner', revision: 1 },
+            ],
+            pendingInvitationIds: ['pending'],
+          },
+        },
+        expect.objectContaining({ requestScope: authority }),
+      );
+    },
+  );
+
+  test('blocks a replaced Project, retries the review, and drops the audience on authority change', async () => {
+    preview.enabled = true;
+    preview.access
+      .mockResolvedValueOnce({
+        ...audience,
+        scope: { ...project, portableProjectId: 'replacement' },
+      })
+      .mockResolvedValue(audience);
+    getPublication.mockResolvedValue(unshared);
+    const control = (
+      <ProjectTaskSharingControl
+        slug="example"
+        projectId="project-1"
+        task={task}
+      />
+    );
+    const view = render(control, { wrapper: wrapper() });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Review audience' }),
+    );
+    await screen.findByText('Couldn’t confirm the audience');
+    expect(
+      screen
+        .getByRole('button', { name: 'Share Task' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+    expect(screen.queryByText('Lin')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+    await screen.findByText('Lin');
+    authorityState.current = { ...authority, authorityKey: 'second' };
+    view.rerender(
+      <ProjectTaskSharingControl
+        slug="example"
+        projectId="project-1"
+        task={task}
+      />,
+    );
+    await screen.findByRole('button', { name: 'Review audience' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(share).not.toHaveBeenCalled();
+  });
+
+  test('never falls back to an unreviewed share when the host refuses the review', async () => {
+    preview.enabled = true;
+    preview.access.mockResolvedValue(audience);
+    getPublication.mockResolvedValue(unshared);
+    share.mockRejectedValueOnce(
+      new StationHttpError(404, 'Shared Task not found'),
+    );
+    render(
+      <ProjectTaskSharingControl
+        slug="example"
+        projectId="project-1"
+        task={task}
+      />,
+      { wrapper: wrapper() },
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Review audience' }),
+    );
+    await screen.findByText('Lin');
+    fireEvent.click(screen.getByRole('button', { name: 'Share Task' }));
+    await screen.findByText(/Couldn’t confirm sharing/);
+    expect(share).toHaveBeenCalledOnce();
+    expect(share.mock.calls[0]![2].review).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   test('does not expose management when the operator-only read is denied', async () => {
@@ -211,7 +395,7 @@ describe('ProjectTaskSharingControl', () => {
       authority.apiBase,
       'example',
       publication.shareId,
-      { project, task },
+      { project, task: identity },
       expect.objectContaining({ requestScope: authority }),
     );
   });
@@ -351,6 +535,7 @@ describe('ProjectTaskSharingControl', () => {
       authorityKey: 'operator:2',
     };
     const nextTask = {
+      title: 'Another Task',
       id: 'task-2',
       createdAt: '2026-09-20T02:00:00.000Z',
     };

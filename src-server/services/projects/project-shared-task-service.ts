@@ -1,8 +1,14 @@
-import type { ProjectMembershipScope } from '@kontourai/station-contracts/project-membership';
+import { isDeepStrictEqual } from 'node:util';
+import type {
+  ProjectAccessAdministrationView,
+  ProjectMembershipScope,
+} from '@kontourai/station-contracts/project-membership';
 import {
   PROJECT_SHARED_TASK_VERSION,
   type ProjectSharedTaskPublicationExpectation,
   type ProjectSharedTaskSummary,
+  type ProjectTaskShareExpectation,
+  projectTaskShareReview,
 } from '@kontourai/station-contracts/project-shared-task';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import { ProjectMembershipRefusal } from './project-membership-store.js';
@@ -15,6 +21,7 @@ import {
 export interface ProjectSharedTaskAuthority {
   current(): Promise<{ principalId: string }>;
   operator(): Promise<void>;
+  administration?(slug: string): Promise<ProjectAccessAdministrationView>;
   requireProjectRead(scope: ProjectMembershipScope): Promise<void>;
 }
 export type ProjectSharedTaskReference = Pick<
@@ -38,7 +45,7 @@ export class ProjectSharedTaskService {
     scope: ProjectMembershipScope,
     taskId: string,
     authority: ProjectSharedTaskAuthority,
-    expected?: ProjectSharedTaskPublicationExpectation,
+    expected?: ProjectTaskShareExpectation,
   ) {
     if (
       expected &&
@@ -56,7 +63,24 @@ export class ProjectSharedTaskService {
     if (current.principalId !== initial.principalId)
       throw new ProjectSharedTaskRefusal('conflict');
     await authority.requireProjectRead(scope);
+    // Resolve the audience on the host after the last permission check. The
+    // reviewed list is a precondition, never a grant or a permanent allowlist.
+    if (expected?.review) {
+      const access = await authority.administration?.(scope.localProjectSlug);
+      if (
+        !access ||
+        !sameScope(access.scope, scope) ||
+        access.actingPrincipal.id !== current.principalId ||
+        !isDeepStrictEqual(
+          projectTaskShareReview(task.title, access),
+          expected.review,
+        )
+      )
+        throw new ProjectSharedTaskRefusal('conflict');
+    }
     const final = this.task(scope, taskId);
+    if (expected?.review && final.title !== expected.review.title)
+      throw new ProjectSharedTaskRefusal('conflict');
     if (final.createdAt !== task.createdAt)
       throw new ProjectSharedTaskRefusal('conflict');
     return this.deps.store.share({

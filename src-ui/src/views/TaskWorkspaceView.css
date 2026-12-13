@@ -1690,6 +1690,21 @@
   border-radius: var(--st-radius-card);
   box-shadow: var(--st-elev-2);
 }
+/* The stacked header starts at the leading edge. Anchor the menu to its
+   action row so a short Share label cannot push it off the screen. */
+@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  .page__actions:has(> .task-room-share) {
+    position: relative;
+  }
+  .page__actions > .task-room-share {
+    position: static;
+  }
+  .page__actions > .task-room-share > div {
+    left: 0;
+    right: auto;
+    max-width: calc(100vw - 2 * var(--k-space-4));
+  }
+}
 .task-room-share > div p {
   margin: 0;
   color: var(--k-text-muted);

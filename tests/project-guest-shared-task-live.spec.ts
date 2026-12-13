@@ -222,6 +222,15 @@ test.describe
         'Content-Type': 'application/json',
         Origin: live.ui,
       };
+      const preview = await fetch(
+        `${live.api}/api/feature-previews/task-collaboration`,
+        {
+          method: 'PUT',
+          headers: operatorHeaders,
+          body: JSON.stringify({ enabled: true }),
+        },
+      );
+      expect(preview.ok).toBe(true);
       const createTask = async (projectId: string, title: string) => {
         const response = await fetch(`${live.api}/api/tasks`, {
           method: 'POST',
@@ -303,10 +312,6 @@ test.describe
       expect(await saved.json()).toMatchObject({
         data: { kind: 'committed', text: documentMarker },
       });
-      await operator.getByText('Share · Private', { exact: true }).click();
-      await operator
-        .getByRole('button', { name: 'Share Task', exact: true })
-        .click();
       const evidenceDir = process.env.STATION_GUEST_ACCEPTANCE_EVIDENCE_DIR;
       const retainCapture = (name: string) => {
         if (!evidenceDir) return;
@@ -344,6 +349,86 @@ test.describe
           data: { values: { theme } },
         });
       };
+      const taskUrl = operator.url();
+      const audience = operator.getByRole('dialog', {
+        name: 'Review audience',
+      });
+      const publish = audience.getByRole('button', {
+        name: 'Share Task',
+        exact: true,
+      });
+      for (const theme of ['light', 'dark'] as const) {
+        await setOperatorTheme(operator, theme);
+        await operator.goto(taskUrl);
+        await expect(operator.locator('html')).toHaveAttribute(
+          'data-theme',
+          theme,
+        );
+        await operator.getByText('Share · Private', { exact: true }).click();
+        const menu = operator.locator('.task-room-share > div');
+        for (const width of [390, 1440]) {
+          await operator.setViewportSize({ width, height: 900 });
+          await expect(menu).toBeInViewport({ ratio: 1 });
+          await capture(`share-menu-${width}-${theme}.png`, operator);
+        }
+        await operator.getByRole('button', { name: 'Review audience' }).click();
+        await expect(
+          audience.getByText('Review the launch checklist', { exact: true }),
+        ).toBeVisible();
+        const viewers = audience.getByRole('list', {
+          name: 'Current Project members',
+        });
+        await expect(viewers.getByRole('listitem')).toHaveCount(1);
+        await expect(viewers).toContainText(
+          enabled.view.actingPrincipal.display,
+        );
+        await expect(
+          audience.getByText(/including people who join later/),
+        ).toBeVisible();
+        await expect(publish).toBeEnabled();
+        for (const width of [390, 1440]) {
+          await operator.setViewportSize({ width, height: 900 });
+          await expect(publish).toBeInViewport();
+          expect(
+            await audience.evaluate(
+              (node) => node.scrollWidth - node.clientWidth,
+            ),
+          ).toBeLessThanOrEqual(1);
+          if (width === 390)
+            expect(
+              (await publish.boundingBox())?.height,
+            ).toBeGreaterThanOrEqual(44);
+          await capture(`audience-${width}-${theme}.png`, operator);
+        }
+        if (theme === 'light') {
+          await audience
+            .getByRole('button', { name: 'Close audience review' })
+            .click();
+          await expect(
+            operator.getByText('Share · Private', { exact: true }),
+          ).toBeVisible();
+        }
+      }
+      const shareRequest = operator.waitForRequest(
+        (request) =>
+          request.method() === 'PUT' &&
+          new URL(request.url()).pathname ===
+            `/api/projects/${shared.slug}/shared-work/${sharedTask.id}`,
+      );
+      await publish.press('Enter');
+      expect((await shareRequest).postDataJSON()).toMatchObject({
+        review: {
+          actorId: enabled.view.actingPrincipal.id,
+          title: 'Review the launch checklist',
+          viewers: [
+            {
+              id: enabled.view.actingPrincipal.id,
+              revision: enabled.view.members[0]!.revision,
+            },
+          ],
+          pendingInvitationIds: [],
+        },
+      });
       const inviteDialog = operator.getByRole('dialog', {
         name: 'Review the launch checklist',
       });

@@ -1,6 +1,8 @@
-import type {
-  ProjectSharedTaskPublication,
-  ProjectSharedTaskPublicationExpectation,
+import {
+  type ProjectSharedTaskPublication,
+  type ProjectSharedTaskPublicationExpectation,
+  type ProjectTaskShareExpectation,
+  type ProjectTaskShareReview,
 } from '@kontourai/station-contracts/project-shared-task';
 import {
   StationHttpError,
@@ -15,8 +17,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
+import { ReviewTaskAudience } from '../../components/people/InvitationScope';
 import { ErrorState } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { AccessSection } from '../project-settings/AccessSection';
@@ -30,7 +34,7 @@ export function ProjectTaskSharingControl({
   slug: string;
   compact?: boolean;
   projectId?: string;
-  task: { id: string; createdAt: string };
+  task: { id: string; createdAt: string; title: string };
 }) {
   const authority = useHostRequestAuthorityScope();
   const identity = [
@@ -64,10 +68,11 @@ function ProjectTaskSharingControlInner({
   compact: boolean;
   slug: string;
   projectId?: string;
-  task: { id: string; createdAt: string };
+  task: { id: string; createdAt: string; title: string };
 }) {
   useDecisionSurface('task-sharing');
   const client = useQueryClient();
+  const reviewAudience = useSurfaceVisibilityFlags().has('task-collaboration');
   const [invitingShare, setInvitingShare] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const key = [
@@ -93,11 +98,14 @@ function ProjectTaskSharingControlInner({
     },
   });
   const mutation = useMutation({
+    // A confirmation must not turn into a queued share after reconnect.
+    networkMode: 'always',
+    retry: false,
     mutationFn: async (input: {
       authority: NonNullable<typeof authority>;
       slug: string;
       queryKey: typeof key;
-      expected: ProjectSharedTaskPublicationExpectation;
+      expected: ProjectTaskShareExpectation;
       shareId?: string;
     }) =>
       input.shareId
@@ -188,14 +196,14 @@ function ProjectTaskSharingControlInner({
   const capturedAuthority = authority;
   const capturedPublication = publication;
 
-  async function change() {
+  async function change(review?: ProjectTaskShareReview) {
     setNotice(undefined);
     try {
       await mutation.mutateAsync({
         authority: { ...capturedAuthority },
         slug,
         queryKey: key,
-        expected: structuredClone(expected),
+        expected: structuredClone(review ? { ...expected, review } : expected),
         ...(capturedPublication.kind === 'shared'
           ? { shareId: capturedPublication.publication.shareId }
           : {}),
@@ -205,7 +213,9 @@ function ProjectTaskSharingControlInner({
       );
     } catch (cause) {
       setNotice(
-        `Sharing state changed or could not be updated. ${userFacingErrorMessage(cause)}`,
+        review
+          ? 'Couldn’t confirm sharing. Check the Task and review the audience again before retrying.'
+          : `Sharing state changed or could not be updated. ${userFacingErrorMessage(cause)}`,
       );
     }
   }
@@ -252,13 +262,24 @@ function ProjectTaskSharingControlInner({
           )}
         </>
       )}
-      <Button
-        variant={shared ? 'secondary' : 'primary'}
-        pending={mutation.isPending}
-        onClick={() => void change()}
-      >
-        {shared ? 'Revoke sharing' : 'Share Task'}
-      </Button>
+      {!shared && reviewAudience ? (
+        <ReviewTaskAudience
+          key={JSON.stringify([expected.project, task.title])}
+          authority={authority}
+          expected={expected}
+          title={task.title}
+          pending={mutation.isPending}
+          publish={change}
+        />
+      ) : (
+        <Button
+          variant={shared ? 'secondary' : 'primary'}
+          pending={mutation.isPending}
+          onClick={() => void change()}
+        >
+          {shared ? 'Revoke sharing' : 'Share Task'}
+        </Button>
+      )}
       {notice ? <p>{notice}</p> : null}
     </div>
   );

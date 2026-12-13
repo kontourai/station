@@ -1314,7 +1314,8 @@ Account-bound Devices cannot settle `/room/batches` or reach room attachments,
 memory, review or agent-request leaves in this slice; the discovery response
 does not advertise document writing for them. Member-started agent turns are
 not part of this delivery. The default-off `task-collaboration` preview changes
-member presentation, not authorization. These are personal runtime routes;
+member presentation and adds a [publication review](#review-a-task-audience-before-publishing).
+Room permissions stay the same. These are personal runtime routes;
 local route and fixture-render evidence does not establish hosted or real
 two-person/device acceptance.
 
@@ -1759,6 +1760,17 @@ while the starter may still start work in the same Project incarnation.
 The Task entry point owns access to the Task's actual answer and failure details.
 Earlier preview result text that differs from the link-only message stays in
 the private coordinator journal and is withheld from replay into Room history.
+
+## Review a Task audience before publishing
+
+`PUT /api/projects/:slug/shared-work/:taskId` accepts an optional `review`
+alongside the existing `project` and `task` identities. The operator must also
+be able to read Project administration for this form. Send the displayed
+`title`, `actorId`, active `viewers` (ID and revision, sorted by ID) and sorted
+`pendingInvitationIds` using the [SDK helper](sdk.md). The host refuses a stale
+review with the same 404 as an unavailable target. Review again before retrying.
+This adds no guest authority and leaves the original publication and revocation
+forms available. See [what gets shared](../guides/deployment-authentication.md#invite-and-manage-people-from-a-project).
 
 ## Task deliverables and linked work chats
 

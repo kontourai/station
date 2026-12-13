@@ -3,8 +3,12 @@
 `tests/project-task-room-collaboration.spec.ts` is the retained real-browser acceptance fixture for the personal Station Task room. It starts an isolated production server/UI, creates a Project and Task through shipped HTTP/UI entry points, pairs a second browser as a distinct device, and targets the rendered Task workspace rather than injected pane props.
 
 In the [guest Task journey](../../tests/project-guest-shared-task-live.spec.ts),
-the operator sends a message, edits the brief, publishes the Task and invites
-a Commenter. The operator compares roles by keyboard and checks which of
+the operator sends a message and edits the brief. With Task collaboration
+enabled, the test checks the full Share menu fits on screen and inspects
+the Task title and current member list at 390 and 1440 pixels in both themes.
+It closes one review without publishing, then confirms by keyboard and
+checks the review sent to the host. The operator then invites a Commenter,
+compares roles by keyboard and checks which of
 two published Tasks the link opens. An unpublished Task in the same Project
 stays out of the list. The recipient sees the role before sign-in without
 any of the three Task titles. A second browser creates an account, accepts the invitation and

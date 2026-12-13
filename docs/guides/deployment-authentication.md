@@ -689,10 +689,21 @@ separate work discussed in [#483](https://github.com/kontourai/station/issues/48
 
 ## Invite and manage people from a Project
 
-For feedback on a brief, open the Task’s **Share** control. Check the audience
-and publish the Task. Existing and future human room messages and the shared
-document become visible to authorized Project viewers. Choose **Invite a
-teammate**. Expand the published Tasks to see which one the link opens.
+For feedback on a brief, open the Task’s **Share** control. Check the brief
+and messages for sensitive text. **Share Task** publishes the title, status,
+brief and past and future messages from people to everyone who can view
+the Project. People who join later can read them too. Private Sessions, tool
+events and attachment details stay hidden.
+
+With the **Task collaboration** preview on, choose **Review audience** first.
+Check the Task title, Project, current members, roles and any pending invitation
+count. You need access to the Project member list. Choose **Share Task** to
+confirm. Station checks the title, acting account, membership revisions and
+pending invitations again. If it cannot confirm sharing, check the current
+state and reopen the review. An older host may need an update. The review
+does not freeze the brief, history or future membership.
+
+After publishing, choose **Invite a teammate**. Expand the published Tasks to see which one the link opens.
 Expand current members to check who already belongs to the Project. Select
 a role to see what it permits. **Commenter** allows discussion with a
 participating browser. **Viewer** allows reading. Both roles cover all
