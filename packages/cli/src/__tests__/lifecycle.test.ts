@@ -6977,6 +6977,42 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
     expect(receivedHeaders?.host).toBe(`127.0.0.1:${upstreamPort}`);
   });
 
+  it('forwards account callback navigations with the full query and returns the provider redirect', async () => {
+    uiDir = makeTrackedUiDir('station-ui-account-callback-');
+    writeFileSync(join(uiDir, 'index.html'), '<head></head><body>app</body>');
+    await startUpstream((_req, res) => {
+      res.writeHead(302, {
+        Location: '/account',
+        'Cache-Control': 'no-store',
+        'Set-Cookie': 'account=fixture; HttpOnly; Path=/',
+      });
+      res.end();
+    });
+    serverModule = await startServer();
+    const origin = `http://127.0.0.1:${serverModule.port}`;
+    const callback = '/api/account-auth/callback/example?code=a%2Bb&state=c%3D';
+    const headers = { Accept: 'text/html,application/xhtml+xml' };
+    const response = await fetch(origin + callback, {
+      headers,
+      redirect: 'manual',
+    });
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe('/account');
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(response.headers.getSetCookie()).toEqual([
+      'account=fixture; HttpOnly; Path=/',
+    ]);
+
+    for (const path of [
+      '/account',
+      '/api/account-auth/callback-extra/example',
+    ]) {
+      const page = await fetch(origin + path, { headers, redirect: 'manual' });
+      expect(await page.text()).toContain('app');
+    }
+    expect(upstreamHits).toEqual([callback]);
+  });
+
   it('station#3677: the retired host-approval navigation carve-out no longer proxies a backend review document', async () => {
     // The review page moved to the distinct-origin consent listener (its own
     // port, never behind this proxy), and the old same-origin review path was
