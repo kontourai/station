@@ -113,8 +113,6 @@ import {
 import { TranscriptVirtualizer } from './TranscriptVirtualizer';
 import {
   type ChildTranscriptRow,
-  foldTranscriptChildren,
-  projectTranscriptChildRows,
   type TranscriptChild,
   TranscriptTurnContext,
 } from './transcript-child-work';
@@ -123,6 +121,10 @@ import {
   modelChangeBetween,
   transcriptChangeFacts,
 } from './transcriptChangeMarkers';
+import {
+  foldTranscriptChildren,
+  projectTranscriptChildRows,
+} from './transcriptChildProjection';
 import {
   markTranscriptPhase,
   noteTranscriptProgrammaticScroll,
@@ -243,7 +245,7 @@ interface ChatMessageListProps {
    * row can answer are derived from them here and rendered as the
    * pending-approvals strip below the transcript (never as messages). The
    * subagent cards are folded from the same events
-   * (`transcript-child-work.ts`), so a card and the transcript it sits in
+   * (`transcriptChildProjection.ts`), so a card and the transcript it sits in
    * read one record.
    */
   approvalEvents?: readonly { event: CanonicalRuntimeEvent }[];

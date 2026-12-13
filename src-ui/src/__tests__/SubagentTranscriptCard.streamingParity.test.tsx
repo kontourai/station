@@ -36,10 +36,10 @@ import { MessageContent } from '../components/chat/message-bubble/MessageContent
 import { StreamingMessage } from '../components/chat/StreamingMessage';
 import { SubagentCardsForCalls } from '../components/chat/SubagentTranscriptCard';
 import {
-  foldTranscriptChildren,
   TranscriptChildrenContext,
   TranscriptTurnContext,
 } from '../components/chat/transcript-child-work';
+import { foldTranscriptChildren } from '../components/chat/transcriptChildProjection';
 
 const THREAD = 'claude-session-1';
 const TOOL_CALL = 'toolu_agent_1';
