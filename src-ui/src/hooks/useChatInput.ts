@@ -12,7 +12,6 @@ import {
   useEffect,
   useMemo,
   useRef,
-  useState,
   useSyncExternalStore,
 } from 'react';
 import {
@@ -85,10 +84,7 @@ type ComposerChatSlice = Pick<
   | 'attachmentStages'
   | 'model'
   | 'requestedModel'
-  | 'requestedModelSource'
-  | 'requestedProviderOptions'
   | 'agentConnectionId'
-  | 'currentModeId'
   | 'providerOptions'
   | 'executionMode'
   | 'provider'
@@ -112,10 +108,7 @@ function selectComposerSlice(
     attachmentStages: state.attachmentStages,
     model: state.model,
     requestedModel: state.requestedModel,
-    requestedModelSource: state.requestedModelSource,
-    requestedProviderOptions: state.requestedProviderOptions,
     agentConnectionId: state.agentConnectionId,
-    currentModeId: state.currentModeId,
     providerOptions: state.providerOptions,
     executionMode: state.executionMode,
     provider: state.provider,
@@ -236,9 +229,6 @@ export function useChatInput({
     closeAll,
     onInputCleared,
   } = useAutocompleteState();
-
-  // History navigation index
-  const [, setHistoryIndex] = useState<Map<string, number>>(new Map());
 
   const {
     updateChat,
@@ -532,7 +522,6 @@ export function useChatInput({
       pendingDraftRef.current = { sessionId, text: cleanValue };
       if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
       draftTimerRef.current = setTimeout(flushDraft, 500);
-      setHistoryIndex((prev) => new Map(prev).set(sessionId, -1));
     },
     [sessionId, updateChat, flushDraft],
   );
@@ -710,10 +699,7 @@ export function useChatInput({
         }
       }
 
-      if (text.trim()) {
-        addToInputHistory(sessionId, text.trim());
-        setHistoryIndex((prev) => new Map(prev).set(sessionId, -1));
-      }
+      if (text.trim()) addToInputHistory(sessionId, text.trim());
       // The composer's text is saved before the send clears it: a debounced
       // keystroke still pending would otherwise exist only in memory until
       // the outbox row is written.
