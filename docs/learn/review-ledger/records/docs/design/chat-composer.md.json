@@ -402,7 +402,9 @@
 
     "packages/contracts/src/conversation-pull-request-links.ts",
 
-    "src-ui/src/components/search/GlobalFind.tsx"
+    "src-ui/src/components/search/GlobalFind.tsx",
+
+    "src-ui/src/components/chat-dock/useFilteredInboxGroups.ts"
   ],
 
   "checks": [
