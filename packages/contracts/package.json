@@ -27,6 +27,7 @@
   "exports": {
     "./project-worktree-sizes": "./src/project-worktree-sizes.ts",
     "./delegation-group": "./src/delegation-group.ts",
+    "./security-audit": "./src/security-audit.ts",
     "./ensemble": "./src/ensemble.ts",
     "./setup-bundle": "./src/setup-bundle.ts",
     "./peer-chat": "./src/peer-chat.ts",

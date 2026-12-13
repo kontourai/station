@@ -70,6 +70,28 @@ function renderOpenedBatch(parts: ToolCallLike[], previewEnabled: boolean) {
 }
 
 describe('ToolCallBatch — live child rows', () => {
+  test('the preview shows the live start and distinguishes unknown outcomes', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-10-20T12:00:00.000Z'));
+    const startedAt = '2026-10-20T11:59:55.000Z';
+    renderOpenedBatch(
+      [
+        command('a', 'outcome-unknown', { startedAt }),
+        command('b', 'running', { startedAt }),
+        command('c', 'call', { startedAt }),
+      ],
+      true,
+    );
+    const start = summaryButton().querySelector(
+      `time[datetime="${startedAt}"]`,
+    );
+    expect(start?.textContent).toMatch(/^started \S/);
+    expect(summaryButton().textContent).toContain('1 unknown outcome');
+    expect(summaryButton().textContent).toContain('1 with no result');
+    expect(screen.getByText('Outcome unknown')).toBeTruthy();
+    expect(screen.getByText('No result recorded')).toBeTruthy();
+  });
+
   test('a running batch is a stable summary plus one highlighted row per running call', () => {
     render(
       <ToolCallBatch

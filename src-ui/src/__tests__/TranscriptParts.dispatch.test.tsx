@@ -1,12 +1,5 @@
-import capturedCodexEvents from './fixtures/codex-subagent-transcript-events.json';
 /**
  * @vitest-environment jsdom
- *
- * The live streaming row and the settled row draw the same subagent card for
- * the same tool call: a turn must not gain or lose its subagent when it
- * settles. Both rows read the transcript's fold of `child-work.updated`
- * events (`foldTranscriptChildren`), in the shape the Claude adapter
- * publishes.
  */
 
 import { ConnectionsProvider } from '@kontourai/station-connect';
@@ -18,10 +11,30 @@ import {
   fireEvent,
   render as renderUI,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import capturedCodexEvents from './fixtures/codex-subagent-transcript-events.json';
+
+const { authenticatedFetch, openPreview } = vi.hoisted(() => ({
+  authenticatedFetch: vi.fn(),
+  openPreview: vi.fn(),
+}));
+
+vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  authenticatedFetch,
+}));
+vi.mock('../contexts/PreviewContext', () => ({
+  usePreview: () => ({ openPreview }),
+}));
+
+vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../contexts/ApiBaseContext')>()),
+  useApiBase: () => ({ apiBase: 'http://station.test' }),
+}));
 
 const useStreamingContent = vi.fn();
 vi.mock('../hooks/useIsMobile', async (importOriginal) => ({
@@ -32,7 +45,12 @@ vi.mock('../hooks/useStreamingContent', () => ({
   useStreamingContent: (sessionId: string) => useStreamingContent(sessionId),
 }));
 
-import { MessageContent } from '../components/chat/message-bubble/MessageContent';
+import { resetAttachmentObjectUrls } from '../components/chat/attachment-object-urls';
+import {
+  MessageContent,
+  TranscriptParts,
+  useTranscriptParts,
+} from '../components/chat/message-bubble/MessageContent';
 import { StreamingMessage } from '../components/chat/StreamingMessage';
 import { SubagentCardsForCalls } from '../components/chat/SubagentTranscriptCard';
 import {
@@ -40,6 +58,7 @@ import {
   TranscriptTurnContext,
 } from '../components/chat/transcript-child-work';
 import { foldTranscriptChildren } from '../components/chat/transcriptChildProjection';
+import type { ChatContentPart } from '../contexts/active-chats-state';
 
 const THREAD = 'claude-session-1';
 const TOOL_CALL = 'toolu_agent_1';
@@ -156,13 +175,30 @@ const toolPart = {
   result: 'Agent failed.',
 };
 
+const NO_APP_TOOLS = new Set<string>();
+
+function Dispatch({ parts }: { parts: ChatContentPart[] }) {
+  const transcript = useTranscriptParts(parts, NO_APP_TOOLS, false);
+  return (
+    <TranscriptParts
+      transcript={transcript}
+      contentParts={parts}
+      messageKey="shared-dispatch"
+      chatFontSize={14}
+      showReasoning={false}
+      hasAnswerText={false}
+      renderToolCall={(part, index) => <div key={index}>{part.toolCallId}</div>}
+    />
+  );
+}
 afterEach(() => {
   cleanup();
+  resetAttachmentObjectUrls();
   queryClient.clear();
   useStreamingContent.mockReset();
 });
 
-describe('subagent card streaming parity', () => {
+describe('transcript dispatch and child work', () => {
   test('a second child preserves an expanded card and its keyboard focus', () => {
     const tree = (items: ChildWorkItem[]) => (
       <TranscriptChildrenContext.Provider
@@ -367,92 +403,75 @@ describe('subagent card streaming parity', () => {
     }
   });
 
-  test('the streaming row and the settled row draw the same card for one spawning call', () => {
-    const children = foldTranscriptChildren(events());
-    useStreamingContent.mockReturnValue({
-      streamingText: '',
-      hasContent: true,
-      contentRevision: 1,
-      contentParts: [toolPart],
+  test('the shared dispatcher renders a child card and opens a tool image', async () => {
+    const ref = `sha256-${'b'.repeat(64)}`;
+    const parts = [
+      toolPart,
+      {
+        type: 'tool-invocation',
+        toolCallId: 'unbound',
+        toolName: 'mcp__browser__screenshot',
+        state: 'completed',
+        sourceEventId: 'tool-done',
+        result: 'Captured the page.',
+      },
+      {
+        type: 'file',
+        name: 'image-1.png',
+        mediaType: 'image/png',
+        blobRef: ref,
+        toolCallId: 'unbound',
+        sourceEventId: 'tool-done',
+      },
+    ];
+    authenticatedFetch.mockResolvedValue(
+      new Response(new Uint8Array([1, 2, 3]), { status: 200 }),
+    );
+    Object.assign(URL, {
+      createObjectURL: vi.fn(() => 'blob:tool-screenshot'),
+      revokeObjectURL: vi.fn(),
     });
     render(
-      <TranscriptChildrenContext.Provider value={children}>
-        <div data-testid="streaming">
-          <StreamingMessage
-            sessionId="chat-tab"
-            agentIcon={<span>AI</span>}
-            agentIconStyle={{}}
-            fontSize={14}
-            renderToolCall={(_part, index) => <div key={index}>Used Agent</div>}
-          />
-        </div>
-        <div data-testid="settled">
-          <MessageContent
-            contentParts={[toolPart as never]}
-            textContent=""
-            chatFontSize={14}
-            showReasoning={false}
-            showToolDetails={false}
-            isStreamingMessage={false}
-          />
-        </div>
+      <TranscriptChildrenContext.Provider
+        value={foldTranscriptChildren(events())}
+      >
+        <Dispatch parts={parts} />
       </TranscriptChildrenContext.Provider>,
     );
-    const live = within(screen.getByTestId('streaming')).getByTestId(
-      'subagent-card',
-    );
-    const settled = within(screen.getByTestId('settled')).getByTestId(
-      'subagent-card',
-    );
-    for (const card of [live, settled]) {
-      expect(
-        within(card).getByText('Survey the decision records'),
-      ).toBeTruthy();
-      expect(within(card).getByText('Failed')).toBeTruthy();
-      expect(within(card).queryByText('Haiku 5')).toBeNull();
-      expect(within(card).getByText('30s')).toBeTruthy();
-      expect(
-        within(card).getByText(
-          'Could not read docs/decisions: permission denied',
-        ),
-      ).toBeTruthy();
-    }
-    for (const card of [live, settled]) {
-      fireEvent.click(within(card).getByRole('button', { expanded: false }));
-      // Named as the composer names it (modelIdentityLabel), not by raw id.
-      expect(within(card).getByText('Haiku 5')).toBeTruthy();
-    }
-    expect(live.textContent).toBe(settled.textContent);
-  });
+    const card = within(screen.getByTestId('subagent-card'));
+    expect(screen.getAllByTestId('subagent-card')).toHaveLength(1);
+    expect(screen.queryByText(TOOL_CALL)).toBeNull();
+    expect(screen.getByText('unbound')).toBeTruthy();
+    expect(card.getByText('Survey the decision records')).toBeTruthy();
+    expect(card.getByText('Failed')).toBeTruthy();
+    expect(card.getByText('30s')).toBeTruthy();
+    expect(
+      card.getByText('Could not read docs/decisions: permission denied'),
+    ).toBeTruthy();
+    expect(card.queryByText('Haiku 5')).toBeNull();
+    fireEvent.click(card.getByRole('button', { expanded: false }));
+    expect(card.getByText('Haiku 5')).toBeTruthy();
 
-  test('a call no child names draws no card on either row', () => {
-    const children = foldTranscriptChildren(events());
-    const other = { ...toolPart, toolCallId: 'toolu_other' };
-    useStreamingContent.mockReturnValue({
-      streamingText: '',
-      hasContent: true,
-      contentRevision: 1,
-      contentParts: [other],
+    const preview = await screen.findByRole('button', {
+      name: 'Preview image-1.png',
     });
-    render(
-      <TranscriptChildrenContext.Provider value={children}>
-        <StreamingMessage
-          sessionId="chat-tab"
-          agentIcon={<span>AI</span>}
-          agentIconStyle={{}}
-          fontSize={14}
-          renderToolCall={(_part, index) => <div key={index}>Used Agent</div>}
-        />
-        <MessageContent
-          contentParts={[other as never]}
-          textContent=""
-          chatFontSize={14}
-          showReasoning={false}
-          showToolDetails={false}
-          isStreamingMessage={false}
-        />
-      </TranscriptChildrenContext.Provider>,
+    expect(authenticatedFetch).toHaveBeenCalledWith(
+      `http://station.test/api/attachments/${ref}`,
+      { requestScope: undefined, signal: expect.any(AbortSignal) },
     );
-    expect(screen.queryByTestId('subagent-card')).toBeNull();
+    await waitFor(() =>
+      expect(
+        within(preview).getByAltText('image-1.png').getAttribute('src'),
+      ).toBe('blob:tool-screenshot'),
+    );
+    fireEvent.click(preview);
+    expect(openPreview).toHaveBeenCalledWith(
+      {
+        url: 'blob:tool-screenshot',
+        mediaType: 'image/png',
+        name: 'image-1.png',
+      },
+      expect.any(Array),
+    );
   });
 });
