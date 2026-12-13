@@ -2055,7 +2055,10 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
     }
   });
 
-  test("seed-composer captures the navigationStore-active chat's draft and applies through its CAS", async () => {
+  test.each([
+    { edited: false, outcome: 'seeds the active draft' },
+    { edited: true, outcome: 'preserves an edit made before dispatch' },
+  ])('seed-composer $outcome', async ({ edited }) => {
     activeChatsStore.initChat('chat-1', {
       agentSlug: 'demo-agent',
       agentName: 'Demo',
@@ -2087,6 +2090,12 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
       await typeQuery('Draft with demo');
       fireEvent.click(screen.getByRole('option', { name: /^Draft with demo/ }));
 
+      // Stay in the click's turn, before even a cached import can resolve.
+      if (edited) {
+        act(() => {
+          activeChatsStore.updateChat('chat-1', { input: 'My newer draft' });
+        });
+      }
       await vi.waitFor(() =>
         expect(pluginCommandRunMock).toHaveBeenCalledTimes(1),
       );
@@ -2102,9 +2111,9 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
         sessionId: 'chat-1',
         text: 'Hello from demo',
       });
-      expect(applied).toBe(true);
+      expect(applied).toBe(!edited);
       expect(activeChatsStore.getSnapshot()['chat-1'].input).toBe(
-        'Hello from demo',
+        edited ? 'My newer draft' : 'Hello from demo',
       );
     } finally {
       activeChatsStore.removeChat('chat-1');
