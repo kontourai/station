@@ -1462,9 +1462,13 @@ test.describe
           resourceId: current.resourceId,
           scheme: 'git-commit',
           value: commit,
-          checkedAt: preparation.checkedAt,
+          // The claim retains admission time. The handle reports a fresh
+          // check immediately before Session start.
+          checkedAt: expect.any(String),
         },
       });
+      expect(Date.parse(claim.workspaceRevision!.checkedAt)).toBeGreaterThan(0);
+      expect(Date.parse(preparation.checkedAt)).toBeGreaterThan(0);
       const readReply = () =>
         observeDelegatedTaskEvents(
           current.controller.api,
