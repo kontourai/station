@@ -69,6 +69,9 @@ the grant before the first turn. The Permissions picker in a running chat can
 turn Autopilot on or stop it. Manage grants across chats under
 **Guard rails and safety**.
 
+A saved **Rules by agent** entry matches a tool by name. For a single shell
+command, review the command and its arguments in the approval request.
+
 **Text size**, **Interface font** and **Code font** are on the **Appearance**
 page, next to Density. They are saved on this device only, so a font you have
 installed here is not assumed on another device. See
