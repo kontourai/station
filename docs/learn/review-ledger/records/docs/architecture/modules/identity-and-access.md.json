@@ -30,7 +30,11 @@
 
     "src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx",
 
-    "src-ui/src/views/station/StationDevices.tsx"
+    "src-ui/src/views/station/StationDevices.tsx",
+
+    "src-ui/src/platform/native/accountSharingConsent.ts",
+
+    "src-ui/src/platform/native/__tests__/accountSharingConsent.test.ts"
   ],
 
   "checks": []

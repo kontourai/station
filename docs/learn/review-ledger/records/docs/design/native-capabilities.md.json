@@ -140,7 +140,11 @@
 
     "src-server/routes/system/account-sharing-routes.ts",
 
-    "src-server/routes/consent/consent-native-routes.ts"
+    "src-server/routes/consent/consent-native-routes.ts",
+
+    "src-ui/src/platform/native/accountSharingConsent.ts",
+
+    "src-ui/src/platform/native/__tests__/accountSharingConsent.test.ts"
   ],
 
   "checks": [
