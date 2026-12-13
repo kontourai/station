@@ -7340,11 +7340,12 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
 
     it('keeps a refused connection unavailable, with the recovery document for navigation', async () => {
       const readinessFile = declareReady();
-      // Bind and close to obtain a port that refuses connections.
+      // Keep the upstream port reserved until the UI has its own port.
+      // Otherwise the proxy can connect to itself instead of getting a refusal.
       await startUpstream(() => {});
+      serverModule = await startServer({ readinessFile, identity });
       await new Promise<void>((r) => upstream!.close(() => r()));
       upstream = null;
-      serverModule = await startServer({ readinessFile, identity });
 
       const response = await readiness({
         'x-station-readiness-budget-ms': '5000',
