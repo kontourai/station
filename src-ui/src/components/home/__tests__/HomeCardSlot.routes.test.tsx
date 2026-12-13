@@ -75,7 +75,7 @@ vi.mock('../../../../../src-server/telemetry/metrics.js', () => ({
   usageTelemetryOutcomes: { add: vi.fn() },
 }));
 // The dialog has its own tests; here it only has to open and close.
-vi.mock('../../setup/CodexPromptImportDialog', () => ({
+const importDialog = {
   CodexPromptImportDialog: ({
     open,
     onClose,
@@ -92,7 +92,7 @@ vi.mock('../../setup/CodexPromptImportDialog', () => ({
         </button>
       </div>
     ) : null,
-}));
+};
 
 // Server owners compile in their own lane; load the real fixture without
 // adding the server-only dependency graph to the browser typecheck.
@@ -676,38 +676,63 @@ test('a paired device that cannot choose is not asked, and sees the next card', 
   }
 });
 
-test('the Codex offer names the computer, opens the import and is made once', async () => {
-  const host = await hostFixture({ choices: CONFIRMED });
-  const { view } = mount(host);
-  try {
-    // Usage sharing is settled first, so the offer is the card on screen.
-    await screen.findByTestId('usage-sharing-card');
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Dismiss usage sharing' }),
-    );
-    const offer = await screen.findByTestId('codex-import-offer');
-    expect(offer.textContent).toContain('Import your Codex prompts as skills');
-    expect(offer.textContent).toContain(
-      'Station found a Codex prompts folder on Studio Mac. Nothing is imported until you choose.',
-    );
+test.each(['directly', 'after retry'])(
+  'the Codex offer opens %s and ends when the dialog closes',
+  async (path) => {
+    const load = vi.fn(() => importDialog);
+    if (path === 'after retry') {
+      load.mockImplementationOnce(() => {
+        throw new Error('Codex import chunk unavailable');
+      });
+    }
+    vi.doMock('../../setup/CodexPromptImportDialog', load);
+    const host = await hostFixture({ choices: CONFIRMED });
+    const { view } = mount(host);
+    try {
+      // Usage sharing is settled first, so the offer is the card on screen.
+      await screen.findByTestId('usage-sharing-card');
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Dismiss usage sharing' }),
+      );
+      const offer = await screen.findByTestId('codex-import-offer');
+      expect(offer.textContent).toContain(
+        'Import your Codex prompts as skills',
+      );
+      expect(offer.textContent).toContain(
+        'Station found a Codex prompts folder on Studio Mac. Nothing is imported until you choose.',
+      );
 
-    fireEvent.click(within(offer).getByRole('button', { name: 'Import…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Import' });
-    // The dialog plans skill names against the ones that exist.
-    expect(dialog.getAttribute('data-names')).toBe('Review,ship');
+      expect(load).not.toHaveBeenCalled();
+      fireEvent.click(within(offer).getByRole('button', { name: 'Import…' }));
+      if (path === 'after retry') {
+        const alert = await within(offer).findByRole('alert');
+        expect(alert.textContent).toContain(
+          "Couldn't load the Codex import dialog.",
+        );
+        expect(
+          JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}'),
+        ).not.toHaveProperty('codex-import');
+        vi.doMock('../../setup/CodexPromptImportDialog', load);
+        fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
+      }
+      const dialog = await screen.findByRole('dialog', { name: 'Import' });
+      // The dialog plans skill names against the ones that exist.
+      expect(dialog.getAttribute('data-names')).toBe('Review,ship');
 
-    fireEvent.click(
-      within(dialog).getByRole('button', { name: 'Close Codex import' }),
-    );
-    await screen.findByTestId('apps-tip');
-    expect(screen.queryByTestId('codex-import-offer')).toBeNull();
-    expect(
-      JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}'),
-    ).toHaveProperty('codex-import', '');
-  } finally {
-    await finish(host, view);
-  }
-});
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'Close Codex import' }),
+      );
+      await screen.findByTestId('apps-tip');
+      expect(screen.queryByTestId('codex-import-offer')).toBeNull();
+      expect(
+        JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}'),
+      ).toHaveProperty('codex-import', '');
+    } finally {
+      vi.doUnmock('../../setup/CodexPromptImportDialog');
+      await finish(host, view);
+    }
+  },
+);
 
 test('Discover apps opens Apps › Discover and ends the tip', async () => {
   available(false);
