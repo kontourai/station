@@ -1457,22 +1457,24 @@ test.each(
           },
         };
         render(
-          <AttentionCard
-            item={{
-              id: 'matrix-approval',
-              kind: 'approval',
-              source: {
-                notificationId: notification.id,
-                notificationSource: notification.source,
-              },
-              title: notification.title,
-              createdAt: notification.createdAt,
-              updatedAt: notification.updatedAt,
-              actions: notification.actions ?? [],
-              allowedDecisions: event.allowedDecisions,
-              openHref: '/?chat=matrix-thread',
-            }}
-          />,
+          <QueryClientProvider client={new QueryClient()}>
+            <AttentionCard
+              item={{
+                id: 'matrix-approval',
+                kind: 'approval',
+                source: {
+                  notificationId: notification.id,
+                  notificationSource: notification.source,
+                },
+                title: notification.title,
+                createdAt: notification.createdAt,
+                updatedAt: notification.updatedAt,
+                actions: notification.actions ?? [],
+                allowedDecisions: event.allowedDecisions,
+                openHref: '/?chat=matrix-thread',
+              }}
+            />
+          </QueryClientProvider>,
         );
         offered = screen
           .queryAllByRole('button', { name: /^(Allow|Deny)/ })
